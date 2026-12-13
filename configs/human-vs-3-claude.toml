@@ -1,0 +1,30 @@
+# You (in the XMage client) against three independent Claude opponents.
+# Change your seat's name and deck below. Opponents' decks can be any validated Commander deck.
+[game]
+max_runtime_minutes = 240
+
+[llm]
+provider = "claude-code"
+model = "haiku"            # "sonnet" or a full model id also work
+max_requests_per_seat = 600
+pause_retry_minutes = 15   # on a usage limit the game pauses and retries; it never switches to paid API
+
+[[seats]]
+name = "Joe"
+type = "human"
+deck = "decks/precons/abzan-armor.dck"
+
+[[seats]]
+name = "ClaudeB"
+type = "llm"
+deck = "decks/precons/jeskai-striker.dck"
+
+[[seats]]
+name = "ClaudeC"
+type = "llm"
+deck = "decks/precons/mardu-surge.dck"
+
+[[seats]]
+name = "ClaudeD"
+type = "llm"
+deck = "decks/precons/temur-roar.dck"

@@ -1,0 +1,290 @@
+"""Launch and stop the XMage processes (mage-bench fork) on Windows or POSIX.
+
+Processes are started with `java -cp` from the classpaths written by
+scripts/setup.ps1 (`mvn dependency:build-classpath`), which avoids a Maven
+start-up per process.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import IO
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_ENGINE_ROOT = REPO_ROOT / "upstream" / "mage-bench"
+MAGE_BENCH_COMMIT = "cbc30e403a6795b3da2ebca4b250f80774afad1a"
+
+SPECTATOR_USER = "spec"
+USERNAME_MAX = 14  # XMage server limit; names must match [a-z0-9_] (case-insensitive)
+JVM_OPENS = "--add-opens=java.base/java.io=ALL-UNNAMED"
+
+MAIN_CLASSES = {
+    "Mage.Server": "mage.server.Main",
+    "Mage.Client": "mage.client.MageFrame",
+    "Mage.Client.Bridge": "mage.client.bridge.BridgeClient",
+    "Mage.Client.Observer": "mage.client.observer.ObserverMain",
+}
+
+
+class EngineError(RuntimeError):
+    pass
+
+
+def find_java(explicit: str | None = None) -> Path:
+    """Locate a JDK 21+ java executable."""
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit))
+    if os.environ.get("COMMANDER_LAB_JAVA"):
+        candidates.append(Path(os.environ["COMMANDER_LAB_JAVA"]))
+    adoptium = Path("C:/Program Files/Eclipse Adoptium")
+    if adoptium.is_dir():
+        for d in sorted(adoptium.glob("jdk-2*"), reverse=True):
+            candidates.append(d / "bin" / "java.exe")
+    if os.environ.get("JAVA_HOME"):
+        candidates.append(Path(os.environ["JAVA_HOME"]) / "bin" / ("java.exe" if os.name == "nt" else "java"))
+    which = shutil.which("java")
+    if which:
+        candidates.append(Path(which))
+    for c in candidates:
+        if c.is_file() and _java_major(c) >= 21:
+            return c
+    raise EngineError("No JDK 21+ found. Run scripts/setup.ps1 or set COMMANDER_LAB_JAVA to a java.exe.")
+
+
+def _java_major(java: Path) -> int:
+    try:
+        out = subprocess.run([str(java), "-version"], capture_output=True, text=True, timeout=30).stderr
+    except (OSError, subprocess.TimeoutExpired):
+        return 0
+    for token in out.split():
+        token = token.strip('"')
+        if token[:2].isdigit():
+            return int(token.split(".")[0])
+    return 0
+
+
+@dataclass
+class Engine:
+    root: Path = DEFAULT_ENGINE_ROOT
+    java: Path | None = None
+
+    def __post_init__(self) -> None:
+        self.root = Path(self.root)
+        if self.java is None:
+            self.java = find_java()
+
+    def classpath(self, module: str) -> str:
+        mod = self.root / module
+        cp_file = mod / "target" / "classpath.txt"
+        classes = mod / "target" / "classes"
+        if not cp_file.is_file() or not classes.is_dir():
+            raise EngineError(f"{module} is not built ({cp_file} missing). Run scripts/setup.ps1.")
+        return os.pathsep.join([str(classes), cp_file.read_text().strip()])
+
+    def version(self) -> dict[str, str]:
+        head = "unknown"
+        try:
+            head = subprocess.run(
+                ["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10
+            ).stdout.strip() or "unknown"
+        except OSError:
+            pass
+        return {"engine": "xmage (mage-bench fork)", "engine_commit": head, "xmage_version": "1.4.61"}
+
+
+@dataclass
+class ProcessGroup:
+    """Owns every process started for a game, so they can all be stopped together."""
+
+    procs: dict[str, subprocess.Popen] = field(default_factory=dict)
+    logs: list[IO] = field(default_factory=list)
+
+    def start(self, name: str, args: list[str], cwd: Path, log_path: Path, env: dict[str, str] | None = None,
+              stdin_pipe: bool = False) -> subprocess.Popen:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(log_path, "w", encoding="utf-8", errors="replace")
+        self.logs.append(fh)
+        full_env = os.environ.copy()
+        if env:
+            full_env.update(env)
+        kwargs: dict = {}
+        if os.name == "nt":
+            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            kwargs["start_new_session"] = True
+        proc = subprocess.Popen(
+            args, cwd=str(cwd), stdout=fh, stderr=subprocess.STDOUT, env=full_env,
+            stdin=subprocess.PIPE if stdin_pipe else subprocess.DEVNULL, **kwargs,
+        )
+        self.procs[name] = proc
+        return proc
+
+    def stop(self, name: str, grace: float = 5.0) -> None:
+        proc = self.procs.get(name)
+        if proc is None or proc.poll() is not None:
+            return
+        if proc.stdin:
+            try:
+                proc.stdin.close()  # bridges shut down on stdin close
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=grace)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        kill_tree(proc)
+
+    def stop_all(self) -> None:
+        for name in reversed(list(self.procs)):
+            self.stop(name, grace=3.0)
+        for fh in self.logs:
+            try:
+                fh.close()
+            except OSError:
+                pass
+        self.logs.clear()
+
+
+def kill_tree(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def port_open(port: int, host: str = "127.0.0.1") -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex((host, port)) == 0
+
+
+def free_port(start: int) -> int:
+    for p in range(start, start + 500):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", p))
+                return p
+            except OSError:
+                continue
+    raise EngineError(f"no free port from {start}")
+
+
+def wait_for(predicate, timeout: float, what: str, proc: subprocess.Popen | None = None, log: Path | None = None) -> None:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if predicate():
+            return
+        if proc is not None and proc.poll() is not None:
+            tail = log.read_text(errors="replace")[-3000:] if log and log.exists() else ""
+            raise EngineError(f"{what}: process exited with {proc.returncode}\n{tail}")
+        time.sleep(0.5)
+    raise EngineError(f"{what}: timed out after {timeout:.0f}s")
+
+
+def write_server_config(engine: Engine, dest: Path, port: int) -> Path:
+    tree = ET.parse(engine.root / "Mage.Server" / "config" / "config.xml")
+    server = tree.getroot().find("server")
+    if server is None:
+        raise EngineError("server element missing from config.xml")
+    server.set("port", str(port))
+    server.set("secondaryBindPort", str(port + 8))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tree.write(dest, encoding="UTF-8", xml_declaration=True)
+    return dest
+
+
+def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, heap_mb: int = 2048,
+                 timeout: float = 600) -> subprocess.Popen:
+    cfg = write_server_config(engine, run_dir / "server_config.xml", port)
+    log = run_dir / "server.log"
+    args = [str(engine.java), JVM_OPENS, f"-Xmx{heap_mb}m", f"-Dxmage.config.path={cfg}",
+            "-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
+    proc = group.start("server", args, engine.root / "Mage.Server", log)
+    wait_for(lambda: port_open(port), timeout, "XMage server start", proc, log)
+    return proc
+
+
+def players_config(seats: list[dict], game_type: str, deck_type: str) -> dict:
+    return {"gameType": game_type, "deckType": deck_type, "players": seats}
+
+
+def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Path, config: dict,
+                    show_window: bool = False, heap_mb: int = 1536, name: str = "spectator") -> subprocess.Popen:
+    """Start the fork's observer client: it creates the table and writes the privileged log.
+
+    The observer asks to see every hand, so its window must never be shown to a
+    human player. It runs with xmage.observer.noWindow unless show_window is set.
+    """
+    privileged = game_dir / "privileged"
+    privileged.mkdir(parents=True, exist_ok=True)
+    user = f"{SPECTATOR_USER}{port % 1000}_{int(time.time()) % 10000}"[:USERNAME_MAX]
+    jvm = [JVM_OPENS, f"-Xmx{heap_mb}m",
+           "-Dxmage.aiPuppeteer.autoConnect=true", "-Dxmage.aiPuppeteer.autoStart=true",
+           "-Dxmage.aiPuppeteer.disableWhatsNew=true",
+           "-Dxmage.aiPuppeteer.server=localhost", f"-Dxmage.aiPuppeteer.port={port}",
+           f"-Dxmage.aiPuppeteer.user={user}", "-Dxmage.aiPuppeteer.password=",
+           f"-Dxmage.observer.gameDir={privileged}"]
+    if not show_window:
+        jvm.append("-Dxmage.observer.noWindow=true")
+    env = {
+        "XMAGE_AI_PUPPETEER": "1",
+        "XMAGE_AI_PUPPETEER_USER": user,
+        "XMAGE_AI_PUPPETEER_PASSWORD": "",
+        "XMAGE_AI_PUPPETEER_SERVER": "localhost",
+        "XMAGE_AI_PUPPETEER_PORT": str(port),
+        "XMAGE_AI_PUPPETEER_DISABLE_WHATS_NEW": "1",
+        "XMAGE_AI_PUPPETEER_PLAYERS_CONFIG": json.dumps(config),
+    }
+    args = [str(engine.java), *jvm, "-cp", engine.classpath("Mage.Client.Observer"), MAIN_CLASSES["Mage.Client.Observer"]]
+    return group.start(name, args, engine.root / "Mage.Client.Observer", game_dir / "privileged" / "spectator.log", env)
+
+
+def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, deck: Path, mcp_port: int,
+                 seat_dir: Path, heap_mb: int = 1024) -> subprocess.Popen:
+    seat_dir.mkdir(parents=True, exist_ok=True)
+    jvm = [JVM_OPENS, f"-Xmx{heap_mb}m",
+           "-Dxmage.bridge.server=localhost", f"-Dxmage.bridge.port={port}",
+           f"-Dxmage.bridge.username={username}", f"-Dxmage.bridge.deck={deck}",
+           f"-Dxmage.bridge.mcpPort={mcp_port}",
+           f"-Dxmage.bridge.errorlog={seat_dir / 'bridge_errors.log'}",
+           f"-Dxmage.bridge.bridgelog={seat_dir / 'bridge.jsonl'}"]
+    if sys.platform == "darwin":
+        jvm.append("-Dapple.awt.UIElement=true")
+    args = [str(engine.java), *jvm, "-cp", engine.classpath("Mage.Client.Bridge"), MAIN_CLASSES["Mage.Client.Bridge"]]
+    return group.start(f"bridge:{username}", args, engine.root / "Mage.Client.Bridge", seat_dir / "bridge.log",
+                       stdin_pipe=True)
+
+
+def start_gui_client(engine: Engine, group: ProcessGroup, port: int, username: str, log: Path) -> subprocess.Popen:
+    """The stock XMage Swing client for the human seat, auto-connected to the local server.
+
+    Only autoConnect is set (never autoStart), so the client opens the normal lobby;
+    the human joins the waiting Commander table with their own deck.
+    """
+    jvm = [JVM_OPENS, "-Xmx2048m",
+           "-Dxmage.aiPuppeteer.autoConnect=true", "-Dxmage.aiPuppeteer.disableWhatsNew=true",
+           "-Dxmage.aiPuppeteer.server=localhost", f"-Dxmage.aiPuppeteer.port={port}",
+           f"-Dxmage.aiPuppeteer.user={username}", "-Dxmage.aiPuppeteer.password="]
+    args = [str(engine.java), *jvm, "-cp", engine.classpath("Mage.Client"), MAIN_CLASSES["Mage.Client"]]
+    return group.start("gui", args, engine.root / "Mage.Client", log)

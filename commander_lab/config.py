@@ -1,0 +1,164 @@
+"""Configuration: one TOML file describes seats, decks, LLM settings and simulation limits."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .engine import REPO_ROOT, USERNAME_MAX
+
+SEAT_TYPES = {"llm", "random", "heuristic", "native", "human"}
+BRIDGE_TYPES = {"llm", "random", "heuristic"}
+NATIVE_AIS = {"COMPUTER_MAD", "COMPUTER_MONTE_CARLO"}
+LLM_PROVIDERS = {"claude-code", "mock"}
+BILLED_PROVIDERS: set[str] = set()  # none implemented; any future API provider must be listed here
+_NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass
+class SeatConfig:
+    name: str
+    type: str
+    deck: Path
+    model: str | None = None
+    provider: str | None = None
+    native_ai: str = "COMPUTER_MAD"
+    seed: int | None = None
+
+
+@dataclass
+class LLMConfig:
+    provider: str = "claude-code"
+    model: str = "haiku"
+    allow_billed_inference: bool = False
+    session_max_decisions: int = 30
+    timeout_s: float = 180.0
+    max_retries: int = 1
+    max_requests_per_seat: int | None = 600
+    pause_retry_minutes: float = 15.0
+    max_pause_minutes: float = 0.0
+    chat: bool = False
+
+
+@dataclass
+class GameConfig:
+    game_type: str = "Commander Free For All"
+    deck_type: str = "Variant Magic - Commander"
+    max_runtime_minutes: float = 120.0
+    max_decisions_per_seat: int = 3000
+    show_spectator_window: bool = False
+
+
+@dataclass
+class SimConfig:
+    games: int = 1
+    concurrency: int = 1
+    rotate_seats: bool = True
+    seed: int | None = None
+    output_dir: Path = REPO_ROOT / "runs"
+    max_total_llm_requests: int | None = None
+    max_total_minutes: float | None = None
+    validate_decks: bool = True
+
+
+@dataclass
+class LabConfig:
+    seats: list[SeatConfig]
+    game: GameConfig = field(default_factory=GameConfig)
+    llm: LLMConfig = field(default_factory=LLMConfig)
+    sim: SimConfig = field(default_factory=SimConfig)
+    source: Path | None = None
+
+    @property
+    def has_human(self) -> bool:
+        return any(s.type == "human" for s in self.seats)
+
+    @property
+    def llm_seats(self) -> list[SeatConfig]:
+        return [s for s in self.seats if s.type == "llm"]
+
+
+def _resolve(path: str, base: Path) -> Path:
+    p = Path(path)
+    if not p.is_absolute():
+        cand = (base / p)
+        p = cand if cand.exists() else (REPO_ROOT / p)
+    return p.resolve()
+
+
+def _take(d: dict[str, Any], cls, where: str):
+    known = set(cls.__dataclass_fields__)
+    unknown = set(d) - known
+    if unknown:
+        raise ConfigError(f"{where}: unknown keys {sorted(unknown)}")
+    return cls(**d)
+
+
+def load_config(path: Path | str) -> LabConfig:
+    path = Path(path)
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    return parse_config(data, base=path.parent, source=path)
+
+
+def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | None = None) -> LabConfig:
+    unknown = set(data) - {"seats", "game", "llm", "sim"}
+    if unknown:
+        raise ConfigError(f"unknown top-level sections {sorted(unknown)}")
+    game = _take(dict(data.get("game", {})), GameConfig, "[game]")
+    llm = _take(dict(data.get("llm", {})), LLMConfig, "[llm]")
+    sim_raw = dict(data.get("sim", {}))
+    if "output_dir" in sim_raw:
+        sim_raw["output_dir"] = _resolve(sim_raw["output_dir"], base) if not Path(sim_raw["output_dir"]).is_absolute() else Path(sim_raw["output_dir"])
+    sim = _take(sim_raw, SimConfig, "[sim]")
+    seats = []
+    for i, raw in enumerate(data.get("seats", [])):
+        raw = dict(raw)
+        if "deck" not in raw:
+            raise ConfigError(f"seat {i}: 'deck' is required")
+        raw["deck"] = _resolve(raw["deck"], base)
+        seats.append(_take(raw, SeatConfig, f"seat {i}"))
+    cfg = LabConfig(seats=seats, game=game, llm=llm, sim=sim, source=source)
+    validate_config(cfg)
+    return cfg
+
+
+def validate_config(cfg: LabConfig) -> None:
+    if len(cfg.seats) != 4:
+        raise ConfigError(f"Commander free-for-all needs exactly 4 seats, got {len(cfg.seats)}")
+    names = [s.name for s in cfg.seats]
+    if len({n.lower() for n in names}) != len(names):
+        raise ConfigError(f"seat names must be unique: {names}")
+    humans = 0
+    for s in cfg.seats:
+        if s.type not in SEAT_TYPES:
+            raise ConfigError(f"seat {s.name}: type must be one of {sorted(SEAT_TYPES)}")
+        if not _NAME_RE.match(s.name) or len(s.name) < 3 or len(s.name) > USERNAME_MAX:
+            raise ConfigError(f"seat name {s.name!r}: 3-{USERNAME_MAX} chars, letters/digits/underscore only (XMage rule)")
+        if not s.deck.is_file():
+            raise ConfigError(f"seat {s.name}: deck file not found: {s.deck}")
+        if s.type == "native" and s.native_ai not in NATIVE_AIS:
+            raise ConfigError(f"seat {s.name}: native_ai must be one of {sorted(NATIVE_AIS)}")
+        if s.type == "human":
+            humans += 1
+        if s.type == "llm":
+            provider = s.provider or cfg.llm.provider
+            if provider not in LLM_PROVIDERS:
+                raise ConfigError(f"seat {s.name}: unknown provider {provider!r}")
+            if provider in BILLED_PROVIDERS and not cfg.llm.allow_billed_inference:
+                raise ConfigError(f"seat {s.name}: provider {provider!r} is billed separately; set "
+                                  "llm.allow_billed_inference = true to opt in explicitly")
+    if humans > 1:
+        raise ConfigError("at most one human seat is supported")
+    if cfg.sim.games < 1 or cfg.sim.concurrency < 1:
+        raise ConfigError("sim.games and sim.concurrency must be >= 1")
+    if humans and (cfg.sim.games > 1 or cfg.sim.concurrency > 1):
+        raise ConfigError("a config with a human seat plays one game at a time")
+    if cfg.llm.session_max_decisions < 1:
+        raise ConfigError("llm.session_max_decisions must be >= 1")

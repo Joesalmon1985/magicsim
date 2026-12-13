@@ -1,0 +1,442 @@
+"""Deck import, local checks and the XMage engine check for Commander decks.
+
+Parsing is deliberately forgiving (MTGA/Moxfield/Archidekt style exports, plain
+lists and XMage .dck files).  Local checks cover what can be decided from names
+alone (size, commander count, singleton).  Colour identity, banlist, partner
+rules and "does the engine implement this card" are decided by XMage itself via
+engine_check(), which runs engine-tools' DeckCheck Java class.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TOOL_CLASSES = REPO_ROOT / "engine-tools" / "target" / "classes"
+DEFAULT_ENGINE_ROOT = REPO_ROOT / "upstream" / "mage-bench"
+DEFAULT_JAVA_HOME = r"C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
+PLACEHOLDER_PRINTING = "XXX:0"  # unknown set; XMage's importer falls back to name lookup
+
+BASIC_LANDS = {"plains", "island", "swamp", "mountain", "forest", "wastes"} | {
+    "snow-covered " + b for b in ("plains", "island", "swamp", "mountain", "forest", "wastes")
+}
+# Cards whose rules text lets a deck run any number (value None) or a stated maximum.
+ANY_NUMBER = {
+    "relentless rats": None,
+    "rat colony": None,
+    "persistent petitioners": None,
+    "shadowborn apostle": None,
+    "dragon's approach": None,
+    "slime against humanity": None,
+    "hare apparent": None,
+    "templar knight": None,
+    "cid, timeless artificer": None,
+    "seven dwarves": 7,
+    "nazgul": 9,
+}
+
+COMMANDER_HEADERS = {"commander", "commanders", "cmdr", "general"}
+MAIN_HEADERS = {"deck", "main", "mainboard", "main deck", "maindeck", "library", "cards"}
+IGNORED_HEADERS = {"sideboard", "side", "side board", "maybeboard", "maybe", "considering",
+                   "companion", "tokens", "attractions", "stickers", "contraptions", "about"}
+HEADER_RE = re.compile(r"^[\[\(]?\s*([A-Za-z ]+?)\s*[\]\)]?\s*:?\s*(?:\(\d+\))?\s*$")
+QTY_RE = re.compile(r"^(\d+)\s*[xX]?\s+(.*)$")
+TAG_RE = re.compile(r"\s*(\*CMDR\*|\^Commander\^|\[Commander(?:\{[^}]*\})?\]|\*[A-Za-z]{1,3}\*|\^[^^]*\^)\s*", re.I)
+BRACKET_PRINT_RE = re.compile(r"\s*\[([A-Za-z0-9_]{1,8})\s*:\s*([^\]\s]+)\]\s*")
+PAREN_PRINT_RE = re.compile(r"\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★\-]+))?\s*$")
+
+
+@dataclass
+class Issue:
+    severity: str  # "error" | "warning"
+    code: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.severity.upper()} [{self.code}] {self.message}"
+
+
+@dataclass
+class Deck:
+    name: str = ""
+    commanders: list[str] = field(default_factory=list)
+    cards: list[tuple[int, str]] = field(default_factory=list)  # main deck, excluding commanders
+    source_path: str | None = None
+    parse_warnings: list[str] = field(default_factory=list)
+    printings: dict[str, str] = field(default_factory=dict)  # name -> "SET:NUM" when the source gave one
+
+    @property
+    def main_count(self) -> int:
+        return sum(q for q, _ in self.cards)
+
+    @property
+    def total_count(self) -> int:
+        return self.main_count + len(self.commanders)
+
+
+def _fold(name: str) -> str:
+    s = unicodedata.normalize("NFKD", name)
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return s.casefold().strip()
+
+
+def _is_header(line: str) -> str | None:
+    m = HEADER_RE.match(line)
+    if not m:
+        return None
+    word = m.group(1).strip().lower()
+    if word in COMMANDER_HEADERS or word in MAIN_HEADERS or word in IGNORED_HEADERS:
+        return word
+    return None
+
+
+def parse_decklist(text: str, name: str | None = None, commanders: list[str] | None = None,
+                   source_path: str | None = None) -> Deck:
+    deck = Deck(name=name or "", source_path=source_path)
+    section = "main"
+    cmdrs: list[str] = []
+    main: dict[str, int] = {}
+    order: list[str] = []
+    printings: dict[str, str] = {}
+
+    for lineno, raw in enumerate(text.lstrip("\ufeff").splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("#") or line.startswith("//"):
+            body = line.lstrip("#/ ").strip()
+            h = _is_header(body) if body else None
+            if h:  # "// Commander" style section markers
+                section = "commander" if h in COMMANDER_HEADERS else ("main" if h in MAIN_HEADERS else "ignore")
+            continue
+        up = line.upper()
+        if up.startswith("NAME:") and not re.search(r"\[\w+:\w+\]", line):
+            deck.name = deck.name or line[5:].strip()
+            continue
+        if up.startswith("AUTHOR:") or up.startswith("LAYOUT"):
+            continue
+        if re.match(r"^name\s+\S", line, re.I) and not main and not cmdrs:
+            deck.name = deck.name or line[4:].strip()  # MTGA "Name Foo" header line
+            continue
+        h = _is_header(line)
+        if h:
+            section = "commander" if h in COMMANDER_HEADERS else ("main" if h in MAIN_HEADERS else "ignore")
+            continue
+
+        is_cmdr = False
+        if up.startswith("SB:"):
+            line = line[3:].strip()
+            is_cmdr = True  # XMage keeps the commander in the sideboard slot
+            line_section = "commander"
+        else:
+            line_section = section
+        if TAG_RE.search(line) and re.search(r"\*CMDR\*|\^Commander\^|\[Commander", line, re.I):
+            is_cmdr = True
+        if line_section == "ignore" and not is_cmdr:
+            continue
+        if is_cmdr:
+            line_section = "commander"
+
+        qty = 1
+        m = QTY_RE.match(line)
+        if m:
+            qty, line = int(m.group(1)), m.group(2).strip()
+        printing = None
+        bm = BRACKET_PRINT_RE.search(line)
+        if bm:
+            printing = f"{bm.group(1).upper()}:{bm.group(2)}"
+            line = BRACKET_PRINT_RE.sub(" ", line, count=1)
+        line = TAG_RE.sub(" ", line).strip()
+        pm = PAREN_PRINT_RE.search(line)
+        if pm and not bm:
+            printing = f"{pm.group(1).upper()}:{pm.group(2) or ''}".rstrip(":")
+            line = line[:pm.start()]
+        card = re.sub(r"\s+", " ", line).strip()
+        if not card:
+            deck.parse_warnings.append(f"line {lineno}: could not read {raw.strip()!r}")
+            continue
+        if qty == 0:
+            continue
+        if printing and printing != PLACEHOLDER_PRINTING and printing not in ("XXX:0",):
+            printings.setdefault(card, printing)
+        if line_section == "commander":
+            if card not in cmdrs:
+                cmdrs.append(card)
+            if qty > 1:
+                deck.parse_warnings.append(f"line {lineno}: commander {card!r} has quantity {qty}; using 1")
+        else:
+            if card not in main:
+                order.append(card)
+            main[card] = main.get(card, 0) + qty
+
+    if commanders:
+        cmdrs = list(commanders)
+        deck.parse_warnings.append("commanders overridden by caller")
+    # a commander listed in the main section as well (Moxfield sometimes does this) is not counted twice
+    for c in cmdrs:
+        if c in main and main[c] == 1:
+            del main[c]
+            order.remove(c)
+    deck.commanders = cmdrs
+    deck.cards = [(main[n], n) for n in order]
+    deck.printings = {n: p for n, p in printings.items() if n in main or n in cmdrs}
+    if not cmdrs:
+        deck.parse_warnings.append("no commander marked in the list")
+    return deck
+
+
+def parse_deck_file(path: str | os.PathLike, commanders: list[str] | None = None) -> Deck:
+    p = Path(path)
+    text = p.read_text(encoding="utf-8-sig", errors="replace")
+    deck = parse_decklist(text, commanders=commanders, source_path=str(p))
+    deck.name = deck.name or p.stem
+    return deck
+
+
+def local_checks(deck: Deck) -> list[Issue]:
+    issues: list[Issue] = []
+    for w in deck.parse_warnings:
+        if w.startswith("no commander"):
+            continue  # reported as an error below
+        issues.append(Issue("warning", "parse", w))
+    n = len(deck.commanders)
+    if n == 0:
+        issues.append(Issue("error", "no_commander", "no commander designated"))
+    elif n > 2:
+        issues.append(Issue("error", "too_many_commanders", f"{n} commanders; at most 2"))
+    elif n == 2:
+        issues.append(Issue("warning", "two_commanders",
+                            "two commanders (partner/background/etc.); the engine decides if the pair is legal"))
+    if deck.total_count != 100:
+        issues.append(Issue("error", "size",
+                            f"deck has {deck.total_count} cards including commanders (need 100)"))
+    cmdr_folded = {_fold(c) for c in deck.commanders}
+    for qty, name in deck.cards:
+        f = _fold(name)
+        if f in cmdr_folded:
+            issues.append(Issue("error", "singleton", f"commander {name!r} is also in the main deck"))
+            continue
+        if f in BASIC_LANDS:
+            continue
+        if f in ANY_NUMBER:
+            limit = ANY_NUMBER[f]
+            if limit is not None and qty > limit:
+                issues.append(Issue("error", "singleton", f"{name!r} x{qty} exceeds its limit of {limit}"))
+            continue
+        if qty > 1:
+            issues.append(Issue("error", "singleton", f"{name!r} appears {qty} times (singleton)"))
+    return issues
+
+
+def to_dck(deck: Deck, printings: dict[str, str] | None = None) -> str:
+    """XMage .dck text.  XMage's DckDeckImporter only matches lines with a [SET:NUM] tag, but when the tag is
+    not found it falls back to a lookup by card name, so cards without a known printing get a placeholder tag."""
+    pr = dict(deck.printings)
+    pr.update(printings or {})
+
+    def tag(name: str) -> str:
+        p = pr.get(name) or PLACEHOLDER_PRINTING
+        if ":" not in p:
+            p = PLACEHOLDER_PRINTING
+        return f"[{p}]"
+
+    lines = []
+    if deck.name:
+        lines.append(f"NAME:{deck.name}")
+    for qty, name in deck.cards:
+        lines.append(f"{qty} {tag(name)} {name}")
+    for name in deck.commanders:
+        lines.append(f"SB: 1 {tag(name)} {name}")
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------- engine check
+
+@dataclass
+class EngineCheckResult:
+    legal: bool = False
+    errors: list[dict] = field(default_factory=list)  # {type, group, message}
+    unknown_cards: list[str] = field(default_factory=list)
+    card_count: int = 0
+    commanders: list[str] = field(default_factory=list)
+    import_messages: str = ""
+    resolved_dck: str | None = None
+    tool_error: str | None = None  # the Java tool itself failed (not a deck problem)
+
+
+def _java_exe() -> str:
+    home = os.environ.get("JAVA_HOME")
+    for h in (home, DEFAULT_JAVA_HOME):
+        if h and (Path(h) / "bin" / "java.exe").exists():
+            return str(Path(h) / "bin" / "java.exe")
+        if h and (Path(h) / "bin" / "java").exists():
+            return str(Path(h) / "bin" / "java")
+    return "java"
+
+
+def _db_workdirs(engine_root: Path) -> list[Path]:
+    """Working directories to try, in order.  XMage opens the card DB at the relative path ./db.
+    1. The server's own Mage.Server dir: H2 runs in AUTO_SERVER mode, so this works while the server is up
+       (the second process talks to the first over TCP) and needs no rescan.
+    2. A private copy of the DB in a temp dir (only possible when no server holds the file).
+    3. An empty temp dir: DeckCheck then scans all sets itself (slow, one time, then cached)."""
+    dirs = [engine_root / "Mage.Server"]
+    work = Path(tempfile.gettempdir()) / "commander_lab_enginecheck"
+    src = engine_root / "Mage.Server" / "db" / "cards.h2.mv.db"
+    dst = work / "db" / "cards.h2.mv.db"
+    try:
+        if src.exists() and not (dst.exists() and dst.stat().st_size > 0):
+            (work / "db").mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+    except OSError:
+        if dst.exists() and dst.stat().st_size == 0:
+            dst.unlink()
+    dirs.append(work)
+    return dirs
+
+
+def engine_check(dck_path: str | os.PathLike, engine_root: str | os.PathLike | None = None,
+                 resolved_out: str | os.PathLike | None = None, timeout: int = 600) -> EngineCheckResult:
+    root = Path(engine_root or DEFAULT_ENGINE_ROOT)
+    res = EngineCheckResult()
+    try:
+        cp_file = root / "Mage.Server" / "target" / "classpath.txt"
+        if not TOOL_CLASSES.exists():
+            raise FileNotFoundError(f"{TOOL_CLASSES} missing; build with: cd engine-tools && mvn -q package")
+        classpath = os.pathsep.join([str(TOOL_CLASSES), cp_file.read_text().strip()])
+        last = ""
+        out = ""
+        for work in _db_workdirs(root):
+            cmd = [_java_exe(), "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", classpath, "commanderlab.DeckCheck",
+                   str(Path(dck_path).resolve())]
+            if resolved_out:
+                cmd += ["--write-resolved", str(Path(resolved_out).resolve())]
+            proc = subprocess.run(cmd, cwd=work, capture_output=True, timeout=timeout)
+            out = proc.stdout.decode("utf-8", "replace").strip()
+            if proc.returncode == 0 and out.startswith("{"):
+                break
+            last = f"DeckCheck exited {proc.returncode} in {work}: {proc.stderr.decode('utf-8', 'replace')[-600:]}"
+            out = ""
+        if not out:
+            raise RuntimeError(last)
+        data = json.loads(out.splitlines()[-1])
+    except Exception as e:  # noqa: BLE001 - surface any failure as data
+        res.tool_error = f"{type(e).__name__}: {e}"
+        return res
+    res.legal = bool(data.get("legal"))
+    res.errors = data.get("errors", [])
+    res.unknown_cards = data.get("unknown_cards", [])
+    res.card_count = data.get("card_count", 0)
+    res.commanders = data.get("commanders", [])
+    res.import_messages = data.get("import_messages", "")
+    if data.get("validator_failure"):
+        res.tool_error = data["validator_failure"]
+    if resolved_out and Path(resolved_out).exists():
+        res.resolved_dck = str(Path(resolved_out))
+    return res
+
+
+# --------------------------------------------------------------------------- combined report
+
+def validate_deck_file(path: str | os.PathLike, engine_root: str | os.PathLike | None = None,
+                       commanders: list[str] | None = None, resolved_out: str | os.PathLike | None = None) -> dict:
+    """Parse + local checks, then the engine check when engine_root is given.  Returns a JSON-able dict."""
+    deck = parse_deck_file(path, commanders=commanders)
+    issues = local_checks(deck)
+    report: dict = {
+        "path": str(path), "name": deck.name, "commanders": deck.commanders,
+        "main_count": deck.main_count, "total_count": deck.total_count,
+        "local_issues": [vars(i) for i in issues], "engine": None,
+    }
+    local_ok = not any(i.severity == "error" for i in issues)
+    engine_ok = None
+    if engine_root is not None:
+        p = Path(path)
+        tmp = None
+        if p.suffix.lower() != ".dck" or commanders:
+            tmp = Path(tempfile.mkdtemp()) / (p.stem + ".dck")
+            tmp.write_text(to_dck(deck), encoding="utf-8")
+            p = tmp
+        er = engine_check(p, engine_root, resolved_out=resolved_out)
+        report["engine"] = vars(er)
+        engine_ok = er.legal and er.tool_error is None
+        if tmp:
+            shutil.rmtree(tmp.parent, ignore_errors=True)
+    report["ok"] = local_ok and (engine_ok is not False)
+    return report
+
+
+def render_report(report: dict) -> str:
+    out = [f"{report['name'] or report['path']}: {'OK' if report['ok'] else 'PROBLEMS'}",
+           f"  commanders: {', '.join(report['commanders']) or '(none)'}",
+           f"  cards: {report['total_count']} (main {report['main_count']})"]
+    for i in report["local_issues"]:
+        out.append(f"  local {i['severity']} [{i['code']}] {i['message']}")
+    e = report.get("engine")
+    if e is not None:
+        if e["tool_error"]:
+            out.append(f"  engine tool error: {e['tool_error']}")
+        out.append(f"  engine: {'legal' if e['legal'] else 'NOT legal'} ({e['card_count']} cards recognised)")
+        for u in e["unknown_cards"]:
+            out.append(f"  engine unknown card: {u}")
+        for x in e["errors"]:
+            out.append(f"  engine {x['type']}: {x['group']}: {x['message']}")
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(description="Validate Commander decklists")
+    ap.add_argument("files", nargs="+")
+    ap.add_argument("--engine", nargs="?", const=str(DEFAULT_ENGINE_ROOT), default=None,
+                    help="also run the XMage engine check (optionally give the mage-bench root)")
+    ap.add_argument("--commander", action="append", help="override commander (repeatable)")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    rc = 0
+    for f in a.files:
+        r = validate_deck_file(f, a.engine, commanders=a.commander)
+        print(json.dumps(r, indent=2) if a.json else render_report(r))
+        rc |= 0 if r["ok"] else 1
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+# --------------------------------------------------------------------------- game preparation
+
+class DeckRejected(ValueError):
+    pass
+
+
+def prepare_for_engine(path: str | os.PathLike, out_dir: str | os.PathLike,
+                       engine_root: str | os.PathLike | None = None, validate: bool = True) -> tuple[Path, dict | None]:
+    """Return a .dck the engine can load for this deck, validating it first.
+
+    Plain-text decklists are converted to a resolved .dck (real set codes) in out_dir.
+    Raises DeckRejected when local checks or XMage's own Commander validator fail.
+    """
+    p = Path(path)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    if not validate and p.suffix.lower() == ".dck":
+        return p, None
+    resolved = out / (p.stem + ".resolved.dck")
+    report = validate_deck_file(p, engine_root=engine_root or DEFAULT_ENGINE_ROOT, resolved_out=resolved)
+    if not report["ok"]:
+        raise DeckRejected(f"{p.name} failed validation:\n{render_report(report)}")
+    if p.suffix.lower() == ".dck":
+        return p, report
+    if not resolved.exists():
+        raise DeckRejected(f"{p.name}: engine did not produce a resolved deck file")
+    return resolved, report

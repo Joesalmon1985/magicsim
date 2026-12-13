@@ -1,0 +1,145 @@
+{
+  "schema": "commander-lab/game/v1",
+  "game_id": "g01",
+  "run_id": "run1",
+  "app_version": "0.1+test",
+  "engine": {
+    "engine": "xmage",
+    "engine_commit": "abc",
+    "xmage_version": "1.4"
+  },
+  "game_type": "Commander Free For All",
+  "deck_type": "Variant Magic - Commander",
+  "run_seed": 1,
+  "game_seed": 2,
+  "seats": [
+    {
+      "seat": 0,
+      "name": "Alice-LLM",
+      "type": "llm",
+      "commander": "Atraxa, Praetors' Voice",
+      "deck_name": "d0",
+      "deck_path": "decks/d0.dck",
+      "decklist": [
+        "1 Atraxa, Praetors' Voice"
+      ],
+      "model": "claude-haiku",
+      "provider": "mock",
+      "provider_config": null
+    },
+    {
+      "seat": 1,
+      "name": "Bob-H",
+      "type": "heuristic",
+      "commander": "Korvold, Fae-Cursed King",
+      "deck_name": "d1",
+      "deck_path": "decks/d1.dck",
+      "decklist": [
+        "1 Korvold, Fae-Cursed King"
+      ],
+      "model": null,
+      "provider": null,
+      "provider_config": null
+    },
+    {
+      "seat": 2,
+      "name": "Cara-R",
+      "type": "random",
+      "commander": "Edgar Markov",
+      "deck_name": "d2",
+      "deck_path": "decks/d2.dck",
+      "decklist": [
+        "1 Edgar Markov"
+      ],
+      "model": null,
+      "provider": null,
+      "provider_config": null
+    },
+    {
+      "seat": 3,
+      "name": "Dan-H",
+      "type": "heuristic",
+      "commander": "Muldrotha, the Gravetide",
+      "deck_name": "d3",
+      "deck_path": "decks/d3.dck",
+      "decklist": [
+        "1 Muldrotha, the Gravetide"
+      ],
+      "model": null,
+      "provider": null,
+      "provider_config": null
+    }
+  ],
+  "started_at": "2026-12-13T09:15:00+00:00",
+  "finished_at": "2026-12-13T09:25:00+00:00",
+  "status": "completed",
+  "termination_reason": "winner",
+  "winner": "Bob-H",
+  "winner_seat": 1,
+  "elimination_order": [
+    "Cara-R",
+    "Dan-H",
+    "Alice-LLM"
+  ],
+  "turns": 12,
+  "duration_s": 600.0,
+  "errors": [],
+  "telemetry": {
+    "0": {
+      "decisions": 4,
+      "deterministic": 0,
+      "llm_requests": 3,
+      "llm_input_tokens": 100,
+      "llm_output_tokens": 10,
+      "llm_cache_read_tokens": 50,
+      "invalid_attempts": 1,
+      "fallbacks": 0,
+      "timeouts": 1,
+      "latency_ms_p50": null,
+      "latency_ms_p95": null,
+      "bridge_auto_passes": 7
+    },
+    "1": {
+      "decisions": 3,
+      "deterministic": 0,
+      "llm_requests": 0,
+      "llm_input_tokens": 0,
+      "llm_output_tokens": 0,
+      "llm_cache_read_tokens": 0,
+      "invalid_attempts": 0,
+      "fallbacks": 0,
+      "timeouts": 0,
+      "latency_ms_p50": null,
+      "latency_ms_p95": null,
+      "bridge_auto_passes": 3
+    },
+    "2": {
+      "decisions": 3,
+      "deterministic": 0,
+      "llm_requests": 0,
+      "llm_input_tokens": null,
+      "llm_output_tokens": 0,
+      "llm_cache_read_tokens": 0,
+      "invalid_attempts": 0,
+      "fallbacks": 0,
+      "timeouts": 0,
+      "latency_ms_p50": null,
+      "latency_ms_p95": null,
+      "bridge_auto_passes": null
+    },
+    "3": {
+      "decisions": 1,
+      "deterministic": 0,
+      "llm_requests": 0,
+      "llm_input_tokens": 0,
+      "llm_output_tokens": 0,
+      "llm_cache_read_tokens": 0,
+      "invalid_attempts": 0,
+      "fallbacks": 0,
+      "timeouts": 0,
+      "latency_ms_p50": null,
+      "latency_ms_p95": null,
+      "bridge_auto_passes": 2
+    }
+  }
+}

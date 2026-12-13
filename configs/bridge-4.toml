@@ -1,0 +1,27 @@
+# Four bridge seats with non-LLM players: exercises the full decision pipeline and recording, no inference.
+[game]
+max_runtime_minutes = 60
+
+[sim]
+games = 1
+seed = 7
+
+[[seats]]
+name = "Heur1"
+type = "heuristic"
+deck = "decks/precons/abzan-armor.dck"
+
+[[seats]]
+name = "Rand2"
+type = "random"
+deck = "decks/precons/jeskai-striker.dck"
+
+[[seats]]
+name = "Heur3"
+type = "heuristic"
+deck = "decks/precons/mardu-surge.dck"
+
+[[seats]]
+name = "Rand4"
+type = "random"
+deck = "decks/precons/temur-roar.dck"

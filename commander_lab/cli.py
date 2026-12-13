@@ -1,0 +1,228 @@
+"""`lab` command line: doctor, deck check, play (human vs three AI), sim, report, export, review."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import threading
+import time
+from pathlib import Path
+
+from .engine import REPO_ROOT
+
+
+def _print(msg: str) -> None:
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+def cmd_doctor(args) -> int:
+    import shutil
+    import subprocess
+
+    from .engine import DEFAULT_ENGINE_ROOT, Engine, EngineError
+
+    ok = True
+    try:
+        eng = Engine()
+        print(f"java      : {eng.java}")
+        for m in ("Mage.Server", "Mage.Client", "Mage.Client.Bridge", "Mage.Client.Observer"):
+            eng.classpath(m)
+        print(f"engine    : built at {DEFAULT_ENGINE_ROOT} ({eng.version()['engine_commit'][:10]})")
+    except EngineError as exc:
+        ok = False
+        print(f"engine    : NOT READY - {exc}")
+    claude = shutil.which("claude")
+    print(f"claude    : {claude or 'NOT FOUND (needed for LLM seats)'}")
+    if claude:
+        try:
+            out = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+            print(f"            {out}")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    import os
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        if os.environ.get(var):
+            print(f"note      : {var} is set in this shell. LLM seats strip it from the claude process, so "
+                  "calls still use your Claude Code subscription login, never billed API.")
+    return 0 if ok else 1
+
+
+def cmd_deck(args) -> int:
+    from .decks import render_report, validate_deck_file
+    from .engine import DEFAULT_ENGINE_ROOT
+
+    worst = 0
+    for f in args.files:
+        report = validate_deck_file(Path(f), engine_root=None if args.no_engine else DEFAULT_ENGINE_ROOT)
+        print(render_report(report))
+        if not report.get("ok", False):
+            worst = 1
+    return worst
+
+
+def cmd_sim(args) -> int:
+    from .config import load_config
+    from .report import collect, compute_stats, render_markdown
+    from .sim import run_sim
+
+    cfg = load_config(args.config)
+    if args.games:
+        cfg.sim.games = args.games
+    if cfg.has_human:
+        print("This config has a human seat; use `lab play` instead.")
+        return 2
+    if cfg.llm_seats and not args.yes_llm:
+        n = len(cfg.llm_seats) * cfg.sim.games
+        print(f"This run has LLM seats ({len(cfg.llm_seats)} per game x {cfg.sim.games} games = {n} seat-games) "
+              f"using provider {cfg.llm.provider!r}, model {cfg.llm.model!r}, "
+              f"up to {cfg.llm.max_requests_per_seat} requests per seat per game.")
+        print("Re-run with --yes-llm to confirm.")
+        return 2
+    summary = run_sim(cfg, run_id=args.run_id, log=_print)
+    print(json.dumps(summary, indent=2))
+    run_dir = Path(summary["run_dir"])
+    stats = compute_stats(collect([run_dir]))
+    (run_dir / "report.md").write_text(render_markdown(stats), encoding="utf-8")
+    (run_dir / "report.json").write_text(json.dumps(stats, indent=2, default=str), encoding="utf-8")
+    print(f"Report: {run_dir / 'report.md'}")
+    return 0
+
+
+def cmd_play(args) -> int:
+    from .config import load_config
+    from .engine import Engine, ProcessGroup, start_gui_client
+    from .factory import make_player
+    from .runner import Server, new_game_id, prepare_seats, run_game
+
+    cfg = load_config(args.config)
+    if not cfg.has_human:
+        print("This config has no human seat; use `lab sim` for AI-only games.")
+        return 2
+    # A human game should wait out a usage limit instead of ending (retry every pause_retry_minutes).
+    if cfg.llm.max_pause_minutes <= 0:
+        cfg.llm.max_pause_minutes = 300
+    human = next(s for s in cfg.seats if s.type == "human")
+    run_dir = Path(cfg.sim.output_dir) / time.strftime("play-%Y%m%d-%H%M%S")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    engine = Engine()
+    cfg.seats = prepare_seats(cfg, run_dir, log=_print)
+    human = next(s for s in cfg.seats if s.type == "human")
+    _print("Starting the XMage server (first start builds the card database: a few minutes)...")
+    server = Server(engine, run_dir).start()
+    gui = ProcessGroup()
+    stop = threading.Event()
+    try:
+        _print(f"Server on localhost:{server.port}. Opening the XMage client as {human.name}...")
+        start_gui_client(engine, gui, server.port, human.name, run_dir / "gui.log")
+        game_id = new_game_id(1)
+        players = {}
+        for i, s in enumerate(cfg.seats):
+            p = make_player(cfg, s, i, run_dir / game_id, cfg.sim.seed)
+            if p is not None:
+                players[i] = p
+
+        def tell_human(port, seat):
+            print()
+            print("=" * 72)
+            print(f" Your table is ready. In the XMage client (connected as {seat.name}):")
+            print("  1. In the lobby, find the table 'AI Puppeteer' (Commander Free For All, 4 seats).")
+            print("  2. Click Join, and choose your deck file:")
+            print(f"       {seat.deck}")
+            print("  3. The game starts as soon as you join (join within 10 minutes).")
+            print(" Opponents: " + ", ".join(f"{s.name} ({s.type})" for s in cfg.seats if s is not seat))
+            print(" Press Ctrl+C here to abandon the game.")
+            print("=" * 72, flush=True)
+
+        out = run_game(cfg, cfg.seats, players, run_dir, game_id, server, run_dir.name, cfg.sim.seed, stop=stop,
+                       on_status=_print, human_launcher=tell_human)
+        _print(f"Game over: {out.status} ({out.termination_reason}), winner={out.winner}, turns={out.turns}")
+        _print(f"Recording: {out.game_dir}")
+        return 0
+    except KeyboardInterrupt:
+        stop.set()
+        _print("Interrupted.")
+        return 130
+    finally:
+        gui.stop_all()
+        server.stop()
+
+
+def cmd_report(args) -> int:
+    from .report import collect, compute_stats, render_markdown
+
+    stats = compute_stats(collect([Path(p) for p in args.paths]))
+    text = render_markdown(stats)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        Path(args.out).with_suffix(".json").write_text(json.dumps(stats, indent=2, default=str), encoding="utf-8")
+        print(f"wrote {args.out}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_export(args) -> int:
+    from .export import export_dataset
+
+    manifest = export_dataset([Path(p) for p in args.paths], Path(args.out),
+                              include_restricted=args.include_restricted,
+                              include_deterministic=args.include_deterministic,
+                              include_incomplete=args.include_incomplete)
+    print(json.dumps(manifest, indent=2, default=str))
+    return 0
+
+
+def cmd_review(args) -> int:
+    from .report import game_summary
+
+    print(game_summary(Path(args.game_dir)))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="lab", description="Commander AI Laboratory")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("doctor", help="check Java, engine build and Claude Code").set_defaults(fn=cmd_doctor)
+
+    d = sub.add_parser("deck", help="validate Commander decklists")
+    d.add_argument("action", choices=["check"])
+    d.add_argument("files", nargs="+")
+    d.add_argument("--no-engine", action="store_true", help="skip XMage's own validator (local checks only)")
+    d.set_defaults(fn=cmd_deck)
+
+    p = sub.add_parser("play", help="play a game in the XMage client against AI seats")
+    p.add_argument("--config", default=str(REPO_ROOT / "configs" / "human-vs-3-claude.toml"))
+    p.set_defaults(fn=cmd_play)
+
+    s = sub.add_parser("sim", help="run headless games")
+    s.add_argument("--config", required=True)
+    s.add_argument("--games", type=int)
+    s.add_argument("--run-id")
+    s.add_argument("--yes-llm", action="store_true", help="confirm a run that uses LLM seats")
+    s.set_defaults(fn=cmd_sim)
+
+    r = sub.add_parser("report", help="statistics across saved games")
+    r.add_argument("paths", nargs="+")
+    r.add_argument("--out")
+    r.set_defaults(fn=cmd_report)
+
+    e = sub.add_parser("export", help="training dataset export")
+    e.add_argument("paths", nargs="+")
+    e.add_argument("--out", required=True)
+    e.add_argument("--include-restricted", action="store_true", help="include Claude-made decisions (see docs)")
+    e.add_argument("--include-deterministic", action="store_true")
+    e.add_argument("--include-incomplete", action="store_true")
+    e.set_defaults(fn=cmd_export)
+
+    v = sub.add_parser("review", help="print a saved game's summary")
+    v.add_argument("game_dir")
+    v.set_defaults(fn=cmd_review)
+
+    args = ap.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,32 @@
+# One Claude seat (Claude Code subscription login, Haiku) against three XMage native AIs.
+[game]
+max_runtime_minutes = 90
+
+[llm]
+provider = "claude-code"
+model = "haiku"
+max_requests_per_seat = 300
+
+[sim]
+games = 1
+seed = 11
+
+[[seats]]
+name = "Claude1"
+type = "llm"
+deck = "decks/precons/abzan-armor.dck"
+
+[[seats]]
+name = "Mad2"
+type = "native"
+deck = "decks/precons/jeskai-striker.dck"
+
+[[seats]]
+name = "Mad3"
+type = "native"
+deck = "decks/precons/mardu-surge.dck"
+
+[[seats]]
+name = "Mad4"
+type = "native"
+deck = "decks/precons/temur-roar.dck"

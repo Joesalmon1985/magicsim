@@ -1,0 +1,5 @@
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g04", "kind": "game_start"}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g04", "kind": "invalid_attempt", "seat": 0}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g04", "kind": "invalid_attempt", "seat": 0}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g04", "kind": "timeout", "seat": 0}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g04", "kind": "pause", "reason": "usage_limit", "seat": 0}

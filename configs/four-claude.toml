@@ -1,0 +1,34 @@
+# Four independent Claude seats (one Claude Code session each). Uses subscription allowance quickly:
+# run only small numbers of games.
+[game]
+max_runtime_minutes = 120
+
+[llm]
+provider = "claude-code"
+model = "haiku"
+max_requests_per_seat = 300
+
+[sim]
+games = 1
+seed = 21
+max_total_llm_requests = 1500
+
+[[seats]]
+name = "ClaudeA"
+type = "llm"
+deck = "decks/precons/abzan-armor.dck"
+
+[[seats]]
+name = "ClaudeB"
+type = "llm"
+deck = "decks/precons/jeskai-striker.dck"
+
+[[seats]]
+name = "ClaudeC"
+type = "llm"
+deck = "decks/precons/mardu-surge.dck"
+
+[[seats]]
+name = "ClaudeD"
+type = "llm"
+deck = "decks/precons/temur-roar.dck"

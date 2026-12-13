@@ -1,0 +1,7 @@
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g01", "kind": "game_start"}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g01", "kind": "invalid_attempt", "seat": 0}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g01", "kind": "timeout", "seat": 0}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g01", "kind": "player_eliminated", "player": "Cara-R", "turn": 6}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g01", "kind": "player_eliminated", "player": "Dan-H", "turn": 9}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g01", "kind": "player_eliminated", "player": "Alice-LLM", "turn": 11}
+{"ts": "2026-12-13T09:16:00.000+00:00", "game_id": "g01", "kind": "game_over", "winner": "Bob-H"}

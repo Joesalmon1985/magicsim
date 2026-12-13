@@ -1,0 +1,253 @@
+"""SeatController: drives one bridge seat with one Player, recording every decision.
+
+Loop: block on the bridge until this seat has a pending decision; build a
+seat-visible DecisionRequest; resolve it with the deterministic layer or ask the
+Player; validate; send it; record the decision with the engine's reply.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from .bridge import BridgeClient, BridgeError
+from .decisions import Decision, DecisionRequest, build_request, fallback_decision, validate
+from .deterministic import try_resolve
+from .llm.base import InferencePaused
+from .players.base import Player, SeatInfo
+from .recorder import GameRecorder
+
+SELECT_TYPES = {"GAME_SELECT"}
+
+
+@dataclass
+class SeatLimits:
+    max_decisions: int = 3000          # hard stop against runaway loops
+    max_engine_rejections: int = 2     # per decision, before falling back
+    pause_retry_s: float = 900.0       # wait before retrying after a usage limit
+    max_pause_s: float = 0.0           # 0 = give up immediately when paused (sim); >0 = keep retrying
+    llm_budget_requests: int | None = None  # per seat per game; None = unlimited
+
+
+@dataclass
+class SeatStats:
+    decisions: int = 0
+    deterministic: int = 0
+    plan_auto: int = 0
+    llm_requests: int = 0
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cache_read_tokens: int | None = None
+    invalid_attempts: int = 0
+    fallbacks: int = 0
+    engine_rejections: int = 0
+    timeouts: int = 0
+    latencies: list[float] = field(default_factory=list)
+
+    def add_usage(self, usage: dict[str, Any] | None) -> None:
+        if not usage:
+            return
+        self.llm_requests += int(usage.get("requests") or 1)
+        for key, attr in (("input_tokens", "input_tokens"), ("output_tokens", "output_tokens"),
+                          ("cache_read_input_tokens", "cache_read_tokens")):
+            v = usage.get(key)
+            if v is not None:
+                setattr(self, attr, (getattr(self, attr) or 0) + int(v))
+
+    def summary(self) -> dict[str, Any]:
+        lat = sorted(self.latencies)
+
+        def pct(q: float) -> float | None:
+            if not lat:
+                return None
+            k = (len(lat) - 1) * q
+            lo, hi = int(k), min(int(k) + 1, len(lat) - 1)
+            return round(lat[lo] + (lat[hi] - lat[lo]) * (k - lo), 1)
+
+        return {"decisions": self.decisions, "deterministic": self.deterministic, "plan_auto": self.plan_auto,
+                "llm_requests": self.llm_requests, "llm_input_tokens": self.input_tokens,
+                "llm_output_tokens": self.output_tokens, "llm_cache_read_tokens": self.cache_read_tokens,
+                "invalid_attempts": self.invalid_attempts, "fallbacks": self.fallbacks,
+                "engine_rejections": self.engine_rejections, "timeouts": self.timeouts,
+                "latency_ms_p50": pct(0.5), "latency_ms_p95": pct(0.95), "bridge_auto_passes": None}
+
+
+class SeatController(threading.Thread):
+    def __init__(self, info: SeatInfo, seat_meta: dict[str, Any], player: Player, bridge: BridgeClient,
+                 recorder: GameRecorder, stop: threading.Event, limits: SeatLimits | None = None,
+                 on_pause=None):
+        super().__init__(name=f"seat{info.seat}", daemon=True)
+        self.info = info
+        self.seat_meta = seat_meta
+        self.player = player
+        self.bridge = bridge
+        self.rec = recorder
+        self.stop_event = stop
+        self.limits = limits or SeatLimits()
+        self.stats = SeatStats()
+        self.on_pause = on_pause
+        self.last_board: Any = None
+        self.log_cursor: int | None = None
+        self.finished_reason: str | None = None
+        self.error: str | None = None
+        self.paused = False
+
+    # ------------------------------------------------------------------ loop
+    def run(self) -> None:
+        try:
+            self.player.on_game_start(self.info)
+            result = self.bridge.call("pass_priority", {})
+            while not self.stop_event.is_set():
+                if result.get("game_over") or result.get("player_dead"):
+                    self.finished_reason = "game_over" if result.get("game_over") else "player_dead"
+                    self.rec.event("seat_finished", seat=self.info.seat, reason=self.finished_reason)
+                    return
+                if self.stats.decisions >= self.limits.max_decisions:
+                    self.finished_reason = "max_decisions"
+                    self.rec.event("timeout", seat=self.info.seat, reason="max_decisions")
+                    return
+                if not result.get("action_pending"):
+                    if result.get("error"):
+                        self.rec.event("bridge_error", seat=self.info.seat, error=str(result.get("error"))[:500])
+                        time.sleep(0.5)
+                    result = self.bridge.call("pass_priority", {})
+                    continue
+                result = self._handle(result)
+        except BridgeError as exc:
+            if not self.stop_event.is_set():
+                self.error = str(exc)
+                self.rec.event("engine_error", seat=self.info.seat, where="bridge", message=str(exc)[:1000])
+        except Exception as exc:  # recorded, never silent
+            self.error = f"{type(exc).__name__}: {exc}"
+            self.rec.event("engine_error", seat=self.info.seat, where="seat_controller", message=self.error[:1000])
+            raise
+
+    def _handle(self, raw: dict[str, Any]) -> dict[str, Any]:
+        if raw.get("board") is not None:
+            self.last_board = raw["board"]
+        req = build_request(raw, game_id=self.rec.game_id, seat=self.info.seat, player_name=self.info.name,
+                            seq=self.stats.decisions + 1, last_board=self.last_board)
+        dec = try_resolve(req)
+        if dec is None:
+            dec = self._plan_auto(req)
+        if dec is None:
+            self._attach_public_log(req)
+            dec = self._ask(req)
+        return self._send(req, dec)
+
+    def _plan_auto(self, req: DecisionRequest) -> Decision | None:
+        """Honour an LLM's standing 'pass until my turn' preference, conservatively.
+
+        Only plain priority with an empty stack, on an opponent's turn, outside combat.
+        """
+        pref = getattr(self.player, "pass_until_my_turn", False)
+        if not pref:
+            return None
+        active = (req.active_player or "")
+        if active and active == self.info.name:
+            self.player.pass_until_my_turn = False  # our turn: preference expires
+            return None
+        obs = req.observation
+        if req.action_type not in SELECT_TYPES or req.legal.combat_phase or obs.get("stack") or not req.legal.can_pass:
+            return None
+        src = getattr(self.player, "source", "llm")
+        return Decision(params={"choice": "no"}, source=f"plan:{src}", model=getattr(getattr(self.player, "provider", None), "model", None),
+                        rationale="standing preference: pass until my turn (stack empty, no combat)")
+
+    def _attach_public_log(self, req: DecisionRequest) -> None:
+        """Add the public game log since this seat's last decision (seat-visible: public actions only)."""
+        if self.player.kind != "llm":
+            return
+        try:
+            args = {"cursor": self.log_cursor} if self.log_cursor is not None else {"max_chars": 1500}
+            log = self.bridge.call("get_game_log", args, timeout=15)
+            self.log_cursor = log.get("cursor", self.log_cursor)
+            text = (log.get("log") or "").strip()
+            if text:
+                req.observation["recent_log"] = text[-2500:]
+        except BridgeError:
+            pass
+
+    def _ask(self, req: DecisionRequest) -> Decision:
+        budget = self.limits.llm_budget_requests
+        if budget is not None and self.player.kind == "llm" and self.stats.llm_requests >= budget:
+            self.rec.event("budget_exhausted", seat=self.info.seat, requests=self.stats.llm_requests)
+            return Decision(params=fallback_decision(req.legal), source="fallback", rationale="LLM request budget exhausted")
+        while True:
+            try:
+                return self.player.decide(req)
+            except InferencePaused as p:
+                waited = self._pause(p)
+                if not waited:
+                    raise
+
+    def _pause(self, p: InferencePaused) -> bool:
+        """Pause this seat (and so the game). Returns True to retry, False to give up."""
+        self.paused = True
+        self.rec.event("pause", seat=self.info.seat, reason=p.kind, message=p.message[:500])
+        if self.on_pause:
+            self.on_pause(self.info.seat, p)
+        if self.limits.max_pause_s <= 0:
+            return False
+        deadline = time.monotonic() + self.limits.max_pause_s
+        while time.monotonic() < deadline and not self.stop_event.is_set():
+            self.stop_event.wait(min(self.limits.pause_retry_s, max(1.0, deadline - time.monotonic())))
+            if self.stop_event.is_set():
+                return False
+            self.rec.event("resume_attempt", seat=self.info.seat)
+            self.paused = False
+            return True
+        return False
+
+    def _send(self, req: DecisionRequest, dec: Decision) -> dict[str, Any]:
+        problem = validate(dec.params, req.legal)
+        if problem is not None:
+            dec.invalid_attempts.append({"params": dec.params, "reason": problem})
+            self.rec.event("invalid_attempt", seat=self.info.seat, reason=problem, source=dec.source)
+            dec = Decision(params=fallback_decision(req.legal), source="fallback", model=dec.model,
+                           rationale=f"pre-send validation failed: {problem}", invalid_attempts=dec.invalid_attempts,
+                           usage=dec.usage, latency_ms=dec.latency_ms)
+        result: dict[str, Any] = {}
+        error: str | None = None
+        for _attempt in range(self.limits.max_engine_rejections + 1):
+            result = self.bridge.call("choose_action", dec.params)
+            error = result.get("error") if isinstance(result, dict) else None
+            if not error:
+                break
+            self.stats.engine_rejections += 1
+            self.rec.event("invalid_attempt", seat=self.info.seat, reason=f"engine: {str(error)[:300]}", source=dec.source)
+            self.player.on_rejected(req, dec, str(error))
+            dec.invalid_attempts.append({"params": dec.params, "reason": f"engine: {str(error)[:300]}"})
+            dec = Decision(params=fallback_decision(req.legal), source="fallback", model=dec.model,
+                           rationale="engine rejected the decision", invalid_attempts=dec.invalid_attempts,
+                           usage=dec.usage, latency_ms=dec.latency_ms)
+        self._count(dec)
+        self.rec.decision(req, dec, seat_info=self.seat_meta, engine_result=result, accepted=error is None,
+                          engine_error=str(error) if error else None)
+        chat = getattr(self.player, "pending_chat", None)
+        if chat:
+            self.player.pending_chat = None
+            try:
+                self.bridge.call("send_chat_message", {"message": chat}, timeout=10)
+            except BridgeError:
+                pass
+        if error:
+            # Still stuck: hand back to the loop with a fresh read of the pending state.
+            return self.bridge.call("pass_priority", {})
+        return result
+
+    def _count(self, dec: Decision) -> None:
+        s = self.stats
+        s.decisions += 1
+        if dec.source == "deterministic":
+            s.deterministic += 1
+        if dec.source.startswith("plan:"):
+            s.plan_auto += 1
+        if dec.source == "fallback":
+            s.fallbacks += 1
+        s.invalid_attempts += len(dec.invalid_attempts)
+        s.add_usage(dec.usage)
+        if dec.latency_ms is not None:
+            s.latencies.append(dec.latency_ms)

@@ -1,0 +1,33 @@
+# Four independent LLM seats driven by the mock provider (no inference): integration test of
+# independent sessions, prompts and recording through the real engine.
+[game]
+max_runtime_minutes = 30
+max_decisions_per_seat = 400
+
+[llm]
+provider = "mock"
+model = "mock"
+
+[sim]
+games = 1
+seed = 3
+
+[[seats]]
+name = "MockA"
+type = "llm"
+deck = "decks/precons/abzan-armor.dck"
+
+[[seats]]
+name = "MockB"
+type = "llm"
+deck = "decks/precons/jeskai-striker.dck"
+
+[[seats]]
+name = "MockC"
+type = "llm"
+deck = "decks/precons/mardu-surge.dck"
+
+[[seats]]
+name = "MockD"
+type = "llm"
+deck = "decks/precons/temur-roar.dck"
