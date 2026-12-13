@@ -471,3 +471,16 @@ def test_a_blocker_listed_twice_blocks_only_once():
     req.legal.choices.append(dict(req.legal.choices[0]))
     blk = decide(a, req).params.get("blockers", "")
     assert blk.count("pW:") == 1
+
+
+def test_play_deck_option_turns_one_pod_seat_into_the_human():
+    import argparse
+    from commander_lab.cli import _pod_with_human
+    pod = str(ROOT / "configs" / "core-combat-pod-v1.toml")
+    for deck in ("pantlaza", "lathril", "wilhelt", "eowyn"):
+        cfg = _pod_with_human(argparse.Namespace(deck=deck, pod=pod, name="Joe"))
+        humans = [s for s in cfg.seats if s.type == "human"]
+        assert len(humans) == 1 and humans[0].deck.stem == deck and humans[0].name == "Joe"
+        assert sorted(s.type for s in cfg.seats) == ["generalist", "generalist", "generalist", "human"]
+        assert not cfg.llm_seats
+    assert _pod_with_human(argparse.Namespace(deck="nope", pod=pod, name="Joe")) is None

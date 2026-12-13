@@ -25,3 +25,6 @@ engine-tools/target/
 credentials*.json
 .claude/settings.local.json
 
+
+# Built by launcher/build.cmd (source in launcher/)
+Play Commander.exe

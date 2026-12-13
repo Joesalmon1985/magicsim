@@ -118,13 +118,42 @@ def cmd_sim(args) -> int:
     return 0
 
 
+def _pod_with_human(args):
+    """A pod config (four AI seats) with the seat whose deck or name matches --deck turned into the human seat."""
+    from dataclasses import replace
+
+    from .config import load_config, validate_config
+
+    cfg = load_config(args.pod)
+    want = args.deck.lower()
+    idx = next((i for i, s in enumerate(cfg.seats) if s.deck.stem.lower() == want or s.name.lower() == want), None)
+    if idx is None:
+        choices = ", ".join(s.deck.stem for s in cfg.seats)
+        print(f"No seat with deck '{args.deck}' in {args.pod}. Choose one of: {choices}")
+        return None
+    others = {s.name.lower() for i, s in enumerate(cfg.seats) if i != idx}
+    name = args.name if args.name.lower() not in others else args.name + "1"
+    cfg.seats[idx] = replace(cfg.seats[idx], name=name, type="human", agent_config=None)
+    cfg.game.max_runtime_minutes = max(cfg.game.max_runtime_minutes, 240)
+    cfg.game.stall_minutes = max(getattr(cfg.game, "stall_minutes", 10) or 10, 60)
+    cfg.sim.games = 1
+    cfg.sim.concurrency = 1
+    validate_config(cfg)
+    return cfg
+
+
 def cmd_play(args) -> int:
     from .config import load_config
     from .engine import Engine, ProcessGroup, start_gui_client
     from .factory import make_player
     from .runner import Server, new_game_id, prepare_seats, run_game
 
-    cfg = load_config(args.config)
+    if getattr(args, "deck", None):
+        cfg = _pod_with_human(args)
+        if cfg is None:
+            return 2
+    else:
+        cfg = load_config(args.config)
     if not cfg.has_human:
         print("This config has no human seat; use `lab sim` for AI-only games.")
         return 2
@@ -241,6 +270,10 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("play", help="play a game in the XMage client against AI seats")
     p.add_argument("--config", default=str(REPO_ROOT / "configs" / "human-vs-3-claude.toml"))
+    p.add_argument("--deck", help="play this deck from --pod yourself (e.g. eowyn); the other seats keep their AI pilots")
+    p.add_argument("--pod", default=str(REPO_ROOT / "configs" / "core-combat-pod-v1.toml"),
+                   help="four-seat AI config used with --deck")
+    p.add_argument("--name", default="Joe", help="your player name with --deck")
     p.set_defaults(fn=cmd_play)
 
     s = sub.add_parser("sim", help="run headless games")

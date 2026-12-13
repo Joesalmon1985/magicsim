@@ -113,6 +113,9 @@ Push-Location (Join-Path $Root "engine-tools")
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "engine-tools build failed." }
 Pop-Location
 
+Step "Building the precon launcher (Play Commander.exe)"
+& (Join-Path $Root "launcher\build.cmd")
+
 Step "Checking everything"
 & $venvPy -m commander_lab doctor
 Write-Host ""

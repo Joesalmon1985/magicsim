@@ -42,6 +42,19 @@ All commands go through `lab.cmd` in the repository root.
 
 Batches that include Claude seats need `--yes-llm`, so a subscription-using run never starts by accident.
 
+### Play a precon against the Generalist AI
+
+Double-click **`Play Commander.exe`** in the repository folder, type your name and pick one of the four
+core-combat-pod-v1 precons. A console window starts the XMage server and opens the XMage client. Join the
+table it names, using the deck file it prints. The other three precons are piloted by the Generalist
+Combat Agent (no Claude, no tokens). The same thing from PowerShell:
+
+```powershell
+.\lab.cmd play --deck eowyn --name Joe      # or pantlaza, lathril, wilhelt
+```
+
+`scripts\setup.ps1` builds the exe; to rebuild it alone run `launcher\build.cmd`.
+
 ### Configs
 
 A config file is TOML with four `[[seats]]` and optional `[game]`, `[llm]` and `[sim]` sections. Examples are in [configs/](configs/):
