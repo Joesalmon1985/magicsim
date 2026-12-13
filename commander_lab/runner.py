@@ -62,6 +62,7 @@ class Server:
     run_dir: Path
     port: int = 0
     group: ProcessGroup = field(default_factory=ProcessGroup)
+    games: int = 0
 
     def start(self) -> Server:
         self.port = free_port(17171, span=9)  # main port and secondaryBindPort (+8)
@@ -190,7 +191,8 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         for i in bridge_seats:
             mcp_port = free_port(19000 + server.port % 100 * 10 + i)
             start_bridge(engine, group, server.port, seats[i].name, seats[i].deck, mcp_port,
-                         game_dir / "privileged" / f"seat{i}", table_id=table_id)
+                         game_dir / "privileged" / f"seat{i}", table_id=table_id,
+                         max_interactions_per_turn=cfg.game.bridge_max_interactions_per_turn)
             clients[i] = BridgeClient(mcp_port)
         for i in bridge_seats:
             seat = seats[i]
@@ -200,6 +202,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                             decklist=metas[i]["decklist"], deck_name=decks[i].name,
                             opponents=[{"name": m["name"], "commander": m["commander"]} for j, m in enumerate(metas) if j != i])
             limits = SeatLimits(max_decisions=cfg.game.max_decisions_per_seat,
+                                loop_guard_repeats=cfg.game.loop_guard_repeats,
                                 llm_budget_requests=cfg.llm.max_requests_per_seat,
                                 pause_retry_s=cfg.llm.pause_retry_minutes * 60,
                                 max_pause_s=cfg.llm.max_pause_minutes * 60)
@@ -212,6 +215,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         if waiting_humans and human_launcher:
             human_launcher(server.port, [s for s in seats if s.type == "human"][0])
         deadline = t_start + cfg.game.max_runtime_minutes * 60
+        last_turns, last_progress = None, time.monotonic()
         while True:
             if stop.is_set():
                 status_final, reason = "interrupted", "user_interrupt"
@@ -219,11 +223,24 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             if spec.poll() is not None:
                 status_final, reason = "completed", "game_over"
                 break
+            if not server.alive():
+                errors.append({"ts": time.time(), "where": "server", "message": "XMage server exited (see server.log)"})
+                status_final, reason = "failed", "server_crashed"
+                break
             if _spectator_gave_up(spec_log):
                 errors.append({"ts": time.time(), "where": "spectator", "message": "lost the server connection"})
                 status_final, reason = "failed", "spectator_disconnected"
                 break
             outcome_now = parse_privileged_outcome(game_dir, names)
+            if outcome_now["turns"] != last_turns:
+                last_turns, last_progress = outcome_now["turns"], time.monotonic()
+            elif cfg.game.stall_minutes and time.monotonic() - last_progress > cfg.game.stall_minutes * 60:
+                errors.append({"ts": time.time(), "where": "engine",
+                               "message": f"no new turn for {cfg.game.stall_minutes} minutes (turn {last_turns})"})
+                rec.event("engine_error", seat=None, where="stall_watchdog",
+                          message=f"no new turn for {cfg.game.stall_minutes} minutes at turn {last_turns}")
+                status_final, reason = "failed", "engine_stall"
+                break
             if outcome_now["game_over"]:
                 time.sleep(2)
                 status_final, reason = "completed", "game_over"
@@ -238,6 +255,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 break
             if time.monotonic() > deadline:
                 status_final, reason = "timeout", "max_runtime"
+                rec.event("timeout", seat=None, reason="max_runtime", minutes=cfg.game.max_runtime_minutes)
                 break
             time.sleep(1.0)
     except EngineError as exc:

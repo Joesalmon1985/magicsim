@@ -116,7 +116,7 @@ def export_dataset(
                 if d.get("restricted") and not include_restricted:
                     dropped_rows["restricted"] += 1
                     continue
-                if d.get("source") == "deterministic" and not include_deterministic:
+                if d.get("source") in ("deterministic", "loop_guard") and not include_deterministic:
                     dropped_rows["deterministic"] += 1
                     continue
                 row = {

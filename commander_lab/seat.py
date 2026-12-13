@@ -7,6 +7,8 @@ Player; validate; send it; record the decision with the engine's reply.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import threading
 import time
 from dataclasses import dataclass, field
@@ -29,6 +31,7 @@ class SeatLimits:
     pause_retry_s: float = 900.0       # wait before retrying after a usage limit
     max_pause_s: float = 0.0           # 0 = give up immediately when paused (sim); >0 = keep retrying
     llm_budget_requests: int | None = None  # per seat per game; None = unlimited
+    loop_guard_repeats: int = 8        # same question, same state, same answer this often: try the other answer
 
 
 @dataclass
@@ -93,6 +96,8 @@ class SeatController(threading.Thread):
         self.finished_reason: str | None = None
         self.error: str | None = None
         self.paused = False
+        self._repeat_turn: Any = None
+        self._repeats: dict[tuple, int] = {}
 
     # ------------------------------------------------------------------ loop
     def run(self) -> None:
@@ -135,7 +140,44 @@ class SeatController(threading.Thread):
         if dec is None:
             self._attach_public_log(req)
             dec = self._ask(req)
+        dec = self._loop_guard(req, dec)
         return self._send(req, dec)
+
+    def _loop_guard(self, req: DecisionRequest, dec: Decision) -> Decision:
+        """Break engine question loops by trying the other answer.
+
+        Some card implementations re-ask until they get a particular answer (for example a
+        yes/no "end the selection?" where "no" means continue). If the same question, in the
+        same game state, gets the same answer `loop_guard_repeats` times in one turn, answer
+        differently once. Plain priority passes are never touched (passing always progresses).
+        """
+        n = self.limits.loop_guard_repeats
+        if not n:
+            return dec
+        if req.turn != self._repeat_turn:
+            self._repeat_turn, self._repeats = req.turn, {}
+        legal = req.legal
+        params = dec.params
+        if legal.response_type == "select" and params.get("choice") == "no":
+            return dec
+        state = json.dumps([req.observation.get("board"), req.observation.get("stack")], sort_keys=True, default=str)
+        key = (req.action_type, req.message, req.context, legal.response_type, tuple(sorted(map(str, legal.choice_keys))),
+               hashlib.sha1(state.encode("utf-8")).hexdigest(), json.dumps(params, sort_keys=True))
+        self._repeats[key] = self._repeats.get(key, 0) + 1
+        if self._repeats[key] < n:
+            return dec
+        alt = None
+        if legal.response_type == "boolean":
+            alt = {"choice": "no" if str(params.get("choice")).lower() == "yes" else "yes"}
+        elif legal.can_pass and params.get("choice") not in (None, "no"):
+            alt = {"choice": "no"}
+        if alt is None or validate(alt, legal) is not None:
+            return dec
+        self._repeats[key] = 0
+        self.rec.event("loop_guard", seat=self.info.seat, message=req.message[:200], was=params, now=alt)
+        return Decision(params=alt, source="loop_guard", model=dec.model, usage=dec.usage, latency_ms=dec.latency_ms,
+                        rationale=f"same question answered {params} {n} times in this state; trying the other answer",
+                        invalid_attempts=dec.invalid_attempts)
 
     def _plan_auto(self, req: DecisionRequest) -> Decision | None:
         """Honour an LLM's standing 'pass until my turn' preference, conservatively.

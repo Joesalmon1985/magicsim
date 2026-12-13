@@ -229,11 +229,13 @@ def write_server_config(engine: Engine, dest: Path, port: int) -> Path:
     return dest
 
 
-def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, heap_mb: int = 2048,
+def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, heap_mb: int = 3072,
                  timeout: float = 600) -> subprocess.Popen:
     cfg = write_server_config(engine, run_dir / "server_config.xml", port)
     log = run_dir / "server.log"
-    args = [str(engine.java), JVM_OPENS, f"-Xmx{heap_mb}m", f"-Dxmage.config.path={cfg}",
+    # Exit on OutOfMemoryError so a starved server dies visibly (the runner fails the game and the
+    # batch starts a fresh server) instead of hanging the game until the runtime limit.
+    args = [str(engine.java), JVM_OPENS, f"-Xmx{heap_mb}m", "-XX:+ExitOnOutOfMemoryError", f"-Dxmage.config.path={cfg}",
             "-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
     proc = group.start("server", args, engine.root / "Mage.Server", log)
     wait_for(lambda: port_open(port), timeout, "XMage server start", proc, log)
@@ -284,14 +286,19 @@ def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Pa
 
 
 def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, deck: Path, mcp_port: int,
-                 seat_dir: Path, heap_mb: int = 1024, table_id: str | None = None) -> subprocess.Popen:
+                 seat_dir: Path, heap_mb: int = 1024, table_id: str | None = None,
+                 max_interactions_per_turn: int = 500) -> subprocess.Popen:
     seat_dir.mkdir(parents=True, exist_ok=True)
     jvm = [JVM_OPENS, f"-Xmx{heap_mb}m",
            "-Dxmage.bridge.server=localhost", f"-Dxmage.bridge.port={port}",
            f"-Dxmage.bridge.username={username}", f"-Dxmage.bridge.deck={deck}",
            f"-Dxmage.bridge.mcpPort={mcp_port}",
            f"-Dxmage.bridge.errorlog={seat_dir / 'bridge_errors.log'}",
-           f"-Dxmage.bridge.bridgelog={seat_dir / 'bridge.jsonl'}"]
+           f"-Dxmage.bridge.bridgelog={seat_dir / 'bridge.jsonl'}",
+           # The bridge silently auto-answers everything once a seat passes this many interactions in a
+           # turn (default 25, easily reached in four-player Commander). Our seat controller has its own
+           # loop guard and the runner a stall watchdog, so keep the bridge's cut-off as a last resort only.
+           f"-Dxmage.bridge.maxInteractionsPerTurn={max_interactions_per_turn}"]
     if table_id:
         jvm.append(f"-Dxmage.bridge.tableId={table_id}")
     if sys.platform == "darwin":

@@ -293,3 +293,14 @@ def test_attackers_validation():
     assert validate({"attackers": "all"}, legal) is None
     assert validate({"attackers": "p1,all"}, legal) is not None
     assert validate({"attackers": "p9"}, legal) is not None
+
+
+def test_optional_target_is_not_auto_picked():
+    raw = {"action_pending": True, "action_type": "GAME_TARGET", "response_type": "index", "required": False,
+           "can_cancel": True, "message": "Select up to one creature",
+           "choices": [{"index": 0, "id": "p72", "name": "Ape Token"}], "board": board("Me", [])}
+    r = req_from(raw)
+    assert r.legal.can_pass and try_resolve(r) is None
+    raw.update(required=True, can_cancel=False)
+    d = try_resolve(req_from(raw))
+    assert d is not None and d.params == {"choice": "p72"}

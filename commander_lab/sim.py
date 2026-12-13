@@ -58,11 +58,14 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                         log("LLM request budget for the run is used up; not starting more games")
                         return
                     idx = queue.pop(0)
-                if server is None or not server.alive():
+                recycle = server is not None and server.games >= cfg.sim.games_per_server
+                if server is None or not server.alive() or recycle:
                     if server:
                         server.stop()
-                    log(f"worker {wid}: starting XMage server")
+                    log(f"worker {wid}: starting XMage server" + (" (recycling after "
+                        f"{cfg.sim.games_per_server} games)" if recycle else ""))
                     server = Server(engine, run_dir).start()
+                server.games += 1
                 seats = seating_for(cfg.seats, idx, cfg.sim.rotate_seats)
                 game_id = new_game_id(idx + 1)
                 game_dir = run_dir / game_id
@@ -79,6 +82,9 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                     log(f"game {game_id} crashed: {type(exc).__name__}: {exc}")
                     out = GameOutcome(game_id=game_id, status="failed", termination_reason="crash", game_dir=game_dir)
                     server.stop()
+                    server = None
+                if out.status != "completed" and server is not None:
+                    server.stop()  # a failed or timed-out game may leave the server in a bad state
                     server = None
                 with lock:
                     results.append(out)

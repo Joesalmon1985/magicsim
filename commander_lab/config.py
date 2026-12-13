@@ -54,6 +54,9 @@ class GameConfig:
     max_runtime_minutes: float = 120.0
     max_decisions_per_seat: int = 3000
     show_spectator_window: bool = False
+    stall_minutes: float = 10.0                    # fail a game whose turn count stops advancing this long
+    bridge_max_interactions_per_turn: int = 500    # the bridge's own loop cut-off (it auto-answers past this)
+    loop_guard_repeats: int = 8                    # identical question answered the same way this often: try the other answer
 
 
 @dataclass
@@ -66,6 +69,7 @@ class SimConfig:
     max_total_llm_requests: int | None = None
     max_total_minutes: float | None = None
     validate_decks: bool = True
+    games_per_server: int = 2   # restart each worker's XMage server after this many games (memory)
 
 
 @dataclass

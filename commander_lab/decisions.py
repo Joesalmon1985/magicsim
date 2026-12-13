@@ -57,9 +57,11 @@ class LegalSpec:
         """Whether declining ("no") is an acceptable answer."""
         if self.response_type == BOOLEAN:
             return True
-        if self.response_type == SELECT:
+        if self.response_type in (SELECT, INDEX):
             # Priority selections and combat declarations can always be declined;
-            # targeting can be declined only when not required.
+            # targets and other index choices only when the engine says they are optional.
+            if self.response_type == INDEX and self.required is None and self.can_cancel is None:
+                return False  # no information: treat as forced, the safe reading
             if self.required is True and not self.can_cancel:
                 return False
             return True

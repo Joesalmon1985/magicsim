@@ -113,3 +113,44 @@ def test_max_decisions_guard(tmp_path):
     script = [select(CHOICES, board_=board("Alice", []))] * 10
     ctl, _, _ = run_seat(tmp_path, RandomLegalPlayer(seed=1), script, limits=SeatLimits(max_decisions=3))
     assert ctl.finished_reason == "max_decisions" and ctl.stats.decisions == 3
+
+
+class RepeatUntilYes(ScriptedBridge):
+    """Like the engine's 'end the selection?' loop: re-asks until it gets 'yes'."""
+
+    ASK = {"action_pending": True, "action_type": "GAME_ASK", "response_type": "boolean",
+           "message": "Creature selection", "context": "T5 PRECOMBAT_MAIN (Alice) YOUR_MAIN", "game_seq": 40}
+
+    def __init__(self):
+        super().__init__([])
+        self.answers = []
+
+    def call(self, tool, arguments=None, timeout=None):
+        self.calls.append((tool, arguments or {}))
+        if tool == "pass_priority":
+            return dict(self.ASK, board=board("Alice", []))
+        if tool == "choose_action":
+            self.answers.append(arguments.get("choice"))
+            return dict(GAME_OVER) if arguments.get("choice") == "yes" else dict(self.ASK, board_unchanged=True)
+        return {}
+
+
+def test_loop_guard_breaks_a_reasking_question(tmp_path):
+    rec = recorder(tmp_path)
+    bridge = RepeatUntilYes()
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "no", "reason": "continue"}))
+    ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, rec, threading.Event(),
+                         SeatLimits(loop_guard_repeats=5))
+    ctl.run()
+    assert ctl.finished_reason == "game_over"
+    assert bridge.answers == ["no"] * 4 + ["yes"]
+    srcs = [r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")]
+    assert srcs[-1] == "loop_guard"
+
+
+def test_loop_guard_never_touches_priority_passes(tmp_path):
+    script = [select(CHOICES, board_=board("Alice", []))] + [select(CHOICES, board_unchanged=True)] * 20 + [GAME_OVER]
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "no", "reason": "pass"}))
+    ctl, _, rec = run_seat(tmp_path, player, script, limits=SeatLimits(loop_guard_repeats=3))
+    srcs = {r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")}
+    assert "loop_guard" not in srcs
