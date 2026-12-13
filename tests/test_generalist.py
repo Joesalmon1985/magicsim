@@ -511,3 +511,22 @@ def test_paid_mulligan_keeps_a_flooded_hand_rather_than_going_down_a_card():
                card("Feed the Swarm", mana_cost="{1}{B}"), card("Dread Summons", mana_cost="{X}{B}{B}")]
     assert decide(a, mull_req(flooded, free=False)).params == {"choice": "no"}
     assert decide(a, mull_req(flooded, free=True)).params == {"choice": "yes"}  # the free one is still taken
+
+
+def test_never_a_lone_blocker_on_a_menace_attacker():
+    # benchmark game ccp-bench20-final g06: a single block on menace Lathril was dropped by the engine, re-asked forever
+    a = agent("Wilhelt, the Rotcleaver")
+    wall = perm("Gleaming Overseer", 1, 4, id="pW")
+    lathril = perm("Lathril, Blade of the Elves", 2, 3, id="pL", rules=["Menace",
+                   "Whenever {this} deals combat damage to a player, create that many 1/1 green Elf Warrior creature tokens."])
+    blk = decide(a, block_req([wall], [lathril])).params.get("blockers", "")
+    assert "pW:pL" not in blk
+
+
+def test_a_block_prompt_that_keeps_returning_gets_no_blocks():
+    a = agent()
+    wall = perm("Wall", 4, 4, id="pW")
+    req = block_req([wall], [perm("Bear", 2, 2, id="pA")])
+    assert decide(a, req).params.get("blockers") == "pW:pA"
+    decide(a, req)
+    assert decide(a, req).params == {"choice": "no"}

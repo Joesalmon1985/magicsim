@@ -9,6 +9,7 @@ weights. Specialists that do not apply return an empty list.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
 from ...catalogue import COLOR_LETTERS, fold, mana_symbols
@@ -583,6 +584,13 @@ class BlockSpecialist(Specialist):
                 if aid not in seen:
                     seen.add(aid)
                     attackers.append(fighter_from(view.perms_by_id.get(aid), a, ctx.valuer, view))
+        # Loop guard: the engine re-asks when it silently drops an illegal block. After the same prompt has come
+        # back twice this turn, declare no blocks rather than repeat (benchmark game ccp-bench20-final g06).
+        prompt_key = (view.turn, view.active_player, frozenset(seen))
+        ctx.memory.block_prompts[prompt_key] += 1
+        if ctx.memory.block_prompts[prompt_key] > int(ctx.p("max_same_block_prompt", 2)):
+            ctx.memory.unsupported["engine_ignored:blockers"] += 1
+            return [self.rec(PASS, 50.0, "the same block prompt keeps returning: declare no blocks")]
         blockers = []
         seen_b: set[str] = set()
         for c in ctx.choices:
@@ -606,6 +614,10 @@ class BlockSpecialist(Specialist):
                 continue
             used.add(b)
             pairs.append((b, a))
+        # menace: a lone blocker is illegal, and the engine drops it without an error
+        by_id = {f.id: f for f in attackers}
+        count = Counter(a for _, a in pairs)
+        pairs = [(b, a) for b, a in pairs if not ("menace" in getattr(by_id.get(a), "keywords", set()) and count[a] < 2)]
         if not pairs:
             return [self.rec(PASS, 2.0, plan.reason, **plan.features)]
         return [self.rec({"blockers": ",".join(f"{b}:{a}" for b, a in pairs)}, 10.0, plan.reason, **plan.features),

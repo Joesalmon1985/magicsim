@@ -154,6 +154,7 @@ class Memory:
     specialist_counts: Counter = field(default_factory=Counter)
     cast_attempts: Counter = field(default_factory=Counter)      # (turn, choice id, name) -> times chosen
     bad_blockers: dict[int, set] = field(default_factory=dict)   # turn -> blocker ids the engine refused
+    block_prompts: Counter = field(default_factory=Counter)      # (turn, active player, attackers) -> times asked
 
     def turns_without_attack(self) -> int:
         if not self.my_turns:

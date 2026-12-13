@@ -85,6 +85,7 @@ aggression_start_turn = 6        # rounds
 crackback_multi_share = 0.6      # share of an opponent's power assumed to swing back at us while 2+ opponents live
 crackback_weight = 1.0           # penalty per life point the crack-back would take us below attack_keep_blockers_life
 max_same_choice_per_turn = 2     # loop guard: the same spell chosen this often in one turn is not chosen again
+max_same_block_prompt = 2        # loop guard: a block prompt that keeps returning (engine dropped our block) gets no blocks
 aggression_per_turn = 0.15
 leader_tiebreak = 0.05           # per point of life above the table average
 max_attack_search = 6            # attackers considered individually in the bounded search
