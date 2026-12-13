@@ -85,7 +85,10 @@ class LLMPlayer(Player):
 
     @property
     def source(self) -> str:
-        return f"llm:{self.provider.model if self.provider.name != 'claude-code' else 'claude-' + self.provider.model}"
+        m = self.provider.model
+        if self.provider.name == "claude-code" and not m.startswith("claude-"):
+            m = "claude-" + m  # keeps "llm:claude" in the label, which marks the row restricted
+        return f"llm:{m}"
 
     def on_game_start(self, info: SeatInfo) -> None:
         super().on_game_start(info)
