@@ -443,3 +443,22 @@ def test_fetch_land_is_cracked_from_truncated_ability_text():
         {"name": "Terramorphic Expanse", "index": 0, "action": "activate", "id": "pX",
          "playable_abilities": ["{T}, Sacrifice {this}: Search your library for a ..."]}])
     assert decide(a, req).params == {"choice": "pX"}
+
+
+def test_profile_cast_preferences_apply_to_non_creature_spells():
+    a = agent("Wilhelt, the Rotcleaver")
+    me = player("Me", me=True, battlefield=[land("Swamp")] * 6 + [perm(f"Zombie Token", 2, 2) for _ in range(4)])
+    req = request(me=me, opps=[player("Opp")], choices=[
+        {"name": "Empty the Laboratory", "action": "cast", "id": "pE", "index": 0, "mana_cost": "{X}{X}{U}"}])
+    assert decide(a, req).params == {"choice": "no"}
+
+
+def test_wilhelt_sacrifices_a_spare_zombie_to_draw_and_pays_for_tokens():
+    a = agent("Wilhelt, the Rotcleaver")
+    tok = perm("Zombie Token", 2, 2, rules=["Decayed"])
+    me = player("Me", me=True, battlefield=[land("Swamp"), land("Swamp"), tok])
+    ask = dict(response_type="boolean", action_type="GAME_ASK", step="END_TURN")
+    assert decide(a, request(me=me, opps=[player("Opp")], message="Sacrifice a Zombie and draw a card?", **ask)).params == {"choice": "yes"}
+    assert decide(a, request(me=me, opps=[player("Opp")], message="Pay {1}{B} and create a 2/2 black Zombie creature token?", **ask)).params == {"choice": "yes"}
+    bare = player("Me", me=True, battlefield=[perm("Death Baron", 2, 2)])
+    assert decide(a, request(me=bare, opps=[player("Opp")], message="Sacrifice a Zombie and draw a card?", **ask)).params == {"choice": "no"}

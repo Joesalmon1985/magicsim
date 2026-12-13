@@ -5,6 +5,8 @@ It does not use LLM inference, neural networks, external decision services or ra
 The same request in the same game state always gives the same answer. One implementation pilots
 every deck; a deck profile changes preferences, never code.
 
+How it plays each of the four benchmark decks: [generalist-v1-decks.md](generalist-v1-decks.md).
+
 Seat type `generalist` (see `configs/core-combat-pod-v1.toml`). Code is in `commander_lab/agents/generalist/`.
 
 ## How a decision is made

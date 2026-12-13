@@ -423,7 +423,6 @@ class CreatureSpecialist(Specialist):
                 if ok:
                     score += 1.5 + best_v * 0.2
                     reasons.append("comes with removal")
-            score += ctx.profile.cast_bonus.get(fold(c.get("name", "")), 0.0)
             out.append(self.rec({"choice": choice_key(c)}, score, "; ".join(reasons), mv=mv))
         return out
 
@@ -1016,6 +1015,16 @@ class SequencingSpecialist(Specialist):
     def evaluate(self, ctx: Context) -> list[Recommendation]:
         view = ctx.view
         out = []
+        for c in ctx.choices:
+            if not is_cast(c):
+                continue
+            # deck-profile preferences and catalogue vetoes apply to every spell, in every phase
+            e = card_of(ctx, c) or {}
+            pref = ctx.profile.cast_bonus.get(fold(c.get("name", "")), 0.0)
+            if pref:
+                out.append(self.rec({"choice": choice_key(c)}, pref, f"deck profile preference {pref:+g}"))
+            if e.get("never_cast"):
+                out.append(self.rec({"choice": choice_key(c)}, -20.0, "catalogue: never cast"))
         if not (view.my_turn and view.is_main_phase):
             return out
         spells = [c for c in ctx.choices if is_cast(c)]
@@ -1024,6 +1033,7 @@ class SequencingSpecialist(Specialist):
             cls = set(e.get("classes", []))
             bonus = 0.0
             why = []
+
             if c.get("action") == "land":
                 bonus += 2.0
                 why.append("land before spells")
@@ -1134,6 +1144,17 @@ class GenericChoiceSpecialist(Specialist):
             cost = int(m.group(1)) if m else 2
             ok = view.me.life - cost >= ctx.p("life_payment_floor", 10)
             return [self.rec({"choice": "yes" if ok else "no"}, 2.0, f"pay {cost} life? life {view.me.life}")]
+        if msg.startswith("sacrifice") and ("draw" in msg or "create" in msg):
+            fodder = [p for p in view.me.creatures if (p.is_token or p.has("decayed")) and not p.is_commander]
+            if fodder:
+                return [self.rec({"choice": "yes"}, 2.5, f"sacrifice a spare body ({fodder[0].name}) for value")]
+            return [self.rec({"choice": "no"}, 2.0, "no token or decayed creature to spare")]
+        mpay = re.match(r"pay ((?:\{[^}]+\})+) and (create|draw|put|return)", msg)
+        if mpay and "life" not in msg:
+            cost = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", mpay.group(1)))
+            ok = view.available_mana() >= cost
+            return [self.rec({"choice": "yes" if ok else "no"}, 2.5,
+                             f"pay {cost} mana to {mpay.group(2)}: {'affordable' if ok else 'not enough untapped mana'}")]
         if "kicker" in msg or "pay {" in msg and "return this card" in msg:
             return [self.rec({"choice": "yes"}, 2.0, "pay the optional cost when the engine offers it")]
         if "exert" in msg:

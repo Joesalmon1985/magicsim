@@ -75,6 +75,7 @@ def analyse_game(gdir: Path, cat: Catalogue | None) -> dict[str, Any]:
     library_last: dict[str, int] = {}
     eliminated_turn: dict[str, int] = {}
     turn = 0
+    turn_order: list[str] = []
     removal_names = set()
     observer = load_jsonl(gdir / "privileged" / "game_events.jsonl")
     if observer:
@@ -88,6 +89,8 @@ def analyse_game(gdir: Path, cat: Catalogue | None) -> dict[str, Any]:
         if ev.get("type") == "turn_change":
             turn = ev.get("turn") or turn
         st = ev.get("state") or (ev if ev.get("type") == "state_snapshot" else None)
+        if st and st.get("active_player") in per and st["active_player"] not in turn_order:
+            turn_order.append(st["active_player"])
         if st:
             turn = int(st.get("turn") or turn)
             for p in st.get("players", []):
@@ -191,6 +194,7 @@ def analyse_game(gdir: Path, cat: Catalogue | None) -> dict[str, Any]:
             cause = "unknown (engine reported loss)"
         causes[victim] = {"cause": cause, "turn": eliminated_turn.get(victim), "final_life": life}
     g["eliminations"] = causes
+    g["turn_order"] = turn_order or names
     g["life_final"] = life_last
     g["damage_received"] = {v: dict(c) for v, c in dmg_to.items()}
     g["commander_damage"] = {v: dict(c) for v, c in cmd_dmg.items() if c}
@@ -246,7 +250,7 @@ def summarize(games: list[dict[str, Any]]) -> dict[str, Any]:
     done = [g for g in games if g["status"] == "completed" and g["winner"]]
     wins = Counter(g["winner"] for g in done)
     players = sorted({n for g in games for n in g["seat_order"]})
-    seat_wins = Counter(g["seat_order"].index(g["winner"]) for g in done)
+    seat_wins = Counter(g["turn_order"].index(g["winner"]) for g in done if g["winner"] in g["turn_order"])
     agg = {p: Counter() for p in players}
     dec = {p: Counter() for p in players}
     lead = {p: Counter() for p in players}
@@ -309,11 +313,11 @@ def render(s: dict[str, Any], games: list[dict[str, Any]], title: str) -> str:
     for p in sorted(s["per_player_totals"]):
         L.append(f"| {p} | {s['wins'].get(p, 0)} | {s['first_eliminated'].get(p, 0)} |")
     L.append("")
-    L.append("Wins by seat position (0 = first in turn order): " + ", ".join(f"seat {k}: {v}" for k, v in s["wins_by_seat_position"].items()))
-    L += ["", "## Per-game outcomes", "", "| Game | Seats (turn order) | Winner | Rounds (player-turns) | Eliminations (round: player — cause) |", "|---|---|---|---|---|"]
+    L.append("Wins by position in the actual turn order (0 = took the first turn): " + ", ".join(f"position {k}: {v}" for k, v in s["wins_by_seat_position"].items()))
+    L += ["", "## Per-game outcomes", "", "| Game | Turn order (actual) | Winner | Rounds (player-turns) | Eliminations (round: player — cause) |", "|---|---|---|---|---|"]
     for g in games:
         el = "; ".join(f"R{v['turn']}: {k} — {v['cause']}" for k, v in g["eliminations"].items())
-        L.append(f"| {g['game_id'][-9:]} | {', '.join(g['seat_order'])} | {g['winner'] or '—'} | {g.get('rounds')} ({g['turns']}) | {el} |")
+        L.append(f"| {g['game_id'][-9:]} | {', '.join(g['turn_order'])} | {g['winner'] or '—'} | {g.get('rounds')} ({g['turns']}) | {el} |")
     L += ["", "## Play statistics (totals over all games)", "",
           "| Player | Combat dmg to opps | Other life loss to opps | Spells cast | Creatures cast | Commander casts | Tokens | "
           "Attack decls | Attackers | Unblocked | Blocks made | Removal spells | Library decrease | Mana efficiency |",

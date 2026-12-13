@@ -53,9 +53,11 @@ A config file is TOML with four `[[seats]]` and optional `[game]`, `[llm]` and `
 | `one-claude-three-native.toml` | One Claude seat against XMage's AI |
 | `native-4.toml` | Four XMage AI seats (fast, no inference) |
 | `bridge-4.toml` | Heuristic and random-legal seats (exercises the full decision pipeline, no inference) |
+| `core-combat-pod-v1.toml` | Benchmark pod: four unmodified precons, each piloted by the Generalist Combat Agent (no inference) |
 | `mock-llm-4.toml` | Four LLM-pipeline seats with a mock model (no inference) |
 
-Seat `type` is one of `human`, `llm`, `native`, `heuristic` or `random`. `model` (for example `haiku` or `sonnet`) can be set per seat or in `[llm]`.
+Seat `type` is one of `human`, `llm`, `native`, `generalist`, `heuristic` or `random`. A `generalist` seat may set
+`agent_config` (default `configs/agents/generalist-v1.toml`). `model` (for example `haiku` or `sonnet`) can be set per seat or in `[llm]`.
 
 ### Your own decks
 
@@ -86,6 +88,17 @@ The full schema is in [docs/DATA_SCHEMA.md](docs/DATA_SCHEMA.md).
 
 Decisions made by Claude are recorded, but `lab export` leaves them out unless you pass `--include-restricted`. Anthropic's consumer terms restrict using model outputs to train other models, so including them is your call. The reasons are in [docs/research/claude-auth.md](docs/research/claude-auth.md).
 
+### Generalist Combat Agent benchmark
+
+```powershell
+.\lab.cmd sim --config configs\core-combat-pod-v1.toml --games 20 --concurrency 3 --seed 2026 --run-id ccp-bench20
+.\.venv\Scripts\python scripts\benchmark_report.py runs\ccp-bench20 --out runs\ccp-bench20\benchmark.md --json runs\ccp-bench20\benchmark.json
+.\.venv\Scripts\python scripts\benchmark_deck_stats.py data\catalogue\core-combat-pod-v1.json
+.\.venv\Scripts\python -m commander_lab.catalogue build --name core-combat-pod-v1 decks\benchmark\core-combat-pod-v1\pantlaza.txt decks\benchmark\core-combat-pod-v1\lathril.txt decks\benchmark\core-combat-pod-v1\wilhelt.txt decks\benchmark\core-combat-pod-v1\eowyn.txt
+```
+
+See [docs/agents/generalist-v1.md](docs/agents/generalist-v1.md), [the per-deck guide](docs/agents/generalist-v1-decks.md) and [docs/benchmarks/core-combat-pod-v1.md](docs/benchmarks/core-combat-pod-v1.md).
+
 ## Tests
 
 ```powershell
@@ -102,3 +115,6 @@ Decisions made by Claude are recorded, but `lab export` leaves them out unless y
 - [Data schema](docs/DATA_SCHEMA.md)
 - [Manual acceptance test](docs/MANUAL_ACCEPTANCE.md)
 - [MVP report](docs/MVP_REPORT.md)
+- [Generalist Combat Agent v1](docs/agents/generalist-v1.md)
+- [How the Generalist agent plays each deck](docs/agents/generalist-v1-decks.md)
+- [Benchmark core-combat-pod-v1](docs/benchmarks/core-combat-pod-v1.md)
