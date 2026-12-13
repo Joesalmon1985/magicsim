@@ -1,0 +1,35 @@
+# Smoke test for mixed-power tables: the two cEDH decks the pinned XMage fully supports (Blue Farm, Kinnan)
+# against two Bracket 2 precons, every seat on the Generalist agent (GCA-001 code, all-decks catalogue).
+# The Generalist does not know cEDH combos; this checks that the decks run, not how well they are piloted.
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+
+[sim]
+games = 1
+seed = 1
+rotate_seats = true
+
+[[seats]]
+name = "Bluefarm"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "agents/generalist-v1-play.toml"
+
+[[seats]]
+name = "Kinnan"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+agent_config = "agents/generalist-v1-play.toml"
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+agent_config = "agents/generalist-v1-play.toml"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+agent_config = "agents/generalist-v1-play.toml"

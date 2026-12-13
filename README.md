@@ -42,15 +42,18 @@ All commands go through `lab.cmd` in the repository root.
 
 Batches that include Claude seats need `--yes-llm`, so a subscription-using run never starts by accident.
 
-### Play a precon against the Generalist AI
+### Play against the Generalist AI
 
-Double-click **`Play Commander.exe`** in the repository folder, type your name and pick one of the four
-core-combat-pod-v1 precons. A console window starts the XMage server and opens the XMage client. Join the
-table it names, using the deck file it prints. The other three precons are piloted by the Generalist
-Combat Agent (no Claude, no tokens). The same thing from PowerShell:
+Double-click **`Play Commander.exe`** in the repository folder, type your name, pick your deck and tick three
+opponents. You can choose from the four Bracket 2 precons and the cEDH tournament lists (Blue Farm and Kinnan;
+Sisay and RogThras wait on cards the pinned XMage lacks, see `decks/benchmark/cedh-pod-v1/README.md`). A
+console window starts the XMage server and opens the client. Join the table it names, using the deck file it
+prints. Every opponent is piloted by the Generalist Combat Agent (GCA-001, no Claude, no tokens). It plays the
+cEDH lists as ordinary midrange decks and does not know their combos yet. From PowerShell:
 
 ```powershell
-.\lab.cmd play --deck eowyn --name Joe      # or pantlaza, lathril, wilhelt
+.\lab.cmd play --deck kinnan --opponents bluefarm,pantlaza,eowyn --name Joe
+.\lab.cmd play --deck eowyn --name Joe      # one precon against the other three
 ```
 
 `scripts\setup.ps1` builds the exe; to rebuild it alone run `launcher\build.cmd`.

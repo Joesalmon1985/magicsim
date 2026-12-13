@@ -99,3 +99,30 @@ decides legality: the engine offers the legal choices, the catalogue only says w
 Each deck has a machine-readable profile in `data/profiles/core-combat-pod-v1/` (opening-hand rules, colour needs,
 commander timing, cast preferences, aggression) written from our own reading of the lists and public deck guides.
 Profiles change preferences only; every seat runs the same Generalist agent code.
+
+## Results
+
+All runs: `configs/core-combat-pod-v1.toml`, seed 2026, 20 games, seats rotated so that each deck sits in each
+table position 5 times (XMage still rolls for who starts; the reports show the actual turn order), 3 games
+in parallel, 0 LLM requests in every run.
+
+| Run | Agent commit | Games run | Legitimate winners | Pantlaza | Lathril | Wilhelt | Éowyn | Mean rounds | Report |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `1c66786` | 20 | 20 | 6 | 5 | 5 | 4 | 11.3 | [run 1](../../examples/ccp-bench20-report.md) |
+| 2 | `123dd5c` | 20 | 19 (one engine stall: menace block loop, fixed in `9797b3b`) | 9 | 6 | 1 | 3 | 11.8 | [run 2](../../examples/ccp-bench20-run2-report.md) |
+| **GCA-001** | **`9797b3b`** | 19 (g18 never started: a harness file lock, fixed afterwards) | **19** | 11 | 5 | 1 | 2 | 11.5 | [GCA-001](../../examples/ccp-bench20-gca001-report.md) |
+
+Decision latency is about 1.4 ms on average. Fallback decisions: 0–2 per run, out of about 27,000.
+
+**Reading these numbers.** Twenty games cannot rank four decks. A 95% Wilson interval on 11 wins in 19 is roughly
+36–77%. Pantlaza's lead in the last two runs is suggestive, not established, and Wilhelt's 5 → 1 drop may be
+noise as much as an effect of the fixes. The benchmark shows that the agent finishes games with legitimate
+winners, in about 11–12 rounds and with fast decisions. It does not yet show which deck is stronger.
+
+Detailed analysis of one complete game: [examples/ccp-bench20-g02-analysis.md](../../examples/ccp-bench20-g02-analysis.md)
+(timeline: [ccp-bench20-g02-timeline.md](../../examples/ccp-bench20-g02-timeline.md)).
+
+Reproduce:
+
+    .\lab.cmd sim --config configs\core-combat-pod-v1.toml --games 20 --concurrency 3 --seed 2026 --run-id ccp-bench20
+    .\.venv\Scripts\python scripts\benchmark_report.py runs\ccp-bench20 --out runs\ccp-bench20\benchmark.md --json runs\ccp-bench20\benchmark.json

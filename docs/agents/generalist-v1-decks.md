@@ -201,10 +201,23 @@ baseline is 1.0, +1.0 on other players' turns and +0.5 while the stack is non-em
   - Never cast Éowyn.
   - First out, in round 8, to Lathril's Elf tokens.
 
+## Fixes after the first benchmark runs
+
+- Removal never targets an indestructible permanent with a destroy or damage effect (Putrefy had been
+  spent on a Théoden carrying an indestructible counter).
+- On a paid mulligan the agent keeps a hand one land over the profile maximum rather than go down a card,
+  and it counts surplus lands that London-mulligan bottoming would remove (Wilhelt had shipped 5 lands + 2
+  spells and kept six cards with two lands).
+- No lone blocker on a menace attacker, plus a guard against block prompts that keep returning (one game
+  stalled when Wilhelt blocked menace Lathril with one creature 2,695 times).
+- One block per blocker even if the engine lists a creature twice.
+
 ## Known limitations that apply to every deck
 
 - **Commanders arrive late.** In the first game the commanders were cast in rounds 7 (Lathril),
-  9 (Wilhelt) and 11 (Pantlaza), and Éowyn never was. Each priority decision takes the single best
+  9 (Wilhelt) and 11 (Pantlaza), and Éowyn never was. The 20-game benchmarks confirm it: commander
+  casts per deck over 20 games were 12–24, and that count includes recasts, so in many games a
+  commander never came down. Each priority decision takes the single best
   action. Land drops (≈ 10), early ramp (6–9) and mid-sized creatures (5–8 with bonuses) often outscore
   the commander's 7 and spend the mana first. This is the clearest tuning target for the next cycle,
   either through `commander_base` or a "hold mana for the commander" rule. It has deliberately not been

@@ -1,0 +1,103 @@
+# Play-table copy of GCA-001 (configs/agents/generalist-v1.toml): identical weights, parameters and code;
+# only the catalogue differs, covering all eight lab decks. Do not tune here: GCA-001 stays frozen.
+# Generalist Combat Agent v1: weights and parameters.
+# Every number here is a tunable gene: the arbiter multiplies each specialist's score by its weight,
+# and the specialists read their thresholds from [params]. Keep values flat and numeric so an
+# evolutionary optimiser can mutate them without knowing the code.
+
+name = "generalist-v1-play"
+catalogue = "data/catalogue/lab-decks-v1.json"   # play tables: covers every deck the launcher offers
+profiles_dir = "data/profiles/core-combat-pod-v1"
+
+[weights]
+mulligan = 1.0
+land = 1.0
+mana = 1.0
+ramp = 1.0
+creature = 1.0
+card_advantage = 1.0
+attack = 1.0
+block = 1.0
+threat = 1.0
+targeting = 1.0
+removal = 1.0
+protection = 1.0
+board_wipe = 1.0
+commander = 1.0
+activated = 1.0
+sacrifice = 1.0
+priority = 1.0
+sequencing = 1.0
+tribal = 1.0
+
+[params]
+# priority / arbiter
+pass_score = 1.0                 # an action must beat this total to be taken instead of passing
+# mulligan
+mull_min_lands = 2
+mull_max_lands = 5
+mull_ideal_lands = 3
+mull_free_first = 1              # take the free first mulligan on a marginal hand (1 = yes)
+mull_needs_commander_color = 1
+# land selection
+land_untapped_bonus = 2.0
+land_needed_color_bonus = 1.5
+land_fetch_bonus = 0.5
+# mana / ramp
+ramp_early_turns = 5
+ramp_base = 6.0
+ramp_late = 2.0
+rock_early_bonus = 3.0
+# creature development
+creature_base = 4.0
+creature_value_per_mv = 0.6
+creature_haste_precombat_bonus = 1.5
+creature_curve_bonus = 1.0
+# card advantage
+draw_base = 3.0
+draw_small_hand_bonus = 2.0
+draw_hand_threshold = 3
+draw_life_floor = 12             # don't pay life to draw below this
+# tribal synergy
+tribal_payoff_bonus = 1.5
+tribal_member_bonus = 0.8
+# commander
+commander_base = 7.0
+commander_tax_penalty = 0.6      # per 2 mana of tax
+# removal
+removal_base = 4.0
+removal_min_target_value = 3.0
+removal_threat_bonus = 3.0
+instant_removal_hold = 1         # hold instant removal for the opponent's end step unless a threat appears
+# board wipes
+wipe_advantage_threshold = 8.0   # opponents' creature value minus ours (after spares) needed to wipe
+wipe_base = 6.0
+# protection
+protect_board_value_min = 8.0
+# activated abilities
+activation_cap_per_turn = 3      # same source and ability at most this often per turn
+activation_base = 1.5
+# combat: attacking
+attack_trade_tolerance = 0.0     # accept trades whose value balance is at least this
+attack_keep_blockers_life = 12   # below this life, keep enough blockers back against the biggest crack-back
+attack_lethal_bonus = 50.0
+attack_elimination_bonus = 30.0
+attack_trigger_bonus = 1.5
+aggression_start_turn = 6        # rounds
+crackback_multi_share = 0.6      # share of an opponent's power assumed to swing back at us while 2+ opponents live
+crackback_weight = 1.0           # penalty per life point the crack-back would take us below attack_keep_blockers_life
+max_same_choice_per_turn = 2     # loop guard: the same spell chosen this often in one turn is not chosen again
+max_same_block_prompt = 2        # loop guard: a block prompt that keeps returning (engine dropped our block) gets no blocks
+aggression_per_turn = 0.15
+leader_tiebreak = 0.05           # per point of life above the table average
+max_attack_search = 6            # attackers considered individually in the bounded search
+# combat: blocking
+chump_life_threshold = 10        # chump only when incoming damage would put us at or below this
+block_trade_tolerance = 0.5
+block_trigger_bonus = 1.5
+max_block_search = 5
+# progression / safeguards
+stall_rounds_without_attack = 3  # after this many of our turns without attacking, lower attack thresholds
+stall_aggression_step = 0.5
+x_spell_reserve = 0                # mana held back when choosing X
+life_payment_floor = 10

@@ -7,6 +7,12 @@ every deck; a deck profile changes preferences, never code.
 
 How it plays each of the four benchmark decks: [generalist-v1-decks.md](generalist-v1-decks.md).
 
+**Frozen reference: GCA-001.** The agent at commit `9797b3b` (code in `commander_lab/agents/generalist/`,
+config `configs/agents/generalist-v1.toml`) is the frozen reference competitor GCA-001. Later work (the
+Competitive Commander Agent, CCA-001; brief in [../briefs/competitive-commander-agent-v1.md](../briefs/competitive-commander-agent-v1.md))
+must add an improved version alongside it, not change it. Benchmark results:
+[../benchmarks/core-combat-pod-v1.md](../benchmarks/core-combat-pod-v1.md#results).
+
 Seat type `generalist` (see `configs/core-combat-pod-v1.toml`). Code is in `commander_lab/agents/generalist/`.
 
 ## How a decision is made
@@ -88,6 +94,13 @@ to us, and whether it threatens lethal. These values feed every choice:
 - The loop guard stops a spell from being re-chosen after `max_same_choice_per_turn` failed attempts
   in one turn.
 - X costs shrink after a failed payment.
+- Blocks: never a lone blocker on a menace attacker, and a block prompt that comes back more than
+  `max_same_block_prompt` times in one turn gets "no blocks". XMage drops an illegal block silently and
+  asks again, which once stalled a benchmark game.
+- Removal that only destroys or deals damage ignores indestructible permanents (printed, granted, or from a
+  counter) when it looks for a worthwhile target.
+- Engine side: the bridge's mana auto-payer skips a source it has tapped three times in a row for one payment
+  (`patches/mage-bench/0001-bridge-mana-source-loop-guard.patch`, applied by `scripts/setup.ps1`).
 - The runner's stall and timeout limits stay in force. A timeout is recorded as a failed experiment.
   The agent never forces a winner.
 

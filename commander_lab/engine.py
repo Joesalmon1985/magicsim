@@ -245,7 +245,16 @@ def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, 
     db_dir.mkdir(parents=True, exist_ok=True)
     canonical = card_db_path(engine)
     if canonical.exists() and not (db_dir / canonical.name).exists():
-        shutil.copy2(canonical, db_dir / canonical.name)
+        # Another process (a deck check, a catalogue build) may hold a byte-range lock for a moment:
+        # retry instead of failing the whole run (it once killed a 20-game benchmark at game 18).
+        for attempt in range(12):
+            try:
+                shutil.copy2(canonical, db_dir / canonical.name)
+                break
+            except PermissionError:
+                if attempt == 11:
+                    raise
+                time.sleep(5)
     proc = group.start("server", args, run_dir, log)
     wait_for(lambda: port_open(port), timeout, "XMage server start", proc, log)
     return proc

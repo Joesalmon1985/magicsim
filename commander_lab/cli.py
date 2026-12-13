@@ -118,6 +118,56 @@ def cmd_sim(args) -> int:
     return 0
 
 
+# Decks the launcher and `lab play --deck/--opponents` know by short name. cEDH decks marked False need cards the
+# pinned XMage does not implement yet (see decks/benchmark/cedh-pod-v1/README.md).
+KNOWN_DECKS = {
+    "pantlaza": ("decks/benchmark/core-combat-pod-v1/pantlaza.txt", True),
+    "lathril": ("decks/benchmark/core-combat-pod-v1/lathril.txt", True),
+    "wilhelt": ("decks/benchmark/core-combat-pod-v1/wilhelt.txt", True),
+    "eowyn": ("decks/benchmark/core-combat-pod-v1/eowyn.txt", True),
+    "bluefarm": ("decks/benchmark/cedh-pod-v1/bluefarm.txt", True),
+    "kinnan": ("decks/benchmark/cedh-pod-v1/kinnan.txt", True),
+    "sisay": ("decks/benchmark/cedh-pod-v1/sisay.txt", False),
+    "rogthras": ("decks/benchmark/cedh-pod-v1/rogthras.txt", False),
+}
+
+
+def _table_with_human(args):
+    """You with --deck against the three --opponents decks, each piloted by the Generalist agent."""
+    from dataclasses import replace
+
+    from .config import load_config, validate_config
+
+    names = [args.deck.lower()] + [o.strip().lower() for o in args.opponents.split(",") if o.strip()]
+    unknown = [n for n in names if n not in KNOWN_DECKS]
+    if unknown or len(names) != 4 or len(set(names)) != 4:
+        print(f"Choose your deck and three different opponents from: {', '.join(KNOWN_DECKS)}")
+        return None
+    blocked = [n for n in names if not KNOWN_DECKS[n][1]]
+    if blocked:
+        print(f"Not playable yet (cards missing from the pinned XMage): {', '.join(blocked)}. "
+              "See decks/benchmark/cedh-pod-v1/README.md.")
+        return None
+    cfg = load_config(args.pod)
+    template = cfg.seats[0]
+    play_agent = REPO_ROOT / "configs" / "agents" / "generalist-v1-play.toml"  # GCA-001 with an all-decks catalogue
+    seats = []
+    for i, n in enumerate(names):
+        human = i == 0
+        seat_name = args.name if human else n.capitalize()
+        seats.append(replace(template, name=seat_name, type="human" if human else "generalist",
+                             deck=(REPO_ROOT / KNOWN_DECKS[n][0]).resolve(), agent_config=None if human else play_agent))
+    if args.name.lower() in names[1:]:
+        seats[0] = replace(seats[0], name=args.name + "1")
+    cfg.seats = seats
+    cfg.game.max_runtime_minutes = max(cfg.game.max_runtime_minutes, 240)
+    cfg.game.stall_minutes = max(getattr(cfg.game, "stall_minutes", 10) or 10, 60)
+    cfg.sim.games = 1
+    cfg.sim.concurrency = 1
+    validate_config(cfg)
+    return cfg
+
+
 def _pod_with_human(args):
     """A pod config (four AI seats) with the seat whose deck or name matches --deck turned into the human seat."""
     from dataclasses import replace
@@ -148,7 +198,11 @@ def cmd_play(args) -> int:
     from .factory import make_player
     from .runner import Server, new_game_id, prepare_seats, run_game
 
-    if getattr(args, "deck", None):
+    if getattr(args, "deck", None) and getattr(args, "opponents", None):
+        cfg = _table_with_human(args)
+        if cfg is None:
+            return 2
+    elif getattr(args, "deck", None):
         cfg = _pod_with_human(args)
         if cfg is None:
             return 2
@@ -274,6 +328,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pod", default=str(REPO_ROOT / "configs" / "core-combat-pod-v1.toml"),
                    help="four-seat AI config used with --deck")
     p.add_argument("--name", default="Joe", help="your player name with --deck")
+    p.add_argument("--opponents", help="with --deck: three opponent decks by short name, e.g. kinnan,pantlaza,eowyn "
+                   "(any of: " + ", ".join(KNOWN_DECKS) + "); each is piloted by the Generalist agent")
     p.set_defaults(fn=cmd_play)
 
     s = sub.add_parser("sim", help="run headless games")
