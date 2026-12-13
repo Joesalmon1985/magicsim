@@ -271,7 +271,15 @@ def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Pa
         "XMAGE_AI_PUPPETEER_DISABLE_WHATS_NEW": "1",
         "XMAGE_AI_PUPPETEER_PLAYERS_CONFIG": json.dumps(config),
     }
-    args = [str(engine.java), *jvm, "-cp", engine.classpath("Mage.Client.Observer"), MAIN_CLASSES["Mage.Client.Observer"]]
+    # Private in-memory preferences: XMage clients otherwise share server/port/user settings in the
+    # registry and concurrent spectators connect to each other's servers (see MemoryPreferencesFactory).
+    tools = REPO_ROOT / "engine-tools" / "target" / "classes"
+    if not (tools / "commanderlab" / "MemoryPreferencesFactory.class").exists():
+        raise EngineError(f"{tools} is missing MemoryPreferencesFactory; run scripts\\setup.ps1 "
+                          "(or: cd engine-tools; mvn -q package)")
+    jvm.append("-Djava.util.prefs.PreferencesFactory=commanderlab.MemoryPreferencesFactory")
+    cp = str(tools) + os.pathsep + engine.classpath("Mage.Client.Observer")
+    args = [str(engine.java), *jvm, "-cp", cp, MAIN_CLASSES["Mage.Client.Observer"]]
     return group.start(name, args, engine.root / "Mage.Client.Observer", game_dir / "privileged" / "spectator.log", env)
 
 

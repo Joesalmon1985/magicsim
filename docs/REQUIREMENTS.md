@@ -3,40 +3,40 @@
 Status keys:
 
 - **Outstanding**: not built yet.
-- **Implemented**: code exists.
-- **Auto-verified**: an automated test or run exercised it.
-- **Manually verified**: the owner or the lead confirmed it by hand.
+- **Implemented**: code exists but nothing has exercised it end to end.
+- **Auto-verified**: an automated test or a recorded run exercised it. The evidence column says which.
+- **Manually verified**: the owner confirmed it by hand.
 - **Blocked**: cannot proceed; the note says why.
 
-Updated at each milestone. The source is [SPEC.md](SPEC.md) §15.
+The source is [SPEC.md](SPEC.md) §15. Updated 13 Dec 2026 (M6).
 
 | # | Acceptance criterion | Status | Evidence / notes |
 |---|---|---|---|
-| A1 | Engine runs normal four-player Commander games | Outstanding | M1 |
-| A2 | Owner can import their own Commander decklists | Outstanding | M1: `lab deck check` |
-| A3 | One human plus three independent LLM opponents can be configured | Outstanding | M4 |
-| A4 | Owner can play through a graphical Magic client | Outstanding | M4: manual acceptance test |
-| A5 | LLM opponents make legal strategic decisions | Outstanding | M2 and M3 |
-| A6 | AI opponents cannot see hidden information | Outstanding | M3: isolation tests |
-| A7 | Subscription Claude inference available, or its absence documented | Outstanding | M2: `claude -p` provider |
-| A8 | Automated headless games run | Outstanding | M5 |
-| A9 | Meaningful decisions captured as structured training data | Outstanding | M5 |
-| A10 | Game results and performance statistics available | Outstanding | M5: `lab report` |
-| A11 | Installation and operating instructions documented | Outstanding | M6 |
-| A12 | Automated tests run and results reported | Outstanding | M6 |
-| A13 | All work committed and pushed | Outstanding | M6 |
+| A1 | Engine runs normal four-player Commander games | Auto-verified | XMage (mage-bench fork), Commander Free For All, strict Commander deck rules. Runs: `m1-smoke` (4 native AI, 48 turns), `dev-bridge1` (4 bridge seats, 46 turns), `dev-mockllm1` (4 LLM-pipeline seats, 43 turns), `m5-native20b` (batch, see [MVP_REPORT.md](MVP_REPORT.md)) |
+| A2 | Owner can import their own Commander decklists | Auto-verified | `lab deck check`: text formats and `.dck`, checked with XMage's own validator. `pytest -m engine` passes 5 tests against the built engine. Your own decks (Licia, Morcant, The Ur-Dragon, Oloro) are not added yet, by design |
+| A3 | One human plus three independent LLM opponents can be configured | Auto-verified (set-up only) | `lab play --config configs/human-vs-3-mock.toml` ran: the server started, the XMage client auto-connected as the human, and three LLM seats joined the table. The game itself needs the manual test |
+| A4 | Owner can play through a graphical Magic client | Implemented, awaiting manual test | Stock XMage Swing client, auto-connected. Joining the table and playing a game is [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md) |
+| A5 | LLM opponents make legal strategic decisions | Partly auto-verified | Legality: the engine is the only authority. Every answer is validated against the listed options before sending, and engine rejections fall back (tests, plus the mock-LLM engine game with 0 illegal actions accepted). *Strategic quality with real Claude*: **not yet observed**, because the live smoke test is blocked (see A7) |
+| A6 | AI opponents cannot see hidden information | Auto-verified | Observations come only from each seat's own bridge. `lab audit` cross-checks every prompt and observation against the engine's all-hands snapshots: `dev-mockllm1` gave 331 prompts, 1134 observations and 0 leaks; `dev-bridge1` gave 1268 observations and 0 leaks. Tests show the audit catches planted leaks, and two LLM seats sharing one provider never see each other's hand |
+| A7 | Subscription Claude inference available, or its absence documented | Implemented; live check blocked | `claude -p` provider: Haiku default, one persistent session per seat, API-key variables stripped, pause on usage limit or auth failure, no paid fallback. Unit tests cover the arguments, environment stripping, output parsing and limit classification. **Blocked:** the standalone Claude Code CLI on this PC is not logged in (`claude auth status` shows `loggedIn: false`). The owner needs to run `claude` and use `/login`, then the 1–3 game smoke test can run |
+| A8 | Automated headless games run | Auto-verified | `lab sim` with seat rotation, seeds, concurrency (one server per worker), limits, interruption and failed-game recovery. Batch `m5-native20b` |
+| A9 | Meaningful decisions captured as structured training data | Auto-verified | `decisions/seatN.jsonl` (schema `commander-lab/decision/v1`) for every AI seat driven through the Player interface. `lab export` produced 1583 training rows from `dev-bridge1` and `dev-mockllm1`. Native-AI and human decisions are not decision points in the MVP (see limits) |
+| A10 | Game results and performance statistics available | Auto-verified | `lab report`: win rates with Wilson intervals, by seat and commander; turns; duration; decision sources; LLM tokens and latency where measured. Missing telemetry is shown as not measured, never estimated |
+| A11 | Installation and operating instructions documented | Done | [README.md](../README.md) and `scripts/setup.ps1`. The script was re-run on this PC, skipping completed steps; it has not been run on a clean machine |
+| A12 | Automated tests run and results reported | Auto-verified | 76 unit and mocked tests pass (`pytest -q`); 5 engine tests pass (`pytest -m engine`). See [MVP_REPORT.md](MVP_REPORT.md) |
+| A13 | All work committed and pushed | Done | github.com/Joesalmon1985/magicsim, `main` |
 
 ## Supporting requirements
 
 | Area | Requirement | Status |
 |---|---|---|
-| Deck validation | Card recognition, size, commander, colour identity, singleton, legality, engine availability | Outstanding |
-| Efficiency | Deterministic layer, logged and separable from LLM decisions | Outstanding |
-| Efficiency | Incremental observations and persistent per-seat sessions | Outstanding |
-| Efficiency | Measured LLM share and latency per game | Outstanding |
-| Player interface | Human, native AI, LLM, random legal; neural network fits | Outstanding |
-| Recording | Per-decision schema v1 and game metadata | Outstanding |
-| Recording | Strict split between privileged and visible data | Outstanding |
-| Recording | Claude-sourced rows excluded from training export by default | Outstanding |
-| Simulation | Seat rotation, limits, interruption, failed-game recovery | Outstanding |
-| Billing safety | No API key passed to children; pause on limit; billed opt-in only | Outstanding |
+| Deck validation | Card recognition, size, commander, colour identity, singleton, legality, engine availability | Auto-verified (engine validator plus local checks) |
+| Efficiency | Deterministic layer, logged and separable from LLM decisions | Auto-verified: it resolved 803 of 1134 decisions in the mock-LLM game, all tagged `source: deterministic` |
+| Efficiency | Incremental observations and persistent per-seat sessions | Implemented and unit-tested (unchanged board reused, one session per seat rotated after 30 decisions). Not yet measured with real Claude |
+| Efficiency | Measured LLM share and latency per game | Implemented (`game.json` telemetry); real values await the live smoke test |
+| Player interface | Human, native AI, LLM, random legal, heuristic; neural network fits | Auto-verified for native, random, heuristic and LLM (mock); human set-up verified; neural network is an interface slot only |
+| Recording | Per-decision schema v1 and game metadata | Auto-verified |
+| Recording | Strict split between privileged and visible data | Auto-verified (`lab audit`, tests) |
+| Recording | Claude-sourced rows excluded from training export by default | Auto-verified (tests; `--include-restricted` to override) |
+| Simulation | Seat rotation, limits, interruption, failed-game recovery | Rotation and limits auto-verified in the batch; interruption covered by a unit test of the stop event (Ctrl+C on a live run not yet exercised); failed-game recovery implemented, exercised only if a batch game fails |
+| Billing safety | No API key passed to children; pause on limit; billed opt-in only | Unit-tested; `lab sim` needs `--yes-llm`; play and sim refuse to start Claude seats when not logged in |

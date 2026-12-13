@@ -25,6 +25,16 @@ from .players.base import Player, SeatInfo
 from .recorder import GameRecorder, read_jsonl
 from .seat import SeatController, SeatLimits
 
+def _spectator_gave_up(log: Path) -> bool:
+    try:
+        with open(log, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 20000))
+            return b"reconnect attempts failed" in f.read()
+    except OSError:
+        return False
+
+
 _TABLE_RE = re.compile(r"waiting for (\d+) bridge client\(s\) to join table ([0-9a-f-]{36})")
 _LOST_RE = re.compile(r"^(?P<name>\S+) has (?:lost|left) the game")
 _WIN_RE = re.compile(r"(?:Player )?(?P<name>[A-Za-z0-9_]+) (?:is the winner|has won|wins|won the game)", re.IGNORECASE)
@@ -208,6 +218,10 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 break
             if spec.poll() is not None:
                 status_final, reason = "completed", "game_over"
+                break
+            if _spectator_gave_up(spec_log):
+                errors.append({"ts": time.time(), "where": "spectator", "message": "lost the server connection"})
+                status_final, reason = "failed", "spectator_disconnected"
                 break
             outcome_now = parse_privileged_outcome(game_dir, names)
             if outcome_now["game_over"]:

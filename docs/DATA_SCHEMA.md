@@ -16,12 +16,17 @@ A breaking change gets a new version, such as `decision/v2`. Readers must check 
 runs/<run_id>/<game_id>/
   game.json               metadata and outcome (rewritten when the game ends)
   decisions/seat<N>.jsonl seat-visible decision records
+  llm/seat<N>.jsonl       LLM seats only: every prompt shown to the model and its reply (seat-visible)
   events.jsonl            runner events (pause, error, timeout, elimination, invalid_attempt)
   summary.md              human-readable summary
   privileged/             spectator log (ALL hands visible), server, bridge and claude logs
 ```
 
-**Privileged data rule:** nothing under `privileged/` is ever used to build a player's observation or a training row. The spectator's `server_game_events.jsonl` is there for audit and analysis only.
+**Privileged data rule:** nothing under `privileged/` is ever used to build a player's observation or a training row. The spectator's `game_events.jsonl` (state snapshots with every hand) and `server_game_events.jsonl` are there for outcome parsing, audit and analysis only. `lab audit` uses them to check that no opponent's hidden card appeared in any LLM prompt or recorded observation.
+
+### LLM transcript (`llm/seat<N>.jsonl`)
+
+One line per model call: `game_id`, `seat`, `seq` (decision number), `game_seq`, `session_key`, `session_id`, `system_prompt_chars`, `prompt` (the exact text sent), `kind` (`ok`, `rate_limited`, `auth`, `timeout`, `invalid`, `error`), `reply` (parsed structured output), `text` (raw, truncated), `usage`, `latency_ms`, `model`. A retry after an invalid answer is a second line with the same `seq`.
 
 ## `game.json` (`commander-lab/game/v1`)
 
@@ -101,17 +106,18 @@ Decisions taken by XMage's own AI (native seats) or in the Swing client (human s
 
 Each event is `{ts, game_id, kind, ...}`. The kinds are:
 
-- `game_start`
-- `seat_ready`
-- `pause` (`reason`, `seat`)
-- `resume`
-- `invalid_attempt`
-- `fallback`
-- `timeout`
-- `engine_error`
-- `player_eliminated` (`player`, `turn`)
-- `game_over` (`winner`)
-- `interrupted`
+- `game_start` (`seats`)
+- `seat_ready` (`seat`, `mcp_port`)
+- `seat_finished` (`seat`, `reason`)
+- `pause` (`seat`, `reason`, `message`)
+- `resume_attempt` (`seat`)
+- `budget_exhausted` (`seat`, `requests`)
+- `invalid_attempt` (`seat`, `reason`, `source`)
+- `bridge_error` (`seat`, `error`)
+- `timeout` (`seat`, `reason`)
+- `engine_error` (`seat`, `where`, `message`)
+
+Eliminations, the winner and the turn count are parsed from the spectator log into `game.json`.
 
 ## Export (`commander-lab/train/v1`)
 

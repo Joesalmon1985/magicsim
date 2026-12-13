@@ -202,6 +202,22 @@ def cmd_export(args) -> int:
     return 0
 
 
+def cmd_audit(args) -> int:
+    from .audit import audit_hidden_info
+    from .report import find_game_dirs
+
+    bad = 0
+    for g in find_game_dirs([Path(p) for p in args.paths]):
+        r = audit_hidden_info(g)
+        bad += 0 if r["ok"] else 1
+        print(f"{'OK  ' if r['ok'] else 'LEAK'} {g.name}: {r['llm_prompts_checked']} prompts, "
+              f"{r['observations_checked']} observations, {r['snapshots']} engine snapshots, "
+              f"{len(r['violations']) + len(r['structural_violations'])} violations")
+        for v in (r["violations"] + r["structural_violations"])[:10]:
+            print("     ", v)
+    return 1 if bad else 0
+
+
 def cmd_review(args) -> int:
     from .report import game_summary
 
@@ -248,6 +264,10 @@ def main(argv: list[str] | None = None) -> int:
 
     v = sub.add_parser("review", help="print a saved game's summary")
     v.add_argument("game_dir")
+
+    a = sub.add_parser("audit", help="check recorded games for hidden-information leaks")
+    a.add_argument("paths", nargs="+")
+    a.set_defaults(fn=cmd_audit)
     v.set_defaults(fn=cmd_review)
 
     args = ap.parse_args(argv)

@@ -46,7 +46,7 @@ Ways to look deeper:
 - The `llm\seatN.jsonl` files hold every prompt each opponent was shown and its reply. You can confirm that none mentions your hidden cards.
 - The automated audit does that check against the engine's own record of every hand:
   ```powershell
-  .\.venv\Scripts\python -c "from commander_lab.audit import audit_hidden_info as a; print(a(r'runs\play-...\GAMEID'))"
+  .\lab.cmd audit runs\play-...
   ```
 
 ## Known limits in the MVP
