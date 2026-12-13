@@ -1,0 +1,115 @@
+"""Seat controller against a scripted bridge: the full decide -> validate -> send -> record loop."""
+
+from __future__ import annotations
+
+import json
+import threading
+
+import pytest
+
+from commander_lab.llm.base import RATE_LIMITED, InferencePaused, LLMResponse
+from commander_lab.llm.mock import MockProvider
+from commander_lab.players.base import SeatInfo
+from commander_lab.players.llm import LLMPlayer
+from commander_lab.players.random_legal import RandomLegalPlayer
+from commander_lab.recorder import GameRecorder, read_jsonl
+from commander_lab.seat import SeatController, SeatLimits
+from tests.fakes import GAME_OVER, ScriptedBridge, board, select
+
+CHOICES = [{"index": 0, "id": "p3", "name": "Lightning Bolt", "action": "cast", "mana_cost": "{R}"},
+           {"index": 1, "id": "p7", "name": "Mountain", "action": "land"}]
+
+
+def recorder(tmp_path):
+    return GameRecorder(tmp_path / "g", {"game_id": "g1", "seats": []})
+
+
+def info(seat=0, name="Alice", opponents=("Bob",)):
+    return SeatInfo(game_id="g1", seat=seat, name=name, commander="Krenko", decklist=["1 Krenko (commander)"],
+                    opponents=[{"name": o, "commander": "X"} for o in opponents], deck_name="d")
+
+
+def run_seat(tmp_path, player, script, reject=None, limits=None, seat=0, name="Alice", rec=None, stop=None):
+    rec = rec or recorder(tmp_path)
+    bridge = ScriptedBridge(script, reject=reject)
+    ctl = SeatController(info(seat, name), {"seat": seat, "name": name}, player, bridge, rec,
+                         stop or threading.Event(), limits)
+    ctl.run()
+    return ctl, bridge, rec
+
+
+def test_full_loop_records_every_decision(tmp_path):
+    script = [select(CHOICES, board_=board("Alice", ["Lightning Bolt", "Mountain"], {"Bob": 7})),
+              select(CHOICES, board_unchanged=True), GAME_OVER]
+    ctl, bridge, rec = run_seat(tmp_path, RandomLegalPlayer(seed=1), script)
+    recs = read_jsonl((tmp_path / "g") / "decisions" / "seat0.jsonl")
+    assert ctl.finished_reason == "game_over" and ctl.error is None
+    assert len(recs) == 2 == ctl.stats.decisions
+    assert all(r["accepted"] for r in recs)
+    assert recs[1]["observation"]["board"][0]["name"] == "Alice"  # unchanged board carried forward
+    assert [t for t, _ in bridge.calls].count("choose_action") == 2
+
+
+def test_engine_rejection_falls_back_and_is_recorded(tmp_path):
+    player = LLMPlayer(MockProvider(responder=[{"choice": "p3", "reason": "bolt"}]))
+    reject = lambda args: "not enough mana" if args.get("choice") == "p3" else None
+    ctl, _, rec = run_seat(tmp_path, player, [select(CHOICES, board_=board("Alice", []))], reject=reject)
+    r = read_jsonl((tmp_path / "g") / "decisions" / "seat0.jsonl")[0]
+    assert r["decision"] == {"choice": "no"} and r["source"] == "fallback" and r["accepted"]
+    assert r["invalid_attempts"][0]["reason"].startswith("engine:")
+    assert ctl.stats.engine_rejections == 1 and ctl.stats.fallbacks == 1
+
+
+def test_pause_stops_the_seat_without_switching_provider(tmp_path):
+    prov = MockProvider(responder=lambda s, p, sc: LLMResponse(kind=RATE_LIMITED, text="usage limit reached"))
+    with pytest.raises(InferencePaused):
+        run_seat(tmp_path, LLMPlayer(prov), [select(CHOICES, board_=board("Alice", []))],
+                 limits=SeatLimits(max_pause_s=0))
+    events = read_jsonl(tmp_path / "g" / "events.jsonl")
+    assert any(e["kind"] == "pause" and e["reason"] == RATE_LIMITED for e in events)
+    assert not (tmp_path / "g" / "decisions" / "seat0.jsonl").exists()  # nothing was guessed
+
+
+def test_pass_until_my_turn_only_auto_passes_quiet_opponent_priority(tmp_path):
+    prov = MockProvider(responder=[{"choice": "no", "reason": "nothing to do", "pass_until_my_turn": True},
+                                   {"choice": "p3", "reason": "respond"}])
+    quiet = dict(context="T4 PRECOMBAT_MAIN (Bob)")
+    script = [select(CHOICES, board_=board("Alice", []), **quiet),
+              select(CHOICES, board_unchanged=True, **quiet),                      # auto-passed
+              select(CHOICES, board_unchanged=True, stack=[{"name": "Fireball"}], **quiet),  # stack: asks
+              GAME_OVER]
+    ctl, _, rec = run_seat(tmp_path, LLMPlayer(prov), script)
+    srcs = [r["source"] for r in read_jsonl((tmp_path / "g") / "decisions" / "seat0.jsonl")]
+    assert srcs == ["llm:mock-model", "plan:llm:mock-model", "llm:mock-model"]
+    assert len(prov.calls) == 2
+
+
+def test_two_llm_seats_have_independent_sessions_and_no_cross_seat_hand(tmp_path):
+    prov = MockProvider(responder=lambda s, p, sc: {"choice": "no", "reason": "pass"})  # shared on purpose
+    rec = recorder(tmp_path)
+    a = [select(CHOICES, board_=board("Alice", ["Secret Alice Card"], {"Bob": 7})), GAME_OVER]
+    b = [select(CHOICES, board_=board("Bob", ["Secret Bob Card"], {"Alice": 7})), GAME_OVER]
+    run_seat(tmp_path, LLMPlayer(prov), a, seat=0, name="Alice", rec=rec)
+    run_seat(tmp_path, LLMPlayer(prov), b, seat=1, name="Bob", rec=rec)
+    by_seat = {}
+    for c in prov.calls:
+        by_seat.setdefault(c["key"], []).append(c)
+    assert set(by_seat) == {"g1:seat0", "g1:seat1"}
+    assert len({c["session_id"] for c in prov.calls}) == 2
+    a_text = json.dumps(by_seat["g1:seat0"])
+    b_text = json.dumps(by_seat["g1:seat1"])
+    assert "Secret Alice Card" in a_text and "Secret Bob Card" not in a_text
+    assert "Secret Bob Card" in b_text and "Secret Alice Card" not in b_text
+
+
+def test_stop_event_interrupts_the_seat(tmp_path):
+    stop = threading.Event()
+    stop.set()
+    ctl, _, _ = run_seat(tmp_path, RandomLegalPlayer(seed=1), [select(CHOICES, board_=board("Alice", []))], stop=stop)
+    assert ctl.stats.decisions == 0 and ctl.finished_reason is None
+
+
+def test_max_decisions_guard(tmp_path):
+    script = [select(CHOICES, board_=board("Alice", []))] * 10
+    ctl, _, _ = run_seat(tmp_path, RandomLegalPlayer(seed=1), script, limits=SeatLimits(max_decisions=3))
+    assert ctl.finished_reason == "max_decisions" and ctl.stats.decisions == 3

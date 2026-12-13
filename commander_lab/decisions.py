@@ -241,7 +241,23 @@ def validate(params: dict[str, Any], legal: LegalSpec) -> str | None:
         if "attackers" in params or "blockers" in params:
             if legal.combat_phase is None:
                 return "attackers/blockers given outside combat declaration"
-            return None  # combat ids are checked by the engine
+            keys = legal.choice_keys
+            if "attackers" in params:
+                parts = [x.strip() for x in str(params["attackers"]).split(",") if x.strip()]
+                if not parts:
+                    return "attackers is empty; use choice=no to not attack"
+                if "all" in parts:
+                    return None if parts == ["all"] else "use attackers='all' on its own, not mixed with ids"
+                bad = [x for x in parts if keys and x not in keys]
+                if bad:
+                    return f"attackers {bad} are not listed as possible attackers"
+            if "blockers" in params:
+                for pair in [x.strip() for x in str(params["blockers"]).split(",") if x.strip()]:
+                    if ":" not in pair:
+                        return f"blocker entry {pair!r} must be blockerId:attackerId"
+                    if keys and pair.split(":", 1)[0] not in keys:
+                        return f"blocker {pair.split(':', 1)[0]!r} is not listed as a possible blocker"
+            return None  # attacker targets and blocking legality are checked by the engine
         if choice is None and "text" in params:
             return None
         if choice is None:

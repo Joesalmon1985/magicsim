@@ -14,6 +14,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -179,14 +180,28 @@ def port_open(port: int, host: str = "127.0.0.1") -> bool:
         return s.connect_ex((host, port)) == 0
 
 
-def free_port(start: int) -> int:
-    for p in range(start, start + 500):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            try:
-                s.bind(("127.0.0.1", p))
-                return p
-            except OSError:
+_CLAIMED_PORTS: set[int] = set()
+_PORT_LOCK = threading.Lock()
+
+
+def free_port(start: int, span: int = 1) -> int:
+    """A port (and the `span - 1` after it) that is free now and not handed out before in this process."""
+    with _PORT_LOCK:
+        for p in range(start, start + 500):
+            block = range(p, p + span)
+            if any(q in _CLAIMED_PORTS for q in block):
                 continue
+            ok = True
+            for q in block:
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                    try:
+                        s.bind(("127.0.0.1", q))
+                    except OSError:
+                        ok = False
+                        break
+            if ok:
+                _CLAIMED_PORTS.update(block)
+                return p
     raise EngineError(f"no free port from {start}")
 
 
@@ -261,7 +276,7 @@ def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Pa
 
 
 def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, deck: Path, mcp_port: int,
-                 seat_dir: Path, heap_mb: int = 1024) -> subprocess.Popen:
+                 seat_dir: Path, heap_mb: int = 1024, table_id: str | None = None) -> subprocess.Popen:
     seat_dir.mkdir(parents=True, exist_ok=True)
     jvm = [JVM_OPENS, f"-Xmx{heap_mb}m",
            "-Dxmage.bridge.server=localhost", f"-Dxmage.bridge.port={port}",
@@ -269,6 +284,8 @@ def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, 
            f"-Dxmage.bridge.mcpPort={mcp_port}",
            f"-Dxmage.bridge.errorlog={seat_dir / 'bridge_errors.log'}",
            f"-Dxmage.bridge.bridgelog={seat_dir / 'bridge.jsonl'}"]
+    if table_id:
+        jvm.append(f"-Dxmage.bridge.tableId={table_id}")
     if sys.platform == "darwin":
         jvm.append("-Dapple.awt.UIElement=true")
     args = [str(engine.java), *jvm, "-cp", engine.classpath("Mage.Client.Bridge"), MAIN_CLASSES["Mage.Client.Bridge"]]

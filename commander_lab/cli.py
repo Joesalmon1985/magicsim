@@ -16,6 +16,22 @@ def _print(msg: str) -> None:
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
+NOT_LOGGED_IN = ("NOT LOGGED IN - run `claude` and use /login (or `claude auth login`) with your Claude "
+                 "subscription before using Claude seats")
+
+
+def _claude_preflight(cfg) -> bool:
+    """Refuse to start a game with Claude seats when Claude Code is not logged in."""
+    if not any((s.provider or cfg.llm.provider) == "claude-code" for s in cfg.llm_seats):
+        return True
+    from .llm.claude_code import login_status
+
+    if login_status().get("loggedIn"):
+        return True
+    print(f"Claude Code: {NOT_LOGGED_IN}")
+    return False
+
+
 def cmd_doctor(args) -> int:
     import shutil
     import subprocess
@@ -38,7 +54,14 @@ def cmd_doctor(args) -> int:
         try:
             out = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
             print(f"            {out}")
-        except (OSError, subprocess.TimeoutExpired):
+            from .llm.claude_code import login_status
+
+            info = login_status(claude)
+            if info.get("loggedIn"):
+                print(f"login     : logged in ({info.get('authMethod')}); LLM seats use this login")
+            else:
+                print(f"login     : {NOT_LOGGED_IN}")
+        except (OSError, subprocess.TimeoutExpired, ValueError):
             pass
     import os
     for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
@@ -69,8 +92,12 @@ def cmd_sim(args) -> int:
     cfg = load_config(args.config)
     if args.games:
         cfg.sim.games = args.games
+    if args.concurrency:
+        cfg.sim.concurrency = max(1, args.concurrency)
     if cfg.has_human:
         print("This config has a human seat; use `lab play` instead.")
+        return 2
+    if not _claude_preflight(cfg):
         return 2
     if cfg.llm_seats and not args.yes_llm:
         n = len(cfg.llm_seats) * cfg.sim.games
@@ -98,6 +125,8 @@ def cmd_play(args) -> int:
     cfg = load_config(args.config)
     if not cfg.has_human:
         print("This config has no human seat; use `lab sim` for AI-only games.")
+        return 2
+    if not _claude_preflight(cfg):
         return 2
     # A human game should wait out a usage limit instead of ending (retry every pause_retry_minutes).
     if cfg.llm.max_pause_minutes <= 0:
@@ -199,6 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("sim", help="run headless games")
     s.add_argument("--config", required=True)
     s.add_argument("--games", type=int)
+    s.add_argument("--concurrency", type=int, help="games at once, one XMage server each")
     s.add_argument("--run-id")
     s.add_argument("--yes-llm", action="store_true", help="confirm a run that uses LLM seats")
     s.set_defaults(fn=cmd_sim)

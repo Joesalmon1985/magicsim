@@ -39,3 +39,44 @@ class MockProvider(LLMProvider):
             return out
         return LLMResponse(kind=OK, data=out, text=str(out), latency_ms=1.0, model=self.model,
                            usage={"input_tokens": len(prompt) // 4, "output_tokens": 10})
+
+
+def prompt_picking_responder(seed: int = 0):
+    """A mock 'model' that reads the legal options out of the prompt and picks one.
+
+    Lets the full LLM pipeline (prompts, sessions, validation, recording) run through
+    the real engine without any inference.
+    """
+    import random
+    import re
+
+    rng = random.Random(seed)
+    opt_re = re.compile(r"^  (\S+): ", re.M)
+
+    def respond(session, prompt, schema):
+        if "Mulligan" in prompt and "(boolean)" in prompt:
+            return {"choice": "no", "reason": "keep"}
+        if "(boolean)" in prompt:
+            return {"choice": rng.choice(["yes", "no"]), "reason": "coin flip"}
+        m = re.search(r"^min: (\d+)$", prompt, re.M)
+        if "(amount)" in prompt and m:
+            return {"amount": int(m.group(1)), "reason": "minimum"}
+        if "(multi_amount)" in prompt:
+            tm = re.search(r"^total_min: (\d+)$", prompt, re.M)
+            n = prompt.count('"name"') or 1
+            return {"amounts": [int(tm.group(1)) if tm else 0] + [0] * (max(1, n) - 1), "reason": "all on first"}
+        if "(pile)" in prompt:
+            return {"pile": 1, "reason": "pile one"}
+        opts = []
+        if "Options:" in prompt:
+            opts = [o for o in opt_re.findall(prompt.split("Options:", 1)[1]) if o != "all"]
+        if "Combat phase: declare_attackers" in prompt and opts:
+            return {"attackers": ",".join(opts[:2]), "reason": "attack"}
+        if "Combat phase: declare_blockers" in prompt:
+            return {"choice": "no", "reason": "no blocks"}
+        can_pass = "may pass/decline" in prompt
+        if opts and (not can_pass or rng.random() < 0.7):
+            return {"choice": rng.choice(opts), "reason": "pick a listed option"}
+        return {"choice": "no", "reason": "pass"}
+
+    return respond

@@ -219,7 +219,7 @@ def test_provider_strips_billing_env(provider, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-should-not-pass")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://example.invalid")
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "tok")
-    env = provider._env()
+    env = provider.child_env()
     assert "ANTHROPIC_API_KEY" not in env and "ANTHROPIC_BASE_URL" not in env and "ANTHROPIC_AUTH_TOKEN" not in env
 
 
@@ -284,3 +284,12 @@ def test_no_auto_pass_if_something_is_playable():
     raw = {"action_pending": True, "action_type": "GAME_SELECT", "response_type": "boolean",
            "message": "Play instants and activated abilities", "board": b}
     assert try_resolve(req_from(raw)) is None
+
+
+def test_attackers_validation():
+    legal = LegalSpec(response_type="select", combat_phase="declare_attackers",
+                      choices=[{"index": 0, "id": "p1", "name": "Bear"}, {"index": 1, "id": "p2", "name": "Elf"}])
+    assert validate({"attackers": "p1,p2"}, legal) is None
+    assert validate({"attackers": "all"}, legal) is None
+    assert validate({"attackers": "p1,all"}, legal) is not None
+    assert validate({"attackers": "p9"}, legal) is not None

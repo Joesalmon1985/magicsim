@@ -13,11 +13,13 @@ from .players.llm import LLMPlayer
 from .players.random_legal import RandomLegalPlayer
 
 
-def make_provider(cfg: LabConfig, seat: SeatConfig, workdir: Path) -> LLMProvider:
+def make_provider(cfg: LabConfig, seat: SeatConfig, workdir: Path, seed: int | None = None) -> LLMProvider:
     provider = seat.provider or cfg.llm.provider
     model = seat.model or cfg.llm.model
     if provider == "mock":
-        return MockProvider(model=model)
+        from .llm.mock import prompt_picking_responder
+
+        return MockProvider(model=model, responder=prompt_picking_responder(seed or 0))
     if provider == "claude-code":
         from .llm.claude_code import ClaudeCodeProvider
 
@@ -27,9 +29,10 @@ def make_provider(cfg: LabConfig, seat: SeatConfig, workdir: Path) -> LLMProvide
 
 def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Path, seed: int | None) -> Player | None:
     if seat.type == "llm":
-        provider = make_provider(cfg, seat, game_dir / "privileged" / "claude")
+        provider = make_provider(cfg, seat, game_dir / "privileged" / "claude", seed)
         return LLMPlayer(provider, session_max_decisions=cfg.llm.session_max_decisions,
-                         max_retries=cfg.llm.max_retries, allow_chat=cfg.llm.chat)
+                         max_retries=cfg.llm.max_retries, allow_chat=cfg.llm.chat,
+                         transcript_path=game_dir / "llm" / f"seat{seat_index}.jsonl")
     if seat.type == "random":
         return RandomLegalPlayer(seed=seat.seed if seat.seed is not None else seed)
     if seat.type == "heuristic":

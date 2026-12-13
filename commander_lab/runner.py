@@ -27,7 +27,7 @@ from .seat import SeatController, SeatLimits
 
 _TABLE_RE = re.compile(r"waiting for (\d+) bridge client\(s\) to join table ([0-9a-f-]{36})")
 _LOST_RE = re.compile(r"^(?P<name>\S+) has (?:lost|left) the game")
-_WIN_RE = re.compile(r"(?P<name>[A-Za-z0-9_]+) (?:has won|wins|won) the game", re.IGNORECASE)
+_WIN_RE = re.compile(r"(?:Player )?(?P<name>[A-Za-z0-9_]+) (?:is the winner|has won|wins|won the game)", re.IGNORECASE)
 
 
 def app_version() -> str:
@@ -54,7 +54,7 @@ class Server:
     group: ProcessGroup = field(default_factory=ProcessGroup)
 
     def start(self) -> Server:
-        self.port = free_port(17171)
+        self.port = free_port(17171, span=9)  # main port and secondaryBindPort (+8)
         start_server(self.engine, self.group, self.port, self.run_dir / f"server-{self.port}")
         return self
 
@@ -96,7 +96,8 @@ def seat_meta(i: int, seat: SeatConfig, deck: Deck, player: Player | None) -> di
 
 
 def parse_privileged_outcome(game_dir: Path, names: list[str]) -> dict[str, Any]:
-    events = read_jsonl(game_dir / "privileged" / "server_game_events.jsonl")
+    events = (read_jsonl(game_dir / "privileged" / "server_game_events.jsonl")
+              + [e for e in read_jsonl(game_dir / "privileged" / "game_events.jsonl") if e.get("type") == "game_over"])
     eliminated: list[str] = []
     turns = None
     winner = None
@@ -174,13 +175,17 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 return False
             wait_for(table_ready, 300, "table creation", spec, spec_log)
             status(f"table {table_id} created")
+        # Start every bridge JVM at once (each joins the table by id), then attach a controller to each.
+        clients: dict[int, BridgeClient] = {}
+        for i in bridge_seats:
+            mcp_port = free_port(19000 + server.port % 100 * 10 + i)
+            start_bridge(engine, group, server.port, seats[i].name, seats[i].deck, mcp_port,
+                         game_dir / "privileged" / f"seat{i}", table_id=table_id)
+            clients[i] = BridgeClient(mcp_port)
         for i in bridge_seats:
             seat = seats[i]
-            mcp_port = free_port(19000 + server.port % 100 * 10 + i)
-            seat_dir = game_dir / "privileged" / f"seat{i}"
-            start_bridge(engine, group, server.port, seat.name, seat.deck, mcp_port, seat_dir)
-            client = BridgeClient(mcp_port)
-            client.wait_ready(180)
+            client = clients[i]
+            client.wait_ready(240)
             info = SeatInfo(game_id=game_id, seat=i, name=seat.name, commander=metas[i]["commander"] or "unknown",
                             decklist=metas[i]["decklist"], deck_name=decks[i].name,
                             opponents=[{"name": m["name"], "commander": m["commander"]} for j, m in enumerate(metas) if j != i])
@@ -192,7 +197,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                                  on_pause=lambda seat, p: status(f"PAUSED seat {seat}: {p.kind} - {p.message[:200]}"))
             controllers.append(ctl)
             ctl.start()
-            rec.event("seat_ready", seat=i, mcp_port=mcp_port)
+            rec.event("seat_ready", seat=i, mcp_port=client.url)
             status(f"seat {i} {seat.name} ({seat.type}) joined")
         if waiting_humans and human_launcher:
             human_launcher(server.port, [s for s in seats if s.type == "human"][0])

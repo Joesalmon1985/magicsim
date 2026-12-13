@@ -66,7 +66,7 @@ class ClaudeCodeProvider(LLMProvider):
         return {"provider": self.name, "model": self.model, "billed": False, "auth": "claude-code-login",
                 "timeout_s": self.timeout_s}
 
-    def _env(self) -> dict[str, str]:
+    def child_env(self) -> dict[str, str]:
         env = {k: v for k, v in os.environ.items() if k not in self.strip}
         env["DISABLE_AUTOUPDATER"] = "1"
         return env
@@ -92,7 +92,7 @@ class ClaudeCodeProvider(LLMProvider):
         t0 = time.perf_counter()
         try:
             proc = subprocess.run(args, input=prompt, capture_output=True, text=True, encoding="utf-8",
-                                  errors="replace", cwd=str(cwd), env=self._env(), timeout=self.timeout_s)
+                                  errors="replace", cwd=str(cwd), env=self.child_env(), timeout=self.timeout_s)
         except subprocess.TimeoutExpired:
             return LLMResponse(kind=TIMEOUT, text=f"claude -p timed out after {self.timeout_s}s",
                                latency_ms=(time.perf_counter() - t0) * 1000, model=self.model)
@@ -162,3 +162,16 @@ def _extract_json(text: str) -> dict[str, Any] | None:
         return out if isinstance(out, dict) else None
     except json.JSONDecodeError:
         return None
+
+
+def login_status(exe: str | None = None) -> dict:
+    """`claude auth status` as seen by the LLM seats (same stripped environment). No secrets are read."""
+    import json as _json
+
+    try:
+        claude = find_claude(exe)
+        st = subprocess.run([claude, "auth", "status"], capture_output=True, text=True, timeout=30,
+                            env=ClaudeCodeProvider(workdir=Path(".")).child_env())
+        return _json.loads(st.stdout or "{}")
+    except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as exc:
+        return {"loggedIn": False, "error": str(exc)}

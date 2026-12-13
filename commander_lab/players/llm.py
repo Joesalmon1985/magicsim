@@ -67,8 +67,9 @@ class LLMPlayer(Player):
     kind = "llm"
 
     def __init__(self, provider: LLMProvider, session_max_decisions: int = 30, max_retries: int = 1,
-                 allow_chat: bool = False):
+                 allow_chat: bool = False, transcript_path=None):
         self.provider = provider
+        self.transcript_path = transcript_path  # seat-visible prompts and replies, for audit and review
         self.session_max_decisions = session_max_decisions
         self.max_retries = max_retries
         self.allow_chat = allow_chat
@@ -113,6 +114,7 @@ class LLMPlayer(Player):
         usages: list[dict[str, Any]] = []
         for attempt in range(self.max_retries + 1):
             resp = self.provider.ask(self.session, prompt, RESPONSE_SCHEMA)
+            self._log(req, prompt, resp)
             total_latency += resp.latency_ms or 0.0
             if resp.usage:
                 usages.append(resp.usage)
@@ -140,6 +142,22 @@ class LLMPlayer(Player):
         return Decision(params=fallback_decision(req.legal), source="fallback", model=self.provider.model,
                         rationale="fallback after invalid LLM answers", latency_ms=total_latency,
                         usage=_sum_usage(usages), invalid_attempts=attempts, plan=self.plan)
+
+    def _log(self, req: DecisionRequest, prompt: str, resp) -> None:
+        if not self.transcript_path:
+            return
+        from pathlib import Path
+
+        path = Path(self.transcript_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rec = {"game_id": req.game_id, "seat": req.seat, "seq": req.seq, "game_seq": req.game_seq,
+               "session_key": self.session.key if self.session else None,
+               "session_id": self.session.session_id if self.session else None,
+               "system_prompt_chars": len(self.session.system_prompt) if self.session else None,
+               "prompt": prompt, "kind": resp.kind, "reply": resp.data, "text": (resp.text or "")[:2000],
+               "usage": resp.usage, "latency_ms": resp.latency_ms, "model": resp.model}
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
 
     def on_rejected(self, req: DecisionRequest, decision: Decision, reason: str) -> None:
         # The next prompt for this seat will show the fresh state; note the rejection.

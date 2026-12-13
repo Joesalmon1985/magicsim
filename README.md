@@ -1,12 +1,104 @@
 # Commander AI Laboratory (magicsim)
 
-Play four-player Magic: The Gathering Commander against three independent Claude-powered opponents on a real rules engine (XMage), with every meaningful decision recorded for future machine learning.
+Play four-player Magic: The Gathering Commander against three independent Claude opponents on a real rules engine (XMage). Every decision an AI seat makes is recorded as structured data for later machine learning. Games can also run headless, in batches, with any mix of Claude, native XMage AI, heuristic and random players.
 
-Status: **M0, architecture chosen.** The build is in progress. Setup and launch instructions arrive with M1 and M4.
+- The rules engine is the authority. It decides what is legal and what happens; an AI seat only chooses among the options the engine offers it.
+- Each AI seat sees only what that seat could see at the table. Opponents' hands and libraries never reach it.
+- Claude runs through Claude Code (`claude -p`) on your own subscription, Haiku by default. On a usage limit the game pauses; it never switches to a paid API.
+
+Status: MVP 1. See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) for what is verified and what is not, and [docs/MVP_REPORT.md](docs/MVP_REPORT.md) for the evaluation.
+
+## Install (Windows)
+
+You need Git, Python 3.11+ and about 3 GB of disk. In PowerShell, from the repository folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+The script:
+
+- installs JDK 21 (winget) and Maven if missing
+- fetches the pinned [mage-bench](https://github.com/GregorStocks/mage-bench) fork of XMage (both MIT-licensed, not vendored here)
+- builds it, which takes about 10 minutes the first time
+- creates `.venv`
+- runs `lab doctor`
+
+For Claude opponents, also log in to Claude Code once: run `claude` and use `/login`.
+
+## Use
+
+All commands go through `lab.cmd` in the repository root.
+
+| Command | What it does |
+|---|---|
+| `.\lab.cmd doctor` | Checks java, the engine build and the Claude CLI |
+| `.\lab.cmd play` | You (XMage client) against three Claude opponents: see [docs/MANUAL_ACCEPTANCE.md](docs/MANUAL_ACCEPTANCE.md) |
+| `.\lab.cmd deck check my-deck.txt` | Imports a decklist and validates it with XMage's own Commander rules |
+| `.\lab.cmd sim --config configs\native-4.toml --games 20 --concurrency 3` | Headless batch of games |
+| `.\lab.cmd report runs\<run>` | Win rates, game length, decision and LLM statistics |
+| `.\lab.cmd export runs --out datasets\v1` | Training dataset (JSONL) from recorded games |
+| `.\lab.cmd review runs\<run>\<game>` | One game's summary |
+
+Batches that include Claude seats need `--yes-llm`, so a subscription-using run never starts by accident.
+
+### Configs
+
+A config file is TOML with four `[[seats]]` and optional `[game]`, `[llm]` and `[sim]` sections. Examples are in [configs/](configs/):
+
+| Config | Seats |
+|---|---|
+| `human-vs-3-claude.toml` | You plus three Claude opponents |
+| `four-claude.toml` | Four independent Claude seats |
+| `one-claude-three-native.toml` | One Claude seat against XMage's AI |
+| `native-4.toml` | Four XMage AI seats (fast, no inference) |
+| `bridge-4.toml` | Heuristic and random-legal seats (exercises the full decision pipeline, no inference) |
+| `mock-llm-4.toml` | Four LLM-pipeline seats with a mock model (no inference) |
+
+Seat `type` is one of `human`, `llm`, `native`, `heuristic` or `random`. `model` (for example `haiku` or `sonnet`) can be set per seat or in `[llm]`.
+
+### Your own decks
+
+Text exports from Moxfield, Archidekt and similar sites work: `1 Sol Ring`, an optional set code, and a `Commander` section or `*CMDR*` marker. XMage `.dck` files also work. `lab deck check` reports:
+
+- unknown cards
+- deck size
+- commander legality
+- colour identity
+- singleton violations
+- banned cards
+
+It reports these using the engine's own validator. A deck that passes is converted to the engine's format automatically when a game starts.
+
+## What gets recorded
+
+Each game is a folder under `runs/<run id>/<game id>/`:
+
+| Path | Contents |
+|---|---|
+| `game.json` | Seats, decks, models, seed, versions, result, elimination order, telemetry |
+| `decisions/seatN.jsonl` | One row per decision by an AI seat: its seat-visible observation, the legal options, the chosen action, the source (LLM, deterministic rule, fallback, heuristic…), latency, tokens and the next observation |
+| `llm/seatN.jsonl` | Every prompt an LLM seat was shown, with its reply (audit trail) |
+| `events.jsonl` | Pauses, rejections, errors, timeouts |
+| `privileged/` | The engine's all-hands game log. It is used only for outcome parsing and the hidden-information audit, and never shown to players or included in training rows |
+
+The full schema is in [docs/DATA_SCHEMA.md](docs/DATA_SCHEMA.md).
+
+Decisions made by Claude are recorded, but `lab export` leaves them out unless you pass `--include-restricted`. Anthropic's consumer terms restrict using model outputs to train other models, so including them is your call. The reasons are in [docs/research/claude-auth.md](docs/research/claude-auth.md).
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python -m pytest -q             # unit and mocked tests (no engine, no inference)
+.\.venv\Scripts\python -m pytest -q -m engine   # deck validation against the built engine
+```
+
+## Documents
 
 - [Specification](docs/SPEC.md)
-- [Architecture decision](docs/ARCHITECTURE.md)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Requirements checklist](docs/REQUIREMENTS.md)
 - [Plan](docs/PLAN.md)
-
-Engine: XMage via the [mage-bench](https://github.com/GregorStocks/mage-bench) fork. Both are MIT-licensed and fetched by the setup script, not vendored.
+- [Data schema](docs/DATA_SCHEMA.md)
+- [Manual acceptance test](docs/MANUAL_ACCEPTANCE.md)
+- [MVP report](docs/MVP_REPORT.md)
