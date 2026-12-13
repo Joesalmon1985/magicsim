@@ -5,7 +5,7 @@ max_runtime_minutes = 120
 
 [llm]
 provider = "claude-code"
-model = "haiku"
+model = "claude-haiku-4-5"   # cheapest Haiku; thinking stays off (llm.thinking = false)
 max_requests_per_seat = 300
 
 [sim]

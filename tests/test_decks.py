@@ -162,3 +162,13 @@ def test_engine_name_only_deck_resolves(tmp_path):
     assert not r.unknown_cards and r.commanders == ["Felothar the Steadfast"]
     assert "[" in (tmp_path / "resolved.dck").read_text(encoding="utf-8")
     assert "XXX" not in (tmp_path / "resolved.dck").read_text(encoding="utf-8")
+
+
+def test_parse_strips_category_hashtags():
+    d = parse_decklist("Commander\n1 Licia, Sanguine Tribune\nDeck\n"
+                       "1 Aetherflux Reservoir (BRR) 2 #Lifegain #Wincon\n"
+                       "1 Sol Ring (SOC) 427 *F* #Ramp\n"
+                       "1 Serra Ascendant (PLST) M11-28 #Lifegain\n1 Plains\n")
+    assert [n for _, n in d.cards] == ["Aetherflux Reservoir", "Sol Ring", "Serra Ascendant", "Plains"]
+    assert d.printings["Aetherflux Reservoir"] == "BRR:2"
+    assert d.printings["Serra Ascendant"] == "PLST:M11-28"

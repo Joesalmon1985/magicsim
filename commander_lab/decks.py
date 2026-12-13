@@ -50,6 +50,8 @@ IGNORED_HEADERS = {"sideboard", "side", "side board", "maybeboard", "maybe", "co
 HEADER_RE = re.compile(r"^[\[\(]?\s*([A-Za-z ]+?)\s*[\]\)]?\s*:?\s*(?:\(\d+\))?\s*$")
 QTY_RE = re.compile(r"^(\d+)\s*[xX]?\s+(.*)$")
 TAG_RE = re.compile(r"\s*(\*CMDR\*|\^Commander\^|\[Commander(?:\{[^}]*\})?\]|\*[A-Za-z]{1,3}\*|\^[^^]*\^)\s*", re.I)
+# Moxfield/Archidekt category tags after the card, e.g. "Sol Ring (SOC) 427 *F* #Ramp #Draw"
+HASHTAG_RE = re.compile(r"(?:\s+#[A-Za-z][\w-]*)+\s*$")
 BRACKET_PRINT_RE = re.compile(r"\s*\[([A-Za-z0-9_]{1,8})\s*:\s*([^\]\s]+)\]\s*")
 PAREN_PRINT_RE = re.compile(r"\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★\-]+))?\s*$")
 
@@ -145,6 +147,7 @@ def parse_decklist(text: str, name: str | None = None, commanders: list[str] | N
         if is_cmdr:
             line_section = "commander"
 
+        line = HASHTAG_RE.sub("", line)
         qty = 1
         m = QTY_RE.match(line)
         if m:

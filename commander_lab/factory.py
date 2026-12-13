@@ -23,7 +23,8 @@ def make_provider(cfg: LabConfig, seat: SeatConfig, workdir: Path, seed: int | N
     if provider == "claude-code":
         from .llm.claude_code import ClaudeCodeProvider
 
-        return ClaudeCodeProvider(model=model, workdir=workdir, timeout_s=cfg.llm.timeout_s)
+        return ClaudeCodeProvider(model=model, workdir=workdir, timeout_s=cfg.llm.timeout_s,
+                                  thinking=cfg.llm.thinking)
     raise ValueError(f"unknown provider {provider!r}")
 
 

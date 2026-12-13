@@ -316,3 +316,14 @@ def test_implausible_x_is_rejected_and_players_stay_small():
     assert RandomLegalPlayer(seed=3).decide(r).params["amount"] <= 10
     assert HeuristicPlayer().decide(r).params["amount"] == 4
     assert "no fixed limit" in render_prompt(r, None)
+
+
+def test_claude_code_thinking_off_by_default(monkeypatch):
+    from commander_lab.llm.claude_code import ClaudeCodeProvider
+    monkeypatch.setenv("MAX_THINKING_TOKENS", "8000")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    p = ClaudeCodeProvider(exe="claude")
+    env = p.child_env()
+    assert p.model == "claude-haiku-4-5"
+    assert env["MAX_THINKING_TOKENS"] == "0" and "ANTHROPIC_API_KEY" not in env
+    assert "MAX_THINKING_TOKENS" not in ClaudeCodeProvider(exe="claude", thinking=True).child_env()

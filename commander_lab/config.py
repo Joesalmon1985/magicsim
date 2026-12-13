@@ -36,7 +36,8 @@ class SeatConfig:
 @dataclass
 class LLMConfig:
     provider: str = "claude-code"
-    model: str = "haiku"
+    model: str = "claude-haiku-4-5"   # pinned: the "haiku" alias may move to a model that always thinks
+    thinking: bool = False            # False sets MAX_THINKING_TOKENS=0 for claude -p (about 4x fewer output tokens)
     allow_billed_inference: bool = False
     session_max_decisions: int = 30
     timeout_s: float = 180.0

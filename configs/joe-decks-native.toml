@@ -1,0 +1,29 @@
+# Joe's four decks, each played by an XMage native AI (COMPUTER_MAD). No LLM seats: no Claude tokens.
+# The decklists live in decks/joe/ (kept out of git).
+[game]
+max_runtime_minutes = 45
+
+[sim]
+games = 10
+seed = 2026
+rotate_seats = true
+
+[[seats]]
+name = "UrDragon"
+type = "native"
+deck = "decks/joe/urdragon.txt"
+
+[[seats]]
+name = "Licia"
+type = "native"
+deck = "decks/joe/licia.txt"
+
+[[seats]]
+name = "Morcant"
+type = "native"
+deck = "decks/joe/morcant.txt"
+
+[[seats]]
+name = "Oloro"
+type = "native"
+deck = "decks/joe/oloro.txt"

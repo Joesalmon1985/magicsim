@@ -1,0 +1,99 @@
+Commander
+1 Oloro, Ageless Ascetic
+
+Deck
+1 Aetherflux Reservoir (KLD) 192
+1 Ancient Tomb (TMP) 315
+1 Angel of Destiny (ZNR) 2
+1 Angel of Vitality (M20) 4
+1 Anguished Unmaking (SOI) 242
+1 Arcane Signet (ELD) 331
+1 Archivist of Oghma (CLB) 4
+1 Arid Mesa (ZEN) 211
+1 Aura of Silence (WTH) 7
+1 Authority of the Consuls (KLD) 5
+1 Black Market Connections (LCC) 181
+1 Bloodchief Ascension (ZEN) 82
+1 Bloodstained Mire (ONS) 313
+1 Chrome Mox (MRD) 152
+1 City of Brass (ARN) 71
+1 Cleric Class (AFR) 6
+1 Command Tower (C13) 281
+1 Crested Sunmare (HOU) 6
+1 Damn (MH2) 80
+1 Dark Ritual (USG) 127
+1 Darksteel Mutation (C13) 9
+1 Dawn of Hope (GRN) 8
+1 Dr. Beverly Crusher (TRK) 13
+1 Eiganjo, Seat of the Empire (NEO) 268
+1 Esper Sentinel (MH2) 12
+1 Exemplar of Light (FDN) 11
+1 Exotic Orchard (CON) 142
+1 Farewell (NEO) 13
+1 Felidar Sovereign (ZEN) 12
+1 Fellwar Stone (DRK) 102
+1 Fierce Guardianship (C20) 35
+1 Flawless Maneuver (C20) 26
+1 Flooded Strand (ONS) 316
+1 Gemstone Caverns (TSP) 274
+1 Generous Gift (CMR) 375
+1 Get Lost (LCI) 14
+1 Ghostly Prison (CHK) 10
+1 Godless Shrine (GPT) 157
+1 Grand Arbiter Augustin IV (DIS) 112
+1 Grim Monolith (ULG) 126
+1 Guide of Souls (MH3) 29
+1 Haliya, Guided by Light (EOE) 19
+1 Hall of Heliod's Generosity (MH1) 241
+1 Hallowed Fountain (DIS) 174
+1 Heliod, Sun-Crowned (THB) 18
+2 Island (UGL) 85
+1 Kambal, Consul of Allocation (KLD) 183
+1 Karlov of the Ghost Council (C15) 46
+1 Karmic Justice (ODY) 26
+1 Lightning Greaves (MRD) 199
+1 Lotho, Corrupt Shirriff (LTR) 213
+1 Mana Confluence (JOU) 163
+1 Mana Vault (LEB) 260
+1 Marsh Flats (ZEN) 219
+1 Misty Rainforest (ZEN) 220
+1 Moat (LEG) 28
+1 Morphic Pool (BBD) 83
+1 Mox Diamond (STH) 138
+1 No Mercy (ULG) 56
+1 Otawara, Soaring City (NEO) 271
+1 Path to Exile (CON) 15
+1 Pearl Medallion (TMP) 300
+3 Plains (UGL) 84
+1 Polluted Delta (ONS) 321
+1 Reflecting Pool (TMP) 322
+1 Resplendent Angel (M19) 34
+1 Rest in Peace (RTR) 18
+1 Scalding Tarn (ZEN) 223
+1 Scrubland (LEB) 282
+1 Sea of Clouds (BBD) 84
+1 Serra Ascendant (M11) 28
+1 Serra's Sanctum (USG) 325
+1 Sheoldred, the Apocalypse (DMU) 107
+1 Sol Ring (C14) 270
+1 Soul Warden (MM3) 24
+1 Soul's Attendant (ROE) 44
+1 Stroke of Midnight (TDC) 132
+2 Swamp (UGL) 86
+1 Swiftfoot Boots (M12) 219
+1 Swords to Plowshares (ICE) 54
+1 Talisman of Dominance (MRD) 253
+1 Talisman of Hierarchy (MH1) 233
+1 Talisman of Progress (MRD) 256
+1 Teferi's Protection (C17) 8
+1 Test of Endurance (JUD) 29
+1 The Gaffer (LTC) 12
+1 The Wind Crystal (FIN) 43
+1 Toxic Deluge (C13) 96
+1 Tundra (LEB) 285
+1 Underground Sea (LEB) 286
+1 Urborg, Tomb of Yawgmoth (PLC) 165
+1 Vault of Champions (CMR) 360
+1 Verdant Catacombs (ZEN) 229
+1 Watery Grave (RAV) 286
+1 Windswept Heath (ONS) 328

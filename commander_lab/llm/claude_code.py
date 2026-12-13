@@ -54,21 +54,27 @@ def find_claude(explicit: str | None = None) -> str:
 class ClaudeCodeProvider(LLMProvider):
     name = "claude-code"
 
-    def __init__(self, model: str = "haiku", workdir: Path | None = None, timeout_s: float = 180,
-                 exe: str | None = None, extra_env_strip: tuple[str, ...] = ()):
+    def __init__(self, model: str = "claude-haiku-4-5", workdir: Path | None = None, timeout_s: float = 180,
+                 exe: str | None = None, extra_env_strip: tuple[str, ...] = (), thinking: bool = False):
         super().__init__(model)
         self.exe = find_claude(exe)
         self.timeout_s = timeout_s
         self.workdir = Path(workdir) if workdir else Path.cwd() / "runs" / "_claude"
         self.strip = STRIP_ENV + tuple(extra_env_strip)
+        self.thinking = thinking
 
     def describe(self) -> dict[str, Any]:
         return {"provider": self.name, "model": self.model, "billed": False, "auth": "claude-code-login",
-                "timeout_s": self.timeout_s}
+                "timeout_s": self.timeout_s, "thinking": self.thinking}
 
     def child_env(self) -> dict[str, str]:
         env = {k: v for k, v in os.environ.items() if k not in self.strip}
         env["DISABLE_AUTOUPDATER"] = "1"
+        env.pop("MAX_THINKING_TOKENS", None)
+        if not self.thinking:
+            # Documented Claude Code setting; it turns extended thinking off on models that allow it
+            # (Haiku 4.5 does). Measured on a recorded game prompt: 2698 -> 628 output tokens.
+            env["MAX_THINKING_TOKENS"] = "0"
         return env
 
     def new_session(self, key: str, system_prompt: str) -> LLMSession:

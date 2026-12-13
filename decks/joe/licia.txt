@@ -1,0 +1,97 @@
+Commander
+1 Licia, Sanguine Tribune
+
+Deck
+1 Aetherflux Reservoir (BRR) 2 #Lifegain #Wincon
+1 Ancient Tomb (EOS) 1
+1 Arcane Signet (ECC) 56 #Ramp
+1 Arena of Glory (PLST) MH3-215
+1 Arid Mesa (MM3) 229
+1 Authority of the Consuls (FDN) 137
+1 Badlands (VMA) 291
+1 Black Market Connections (LCC) 181 #Draw #Ramp
+1 Blood Crypt (ECL) 262
+1 Bloodstained Mire (MH3) 216
+1 Bre of Clan Stoutarm (ECL) 369 #Bomb #Evasion #Lifegain
+1 Cavern of Souls (PLCI) 269p
+1 Caves of Koilos (SOC) 365
+1 Chandra's Ignition (SPG) 89 #Wincon
+1 City of Brass (TMC) 62
+1 Cleric Class (AFR) 6
+1 Clever Concealment (FIC) 236 #Protection
+1 Command Tower (SCD) 297
+1 Creeping Bloodsucker (J25) 415 #Drain #Lifegain
+1 Damn (DRC) 89 #Removal #Wipe
+1 Dark Ritual (5ED) 153
+1 Deflecting Swat (C20) 50 #Protection
+1 Enduring Tenacity (DSK) 390 *F*
+1 Erode (SOS) 15 #Removal
+1 Esper Sentinel (H2R) 2 #Draw
+1 Exsanguinate (J25) 437 #Drain #Lifegain #Wincon
+1 Fellwar Stone (SOC) 347 #Ramp
+1 Flawless Maneuver (FRC) 25 #Protection
+1 Godless Shrine (PEOE) 254p
+1 Gonti's Machinations (AER) 63 #Drain #Lifegain
+1 Kambal, Consul of Allocation (2X2) 237
+1 Lightning Greaves (PLST) CMM-398
+1 Luxury Suite (CLB) 355
+1 Madame Null, Power Broker (TMT) 66
+1 Mana Confluence (JOU) 163
+1 Mana Vault (5ED) 388 #Ramp
+1 Marsh Flats (MM3) 239
+2 Mountain (KLD) 259
+1 Mox Diamond (STH) 138 #Ramp
+1 Mythos of Snapdax (IKO) 24 #Wipe
+1 Painful Truths (C20) 134 #Draw
+4 Plains (RTR) 250
+1 Plateau (VMA) 308
+1 Prismatic Vista (MH1) 244
+1 Reanimate (FIC) 282
+1 Redirect Lightning (TLA) 151 #Protection
+1 Rhox Faithmender (JMP) 130 #Lifegain
+1 Sacred Foundry (PGRN) 254p
+1 Sangromancer (SCD) 103 #Drain #Lifegain
+1 Scrubland (VMA) 313
+1 Selfless Spirit (SOC) 167
+1 Serra Ascendant (PLST) M11-28 #Lifegain
+1 Sheoldred, the Apocalypse (DMU) 435 #Drain #Lifegain
+1 Sheoldred's Edict (PLST) ONE-108 #Removal
+1 Shizo, Death's Storehouse (DMC) 233
+1 Silent Clearing (ACR) 115
+1 Sol Ring (SOC) 427 *F* #Ramp
+1 Soul Warden (SLD) 1708 #Lifegain
+1 Soul's Fire (CMR) 200 #Wincon
+1 Spectator Seating (CMM) 427
+1 Stinging Study (C21) 371 #Draw
+1 Sulfurous Springs (EOC) 185
+3 Swamp (WAR) 256
+1 Swords to Plowshares (TDC) 134
+1 Syphon Mind (PLST) ONS-175
+1 Talisman of Conviction (TDC) 329 #Ramp
+1 Talisman of Hierarchy (SOC) 358 #Ramp
+1 The Gaffer (LTC) 12 #Draw
+1 Thraben Charm (MH3) 45 #GraveHate #Removal
+1 Toxic Deluge (MH3) 412 #Wipe
+1 Untimely Malfunction (DSK) 161 #Protection #Removal
+1 Urborg, Tomb of Yawgmoth (PLC) 165
+1 Vault of Champions (CMM) 436
+1 Verrak, Warped Sengir (DMC) 92 #Lifegain #Synergy
+1 Vito, Thorn of the Dusk Rose (J22) 487 #Drain
+1 Archangel of Thune
+1 Sanguine Bond
+1 Marauding Blight-Priest
+1 Starscape Cleric
+1 Heliod, Sun-Crowned
+1 Righteous Valkyrie
+1 Settle the Wreckage
+1 Teferi's Protection
+1 Akroma's Will
+1 Well of Lost Dreams
+1 Ghostly Prison
+1 Tibalt's Trickery
+1 Get Lost
+1 Generous Gift
+1 Enlightened Tutor
+1 Cliffhaven Vampire
+1 Chrome Mox
+1 Visions of Dread

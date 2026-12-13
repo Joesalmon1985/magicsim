@@ -5,7 +5,7 @@ max_runtime_minutes = 240
 
 [llm]
 provider = "claude-code"
-model = "haiku"            # "sonnet" or a full model id also work
+model = "claude-haiku-4-5"   # cheapest Haiku; thinking stays off (llm.thinking = false)
 max_requests_per_seat = 600
 pause_retry_minutes = 15   # on a usage limit the game pauses and retries; it never switches to paid API
 
