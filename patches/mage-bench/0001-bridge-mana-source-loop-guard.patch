@@ -1,0 +1,67 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index 28381fb7..374dce04 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -27,6 +27,7 @@ import java.io.Serializable;
+ import java.util.ArrayList;
+ import java.util.Comparator;
+ import java.util.HashMap;
++import java.util.HashSet;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Set;
+@@ -60,6 +61,15 @@ public final class BridgeDecisionFlowService {
+     private static final Pattern REGEX_COLORLESS = Pattern.compile("\\x7b.{0,2}C.{0,2}\\x7d");
+     private static final int MAX_POOL_MANA_ATTEMPTS = 10;
+ 
++    // commander-lab patch: guard against auto-pay tapping the same source forever when its
++    // activation never pays (e.g. a mana ability with an extra cost the bridge cancels)
++    private static final int MAX_SAME_SOURCE_TAPS = 3;
++    private UUID manaLoopPayingFor;
++    private UUID manaLoopSource;
++    private String manaLoopText;
++    private int manaLoopCount;
++    private final Set<UUID> manaLoopSkip = new HashSet<>();
++
+     private final String username;
+     private final Logger logger;
+     private final BridgeProcessorState processorState;
+@@ -1634,6 +1644,10 @@ public final class BridgeDecisionFlowService {
+                 if (processorState.interactionState().failedManaCast(objectId)) {
+                     continue;
+                 }
++                if (manaLoopSkip.contains(objectId) && objectId != null && payingForId != null
++                        && payingForId.equals(manaLoopPayingFor)) {
++                    continue;
++                }
+                 PlayableObjectStats stats = entry.getValue();
+                 boolean hasTapManaAbility = false;
+                 for (String name : stats.getAllManaAbilityNames()) {
+@@ -1650,6 +1664,27 @@ public final class BridgeDecisionFlowService {
+                     }
+                 }
+                 if (hasTapManaAbility) {
++                    if (payingForId == null || !payingForId.equals(manaLoopPayingFor)) {
++                        manaLoopSkip.clear();
++                        manaLoopPayingFor = payingForId;
++                        manaLoopSource = null;
++                        manaLoopCount = 0;
++                    }
++                    if (objectId.equals(manaLoopSource) && messageText != null && messageText.equals(manaLoopText)) {
++                        manaLoopCount++;
++                    } else {
++                        manaLoopSource = objectId;
++                        manaLoopText = messageText;
++                        manaLoopCount = 1;
++                    }
++                    if (manaLoopCount > MAX_SAME_SOURCE_TAPS) {
++                        logger.warn("[" + username + "] Mana: \"" + messageText + "\" -> source " + objectId.toString().substring(0, 8)
++                            + " tapped " + MAX_SAME_SOURCE_TAPS + " times without paying; skipping it for this payment");
++                        manaLoopSkip.add(objectId);
++                        manaLoopSource = null;
++                        manaLoopCount = 0;
++                        continue;
++                    }
+                     logger.info("[" + username + "] Mana: \"" + messageText + "\" -> tapping " + objectId.toString().substring(0, 8));
+                     processorState.interactionState().resetPoolManaTracking();
+                     sendUuidOrDie(gameId, objectId, "manaAuto:tap");

@@ -73,6 +73,17 @@ if ($head -ne $MageBenchCommit) {
     git -C $Engine checkout -q --detach FETCH_HEAD
 }
 
+# ---- Local patches (patches/mage-bench/*.patch, see the README there) ---------
+$patched = $false
+foreach ($patch in (Get-ChildItem (Join-Path $Root "patches\mage-bench") -Filter "*.patch" -ErrorAction SilentlyContinue | Sort-Object Name)) {
+    git -C $Engine apply --reverse --check $patch.FullName 2>$null
+    if ($LASTEXITCODE -eq 0) { continue }   # already applied
+    Step "Applying engine patch $($patch.Name)"
+    git -C $Engine apply $patch.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Engine patch $($patch.Name) does not apply to $MageBenchCommit." }
+    $patched = $true
+}
+
 # ---- Build -------------------------------------------------------------------
 $modules = "Mage.Server,Mage.Client,Mage.Client.Bridge,Mage.Client.Observer"
 if (-not (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-client-bridge.jar"))) {
@@ -81,6 +92,13 @@ if (-not (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-client-br
     Push-Location $Engine
     & $mvn -B -q -DskipTests -pl $modules -am install
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "XMage build failed." }
+    Pop-Location
+}
+if ($patched -and (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-client-bridge.jar"))) {
+    Step "Rebuilding the patched bridge"
+    Push-Location $Engine
+    & $mvn -B -q -o -DskipTests -pl Mage.Client.Bridge install
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Bridge rebuild failed." }
     Pop-Location
 }
 Step "Writing runtime classpaths"
