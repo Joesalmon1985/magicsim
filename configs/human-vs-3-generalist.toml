@@ -1,0 +1,26 @@
+# You (in the XMage client) against three Generalist Combat Agent opponents.
+# No LLM inference: the opponents are the programmatic heuristic agent (configs/agents/generalist-v1.toml).
+# By default you take the fourth benchmark deck (Eowyn) so the table is the core-combat-pod-v1 pod.
+# To play your own deck instead, point your seat at e.g. decks/joe/urdragon.txt.
+[game]
+max_runtime_minutes = 240
+
+[[seats]]
+name = "Joe"
+type = "human"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"

@@ -49,6 +49,7 @@ A config file is TOML with four `[[seats]]` and optional `[game]`, `[llm]` and `
 | Config | Seats |
 |---|---|
 | `human-vs-3-claude.toml` | You plus three Claude opponents |
+| `human-vs-3-generalist.toml` | You plus three Generalist Combat Agent opponents (no inference): `.\lab.cmd play --config configs\human-vs-3-generalist.toml` |
 | `four-claude.toml` | Four independent Claude seats |
 | `one-claude-three-native.toml` | One Claude seat against XMage's AI |
 | `native-4.toml` | Four XMage AI seats (fast, no inference) |
