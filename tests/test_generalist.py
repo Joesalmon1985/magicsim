@@ -248,7 +248,7 @@ def test_harmful_target_picks_the_best_opposing_permanent_never_our_own():
     a = agent()
     mine = perm("Elvish Archdruid", 2, 2, id="pMine")
     small = perm("Grizzly", 2, 2, id="pSmall")
-    big = perm("Zetalpa, Primal Dawn", 4, 8, id="pBig", rules=["Flying", "Double strike", "Vigilance", "Trample", "Indestructible"])
+    big = perm("Zetalpa, Primal Dawn", 4, 8, id="pBig", rules=["Flying", "Double strike", "Vigilance", "Trample"])
     choices = [{"name": "Elvish Archdruid", "id": "pMine", "index": 0, "target_type": "permanent"},
                {"name": "Grizzly", "id": "pSmall", "index": 1, "target_type": "permanent", "controller": "Opp"},
                {"name": "Zetalpa, Primal Dawn", "id": "pBig", "index": 2, "target_type": "permanent", "controller": "Opp"}]
@@ -484,3 +484,30 @@ def test_play_deck_option_turns_one_pod_seat_into_the_human():
         assert sorted(s.type for s in cfg.seats) == ["generalist", "generalist", "generalist", "human"]
         assert not cfg.llm_seats
     assert _pod_with_human(argparse.Namespace(deck="nope", pod=pod, name="Joe")) is None
+
+
+def test_destroy_effects_skip_indestructible_creatures():
+    # benchmark game ccp-bench20 g02: Putrefy was spent on a Theoden carrying an indestructible counter
+    a = agent()
+    small = perm("Bastion Protector", 3, 3, id="pSmall")
+    theoden = perm("Theoden, King of Rohan", 4, 5, id="pTheo", counters={"indestructible": 1},
+                   rules=["Whenever {this} or another Human you control enters, target creature gains double strike until end of turn.", "Indestructible"])
+    choices = [{"name": "Bastion Protector", "id": "pSmall", "index": 0, "target_type": "permanent", "controller": "Opp"},
+               {"name": "Theoden, King of Rohan", "id": "pTheo", "index": 1, "target_type": "permanent", "controller": "Opp"}]
+    d = decide(a, target_req(choices, "Select a creature", stack=[{"owner": "Me", "name": "Putrefy"}], opp_bf=[small, theoden]))
+    assert d.params == {"choice": "pSmall"}
+    # and removal is not cast when the only worthwhile target is indestructible
+    me = player("Me", me=True, battlefield=[land("Forest"), land("Swamp"), land("Swamp")])
+    choice = [{"name": "Putrefy", "action": "cast", "id": "pR", "index": 0, "mana_cost": "{1}{B}{G}"}]
+    only_theoden = request(me=me, opps=[player("Opp", battlefield=[dict(theoden)])], choices=choice)
+    assert decide(a, only_theoden).params == {"choice": "no"}
+
+
+def test_paid_mulligan_keeps_a_flooded_hand_rather_than_going_down_a_card():
+    # benchmark game ccp-bench20 g02: Wilhelt shipped 5 lands + 2 spells and kept 6 cards with 2 lands
+    a = agent("Wilhelt, the Rotcleaver")  # profile max_lands = 4
+    L = lambda n: land(n) | {"is_land": True}
+    flooded = [L("Island"), L("Swamp"), L("Swamp"), L("Swamp"), L("Island"),
+               card("Feed the Swarm", mana_cost="{1}{B}"), card("Dread Summons", mana_cost="{X}{B}{B}")]
+    assert decide(a, mull_req(flooded, free=False)).params == {"choice": "no"}
+    assert decide(a, mull_req(flooded, free=True)).params == {"choice": "yes"}  # the free one is still taken

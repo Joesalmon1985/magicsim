@@ -148,8 +148,19 @@ def needed_colors(view: GameView) -> dict[str, int]:
     return {c: max(0, need[c] - have[c] * 2) for c in COLOR_LETTERS}
 
 
-def opposing_targets_exist(view: GameView, kinds: set[str], min_value: float, valuer) -> tuple[bool, float, Perm | None]:
+def stopped_by_indestructible(card: dict[str, Any] | None) -> bool:
+    """True when the effect only destroys or deals damage, so an indestructible permanent survives it."""
+    text = " ".join((card or {}).get("rules", [])).lower()
+    if not ("destroy" in text or "damage" in text):
+        return False
+    return not any(w in text for w in ("exile", "-x/-x", "gets -", "get -", "owner's hand", "return target",
+                                       "on the bottom", "on top of", "gain control", "sacrifices"))
+
+
+def opposing_targets_exist(view: GameView, kinds: set[str], min_value: float, valuer,
+                           card: dict[str, Any] | None = None) -> tuple[bool, float, Perm | None]:
     best_v, best_p = 0.0, None
+    skip_indestructible = stopped_by_indestructible(card)
     for opp in view.opponents:
         for p in opp.battlefield:
             if p.is_land and "land" not in kinds:
@@ -161,6 +172,8 @@ def opposing_targets_exist(view: GameView, kinds: set[str], min_value: float, va
             if not ok:
                 continue
             if p.has("hexproof") or p.has("shroud"):
+                continue
+            if skip_indestructible and p.indestructible_now:
                 continue
             v = valuer.permanent(p, view)
             if v > best_v:
@@ -198,8 +211,8 @@ class MulliganSpecialist(Specialist):
         cheap = sum(1 for h in hand if not h.is_land and h.mana_value <= 3)
         prof = ctx.profile.mulligan
         lo = int(prof.get("min_lands", ctx.p("mull_min_lands", 2)))
-        m = re.search(r"down to (\d+)", (ctx.req.message or "").lower())
-        if m and int(m.group(1)) <= 5:
+        down = re.search(r"down to (\d+)", (ctx.req.message or "").lower())
+        if down and int(down.group(1)) <= 5:
             lo = max(2, lo - 1)  # already on six cards: accept a slightly thinner mana base
         hi = int(prof.get("max_lands", ctx.p("mull_max_lands", 5)))
         free = "free" in (ctx.req.message or "").lower()
@@ -222,7 +235,11 @@ class MulliganSpecialist(Specialist):
         if lands < lo and not (lands == lo - 1 and ramp >= 1 and len(hand) <= 6):
             keep_score -= 10
             reasons.append("too few lands")
-        if lands > hi:
+        # A paid mulligan is next: keeping now means N+1 cards, and London rules bottom 6-N of the seven,
+        # which can be surplus lands. Flooding by one land beats going down a card.
+        bottom = (6 - int(down.group(1))) if down else 0
+        lands_kept = lands - min(max(0, lands - hi), max(0, bottom))
+        if lands_kept > hi + (1 if down else 0):
             keep_score -= 8
             reasons.append("too many lands")
         if missing and lands <= 3:
@@ -419,7 +436,7 @@ class CreatureSpecialist(Specialist):
             if "finisher" in cls:
                 score += 1.0
             if "targeted_removal" in cls:
-                ok, best_v, _ = opposing_targets_exist(ctx.view, removal_kinds(e), ctx.p("removal_min_target_value", 3.0), ctx.valuer)
+                ok, best_v, _ = opposing_targets_exist(ctx.view, removal_kinds(e), ctx.p("removal_min_target_value", 3.0), ctx.valuer, e)
                 if ok:
                     score += 1.5 + best_v * 0.2
                     reasons.append("comes with removal")
@@ -624,6 +641,17 @@ class ThreatSpecialist(Specialist):
 
 # ---- 10. targeting -------------------------------------------------------------------------------
 
+def pending_source(ctx: Context) -> str | None:
+    """Name of the spell or ability asking for the target: the prompt, our top stack object, or our last choice."""
+    m = re.search(r"\(source: ([^)]+)\)", ctx.req.message or "")
+    if m:
+        return m.group(1)
+    mine = [s for s in ctx.view.stack if s.get("owner") == ctx.view.me.name or s.get("controller") == ctx.view.me.name]
+    if mine:
+        return mine[-1].get("name")
+    return ctx.memory.last_choice_name
+
+
 def target_intent(ctx: Context) -> tuple[str, str]:
     """Strategic intent of the pending target prompt and where that reading came from."""
     msg = (ctx.req.message or "").lower()
@@ -639,16 +667,7 @@ def target_intent(ctx: Context) -> tuple[str, str]:
         return "beneficial_friendly_permanent", "message"
     if "starting player" in msg:
         return "starting_player", "message"
-    src = None
-    m = re.search(r"\(source: ([^)]+)\)", ctx.req.message or "")
-    if m:
-        src = m.group(1)
-    if not src:
-        mine = [s for s in ctx.view.stack if s.get("owner") == ctx.view.me.name or s.get("controller") == ctx.view.me.name]
-        if mine:
-            src = mine[-1].get("name")
-    if not src:
-        src = ctx.memory.last_choice_name
+    src = pending_source(ctx)
     e = ctx.catalogue.get(src) if src else None
     if e and e.get("target_intent"):
         return e["target_intent"], f"catalogue:{e['name']}"
@@ -677,6 +696,8 @@ class TargetingSpecialist(Specialist):
         src_entry = ctx.catalogue.get(ctx.memory.last_choice_name) if ctx.memory.last_choice_name else None
         if src_entry and (src_entry.get("hints") or {}).get("pick") == "highest_power":
             pick_power = True
+        src_name = pending_source(ctx)
+        wasted_on_indestructible = stopped_by_indestructible(ctx.catalogue.get(src_name) if src_name else None)
         for c in ctx.choices:
             key = choice_key(c)
             ttype = c.get("target_type")
@@ -714,6 +735,8 @@ class TargetingSpecialist(Specialist):
             value = ctx.valuer.permanent(perm, view)
             if intent == "harmful_opposing_permanent":
                 score = (2.0 + value) if not mine else -5.0 - value
+                if not mine and wasted_on_indestructible and perm.indestructible_now:
+                    score = 0.3  # destroy/damage does nothing to it
             elif intent == "beneficial_friendly_permanent":
                 if mine:
                     score = 2.0 + (perm.power * 2 if pick_power else value) + (2.0 if perm.is_creature else 0)
@@ -725,6 +748,8 @@ class TargetingSpecialist(Specialist):
                 score = 1.0 + value * 0.3
             else:  # context dependent: harm opponents' things, help our own creatures
                 score = (1.0 + value * 0.5) if not mine else 0.5 + value * 0.1
+                if not mine and wasted_on_indestructible and perm.indestructible_now:
+                    score = 0.3
             out.append(self.rec({"choice": key}, score, f"{intent}: {name} ({'ours' if mine else controller}) value {value}",
                                 intent=intent, source=source, value=value))
         # "up to" prompts: allow stopping when nothing worthwhile is left
@@ -756,7 +781,7 @@ class RemovalSpecialist(Specialist):
             if intent in ("harmful_opponent",) and "drain" not in cls:
                 ok, best_v, best = True, 3.0, None
             else:
-                ok, best_v, best = opposing_targets_exist(view, removal_kinds(e), ctx.p("removal_min_target_value", 3.0), ctx.valuer)
+                ok, best_v, best = opposing_targets_exist(view, removal_kinds(e), ctx.p("removal_min_target_value", 3.0), ctx.valuer, e)
             if not ok:
                 out.append(self.rec({"choice": choice_key(c)}, -3.0, f"no worthwhile target for {c.get('name')}"))
                 continue
@@ -945,7 +970,7 @@ class ActivatedSpecialist(Specialist):
         if "+1/+1 counter" in text or "gets +" in text:
             return (1.2 if main else 0.3), "grow a creature"
         if "damage" in text and ("any target" in text or "target creature" in text):
-            ok, best_v, _ = opposing_targets_exist(view, {"creature"}, 2.0, ctx.valuer)
+            ok, best_v, _ = opposing_targets_exist(view, {"creature"}, 2.0, ctx.valuer, {"rules": [text]})
             return (3.0 if ok else 0.2), "ping something"
         if "becomes the monarch" in text:
             return 2.5, "become the monarch"

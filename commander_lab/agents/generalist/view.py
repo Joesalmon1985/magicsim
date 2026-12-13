@@ -48,6 +48,11 @@ class Perm:
         return kw in self.keywords
 
     @property
+    def indestructible_now(self) -> bool:
+        """Printed, granted (a rules line) or from an indestructible counter."""
+        return "indestructible" in self.keywords or self.counters.get("indestructible", 0) > 0
+
+    @property
     def classes(self) -> set[str]:
         return set((self.card or {}).get("classes", []))
 
