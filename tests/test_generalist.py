@@ -462,3 +462,12 @@ def test_wilhelt_sacrifices_a_spare_zombie_to_draw_and_pays_for_tokens():
     assert decide(a, request(me=me, opps=[player("Opp")], message="Pay {1}{B} and create a 2/2 black Zombie creature token?", **ask)).params == {"choice": "yes"}
     bare = player("Me", me=True, battlefield=[perm("Death Baron", 2, 2)])
     assert decide(a, request(me=bare, opps=[player("Opp")], message="Sacrifice a Zombie and draw a card?", **ask)).params == {"choice": "no"}
+
+
+def test_a_blocker_listed_twice_blocks_only_once():
+    a = agent()
+    wall = perm("Wall", 4, 4, id="pW")
+    req = block_req([wall], [perm("Bear", 2, 2, id="pA"), perm("Cub", 2, 2, id="pB")])
+    req.legal.choices.append(dict(req.legal.choices[0]))
+    blk = decide(a, req).params.get("blockers", "")
+    assert blk.count("pW:") == 1

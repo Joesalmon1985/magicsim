@@ -567,7 +567,11 @@ class BlockSpecialist(Specialist):
                     seen.add(aid)
                     attackers.append(fighter_from(view.perms_by_id.get(aid), a, ctx.valuer, view))
         blockers = []
+        seen_b: set[str] = set()
         for c in ctx.choices:
+            if choice_key(c) in seen_b:
+                continue  # the engine can list a blocker more than once
+            seen_b.add(choice_key(c))
             perm = view.perms_by_id.get(choice_key(c))
             if perm is not None and not perm.is_creature:
                 continue  # the engine lists every permanent; only creatures can block
@@ -579,9 +583,15 @@ class BlockSpecialist(Specialist):
         params = dict(ctx.config.params)
         params.update(ctx.profile.params)
         plan = plan_blocks(view, attackers, blockers, params)
-        if not plan.pairs:
+        pairs, used = [], set()
+        for b, a in plan.pairs:  # one block per blocker; the engine refuses repeats
+            if b in used:
+                continue
+            used.add(b)
+            pairs.append((b, a))
+        if not pairs:
             return [self.rec(PASS, 2.0, plan.reason, **plan.features)]
-        return [self.rec({"blockers": ",".join(f"{b}:{a}" for b, a in plan.pairs)}, 10.0, plan.reason, **plan.features),
+        return [self.rec({"blockers": ",".join(f"{b}:{a}" for b, a in pairs)}, 10.0, plan.reason, **plan.features),
                 self.rec(PASS, 0.0, "alternative: no blocks")]
 
 
