@@ -1,0 +1,297 @@
+# Card-specific corrections to the generic rules-text classification (commander_lab/catalogue.py).
+# Keys are card names. Fields:
+#   add_classes / remove_classes / classes : edit the classification set
+#   target_intent  : the strategic intent of this card's main targeting clause (see catalogue.INTENTS)
+#   one_sided_wipe : a mass-removal effect that spares our own permanents of the given kind
+#   wipe_spares    : which permanents survive ("Dinosaur", "Zombie", "Elf", "nonland_noncreature", ...)
+#   value_bonus    : added to the permanent's strategic value (engines, finishers)
+#   x_spell        : true when the card has {X} in its cost and wants the largest X
+#   hints          : free-form machine-readable hints read by specialists
+#   notes          : why the override exists (for humans)
+
+[cards."Sol Ring"]
+value_bonus = 3
+hints = { cast_priority = 100 }
+notes = "Best possible turn-one play in any deck."
+
+[cards."Arcane Signet"]
+hints = { cast_priority = 60 }
+
+[cards."Commander's Sphere"]
+hints = { cast_priority = 40 }
+
+[cards."Farseek"]
+remove_classes = ["tutor"]
+add_classes = ["ramp", "color_fixing"]
+
+[cards."Wood Elves"]
+remove_classes = ["tutor"]
+add_classes = ["ramp"]
+
+[cards."Binding the Old Gods"]
+remove_classes = ["tutor"]
+add_classes = ["ramp"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Harvest Season"]
+add_classes = ["ramp"]
+
+[cards."Crown of Gondor"]
+remove_classes = ["mass_removal", "cost_reduction"]
+add_classes = ["combat_enhancement"]
+
+# ---- board wipes ----------------------------------------------------------------------
+[cards."Wakening Sun's Avatar"]
+add_classes = ["mass_removal"]
+one_sided_wipe = true
+wipe_spares = "Dinosaur"
+notes = "Destroys all non-Dinosaur creatures when cast from hand."
+
+[cards."Eyeblight Massacre"]
+add_classes = ["mass_removal"]
+one_sided_wipe = true
+wipe_spares = "Elf"
+notes = "Non-Elf creatures get -2/-2."
+
+[cards."Liliana, Death's Majesty"]
+one_sided_wipe = true
+wipe_spares = "Zombie"
+notes = "Ultimate destroys all non-Zombie creatures; mostly a Zombie maker and reanimator."
+
+[cards."Zombie Apocalypse"]
+add_classes = ["mass_removal", "recursion"]
+one_sided_wipe = true
+wipe_spares = "Zombie"
+notes = "Destroys all Humans, returns our Zombies."
+
+[cards."Supreme Verdict"]
+add_classes = ["mass_removal"]
+
+[cards."Earthquake"]
+add_classes = ["mass_removal"]
+remove_classes = ["evasion"]
+x_spell = true
+one_sided_wipe = false
+wipe_spares = "flying"
+notes = "Damages each non-flying creature and each player."
+
+[cards."Fiery Confluence"]
+add_classes = ["mass_removal", "drain"]
+target_intent = "harmful_opponent"
+mode_preference = ["deal 2 damage to each opponent"]
+
+[cards."Chandra's Ignition"]
+add_classes = ["mass_removal", "finisher"]
+target_intent = "beneficial_friendly_permanent"
+hints = { pick = "highest_power" }
+notes = "Our creature deals its power to every other creature and each opponent: pick the biggest."
+
+[cards."Tergrid's Shadow"]
+add_classes = ["mass_removal"]
+notes = "Each player sacrifices two creatures: good when we have fewer, cheaper creatures."
+hints = { edict = true }
+
+[cards."Syphon Flesh"]
+remove_classes = ["mass_removal"]
+add_classes = ["targeted_removal"]
+hints = { edict = true }
+
+[cards."Dread Summons"]
+remove_classes = ["mass_removal"]
+x_spell = true
+
+[cards."Visions of Glory"]
+remove_classes = ["mass_removal"]
+
+[cards."Aetherspouts"]
+add_classes = ["mass_removal"]
+hints = { cast_when = "opponent_attacking" }
+notes = "Instant: only useful when attacked."
+
+[cards."Raging Swordtooth"]
+remove_classes = ["mass_removal"]
+notes = "1 damage to each other creature: small sweeper that spares nothing; treated as a creature."
+
+# ---- targeted removal with unusual targets ----------------------------------------------
+[cards."Bronzebeak Foragers"]
+target_intent = "harmful_opposing_permanent"
+add_classes = ["targeted_removal"]
+
+[cards."Generous Gift"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Feed the Swarm"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Field of Ruin"]
+remove_classes = ["targeted_removal"]
+hints = { activate = "never" }
+notes = "Land destruction of nonbasics only; not worth a land drop here."
+
+[cards."Skemfar Elderhall"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Lys Alana Scarblade"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Denethor, Stone Seer"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Deathgorge Scavenger"]
+target_intent = "context_dependent"
+hints = { graveyard_target = "opponent_creature_card" }
+
+[cards."Grey Host Reinforcements"]
+target_intent = "context_dependent"
+
+[cards."Dark Salvation"]
+target_intent = "beneficial_self"
+add_classes = ["targeted_removal"]
+x_spell = true
+
+[cards."Call for Aid"]
+target_intent = "harmful_opponent"
+hints = { cast_when = "lethal_with_stolen_creatures" }
+notes = "Steal a whole board for a turn; only worth it as a finisher."
+
+[cards."Humble Defector"]
+target_intent = "harmful_opponent"
+hints = { activate = "never" }
+notes = "Gives the card to an opponent; do not activate."
+
+[cards."Taunt from the Rampart"]
+target_intent = "harmful_opponent"
+
+[cards."Curse of the Restless Dead"]
+target_intent = "harmful_opponent"
+
+[cards."Curse of Unbinding"]
+target_intent = "harmful_opponent"
+
+[cards."Fealty to the Realm"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Lost to Legend"]
+target_intent = "harmful_opposing_permanent"
+add_classes = ["targeted_removal"]
+
+[cards."Sunfrill Imitator"]
+target_intent = "beneficial_friendly_permanent"
+
+[cards."Itzquinth, Firstborn of Gishath"]
+target_intent = "harmful_opposing_permanent"
+add_classes = ["targeted_removal"]
+
+[cards."Wrathful Raptors"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Majestic Heliopterus"]
+target_intent = "beneficial_friendly_permanent"
+
+[cards."Jagged-Scar Archers"]
+target_intent = "harmful_opposing_permanent"
+add_classes = ["targeted_removal"]
+
+[cards."Flamerush Rider"]
+target_intent = "beneficial_friendly_permanent"
+
+[cards."Eomer, King of Rohan"]
+target_intent = "harmful_opposing_permanent"
+
+[cards."Numa, Joraga Chieftain"]
+target_intent = "beneficial_friendly_permanent"
+
+[cards."Corpse Augur"]
+target_intent = "beneficial_self"
+hints = { player_target = "most_creature_cards_in_graveyard" }
+
+[cards."Oath of Eorl"]
+target_intent = "beneficial_friendly_permanent"
+
+[cards."Otepec Huntmaster"]
+target_intent = "beneficial_friendly_permanent"
+
+[cards."Ruthless Deathfang"]
+target_intent = "harmful_opponent"
+
+[cards."Prowling Geistcatcher"]
+target_intent = "sacrifice"
+
+[cards."Wilhelt, the Rotcleaver"]
+target_intent = "sacrifice"
+hints = { sacrifice_prefers = "decayed" }
+
+# ---- engines and finishers --------------------------------------------------------------
+[cards."Lathril, Blade of the Elves"]
+add_classes = ["finisher"]
+value_bonus = 4
+activation = { name = "lathril_drain", needs_untapped_tribe = 10, tribe = "Elf" }
+notes = "Tap ten Elves: each opponent loses 10."
+
+[cards."Xenagos, God of Revels"]
+value_bonus = 3
+
+[cards."Wayta, Trainer Prodigy"]
+value_bonus = 2
+
+[cards."Pantlaza, Sun-Favored"]
+value_bonus = 3
+
+[cards."Wilhelt"]
+notes = "placeholder key, unused"
+
+[cards."Eowyn, Shieldmaiden"]
+value_bonus = 3
+hints = { cast_after_tribe = "Human" }
+notes = "Wants another Human to enter this turn before combat."
+
+[cards."Death Baron"]
+value_bonus = 3
+
+[cards."Cemetery Reaper"]
+value_bonus = 2
+
+[cards."Elvish Archdruid"]
+value_bonus = 2
+
+[cards."End-Raze Forerunners"]
+value_bonus = 3
+
+[cards."Craterhoof Behemoth"]
+notes = "not in these decks"
+
+[cards."Akroma's Will"]
+add_classes = ["finisher"]
+hints = { cast_when = "precombat_with_attackers" }
+
+[cards."Forth Eorlingas!"]
+x_spell = true
+add_classes = ["finisher"]
+
+[cards."Army of the Damned"]
+add_classes = ["finisher"]
+
+[cards."Empty the Laboratory"]
+x_spell = true
+add_classes = ["sacrifice_outlet"]
+hints = { cast_condition = "never_by_default" }
+notes = "Sacrifices X Zombies to find Zombies; skipped by default."
+never_cast = true
+
+[cards."Hour of Eternity"]
+x_spell = true
+
+[cards."Drown in Dreams"]
+x_spell = true
+
+[cards."Door of Destinies"]
+add_classes = ["anthem", "tribal_payoff"]
+
+[cards."Pride of the Perfect"]
+add_classes = ["token_generation", "tribal_payoff"]
+
+[cards."Harsh Mentor"]
+add_classes = ["drain"]
+
+[cards."Rooftop Storm"]
+add_classes = ["cost_reduction"]

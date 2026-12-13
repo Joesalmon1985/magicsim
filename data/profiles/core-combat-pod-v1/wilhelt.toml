@@ -1,0 +1,37 @@
+# Undead Unleashed (Wilhelt, the Rotcleaver). Original strategic profile, machine-readable.
+commander = "Wilhelt, the Rotcleaver"
+deck = "Undead Unleashed"
+tribes = ["Zombie"]
+colors = "BU"
+key_cards = ["Wilhelt, the Rotcleaver", "Death Baron", "Cemetery Reaper", "Liliana, Death's Majesty",
+             "Rooftop Storm", "Zombie Apocalypse", "Midnight Reaper", "Tomb Tyrant"]
+
+[strategy]
+plan = "zombie_swarm_with_lords"
+opening_hand = "2-3 lands plus a rock; the deck runs 40 lands and floods, so avoid land-heavy keeps"
+early = "rocks, then cheap Zombies (Undead Augur, Midnight Reaper, Diregraf Captain)"
+commander_timing = "turn 3-4; each other Zombie dying makes a decayed Zombie; end step sacrifice draws"
+card_advantage = ["Wilhelt end-step sacrifice", "Midnight Reaper", "Undead Augur", "Eloise, Nephalia Sleuth"]
+removal = ["Go for the Throat", "Feed the Swarm", "Syphon Flesh", "Butcher of Malakir", "Overseer of the Damned"]
+finishers = ["Death Baron/Cemetery Reaper with a wide attack", "Army of the Damned", "Liliana"]
+combat = "attack with decayed tokens freely (they are sacrificed anyway); lords give deathtouch"
+
+[mulligan]
+min_lands = 2
+max_lands = 4
+require_colors = ["B"]
+
+[commander_plan]
+min_lands = 3
+
+[combat]
+aggression = 0.4
+
+[cast_bonus]
+"Death Baron" = 1.5
+"Cemetery Reaper" = 1.5
+"Diregraf Captain" = 1.0
+"Lord of the Accursed" = 1.0
+"Midnight Reaper" = 1.0
+"Empty the Laboratory" = -6.0
+"Curse of Unbinding" = -1.0

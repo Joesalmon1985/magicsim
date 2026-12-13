@@ -38,4 +38,8 @@ def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Pat
         return RandomLegalPlayer(seed=seat.seed if seat.seed is not None else seed)
     if seat.type == "heuristic":
         return HeuristicPlayer()
+    if seat.type == "generalist":
+        from .agents.generalist import GeneralistPlayer
+
+        return GeneralistPlayer(config_path=seat.agent_config)
     return None  # native and human seats are not driven through the Player interface

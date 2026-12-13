@@ -10,8 +10,8 @@ from typing import Any
 
 from .engine import REPO_ROOT, USERNAME_MAX
 
-SEAT_TYPES = {"llm", "random", "heuristic", "native", "human"}
-BRIDGE_TYPES = {"llm", "random", "heuristic"}
+SEAT_TYPES = {"llm", "random", "heuristic", "generalist", "native", "human"}
+BRIDGE_TYPES = {"llm", "random", "heuristic", "generalist"}
 NATIVE_AIS = {"COMPUTER_MAD", "COMPUTER_MONTE_CARLO"}
 LLM_PROVIDERS = {"claude-code", "mock"}
 BILLED_PROVIDERS: set[str] = set()  # none implemented; any future API provider must be listed here
@@ -31,6 +31,7 @@ class SeatConfig:
     provider: str | None = None
     native_ai: str = "COMPUTER_MAD"
     seed: int | None = None
+    agent_config: Path | None = None   # generalist seats: weights/params file (default configs/agents/generalist-v1.toml)
 
 
 @dataclass
@@ -128,6 +129,8 @@ def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | No
         if "deck" not in raw:
             raise ConfigError(f"seat {i}: 'deck' is required")
         raw["deck"] = _resolve(raw["deck"], base)
+        if raw.get("agent_config"):
+            raw["agent_config"] = _resolve(raw["agent_config"], base)
         seats.append(_take(raw, SeatConfig, f"seat {i}"))
     cfg = LabConfig(seats=seats, game=game, llm=llm, sim=sim, source=source)
     validate_config(cfg)

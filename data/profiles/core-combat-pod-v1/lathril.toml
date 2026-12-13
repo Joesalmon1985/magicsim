@@ -1,0 +1,38 @@
+# Elven Empire (Lathril, Blade of the Elves). Original strategic profile, machine-readable.
+commander = "Lathril, Blade of the Elves"
+deck = "Elven Empire"
+tribes = ["Elf"]
+colors = "BG"
+key_cards = ["Lathril, Blade of the Elves", "Elvish Archdruid", "Pact of the Serpent", "End-Raze Forerunners",
+             "Imperious Perfect", "Dwynen, Gilt-Leaf Daen", "Beast Whisperer"]
+
+[strategy]
+plan = "go_wide_elves_then_drain_or_alpha"
+opening_hand = "2-3 lands plus a mana Elf or rock"
+early = "mana Elves and cheap Elves; Imperious Perfect makes a token every turn"
+commander_timing = "turn 3-4; attack with menace to make Elf Warriors"
+card_advantage = ["Beast Whisperer", "Pact of the Serpent", "Elvish Rejuvenator"]
+removal = ["Putrefy", "Poison the Cup", "Casualties of War", "Eyeblight Massacre (spares Elves)", "Binding the Old Gods"]
+finishers = ["Lathril: tap ten Elves, each opponent loses 10", "End-Raze Forerunners", "Shaman of the Pack"]
+combat = "go wide; lords pump; keep enough Elves untapped for the Lathril activation"
+
+[mulligan]
+min_lands = 2
+max_lands = 5
+require_colors = ["G"]
+
+[commander_plan]
+min_lands = 3
+
+[combat]
+aggression = 0.3
+
+[cast_bonus]
+"Elvish Archdruid" = 1.5
+"Imperious Perfect" = 1.5
+"Dwynen, Gilt-Leaf Daen" = 1.0
+"Elvish Mystic" = 1.0
+"Llanowar Tribe" = 1.0
+"Beast Whisperer" = 1.0
+"Pact of the Serpent" = 0.5
+"Crown of Skemfar" = -0.5

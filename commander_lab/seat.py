@@ -262,6 +262,19 @@ class SeatController(threading.Thread):
             self.rec.event("invalid_attempt", seat=self.info.seat, reason=f"engine: {str(error)[:300]}", source=dec.source)
             self.player.on_rejected(req, dec, str(error))
             dec.invalid_attempts.append({"params": dec.params, "reason": f"engine: {str(error)[:300]}"})
+            revised = None
+            revise = getattr(self.player, "revise", None)
+            if revise is not None and dec.source != "fallback" and len(dec.invalid_attempts) == 1:
+                try:
+                    revised = revise(req, dec, str(error))
+                except Exception:  # noqa: BLE001 - fall back below
+                    revised = None
+                if revised is not None and validate(revised.params, req.legal) is not None:
+                    revised = None
+            if revised is not None:
+                revised.invalid_attempts = dec.invalid_attempts
+                dec = revised
+                continue
             dec = Decision(params=fallback_decision(req.legal), source="fallback", model=dec.model,
                            rationale="engine rejected the decision", invalid_attempts=dec.invalid_attempts,
                            usage=dec.usage, latency_ms=dec.latency_ms)

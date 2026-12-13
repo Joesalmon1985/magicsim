@@ -1,0 +1,37 @@
+# Riders of Rohan (Eowyn, Shieldmaiden). Original strategic profile, machine-readable.
+commander = "Eowyn, Shieldmaiden"
+deck = "Riders of Rohan"
+tribes = ["Human"]
+colors = "RUW"
+key_cards = ["Eowyn, Shieldmaiden", "Aragorn, King of Gondor", "Denethor, Stone Seer", "Lossarnach Captain",
+             "Dearly Departed", "Erkenbrand, Lord of Westfold", "Forth Eorlingas!"]
+
+[strategy]
+plan = "humans_go_wide_monarch"
+opening_hand = "3+ lands across two colours (or 2 lands + rock) with a white source; two cheap Humans is ideal"
+early = "rocks, then Denethor and Prince Imrahil; keep Humans entering every turn"
+commander_timing = "after another Human has entered this turn, before combat"
+card_advantage = ["monarch (Aragorn, Champions of Minas Tirith, Faramir)", "Boromir", "Archivist of Gondor"]
+removal = ["Swords to Plowshares", "Path to Exile", "Fiend Hunter", "Banishing Light", "Palace Jailer", "Supreme Verdict"]
+finishers = ["Aragorn while monarch (no blocks)", "Forth Eorlingas!", "Eowyn Knight tokens", "Combat Celebrant"]
+combat = "stay the monarch; attack wide when blockers are removed"
+
+[mulligan]
+min_lands = 3
+max_lands = 5
+require_colors = ["W"]
+
+[commander_plan]
+needs_tribe_on_board = "Human"
+min_lands = 4
+
+[combat]
+aggression = 0.3
+
+[cast_bonus]
+"Aragorn, King of Gondor" = 1.5
+"Lossarnach Captain" = 1.0
+"Erkenbrand, Lord of Westfold" = 1.0
+"Prince Imrahil the Fair" = 0.5
+"Humble Defector" = -1.0
+"Call for Aid" = -3.0

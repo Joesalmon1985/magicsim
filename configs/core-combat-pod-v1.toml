@@ -1,0 +1,30 @@
+# Benchmark core-combat-pod-v1: four unmodified Bracket 2 precons, each piloted by the same
+# Generalist Combat Agent (programmatic heuristics only: no LLM, no network, no randomness).
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+
+[sim]
+games = 1
+seed = 1
+rotate_seats = true
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"
+
+[[seats]]
+name = "Eowyn"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"

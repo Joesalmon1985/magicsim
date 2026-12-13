@@ -6,6 +6,7 @@ privileged log after the fact. That is game-result bookkeeping, never player inp
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import threading
@@ -289,11 +290,16 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         rec.finish(status=status_final, termination_reason=reason, winner=winner,
                    winner_seat=names.index(winner) if winner in names else None,
                    elimination_order=out["eliminated"], turns=out["turns"], errors=errors, telemetry=telemetry)
+        agent_stats = {}
         for i, p in players.items():
             try:
                 p.on_game_end({"winner": winner, "status": status_final})
+                if hasattr(p, "game_stats"):
+                    agent_stats[str(i)] = p.game_stats()
             except Exception:  # noqa: BLE001 - never mask the outcome
                 pass
+        if agent_stats:
+            (game_dir / "agents.json").write_text(json.dumps(agent_stats, indent=1, default=str), encoding="utf-8")
         try:
             from .report import game_summary
             (game_dir / "summary.md").write_text(game_summary(game_dir), encoding="utf-8")

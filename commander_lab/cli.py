@@ -94,6 +94,8 @@ def cmd_sim(args) -> int:
         cfg.sim.games = args.games
     if args.concurrency:
         cfg.sim.concurrency = max(1, args.concurrency)
+    if getattr(args, "seed", None) is not None:
+        cfg.sim.seed = args.seed
     if cfg.has_human:
         print("This config has a human seat; use `lab play` instead.")
         return 2
@@ -246,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--games", type=int)
     s.add_argument("--concurrency", type=int, help="games at once, one XMage server each")
     s.add_argument("--run-id")
+    s.add_argument("--seed", type=int, help="override [sim].seed (seat rotation and per-game seeds derive from it)")
     s.add_argument("--yes-llm", action="store_true", help="confirm a run that uses LLM seats")
     s.set_defaults(fn=cmd_sim)
 

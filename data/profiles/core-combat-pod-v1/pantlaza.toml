@@ -1,0 +1,38 @@
+# Veloci-Ramp-Tor (Pantlaza, Sun-Favored). Original strategic profile, machine-readable.
+commander = "Pantlaza, Sun-Favored"
+deck = "Veloci-Ramp-Tor"
+tribes = ["Dinosaur"]
+colors = "GRW"
+key_cards = ["Pantlaza, Sun-Favored", "Wayta, Trainer Prodigy", "Wrathful Raptors", "From the Rubble",
+             "Scion of Calamity", "Xenagos, God of Revels", "Zetalpa, Primal Dawn", "Etali, Primal Storm"]
+
+[strategy]
+plan = "ramp_into_big_creatures"
+opening_hand = "3+ lands including a green source, ideally one ramp spell"
+early = "turns 1-3 spend mana on ramp: dorks, rocks, land searches"
+commander_timing = "as soon as castable; it discovers when Dinosaurs enter, so cast it before big Dinosaurs"
+card_advantage = ["commander discover", "Earthshaker Dreadmaw", "Regal Behemoth monarch", "Curious Altisaur"]
+removal = ["Path to Exile", "Generous Gift", "Fiery Confluence", "Chandra's Ignition", "Wakening Sun's Avatar (one-sided)"]
+protection = ["Xenagos (haste)", "Akroma's Will", "Shifting Ceratops"]
+finishers = ["Akroma's Will with a wide board", "Xenagos + big trampler", "Zacama", "Etali"]
+combat = "attack with large tramplers once ahead on board; haste from Xenagos/Regisaur Alpha"
+
+[mulligan]
+min_lands = 3
+max_lands = 5
+require_colors = ["G"]
+
+[commander_plan]
+min_lands = 4
+
+[combat]
+aggression = 0.2
+
+[cast_bonus]
+"Wayta, Trainer Prodigy" = 1.5
+"Xenagos, God of Revels" = 1.5
+"Marauding Raptor" = -1.0      # pings our own small creatures
+"Ixalli's Lorekeeper" = 1.0
+"Drover of the Mighty" = 1.0
+"Rhythm of the Wild" = 1.0
+"Regisaur Alpha" = 1.0
