@@ -1,0 +1,40 @@
+{
+  "schema": "commander-lab/export-manifest/v1",
+  "created_at": "2026-12-13T11:56:04+00:00",
+  "train_schema": "commander-lab/train/v1",
+  "source_schemas": {
+    "game": "commander-lab/game/v1",
+    "decision": "commander-lab/decision/v1"
+  },
+  "filters": {
+    "accepted_only": true,
+    "include_restricted": false,
+    "include_deterministic": false,
+    "include_incomplete": false
+  },
+  "counts": {
+    "games_seen": 6,
+    "decisions_seen": 7712,
+    "rows_kept": 3176,
+    "rows_dropped": 4536,
+    "dropped_by_reason": {
+      "incomplete_game": 0,
+      "unsupported_schema": 0,
+      "not_accepted": 0,
+      "restricted": 0,
+      "deterministic": 4536
+    },
+    "games_dropped_by_reason": {}
+  },
+  "restricted_excluded": 0,
+  "restricted_note": "Claude-made decisions (restricted: true) are excluded unless include_restricted is set.",
+  "source_game_ids": [
+    "20261213-114711-g01-6e8a",
+    "20261213-114711-g02-ac33",
+    "20261213-114921-g03-1b4a",
+    "20261213-115001-g04-2e67",
+    "20261213-115138-g05-08ea",
+    "20261213-115144-g06-6593"
+  ],
+  "unreadable_game_dirs": []
+}

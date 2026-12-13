@@ -26,7 +26,8 @@ Three things are not yet verified, and they are why `v0.1.0-mvp` is **not tagged
 | `dev-bridge1` | 2 heuristic, 2 random-legal (bridge seats) | 1 | Completed, 46 turns, 432 s; 1,268 decisions recorded, 0 rejected |
 | `dev-mockllm1` | 4 LLM-pipeline seats with a mock model | 1 | Completed, 43 turns, 313 s; 1,134 decisions, 331 model calls, 1 fallback |
 | `m5-native20b` | 4 × native AI, seats rotated, 3 games at a time | 20 | 19 completed, 1 timed out (server ran out of memory) |
-| `m5-bridge4` | 2 heuristic, 2 random-legal, 2 at a time | 4 | See [examples/](../examples/) |
+| `m5-bridge4`, `m5-bridge4b`, `m5-bridge6`, `m5-bridge6b` | 2 heuristic, 2 random-legal | 4, 4, 6, 1 | Debugging runs: they exposed the loop, optional-target, huge-X, log-reading and database problems below. Each was fixed before the next run |
+| `m5-bridge6c` | 2 heuristic, 2 random-legal, 2 at a time | 6 | **6 of 6 completed**, 28–72 turns; 7,712 decisions recorded and audited, 0 leaks, 0 loop interventions needed; heuristic seats won 5 of 6. Report: [examples/m5-bridge6-report.md](../examples/m5-bridge6-report.md) |
 
 The batch report is [examples/m5-native20-report.md](../examples/m5-native20-report.md). In summary:
 
@@ -42,8 +43,13 @@ The batch report is [examples/m5-native20-report.md](../examples/m5-native20-rep
 |---|---|---|---|---|
 | `dev-mockllm1` | 331 | 1,134 | 695 | 0 |
 | `dev-bridge1` | 0 | 1,268 | 685 | 0 |
+| `m5-bridge6c` (6 games) | 0 | 7,712 | 4,625 | 0 |
 
 Tests plant a leak in a prompt and in an observation. The audit catches both.
+
+### Training export
+
+`lab export runs/m5-bridge6c` kept 3,176 of 7,712 decisions. The other 4,536 were made by the deterministic layer, which `--include-deterministic` would add. A 40-row sample and the manifest are in [examples/dataset-sample/](../examples/dataset-sample/).
 
 ### Efficiency (mock-LLM game)
 
@@ -53,7 +59,7 @@ Tests plant a leak in a prompt and in an observation. The audit catches both.
 
 ### Tests
 
-- `pytest -q`: 76 passed (unit and mocked: decisions, deterministic layer, players, Claude provider arguments and environment, seat controller loop, audit, deck parsing, reports, export).
+- `pytest -q`: 80 passed (unit and mocked: decisions, deterministic layer, players, Claude provider arguments and environment, seat controller loop, audit, deck parsing, reports, export).
 - `pytest -q -m engine`: 5 passed in 145 s (deck validation against the built engine).
 
 ## Problems found and fixed during M5
