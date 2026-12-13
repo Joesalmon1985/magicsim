@@ -36,6 +36,7 @@ class RandomLegalPlayer(Player):
         if rt == AMOUNT:
             lo = legal.min if legal.min is not None else 0
             hi = legal.max if legal.max is not None else lo
+            hi = min(hi, lo + 10)  # X costs offer up to 2^31; stay in a playable range
             return {"amount": rng.randint(lo, max(lo, hi))}
         if rt == MULTI_AMOUNT:
             n = max(1, len(legal.items))

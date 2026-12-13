@@ -136,11 +136,15 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     out = []
     if not path.exists():
         return out
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.strip()
-            if line:
+            if not line:
+                continue
+            try:
                 out.append(json.loads(line))
+            except ValueError:
+                continue  # a line still being written by another process (or a damaged one)
     return out
 
 

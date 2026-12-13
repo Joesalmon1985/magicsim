@@ -304,3 +304,15 @@ def test_optional_target_is_not_auto_picked():
     raw.update(required=True, can_cancel=False)
     d = try_resolve(req_from(raw))
     assert d is not None and d.params == {"choice": "p72"}
+
+
+def test_implausible_x_is_rejected_and_players_stay_small():
+    legal = LegalSpec(response_type="amount", min=0, max=2147483647)
+    assert validate({"amount": 949223458}, legal) is not None
+    assert validate({"amount": 5}, legal) is None
+    raw = {"action_pending": True, "action_type": "GAME_GET_AMOUNT", "response_type": "amount", "min": 0,
+           "max": 2147483647, "message": "Announce the value for {X}", "board": board("Me", []), "untapped_lands": 4}
+    r = req_from(raw)
+    assert RandomLegalPlayer(seed=3).decide(r).params["amount"] <= 10
+    assert HeuristicPlayer().decide(r).params["amount"] == 4
+    assert "no fixed limit" in render_prompt(r, None)

@@ -45,7 +45,10 @@ class HeuristicPlayer(Player):
             return {"choice": "yes"}, "accept optional effects by default"
         if rt in (AMOUNT, MULTI_AMOUNT, PILE):
             if rt == AMOUNT and legal.max is not None:
-                return {"amount": legal.max}, "maximise amount"
+                lo = legal.min or 0
+                mana = req.observation.get("untapped_lands")
+                cap = int(mana) if isinstance(mana, (int, float)) else lo
+                return {"amount": max(lo, min(legal.max, cap))}, "largest amount the untapped lands could pay"
             return fallback_decision(legal), "default"
         if legal.combat_phase == "declare_attackers":
             keys = [str(c.get("id", c.get("index"))) for c in legal.choices]

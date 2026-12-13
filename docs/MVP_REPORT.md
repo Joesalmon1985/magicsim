@@ -65,6 +65,10 @@ Tests plant a leak in a prompt and in an observation. The audit catches both.
 | Bridges started one by one, each waiting for the previous | Slow table fill | All bridges start together and join the table by id |
 | The bridge silently auto-answers every question once a seat passes 25 interactions in one turn | Some decisions never reached the player (27 and 31 such auto-answers in the first two bridge games); in a long Commander turn this would bypass Claude | Limit raised to 500. Our seat controller has its own loop guard instead |
 | A card asks "end the selection?" where "no" means *continue* (Slaughter the Strong in the Abzan precon), and the bridge's guard kept answering "no" | Two bridge games looped forever | Loop guard: the same question in the same state, answered the same way 8 times in a turn, gets the other answer once (never applied to priority passes). A stall watchdog fails any game with no new turn for 10 minutes |
+| Optional targets ("up to one") were treated as forced | The deterministic layer kept re-picking the only creature, toggling it on and off | Index choices the engine marks optional can be declined; only truly forced ones are auto-picked |
+| The engine offers X up to 2,147,483,647; the random player chose X = 949,223,458 | XMage hung trying to pay it | Validation rejects X over 1,000 (with a corrective message to LLM seats); prompts say "no fixed limit, choose what your mana can pay"; random and heuristic players choose small X |
+| Logs were read while another process was writing them | One game crashed on a half-written line | The reader skips incomplete lines |
+| All servers and deck checks shared one H2 card database file (XMage's AUTO_SERVER mode), and servers are force-stopped | The card database was corrupted after many runs, so servers could not start | Each server runs in its own folder with a private copy of the card database, deleted when it stops. The corrupt file was kept aside and the database rebuilt (91,458 cards). The spectator and bridge clients still share their own small client databases, a known risk |
 
 ## Limitations (accepted for the MVP)
 

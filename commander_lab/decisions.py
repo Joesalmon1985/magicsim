@@ -196,6 +196,10 @@ def build_request(
     )
 
 
+# The engine offers X up to 2^31-1. An X in the hundreds of millions makes XMage hang while it
+# tries to pay, so a conservative sanity bound applies (no real Commander play needs more).
+PLAUSIBLE_AMOUNT_MAX = 1000
+
 ALLOWED_PARAMS = {"choice", "amount", "amounts", "pile", "text", "mana_plan", "auto_tap", "attackers", "blockers"}
 
 
@@ -222,6 +226,9 @@ def validate(params: dict[str, Any], legal: LegalSpec) -> str | None:
             return f"amount below min {legal.min}"
         if legal.max is not None and amt > legal.max:
             return f"amount above max {legal.max}"
+        if amt > PLAUSIBLE_AMOUNT_MAX:
+            return (f"amount {amt} is implausibly large (over {PLAUSIBLE_AMOUNT_MAX}); for X costs choose what "
+                    "your available mana can pay")
         return None
     if rt == MULTI_AMOUNT:
         amts = params.get("amounts")

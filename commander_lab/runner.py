@@ -19,7 +19,8 @@ from . import __version__
 from .bridge import BridgeClient
 from .config import BRIDGE_TYPES, LabConfig, SeatConfig
 from .decks import Deck, parse_decklist
-from .engine import REPO_ROOT, Engine, EngineError, ProcessGroup, free_port, start_bridge, start_server, start_spectator
+from .engine import (REPO_ROOT, Engine, EngineError, ProcessGroup, free_port, release_server_dir, start_bridge,
+                     start_server, start_spectator)
 from .engine import players_config, wait_for
 from .players.base import Player, SeatInfo
 from .recorder import GameRecorder, read_jsonl
@@ -66,7 +67,8 @@ class Server:
 
     def start(self) -> Server:
         self.port = free_port(17171, span=9)  # main port and secondaryBindPort (+8)
-        start_server(self.engine, self.group, self.port, self.run_dir / f"server-{self.port}")
+        self.dir = self.run_dir / f"server-{self.port}"
+        start_server(self.engine, self.group, self.port, self.dir)
         return self
 
     def alive(self) -> bool:
@@ -75,6 +77,9 @@ class Server:
 
     def stop(self) -> None:
         self.group.stop_all()
+        if getattr(self, "dir", None) is not None:
+            time.sleep(1.0)  # let Windows release the file handles of the killed JVM
+            release_server_dir(self.engine, self.dir)
 
 
 @dataclass

@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ..decisions import Decision, DecisionRequest, fallback_decision, validate
+from ..decisions import PLAUSIBLE_AMOUNT_MAX, Decision, DecisionRequest, fallback_decision, validate
 from ..llm.base import OK, PAUSING_ERRORS, InferencePaused, LLMProvider, LLMSession
 from .base import Player, SeatInfo
 
@@ -265,7 +265,10 @@ def render_legal(req: DecisionRequest) -> str:
     for k in ("min", "max", "total_min", "total_max"):
         v = getattr(legal, k)
         if v is not None:
-            out.append(f"{k}: {v}")
+            if k in ("max", "total_max") and v > PLAUSIBLE_AMOUNT_MAX:
+                out.append(f"{k}: no fixed limit (choose what your available mana can pay)")
+            else:
+                out.append(f"{k}: {v}")
     if legal.items:
         out.append(f"Items: {json.dumps(legal.items, separators=(',', ':'))[:1500]}")
     if legal.pile1 or legal.pile2:

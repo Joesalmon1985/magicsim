@@ -237,9 +237,39 @@ def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, 
     # batch starts a fresh server) instead of hanging the game until the runtime limit.
     args = [str(engine.java), JVM_OPENS, f"-Xmx{heap_mb}m", "-XX:+ExitOnOutOfMemoryError", f"-Dxmage.config.path={cfg}",
             "-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
-    proc = group.start("server", args, engine.root / "Mage.Server", log)
+    # Each server runs in its own folder with a private copy of the card database. XMage opens its
+    # H2 databases in AUTO_SERVER mode relative to the working directory; several servers (and deck
+    # checks) sharing one file corrupted it when processes were stopped. Developer builds load
+    # plugins from the classpath, so the server needs nothing else from Mage.Server/.
+    db_dir = run_dir / "db"
+    db_dir.mkdir(parents=True, exist_ok=True)
+    canonical = card_db_path(engine)
+    if canonical.exists() and not (db_dir / canonical.name).exists():
+        shutil.copy2(canonical, db_dir / canonical.name)
+    proc = group.start("server", args, run_dir, log)
     wait_for(lambda: port_open(port), timeout, "XMage server start", proc, log)
     return proc
+
+
+def card_db_path(engine: Engine) -> Path:
+    """The shared card database (built once; copied into each server's private folder)."""
+    return engine.root / "Mage.Server" / "db" / "cards.h2.mv.db"
+
+
+def release_server_dir(engine: Engine, run_dir: Path) -> None:
+    """After a server has stopped: seed the shared card database if it is missing, then drop the copy."""
+    private = run_dir / "db" / "cards.h2.mv.db"
+    canonical = card_db_path(engine)
+    if private.exists() and not canonical.exists():
+        canonical.parent.mkdir(parents=True, exist_ok=True)
+        tmp = canonical.with_suffix(".tmp")
+        shutil.copy2(private, tmp)
+        os.replace(tmp, canonical)
+    for f in (run_dir / "db").glob("cards.h2*"):
+        try:
+            f.unlink()
+        except OSError:
+            pass
 
 
 def players_config(seats: list[dict], game_type: str, deck_type: str) -> dict:
