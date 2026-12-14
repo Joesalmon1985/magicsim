@@ -110,4 +110,137 @@ Run the following configurations wherever implemented: B0 original implementatio
 Use identical benchmark decklists and agent versions. Run at least 10 completed games per viable configuration initially. For the best configurations, run at least 20 games and a sustained batch of 100 games, subject to reasonable hardware and runtime constraints. Where necessary, increase sample sizes to distinguish genuine performance improvements from differences in game length.
 Include both Bracket 2 precons and cEDH decks, where their strategic agents are ready.
 Measure: mean, median and 95th percentile game duration; mean and median active gameplay duration; startup time; player-turns per second; decisions per second; completed games per hour; CPU-seconds per game; memory per concurrent game; failure rate; timeout rate; engine errors; illegal decision attempts; hidden-information violations; disk usage per game; performance improvement relative to baseline.
-Count failed games in throughput and reliability reporting. Do not hide failures by reporting
+Count failed games in throughput and reliability reporting. Do not hide failures by reporting completed games exclusively.
+
+## 18. Phase P13 — Two permanent operating modes
+
+The final architecture should expose two distinct operating modes.
+
+### Interactive mode
+
+For human gameplay:
+
+- XMage graphical client.
+- Existing card images.
+- Local server.
+- Human players.
+- Heuristic opponents.
+- Optional Claude opponents.
+- Detailed game recordings.
+- Normal game pacing.
+
+### Simulation mode
+
+For automated experimentation:
+
+- Genuine XMage rules engine.
+- No graphical clients.
+- No card images.
+- No LLM inference.
+- Persistent workers.
+- Minimal communication overhead.
+- Configurable recording.
+- Parallel execution.
+- Maximum practical throughput.
+
+Both modes must use the same strategic player implementations and compatible observation and decision contracts.
+
+Provide straightforward commands for launching each mode.
+
+## 19. Phase P14 — Capacity planning
+
+Once performance measurements are available, calculate the expected time required to complete:
+
+- 100 games.
+- 1,000 games.
+- 10,000 games.
+- 100,000 games.
+- 1,000,000 games.
+
+Use actual measured throughput at the optimal concurrency level.
+
+Do not extrapolate from single-game latency while assuming perfect parallel scaling.
+
+Estimate storage requirements for each recording mode.
+
+Recommend practical configurations for:
+
+- Small diagnostic tests.
+- Overnight experiments.
+- Large evolutionary tournaments.
+- Future neural network training datasets.
+
+## 20. Development organisation
+
+Use subagents where helpful, with clear ownership.
+
+Suggested workstreams:
+
+- Agent A: existing XMage graphical client and image-cache integration.
+- Agent B: profiling and instrumentation.
+- Agent C: server lifecycle and memory stability.
+- Agent D: bridge clients and communication.
+- Agent E: direct headless XMage integration.
+- Agent F: logging and recording.
+- Agent G: regression testing and benchmark analysis.
+
+The lead agent must maintain architectural consistency and verify integration.
+
+Do not allow multiple agents to make incompatible modifications to the same execution path.
+
+Prioritise quick, measured improvements before attempting larger architectural changes.
+
+Commit each meaningful optimisation separately so its impact can be identified and reverted if necessary.
+
+## 21. Acceptance criteria
+
+The optimisation programme should deliver:
+
+- A verified performance baseline.
+- Evidence identifying the largest bottlenecks.
+- A working route to using my existing XMage card images.
+- A persistent-server benchmark.
+- A persistent-client benchmark where feasible.
+- Reduced unnecessary polling and waiting.
+- A direct headless XMage proof of concept, or documented technical blockers.
+- Configurable recording modes.
+- Measured parallel throughput.
+- Preservation of all existing strategic agents.
+- Preservation of gameplay correctness.
+- No detected hidden-information violations.
+- Zero LLM requests during automated benchmarks.
+- Actual completed Commander games.
+- Reproducible performance reports.
+
+Do not claim an optimisation succeeded unless it was executed and measured.
+
+## 22. Final deliverables
+
+Commit and push the completed work to the `xmage-performance` branch.
+
+Provide:
+
+1. Final branch and commit hash.
+2. Original architecture and optimised architecture.
+3. Baseline performance report.
+4. Profiling results and bottleneck breakdown.
+5. Results for every optimisation attempted.
+6. Memory stability results.
+7. Regression test results.
+8. Actual games-per-hour throughput.
+9. Best concurrency configuration for my hardware.
+10. Instructions for using my existing XMage client or card image cache.
+11. Instructions for launching interactive gameplay.
+12. Instructions for launching high-throughput simulations.
+13. Recording-mode documentation.
+14. Capacity estimates for future experiments.
+15. Known limitations.
+16. Recommended next development priorities.
+
+Do not merge the branch into main automatically.
+
+Do not stop at producing a design document. Implement, execute, measure, compare and push the results.
+
+If the complete programme cannot be finished within the development cycle, prioritise the profiling, graphical integration, largest measured bottlenecks and direct-integration feasibility investigation.
+
+The ultimate objective is to make Magicsim suitable for large-scale, entirely LLM-free Commander research, while retaining XMage's genuine rules implementation and the strategic intelligence we have already developed.
