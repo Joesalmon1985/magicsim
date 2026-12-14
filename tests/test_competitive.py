@@ -503,3 +503,7 @@ def test_token_engine_stops_when_the_board_is_already_winning():
     assert d_many.params == {"choice": "no"}
     d_few = decide(a, request(me=me_few, opps=OPPS, choices=[act]))
     assert d_few.params == {"choice": "pS"}          # a small board still uses the engine
+    # never stack a second activation: each resolves as "double the Squirrels"
+    d_stacked = decide(a, request(me=me_few, opps=OPPS, choices=[act],
+                                  stack=[{"owner": "Me", "name": "The Unbeatable Squirrel Girl"}]))
+    assert d_stacked.params == {"choice": "no"}

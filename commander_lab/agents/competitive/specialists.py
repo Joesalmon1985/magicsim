@@ -500,9 +500,15 @@ class CardAdviserSpecialist(Specialist):
         name = _name(c)
         texts = " ".join(ability_texts(c, ctx)).lower()
         key = {"choice": choice_key(c)}
-        if _board_full(ctx) and "create" in texts and "token" in texts:
-            return [self.rec(key, -40.0, f"{name}: we already control enough creatures to win; more tokens only "
-                                         f"slow the game", adviser="token_cap")]
+        if "create" in texts and "token" in texts:
+            if _board_full(ctx):
+                return [self.rec(key, -40.0, f"{name}: we already control enough creatures to win; more tokens only "
+                                             f"slow the game", adviser="token_cap")]
+            if any(mine(ctx, it) and _name(it) == name for it in stack_items(ctx)):
+                # a count-based token ability (Squirrel Girl: X = Squirrels you control) is measured on resolution:
+                # stacking ten activations doubled 20 Squirrels past 500 before the cap could see them
+                return [self.rec(key, -40.0, f"{name}: let the token ability already on the stack resolve first",
+                                 adviser="token_cap")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
         if name == "Necropotence" and "pay 1 life" in texts:
