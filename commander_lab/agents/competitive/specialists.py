@@ -560,12 +560,33 @@ class CardAdviserSpecialist(Specialist):
                 return [self.rec(key, -6.0, f"Sisay: not at {view.me.life} life (pain lands may pay)", adviser="sisay")]
             return [self.rec(key, 7.0 if ok else -5.0, "Sisay: tutor the next legendary of the chain", adviser="sisay")]
         if name == "Thrasios, Triton Hero" and "scry 1" in texts:
-            # spend spare mana at the end of an opponent's turn, or in our main phase with nothing else to do
-            ok = (not ctx.view.my_turn and (ctx.view.step or "").startswith("END")) or ctx.view.my_turn
-            return [self.rec(key, 2.0 if ok else -1.0, "Thrasios: turn spare mana into cards", adviser="thrasios")]
+            return self._thrasios(ctx, key)
         if name in ("Gaea's Cradle",):
             return []
         return []
+
+    def _thrasios(self, ctx: Context, key: dict[str, Any]) -> list[Recommendation]:
+        """Spare mana into cards, within bounds. Iteration 02 (RogThras goldfish g01-0391): about 77 activations over
+        three turns, 30 of them stacked above an unresolved Shang-Chi, decked the pilot at 24 life (the generalist's
+        per-turn cap keys on the truncated ability text, so it never tripped). A loop's outlet is driven by
+        LoopExecutionSpecialist; outside it: an empty stack, a library floor, a per-turn cap, no draws into discard."""
+        view = ctx.view
+        loops = ctx.memory.__dict__.get("cedh_loops", {})
+        if any(turn == view.turn and r.get("done", 0) > 0 for (turn, _lid), r in loops.items()):
+            return []
+        n = sum(v for (t, _cid, tx), v in ctx.memory.activations.items() if t == view.turn and "scry 1" in tx)
+        lib, hand = view.me.library_size, view.me.hand_size
+        if view.stack:
+            return [self.rec(key, -20.0, "Thrasios: let the stack resolve first", adviser="thrasios")]
+        if lib < ctx.p("thrasios_library_floor", 20):
+            return [self.rec(key, -20.0, f"Thrasios: keep the library ({lib} cards)", adviser="thrasios")]
+        if n >= ctx.p("thrasios_per_turn", 3):
+            return [self.rec(key, -20.0, f"Thrasios: {n} activations this turn already", adviser="thrasios")]
+        if view.my_turn and hand >= 8:
+            return [self.rec(key, -8.0, f"Thrasios: {hand} cards in hand, more would be discarded", adviser="thrasios")]
+        # spend spare mana at the end of an opponent's turn, or in our main phase with nothing else to do
+        ok = (not view.my_turn and (view.step or "").startswith("END")) or (view.my_turn and view.is_main_phase)
+        return [self.rec(key, 2.0 if ok else -1.0, "Thrasios: turn spare mana into cards", adviser="thrasios")]
 
     @staticmethod
     def _good_removal_target(ctx: Context) -> bool:

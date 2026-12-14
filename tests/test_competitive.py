@@ -778,3 +778,22 @@ def test_sisay_engine_untaps_bloom_tender_when_the_pool_lacks_red():
                    + [creature(f"Llanowar Elves", 1, 1) for _ in range(6)])
     d = decide(a, request(me=me, opps=OPPS, choices=SISAY_CHOICES + [_act("Gaea's Cradle", "aC")]))
     assert d.params == {"choice": "aE"} and "untap Bloom Tender" in d.rationale, d.rationale
+
+
+def test_thrasios_is_bounded_by_the_stack_the_library_and_a_per_turn_cap():
+    # iteration 02 (RogThras goldfish g01-0391): about 77 Thrasios activations over three turns, 30 of them stacked
+    # above an unresolved Shang-Chi, decked the pilot at 24 life with a lethal board
+    rows = json.loads((ROOT / "tests/fixtures/iter02-rogthras-thrasios.json").read_text(encoding="utf-8"))
+
+    def run(a, i):
+        req = _replay(rows[str(i)])
+        req.player_name = "RogThras"
+        return decide(a, req)
+
+    for i in (245, 367, 471):  # something on the stack (Shang-Chi at 471)
+        d = run(agent("rogthras", name="RogThras"), i)
+        assert d.params != {"choice": "p8"}, (i, d.rationale)
+    a = agent("rogthras", name="RogThras")
+    picks = [run(a, 56).params == {"choice": "p8"} for _ in range(5)]
+    assert picks[0], "an empty stack and a full library: Thrasios may draw"
+    assert sum(picks) <= 3, picks
