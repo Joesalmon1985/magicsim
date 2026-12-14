@@ -543,6 +543,17 @@ class CardAdviserSpecialist(Specialist):
                 # stacking ten activations doubled 20 Squirrels past 500 before the cap could see them
                 return [self.rec(key, -40.0, f"{name}: let the token ability already on the stack resolve first",
                                  adviser="token_cap")]
+        if name == "Deadpool, Trading Card" and "sacrifice" in texts:
+            # a value piece (B and R for Sisay's power) until its upkeep loss hurts: iteration 03 (Sisay goldfish
+            # g01-7382) lost 6 life to it. Sacrifice it before our upkeep (an opponent's end step) at or below the
+            # floor, or at once when 3 more life would be most of what is left.
+            view = ctx.view
+            life = view.me.life
+            before_upkeep = not view.my_turn and (view.step or "").startswith("END")
+            if life <= 6 or (before_upkeep and life <= ctx.p("deadpool_life_floor", 15)):
+                return [self.rec(key, 8.0, f"Deadpool: sacrifice it before its upkeep trigger ({life} life)",
+                                 adviser="deadpool")]
+            return [self.rec(key, -4.0, f"Deadpool: keep it at {life} life", adviser="deadpool")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
         if name == "Necropotence" and "pay 1 life" in texts:

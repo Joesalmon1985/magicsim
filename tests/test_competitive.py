@@ -891,3 +891,19 @@ def test_kinnan_engine_without_an_outlet_tutors_for_one():
                            card("Thrasios, Triton Hero", id="pT", target_type="card")])
     d = decide(a, req)
     assert d.params == {"choice": "pT"}, d.rationale
+
+
+def test_deadpool_is_sacrificed_before_its_upkeep_trigger_when_it_hurts():
+    # iteration 03 (Sisay goldfish g01-7382): Deadpool's upkeep trigger cost Sisay 6 life
+    dp = creature("Deadpool, Trading Card", 2, 2)
+    sac = {"name": "Deadpool, Trading Card", "id": dp["id"], "action": "activate", "index": 0,
+           "playable_abilities": ["{3}, Sacrifice this creature: Each other player draws a card."]}
+
+    def ask(life, step, active):
+        me = player("Me", me=True, life=life, battlefield=[dp, land("Forest"), land("Plains"), land("Swamp")],
+                    commanders=SISAY_CMD, active=active == "Me")
+        return decide(agent("sisay"), request(me=me, opps=OPPS, choices=[sac], step=step, active=active)).params
+
+    assert ask(12, "END_TURN", "Kinnan") == {"choice": dp["id"]}       # last chance before our upkeep
+    assert ask(30, "END_TURN", "Kinnan") == {"choice": "no"}           # healthy: keep the value piece
+    assert ask(5, "PRECOMBAT_MAIN", "Me") == {"choice": dp["id"]}      # low life: now
