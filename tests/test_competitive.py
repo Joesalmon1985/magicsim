@@ -462,3 +462,18 @@ def test_loop_outlet_thrasios_is_used_beyond_the_generic_activation_cap():
     assert [d.params for d in ds[:12]] == [{"choice": thr["id"]}] * 12   # past the generalist's cap of 3 per turn
     assert all("loop outlet" in d.rationale for d in ds[:12])
     assert "loop outlet" not in ds[12].rationale        # the loop's outlet stops at the planned number of draws
+
+
+def test_cedh_configs_load_and_name_existing_decks_and_agents():
+    from commander_lab.config import load_config, validate_config
+
+    paths = sorted((ROOT / "configs/cedh").rglob("*.toml"))
+    assert len(paths) == 19       # 4 pods, 4 goldfish, mixed power, 10 ablations
+    for p in paths:
+        cfg = load_config(p)
+        validate_config(cfg)
+        assert not cfg.llm_seats, p
+        for s in cfg.seats:
+            assert s.deck.exists(), (p, s.deck)
+            if s.agent_config:
+                assert s.agent_config.exists(), (p, s.agent_config)
