@@ -2916,13 +2916,7 @@
    ]
   }
  ],
- "unsupported": [
-  "Deadpool, Trading Card",
-  "Marwyn, the Preserver",
-  "Pia, Aether Ascetic",
-  "Samut, Hazoret's Champion",
-  "Samut, Tyrant of Naktamun"
- ],
+ "unsupported": [],
  "cards": {
   "abomination of llanowar": {
    "name": "Abomination of Llanowar",
@@ -8562,6 +8556,80 @@
     "B",
     "U"
    ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "deadpool, trading card": {
+   "name": "Deadpool, Trading Card",
+   "engine_name": "Deadpool, Trading Card",
+   "mana_cost": "{2}{B}{R}",
+   "mana_value": 4,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Mutant",
+    "Mercenary",
+    "Hero"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "5",
+   "toughness": "3",
+   "loyalty": null,
+   "rules": [
+    "As {this} enters, you may exchange his text box and another creature's.",
+    "At the beginning of your upkeep, you lose 3 life.",
+    "{3}, Sacrifice this creature: Each other player draws a card."
+   ],
+   "color_identity": [
+    "B",
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 1,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [
+    "activated_ability",
+    "card_draw",
+    "creature",
+    "creature_development"
+   ],
+   "abilities": [
+    {
+     "text": "As {this} enters, you may exchange his text box and another creature's.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "At the beginning of your upkeep, you lose 3 life.",
+     "kind": "triggered",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{3}, Sacrifice this creature: Each other player draws a card.",
+     "kind": "activated",
+     "classes": [
+      "activated_ability",
+      "card_draw"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
@@ -20385,6 +20453,77 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "marwyn, the preserver": {
+   "name": "Marwyn, the Preserver",
+   "engine_name": "Marwyn, the Preserver",
+   "mana_cost": "{1}{G}",
+   "mana_value": 2,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Elf",
+    "Druid"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "3",
+   "toughness": "2",
+   "loyalty": null,
+   "rules": [
+    "Lands you control have hexproof.",
+    "{2}: Return target land card from your graveyard to your hand."
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 1,
+    "generic": 1
+   },
+   "classes": [
+    "activated_ability",
+    "creature",
+    "creature_development",
+    "protection",
+    "recursion"
+   ],
+   "abilities": [
+    {
+     "text": "Lands you control have hexproof.",
+     "kind": "static",
+     "classes": [
+      "protection"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{2}: Return target land card from your graveyard to your hand.",
+     "kind": "activated",
+     "classes": [
+      "activated_ability",
+      "recursion"
+     ],
+     "target_intents": [
+      "graveyard_recursion"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [
+    "hexproof"
+   ],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "graveyard_recursion"
+  },
   "masked admirers": {
    "name": "Masked Admirers",
    "engine_name": "Masked Admirers",
@@ -23321,6 +23460,62 @@
      "text": "You may have {this} enter as a copy of any artifact or creature on the battlefield, except it's an artifact in addition to its other types.",
      "kind": "static",
      "classes": [],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "pia, aether ascetic": {
+   "name": "Pia, Aether Ascetic",
+   "engine_name": "Pia, Aether Ascetic",
+   "mana_cost": "{2}{G}",
+   "mana_value": 3,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Druid"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "2",
+   "toughness": "2",
+   "loyalty": null,
+   "rules": [
+    "When {this} enters, you may discard a card. If you do, search your library for an enchantment card, reveal it, put it into your hand, then shuffle."
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 1,
+    "generic": 2
+   },
+   "classes": [
+    "creature",
+    "creature_development",
+    "etb_trigger",
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "When {this} enters, you may discard a card. If you do, search your library for an enchantment card, reveal it, put it into your hand, then shuffle.",
+     "kind": "triggered",
+     "classes": [
+      "etb_trigger",
+      "tutor"
+     ],
      "target_intents": [],
      "tribes": []
     }
@@ -26370,6 +26565,116 @@
      "tribes": [
       "Elf"
      ]
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "samut, hazoret's champion": {
+   "name": "Samut, Hazoret's Champion",
+   "engine_name": "Samut, Hazoret's Champion",
+   "mana_cost": "{1}{R}",
+   "mana_value": 2,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Warrior",
+    "Cleric"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "2",
+   "toughness": "2",
+   "loyalty": null,
+   "rules": [
+    "Creatures you control have haste."
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "combat_enhancement",
+    "creature",
+    "creature_development",
+    "haste_enabler"
+   ],
+   "abilities": [
+    {
+     "text": "Creatures you control have haste.",
+     "kind": "static",
+     "classes": [
+      "combat_enhancement",
+      "haste_enabler"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [
+    "haste"
+   ],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "samut, tyrant of naktamun": {
+   "name": "Samut, Tyrant of Naktamun",
+   "engine_name": "Samut, Tyrant of Naktamun",
+   "mana_cost": "{1}{U}",
+   "mana_value": 2,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Wizard"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "2",
+   "toughness": "1",
+   "loyalty": null,
+   "rules": [
+    "Instant and sorcery spells you control have split second."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "creature",
+    "creature_development"
+   ],
+   "abilities": [
+    {
+     "text": "Instant and sorcery spells you control have split second.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
     }
    ],
    "keywords": [],

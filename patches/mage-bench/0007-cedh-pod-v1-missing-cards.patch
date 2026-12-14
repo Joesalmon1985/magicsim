@@ -1,0 +1,639 @@
+diff --git a/Mage.Sets/src/mage/cards/d/DeadpoolTradingCard.java b/Mage.Sets/src/mage/cards/d/DeadpoolTradingCard.java
+new file mode 100644
+index 00000000..b7b3cacd
+--- /dev/null
++++ b/Mage.Sets/src/mage/cards/d/DeadpoolTradingCard.java
+@@ -0,0 +1,246 @@
++package mage.cards.d;
++
++import mage.MageInt;
++import mage.MageObject;
++import mage.MageObjectReference;
++import mage.abilities.Abilities;
++import mage.abilities.AbilitiesImpl;
++import mage.abilities.Ability;
++import mage.abilities.SpellAbility;
++import mage.abilities.common.AsEntersBattlefieldAbility;
++import mage.abilities.common.SimpleActivatedAbility;
++import mage.abilities.costs.common.SacrificeSourceCost;
++import mage.abilities.costs.mana.GenericManaCost;
++import mage.abilities.effects.ContinuousEffectImpl;
++import mage.abilities.effects.OneShotEffect;
++import mage.abilities.effects.common.LoseLifeSourceControllerEffect;
++import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
++import mage.cards.Card;
++import mage.cards.CardImpl;
++import mage.cards.CardSetInfo;
++import mage.constants.*;
++import mage.filter.common.FilterCreaturePermanent;
++import mage.filter.predicate.mageobject.AnotherPredicate;
++import mage.game.Game;
++import mage.game.permanent.Permanent;
++import mage.game.permanent.PermanentToken;
++import mage.players.Player;
++import mage.target.TargetPermanent;
++
++import java.util.UUID;
++
++/**
++ * Deadpool, Trading Card (Secret Lair Drop 1753). Written for magicsim from the Oracle text; upstream XMage has
++ * no implementation.
++ * <p>
++ * Oracle: "As Deadpool enters, you may exchange his text box and another creature's. / At the beginning of your
++ * upkeep, you lose 3 life. / {3}, Sacrifice this creature: Each other player draws a card."
++ * <p>
++ * The exchange is a text-changing effect (layer 3): each creature loses the abilities printed in its own text
++ * box and gains the abilities printed in the other's. Name, mana cost, types, colour and power/toughness are not
++ * part of the text box and are not exchanged. Each creature's text box is taken from its card (or token)
++ * definition at the moment of the exchange. The exchange lasts indefinitely and continues for whichever of the
++ * two creatures is still on the battlefield; it ends for an object once that object leaves the battlefield.
++ *
++ * @author magicsim
++ */
++public final class DeadpoolTradingCard extends CardImpl {
++
++    public DeadpoolTradingCard(UUID ownerId, CardSetInfo setInfo) {
++        super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{2}{B}{R}");
++
++        this.supertype.add(SuperType.LEGENDARY);
++        this.subtype.add(SubType.MUTANT);
++        this.subtype.add(SubType.MERCENARY);
++        this.subtype.add(SubType.HERO);
++        this.power = new MageInt(5);
++        this.toughness = new MageInt(3);
++
++        // As Deadpool enters, you may exchange his text box and another creature's.
++        this.addAbility(new AsEntersBattlefieldAbility(new DeadpoolTradingCardExchangeEffect()));
++
++        // At the beginning of your upkeep, you lose 3 life.
++        this.addAbility(new BeginningOfUpkeepTriggeredAbility(new LoseLifeSourceControllerEffect(3)));
++
++        // {3}, Sacrifice this creature: Each other player draws a card.
++        Ability ability = new SimpleActivatedAbility(new DeadpoolTradingCardDrawEffect(), new GenericManaCost(3));
++        ability.addCost(new SacrificeSourceCost().setText("sacrifice this creature"));
++        this.addAbility(ability);
++    }
++
++    private DeadpoolTradingCard(final DeadpoolTradingCard card) {
++        super(card);
++    }
++
++    @Override
++    public DeadpoolTradingCard copy() {
++        return new DeadpoolTradingCard(this);
++    }
++
++    /**
++     * The abilities printed in the text box of a permanent: its card's abilities, or its token's.
++     */
++    static Abilities<Ability> printedTextBox(Permanent permanent, Game game) {
++        Abilities<Ability> printed = new AbilitiesImpl<>();
++        if (permanent instanceof PermanentToken) {
++            for (Ability ability : ((PermanentToken) permanent).getToken().getAbilities()) {
++                if (!(ability instanceof SpellAbility)) {
++                    printed.add(ability.copy());
++                }
++            }
++            return printed;
++        }
++        Card card = game.getCard(permanent.getId());
++        if (card == null) {
++            throw new IllegalStateException("No card for permanent " + permanent.getIdName());
++        }
++        for (Ability ability : card.getAbilities(game)) {
++            // the cast ability is not part of the text box
++            if (!(ability instanceof SpellAbility)) {
++                printed.add(ability.copy());
++            }
++        }
++        return printed;
++    }
++}
++
++class DeadpoolTradingCardExchangeEffect extends OneShotEffect {
++
++    private static final FilterCreaturePermanent filter = new FilterCreaturePermanent("another creature");
++
++    static {
++        filter.add(AnotherPredicate.instance);
++    }
++
++    DeadpoolTradingCardExchangeEffect() {
++        super(Outcome.Neutral);
++        staticText = "you may exchange his text box and another creature's";
++    }
++
++    private DeadpoolTradingCardExchangeEffect(final DeadpoolTradingCardExchangeEffect effect) {
++        super(effect);
++    }
++
++    @Override
++    public DeadpoolTradingCardExchangeEffect copy() {
++        return new DeadpoolTradingCardExchangeEffect(this);
++    }
++
++    @Override
++    public boolean apply(Game game, Ability source) {
++        Player controller = game.getPlayer(source.getControllerId());
++        Permanent deadpool = game.getPermanentEntering(source.getSourceId());
++        if (controller == null || deadpool == null) {
++            return false;
++        }
++        TargetPermanent target = new TargetPermanent(1, 1, filter, true);
++        if (!target.canChoose(controller.getId(), source, game)) {
++            return true;
++        }
++        if (!controller.chooseUse(Outcome.Neutral, "Exchange " + deadpool.getLogName()
++                + "'s text box and another creature's?", source, game)) {
++            return true;
++        }
++        controller.choose(Outcome.Neutral, target, source, game);
++        Permanent other = game.getPermanent(target.getFirstTarget());
++        if (other == null || other.getId().equals(deadpool.getId())) {
++            return true;
++        }
++        // The entering permanent gets its battlefield zone change counter once it has entered.
++        MageObjectReference deadpoolRef = new MageObjectReference(
++                deadpool.getId(), game.getState().getZoneChangeCounter(deadpool.getId()) + 1, game);
++        MageObjectReference otherRef = new MageObjectReference(other, game);
++        game.addEffect(new DeadpoolTradingCardTextBoxEffect(
++                deadpoolRef, DeadpoolTradingCard.printedTextBox(deadpool, game),
++                otherRef, DeadpoolTradingCard.printedTextBox(other, game)), source);
++        game.informPlayers(controller.getLogName() + " exchanges the text boxes of "
++                + deadpool.getLogName() + " and " + other.getLogName());
++        return true;
++    }
++}
++
++class DeadpoolTradingCardTextBoxEffect extends ContinuousEffectImpl {
++
++    private final MageObjectReference firstRef;
++    private final Abilities<Ability> firstText;
++    private final MageObjectReference secondRef;
++    private final Abilities<Ability> secondText;
++
++    DeadpoolTradingCardTextBoxEffect(MageObjectReference firstRef, Abilities<Ability> firstText,
++                                     MageObjectReference secondRef, Abilities<Ability> secondText) {
++        super(Duration.Custom, Layer.TextChangingEffects_3, SubLayer.NA, Outcome.Neutral);
++        this.firstRef = firstRef;
++        this.firstText = firstText;
++        this.secondRef = secondRef;
++        this.secondText = secondText;
++        staticText = "exchange text boxes";
++    }
++
++    private DeadpoolTradingCardTextBoxEffect(final DeadpoolTradingCardTextBoxEffect effect) {
++        super(effect);
++        this.firstRef = effect.firstRef;
++        this.firstText = effect.firstText.copy();
++        this.secondRef = effect.secondRef;
++        this.secondText = effect.secondText.copy();
++    }
++
++    @Override
++    public DeadpoolTradingCardTextBoxEffect copy() {
++        return new DeadpoolTradingCardTextBoxEffect(this);
++    }
++
++    @Override
++    public boolean apply(Game game, Ability source) {
++        Permanent first = firstRef.getPermanent(game);
++        Permanent second = secondRef.getPermanent(game);
++        if (first == null && second == null) {
++            discard();
++            return false;
++        }
++        if (first != null) {
++            replaceText(first, secondText, source, game);
++        }
++        if (second != null) {
++            replaceText(second, firstText, source, game);
++        }
++        return true;
++    }
++
++    private static void replaceText(Permanent permanent, Abilities<Ability> text, Ability source, Game game) {
++        permanent.removeAllAbilities(source.getSourceId(), game);
++        for (Ability ability : text) {
++            permanent.addAbility(ability, source.getSourceId(), game, true);
++        }
++    }
++}
++
++class DeadpoolTradingCardDrawEffect extends OneShotEffect {
++
++    DeadpoolTradingCardDrawEffect() {
++        super(Outcome.Benefit);
++        staticText = "each other player draws a card";
++    }
++
++    private DeadpoolTradingCardDrawEffect(final DeadpoolTradingCardDrawEffect effect) {
++        super(effect);
++    }
++
++    @Override
++    public DeadpoolTradingCardDrawEffect copy() {
++        return new DeadpoolTradingCardDrawEffect(this);
++    }
++
++    @Override
++    public boolean apply(Game game, Ability source) {
++        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
++            if (playerId.equals(source.getControllerId())) {
++                continue;
++            }
++            Player player = game.getPlayer(playerId);
++            if (player != null) {
++                player.drawCards(1, source, game);
++            }
++        }
++        return true;
++    }
++}
+diff --git a/Mage.Sets/src/mage/cards/m/MarwynThePreserver.java b/Mage.Sets/src/mage/cards/m/MarwynThePreserver.java
+new file mode 100644
+index 00000000..5241a8b8
+--- /dev/null
++++ b/Mage.Sets/src/mage/cards/m/MarwynThePreserver.java
+@@ -0,0 +1,55 @@
++package mage.cards.m;
++
++import java.util.UUID;
++import mage.abilities.Ability;
++import mage.abilities.common.SimpleActivatedAbility;
++import mage.abilities.common.SimpleStaticAbility;
++import mage.abilities.costs.mana.GenericManaCost;
++import mage.abilities.effects.common.ReturnFromGraveyardToHandTargetEffect;
++import mage.abilities.effects.common.continuous.GainAbilityControlledEffect;
++import mage.abilities.keyword.HexproofAbility;
++import mage.MageInt;
++import mage.constants.Duration;
++import mage.constants.SubType;
++import mage.constants.SuperType;
++import mage.cards.CardImpl;
++import mage.cards.CardSetInfo;
++import mage.constants.CardType;
++import mage.filter.StaticFilters;
++import mage.target.common.TargetCardInYourGraveyard;
++
++/**
++ *
++ * @author muz
++ */
++public final class MarwynThePreserver extends CardImpl {
++
++    public MarwynThePreserver(UUID ownerId, CardSetInfo setInfo) {
++        super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{1}{G}");
++
++        this.supertype.add(SuperType.LEGENDARY);
++        this.subtype.add(SubType.ELF);
++        this.subtype.add(SubType.DRUID);
++        this.power = new MageInt(3);
++        this.toughness = new MageInt(2);
++
++        // Lands you control have hexproof.
++        this.addAbility(new SimpleStaticAbility(new GainAbilityControlledEffect(
++            HexproofAbility.getInstance(), Duration.WhileOnBattlefield, StaticFilters.FILTER_LANDS
++        )));
++
++        // {2}: Return target land card from your graveyard to your hand.
++        Ability ability = new SimpleActivatedAbility(new ReturnFromGraveyardToHandTargetEffect(), new GenericManaCost(2));
++        ability.addTarget(new TargetCardInYourGraveyard(StaticFilters.FILTER_CARD_LAND));
++        this.addAbility(ability);
++    }
++
++    private MarwynThePreserver(final MarwynThePreserver card) {
++        super(card);
++    }
++
++    @Override
++    public MarwynThePreserver copy() {
++        return new MarwynThePreserver(this);
++    }
++}
+diff --git a/Mage.Sets/src/mage/cards/p/PiaAetherAscetic.java b/Mage.Sets/src/mage/cards/p/PiaAetherAscetic.java
+new file mode 100644
+index 00000000..b38f1332
+--- /dev/null
++++ b/Mage.Sets/src/mage/cards/p/PiaAetherAscetic.java
+@@ -0,0 +1,51 @@
++package mage.cards.p;
++
++import java.util.UUID;
++import mage.MageInt;
++import mage.abilities.common.EntersBattlefieldTriggeredAbility;
++import mage.abilities.costs.common.DiscardCardCost;
++import mage.abilities.effects.common.DoIfCostPaid;
++import mage.abilities.effects.common.search.SearchLibraryPutInHandEffect;
++import mage.constants.SubType;
++import mage.constants.SuperType;
++import mage.cards.CardImpl;
++import mage.cards.CardSetInfo;
++import mage.constants.CardType;
++import mage.filter.StaticFilters;
++import mage.target.common.TargetCardInLibrary;
++
++/**
++ *
++ * @author muz
++ */
++public final class PiaAetherAscetic extends CardImpl {
++
++    public PiaAetherAscetic(UUID ownerId, CardSetInfo setInfo) {
++        super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{2}{G}");
++
++        this.supertype.add(SuperType.LEGENDARY);
++        this.subtype.add(SubType.HUMAN);
++        this.subtype.add(SubType.DRUID);
++        this.power = new MageInt(2);
++        this.toughness = new MageInt(2);
++
++        // When Pia enters, you may discard a card. If you do, search your library for an enchantment card, reveal it, put it into your hand, then shuffle.
++        this.addAbility(new EntersBattlefieldTriggeredAbility(
++            new DoIfCostPaid(
++                new SearchLibraryPutInHandEffect(
++                    new TargetCardInLibrary(StaticFilters.FILTER_CARD_ENCHANTMENT), true
++                ),
++                new DiscardCardCost()
++            )
++        ));
++    }
++
++    private PiaAetherAscetic(final PiaAetherAscetic card) {
++        super(card);
++    }
++
++    @Override
++    public PiaAetherAscetic copy() {
++        return new PiaAetherAscetic(this);
++    }
++}
+diff --git a/Mage.Sets/src/mage/cards/s/SamutHazoretsChampion.java b/Mage.Sets/src/mage/cards/s/SamutHazoretsChampion.java
+new file mode 100644
+index 00000000..3f06b12d
+--- /dev/null
++++ b/Mage.Sets/src/mage/cards/s/SamutHazoretsChampion.java
+@@ -0,0 +1,48 @@
++package mage.cards.s;
++
++import java.util.UUID;
++import mage.MageInt;
++import mage.abilities.common.SimpleStaticAbility;
++import mage.abilities.effects.common.continuous.GainAbilityControlledEffect;
++import mage.abilities.keyword.HasteAbility;
++import mage.constants.SubType;
++import mage.constants.SuperType;
++import mage.filter.StaticFilters;
++import mage.cards.CardImpl;
++import mage.cards.CardSetInfo;
++import mage.constants.CardType;
++import mage.constants.Duration;
++
++/**
++ *
++ * @author muz
++ */
++public final class SamutHazoretsChampion extends CardImpl {
++
++    public SamutHazoretsChampion(UUID ownerId, CardSetInfo setInfo) {
++        super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{1}{R}");
++
++        this.supertype.add(SuperType.LEGENDARY);
++        this.subtype.add(SubType.HUMAN);
++        this.subtype.add(SubType.WARRIOR);
++        this.subtype.add(SubType.CLERIC);
++        this.power = new MageInt(2);
++        this.toughness = new MageInt(2);
++
++        // Creatures you control have haste.
++        this.addAbility(new SimpleStaticAbility(new GainAbilityControlledEffect(
++            HasteAbility.getInstance(),
++            Duration.WhileOnBattlefield,
++            StaticFilters.FILTER_PERMANENT_CREATURES
++        )));
++    }
++
++    private SamutHazoretsChampion(final SamutHazoretsChampion card) {
++        super(card);
++    }
++
++    @Override
++    public SamutHazoretsChampion copy() {
++        return new SamutHazoretsChampion(this);
++    }
++}
+diff --git a/Mage.Sets/src/mage/cards/s/SamutTyrantOfNaktamun.java b/Mage.Sets/src/mage/cards/s/SamutTyrantOfNaktamun.java
+new file mode 100644
+index 00000000..8c287ec2
+--- /dev/null
++++ b/Mage.Sets/src/mage/cards/s/SamutTyrantOfNaktamun.java
+@@ -0,0 +1,49 @@
++package mage.cards.s;
++
++import java.util.UUID;
++import mage.MageInt;
++import mage.abilities.common.SimpleStaticAbility;
++import mage.abilities.effects.common.continuous.GainAbilityControlledSpellsEffect;
++import mage.abilities.keyword.SplitSecondAbility;
++import mage.constants.SubType;
++import mage.constants.SuperType;
++import mage.filter.common.FilterNonlandCard;
++import mage.filter.predicate.Predicates;
++import mage.cards.CardImpl;
++import mage.cards.CardSetInfo;
++import mage.constants.CardType;
++
++/**
++ *
++ * @author muz
++ */
++public final class SamutTyrantOfNaktamun extends CardImpl {
++
++    private static final FilterNonlandCard filter = new FilterNonlandCard("instant and sorcery spells you control");
++
++    static {
++        filter.add(Predicates.or(CardType.INSTANT.getPredicate(), CardType.SORCERY.getPredicate()));
++    }
++
++    public SamutTyrantOfNaktamun(UUID ownerId, CardSetInfo setInfo) {
++        super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{1}{U}");
++
++        this.supertype.add(SuperType.LEGENDARY);
++        this.subtype.add(SubType.HUMAN);
++        this.subtype.add(SubType.WIZARD);
++        this.power = new MageInt(2);
++        this.toughness = new MageInt(1);
++
++        // Instant and sorcery spells you control have split second.
++        this.addAbility(new SimpleStaticAbility(new GainAbilityControlledSpellsEffect(new SplitSecondAbility(), filter)));
++    }
++
++    private SamutTyrantOfNaktamun(final SamutTyrantOfNaktamun card) {
++        super(card);
++    }
++
++    @Override
++    public SamutTyrantOfNaktamun copy() {
++        return new SamutTyrantOfNaktamun(this);
++    }
++}
+diff --git a/Mage.Sets/src/mage/sets/RealityFracture.java b/Mage.Sets/src/mage/sets/RealityFracture.java
+index 50ef4c3e..c98db7e1 100644
+--- a/Mage.Sets/src/mage/sets/RealityFracture.java
++++ b/Mage.Sets/src/mage/sets/RealityFracture.java
+@@ -49,8 +49,15 @@ public final class RealityFracture extends ExpansionSet {
+         cards.add(new SetCardInfo("Liliana the Faultless", 293, Rarity.RARE, mage.cards.l.LilianaTheFaultless.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Liliana the Repentant", 231, Rarity.RARE, mage.cards.l.LilianaTheRepentant.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Liliana the Repentant", 305, Rarity.RARE, mage.cards.l.LilianaTheRepentant.class, NON_FULL_USE_VARIOUS));
++        cards.add(new SetCardInfo("Marwyn, the Preserver", 263, Rarity.UNCOMMON, mage.cards.m.MarwynThePreserver.class, NON_FULL_USE_VARIOUS));
++        cards.add(new SetCardInfo("Marwyn, the Preserver", 315, Rarity.UNCOMMON, mage.cards.m.MarwynThePreserver.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Paradox Shaper", 143, Rarity.UNCOMMON, mage.cards.p.ParadoxShaper.class));
++        cards.add(new SetCardInfo("Pia, Aether Ascetic", 264, Rarity.UNCOMMON, mage.cards.p.PiaAetherAscetic.class));
+         cards.add(new SetCardInfo("Prudent Fateseer", 146, Rarity.UNCOMMON, mage.cards.p.PrudentFateseer.class));
++        cards.add(new SetCardInfo("Samut, Hazoret's Champion", 251, Rarity.RARE, mage.cards.s.SamutHazoretsChampion.class, NON_FULL_USE_VARIOUS));
++        cards.add(new SetCardInfo("Samut, Hazoret's Champion", 311, Rarity.RARE, mage.cards.s.SamutHazoretsChampion.class, NON_FULL_USE_VARIOUS));
++        cards.add(new SetCardInfo("Samut, Tyrant of Naktamun", 220, Rarity.RARE, mage.cards.s.SamutTyrantOfNaktamun.class, NON_FULL_USE_VARIOUS));
++        cards.add(new SetCardInfo("Samut, Tyrant of Naktamun", 302, Rarity.RARE, mage.cards.s.SamutTyrantOfNaktamun.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Stingcaster Mage", 329, Rarity.MYTHIC, mage.cards.s.StingcasterMage.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Stingcaster Mage", 447, Rarity.MYTHIC, mage.cards.s.StingcasterMage.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Stingcaster Mage", 457, Rarity.MYTHIC, mage.cards.s.StingcasterMage.class, NON_FULL_USE_VARIOUS));
+diff --git a/Mage.Sets/src/mage/sets/SecretLairDrop.java b/Mage.Sets/src/mage/sets/SecretLairDrop.java
+index 3646b592..39e736d7 100644
+--- a/Mage.Sets/src/mage/sets/SecretLairDrop.java
++++ b/Mage.Sets/src/mage/sets/SecretLairDrop.java
+@@ -521,7 +521,7 @@ public class SecretLairDrop extends ExpansionSet {
+         cards.add(new SetCardInfo("Deadly Dispute", 1985, Rarity.RARE, mage.cards.d.DeadlyDispute.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Deadly Dispute", 2091, Rarity.RARE, mage.cards.d.DeadlyDispute.class, NON_FULL_USE_VARIOUS));
+         cards.add(new SetCardInfo("Deadly Rollick", 1754, Rarity.RARE, mage.cards.d.DeadlyRollick.class));
+-        //cards.add(new SetCardInfo("Deadpool, Trading Card", 1753, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, NON_FULL_USE_VARIOUS));
++        cards.add(new SetCardInfo("Deadpool, Trading Card", 1753, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, NON_FULL_USE_VARIOUS));
+         //cards.add(new SetCardInfo("Deadpool, Trading Card", 7127, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, RETRO_ART_USE_VARIOUS));
+         //cards.add(new SetCardInfo("Deadpool, Trading Card", 7129, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, RETRO_ART_USE_VARIOUS));
+         cards.add(new SetCardInfo("Deafening Silence", 1219, Rarity.RARE, mage.cards.d.DeafeningSilence.class));
+diff --git a/Mage.Tests/src/test/java/org/mage/test/cards/single/sld/DeadpoolTradingCardTest.java b/Mage.Tests/src/test/java/org/mage/test/cards/single/sld/DeadpoolTradingCardTest.java
+new file mode 100644
+index 00000000..bd820129
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/cards/single/sld/DeadpoolTradingCardTest.java
+@@ -0,0 +1,121 @@
++package org.mage.test.cards.single.sld;
++
++import mage.abilities.mana.GreenManaAbility;
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++/**
++ * {@link mage.cards.d.DeadpoolTradingCard Deadpool, Trading Card} {2}{B}{R}
++ * Legendary Creature — Mutant Mercenary Hero 5/3
++ * As Deadpool enters, you may exchange his text box and another creature's.
++ * At the beginning of your upkeep, you lose 3 life.
++ * {3}, Sacrifice this creature: Each other player draws a card.
++ *
++ * @author magicsim
++ */
++public class DeadpoolTradingCardTest extends CardTestPlayerBase {
++
++    private static final String deadpool = "Deadpool, Trading Card";
++    private static final String elves = "Llanowar Elves"; // {T}: Add {G}.
++
++    private void addDeadpoolMana() {
++        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 2);
++        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2);
++    }
++
++    @Test
++    public void test_NoExchange_UpkeepLifeLoss() {
++        setStrictChooseMode(true);
++        addDeadpoolMana();
++        addCard(Zone.HAND, playerA, deadpool);
++        addCard(Zone.BATTLEFIELD, playerA, elves);
++
++        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, deadpool);
++        setChoice(playerA, false); // do not exchange
++
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        assertPermanentCount(playerA, deadpool, 1);
++        assertAbility(playerA, elves, new GreenManaAbility(), true);
++        assertAbility(playerA, deadpool, new GreenManaAbility(), false);
++        assertLife(playerA, 20 - 3); // Deadpool's own upkeep trigger on turn 3
++    }
++
++    @Test
++    public void test_Exchange_TextBoxesSwap() {
++        setStrictChooseMode(true);
++        addDeadpoolMana();
++        addCard(Zone.HAND, playerA, deadpool);
++        addCard(Zone.BATTLEFIELD, playerA, elves);
++
++        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, deadpool);
++        setChoice(playerA, true); // exchange
++        setChoice(playerA, elves);
++
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        // Deadpool now has the elves' mana ability; the elves have lost it
++        assertAbility(playerA, deadpool, new GreenManaAbility(), true);
++        assertAbility(playerA, elves, new GreenManaAbility(), false);
++        // the upkeep trigger now lives on the elves (their controller still loses 3), exactly once
++        assertLife(playerA, 20 - 3);
++        // power and toughness are not part of the text box
++        assertPowerToughness(playerA, deadpool, 5, 3);
++        assertPowerToughness(playerA, elves, 1, 1);
++    }
++
++    @Test
++    public void test_Exchange_OpponentCreature_SacrificeAbilityMoves() {
++        setStrictChooseMode(true);
++        addDeadpoolMana();
++        addCard(Zone.HAND, playerA, deadpool);
++        addCard(Zone.BATTLEFIELD, playerB, elves);
++        addCard(Zone.BATTLEFIELD, playerB, "Forest", 3);
++
++        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, deadpool);
++        setChoice(playerA, true);
++        setChoice(playerA, elves);
++
++        // turn 2: player B owns the elves, which now carry "{3}, Sacrifice this creature: Each other player draws a card."
++        activateAbility(2, PhaseStep.PRECOMBAT_MAIN, playerB, "{3}");
++
++        setStopAt(2, PhaseStep.END_TURN);
++        execute();
++
++        assertGraveyardCount(playerB, elves, 1);
++        assertPermanentCount(playerA, deadpool, 1);
++        // player A drew one extra card from the elves' ability (turn 1 has no draw for the starting player)
++        assertHandCount(playerA, 1);
++        // player B drew only its normal turn-2 card
++        assertHandCount(playerB, 1);
++        // turn 2 upkeep was player B's: the life-loss trigger on the elves fired for B
++        assertLife(playerB, 20 - 3);
++        assertLife(playerA, 20);
++    }
++
++    @Test
++    public void test_Exchange_PersistsAfterOtherLeaves() {
++        setStrictChooseMode(true);
++        addDeadpoolMana();
++        addCard(Zone.HAND, playerA, deadpool);
++        addCard(Zone.BATTLEFIELD, playerA, elves);
++        addCard(Zone.HAND, playerA, "Lightning Bolt");
++        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
++
++        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, deadpool);
++        setChoice(playerA, true);
++        setChoice(playerA, elves);
++        castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Lightning Bolt", elves);
++
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        assertGraveyardCount(playerA, elves, 1);
++        assertAbility(playerA, deadpool, new GreenManaAbility(), true);
++        assertLife(playerA, 20); // nobody carries the upkeep trigger any more
++    }
++}

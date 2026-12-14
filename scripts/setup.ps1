@@ -75,6 +75,7 @@ if ($head -ne $MageBenchCommit) {
 
 # ---- Local patches (patches/mage-bench/*.patch, see the README there) ---------
 $patched = $false
+$patchedSets = $false
 foreach ($patch in (Get-ChildItem (Join-Path $Root "patches\mage-bench") -Filter "*.patch" -ErrorAction SilentlyContinue | Sort-Object Name)) {
     git -C $Engine apply --reverse --check $patch.FullName 2>$null
     if ($LASTEXITCODE -eq 0) { continue }   # already applied
@@ -82,6 +83,7 @@ foreach ($patch in (Get-ChildItem (Join-Path $Root "patches\mage-bench") -Filter
     git -C $Engine apply $patch.FullName
     if ($LASTEXITCODE -ne 0) { throw "Engine patch $($patch.Name) does not apply to $MageBenchCommit." }
     $patched = $true
+    if (Select-String -Path $patch.FullName -Pattern "^\+\+\+ b/Mage\.Sets/" -Quiet) { $patchedSets = $true }
 }
 
 # ---- Build -------------------------------------------------------------------
@@ -102,6 +104,13 @@ if ($patched -and (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-
     Push-Location $Engine
     & $mvn -B -q -o -DskipTests -pl Mage,Mage.Common,Mage.Server,Mage.Client,Mage.Client.Bridge,Mage.Client.Observer install
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Patched module rebuild failed." }
+    if ($patchedSets) {
+        # 0007 adds cards (cEDH benchmark decks): the card sets must be rebuilt too (10-25 minutes). The servers
+        # add the new cards to their card database on their next start.
+        Step "Rebuilding the card sets (Mage.Sets, 10-25 minutes)"
+        & $mvn -B -q -o -DskipTests -pl Mage.Sets install
+        if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Card set rebuild failed." }
+    }
     Pop-Location
 }
 Step "Writing runtime classpaths"

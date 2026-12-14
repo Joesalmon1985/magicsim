@@ -18,23 +18,25 @@ Source caveats:
 - **Sisay and RogThras.** These come from YesTCG, an aggregator. The tournament organiser's own standings
   were not checked independently.
 
-## Validation (pinned XMage `cbc30e40`, `lab deck check`)
+## Validation (pinned XMage `cbc30e40` + engine patches, `lab deck check`)
 
-| Deck | Cards | Engine verdict | Cards the pinned engine does not implement |
-|---|---|---|---|
-| Blue Farm | 100 | **legal** (all 100 recognised; partner pair accepted) | none |
-| Kinnan | 100 | **legal** (all 100 recognised) | none |
-| Sisay | 100 | **not playable** (98 recognised) | Deadpool, Trading Card; Samut, Hazoret's Champion |
-| RogThras | 100 | **not playable** (96 recognised) | Marwyn, the Preserver; Pia, Aether Ascetic; Samut, Hazoret's Champion; Samut, Tyrant of Naktamun |
+| Deck | Cards | Engine verdict |
+|---|---|---|
+| Blue Farm | 100 | **legal** (all 100 recognised; partner pair accepted) |
+| Kinnan | 100 | **legal** (all 100 recognised) |
+| Sisay | 100 | **legal** (all 100 recognised) |
+| RogThras | 100 | **legal** (all 100 recognised; partner pair accepted) |
 
-Upstream XMage (`magefree/mage`, master, checked 13 Dec 2026) implements Samut, Hazoret's Champion, Samut,
-Tyrant of Naktamun, Marwyn, the Preserver and Pia, Aether Ascetic. Those four can be ported into the
-mage-bench fork as an engine patch (`patches/mage-bench/`), the same way as the existing bridge fix. Deadpool,
-Trading Card appears only in a set listing upstream and has no implementation, so Sisay also needs that card
-written by hand. Until then, `lab play` and the launcher refuse these two decks, and nothing is substituted.
+All four checked on 14 December 2026 on branch `cedh-agent-v1`. The pinned engine alone lacked five cards:
+Deadpool, Trading Card and Samut, Hazoret's Champion (Sisay), and Marwyn, the Preserver, Pia, Aether Ascetic,
+Samut, Hazoret's Champion and Samut, Tyrant of Naktamun (RogThras). Engine patch
+[`0007-cedh-pod-v1-missing-cards.patch`](../../../patches/mage-bench/README.md) adds them: the four Reality
+Fracture cards are ported unchanged from upstream XMage (`magefree/mage` master), and Deadpool, Trading Card,
+which upstream does not implement, is written from its Oracle text with four engine tests. No card was
+substituted. `scripts/setup.ps1` applies the patch and rebuilds the card sets.
 
-No card in Blue Farm or Kinnan is on the Commander banned list as XMage enforces it (the engine reports
-both decks legal). Curves, card types, colour requirements and mana production: still to do (cEDH brief, step 4).
+No card in any of the four lists is on the Commander banned list as XMage enforces it (the engine reports all
+four legal).
 
 ## Who pilots them today
 

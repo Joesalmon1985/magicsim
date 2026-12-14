@@ -21,8 +21,8 @@ static class PlayCommander
         new object[] { "eowyn",    "Éowyn, Shieldmaiden", "Precon (Bracket 2): Humans, W/U/R", true },
         new object[] { "bluefarm", "Blue Farm (Kraum + Tymna)", "cEDH: 1st, Tacoma cEDH Open 10K", true },
         new object[] { "kinnan",   "Kinnan, Bonder Prodigy", "cEDH: 1st, Bonfire Presents The Feast", true },
-        new object[] { "sisay",    "Sisay, Weatherlight Captain", "cEDH: not playable yet (2 cards missing in XMage)", false },
-        new object[] { "rogthras", "RogThras (Rograkh + Thrasios)", "cEDH: not playable yet (4 cards missing in XMage)", false },
+        new object[] { "sisay",    "Sisay, Weatherlight Captain", "cEDH: 1st, Chimera Gaming $1K", true },
+        new object[] { "rogthras", "RogThras (Rograkh + Thrasios)", "cEDH: 1st, Mulligan Championship Series", true },
     };
 
     [STAThread]

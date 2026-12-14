@@ -118,8 +118,9 @@ def cmd_sim(args) -> int:
     return 0
 
 
-# Decks the launcher and `lab play --deck/--opponents` know by short name. cEDH decks marked False need cards the
-# pinned XMage does not implement yet (see decks/benchmark/cedh-pod-v1/README.md).
+# Decks the launcher and `lab play --deck/--opponents` know by short name. A deck marked False would need cards the
+# pinned XMage does not implement (none today: engine patch 0007 added the five the cEDH lists were missing; see
+# decks/benchmark/cedh-pod-v1/README.md).
 KNOWN_DECKS = {
     "pantlaza": ("decks/benchmark/core-combat-pod-v1/pantlaza.txt", True),
     "lathril": ("decks/benchmark/core-combat-pod-v1/lathril.txt", True),
@@ -127,8 +128,8 @@ KNOWN_DECKS = {
     "eowyn": ("decks/benchmark/core-combat-pod-v1/eowyn.txt", True),
     "bluefarm": ("decks/benchmark/cedh-pod-v1/bluefarm.txt", True),
     "kinnan": ("decks/benchmark/cedh-pod-v1/kinnan.txt", True),
-    "sisay": ("decks/benchmark/cedh-pod-v1/sisay.txt", False),
-    "rogthras": ("decks/benchmark/cedh-pod-v1/rogthras.txt", False),
+    "sisay": ("decks/benchmark/cedh-pod-v1/sisay.txt", True),
+    "rogthras": ("decks/benchmark/cedh-pod-v1/rogthras.txt", True),
 }
 
 
