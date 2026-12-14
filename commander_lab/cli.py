@@ -132,9 +132,12 @@ KNOWN_DECKS = {
     "rogthras": ("decks/benchmark/cedh-pod-v1/rogthras.txt", True),
 }
 
+CEDH_DECKS = ("bluefarm", "kinnan", "sisay", "rogthras")
+
 
 def _table_with_human(args):
-    """You with --deck against the three --opponents decks, each piloted by the Generalist agent."""
+    """You with --deck against the three --opponents decks. --opponent-agent picks the pilots: "auto" (default)
+    seats CCA-001, the competitive agent, on the four cEDH decks and GCA-001, the Generalist, on the others."""
     from dataclasses import replace
 
     from .config import load_config, validate_config
@@ -152,12 +155,17 @@ def _table_with_human(args):
     cfg = load_config(args.pod)
     template = cfg.seats[0]
     play_agent = REPO_ROOT / "configs" / "agents" / "generalist-v1-play.toml"  # GCA-001 with an all-decks catalogue
+    cca_agent = REPO_ROOT / "configs" / "agents" / "cca-001.toml"                # CCA-001, the cEDH pilot
+    choice = (getattr(args, "opponent_agent", None) or "auto").lower()
     seats = []
     for i, n in enumerate(names):
         human = i == 0
         seat_name = args.name if human else n.capitalize()
-        seats.append(replace(template, name=seat_name, type="human" if human else "generalist",
-                             deck=(REPO_ROOT / KNOWN_DECKS[n][0]).resolve(), agent_config=None if human else play_agent))
+        competitive = choice == "competitive" or (choice == "auto" and n in CEDH_DECKS)
+        kind = "human" if human else ("competitive" if competitive else "generalist")
+        agent = None if human else (cca_agent if competitive else play_agent)
+        seats.append(replace(template, name=seat_name, type=kind,
+                             deck=(REPO_ROOT / KNOWN_DECKS[n][0]).resolve(), agent_config=agent))
     if args.name.lower() in names[1:]:
         seats[0] = replace(seats[0], name=args.name + "1")
     cfg.seats = seats
@@ -370,7 +378,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="four-seat AI config used with --deck")
     p.add_argument("--name", default="Joe", help="your player name with --deck")
     p.add_argument("--opponents", help="with --deck: three opponent decks by short name, e.g. kinnan,pantlaza,eowyn "
-                   "(any of: " + ", ".join(KNOWN_DECKS) + "); each is piloted by the Generalist agent")
+                   "(any of: " + ", ".join(KNOWN_DECKS) + ")")
+    p.add_argument("--opponent-agent", choices=("auto", "competitive", "generalist"), default="auto",
+                   help="with --opponents: who pilots them. auto (default) = CCA-001 on the cEDH decks "
+                   "(bluefarm, kinnan, sisay, rogthras), GCA-001 on the others")
     p.add_argument("--xmage-home", help="your own XMage install folder (default: found from its preferences/shortcuts)")
     p.add_argument("--no-owner-images", action="store_true",
                    help="do not reuse your XMage install's card images and settings")

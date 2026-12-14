@@ -1,0 +1,61 @@
+# cEDH pod v1 (benchmark): four tournament-winning cEDH lists, all piloted by CCA-001, the deck-aware
+# competitive agent. Simulation mode (configs/simulation.toml settings): genuine XMage rules engine, no client,
+# no LLM. Swap a seat's type to "generalist" with agent_config = "configs/agents/generalist-v1-play.toml" to
+# seat GCA-001 instead.
+#
+#   .\lab.cmd sim --config configs\cedh\cedh-pod-v1.toml --games 20
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true
+
+[sim]
+games = 20
+concurrency = 4
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "BlueFarm"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/cca-001.toml"
+
+[[seats]]
+name = "Kinnan"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+agent_config = "configs/agents/cca-001.toml"
+
+[[seats]]
+name = "Sisay"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/sisay.txt"
+agent_config = "configs/agents/cca-001.toml"
+
+[[seats]]
+name = "RogThras"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/rogthras.txt"
+agent_config = "configs/agents/cca-001.toml"

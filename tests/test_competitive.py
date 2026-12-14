@@ -383,3 +383,20 @@ def test_roles_bespoke_examples():
     assert role_of("Force of Will", cat).get("free") == "pitch"
     assert role_of("Chord of Calling", cat).get("finds") == "creature"
     assert role_of("Scalding Tarn", cat).adviser == "fetch_land"
+
+
+def test_play_table_seats_cca_on_cedh_decks_by_default():
+    from types import SimpleNamespace
+
+    from commander_lab.cli import REPO_ROOT, _table_with_human
+
+    def seats(agent):
+        cfg = _table_with_human(SimpleNamespace(deck="pantlaza", opponents="kinnan,bluefarm,eowyn", name="Joe",
+                                                opponent_agent=agent,
+                                                pod=str(REPO_ROOT / "configs/core-combat-pod-v1.toml")))
+        return [(s.type, s.agent_config.name if s.agent_config else None) for s in cfg.seats]
+
+    assert seats("auto") == [("human", None), ("competitive", "cca-001.toml"), ("competitive", "cca-001.toml"),
+                             ("generalist", "generalist-v1-play.toml")]
+    assert {t for t, _ in seats("generalist")[1:]} == {"generalist"}
+    assert {t for t, _ in seats("competitive")[1:]} == {"competitive"}

@@ -1,7 +1,8 @@
 // Commander AI Lab launcher: pick your deck and three opponents (Bracket 2 precons and cEDH tournament lists),
-// then play in the XMage client. Every opponent is piloted by the Generalist Combat Agent (GCA-001 code, no LLM).
+// then play in the XMage client. Opponents are piloted by local AI agents (no LLM): by default CCA-001, the
+// competitive agent, on the cEDH decks and GCA-001, the Generalist, on the precons.
 // Build with launcher\build.cmd (uses the C# compiler that ships with Windows). The exe must sit in the
-// repository root next to lab.cmd. Runs: lab play --deck <yours> --opponents <a,b,c> --name <you>.
+// repository root next to lab.cmd. Runs: lab play --deck <yours> --opponents <a,b,c> --opponent-agent <a> --name <you>.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -45,13 +46,21 @@ static class PlayCommander
             Font = new Font("Segoe UI", 9.5f)
         };
         form.Controls.Add(new Label {
-            Text = "Pick your deck and exactly three opponents. Opponents are piloted by the Generalist AI (no Claude, no tokens). " +
-                   "It plays cEDH decks as ordinary creature decks: it does not know their combos yet.",
+            Text = "Pick your deck and exactly three opponents. Opponents are piloted by local AI (no Claude, no tokens). " +
+                   "The competitive AI (CCA-001) knows the cEDH decks' combos, tutors and interaction; the Generalist (GCA-001) plays any deck.",
             Location = new Point(16, 10), Size = new Size(790, 40)
         });
         form.Controls.Add(new Label { Text = "Your name:", Location = new Point(16, 58), AutoSize = true });
         var nameBox = new TextBox { Text = "Joe", Location = new Point(100, 55), Width = 160 };
         form.Controls.Add(nameBox);
+        form.Controls.Add(new Label { Text = "Opponent AI:", Location = new Point(290, 58), AutoSize = true });
+        var pilot = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(380, 55), Width = 424 };
+        pilot.Items.AddRange(new object[] {
+            "Automatic: competitive AI on cEDH decks, Generalist on precons",
+            "Competitive AI (CCA-001) on every opponent",
+            "Generalist AI (GCA-001) on every opponent" });
+        pilot.SelectedIndex = 0;
+        form.Controls.Add(pilot);
 
         var mine = new GroupBox { Text = "Your deck", Location = new Point(16, 90), Size = new Size(390, 370) };
         var theirs = new GroupBox { Text = "Opponents (tick 3)", Location = new Point(414, 90), Size = new Size(390, 370) };
@@ -95,7 +104,9 @@ static class PlayCommander
             if (deck == null) { MessageBox.Show("Pick your deck.", "Commander AI Lab"); return; }
             if (opps.Contains(deck)) { MessageBox.Show("Your deck can't also be an opponent.", "Commander AI Lab"); return; }
             if (opps.Count != 3) { MessageBox.Show("Tick exactly three opponents.", "Commander AI Lab"); return; }
-            string args = "/k \"\"" + lab + "\" play --deck " + deck + " --opponents " + string.Join(",", opps) + " --name " + name + "\"";
+            string agent = new[] { "auto", "competitive", "generalist" }[pilot.SelectedIndex];
+            string args = "/k \"\"" + lab + "\" play --deck " + deck + " --opponents " + string.Join(",", opps) +
+                          " --opponent-agent " + agent + " --name " + name + "\"";
             Process.Start(new ProcessStartInfo("cmd.exe", args) { WorkingDirectory = root, UseShellExecute = true });
             form.Close();
         };
