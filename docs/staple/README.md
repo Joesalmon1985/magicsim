@@ -44,7 +44,8 @@ Caps are configurable (`scs_band_*`), the order is not.
 | `.../threat.py` | threat grading | Agent F |
 | `.../categories/mana.py` | permanent/temporary mana, lands, multipliers, cost reduction, dorks | Agent B |
 | `.../categories/cards.py` | recurring/immediate/life card advantage, tutors | Agent C |
-| `.../categories/interaction.py` | counters, free interaction, removal, wipes, protection, stax | Agent D |
+| `.../categories/interaction.py` | counters, free interaction, protection, win-window enablers | Agent D1 |
+| `.../categories/control.py` | targeted removal, wipes, bounce, stax and hate pieces | Agent D2 |
 | `.../categories/combo.py` | combo pieces, finishers, recursion, copy, blink, untap, alt costs | Agent E |
 | `.../categories/opponent.py` | opposing restrictions → advice on our choices | Agent F |
 | `data/staple/` | frozen catalogue + raw snapshots | Agent A |
