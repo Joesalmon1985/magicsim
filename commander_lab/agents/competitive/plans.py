@@ -234,6 +234,18 @@ def evaluate_line(line: Line, zones: Zones, mana: ManaPlan, view, catalogue: Cat
             missing.append(piece)
             if where == "library":
                 in_lib.append(piece)
+    # an engine needs an outlet to win: with none in hand, on the battlefield or in the command zone, the outlet is
+    # a missing piece too (card analysis: Kinnan built Kinnan + Basalt Monolith with no Thrasios or Finale and no
+    # tutor ever fetched one, since outlets were not pieces). One outlet is enough; prefer one a tutor in hand finds.
+    if line.outcome == "engine" and line.outlets and not any(
+            zones.where(o) in ("hand", "battlefield", "command") for o in line.outlets):
+        in_library = [o for o in line.outlets if zones.where(o) == "library"]
+        findable = [o for o in in_library if any(tutor_can_find(t, o, catalogue) for t in zones.hand)]
+        outlet = (findable or in_library or line.outlets)[0]
+        missing.append(outlet)
+        if outlet in in_library:
+            in_lib.append(outlet)
+        reasons.append(f"no outlet: needs {' or '.join(line.outlets)}")
     tutors: dict[str, list[str]] = {}
     for piece in in_lib:
         tutors[piece] = [t for t in zones.hand if tutor_can_find(t, piece, catalogue)]

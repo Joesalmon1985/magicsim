@@ -203,7 +203,7 @@ class KeepSpecialist(Specialist):
         hand_ids = {str(h.id) for h in ctx.view.hand}
         if what not in ("discard", "bottom") and not hand_cost_prompt(ctx, hand_ids):
             return []
-        live = {p for s in st.statuses if s.stage != "dormant" for p in s.line.pieces}
+        live = {p for s in st.statuses if s.stage != "dormant" for p in list(s.line.pieces) + list(s.line.outlets)}
         every = {p for s in st.statuses for p in s.line.pieces}
         best = st.best
         missing = list(best.in_library) if best is not None else []

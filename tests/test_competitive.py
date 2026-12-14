@@ -871,3 +871,23 @@ def test_sisay_fetches_by_power_and_tier():
     req = request(me=me, opps=OPPS, choices=[_act("Sisay, Weatherlight Captain", "aS")])
     d = decide(a, req)
     assert d.params != {"choice": "aS"}, d.rationale
+
+
+def test_kinnan_engine_without_an_outlet_tutors_for_one():
+    # card analysis (docs/cedh/cards/kinnan.md): Kinnan + Basalt Monolith on the battlefield with no Thrasios or
+    # Finale reported nothing missing, so no tutor ever fetched an outlet and the engine could not win
+    from commander_lab.agents.generalist.view import build_view
+    a = agent("kinnan")
+    gsz = card("Green Sun's Zenith", id="pG", mana_cost="{X}{G}")
+    req = request(me=_kinnan_me(hand=[gsz]), opps=OPPS)
+    st = a._cedh_state(build_view(req, a.catalogue))
+    kb = next(s for s in st.statuses if s.line.id == "kinnan_basalt")
+    assert kb.missing == ["Thrasios, Triton Hero"] and kb.stage == "tutor", (kb.missing, kb.stage, kb.reasons)
+    # the search itself takes the outlet over a mana creature
+    stack = [{"owner": "Me", "name": "Green Sun's Zenith"}]
+    req = request(me=_kinnan_me(hand=[]), opps=OPPS, stack=stack, response_type="target", action_type="GAME_TARGET",
+                  message="Select up to one green creature card with mana value 2 or less",
+                  choices=[card("Elvish Spirit Guide", id="pE", target_type="card"),
+                           card("Thrasios, Triton Hero", id="pT", target_type="card")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pT"}, d.rationale
