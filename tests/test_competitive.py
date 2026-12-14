@@ -847,3 +847,27 @@ def test_chrome_mox_and_culling_count_only_with_a_spare_card_or_a_creature():
     assert "Culling the Weak" not in used, "no creature to sacrifice"
     _units, used = hand_fast_mana_units(view, plan, {"Thassa's Oracle"})
     assert "Chrome Mox" in used, used
+
+
+def test_sisay_fetches_by_power_and_tier():
+    # iteration 01 (Sisay goldfish g01-daf6) and 02 (g01-afaf): Sisay took Boseiju at 2/2 (no power gained),
+    # Ertai with nothing to protect, and Gemstone Caverns over Mount Doom with the engine running
+    rows = json.loads((ROOT / "tests/fixtures/iter01-sisay-fetches.json").read_text(encoding="utf-8"))
+
+    def picked(tag):
+        r = rows[tag]
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = decide(agent("sisay", name="Sisay"), req)
+        return next(c["name"] for c in r["legal"]["choices"] if str(c.get("id", c.get("index"))) == d.params["choice"])
+
+    assert picked("r1-189") in ("Ragavan, Nimble Pilferer", "Gran-Gran")   # a colour: 2/2 to 3/3
+    assert picked("r1-271") == "Lotho, Corrupt Shirriff"                    # two colours
+    assert picked("r1-541") not in ("Ertai Resurrected", "Deadpool, Trading Card")
+    assert picked("r2-643") == "Mount Doom"                                 # the engine runs: its finisher
+    # with the engine and Mount Doom out, Sisay's activation is not worth five mana
+    a = agent("sisay")
+    me = _sisay_me(pool={"W": 1, "U": 1, "B": 1, "R": 1, "G": 1}, extra=[creature("Sisay, Weatherlight Captain", 4, 4)])
+    req = request(me=me, opps=OPPS, choices=[_act("Sisay, Weatherlight Captain", "aS")])
+    d = decide(a, req)
+    assert d.params != {"choice": "aS"}, d.rationale

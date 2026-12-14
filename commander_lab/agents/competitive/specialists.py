@@ -560,7 +560,15 @@ class CardAdviserSpecialist(Specialist):
                 return [self.rec(key, -6.0, "Sisay: tutor in our own main phase only", adviser="sisay")]
             if view.me.life <= ctx.p("sisay_life_floor", 8):
                 return [self.rec(key, -6.0, f"Sisay: not at {view.me.life} life (pain lands may pay)", adviser="sisay")]
-            return [self.rec(key, 7.0 if ok else -5.0, "Sisay: tutor the next legendary of the chain", adviser="sisay")]
+            if engine_live(ctx) and perm_named(ctx, "Mount Doom") is not None:
+                return [self.rec(key, -6.0, "Sisay: engine and Mount Doom are out, nothing left to fetch",
+                                 adviser="sisay")]
+            pick, value = sisay_best_fetch(ctx, st) if st is not None else (None, 0.0)
+            if pick is None or value < 5.0:
+                return [self.rec(key, -6.0, f"Sisay: nothing worth fetching at power {sisay_power(ctx)}",
+                                 adviser="sisay")]
+            return [self.rec(key, 7.0 if ok else -5.0, f"Sisay: tutor {pick} (power {sisay_power(ctx)})",
+                             adviser="sisay", sisay_pick=pick)]
         if name == "Thrasios, Triton Hero" and "scry 1" in texts:
             return self._thrasios(ctx, key)
         if name in ("Gaea's Cradle",):
@@ -743,6 +751,7 @@ class CedhTargetSpecialist(Specialist):
                 break
         out = []
         need = colour_need(ctx, st)
+        sisay_search = SISAY_SEARCH in msg.lower()
         for i, c in enumerate(choices):
             nm = _name(c)
             if not search_allows(ctx, nm, msg, max_mv):
@@ -773,6 +782,8 @@ class CedhTargetSpecialist(Specialist):
                 score, why = 7.0, "answer"
             elif a in ("tutor", "finale"):
                 score, why = 5.0, "another tutor"
+            if sisay_search:
+                score, why = sisay_pick(ctx, nm, score, why)
             out.append(self.rec({"choice": choice_key(c)}, score, f"tutor target {nm}: {why}"))
         if choices and all(r.score < 0 for r in out) and ctx.req.legal.required is not True:
             out.append(self.rec({"choice": "no"}, 20.0, "no card in the library fits this search: find nothing"))
@@ -1050,7 +1061,9 @@ class ReservationSpecialist(Specialist):
 
 
 from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
-from .sisay import SisayEngineSpecialist  # noqa: E402
+from .combo import perm_named
+from .sisay import (SISAY_SEARCH, SisayEngineSpecialist, engine_live, sisay_best_fetch, sisay_pick,
+                    sisay_power)  # noqa: E402
 
 ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),

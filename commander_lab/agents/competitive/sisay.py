@@ -127,3 +127,91 @@ class SisayEngineSpecialist(Specialist):
             return go(EMIEL, intent(EMIEL, "exile another target creature", targets=[DEREVI, target],
                                     answers=TRIGGER_ANSWERS), f"blink Derevi to untap {target} (pool {total})")
         return []
+
+
+# ---- what Sisay fetches: her power and tiers (docs/briefs/cca-001-sisay-design.md, sections 3 and 7) ----------------
+
+LOW_VALUE_FETCHES = {"Deadpool, Trading Card", "Ertai Resurrected"}
+SISAY_SEARCH = "legendary permanent card with mana value less than"
+
+
+def card_colours(ctx: Context, name: str) -> set[str]:
+    """A card's colours (from its mana cost; lands and colourless artifacts have none)."""
+    import re
+    e = ctx.catalogue.get(name) or {}
+    return set(re.findall(r"[WUBRG]", e.get("mana_cost") or ""))
+
+
+def legendary_colours(ctx: Context) -> set[str]:
+    """Colours among our legendary permanents other than Sisay (what her +1/+1s count)."""
+    out: set[str] = set()
+    for p in ctx.view.me.battlefield:
+        e = p.card or ctx.catalogue.get(p.name) or {}
+        if p.name != SISAY and "Legendary" in (e.get("supertypes") or []):
+            out |= card_colours(ctx, p.name)
+    return out
+
+
+def sisay_power(ctx: Context) -> int:
+    perm = perm_named(ctx, SISAY)
+    try:
+        if perm is not None and perm.power is not None:
+            return int(perm.power)
+    except (TypeError, ValueError):
+        pass
+    return 2 + len(legendary_colours(ctx))
+
+
+def engine_live(ctx: Context) -> bool:
+    """Derevi and Emiel on the battlefield with a source the blink loop nets mana from."""
+    return (perm_named(ctx, DEREVI) is not None and perm_named(ctx, EMIEL) is not None
+            and bool(engine_sources(ctx)))
+
+
+def sisay_pick(ctx: Context, name: str, score: float, why: str) -> tuple[float, str]:
+    """Re-rank one candidate of Sisay's search. Above everything once the engine runs: Mount Doom, its finisher.
+    A completed line keeps its score. A legendary adding colours raises her power and unlocks the next tier
+    (Lotho: W and B, 2/2 to 4/4). Colourless picks add no power and are kept for when nothing else helps, unless
+    they serve the plan (Gaea's Cradle with creatures out). Deadpool and Ertai are not worth an activation."""
+    live = engine_live(ctx)
+    if name == DOOM and live:
+        return 45.0, "Mount Doom: the engine is running, fetch the finisher"
+    if why.startswith("completes"):
+        return score, why
+    if name in LOW_VALUE_FETCHES:
+        return min(score, 1.0), f"{name}: not worth a Sisay activation"
+    new = card_colours(ctx, name) - legendary_colours(ctx)
+    if new:
+        power = sisay_power(ctx) + len(new)
+        value = 14.0 + 4.0 * len(new)
+        if score >= 25.0:
+            return score + len(new), f"{why}; raises Sisay to {power}"
+        return value, f"raises Sisay to {power} (adds {''.join(sorted(new))})"
+    if not card_colours(ctx, name):
+        if name == "Gaea's Cradle" and len(ctx.view.me.creatures) >= 3:
+            return max(score, 16.0), f"Gaea's Cradle with {len(ctx.view.me.creatures)} creatures"
+        if name in (DOOM, "Gaea's Cradle"):
+            return min(score, 10.0), f"{name}: the engine is not assembled yet"
+        return min(score, 2.0), f"{name}: colourless, adds no power"
+    return score, why
+
+
+def sisay_best_fetch(ctx: Context, st: Any) -> tuple[str | None, float]:
+    """The best card Sisay could find now (deck legendaries seen nowhere, mana value below her power)."""
+    power = sisay_power(ctx)
+    want = set()
+    for s in st.statuses:
+        want |= set(s.missing)
+    best, best_score = None, 0.0
+    for name in sorted(st.zones.library_assumed):
+        e = ctx.catalogue.get(name) or {}
+        if "Legendary" not in (e.get("supertypes") or []) or int(e.get("mana_value") or 0) >= power:
+            continue
+        if not any(t in (e.get("types") or []) for t in ("Creature", "Artifact", "Enchantment", "Land",
+                                                         "Planeswalker", "Battle")):
+            continue
+        base, why = (25.0, "combination piece") if name in want else (5.0, "other")
+        score, _ = sisay_pick(ctx, name, base, why)
+        if score > best_score:
+            best, best_score = name, score
+    return best, best_score
