@@ -4,6 +4,7 @@
 [game]
 max_runtime_minutes = 60
 stall_minutes = 10
+engine_seed = true                 # same games at every level (engine patch 0004)
 
 [sim]
 games = 1

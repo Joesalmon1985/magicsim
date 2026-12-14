@@ -1,0 +1,31 @@
+# B0s: the original implementation (B0) with the engine's random generator seeded per game and the
+# configured turn order (engine patch 0004), so every benchmark level plays the same games.
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true
+
+[sim]
+games = 1
+seed = 1
+rotate_seats = true
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"
+
+[[seats]]
+name = "Eowyn"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"

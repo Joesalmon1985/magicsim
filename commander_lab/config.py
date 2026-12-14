@@ -60,6 +60,7 @@ class GameConfig:
     stall_minutes: float = 10.0                    # fail a game whose turn count stops advancing this long
     bridge_max_interactions_per_turn: int = 500    # the bridge's own loop cut-off (it auto-answers past this)
     loop_guard_repeats: int = 8                    # identical question answered the same way this often: try the other answer
+    engine_seed: bool = False                      # P9: seed XMage's RNG with the game's seed (patch 0004), fixed seat order, deterministic hashes
 
 
 @dataclass
@@ -96,8 +97,13 @@ class PerfConfig:
     buffered_recording: bool = False   # keep each seat's decision file open (flushed at game end) instead of reopening it
     http_keepalive: bool = False       # P6: one persistent HTTP connection per bridge instead of one per request
     no_compress: bool = False          # P6: send engine callbacks uncompressed (-Dxmage.network.nocompress)
+    shared_view_copy: bool = False     # server: one game copy per event for read-only views (engine patch 0005)
+    shared_view_copy_playable: bool = False  # with shared_view_copy: share it with the priority player's view too
     shared_bridge_jvm: bool = False    # P5: with persistent_session, run all four seats' bridges in one JVM
     shared_bridge_heap_mb: int = 2048
+
+
+DETERMINISTIC_HASH_FLAGS = ["-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=3"]
 
 
 @dataclass
@@ -151,6 +157,13 @@ def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | No
         sim_raw["output_dir"] = _resolve(sim_raw["output_dir"], base) if not Path(sim_raw["output_dir"]).is_absolute() else Path(sim_raw["output_dir"])
     sim = _take(sim_raw, SimConfig, "[sim]")
     perf = _take(dict(data.get("perf", {})), PerfConfig, "[perf]")
+    if game.engine_seed:
+        # P9: identity hash codes from a global sequence instead of thread-local random numbers, so iteration
+        # over HashSets/HashMaps of enums and other identity-hashed objects repeats between runs (measured: no
+        # cost). Without it, seeded games diverge where XMage lists choices from such sets.
+        for flag in DETERMINISTIC_HASH_FLAGS:
+            if flag not in perf.jvm_flags:
+                perf.jvm_flags.append(flag)
     seats = []
     for i, raw in enumerate(data.get("seats", [])):
         raw = dict(raw)

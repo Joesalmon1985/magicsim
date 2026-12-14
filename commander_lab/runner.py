@@ -7,6 +7,7 @@ privileged log after the fact. That is game-result bookkeeping, never player inp
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import threading
@@ -96,11 +97,19 @@ class Server:
 
 
 def perf_jvm_flags(perf: PerfConfig) -> list[str]:
+    """Extra flags for the server, spectator and bridge JVMs. COMMANDER_LAB_EXTRA_JVM (space separated) adds
+    flags for one run without a config change, e.g. a JFR recording (scripts/profile_jfr.py); unlike
+    JAVA_TOOL_OPTIONS it does not reach the deck-check JVMs, whose output the lab parses."""
     flags = list(perf.jvm_flags)
+    flags += os.environ.get("COMMANDER_LAB_EXTRA_JVM", "").split()
     if perf.tcp_no_delay:
         flags.append("-Dxmage.remoting.tcpNoDelay=true")
     if perf.no_compress:
         flags.append("-Dxmage.network.nocompress=true")
+    if perf.shared_view_copy:
+        flags.append("-Dxmage.views.sharedCopy=true")
+        if perf.shared_view_copy_playable:
+            flags.append("-Dxmage.views.sharedCopy.playable=true")
     return flags
 
 
@@ -218,7 +227,8 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
     rec = GameRecorder(game_dir, {
         "game_id": game_id, "run_id": run_id, "app_version": app_version(), "engine": engine.version(),
         "game_type": cfg.game.game_type, "deck_type": cfg.game.deck_type, "run_seed": cfg.sim.seed,
-        "game_seed": game_seed, "seats": metas, "status": "running", "termination_reason": None,
+        "game_seed": game_seed,
+        "engine_seed": (game_seed or 0) if cfg.game.engine_seed else None, "seats": metas, "status": "running", "termination_reason": None,
         "winner": None, "winner_seat": None, "elimination_order": [], "turns": None, "errors": [],
         "telemetry": {}, "limits": {"max_runtime_minutes": cfg.game.max_runtime_minutes,
                                     "max_decisions_per_seat": cfg.game.max_decisions_per_seat,
@@ -251,19 +261,21 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         jvm_extra = perf_jvm_flags(perf)
         bridge_seats = [i for i, s in enumerate(seats) if s.type in BRIDGE_TYPES]
         waiting_humans = any(s.type == "human" for s in seats)
+        # P9: the same per-game seed the agents get, as the engine's RNG seed (0 is "unseeded" to the engine)
+        engine_seed = (game_seed or 0) if cfg.game.engine_seed else None
         table_id = None
         clients: dict[int, BridgeClient] = {}
         if session is not None:
             spec = None
             spec_log = session.dir / "spectator.log"
             table_id, clients = session.begin_game(game_dir, seats, players_config(table_seats, cfg.game.game_type,
-                                                                                  cfg.game.deck_type))
+                                                                                  cfg.game.deck_type, engine_seed))
             mark("table_ready")
             mark("bridges_launched")
             status(f"table {table_id} joined by {len(clients)} persistent bridges")
         else:
             spec = start_spectator(engine, group, server.port, game_dir, players_config(table_seats, cfg.game.game_type,
-                                   cfg.game.deck_type), show_window=cfg.game.show_spectator_window,
+                                   cfg.game.deck_type, engine_seed), show_window=cfg.game.show_spectator_window,
                                    heap_mb=perf.spectator_heap_mb, host=server.host, extra_jvm=jvm_extra)
             spec_log = game_dir / "privileged" / "spectator.log"
         if session is None and (bridge_seats or waiting_humans):
@@ -428,7 +440,9 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         except Exception as exc:  # noqa: BLE001
             rec.event("summary_error", message=str(exc)[:500])
         try:
-            apply_retention(game_dir, cfg.perf.recording, status_final)
+            kept = apply_retention(game_dir, cfg.perf.recording, status_final)
+            if kept:
+                rec.event("retention_kept", files=kept, message="still open in a running process; not deleted")
         except OSError as exc:
             rec.event("retention_error", message=str(exc)[:500])
         perf["shutdown_s"] = round(time.monotonic() - marks.get("loop_exit", time.monotonic()), 3)
@@ -442,7 +456,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
 PRIVILEGED_EVENT_LOGS = ("server_game_events.jsonl", "game_events.jsonl")
 
 
-def apply_retention(game_dir: Path, mode: str, status: str) -> None:
+def apply_retention(game_dir: Path, mode: str, status: str) -> list[str]:
     """P8: after the outcome is recorded, shrink privileged files for the lighter recording modes.
 
     Failed, timed-out or interrupted games always keep everything, whatever the mode.
@@ -453,7 +467,15 @@ def apply_retention(game_dir: Path, mode: str, status: str) -> None:
     import shutil
 
     if mode == "full" or status != "completed":
-        return
+        return []
+    kept: list[str] = []  # files a still-running process holds open (Windows refuses to delete them)
+
+    def remove(f: Path) -> None:
+        try:
+            f.unlink(missing_ok=True)
+        except OSError:
+            kept.append(str(f.relative_to(game_dir)))
+
     priv = game_dir / "privileged"
     for name in PRIVILEGED_EVENT_LOGS:
         f = priv / name
@@ -462,15 +484,16 @@ def apply_retention(game_dir: Path, mode: str, status: str) -> None:
         if mode == "training":
             with open(f, "rb") as src, gzip.open(f.with_suffix(f.suffix + ".gz"), "wb", compresslevel=6) as dst:
                 shutil.copyfileobj(src, dst)
-        f.unlink()
+        remove(f)
     if mode in ("benchmark", "minimal"):
         for f in list(priv.rglob("*.log")) + list(priv.rglob("bridge.jsonl")):
             if "error" in f.name and f.stat().st_size > 0:
                 continue
-            f.unlink()
+            remove(f)
     if mode == "minimal":
         for name in ("agents.json", "summary.md"):
-            (game_dir / name).unlink(missing_ok=True)
+            remove(game_dir / name)
+    return kept
 
 
 def new_game_id(index: int) -> str:

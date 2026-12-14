@@ -1,0 +1,34 @@
+# P9 + engine patch 0005: as p9-seeded, plus one shared game copy per game-controller event for read-only
+# views. With the same [sim] seed it must play exactly the game p9-seeded plays (scripts/compare_games.py).
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true
+
+[sim]
+games = 1
+seed = 1
+rotate_seats = true
+
+[perf]
+shared_view_copy = true
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"
+
+[[seats]]
+name = "Eowyn"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"

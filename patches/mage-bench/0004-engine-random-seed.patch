@@ -1,0 +1,194 @@
+diff --git a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
+index cf550ad3..13121345 100644
+--- a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
++++ b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
+@@ -461,6 +461,15 @@ public class ObserverMageFrame extends MageFrame {
+         if (skipInitShuffling) {
+             options.setSkipInitShuffling(true);
+         }
++        if (config.getRandomSeed() != null) {
++            // Commander AI Lab: a seeded game also fixes the turn order to the configured player order
++            options.setRandomSeed(config.getRandomSeed());
++            java.util.List<String> order = new java.util.ArrayList<>();
++            for (AiPuppeteerConfig.PlayerConfig p : config.getPlayers()) {
++                order.add(p.name);
++            }
++            options.setSeatOrder(order);
++        }
+         if (choosingPlayer != null && !choosingPlayer.isEmpty()) {
+             options.setChoosingPlayerName(choosingPlayer);
+         }
+diff --git a/Mage.Client/src/main/java/mage/client/table/TablesPanel.java b/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
+index 88ecc5db..2de73b6d 100644
+--- a/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
++++ b/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
+@@ -1753,6 +1753,15 @@ public class TablesPanel extends javax.swing.JPanel {
+             if (choosingPlayerEnv != null && !choosingPlayerEnv.isEmpty()) {
+                 options.setChoosingPlayerName(choosingPlayerEnv);
+             }
++            if (config.getRandomSeed() != null) {
++                // Commander AI Lab (engine patch 0004): seeded engine randomness and the configured turn order
++                options.setRandomSeed(config.getRandomSeed());
++                List<String> order = new ArrayList<>();
++                for (AiPuppeteerConfig.PlayerConfig p : config.getPlayers()) {
++                    order.add(p.name);
++                }
++                options.setSeatOrder(order);
++            }
+             options.setFreeMulligans(gameTypeStr.toLowerCase().contains("commander") ? 1 : 0);
+             options.setSkillLevel(SkillLevel.CASUAL);
+             options.setRollbackTurnsAllowed(true);
+diff --git a/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java b/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java
+index 62c91b68..9eb6befd 100644
+--- a/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java
++++ b/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java
+@@ -41,6 +41,7 @@ public class AiPuppeteerConfig {
+     private List<PlayerConfig> players = new ArrayList<>();
+     private String gameType;   // e.g. "Two Player Duel", "Commander Free For All"
+     private String deckType;   // e.g. "Constructed - Legacy", "Variant Magic - Freeform Commander"
++    private Long randomSeed;   // Commander AI Lab: engine RNG seed for the game (null = unseeded)
+ 
+     public List<PlayerConfig> getPlayers() {
+         return players;
+@@ -54,6 +55,10 @@ public class AiPuppeteerConfig {
+         return gameType;
+     }
+ 
++    public Long getRandomSeed() {
++        return randomSeed;
++    }
++
+     public String getDeckType() {
+         return deckType;
+     }
+diff --git a/Mage.Server/src/main/java/mage/server/TableController.java b/Mage.Server/src/main/java/mage/server/TableController.java
+index 0b8795b0..78fce197 100644
+--- a/Mage.Server/src/main/java/mage/server/TableController.java
++++ b/Mage.Server/src/main/java/mage/server/TableController.java
+@@ -681,6 +681,8 @@ public class TableController {
+             gameOptions.perPlayerEmblemCards = match.getOptions().getPerPlayerEmblemCards();
+             gameOptions.globalEmblemCards = match.getOptions().getGlobalEmblemCards();
+             gameOptions.skipInitShuffling = match.getOptions().isSkipInitShuffling();
++            gameOptions.randomSeed = match.getOptions().getRandomSeed();
++            gameOptions.seatOrder = new java.util.ArrayList<>(match.getOptions().getSeatOrder());
+             gameOptions.gameLogDir = match.getOptions().getGameLogDir();
+             // Resolve fixed choosing player if configured (for deterministic tests)
+             if (choosingPlayerId == null && match.getOptions().getChoosingPlayerName() != null) {
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index c7f3d2bc..b8052728 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -1107,6 +1107,15 @@ public abstract class GameImpl implements Game {
+     public void start(UUID choosingPlayerId) {
+         startTime = new Date();
+         DataCollectorServices.getInstance().onGameStart(this);
++        // Commander AI Lab (engine patch 0004): reproducible engine randomness. Seats are taken in the order
++        // clients join, which is a race between processes, so a seeded game also fixes the seat order.
++        // Both happen before init: commander placement, opening shuffles and the starting-player roll.
++        if (gameOptions != null && gameOptions.seatOrder != null && !gameOptions.seatOrder.isEmpty()) {
++            state.reorderPlayers(gameOptions.seatOrder);
++        }
++        if (gameOptions != null && gameOptions.randomSeed != 0) {
++            RandomUtil.setSeed(gameOptions.randomSeed);
++        }
+         if (state.getPlayers().values().iterator().hasNext()) {
+             init(choosingPlayerId);
+             play(startingPlayerId);
+diff --git a/Mage/src/main/java/mage/game/GameOptions.java b/Mage/src/main/java/mage/game/GameOptions.java
+index 525f552e..0271eb5c 100644
+--- a/Mage/src/main/java/mage/game/GameOptions.java
++++ b/Mage/src/main/java/mage/game/GameOptions.java
+@@ -45,6 +45,19 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
+      */
+     public boolean skipInitShuffling = false;
+ 
++    /**
++     * Commander AI Lab: if not 0, the game seeds RandomUtil with this value when it starts, before the
++     * opening shuffles, the starting-player choice and every later random event. RandomUtil is one
++     * per JVM, so this reproduces a game only while the server runs one game at a time.
++     */
++    public long randomSeed = 0;
++
++    /**
++     * Commander AI Lab: if not empty, the players' turn order by name, applied when the game starts
++     * (otherwise seats follow the order in which clients joined the table).
++     */
++    public java.util.List<String> seatOrder = new java.util.ArrayList<>();
++
+     /**
+      * If true, players can rollback turn if all players agree
+      */
+@@ -88,6 +101,8 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
+         this.stopOnTurn = options.stopOnTurn;
+         this.stopAtStep = options.stopAtStep;
+         this.skipInitShuffling = options.skipInitShuffling;
++        this.randomSeed = options.randomSeed;
++        this.seatOrder = new java.util.ArrayList<>(options.seatOrder);
+         this.rollbackTurnsAllowed = options.rollbackTurnsAllowed;
+         this.bannedUsers.addAll(options.bannedUsers);
+         this.planeChase = options.planeChase;
+diff --git a/Mage/src/main/java/mage/game/GameState.java b/Mage/src/main/java/mage/game/GameState.java
+index a69a3f0c..be7657f2 100644
+--- a/Mage/src/main/java/mage/game/GameState.java
++++ b/Mage/src/main/java/mage/game/GameState.java
+@@ -294,6 +294,24 @@ public class GameState implements Serializable, Copyable<GameState> {
+         playerList.add(player.getId());
+     }
+ 
++    /**
++     * Commander AI Lab (engine patch 0004): put the players in the given name order (turn order), before the
++     * game starts. Players whose names are not listed keep their relative order after the listed ones.
++     */
++    public void reorderPlayers(java.util.List<String> names) {
++        java.util.List<Player> ordered = new java.util.ArrayList<>(players.values());
++        ordered.sort(java.util.Comparator.comparingInt(p -> {
++            int i = names.indexOf(p.getName());
++            return i < 0 ? Integer.MAX_VALUE : i;
++        }));
++        players.clear();
++        playerList.clear();
++        for (Player p : ordered) {
++            players.put(p.getId(), p);
++            playerList.add(p.getId());
++        }
++    }
++
+     /**
+      * AI related: monitor changes in game state (if it changed then AI must re-calculate current actions chain)
+      */
+diff --git a/Mage/src/main/java/mage/game/match/MatchOptions.java b/Mage/src/main/java/mage/game/match/MatchOptions.java
+index 0627c708..3463701a 100644
+--- a/Mage/src/main/java/mage/game/match/MatchOptions.java
++++ b/Mage/src/main/java/mage/game/match/MatchOptions.java
+@@ -48,6 +48,8 @@ public class MatchOptions implements Serializable {
+     protected MulliganType mulliganType = MulliganType.GAME_DEFAULT;
+ 
+     protected boolean skipInitShuffling;
++    protected long randomSeed; // Commander AI Lab: 0 = unseeded; otherwise RandomUtil is seeded at game start
++    protected java.util.ArrayList<String> seatOrder = new java.util.ArrayList<>(); // Commander AI Lab: turn order by name
+     protected String choosingPlayerName; // null = random die roll, non-null = player with this name wins the toss
+ 
+     protected Collection<DeckCardInfo> perPlayerEmblemCards = Collections.emptySet();
+@@ -295,6 +297,22 @@ public class MatchOptions implements Serializable {
+         return skipInitShuffling;
+     }
+ 
++    public long getRandomSeed() {
++        return randomSeed;
++    }
++
++    public void setRandomSeed(long randomSeed) {
++        this.randomSeed = randomSeed;
++    }
++
++    public java.util.List<String> getSeatOrder() {
++        return seatOrder == null ? java.util.Collections.emptyList() : seatOrder;
++    }
++
++    public void setSeatOrder(java.util.List<String> seatOrder) {
++        this.seatOrder = new java.util.ArrayList<>(seatOrder);
++    }
++
+     public void setSkipInitShuffling(boolean skipInitShuffling) {
+         this.skipInitShuffling = skipInitShuffling;
+     }

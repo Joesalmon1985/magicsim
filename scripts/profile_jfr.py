@@ -4,8 +4,8 @@ Usage:
     python scripts/profile_jfr.py --config configs/core-combat-pod-v1.toml --games 1 --run-id prof-b0 [--settings profile]
     python scripts/profile_jfr.py --summarise runs/prof-b0/jfr
 
-Every JVM started by the run inherits JAVA_TOOL_OPTIONS with -XX:StartFlightRecording, one .jfr file per
-process (%p = pid). Summaries use the JDK's own `jfr view` (JDK 21): hot-methods, gc, cpu-load,
+The server, spectator and bridge JVMs get -XX:StartFlightRecording through COMMANDER_LAB_EXTRA_JVM, one .jfr
+file per process (%p = pid). Summaries use the JDK's own `jfr view` (JDK 21): hot-methods, gc, cpu-load,
 thread-cpu-load and allocation-by-class, written next to each recording as <file>.txt.
 """
 
@@ -92,7 +92,9 @@ def recordings(jfr_dir: Path) -> list[Path]:
         pid = f.stem.split("-")[0]
         if f.stat().st_size == 0:
             continue
-        if pid not in chosen or "-dump" in chosen[pid].stem:
+        # the newest wins: a dump-on-exit file is written last if the JVM exited normally; JFR may have created
+        # <pid>.jfr at start-up without ever completing it if the process was killed
+        if pid not in chosen or f.stat().st_mtime > chosen[pid].stat().st_mtime:
             chosen[pid] = f
     return sorted(chosen.values())
 
@@ -130,8 +132,9 @@ def main() -> int:
     out_dir = Path(load_config(a.config).sim.output_dir) / a.run_id / "jfr"
     out_dir.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
-    env["JAVA_TOOL_OPTIONS"] = (f"-XX:StartFlightRecording=filename={out_dir}{os.sep}%p.jfr,settings={a.settings},"
-                                "dumponexit=true")
+    # Server, spectator and bridges only (commander_lab.runner.perf_jvm_flags); not the deck checks.
+    env["COMMANDER_LAB_EXTRA_JVM"] = (f"-XX:StartFlightRecording=filename={out_dir}{os.sep}%p.jfr,"
+                                      f"settings={a.settings},dumponexit=true")
     cmd = [sys.executable, str(REPO / "scripts" / "perf_bench.py"), "--config", a.config, "--games", str(a.games),
            "--concurrency", "1", "--run-id", a.run_id, "--label", "JFR profile", *a.extra]
     proc = subprocess.Popen(cmd, cwd=str(REPO), env=env)

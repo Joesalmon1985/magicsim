@@ -1,0 +1,179 @@
+diff --git a/Mage.Server/src/main/java/mage/server/game/GameController.java b/Mage.Server/src/main/java/mage/server/game/GameController.java
+index eba8d545..0c14515b 100644
+--- a/Mage.Server/src/main/java/mage/server/game/GameController.java
++++ b/Mage.Server/src/main/java/mage/server/game/GameController.java
+@@ -122,6 +122,7 @@ public class GameController implements GameCallback {
+     private void init() {
+         game.addTableEventListener(
+                 (Listener<TableEvent>) event -> {
++                    SharedViewSource.begin();
+                     try {
+                         PriorityTimer timer;
+                         UUID playerId;
+@@ -183,12 +184,15 @@ public class GameController implements GameCallback {
+                         }
+                     } catch (MageException e) {
+                         logger.fatal("Table event listener error: " + e, e);
++                    } finally {
++                        SharedViewSource.end();
+                     }
+                 }
+         );
+         game.addPlayerQueryEventListener(
+                 (Listener<PlayerQueryEvent>) event -> {
+                     logger.trace(new StringBuilder(event.getPlayerId().toString()).append("--").append(event.getQueryType()).append("--").append(event.getMessage()).toString());
++                    SharedViewSource.begin();
+                     try {
+                         // Server-side game event log: record decision point
+                         int seq = game.nextGameSeq();
+@@ -247,6 +251,8 @@ public class GameController implements GameCallback {
+                         }
+                     } catch (MageException ex) {
+                         logger.fatal("Player event listener error ", ex);
++                    } finally {
++                        SharedViewSource.end();
+                     }
+                 }
+         );
+diff --git a/Mage.Server/src/main/java/mage/server/game/GameSessionPlayer.java b/Mage.Server/src/main/java/mage/server/game/GameSessionPlayer.java
+index b791b5c7..1baf6e4f 100644
+--- a/Mage.Server/src/main/java/mage/server/game/GameSessionPlayer.java
++++ b/Mage.Server/src/main/java/mage/server/game/GameSessionPlayer.java
+@@ -14,6 +14,7 @@ import mage.server.User;
+ import mage.server.managers.ManagerFactory;
+ import mage.server.managers.UserManager;
+ import mage.util.MultiAmountMessage;
++import mage.util.ThreadUtils;
+ import mage.view.*;
+ import org.apache.log4j.Logger;
+ 
+@@ -206,7 +207,17 @@ public class GameSessionPlayer extends GameSessionWatcher {
+ 
+     @Override
+     public GameView getGameView() {
+-        return buildGameView(sourceGame -> prepareGameViewFromCopy(sourceGame, playerId, userId));
++        boolean canShare = SharedViewSource.ENABLED && ThreadUtils.isRunGameThread()
++                && (SharedViewSource.SHARE_PLAYABLE || !computesPlayable(game, playerId));
++        return buildGameView(sourceGame -> prepareGameViewFromCopy(sourceGame, playerId, userId), canShare);
++    }
++
++    /** Whether prepareGameViewFromCopy runs the playable-object simulation for this player (same test). */
++    private static boolean computesPlayable(Game game, UUID playerId) {
++        Player player = game.getPlayer(playerId);
++        Player priorityPlayer = game.getPlayer(game.getPriorityPlayerId());
++        Player controllingPlayer = priorityPlayer == null ? null : game.getPlayer(priorityPlayer.getTurnControlledBy());
++        return controllingPlayer != null && player == controllingPlayer;
+     }
+ 
+     /**
+diff --git a/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java b/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java
+index bdb31ff7..2935e3a5 100644
+--- a/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java
++++ b/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java
+@@ -201,8 +201,17 @@ public class GameSessionWatcher {
+      * view-rendering sources, which GameView construction mutates.
+      */
+     protected GameView buildGameView(Function<Game, GameView> viewBuilder) {
++        return buildGameView(viewBuilder, true);
++    }
++
++    /**
++     * @param canShare false if viewBuilder modifies its source beyond what every view does (the playable
++     *                 simulation): such a view always gets its own copy (see SharedViewSource)
++     */
++    protected GameView buildGameView(Function<Game, GameView> viewBuilder, boolean canShare) {
+         if (ThreadUtils.isRunGameThread()) {
+-            return viewBuilder.apply(game.copy());
++            Game shared = canShare ? SharedViewSource.get(game) : null;
++            return viewBuilder.apply(shared != null ? shared : game.copy());
+         }
+         GameSnapshot snapshot = lastStableGame.get();
+         GameView gameView = viewBuilder.apply(snapshot.game().copy());
+diff --git a/Mage.Server/src/main/java/mage/server/game/SharedViewSource.java b/Mage.Server/src/main/java/mage/server/game/SharedViewSource.java
+new file mode 100644
+index 00000000..769cc537
+--- /dev/null
++++ b/Mage.Server/src/main/java/mage/server/game/SharedViewSource.java
+@@ -0,0 +1,82 @@
++package mage.server.game;
++
++import mage.game.Game;
++
++/**
++ * Commander AI Lab (engine patch 0005): one game copy shared by the read-only views built while the game
++ * thread handles one game-controller event, instead of one deep copy per view.
++ *
++ * <p>Off unless {@code -Dxmage.views.sharedCopy=true}. Every view is built from a copy of the live game
++ * because view construction may modify its source (for example {@code StackAbility.newId}), and a full
++ * Commander game copy is the server's main cost: a state update builds one view per player and watcher,
++ * and each prompt builds one for the prompted player and one per other session ("inform").
++ *
++ * <p>Within one event the live game does not change (listeners run synchronously on the game thread),
++ * so every view built in it can read the same copy. The modifications view construction makes are the same
++ * for every viewer (a stack object's display name, a fresh random id for a stack ability) and the short-id
++ * registry is shared by all copies anyway, so a view built from the shared copy carries the same
++ * information as one built from its own copy. Views that run the playable-object simulation (the priority
++ * player's) still get a private copy, see {@code GameSessionPlayer#getGameView}. Hidden information is
++ * applied per viewer when each view is built, not stored in the game, so sharing the source cannot move it
++ * between seats.
++ */
++final class SharedViewSource {
++
++    static final boolean ENABLED = Boolean.getBoolean("xmage.views.sharedCopy");
++
++    /**
++     * Also share the copy with the view that computes playable objects. {@code PlayerImpl.getPlayable}
++     * already runs its simulation on its own copy ({@code createSimulationForPlayableCalc}), so the private
++     * copy is a second layer of protection; this switch drops it. Separate so each can be measured and
++     * checked on its own ({@code -Dxmage.views.sharedCopy.playable=true}).
++     */
++    static final boolean SHARE_PLAYABLE = ENABLED && Boolean.getBoolean("xmage.views.sharedCopy.playable");
++
++    private static final ThreadLocal<Scope> SCOPE = new ThreadLocal<>();
++
++    private static final class Scope {
++        int depth;
++        Game live;
++        Game copy;
++    }
++
++    private SharedViewSource() {
++    }
++
++    /** Start (or nest) an event scope on the current thread. */
++    static void begin() {
++        if (!ENABLED) {
++            return;
++        }
++        Scope scope = SCOPE.get();
++        if (scope == null) {
++            scope = new Scope();
++            SCOPE.set(scope);
++        }
++        scope.depth++;
++    }
++
++    /** End a scope; the shared copy is dropped when the outermost scope ends. */
++    static void end() {
++        if (!ENABLED) {
++            return;
++        }
++        Scope scope = SCOPE.get();
++        if (scope != null && --scope.depth <= 0) {
++            SCOPE.remove();
++        }
++    }
++
++    /** The shared copy of {@code live} for the current scope, or null outside a scope (caller copies). */
++    static Game get(Game live) {
++        Scope scope = SCOPE.get();
++        if (scope == null) {
++            return null;
++        }
++        if (scope.copy == null || scope.live != live) {
++            scope.live = live;
++            scope.copy = live.copy();
++        }
++        return scope.copy;
++    }
++}

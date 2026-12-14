@@ -47,6 +47,12 @@ def test_perf_section_parses_and_validates():
     assert "-Dxmage.network.nocompress=true" in perf_jvm_flags(_cfg({"perf": {"no_compress": True}}).perf)
 
 
+def test_engine_seed_adds_deterministic_hash_flags_once():
+    p = _cfg({"game": {"engine_seed": True}, "perf": {"jvm_flags": ["-XX:hashCode=3"]}}).perf
+    assert p.jvm_flags.count("-XX:hashCode=3") == 1 and "-XX:+UnlockExperimentalVMOptions" in p.jvm_flags
+    assert perf_jvm_flags(_cfg().perf) == []
+
+
 # ---------------------------------------------------------------- persistent bridge connection (P6)
 class _CountingMcp(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"  # keep-alive, like the bridge's JDK HttpServer

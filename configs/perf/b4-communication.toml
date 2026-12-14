@@ -1,9 +1,11 @@
-# B4: B3 plus optimised communication: one persistent HTTP connection per bridge and uncompressed
-# engine callbacks (no gzip of every GameView on the game thread; loopback only).
+# B4: B3 plus optimised communication: one persistent HTTP connection per bridge, uncompressed engine
+# callbacks (no gzip of every GameView on the game thread; loopback only) and one shared game copy per
+# server event for the views sent to clients (engine patch 0005).
 
 [game]
 max_runtime_minutes = 60
 stall_minutes = 10
+engine_seed = true                 # same games at every level (engine patch 0004)
 
 [sim]
 games = 1
@@ -20,6 +22,8 @@ incremental_outcome = true
 persistent_session = true
 http_keepalive = true
 no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
 
 [[seats]]
 name = "Pantlaza"

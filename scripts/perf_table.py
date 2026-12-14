@@ -4,7 +4,10 @@ Usage:
     python scripts/perf_table.py runs/perf-b0-c1 runs/perf-b0-c2 ... [--baseline runs/perf-b0-c1] [--out table.md]
 
 Failed, timed-out and interrupted games are counted: throughput is completed games per hour of batch wall
-time, and the failure rate is (games - completed) / games. Durations are per completed game.
+time, and the failure rate is (games - completed) / games. Durations are per completed game. "Active" is
+first to last decision; "Overhead s/game" is batch wall time x concurrency / completed games minus mean
+active time (start-up, shutdown, deck checks, waits between games); "Active ms/decision" is engine-bound
+time per recorded decision, which does not depend on how long a game happens to be.
 """
 
 from __future__ import annotations
@@ -16,7 +19,9 @@ from pathlib import Path
 COLS = [
     ("label", "Config"), ("concurrency", "Conc."), ("games", "Games"), ("completed", "Done"), ("fail_pct", "Fail %"),
     ("duration_mean_s", "Mean s"), ("duration_median_s", "Median s"), ("duration_p95_s", "p95 s"),
-    ("active_mean_s", "Active mean s"), ("startup_mean_s", "Startup s"), ("completed_games_per_hour", "Games/h"),
+    ("active_mean_s", "Active mean s"), ("active_median_s", "Active median s"), ("startup_mean_s", "Startup s"),
+    ("overhead_mean_s", "Overhead s/game"), ("ms_per_decision", "Active ms/decision"),
+    ("completed_games_per_hour", "Games/h"),
     ("decisions_per_s_per_game", "Decisions/s"), ("player_turns_per_s_per_game", "Turns/s"),
     ("cpu_s_per_game", "CPU-s/game"), ("rss_mb_per_conc_game", "MB/conc. game"), ("disk_mb_per_game", "Disk MB/game"),
     ("speedup", "Games/h vs base"),
@@ -29,6 +34,15 @@ def load(run: Path) -> dict:
     row = {"label": d.get("label") or d["run_id"], "concurrency": d["concurrency"], **s}
     row["fail_pct"] = round(100 * (s["games"] - s["completed"]) / s["games"], 1) if s["games"] else None
     row["cpu_s_per_game"] = d.get("cpu_seconds_per_game_attempted")
+    # length-normalised: games differ in length, so compare engine latency and fixed cost per game as well
+    done = [g for g in d.get("games", []) if g.get("status") == "completed" and g.get("perf", {}).get("active_s")]
+    if done:
+        active = sum(g["perf"]["active_s"] for g in done)
+        decisions = sum(g["decisions"] for g in done)
+        row["ms_per_decision"] = round(1000 * active / decisions, 1) if decisions else None
+        # batch wall time per completed game not spent in active play (start-up, shutdown, between games)
+        if s.get("batch_wall_s") and s.get("completed"):
+            row["overhead_mean_s"] = round(s["batch_wall_s"] * d["concurrency"] / s["completed"] - active / len(done), 1)
     row["rss_mb_per_conc_game"] = d.get("aggregate_rss_mb_per_concurrent_game_peak")
     return row
 
