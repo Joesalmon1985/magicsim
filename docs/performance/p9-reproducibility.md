@@ -1,8 +1,8 @@
 # P9: reproducible games
 
-**Result:** with `[game] engine_seed = true`, two runs of the same seed play the same game. In the
+**Result:** with `[game] engine_seed = true`, two runs of the same seed play the same game, also across benchmark levels (seeded B0 and B4). In the
 recorded test, every one of 1,513 decisions across the four seats matched (turn, step, game sequence
-number, prompt, seat-visible board, legal options, chosen answer), as did the outcome. It took three
+number, prompt, seat-visible board, legal options, chosen answer), as did the outcome. It took four
 changes. Each was found by comparing two runs with `scripts/compare_games.py`.
 
 | Step | Change | Result of two runs, seed 777 (`runs/...`) |
@@ -11,6 +11,7 @@ changes. Each was found by comparing two runs with `scripts/compare_games.py`.
 | 1b | the per-game spectator path also passes the seed (`TablesPanel`, not only `ObserverMageFrame`) | still different from the first decision (`p9s2-a/b`) |
 | 2 | fix the turn order to the configured player order | identical except one seat from decision 91: a creature-type list in a different order (`p9s3-a/b`) |
 | 3 | deterministic identity hash codes (`-XX:hashCode=3`) | **identical: 1,513 of 1,513 decisions, same outcome** (`p9h3-a/b`) |
+| 4 | subtype sets in declaration order (engine patch 0006) | **seeded B0 and B4 identical, strict order: 1,513 of 1,513** (`p9o-b0s`, `p9o-b4`) |
 
 ## What each source of nondeterminism was
 
@@ -33,14 +34,16 @@ changes. Each was found by comparing two runs with `scripts/compare_games.py`.
 
 ## Comparing across execution paths
 
-The identity-hash fix makes the same execution path repeat exactly (`--strict` comparison, above). Different
-paths hash objects in a different order before the game starts: a persistent server has already loaded
-classes and served a previous table. So the same seed can offer the same options in a different list order.
-In the B4 smoke test, game 1 matched seeded B0 on every decision except one creature-type list, which
-offered the same options in another order; the agent picked the same creature type both times.
-`compare_games.py` therefore treats an indexed choice list as the same when it offers the same options and
-the same option was chosen, in any order. `--strict` also requires the order. On that rule, seeded B0 and
-B4 game 1 are identical (1,513 decisions).
+The identity-hash fix makes the same execution path repeat exactly. Different paths hash objects in a
+different order before the game starts: a persistent server has already loaded classes and served a
+previous table. With step 3 alone, B4's game 1 matched seeded B0 except one creature-type list in another
+order, and in the B3 smoke test the agent, which picks by position, chose a different creature type there.
+Engine patch 0006 removes that source: `SubType`'s sets are built in declaration order, so the list is the
+same in every JVM. After it, seeded B0 and B4 play the same game in strict comparison.
+
+`compare_games.py` by default still treats an indexed choice list as the same when it offers the same
+options and the same option was chosen, in any order, so a remaining hash-ordered list elsewhere shows up
+only if it changes a decision. `--strict` also requires the order.
 
 ## Remaining caveats
 

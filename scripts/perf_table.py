@@ -25,6 +25,8 @@ COLS = [
     ("decisions_per_s_per_game", "Decisions/s"), ("player_turns_per_s_per_game", "Turns/s"),
     ("cpu_s_per_game", "CPU-s/game"), ("rss_mb_per_conc_game", "MB/conc. game"), ("disk_mb_per_game", "Disk MB/game"),
     ("speedup", "Games/h vs base"),
+    ("refused_attempts", "Refused answers"), ("unaccepted_decisions", "Unaccepted"), ("engine_errors", "Engine errors"),
+    ("hidden_info", "Hidden-info violations"), ("equivalent", "Same games as ref."),
 ]
 
 
@@ -34,6 +36,14 @@ def load(run: Path) -> dict:
     row = {"label": d.get("label") or d["run_id"], "concurrency": d["concurrency"], **s}
     row["fail_pct"] = round(100 * (s["games"] - s["completed"]) / s["games"], 1) if s["games"] else None
     row["cpu_s_per_game"] = d.get("cpu_seconds_per_game_attempted")
+    audit = run / "audit.json"  # scripts/perf_audit.py
+    if audit.exists():
+        a = json.loads(audit.read_text(encoding="utf-8"))
+        row.update({k: a.get(k) for k in ("refused_attempts", "unaccepted_decisions", "engine_errors")})
+        n = a.get("hidden_info_games_audited") or 0
+        row["hidden_info"] = f"{a['hidden_info_violations']} ({n}/{a['games']} games)" if n else "not run"
+        if a.get("equivalence_checked"):
+            row["equivalent"] = f"{a['equivalent']}/{a['equivalence_checked']}"
     # length-normalised: games differ in length, so compare engine latency and fixed cost per game as well
     done = [g for g in d.get("games", []) if g.get("status") == "completed" and g.get("perf", {}).get("active_s")]
     if done:

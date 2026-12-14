@@ -1,0 +1,25 @@
+diff --git a/Mage/src/main/java/mage/constants/SubType.java b/Mage/src/main/java/mage/constants/SubType.java
+index 208742cd..797d6c3b 100644
+--- a/Mage/src/main/java/mage/constants/SubType.java
++++ b/Mage/src/main/java/mage/constants/SubType.java
+@@ -618,7 +618,10 @@ public enum SubType {
+         }
+     }
+ 
+-    private static final Set<SubType> landTypes = new HashSet<>();
++    // Commander AI Lab: insertion-ordered (declaration order), so choice lists built from these sets
++    // (e.g. "Choose a creature type") come in the same order in every JVM; HashSet order of enum
++    // constants follows identity hash codes, which differ from run to run.
++    private static final Set<SubType> landTypes = new LinkedHashSet<>();
+     private static final Map<SubTypeSet, Set<SubType>> subTypeSetMap = new HashMap<>();
+ 
+     static {
+@@ -627,7 +630,7 @@ public enum SubType {
+                     subTypeSet,
+                     Arrays.stream(values())
+                             .filter(subType -> subType.getSubTypeSet() == subTypeSet)
+-                            .collect(Collectors.toSet())
++                            .collect(Collectors.toCollection(LinkedHashSet::new))
+             );
+         }
+         landTypes.addAll(subTypeSetMap.get(SubTypeSet.BasicLandType));
