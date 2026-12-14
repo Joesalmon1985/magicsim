@@ -559,3 +559,87 @@ def test_consultation_is_never_cast_as_a_board_wipe():
                           step=r["step"], active_player=r["active_player"], observation=r["observation"], legal=legal)
     d = decide(agent("bluefarm"), req)
     assert d.params == {"choice": "no"}, d.rationale
+
+
+# ---- Sisay: Combination A (Derevi + Emiel + Bloom Tender) to Mount Doom -----------------------------------------
+
+SISAY_CMD = ["Sisay, Weatherlight Captain"]
+
+
+def _sisay_me(*, pool=None, bloom_tapped=False, doom_tapped=False, doom=True, extra=()):
+    bf = [creature("Derevi, Empyrial Tactician", 2, 3), creature("Emiel the Blessed", 4, 4),
+          creature("Bloom Tender", 1, 1, tapped=bloom_tapped), creature("Lotho, Corrupt Shirriff", 2, 2),
+          creature("Samut, Hazoret's Champion", 2, 2), land("Forest"), land("Plains")] + list(extra)
+    if doom:
+        bf.append(land("Mount Doom", tapped=doom_tapped, rules=["{T}, Pay 1 life: Add {B}.", "{T}, Pay 1 life: Add {R}.",
+                                                                 "{1}{B}{R}, {T}: {this} deals 1 damage to each opponent."]))
+    m = player("Me", me=True, battlefield=bf, commanders=SISAY_CMD, active=True)
+    if pool:
+        m["mana_pool"] = pool
+    return m
+
+
+def _act(name, cid):
+    return {"name": name, "id": cid, "action": "activate", "index": 0}
+
+
+SISAY_CHOICES = [_act("Bloom Tender", "aB"), _act("Emiel the Blessed", "aE"), _act("Mount Doom", "aD")]
+
+
+def test_sisay_engine_taps_bloom_then_blinks_derevi_to_untap_it():
+    a = agent("sisay")
+    d = decide(a, request(me=_sisay_me(), opps=OPPS, choices=SISAY_CHOICES))
+    assert d.params == {"choice": "aB"}, d.rationale
+    five = {"W": 1, "U": 1, "B": 1, "R": 1, "G": 1}
+    # Mount Doom untapped and B+R floating but Bloom Tender tapped: ping only if a blink is left after it
+    d = decide(a, request(me=_sisay_me(pool=five, bloom_tapped=True, doom_tapped=True), opps=OPPS, choices=SISAY_CHOICES))
+    assert d.params == {"choice": "aE"} and "untap Bloom Tender" in d.rationale, d.rationale
+    # the blink's follow-ups: Emiel targets Derevi, Derevi's trigger targets Bloom Tender, untap yes, Emiel's counter no
+    tgt = request(me=_sisay_me(pool={"G": 2}, bloom_tapped=True), opps=OPPS, response_type="index",
+                  action_type="GAME_TARGET", message="Select another target creature you control",
+                  choices=[{"name": "Bloom Tender", "id": "t1", "index": 0},
+                           {"name": "Derevi, Empyrial Tactician", "id": "t2", "index": 1}])
+    assert decide(a, tgt).params == {"choice": "t2"}
+    tgt2 = request(me=_sisay_me(pool={"G": 2}, bloom_tapped=True), opps=OPPS, response_type="index",
+                   action_type="GAME_TARGET", message="Select target permanent",
+                   choices=[{"name": "Mount Doom", "id": "t3", "index": 0}, {"name": "Bloom Tender", "id": "t1", "index": 1}])
+    assert decide(a, tgt2).params == {"choice": "t1"}
+    ask = request(me=_sisay_me(pool={"G": 2}, bloom_tapped=True), opps=OPPS, response_type="boolean",
+                  action_type="GAME_ASK", message="Untap that permanent?")
+    assert decide(a, ask).params == {"choice": "yes"}
+    ask2 = request(me=_sisay_me(pool={"G": 2}), opps=OPPS, response_type="boolean", action_type="GAME_ASK",
+                   message="Pay {G/W} and put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead?")
+    assert decide(a, ask2).params == {"choice": "no"}
+
+
+def test_sisay_engine_pings_with_mount_doom_and_keeps_a_blink():
+    a = agent("sisay")
+    rich = {"W": 2, "U": 2, "B": 2, "R": 2, "G": 2}
+    d = decide(a, request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, choices=SISAY_CHOICES))
+    assert d.params == {"choice": "aD"} and "Mount Doom ping" in d.rationale, d.rationale
+    ab = request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, response_type="index",
+                 action_type="GAME_CHOOSE_ABILITY", message="Choose spell or ability to play: Mount Doom",
+                 choices=[{"index": 0, "description": "{T}, Pay 1 life: Add {B}."},
+                          {"index": 1, "description": "{T}, Pay 1 life: Add {R}."},
+                          {"index": 2, "description": "{1}{B}{R}, {T}: Mount Doom deals 1 damage to each opponent."}])
+    assert decide(a, ab).params == {"choice": "2"}
+    # only 4 floating with Bloom Tender tapped: pinging would strand the loop, so bank mana (blink to untap Bloom)
+    d = decide(a, request(me=_sisay_me(pool={"B": 1, "R": 1, "G": 2}, bloom_tapped=True), opps=OPPS,
+                          choices=SISAY_CHOICES))
+    assert d.params == {"choice": "aE"}, d.rationale
+
+
+def test_sisay_engine_needs_a_net_positive_source_and_stays_bounded():
+    a = agent("sisay")
+    # three colours only (no Lotho, no Samut): Bloom Tender makes 3 for a 3-mana blink, not a loop
+    m = _sisay_me()
+    m["battlefield"] = [p for p in m["battlefield"] if p["name"] not in ("Lotho, Corrupt Shirriff",
+                                                                          "Samut, Hazoret's Champion")]
+    d = decide(a, request(me=m, opps=OPPS, choices=SISAY_CHOICES))
+    assert "sisay_engine" not in d.rationale, d.rationale
+    # no progress (pool never grows, no damage): the guard stops the loop
+    b = agent("sisay")
+    for _ in range(20):
+        d = decide(b, request(me=_sisay_me(pool={"G": 3}, bloom_tapped=True, doom_tapped=True), opps=OPPS,
+                              choices=SISAY_CHOICES))
+    assert "sisay_engine" not in d.rationale, d.rationale

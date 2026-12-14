@@ -949,8 +949,11 @@ class ReservationSpecialist(Specialist):
         return out
 
 
+from .combo import IntentSpecialist  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .sisay import SisayEngineSpecialist  # noqa: E402
+
 ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
-    ReservationSpecialist(),
+    ReservationSpecialist(), IntentSpecialist(), SisayEngineSpecialist(),
 ]

@@ -25,6 +25,7 @@ from ..generalist.specialists import ALL_SPECIALISTS
 from ..generalist.view import build_view
 from .mana import build_plan, hand_fast_mana_units
 from .plans import READY, RISKY, Plan, deck_of, evaluate_line, lines_for_deck, load_lines, read_zones
+from .combo import store_intent
 from .roles import role_of
 from .specialists import ALL_CEDH_SPECIALISTS, CedhState
 
@@ -174,6 +175,9 @@ class CompetitivePlayer(GeneralistPlayer):
                                "stage": st.plan.stage if st.plan else None,
                                "lines": {s.line.id: s.stage for s in st.statuses if s.stage != "dormant"},
                                "mana": st.mana.total, "risk": st.risk}
+            eng = self.stats.get("engine")
+            if eng and eng.get("turn") == ctx.view.turn:
+                details["plan"]["engine"] = eng
         source = "fallback" if verdict.fallback else SOURCE
         return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000, plan=_compact(details))
@@ -183,6 +187,12 @@ class CompetitivePlayer(GeneralistPlayer):
         feats = [c.get("features") or {} for c in verdict.contributions]
         s = self.stats
         s["last_turn"] = ctx.view.turn
+        for f in feats[:1]:     # the leading contribution's planned follow-ups (combo.py intents)
+            if f.get("intent"):
+                store_intent(ctx, f["intent"])
+            if f.get("engine"):
+                s["engine"] = dict(f["engine"], turn=ctx.view.turn)
+                s["engine_actions"] = s.get("engine_actions", 0) + 1
         if ctx.kind == "mulligan" and verdict.action.get("choice") == "yes":
             s["mulligans"] += 1
         if lead == "win_planner":

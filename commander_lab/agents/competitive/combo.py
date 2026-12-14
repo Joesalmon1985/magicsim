@@ -1,0 +1,163 @@
+"""Shared combination machinery for every CCA-001 pilot (reused across the four cEDH decks).
+
+* **Intents.** A loop step is often several engine prompts: select a permanent, pick which of its abilities,
+  choose the ability's target, then answer its triggers ("Untap that permanent?"). The specialist that chose the
+  step attaches an ``intent`` feature to its recommendation; when that recommendation wins, the player stores the
+  intent and :class:`IntentSpecialist` answers the follow-up prompts the way the step needs them. An intent lives
+  for one turn and a few decisions.
+* **Loop guard.** Every loop is bounded: a per-turn action cap and a no-progress check (the loop's own progress
+  measure, such as floating mana or opposing life, must move within a few cycles), so a loop never stalls a game.
+* **Finisher.** :func:`finisher_target` gives the number of repetitions a "1 damage to each opponent" outlet needs
+  (the highest opposing life total), so a loop stops once it has enough to win.
+* **Board helpers.** Colours among our permanents, whether a permanent can tap now (summoning sickness and haste
+  enablers), floating mana by colour.
+
+Everything here reads seat-visible information only.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ..generalist.core import Context, Recommendation, choice_key
+from ..generalist.specialists import Specialist
+
+INTENT = "cedh_intent"
+GUARD = "cedh_loop_guard"
+
+# Permanents that let our creatures use {T} abilities the turn they arrive (all in the pinned Sisay list)
+HASTE_FOR_ABILITIES = {"Samut, Hazoret's Champion", "Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler"}
+
+
+# ---- intents --------------------------------------------------------------------------------------------------------
+
+def intent(card: str, ability: str = "", targets: tuple[str, ...] | list[str] = (), answers: dict[str, str] | None = None,
+           decisions: int = 14) -> dict[str, Any]:
+    """The follow-up answers a step needs. ``ability``: a lowercase fragment of the ability text to pick when the
+    engine asks which ability of ``card``; ``targets``: target names in the order the prompts come (the
+    activation's own target first, then trigger targets); ``answers``: message fragment -> "yes"/"no"."""
+    return {"card": card, "ability": ability.lower(), "targets": list(targets),
+            "answers": {k.lower(): v for k, v in (answers or {}).items()}, "left": decisions}
+
+
+def store_intent(ctx: Context, it: dict[str, Any]) -> None:
+    ctx.memory.__dict__[INTENT] = dict(it, turn=ctx.view.turn, targets=list(it["targets"]))
+
+
+def current_intent(ctx: Context) -> dict[str, Any] | None:
+    it = ctx.memory.__dict__.get(INTENT)
+    if not it:
+        return None
+    if it.get("turn") != ctx.view.turn or it.get("left", 0) <= 0:
+        ctx.memory.__dict__.pop(INTENT, None)
+        return None
+    return it
+
+
+class IntentSpecialist(Specialist):
+    """Answers the prompts that follow a loop step the way the step was planned (see the module docstring)."""
+
+    id = "intent"
+    kinds = ("choose_ability", "target", "ask", "priority")
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        it = current_intent(ctx)
+        if it is None:
+            return []
+        it["left"] -= 1
+        msg = (ctx.req.message or "").lower()
+        if ctx.kind == "choose_ability" and it["ability"] and it["card"].lower() in msg:
+            out = []
+            for c in ctx.choices:
+                d = str(c.get("description") or c.get("text") or "").lower()
+                if it["ability"] in d:
+                    out.append(self.rec({"choice": choice_key(c)}, 90.0, f"planned step: {it['card']} '{it['ability']}'"))
+                    break
+            return out
+        if ctx.kind == "target" and it["targets"]:
+            want = it["targets"][0]
+            c = next((c for c in ctx.choices if str(c.get("name") or "") == want), None)
+            if c is not None:
+                it["targets"].pop(0)
+                return [self.rec({"choice": choice_key(c)}, 90.0, f"planned step: target {want}")]
+            return []
+        if ctx.kind == "ask":
+            for frag, ans in it["answers"].items():
+                if frag in msg:
+                    return [self.rec({"choice": ans}, 90.0, f"planned step: '{frag}' -> {ans}")]
+        return []
+
+
+# ---- loop guard -----------------------------------------------------------------------------------------------------
+
+def loop_guard(ctx: Context, line: str, progress: float, *, cap: int, patience: int) -> tuple[bool, dict[str, Any]]:
+    """Count one loop action for ``line`` this turn; False once the cap is reached or ``progress`` (any number
+    that grows while the loop is productive: floating mana, damage dealt, cards drawn) has not grown for
+    ``patience`` actions."""
+    g = ctx.memory.__dict__.setdefault(GUARD, {})
+    rec = g.get(line)
+    if rec is None or rec["turn"] != ctx.view.turn:
+        rec = g[line] = {"turn": ctx.view.turn, "actions": 0, "best": progress, "since": 0, "stopped": ""}
+    if rec["stopped"]:
+        return False, rec
+    if progress > rec["best"]:
+        rec["best"], rec["since"] = progress, 0
+    else:
+        rec["since"] += 1
+    if rec["actions"] >= cap:
+        rec["stopped"] = f"action cap {cap}"
+    elif rec["since"] > patience:
+        rec["stopped"] = f"no progress in {patience} actions"
+    if rec["stopped"]:
+        return False, rec
+    rec["actions"] += 1
+    return True, rec
+
+
+# ---- board helpers --------------------------------------------------------------------------------------------------
+
+def opposing_life(ctx: Context) -> list[int]:
+    return [int(o.life) for o in ctx.view.opponents if o.alive and int(o.life) > 0]
+
+
+def finisher_target(ctx: Context) -> int:
+    """Repetitions a 'deal 1 damage to each opponent' outlet needs to win: the highest opposing life total."""
+    return max(opposing_life(ctx), default=0)
+
+
+def pool(ctx: Context) -> dict[str, int]:
+    """Our floating mana by symbol (W U B R G C), from our own board entry."""
+    for pl in (ctx.req.observation or {}).get("board") or []:
+        if isinstance(pl, dict) and pl.get("name") == ctx.view.me.name:
+            return {k: int(v) for k, v in (pl.get("mana_pool") or {}).items() if isinstance(v, (int, float)) and v}
+    return {}
+
+
+def colours_among_permanents(ctx: Context) -> set[str]:
+    """Colours among the nonland permanents we control (the catalogue's colour identity stands in for a
+    permanent's colour; for the cards these pilots use the two agree)."""
+    out: set[str] = set()
+    for p in ctx.view.me.battlefield:
+        if p.is_land or p.is_token:
+            continue
+        e = ctx.catalogue.get(p.name) or {}
+        out |= set(e.get("color_identity") or [])
+    return out & set("WUBRG")
+
+
+def can_tap(ctx: Context, perm) -> bool:
+    if perm is None or perm.tapped:
+        return False
+    if perm.is_land or not perm.is_creature or not perm.summoning_sick:
+        return True
+    if perm.has("haste"):
+        return True
+    return any(p.name in HASTE_FOR_ABILITIES for p in ctx.view.me.battlefield)
+
+
+def perm_named(ctx: Context, name: str):
+    return next((p for p in ctx.view.me.battlefield if p.name == name), None)
+
+
+def activate_choice(ctx: Context, name: str) -> dict[str, Any] | None:
+    return next((c for c in ctx.choices if str(c.get("name") or "") == name and c.get("action") == "activate"), None)
