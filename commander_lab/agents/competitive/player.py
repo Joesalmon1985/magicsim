@@ -55,6 +55,9 @@ class CompetitivePlayer(GeneralistPlayer):
         specialists = list(ALL_SPECIALISTS) + list(ALL_CEDH_SPECIALISTS)
         self.disabled = set(disabled or ()) | {k for k, v in cfg.params.items() if k.startswith("disable_") and v}
         specialists = [s for s in specialists if s.id not in self.disabled and f"disable_{s.id}" not in self.disabled]
+        if cfg.params.get("scs_enabled"):   # SCS-001 Staple Card Specialist (commander_lab/agents/staple), default off
+            from ..staple import install
+            specialists = install(specialists, cfg.params, player=self)
         super().__init__(config=cfg, catalogue=catalogue, specialists=specialists)
         self.lines = load_lines()
         self.deck = ""
