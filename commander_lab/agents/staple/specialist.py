@@ -63,7 +63,7 @@ class StapleCardSpecialist(Specialist):
         reg = self.registry
         deck = list(getattr(self._player, "deck_cards", []) or [])
         s = StapleState(ctx=ctx, registry=reg, book=book_of(ctx.memory), deck_cards=deck)
-        if not s.relevant and not self._source_relevant(s):
+        if not s.relevant and not self._source_relevant(s) and not self._opp_profiled(s):
             return []
         stats["activations"] += 1
         book = s.book
@@ -98,8 +98,7 @@ class StapleCardSpecialist(Specialist):
         reg = self.registry
         out: list[Advice] = []
         from .categories.opponent import restriction_advice
-        restrictions = [t for t in s.threats if t.restricts] if any(
-            x.zone.startswith("opp_") for x in s.relevant) else []
+        restrictions = [t for t in s.threats if t.restricts] if self._opp_profiled(s) else []
         modifiers = [x for x in s.relevant if x.zone in ("battlefield", "opp_battlefield")
                      and reg.has_hook(x.name, "modify")]
         for c in s.ctx.choices:
@@ -168,6 +167,11 @@ class StapleCardSpecialist(Specialist):
             if (it.get("controller") or it.get("owner")) == s.me:
                 return str(it.get("name") or "") or None
         return None
+
+    def _opp_profiled(self, s: StapleState) -> bool:
+        """An opposing public card that has an adviser or a threat profile (threat.PROFILES) is visible."""
+        from .threat import PROFILES
+        return any(x.zone.startswith("opp_") and (x.name in self.registry or x.name in PROFILES) for x in s.seen)
 
     def _source_relevant(self, s: StapleState) -> bool:
         if s.ctx.kind in ("target", "ask", "amount", "choose_choice"):
