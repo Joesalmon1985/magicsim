@@ -1,0 +1,141 @@
+diff --git a/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/SisayLinesTest.java b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/SisayLinesTest.java
+new file mode 100644
+index 00000000..bceb57cf
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/SisayLinesTest.java
+@@ -0,0 +1,135 @@
++package org.mage.test.cards.single.cedh;
++
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++/**
++ * commander-lab: the Sisay, Weatherlight Captain lines CCA-001 executes, checked in the engine (cards and costs from
++ * the pinned list decks/benchmark/cedh-pod-v1/sisay.txt; design brief docs/briefs/cca-001-sisay-design.md).
++ */
++public class SisayLinesTest extends CardTestPlayerBase {
++
++    private void fiveColourLands() {
++        addCard(Zone.BATTLEFIELD, playerA, "Plains");
++        addCard(Zone.BATTLEFIELD, playerA, "Island");
++        addCard(Zone.BATTLEFIELD, playerA, "Swamp");
++        addCard(Zone.BATTLEFIELD, playerA, "Mountain");
++        addCard(Zone.BATTLEFIELD, playerA, "Forest");
++    }
++
++    @Test
++    public void sisayAtTwoPowerFindsOnlyManaValueZeroOrOne() {
++        // 2/2 with no other legendary permanents: mana value must be less than 2
++        addCard(Zone.BATTLEFIELD, playerA, "Sisay, Weatherlight Captain");
++        fiveColourLands();
++        addCard(Zone.LIBRARY, playerA, "Mount Doom");
++        addCard(Zone.LIBRARY, playerA, "Marvin, Murderous Mimic");
++
++        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{W}{U}{B}{R}{G}: Search");
++        addTarget(playerA, "Mount Doom");
++
++        setStopAt(3, PhaseStep.END_TURN);
++        execute();
++
++        assertPowerToughness(playerA, "Sisay, Weatherlight Captain", 2, 2);
++        assertPermanentCount(playerA, "Mount Doom", 1);
++        assertPermanentCount(playerA, "Marvin, Murderous Mimic", 0);
++    }
++
++    @Test
++    public void lothoAddsTwoColoursAndUnlocksManaValueThree() {
++        // Lotho is white and black: Sisay 4/4, so Derevi (mana value 3) is a legal target
++        addCard(Zone.BATTLEFIELD, playerA, "Sisay, Weatherlight Captain");
++        addCard(Zone.BATTLEFIELD, playerA, "Lotho, Corrupt Shirriff");
++        fiveColourLands();
++        addCard(Zone.LIBRARY, playerA, "Derevi, Empyrial Tactician");
++
++        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{W}{U}{B}{R}{G}: Search");
++        addTarget(playerA, "Derevi, Empyrial Tactician");
++        setChoice(playerA, false); // Derevi's enters trigger: don't tap anything
++
++        setStopAt(3, PhaseStep.END_TURN);
++        execute();
++
++        assertPermanentCount(playerA, "Derevi, Empyrial Tactician", 1);
++        // Derevi adds green and blue (Lotho already gave white and black): 2 + 4 colours
++        assertPowerToughness(playerA, "Sisay, Weatherlight Captain", 6, 6);
++    }
++
++    @Test
++    public void dereviEmielBloomTenderNetsManaEachCycle() {
++        // five colours among permanents: Derevi (G W U), Lotho (W B), Samut (R) -> Bloom Tender taps for five.
++        // Emiel's {3} blinks Derevi, Derevi untaps Bloom Tender: +2 mana a cycle, no other mana source.
++        addCard(Zone.BATTLEFIELD, playerA, "Derevi, Empyrial Tactician");
++        addCard(Zone.BATTLEFIELD, playerA, "Emiel the Blessed");
++        addCard(Zone.BATTLEFIELD, playerA, "Bloom Tender");
++        addCard(Zone.BATTLEFIELD, playerA, "Lotho, Corrupt Shirriff");
++        addCard(Zone.BATTLEFIELD, playerA, "Samut, Hazoret's Champion");
++
++        for (int i = 0; i < 3; i++) {
++            // tap Bloom Tender for five first, so Derevi's trigger always finds it tapped ("Untap that permanent?")
++            activateManaAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "<i>Vivid</i> &mdash; {T}: For each");
++            activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{3}: Exile another target creature",
++                    "Derevi, Empyrial Tactician");
++            setChoice(playerA, "Whenever another creature you control enters"); // Emiel's trigger first (resolves last)
++            addTarget(playerA, "Bloom Tender");  // Derevi's enters trigger
++            setChoice(playerA, true);            // "Untap that permanent?"
++            setChoice(playerA, false);           // Emiel: pay {G/W} for a counter? no
++            waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
++        }
++
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        setStrictChooseMode(true);
++        execute();
++
++        assertTapped("Bloom Tender", false);
++        assertPermanentCount(playerA, "Derevi, Empyrial Tactician", 1);
++        // Bloom Tender was the only mana source: three Emiel activations (9 mana) were paid from three taps of five,
++        // and it ends untapped, ready for a fourth (the floating mana empties when the test stops)
++    }
++
++    @Test
++    public void marvinCopiesIorethAndTheyUntapEachOther() {
++        // Marvin has Ioreth's "{T}: Untap two other target legendary creatures": the pair keeps a third legend
++        // (here Selvala) untapping; Marvin and Ioreth are legendary, so each can untap the other
++        addCard(Zone.BATTLEFIELD, playerA, "Ioreth of the Healing House@ioreth");
++        addCard(Zone.BATTLEFIELD, playerA, "Marvin, Murderous Mimic@marvin");
++        addCard(Zone.BATTLEFIELD, playerA, "Selvala, Heart of the Wilds@selvala");
++
++        // Marvin untaps Ioreth and Selvala after Ioreth has used its ability on Marvin and Selvala, and so on
++        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "@ioreth {T}: Untap two other target legendary",
++                "@marvin^@selvala");
++        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
++        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "@marvin {T}: Untap two other target legendary",
++                "@ioreth^@selvala");
++        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
++        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "@ioreth {T}: Untap two other target legendary",
++                "@marvin^@selvala");
++        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
++
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        assertTapped("Ioreth of the Healing House", true);
++        assertTapped("Marvin, Murderous Mimic", false);  // Ioreth untapped Marvin last
++        assertTapped("Selvala, Heart of the Wilds", false);
++    }
++
++    @Test
++    public void mountDoomPingsEachOpponent() {
++        addCard(Zone.BATTLEFIELD, playerA, "Mount Doom");
++        addCard(Zone.BATTLEFIELD, playerA, "Swamp");
++        addCard(Zone.BATTLEFIELD, playerA, "Mountain");
++        addCard(Zone.BATTLEFIELD, playerA, "Forest");
++
++        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{1}{B}{R}, {T}: ");
++
++        setStopAt(3, PhaseStep.END_TURN);
++        execute();
++
++        assertLife(playerB, 20 - 1);
++        assertTapped("Mount Doom", true);
++    }
++}
