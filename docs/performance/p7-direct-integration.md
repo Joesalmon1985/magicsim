@@ -57,9 +57,11 @@ remoting hops and probably the spectator, which would be replaced by a recorder 
 
 ## Upper bound on the gain
 
-From the measured per-role CPU of B4 (see the P12 results): if direct integration removed every bridge
-and spectator CPU-second and all remoting, throughput per core could rise by at most the share of those
-roles in CPU per game. The server's own game-thread work (copies and views for each seat) stays, because
+From the measured per-role CPU of B4 (`bench-b4-c1`, CPU-seconds per game): server 49.8, bridges 30.9,
+spectator 19.3, Python 3.2, of 111.6 in all. If direct integration removed every bridge and spectator
+CPU-second and all remoting, CPU per game would fall by at most 45%, so throughput on a saturated machine
+could rise by at most about 1.8x. Part of the bridges' work (turning views into observations and legal
+options) would move into the server, so the real gain would be smaller. The server's own game-thread work (copies and views for each seat) stays, because
 each seat still needs its own view. Single-game wall time would gain only the remoting latency per
 decision, since the game thread waits for each answer either way.
 

@@ -1,0 +1,6 @@
+| Config | Conc. | Games | Done | Fail % | Mean s | Median s | p95 s | Active mean s | Active median s | Startup s | Overhead s/game | Active ms/decision | Games/h | Decisions/s | Turns/s | CPU-s/game | MB/conc. game | Disk MB/game | Games/h vs base | Refused answers | Unaccepted | Engine errors | LLM requests | Hidden-info violations | Same games as ref. |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B4 c1 | 1 | 10 | 10 | 0.0 | 40.4 | 38.8 | 60.0 | 34.9 | 33.6 | 4.8 | 11.5 | 27.5 | 77.7 | 31.4 | 0.899 | 111.6 | 3637.0 | 40.7 | 1.00x | 2 | 0 | 0 | 0 | 0 (10/10 games) | 6/10 |
+| B4 training recording | 1 | 5 | 5 | 0.0 | 43.0 | 37.3 | 55.9 | 37.1 | 32.6 | 5.2 | 17.1 | 26.8 | 66.4 | 32.2 | 0.907 | 141.7 | 3599.0 | 13.3 | 0.85x | 1 | 0 | 0 | 0 | not run | 3/5 |
+| B6* c1 | 1 | 10 | 10 | 0.0 | 36.8 | 34.8 | 55.1 | 31.3 | 29.9 | 4.8 | 10.8 | 24.6 | 85.6 | 34.5 | 0.989 | 100.7 | 3698.0 | 0.0 | 1.10x | 0 | 0 | 0 | 0 | not run | 9/10 (outcome) |
+| B4 minimal recording | 1 | 5 | 5 | 0.0 | 43.7 | 38.9 | 56.2 | 38.0 | 33.1 | 5.0 | 16.6 | 27.5 | 66.0 | 31.7 | 0.893 | 142.7 | 3542.0 | 0.0 | 0.85x | 0 | 0 | 0 | 0 | not run | 5/5 (outcome) |

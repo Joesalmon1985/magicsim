@@ -62,7 +62,7 @@ need resetting once if you play online.
 - `tests\test_performance.py::test_client_profile_reads_owner_images_without_touching_them`: preparing the
   client profile copies only `symbols` and `default`, leaves secrets out of the seed, and leaves the source
   folder byte-for-byte unchanged (file list, sizes and modification times).
-- A before/after snapshot of your whole image folder around a real `lab play` session (see the report).
+- A before/after snapshot of your whole image folder around a real `lab play` session (14 Dec 2026): 96,502 files, 18.44 GB; names, sizes and modification times identical after the lab client had started, connected and run its start-up image clean-up. Card art in a game was not checked by eye (step 2 below).
 
 ## Manual acceptance test (about 10 minutes, needs you)
 
