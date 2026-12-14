@@ -190,6 +190,11 @@ class CompetitivePlayer(GeneralistPlayer):
                 s["plan_attempts"][line] = s["plan_attempts"].get(line, 0) + 1
                 if s["first_attempt_turn"] is None:
                     s["first_attempt_turn"] = ctx.view.turn
+        if ctx.kind == "amount" and "amount" in verdict.action:
+            m = re.search(r"\(source: (.+?)\)", ctx.req.message or "")
+            if m:   # remember X for the search that follows (an X tutor finds mana value <= X)
+                self.memory.__dict__.setdefault("cedh_x", {})[m.group(1).strip()] = (ctx.view.turn,
+                                                                                   int(verdict.action["amount"]))
         if lead == "stack":
             s["counters"] += 1
         if lead == "loop":

@@ -111,6 +111,54 @@ def danger_of(name: str, ctx: Context, *, is_ability: bool = False) -> float:
     return min(4.0, 1.0 + 0.4 * int(e.get("mana_value") or 0))
 
 
+_COLOR_WORDS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+_TYPE_WORDS = ("creature", "artifact", "enchantment", "land", "instant", "sorcery", "planeswalker")
+
+
+def x_announced(ctx: Context, source: str) -> int | None:
+    """The X we announced for ``source`` this turn (recorded by CompetitivePlayer from the amount prompt)."""
+    rec = ctx.memory.__dict__.get("cedh_x", {}).get(source)
+    if not rec or rec[0] != ctx.view.turn:
+        return None
+    return int(rec[1])
+
+
+def search_allows(ctx: Context, name: str, msg: str, max_mv: int | None) -> bool:
+    """Whether a library card fits the search prompt. The engine lists the whole library and accepts only the
+    cards matching the effect, so a choice outside the restriction is rejected and asked again. Unknown cards and
+    unparsed wording pass (the engine stays authoritative)."""
+    e = ctx.catalogue.get(name) if ctx.catalogue else None
+    if not e:
+        return True
+    types = {t.lower() for t in (e.get("types") or [])}
+    m = re.search(r"select up to one (.+?) card", msg)
+    words = m.group(1).split() if m else []
+    wanted_types = [w for w in words if w in _TYPE_WORDS]
+    if wanted_types and " or " not in (m.group(1) if m else "") and not all(t in types for t in wanted_types):
+        return False
+    if wanted_types and " or " in (m.group(1) if m else "") and not any(t in types for t in wanted_types):
+        return False
+    land_types = [w.capitalize() for w in words if w in ("plains", "island", "swamp", "mountain", "forest")]
+    if land_types and not set(land_types) & set(e.get("subtypes") or []):
+        return False
+    if "basic" in words and "Basic" not in (e.get("supertypes") or []):
+        return False
+    if "legendary" in words and "Legendary" not in (e.get("supertypes") or []):
+        return False
+    colours = [_COLOR_WORDS[w] for w in words if w in _COLOR_WORDS]
+    if colours:
+        cost = e.get("mana_cost") or ""
+        have = set(re.findall(r"[WUBRG]", cost)) or (set(e.get("color_identity") or []) if not cost else set())
+        if not any(c in have for c in colours):
+            return False
+    lim = re.search(r"mana value (\d+) or less", msg)
+    if lim:
+        max_mv = int(lim.group(1)) if max_mv is None else min(max_mv, int(lim.group(1)))
+    if max_mv is not None and int(e.get("mana_value") or 0) > max_mv:
+        return False
+    return True
+
+
 def card_types(ctx: Context, name: str) -> set[str]:
     return set((ctx.catalogue.get(name) or {}).get("types") or [])
 
@@ -328,6 +376,15 @@ class AssemblySpecialist(Specialist):
                 continue
             name = _name(c)
             role = role_of(name, ctx.catalogue)
+            if role.adviser in ("tutor", "finale") and role.get("x"):
+                fixed = parse_cost(str(role.get("cost", "")).replace("{X}", ""))
+                x_max = st.mana.total - fixed.total
+                want = [p for p in (best.in_library if best is not None else []) if tutor_can_find(name, p, ctx.catalogue)]
+                need = min((int((ctx.catalogue.get(p) or {}).get("mana_value") or 0) for p in want), default=2)
+                if x_max < max(need, 1) or not st.mana.can_pay(fixed):
+                    out.append(self.rec({"choice": choice_key(c)}, -9.0,
+                                        f"{name}: X would be {x_max}, the target needs {max(need, 1)}"))
+                    continue
             if role.adviser in ("tutor", "finale") and best is not None:
                 finds = [p for p in best.in_library if tutor_can_find(name, p, ctx.catalogue)]
                 if finds and best.stage in (TUTOR, "develop"):
@@ -557,10 +614,12 @@ class CedhTargetSpecialist(Specialist):
         # battlefield is certainly not there), so the whole library is exiled.
         name = (sorted(st.zones.command) or sorted(n for n in st.zones.battlefield) or ["Thassa's Oracle"])[0]
         if ctx.choices:
-            for c in ctx.choices:
+            for i, c in enumerate(ctx.choices):
                 d = str(c.get("description") or c.get("name") or "")
                 if d == name:
-                    return [self.rec({"choice": choice_key(c)}, 30.0, f"name {name}: not in our library")]
+                    # the frozen GCA-001 sequencing specialist scores choice i at 1 - 0.01 * i; the engine lists
+                    # every card name (over 30,000), so offset that or a late name could never win
+                    return [self.rec({"choice": choice_key(c)}, 30.0 + 0.01 * i, f"name {name}: not in our library")]
         return [self.rec({"text": name}, 30.0, f"name {name}: not in our library")]
 
     def _spell_target(self, ctx: Context, choices: list[dict[str, Any]]) -> list[Recommendation]:
@@ -587,9 +646,18 @@ class CedhTargetSpecialist(Specialist):
                 if p not in want_pieces:
                     want_pieces.append(p)
         ready_soon = best is not None and best.stage in (READY, TUTOR)
+        # an X tutor of ours on the stack (Green Sun's Zenith, Finale, Chord) finds mana value <= the X we announced
+        max_mv = None
+        for it in reversed(stack_items(ctx)):
+            if mine(ctx, it) and role_of(_name(it), ctx.catalogue).get("x"):
+                max_mv = x_announced(ctx, _name(it))
+                break
         out = []
         for i, c in enumerate(choices):
             nm = _name(c)
+            if not search_allows(ctx, nm, msg, max_mv):
+                out.append(self.rec({"choice": choice_key(c)}, -60.0, f"{nm}: outside this search's restriction"))
+                continue
             role = role_of(nm, ctx.catalogue)
             a = role.adviser
             score = 1.0 - i * 0.001
@@ -609,6 +677,8 @@ class CedhTargetSpecialist(Specialist):
             elif a in ("tutor", "finale"):
                 score, why = 5.0, "another tutor"
             out.append(self.rec({"choice": choice_key(c)}, score, f"tutor target {nm}: {why}"))
+        if choices and all(r.score < 0 for r in out) and ctx.req.legal.required is not True:
+            out.append(self.rec({"choice": "no"}, 20.0, "no card in the library fits this search: find nothing"))
         return out
 
     def _copy_target(self, ctx: Context, st: CedhState, choices: list[dict[str, Any]]) -> list[Recommendation]:
@@ -739,7 +809,29 @@ class LoopExecutionSpecialist(Specialist):
                                 f"{lid}: untap {rock} ({rec['done']}/{rec['target']}) for {outlets[0]}",
                                 line=lid, loop=rec["done"]))
             break
+        if not out:
+            out.extend(self._spend_on_outlet(ctx, st))
         return out
+
+    def _spend_on_outlet(self, ctx: Context, st: CedhState) -> list[Recommendation]:
+        """After a loop this turn, spend the mana on the outlet the loop was run for: Thrasios draws up to the
+        planned number (the generalist's per-turn activation cap is for ordinary abilities, not a loop's outlet)."""
+        mem = ctx.memory.__dict__.get("cedh_loops", {})
+        recs = [r for (turn, _lid), r in mem.items() if turn == ctx.view.turn and r["done"] > 0]
+        if not recs:
+            return []
+        rec = recs[0]
+        planned = (rec["target"] or 0) // 4
+        drawn = rec.setdefault("outlet", 0)
+        if drawn >= planned:
+            return []
+        c = next((c for c in ctx.choices if _name(c) == "Thrasios, Triton Hero" and c.get("action") == "activate"),
+                 None)
+        if c is None:
+            return []
+        rec["outlet"] = drawn + 1
+        return [self.rec({"choice": choice_key(c)}, 30.0, f"loop outlet: Thrasios activation {drawn + 1}/{planned}",
+                         loop_outlet=drawn + 1)]
 
     @staticmethod
     def _target(ctx: Context, st: CedhState, outlets: list[str]) -> int:

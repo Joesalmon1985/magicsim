@@ -400,3 +400,65 @@ def test_play_table_seats_cca_on_cedh_decks_by_default():
                              ("generalist", "generalist-v1-play.toml")]
     assert {t for t, _ in seats("generalist")[1:]} == {"generalist"}
     assert {t for t, _ in seats("competitive")[1:]} == {"competitive"}
+
+
+def test_consultation_naming_wins_from_a_full_engine_name_list():
+    # the engine lists every card name (about 33,000) with Kraum far down the list
+    a = agent("bluefarm")
+    names = [f"Card {i:05d}" for i in range(20000)] + ["Kraum, Ludevic's Opus"] + [f"Zed {i}" for i in range(9000)]
+    req = request(me=_bf_me([], lands=()), opps=OPPS, response_type="index", action_type="GAME_CHOOSE_CHOICE",
+                  message="Choose a card name", choices=[{"index": i, "description": n} for i, n in enumerate(names)])
+    assert decide(a, req).params == {"choice": "20000"}
+
+
+def test_green_suns_zenith_search_respects_announced_x_and_colour():
+    # engine run cca-smoke1: GSZ for X=0, the agent kept picking Nyxbloom Ancient (MV 7) and the engine refused it
+    a = agent("kinnan")
+    me = player("Me", me=True, battlefield=[land("Forest"), land("Forest")], commanders=["Kinnan, Bonder Prodigy"])
+    amount = request(me=me, opps=OPPS, response_type="amount", action_type="GAME_GET_AMOUNT",
+                     message="Announce the value for {X} (source: Green Sun's Zenith)", min=0, max=2)
+    x = decide(a, amount).params["amount"]
+    lib = [{"name": n, "target_type": "card", "index": i, "id": f"pL{i}"} for i, n in
+           enumerate(["Ancient Tomb", "Nyxbloom Ancient", "Arcane Signet", "Birds of Paradise"])]
+    search = request(me=me, opps=OPPS, response_type="index", action_type="GAME_TARGET",
+                     message="Select up to one green creature card", choices=lib,
+                     stack=[{"owner": "Me", "name": "Green Sun's Zenith"}])
+    pick = decide(a, search).params["choice"]
+    assert pick == "pL3", (x, pick)        # Birds (green creature, MV 1); never Nyxbloom, a land or a rock
+    # X = 0: nothing fits (no Dryad Arbor here), so find nothing rather than repeat a refused choice
+    a.memory.__dict__["cedh_x"]["Green Sun's Zenith"] = (search.turn, 0)
+    search.legal.required = False
+    assert decide(a, search).params == {"choice": "no"}
+
+
+def test_green_suns_zenith_not_cast_for_too_small_x():
+    a = agent("kinnan")
+    me = player("Me", me=True, battlefield=[land("Forest")], commanders=["Kinnan, Bonder Prodigy"],
+                hand=[card("Green Sun's Zenith", id="pG", mana_cost="{X}{G}")])
+    req = request(me=me, opps=OPPS, choices=[cast("Green Sun's Zenith", "pG", "{X}{G}")])
+    assert decide(a, req).params == {"choice": "no"}
+
+
+def test_fetch_search_picks_only_matching_land_types():
+    a = agent("bluefarm")
+    lib = [{"name": n, "target_type": "card", "index": i, "id": f"pL{i}"} for i, n in
+           enumerate(["Demonic Consultation", "Scrubland", "Volcanic Island", "Underground Sea"])]
+    req = request(me=_bf_me([]), opps=OPPS, response_type="index", action_type="GAME_TARGET",
+                  message="Select up to one Island or Mountain card", choices=lib, required=False)
+    assert decide(a, req).params["choice"] in ("pL2", "pL3")
+
+
+def test_loop_outlet_thrasios_is_used_beyond_the_generic_activation_cap():
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card of your library..."])
+    me = _kinnan_me([thr], library=20)
+    for _ in range(8):                       # run the loop to its target with 20 cards: draws = min(20-5, 12) = 12
+        decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
+    rec = next(iter(a.memory.__dict__["cedh_loops"].values()))
+    rec["done"] = rec["target"]              # loop finished
+    thr_act = {"name": "Thrasios, Triton Hero", "id": thr["id"], "action": "activate", "index": 1,
+               "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
+    ds = [decide(a, request(me=me, opps=OPPS, choices=[thr_act])) for _ in range(13)]
+    assert [d.params for d in ds[:12]] == [{"choice": thr["id"]}] * 12   # past the generalist's cap of 3 per turn
+    assert all("loop outlet" in d.rationale for d in ds[:12])
+    assert "loop outlet" not in ds[12].rationale        # the loop's outlet stops at the planned number of draws

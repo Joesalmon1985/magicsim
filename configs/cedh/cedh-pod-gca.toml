@@ -1,0 +1,59 @@
+# cEDH pod v1, GCA-001 (the Generalist, play-table catalogue) on all four cEDH decks: the baseline for CCA-001.
+# Simulation mode, no LLM.
+#
+#   .\lab.cmd sim --config configs\cedh\cedh-pod-gca.toml --games 20
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true
+
+[sim]
+games = 20
+concurrency = 4
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "BlueFarm"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/generalist-v1-play.toml"
+
+[[seats]]
+name = "Kinnan"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+agent_config = "configs/agents/generalist-v1-play.toml"
+
+[[seats]]
+name = "Sisay"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/sisay.txt"
+agent_config = "configs/agents/generalist-v1-play.toml"
+
+[[seats]]
+name = "RogThras"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/rogthras.txt"
+agent_config = "configs/agents/generalist-v1-play.toml"

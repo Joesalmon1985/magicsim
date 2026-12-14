@@ -1,0 +1,56 @@
+# Goldfish (Combo Lab in the real engine): CCA-001 on BlueFarm against three inert seats that never cast,
+# attack or block. Measures how fast and how reliably the pilot assembles and executes its win.
+#
+#   .\lab.cmd sim --config configs\cedh\goldfish-bluefarm.toml --games 10
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true
+
+[sim]
+games = 10
+concurrency = 4
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "BlueFarm"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/cca-001.toml"
+
+[[seats]]
+name = "Kinnan"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+
+[[seats]]
+name = "Sisay"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/sisay.txt"
+
+[[seats]]
+name = "RogThras"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/rogthras.txt"

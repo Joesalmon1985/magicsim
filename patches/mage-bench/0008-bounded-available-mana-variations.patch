@@ -1,0 +1,126 @@
+diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java
+new file mode 100644
+index 00000000..892f436a
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java
+@@ -0,0 +1,49 @@
++package org.mage.test.utils;
++
++import mage.Mana;
++import mage.abilities.mana.ManaOptions;
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import org.junit.Assert;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++/**
++ * commander-lab patch 0008: the available-mana calculation keeps at most ManaOptions.MAX_VARIATIONS variations,
++ * so a board with many multi-option sources cannot keep the game thread busy for minutes.
++ */
++public class ManaOptionsLimitTest extends CardTestPlayerBase {
++
++    @Test
++    public void testManyPainLandsStayBounded() {
++        // each land: {T}: Add {C}, or {T}: Add one of two colours -> thousands of colour mixes without the bound
++        addCard(Zone.BATTLEFIELD, playerA, "Adarkar Wastes", 8);
++        addCard(Zone.BATTLEFIELD, playerA, "Karplusan Forest", 8);
++
++        setStopAt(1, PhaseStep.UPKEEP);
++        long t0 = System.currentTimeMillis();
++        execute();
++        ManaOptions manaOptions = playerA.getAvailableManaTest(currentGame);
++        long ms = System.currentTimeMillis() - t0;
++
++        Assert.assertTrue("variations bounded: " + manaOptions.size(), manaOptions.size() <= ManaOptions.MAX_VARIATIONS);
++        for (Mana m : manaOptions) {
++            Assert.assertEquals("every variation uses all 16 lands", 16, m.count());
++        }
++        Assert.assertTrue("calculation took " + ms + " ms", ms < 30000);
++    }
++
++    @Test
++    public void testLimitKeepsMostManaDeterministically() {
++        ManaOptions options = new ManaOptions();
++        for (int i = 0; i < 10; i++) {
++            options.add(Mana.GreenMana(i + 1));
++            options.add(Mana.RedMana(i + 1));
++        }
++        options.limitVariations(4);
++        // dominated variations go first ({G} is included in {G}{G}...), leaving the largest green and red
++        Assert.assertEquals(2, options.size());
++        Assert.assertTrue(options.contains(Mana.GreenMana(10)));
++        Assert.assertTrue(options.contains(Mana.RedMana(10)));
++    }
++}
+diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsTest.java
+index 911c89f6..a7e6f148 100644
+--- a/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsTest.java
++++ b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsTest.java
+@@ -601,8 +601,9 @@ public class ManaOptionsTest extends CardTestPlayerBase {
+         execute();
+ 
+         ManaOptions manaOptions = playerA.getAvailableManaTest(currentGame);
+-        // The size below is based on no optimization to remove any mana possibilities beyond exact duplicates.
+-        Assert.assertEquals("mana variations don't match", 6902, manaOptions.size());
++        // Unbounded, this board gives 6902 variations (no optimisation beyond exact duplicates). commander-lab
++        // patch 0008 bounds the calculation at ManaOptions.MAX_VARIATIONS, keeping the variations with the most mana.
++        Assert.assertEquals("mana variations don't match", ManaOptions.MAX_VARIATIONS, manaOptions.size());
+     }
+ 
+     /**
+diff --git a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
+index 000e6104..d2f77076 100644
+--- a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
++++ b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
+@@ -536,6 +536,30 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+      * Remove fully included variations.
+      * E.g. If both {R} and {R}{W} are in this, then {R} will be removed.
+      */
++    /**
++     * commander-lab patch 0008: upper bound on the number of mana variations kept while the available mana is
++     * computed. Every source with alternative outputs (dual lands, filters, triggered mana such as Kinnan's)
++     * multiplies the variations, and the calculation runs for every game view, so a large cEDH board could keep a
++     * game thread busy for minutes. Above the bound, dominated variations are removed first; if still above it, the
++     * variations with the most mana are kept (ties by text, so the result is deterministic). Only the estimate of
++     * what is castable can lose a rare colour combination; paying costs is unaffected.
++     */
++    public static final int MAX_VARIATIONS = 256;
++
++    public void limitVariations(int max) {
++        if (this.size() <= max) {
++            return;
++        }
++        removeFullyIncludedVariations();
++        if (this.size() <= max) {
++            return;
++        }
++        List<Mana> keep = new ArrayList<>(this);
++        keep.sort(Comparator.comparingInt((Mana m) -> m.count()).reversed().thenComparing(Mana::toString));
++        this.clear();
++        this.addAll(keep.subList(0, max));
++    }
++
+     public void removeFullyIncludedVariations() {
+         List<Mana> that = new ArrayList<>(this);
+         Set<String> list = new HashSet<>();
+diff --git a/Mage/src/main/java/mage/players/PlayerImpl.java b/Mage/src/main/java/mage/players/PlayerImpl.java
+index e9b02c2f..ffd098e4 100644
+--- a/Mage/src/main/java/mage/players/PlayerImpl.java
++++ b/Mage/src/main/java/mage/players/PlayerImpl.java
+@@ -3639,6 +3639,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+ 
+         for (Abilities<ActivatedManaAbilityImpl> manaAbilities : sourceWithoutManaCosts) {
+             availableMana.addMana(manaAbilities, game);
++            availableMana.limitVariations(ManaOptions.MAX_VARIATIONS); // commander-lab patch 0008
+         }
+ 
+         boolean anAbilityWasUsed = true;
+@@ -3654,6 +3655,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+                     } else {
+                         used = availableMana.addManaWithCost(manaAbilities, game);
+                     }
++                    availableMana.limitVariations(ManaOptions.MAX_VARIATIONS); // commander-lab patch 0008
+                     if (used) {
+                         iterator.remove();
+                         anAbilityWasUsed = true;
