@@ -4,6 +4,7 @@ upstream/
 # Game runs and local data
 runs/
 data/cache/
+data/xmage-client/
 *.log
 
 # Python

@@ -24,5 +24,18 @@
             <version>${xmage.version}</version>
             <scope>provided</scope>
         </dependency>
+        <!-- MultiSeatBridge (P5): reuses the mage-bench bridge classes, installed by scripts/setup.ps1 -->
+        <dependency>
+            <groupId>org.mage</groupId>
+            <artifactId>mage-client-bridge</artifactId>
+            <version>${xmage.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mage</groupId>
+            <artifactId>mage-common</artifactId>
+            <version>${xmage.version}</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 </project>

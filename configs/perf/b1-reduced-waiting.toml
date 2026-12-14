@@ -1,0 +1,39 @@
+# B1: core-combat-pod-v1 with reduced polling and waiting (docs/performance/README.md). Same decks,
+# agents and rules; only lab-side waits, the outcome check and loopback/TCP_NODELAY transport settings change.
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+
+[sim]
+games = 1
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"
+
+[[seats]]
+name = "Eowyn"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"

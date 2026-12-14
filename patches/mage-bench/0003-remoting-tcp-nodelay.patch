@@ -1,0 +1,33 @@
+diff --git a/Mage.Common/src/main/java/mage/remote/Connection.java b/Mage.Common/src/main/java/mage/remote/Connection.java
+index 9ee7d501..fe1bbdb9 100644
+--- a/Mage.Common/src/main/java/mage/remote/Connection.java
++++ b/Mage.Common/src/main/java/mage/remote/Connection.java
+@@ -69,18 +69,26 @@ public class Connection {
+         return host + ':' + Integer.toString(port) + '/' + serialization + parameter;
+     }
+ 
++    /**
++     * Commander Lab: -Dxmage.remoting.tcpNoDelay=true adds JBoss Remoting's enableTcpNoDelay to the
++     * locator, which disables Nagle's algorithm on its sockets. Off by default (stock behaviour).
++     */
++    static String tuning() {
++        return Boolean.getBoolean("xmage.remoting.tcpNoDelay") ? "&enableTcpNoDelay=true" : "";
++    }
++
+     public String getURI() {
+         if (host.equals("localhost")) {
+             try {
+                 InetAddress inet = getLocalAddress();
+                 if (inet != null) {
+-                    return transport + "://" + inet.getHostAddress() + ':' + port + '/' + serialization + "&" + threadpool + parameter;
++                    return transport + "://" + inet.getHostAddress() + ':' + port + '/' + serialization + "&" + threadpool + tuning() + parameter;
+                 }
+             } catch (SocketException ex) {
+                 // just use localhost if can't find local ip
+             }
+         }
+-        return transport + "://" + host + ':' + port + '/' + serialization + "&" + threadpool + parameter;
++        return transport + "://" + host + ':' + port + '/' + serialization + "&" + threadpool + tuning() + parameter;
+     }
+ 
+     public ProxyType getProxyType() {

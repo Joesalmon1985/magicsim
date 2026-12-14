@@ -13,7 +13,7 @@ from typing import Any
 from .config import LabConfig, SeatConfig
 from .engine import Engine
 from .factory import make_player
-from .runner import GameOutcome, Server, new_game_id, prepare_seats, run_game
+from .runner import GameOutcome, Server, make_server, new_game_id, prepare_seats, run_game
 
 
 def seating_for(seats: list[SeatConfig], game_index: int, rotate: bool) -> list[SeatConfig]:
@@ -45,6 +45,8 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
     queue = list(range(cfg.sim.games))
 
     def worker(wid: int) -> None:
+        if cfg.perf.persistent_session:
+            return session_worker(wid)
         server: Server | None = None
         try:
             while not stop.is_set():
@@ -64,7 +66,7 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                         server.stop()
                     log(f"worker {wid}: starting XMage server" + (" (recycling after "
                         f"{cfg.sim.games_per_server} games)" if recycle else ""))
-                    server = Server(engine, run_dir).start()
+                    server = make_server(cfg, engine, run_dir).start()
                 server.games += 1
                 seats = seating_for(cfg.seats, idx, cfg.sim.rotate_seats)
                 game_id = new_game_id(idx + 1)
@@ -97,6 +99,76 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
         finally:
             if server:
                 server.stop()
+
+    def next_index() -> int | None:
+        with lock:
+            if not queue:
+                return None
+            if cfg.sim.max_total_minutes and time.monotonic() - started > cfg.sim.max_total_minutes * 60:
+                log("run time limit reached; not starting more games")
+                return None
+            return queue.pop(0)
+
+    def session_worker(wid: int) -> None:
+        """P4+P5: one persistent server, spectator and set of bridges per worker (see session.py)."""
+        from .session import WorkerSession
+
+        session: WorkerSession | None = None
+        names = [s.name for s in cfg.seats]
+        try:
+            while not stop.is_set():
+                idx = next_index()
+                if idx is None:
+                    return
+                perf = cfg.perf
+                rss = session.server_rss_mb() if session is not None else None
+                recycle = session is not None and (
+                    (perf.session_max_games and session.games >= perf.session_max_games)
+                    or (perf.session_max_server_rss_mb and rss and rss > perf.session_max_server_rss_mb))
+                if session is None or not session.alive() or recycle:
+                    if session:
+                        log(f"worker {wid}: recycling session after {session.games} games"
+                            + (f" (server RSS {rss:.0f} MB)" if rss else ""))
+                        session.stop()
+                    session = None
+                    try:
+                        session = WorkerSession(cfg, engine, run_dir, wid, log=log).start(names)
+                    except Exception as exc:  # noqa: BLE001 - count the game as failed, try again next game
+                        log(f"worker {wid}: session start failed: {type(exc).__name__}: {exc}")
+                        if session:
+                            session.stop()
+                        session = None
+                        game_id = new_game_id(idx + 1)
+                        with lock:
+                            results.append(GameOutcome(game_id=game_id, status="failed",
+                                                       termination_reason="session_start_failed",
+                                                       game_dir=run_dir / game_id))
+                        continue
+                seats = seating_for(cfg.seats, idx, cfg.sim.rotate_seats)
+                game_id = new_game_id(idx + 1)
+                game_dir = run_dir / game_id
+                players = {}
+                for i, s in enumerate(seats):
+                    p = make_player(cfg, s, i, game_dir, seeds[idx] + i)
+                    if p is not None:
+                        players[i] = p
+                log(f"game {idx + 1}/{cfg.sim.games} {game_id}: " + ", ".join(f"{s.name}({s.type})" for s in seats))
+                try:
+                    out = run_game(cfg, seats, players, run_dir, game_id, session.server, run_id, seeds[idx],
+                                   stop=stop, on_status=log, session=session)
+                except Exception as exc:  # recover: record and continue with the next game
+                    log(f"game {game_id} crashed: {type(exc).__name__}: {exc}")
+                    out = GameOutcome(game_id=game_id, status="failed", termination_reason="crash", game_dir=game_dir)
+                    session.broken = True
+                if out.status != "completed" or session.broken:
+                    session.stop()
+                    session = None
+                with lock:
+                    results.append(out)
+                log(f"game {game_id}: {out.status} ({out.termination_reason}) winner={out.winner} turns={out.turns}")
+        finally:
+            if session:
+                session.stop()
 
     try:
         with ThreadPoolExecutor(max_workers=cfg.sim.concurrency) as ex:

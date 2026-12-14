@@ -205,7 +205,8 @@ def free_port(start: int, span: int = 1) -> int:
     raise EngineError(f"no free port from {start}")
 
 
-def wait_for(predicate, timeout: float, what: str, proc: subprocess.Popen | None = None, log: Path | None = None) -> None:
+def wait_for(predicate, timeout: float, what: str, proc: subprocess.Popen | None = None, log: Path | None = None,
+             interval: float = 0.5) -> None:
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         if predicate():
@@ -213,15 +214,17 @@ def wait_for(predicate, timeout: float, what: str, proc: subprocess.Popen | None
         if proc is not None and proc.poll() is not None:
             tail = log.read_text(errors="replace")[-3000:] if log and log.exists() else ""
             raise EngineError(f"{what}: process exited with {proc.returncode}\n{tail}")
-        time.sleep(0.5)
+        time.sleep(interval)
     raise EngineError(f"{what}: timed out after {timeout:.0f}s")
 
 
-def write_server_config(engine: Engine, dest: Path, port: int) -> Path:
+def write_server_config(engine: Engine, dest: Path, port: int, bind: str | None = None) -> Path:
     tree = ET.parse(engine.root / "Mage.Server" / "config" / "config.xml")
     server = tree.getroot().find("server")
     if server is None:
         raise EngineError("server element missing from config.xml")
+    if bind:
+        server.set("serverAddress", bind)  # stock config binds 0.0.0.0 (every interface)
     server.set("port", str(port))
     server.set("secondaryBindPort", str(port + 8))
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -230,13 +233,14 @@ def write_server_config(engine: Engine, dest: Path, port: int) -> Path:
 
 
 def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, heap_mb: int = 3072,
-                 timeout: float = 600) -> subprocess.Popen:
-    cfg = write_server_config(engine, run_dir / "server_config.xml", port)
+                 timeout: float = 600, extra_jvm: list[str] | tuple[str, ...] = (), bind: str | None = None,
+                 poll_s: float = 0.5) -> subprocess.Popen:
+    cfg = write_server_config(engine, run_dir / "server_config.xml", port, bind=bind)
     log = run_dir / "server.log"
     # Exit on OutOfMemoryError so a starved server dies visibly (the runner fails the game and the
     # batch starts a fresh server) instead of hanging the game until the runtime limit.
     args = [str(engine.java), JVM_OPENS, f"-Xmx{heap_mb}m", "-XX:+ExitOnOutOfMemoryError", f"-Dxmage.config.path={cfg}",
-            "-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
+            *extra_jvm, "-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
     # Each server runs in its own folder with a private copy of the card database. XMage opens its
     # H2 databases in AUTO_SERVER mode relative to the working directory; several servers (and deck
     # checks) sharing one file corrupted it when processes were stopped. Developer builds load
@@ -256,7 +260,8 @@ def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, 
                     raise
                 time.sleep(5)
     proc = group.start("server", args, run_dir, log)
-    wait_for(lambda: port_open(port), timeout, "XMage server start", proc, log)
+    wait_for(lambda: port_open(port, bind if bind and bind != "0.0.0.0" else "127.0.0.1"), timeout,
+             "XMage server start", proc, log, interval=poll_s)
     return proc
 
 
@@ -286,7 +291,8 @@ def players_config(seats: list[dict], game_type: str, deck_type: str) -> dict:
 
 
 def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Path, config: dict,
-                    show_window: bool = False, heap_mb: int = 1536, name: str = "spectator") -> subprocess.Popen:
+                    show_window: bool = False, heap_mb: int = 1536, name: str = "spectator",
+                    host: str = "localhost", extra_jvm: list[str] | tuple[str, ...] = ()) -> subprocess.Popen:
     """Start the fork's observer client: it creates the table and writes the privileged log.
 
     The observer asks to see every hand, so its window must never be shown to a
@@ -298,16 +304,16 @@ def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Pa
     jvm = [JVM_OPENS, f"-Xmx{heap_mb}m",
            "-Dxmage.aiPuppeteer.autoConnect=true", "-Dxmage.aiPuppeteer.autoStart=true",
            "-Dxmage.aiPuppeteer.disableWhatsNew=true",
-           "-Dxmage.aiPuppeteer.server=localhost", f"-Dxmage.aiPuppeteer.port={port}",
+           f"-Dxmage.aiPuppeteer.server={host}", f"-Dxmage.aiPuppeteer.port={port}",
            f"-Dxmage.aiPuppeteer.user={user}", "-Dxmage.aiPuppeteer.password=",
-           f"-Dxmage.observer.gameDir={privileged}"]
+           f"-Dxmage.observer.gameDir={privileged}", *extra_jvm]
     if not show_window:
         jvm.append("-Dxmage.observer.noWindow=true")
     env = {
         "XMAGE_AI_PUPPETEER": "1",
         "XMAGE_AI_PUPPETEER_USER": user,
         "XMAGE_AI_PUPPETEER_PASSWORD": "",
-        "XMAGE_AI_PUPPETEER_SERVER": "localhost",
+        "XMAGE_AI_PUPPETEER_SERVER": host,
         "XMAGE_AI_PUPPETEER_PORT": str(port),
         "XMAGE_AI_PUPPETEER_DISABLE_WHATS_NEW": "1",
         "XMAGE_AI_PUPPETEER_PLAYERS_CONFIG": json.dumps(config),
@@ -326,14 +332,15 @@ def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Pa
 
 def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, deck: Path, mcp_port: int,
                  seat_dir: Path, heap_mb: int = 1024, table_id: str | None = None,
-                 max_interactions_per_turn: int = 500) -> subprocess.Popen:
+                 max_interactions_per_turn: int = 500, host: str = "localhost",
+                 extra_jvm: list[str] | tuple[str, ...] = (), bridge_log: bool = True) -> subprocess.Popen:
     seat_dir.mkdir(parents=True, exist_ok=True)
-    jvm = [JVM_OPENS, f"-Xmx{heap_mb}m",
-           "-Dxmage.bridge.server=localhost", f"-Dxmage.bridge.port={port}",
+    jvm = [JVM_OPENS, f"-Xmx{heap_mb}m", *extra_jvm,
+           f"-Dxmage.bridge.server={host}", f"-Dxmage.bridge.port={port}",
            f"-Dxmage.bridge.username={username}", f"-Dxmage.bridge.deck={deck}",
            f"-Dxmage.bridge.mcpPort={mcp_port}",
            f"-Dxmage.bridge.errorlog={seat_dir / 'bridge_errors.log'}",
-           f"-Dxmage.bridge.bridgelog={seat_dir / 'bridge.jsonl'}",
+           *([f"-Dxmage.bridge.bridgelog={seat_dir / 'bridge.jsonl'}"] if bridge_log else []),
            # The bridge silently auto-answers everything once a seat passes this many interactions in a
            # turn (default 25, easily reached in four-player Commander). Our seat controller has its own
            # loop guard and the runner a stall watchdog, so keep the bridge's cut-off as a last resort only.
@@ -347,15 +354,48 @@ def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, 
                        stdin_pipe=True)
 
 
-def start_gui_client(engine: Engine, group: ProcessGroup, port: int, username: str, log: Path) -> subprocess.Popen:
-    """The stock XMage Swing client for the human seat, auto-connected to the local server.
+def start_multi_bridge(engine: Engine, group: ProcessGroup, port: int, seats: dict[str, int], work_dir: Path,
+                       heap_mb: int = 2048, max_interactions_per_turn: int = 500, host: str = "localhost",
+                       extra_jvm: list[str] | tuple[str, ...] = ()) -> subprocess.Popen:
+    """P5: every seat's bridge in one JVM (engine-tools `MultiSeatBridge`, keepAlive mode). Each seat keeps
+    its own server session and MCP port; `seats` maps seat user name to MCP port."""
+    tools = REPO_ROOT / "engine-tools" / "target" / "classes"
+    if not (tools / "mage" / "client" / "bridge" / "MultiSeatBridge.class").exists():
+        raise EngineError("engine-tools is not built (MultiSeatBridge missing): cd engine-tools; mvn -q package")
+    work_dir.mkdir(parents=True, exist_ok=True)
+    jvm = [JVM_OPENS, f"-Xmx{heap_mb}m", *extra_jvm,
+           f"-Dxmage.bridge.errorlogDir={work_dir}",
+           f"-Dxmage.bridge.maxInteractionsPerTurn={max_interactions_per_turn}"]
+    if sys.platform == "darwin":
+        jvm.append("-Dapple.awt.UIElement=true")
+    seat_args = [a for name, mcp in seats.items() for a in ("--seat", f"{name}={mcp}")]
+    cp = str(tools) + os.pathsep + engine.classpath("Mage.Client.Bridge")
+    args = [str(engine.java), *jvm, "-cp", cp, "mage.client.bridge.MultiSeatBridge",
+            "--server", host, "--port", str(port), *seat_args]
+    return group.start("bridges", args, engine.root / "Mage.Client.Bridge", work_dir / "bridges.log", stdin_pipe=True)
+
+
+def start_gui_client(engine: Engine, group: ProcessGroup, port: int, username: str, log: Path,
+                     jvm_properties: dict[str, str] | None = None, host: str = "localhost") -> subprocess.Popen:
+    """The XMage Swing client (mage-bench build) for the human seat, auto-connected to the local server.
 
     Only autoConnect is set (never autoStart), so the client opens the normal lobby;
     the human joins the waiting Commander table with their own deck.
+
+    jvm_properties (from xmage_local.prepare_client_profile) give the client private seeded
+    preferences and the owner's card images as a read-only fallback. Without them the client
+    falls back to the JVM's default preferences (the shared registry node), as before.
     """
     jvm = [JVM_OPENS, "-Xmx2048m",
            "-Dxmage.aiPuppeteer.autoConnect=true", "-Dxmage.aiPuppeteer.disableWhatsNew=true",
-           "-Dxmage.aiPuppeteer.server=localhost", f"-Dxmage.aiPuppeteer.port={port}",
+           f"-Dxmage.aiPuppeteer.server={host}", f"-Dxmage.aiPuppeteer.port={port}",
            f"-Dxmage.aiPuppeteer.user={username}", "-Dxmage.aiPuppeteer.password="]
-    args = [str(engine.java), *jvm, "-cp", engine.classpath("Mage.Client"), MAIN_CLASSES["Mage.Client"]]
+    cp = engine.classpath("Mage.Client")
+    if jvm_properties:
+        tools = REPO_ROOT / "engine-tools" / "target" / "classes"
+        if not (tools / "commanderlab" / "SeededPreferencesFactory.class").exists():
+            raise EngineError(f"{tools} is missing SeededPreferencesFactory; run: cd engine-tools; mvn -q package")
+        cp = str(tools) + os.pathsep + cp
+        jvm += [f"-D{k}={v}" for k, v in jvm_properties.items()]
+    args = [str(engine.java), *jvm, "-cp", cp, MAIN_CLASSES["Mage.Client"]]
     return group.start("gui", args, engine.root / "Mage.Client", log)

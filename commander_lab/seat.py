@@ -98,12 +98,17 @@ class SeatController(threading.Thread):
         self.paused = False
         self._repeat_turn: Any = None
         self._repeats: dict[tuple, int] = {}
+        # P2 profiling: cumulative seconds per stage of the decision loop (mutually exclusive stages)
+        self.timing: dict[str, float] = {"wait_engine_s": 0.0, "build_request_s": 0.0, "deterministic_s": 0.0,
+                                         "agent_s": 0.0, "loop_guard_s": 0.0, "validate_s": 0.0, "record_s": 0.0}
+        self.first_decision_at: float | None = None   # time.monotonic() of the first pending decision
+        self.last_activity_at: float | None = None
 
     # ------------------------------------------------------------------ loop
     def run(self) -> None:
         try:
             self.player.on_game_start(self.info)
-            result = self.bridge.call("pass_priority", {})
+            result = self._engine("pass_priority", {})
             while not self.stop_event.is_set():
                 if result.get("game_over") or result.get("player_dead"):
                     self.finished_reason = "game_over" if result.get("game_over") else "player_dead"
@@ -117,7 +122,7 @@ class SeatController(threading.Thread):
                     if result.get("error"):
                         self.rec.event("bridge_error", seat=self.info.seat, error=str(result.get("error"))[:500])
                         time.sleep(0.5)
-                    result = self.bridge.call("pass_priority", {})
+                    result = self._engine("pass_priority", {})
                     continue
                 result = self._handle(result)
         except BridgeError as exc:
@@ -129,18 +134,40 @@ class SeatController(threading.Thread):
             self.rec.event("engine_error", seat=self.info.seat, where="seat_controller", message=self.error[:1000])
             raise
 
+    def _engine(self, tool: str, args: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
+        """A blocking bridge call: time spent here is engine time plus waiting for other seats."""
+        t0 = time.perf_counter()
+        try:
+            return self.bridge.call(tool, args, timeout=timeout)
+        finally:
+            now = time.perf_counter()
+            self.timing["wait_engine_s"] += now - t0
+            self.last_activity_at = time.monotonic()
+
     def _handle(self, raw: dict[str, Any]) -> dict[str, Any]:
+        if self.first_decision_at is None:
+            self.first_decision_at = time.monotonic()
+        t0 = time.perf_counter()
         if raw.get("board") is not None:
             self.last_board = raw["board"]
         req = build_request(raw, game_id=self.rec.game_id, seat=self.info.seat, player_name=self.info.name,
                             seq=self.stats.decisions + 1, last_board=self.last_board)
+        t1 = time.perf_counter()
         dec = try_resolve(req)
+        t2 = time.perf_counter()
         if dec is None:
             dec = self._plan_auto(req)
         if dec is None:
             self._attach_public_log(req)
             dec = self._ask(req)
+        t3 = time.perf_counter()
         dec = self._loop_guard(req, dec)
+        t4 = time.perf_counter()
+        tm = self.timing
+        tm["build_request_s"] += t1 - t0
+        tm["deterministic_s"] += t2 - t1
+        tm["agent_s"] += t3 - t2
+        tm["loop_guard_s"] += t4 - t3
         return self._send(req, dec)
 
     def _loop_guard(self, req: DecisionRequest, dec: Decision) -> Decision:
@@ -244,7 +271,9 @@ class SeatController(threading.Thread):
         return False
 
     def _send(self, req: DecisionRequest, dec: Decision) -> dict[str, Any]:
+        t0 = time.perf_counter()
         problem = validate(dec.params, req.legal)
+        self.timing["validate_s"] += time.perf_counter() - t0
         if problem is not None:
             dec.invalid_attempts.append({"params": dec.params, "reason": problem})
             self.rec.event("invalid_attempt", seat=self.info.seat, reason=problem, source=dec.source)
@@ -254,7 +283,7 @@ class SeatController(threading.Thread):
         result: dict[str, Any] = {}
         error: str | None = None
         for _attempt in range(self.limits.max_engine_rejections + 1):
-            result = self.bridge.call("choose_action", dec.params)
+            result = self._engine("choose_action", dec.params)
             error = result.get("error") if isinstance(result, dict) else None
             if not error:
                 break
@@ -279,8 +308,10 @@ class SeatController(threading.Thread):
                            rationale="engine rejected the decision", invalid_attempts=dec.invalid_attempts,
                            usage=dec.usage, latency_ms=dec.latency_ms)
         self._count(dec)
+        t0 = time.perf_counter()
         self.rec.decision(req, dec, seat_info=self.seat_meta, engine_result=result, accepted=error is None,
                           engine_error=str(error) if error else None)
+        self.timing["record_s"] += time.perf_counter() - t0
         chat = getattr(self.player, "pending_chat", None)
         if chat:
             self.player.pending_chat = None
@@ -290,8 +321,13 @@ class SeatController(threading.Thread):
                 pass
         if error:
             # Still stuck: hand back to the loop with a fresh read of the pending state.
-            return self.bridge.call("pass_priority", {})
+            return self._engine("pass_priority", {})
         return result
+
+    def perf_summary(self) -> dict[str, Any]:
+        out = {k: round(v, 3) for k, v in self.timing.items()}
+        out["bridge"] = self.bridge.perf_summary() if hasattr(self.bridge, "perf_summary") else None
+        return out
 
     def _count(self, dec: Decision) -> None:
         s = self.stats

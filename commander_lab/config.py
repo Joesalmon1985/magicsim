@@ -16,6 +16,7 @@ NATIVE_AIS = {"COMPUTER_MAD", "COMPUTER_MONTE_CARLO"}
 LLM_PROVIDERS = {"claude-code", "mock"}
 BILLED_PROVIDERS: set[str] = set()  # none implemented; any future API provider must be listed here
 _NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
+RECORDING_MODES = ("full", "training", "benchmark", "minimal")
 
 
 class ConfigError(ValueError):
@@ -75,12 +76,38 @@ class SimConfig:
 
 
 @dataclass
+class PerfConfig:
+    """Throughput options (docs/performance/README.md). Every default is the original behaviour (B0)."""
+
+    loopback: bool = False             # bind the server to 127.0.0.1 and connect clients there, not to the LAN IP
+    tcp_no_delay: bool = False         # JBoss Remoting enableTcpNoDelay on engine sockets (engine patch 0003)
+    monitor_interval_s: float = 1.0    # runner's game-over / stall / crash check interval
+    game_over_grace_s: float = 2.0     # wait after the engine reports game over before stopping processes
+    ready_poll_s: float = 0.5          # interval of start-up waits (server port, table, bridges)
+    server_heap_mb: int = 3072
+    spectator_heap_mb: int = 1536
+    bridge_heap_mb: int = 1024
+    jvm_flags: list[str] = field(default_factory=list)  # extra flags for every lab JVM (e.g. GC choice)
+    incremental_outcome: bool = False  # follow the privileged event log incrementally instead of re-reading it
+    persistent_session: bool = False   # P4+P5: keep server, spectator and bridges alive across games
+    session_max_games: int = 0         # recycle a session after this many games (0 = never)
+    session_max_server_rss_mb: float = 0.0  # recycle when the server's resident memory passes this (0 = off)
+    recording: str = "full"            # P8: full | training | benchmark | minimal (docs/performance/README.md)
+    buffered_recording: bool = False   # keep each seat's decision file open (flushed at game end) instead of reopening it
+    http_keepalive: bool = False       # P6: one persistent HTTP connection per bridge instead of one per request
+    no_compress: bool = False          # P6: send engine callbacks uncompressed (-Dxmage.network.nocompress)
+    shared_bridge_jvm: bool = False    # P5: with persistent_session, run all four seats' bridges in one JVM
+    shared_bridge_heap_mb: int = 2048
+
+
+@dataclass
 class LabConfig:
     seats: list[SeatConfig]
     game: GameConfig = field(default_factory=GameConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     sim: SimConfig = field(default_factory=SimConfig)
     source: Path | None = None
+    perf: PerfConfig = field(default_factory=PerfConfig)
 
     @property
     def has_human(self) -> bool:
@@ -114,7 +141,7 @@ def load_config(path: Path | str) -> LabConfig:
 
 
 def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | None = None) -> LabConfig:
-    unknown = set(data) - {"seats", "game", "llm", "sim"}
+    unknown = set(data) - {"seats", "game", "llm", "sim", "perf"}
     if unknown:
         raise ConfigError(f"unknown top-level sections {sorted(unknown)}")
     game = _take(dict(data.get("game", {})), GameConfig, "[game]")
@@ -123,6 +150,7 @@ def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | No
     if "output_dir" in sim_raw:
         sim_raw["output_dir"] = _resolve(sim_raw["output_dir"], base) if not Path(sim_raw["output_dir"]).is_absolute() else Path(sim_raw["output_dir"])
     sim = _take(sim_raw, SimConfig, "[sim]")
+    perf = _take(dict(data.get("perf", {})), PerfConfig, "[perf]")
     seats = []
     for i, raw in enumerate(data.get("seats", [])):
         raw = dict(raw)
@@ -132,7 +160,7 @@ def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | No
         if raw.get("agent_config"):
             raw["agent_config"] = _resolve(raw["agent_config"], base)
         seats.append(_take(raw, SeatConfig, f"seat {i}"))
-    cfg = LabConfig(seats=seats, game=game, llm=llm, sim=sim, source=source)
+    cfg = LabConfig(seats=seats, game=game, llm=llm, sim=sim, source=source, perf=perf)
     validate_config(cfg)
     return cfg
 
@@ -162,6 +190,8 @@ def validate_config(cfg: LabConfig) -> None:
             if provider in BILLED_PROVIDERS and not cfg.llm.allow_billed_inference:
                 raise ConfigError(f"seat {s.name}: provider {provider!r} is billed separately; set "
                                   "llm.allow_billed_inference = true to opt in explicitly")
+    if cfg.perf.recording not in RECORDING_MODES:
+        raise ConfigError(f"perf.recording must be one of {list(RECORDING_MODES)}")
     if humans > 1:
         raise ConfigError("at most one human seat is supported")
     if cfg.sim.games < 1 or cfg.sim.concurrency < 1:

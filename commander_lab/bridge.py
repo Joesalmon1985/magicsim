@@ -6,6 +6,7 @@ own seat may see, which is the basis of hidden-information isolation.
 
 from __future__ import annotations
 
+import http.client
 import itertools
 import json
 import socket
@@ -20,29 +21,92 @@ class BridgeError(RuntimeError):
 
 
 class BridgeClient:
-    def __init__(self, port: int, host: str = "127.0.0.1", timeout: float | None = None):
+    def __init__(self, port: int, host: str = "127.0.0.1", timeout: float | None = None, keepalive: bool = False):
         self.url = f"http://{host}:{port}/mcp"
+        self.host, self.port = host, port
+        self.keepalive = keepalive  # P6: reuse one HTTP/1.1 connection (the bridge sends Content-Length)
+        self._conn: http.client.HTTPConnection | None = None
+        self._last_used = 0.0
         self.timeout = timeout  # None: pass_priority may block for a whole opponent turn
         self._ids = itertools.count(1)
         self.calls: list[tuple[str, float]] = []  # (tool, seconds) for telemetry
+        # P2 profiling: cumulative seconds and counts, split by stage (cheap: a few perf_counter calls)
+        self.timing: dict[str, float] = {"encode_s": 0.0, "http_s": 0.0, "decode_s": 0.0}
+        self.requests = 0
+        self.bytes_out = 0
+        self.bytes_in = 0
 
     def _rpc(self, method: str, params: dict[str, Any] | None = None, timeout: float | None = None) -> Any:
         body = {"jsonrpc": "2.0", "id": next(self._ids), "method": method}
         if params is not None:
             body["params"] = params
+        t0 = time.perf_counter()
+        payload = json.dumps(body).encode()
         req = urllib.request.Request(
             self.url,
-            data=json.dumps(body).encode(),
+            data=payload,
             headers={"Content-Type": "application/json", "Accept": "application/json"},
         )
+        t1 = time.perf_counter()
+        effective_timeout = timeout if timeout is not None else self.timeout
         try:
-            with urllib.request.urlopen(req, timeout=timeout if timeout is not None else self.timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, socket.timeout, ConnectionError) as exc:
+            if self.keepalive:
+                raw = self._post_keepalive(payload, effective_timeout)
+            else:
+                with urllib.request.urlopen(req, timeout=effective_timeout) as resp:
+                    raw = resp.read()
+            t2 = time.perf_counter()
+            data = json.loads(raw.decode("utf-8"))
+        except (urllib.error.URLError, http.client.HTTPException, socket.timeout, ConnectionError, OSError) as exc:
             raise BridgeError(f"{method}: {exc}") from exc
+        t3 = time.perf_counter()
+        self.timing["encode_s"] += t1 - t0
+        self.timing["http_s"] += t2 - t1
+        self.timing["decode_s"] += t3 - t2
+        self.requests += 1
+        self.bytes_out += len(payload)
+        self.bytes_in += len(raw)
         if "error" in data:
             raise BridgeError(f"{method}: {data['error']}")
         return data.get("result")
+
+    # The JDK HttpServer closes keep-alive connections idle for 30 s (sun.net.httpserver.idleInterval);
+    # reconnect well before that rather than risk resending a request (engine calls are not idempotent).
+    KEEPALIVE_IDLE_S = 10.0
+
+    def _post_keepalive(self, payload: bytes, timeout: float | None) -> bytes:
+        """POST on the persistent connection. Never resends: any failure closes the connection and raises."""
+        if self._conn is not None and time.monotonic() - self._last_used > self.KEEPALIVE_IDLE_S:
+            self.close()
+        if self._conn is None:
+            self._conn = http.client.HTTPConnection(self.host, self.port, timeout=timeout)
+        conn = self._conn
+        try:
+            if conn.sock is not None:
+                conn.sock.settimeout(timeout)
+            else:
+                conn.timeout = timeout
+            conn.request("POST", "/mcp", body=payload,
+                         headers={"Content-Type": "application/json", "Accept": "application/json"})
+            resp = conn.getresponse()
+            raw = resp.read()
+        except BaseException:
+            self.close()
+            raise
+        self._last_used = time.monotonic()
+        if resp.will_close:
+            self.close()
+        if resp.status == 202:
+            return b"{}"
+        return raw
+
+    def close(self) -> None:
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except OSError:
+                pass
+            self._conn = None
 
     def initialize(self) -> Any:
         res = self._rpc(
@@ -75,6 +139,20 @@ class BridgeClient:
             out = dict(out) if isinstance(out, dict) else {"text": out}
             out.setdefault("error", out.get("text", "tool error"))
         return out
+
+    def reset_stats(self) -> None:
+        """Start a new game's telemetry on a client reused across games (persistent sessions)."""
+        self.calls = []
+        self.timing = {k: 0.0 for k in self.timing}
+        self.requests = self.bytes_out = self.bytes_in = 0
+
+    def perf_summary(self) -> dict[str, Any]:
+        by_tool: dict[str, list[float]] = {}
+        for tool, secs in self.calls:
+            by_tool.setdefault(tool, []).append(secs)
+        return {"requests": self.requests, "bytes_out": self.bytes_out, "bytes_in": self.bytes_in,
+                **{k: round(v, 3) for k, v in self.timing.items()},
+                "tools": {t: {"n": len(v), "s": round(sum(v), 3)} for t, v in by_tool.items()}}
 
     def wait_ready(self, deadline_s: float = 180) -> None:
         end = time.monotonic() + deadline_s

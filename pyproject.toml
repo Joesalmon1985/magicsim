@@ -13,6 +13,8 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# scripts/perf_bench.py and profile_jfr.py sample process CPU and memory
+bench = ["psutil>=5.9"]
 
 [project.scripts]
 lab = "commander_lab.cli:main"

@@ -196,7 +196,7 @@ def cmd_play(args) -> int:
     from .config import load_config
     from .engine import Engine, ProcessGroup, start_gui_client
     from .factory import make_player
-    from .runner import Server, new_game_id, prepare_seats, run_game
+    from .runner import make_server, new_game_id, prepare_seats, run_game
 
     if getattr(args, "deck", None) and getattr(args, "opponents", None):
         cfg = _table_with_human(args)
@@ -223,12 +223,27 @@ def cmd_play(args) -> int:
     cfg.seats = prepare_seats(cfg, run_dir, log=_print)
     human = next(s for s in cfg.seats if s.type == "human")
     _print("Starting the XMage server (first start builds the card database: a few minutes)...")
-    server = Server(engine, run_dir).start()
+    server = make_server(cfg, engine, run_dir).start()
     gui = ProcessGroup()
     stop = threading.Event()
+    owner = None
+    jvm_properties = None
+    if not getattr(args, "no_owner_images", False):
+        from .xmage_local import discover, prepare_client_profile
+
+        owner = discover(getattr(args, "xmage_home", None))
+        profile = prepare_client_profile(owner, run_dir, server.port, human.name)
+        jvm_properties = profile["jvm_properties"]
+        if owner is not None:
+            _print(f"Using your XMage install's card images read-only: {owner.images_dir}")
+            _print(f"  (client settings copied from your XMage preferences; your registry is not written)")
+        else:
+            _print("No XMage installation found: the client starts with its own (empty) image folder. "
+                   "Set COMMANDER_LAB_XMAGE_HOME or pass --xmage-home to reuse your images.")
     try:
         _print(f"Server on localhost:{server.port}. Opening the XMage client as {human.name}...")
-        start_gui_client(engine, gui, server.port, human.name, run_dir / "gui.log")
+        start_gui_client(engine, gui, server.port, human.name, run_dir / "gui.log",
+                         jvm_properties=jvm_properties, host=server.host)
         game_id = new_game_id(1)
         players = {}
         for i, s in enumerate(cfg.seats):
@@ -243,6 +258,8 @@ def cmd_play(args) -> int:
             print("  1. In the lobby, find the table 'AI Puppeteer' (Commander Free For All, 4 seats).")
             print("  2. Click Join, and choose your deck file:")
             print(f"       {seat.deck}")
+            if owner is not None and owner.deck_folder:
+                print(f"     (or one of your own decks from {owner.deck_folder})")
             print("  3. The game starts as soon as you join (join within 10 minutes).")
             print(" Opponents: " + ", ".join(f"{s.name} ({s.type})" for s in cfg.seats if s is not seat))
             print(" Press Ctrl+C here to abandon the game.")
@@ -260,6 +277,29 @@ def cmd_play(args) -> int:
     finally:
         gui.stop_all()
         server.stop()
+
+
+def cmd_xmage(args) -> int:
+    """Report the owner's XMage install and whether its images cover the given decks (read-only)."""
+    from .decks import parse_decklist
+    from .xmage_local import discover, find_card_image, image_coverage, report
+
+    inst = discover(getattr(args, "xmage_home", None))
+    print(report(inst))
+    if inst is None or not inst.images_dir or not inst.images_dir.is_dir():
+        return 1
+    for f in args.decks or []:
+        if str(f).lower().endswith(".dck"):
+            found, total, missing = image_coverage(inst.images_dir, Path(f))
+            print(f"{Path(f).name}: {found}/{total} cards have an image at the printing the engine uses"
+                  + (f"; missing: {', '.join(missing[:12])}" if missing else ""))
+            continue
+        deck = parse_decklist(Path(f).read_text(encoding="utf-8", errors="replace"), name=Path(f).stem)
+        names = list(dict.fromkeys(list(deck.commanders) + [n for _q, n in deck.cards]))
+        missing = [n for n in names if find_card_image(inst.images_dir, n) is None]
+        print(f"{Path(f).name}: {len(names) - len(missing)}/{len(names)} cards have an image in your collection"
+              + (f"; missing: {', '.join(missing[:12])}{' ...' if len(missing) > 12 else ''}" if missing else ""))
+    return 0
 
 
 def cmd_report(args) -> int:
@@ -330,7 +370,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--name", default="Joe", help="your player name with --deck")
     p.add_argument("--opponents", help="with --deck: three opponent decks by short name, e.g. kinnan,pantlaza,eowyn "
                    "(any of: " + ", ".join(KNOWN_DECKS) + "); each is piloted by the Generalist agent")
+    p.add_argument("--xmage-home", help="your own XMage install folder (default: found from its preferences/shortcuts)")
+    p.add_argument("--no-owner-images", action="store_true",
+                   help="do not reuse your XMage install's card images and settings")
     p.set_defaults(fn=cmd_play)
+
+    x = sub.add_parser("xmage", help="report your own XMage install and its card-image coverage (read-only)")
+    x.add_argument("decks", nargs="*", help="decklists to check image coverage for")
+    x.add_argument("--xmage-home")
+    x.set_defaults(fn=cmd_xmage)
 
     s = sub.add_parser("sim", help="run headless games")
     s.add_argument("--config", required=True)

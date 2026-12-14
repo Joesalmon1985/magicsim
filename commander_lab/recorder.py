@@ -34,13 +34,22 @@ def _dump(obj: Any) -> str:
 
 
 class GameRecorder:
-    def __init__(self, game_dir: Path, game_meta: dict[str, Any]):
+    """mode (P8): "full" (everything, the original), "training" (decision rows without next_observation,
+    rationale and plan), "benchmark" and "minimal" (no decision rows; game.json, events and agent stats).
+    buffered keeps each seat's file open and flushes at finish() instead of reopening it per decision.
+    """
+
+    def __init__(self, game_dir: Path, game_meta: dict[str, Any], mode: str = "full", buffered: bool = False):
         self.dir = Path(game_dir)
-        (self.dir / "decisions").mkdir(parents=True, exist_ok=True)
+        self.mode = mode
+        self.buffered = buffered
+        if mode in ("full", "training"):
+            (self.dir / "decisions").mkdir(parents=True, exist_ok=True)
         (self.dir / "privileged").mkdir(parents=True, exist_ok=True)
-        self.meta = {"schema": GAME_SCHEMA, "started_at": utcnow(), **game_meta}
+        self.meta = {"schema": GAME_SCHEMA, "started_at": utcnow(), **game_meta, "recording": mode}
         self._lock = threading.Lock()
         self._counts: dict[int, int] = {}
+        self._files: dict[int, Any] = {}
         self.write_meta()
 
     @property
@@ -76,6 +85,8 @@ class GameRecorder:
         with self._lock:
             n = self._counts.get(req.seat, 0) + 1
             self._counts[req.seat] = n
+        if self.mode in ("benchmark", "minimal"):
+            return {"decision_id": f"{req.game_id}:s{req.seat}:{n:05d}"}
         rec = {
             "schema": DECISION_SCHEMA,
             "game_id": req.game_id,
@@ -108,11 +119,34 @@ class GameRecorder:
             "restricted": dec.restricted,
             "next_observation": _next_obs(engine_result),
         }
+        if self.mode == "training":
+            # next_observation repeats the next row's observation; rationale and plan are diagnostics
+            for k in ("next_observation", "rationale", "plan"):
+                rec.pop(k, None)
+        line = _dump(rec) + "\n"
+        if self.buffered:
+            with self._lock:
+                f = self._files.get(req.seat)
+                if f is None:
+                    f = self._files[req.seat] = open(self.dir / "decisions" / f"seat{req.seat}.jsonl", "a",
+                                                     encoding="utf-8", buffering=1 << 16)
+                f.write(line)
+            return rec
         with self._lock, open(self.dir / "decisions" / f"seat{req.seat}.jsonl", "a", encoding="utf-8") as f:
-            f.write(_dump(rec) + "\n")
+            f.write(line)
         return rec
 
+    def close_files(self) -> None:
+        with self._lock:
+            for f in self._files.values():
+                try:
+                    f.close()
+                except OSError:
+                    pass
+            self._files.clear()
+
     def finish(self, **outcome: Any) -> None:
+        self.close_files()
         self.meta.update(outcome)
         self.meta["finished_at"] = utcnow()
         try:

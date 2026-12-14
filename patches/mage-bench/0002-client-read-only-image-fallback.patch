@@ -1,0 +1,70 @@
+diff --git a/Mage.Client/src/main/java/org/mage/plugins/card/images/ImageCache.java b/Mage.Client/src/main/java/org/mage/plugins/card/images/ImageCache.java
+index 2a7dde98..06323610 100644
+--- a/Mage.Client/src/main/java/org/mage/plugins/card/images/ImageCache.java
++++ b/Mage.Client/src/main/java/org/mage/plugins/card/images/ImageCache.java
+@@ -73,7 +73,7 @@ public final class ImageCache {
+                 TFile tokenFile;
+ 
+                 // try normal token
+-                path = CardImageUtils.buildImagePathToCardOrToken(info);
++                path = CardImageUtils.buildImagePathToCardOrTokenForRead(info);
+                 tokenFile = getTFile(path);
+ 
+                 // try token from card
+@@ -82,7 +82,7 @@ public final class ImageCache {
+                 if (tokenFile == null || !tokenFile.exists()) {
+                     CardDownloadData tempInfo = new CardDownloadData(info);
+                     tempInfo.setToken(false);
+-                    path = CardImageUtils.buildImagePathToCardOrToken(info);
++                    path = CardImageUtils.buildImagePathToCardOrTokenForRead(info);
+                     tokenFile = getTFile(path);
+                 }
+ 
+@@ -93,7 +93,7 @@ public final class ImageCache {
+                 }
+             } else {
+                 // CARD
+-                path = CardImageUtils.buildImagePathToCardOrToken(info);
++                path = CardImageUtils.buildImagePathToCardOrTokenForRead(info);
+             }
+ 
+             TFile file = getTFile(path);
+diff --git a/Mage.Client/src/main/java/org/mage/plugins/card/utils/CardImageUtils.java b/Mage.Client/src/main/java/org/mage/plugins/card/utils/CardImageUtils.java
+index 5e7fa9bb..83c2681c 100644
+--- a/Mage.Client/src/main/java/org/mage/plugins/card/utils/CardImageUtils.java
++++ b/Mage.Client/src/main/java/org/mage/plugins/card/utils/CardImageUtils.java
+@@ -113,6 +113,34 @@ public final class CardImageUtils {
+         return buildImagePathToTokens() + fixSetNameForWindows(setCode) + File.separator;
+     }
+ 
++    /**
++     * Commander Lab: optional read-only image folder, for example the images of a separately
++     * installed XMage client. Only image reads (ImageCache) consult it. Downloads, the start-up
++     * clean-up, mana symbols and temp files keep using getImagesDir(), so this folder is never
++     * written to, renamed or cleaned.
++     */
++    public static final String READ_ONLY_FALLBACK_DIR_PROPERTY = "xmage.images.readOnlyFallbackDir";
++
++    public static String buildImagePathToCardOrTokenForRead(CardDownloadData card) {
++        String primary = buildImagePathToCardOrToken(card);
++        String fallbackRoot = System.getProperty(READ_ONLY_FALLBACK_DIR_PROPERTY, "");
++        if (fallbackRoot.isEmpty() || PreferencesDialog.isSaveImagesToZip()) {
++            return primary;
++        }
++        if (new File(primary).isFile()) {
++            return primary;
++        }
++        String root = getImagesDir();
++        if (!primary.startsWith(root)) {
++            return primary;
++        }
++        while (fallbackRoot.endsWith(File.separator) || fallbackRoot.endsWith("/")) {
++            fallbackRoot = fallbackRoot.substring(0, fallbackRoot.length() - 1);
++        }
++        String alternative = fallbackRoot + primary.substring(root.length());
++        return new File(alternative).isFile() ? alternative : primary;
++    }
++
+     public static String buildImagePathToCardOrToken(CardDownloadData card) {
+         String setPath = buildImagePathToSet(card);
+ 

@@ -18,7 +18,7 @@ from typing import Any
 
 from . import __version__
 from .bridge import BridgeClient
-from .config import BRIDGE_TYPES, LabConfig, SeatConfig
+from .config import BRIDGE_TYPES, LabConfig, PerfConfig, SeatConfig
 from .decks import Deck, parse_decklist
 from .engine import (REPO_ROOT, Engine, EngineError, ProcessGroup, free_port, release_server_dir, start_bridge,
                      start_server, start_spectator)
@@ -65,11 +65,23 @@ class Server:
     port: int = 0
     group: ProcessGroup = field(default_factory=ProcessGroup)
     games: int = 0
+    start_s: float | None = None          # how long the last start took (P2 profiling)
+    unreported_start_s: float | None = None  # charged to the next game's perf record, then cleared
+    perf: PerfConfig = field(default_factory=PerfConfig)
+
+    @property
+    def host(self) -> str:
+        """Address clients use: 127.0.0.1 with perf.loopback, else "localhost" (which XMage rewrites to the LAN IP)."""
+        return "127.0.0.1" if self.perf.loopback else "localhost"
 
     def start(self) -> Server:
+        t0 = time.monotonic()
         self.port = free_port(17171, span=9)  # main port and secondaryBindPort (+8)
         self.dir = self.run_dir / f"server-{self.port}"
-        start_server(self.engine, self.group, self.port, self.dir)
+        start_server(self.engine, self.group, self.port, self.dir, heap_mb=self.perf.server_heap_mb,
+                     extra_jvm=perf_jvm_flags(self.perf), bind="127.0.0.1" if self.perf.loopback else None,
+                     poll_s=self.perf.ready_poll_s)
+        self.start_s = self.unreported_start_s = round(time.monotonic() - t0, 3)
         return self
 
     def alive(self) -> bool:
@@ -81,6 +93,19 @@ class Server:
         if getattr(self, "dir", None) is not None:
             time.sleep(1.0)  # let Windows release the file handles of the killed JVM
             release_server_dir(self.engine, self.dir)
+
+
+def perf_jvm_flags(perf: PerfConfig) -> list[str]:
+    flags = list(perf.jvm_flags)
+    if perf.tcp_no_delay:
+        flags.append("-Dxmage.remoting.tcpNoDelay=true")
+    if perf.no_compress:
+        flags.append("-Dxmage.network.nocompress=true")
+    return flags
+
+
+def make_server(cfg: LabConfig, engine: Engine, run_dir: Path) -> "Server":
+    return Server(engine, run_dir, perf=cfg.perf)
 
 
 @dataclass
@@ -139,9 +164,49 @@ def parse_privileged_outcome(game_dir: Path, names: list[str]) -> dict[str, Any]
     return {"eliminated": eliminated, "turns": turns, "winner": winner, "game_over": game_over}
 
 
+class OutcomeTracker:
+    """Follows the privileged event logs incrementally (only new complete lines), for the monitor loop.
+
+    The final outcome is still taken from a full parse_privileged_outcome() so results are identical.
+    """
+
+    def __init__(self, game_dir: Path, names: list[str]):
+        self.files = [game_dir / "privileged" / "server_game_events.jsonl", game_dir / "privileged" / "game_events.jsonl"]
+        self.offsets = [0, 0]
+        self.names = names
+        self.turns = None
+        self.game_over = False
+
+    def update(self) -> dict[str, Any]:
+        for k, path in enumerate(self.files):
+            try:
+                with open(path, "rb") as f:
+                    f.seek(self.offsets[k])
+                    chunk = f.read()
+            except OSError:
+                continue
+            end = chunk.rfind(b"\n")
+            if end < 0:
+                continue
+            self.offsets[k] += end + 1
+            for line in chunk[:end].splitlines():
+                if k == 1 and b'"game_over"' not in line:
+                    continue
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                t = e.get("type")
+                if k == 0 and t == "turn_change" and e.get("turn") is not None:
+                    self.turns = e["turn"]
+                elif t == "game_over":
+                    self.game_over = True
+        return {"turns": self.turns, "game_over": self.game_over}
+
+
 def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player], run_dir: Path, game_id: str,
              server: Server, run_id: str, game_seed: int | None = None, stop: threading.Event | None = None,
-             on_status=None, human_launcher=None) -> GameOutcome:
+             on_status=None, human_launcher=None, session=None) -> GameOutcome:
     """Play one game to completion (or limit). `players` maps seat index -> Player for bridge seats."""
     stop = stop or threading.Event()  # external: user interrupt for the whole run
     game_stop = threading.Event()     # internal: this game is over, stop its seats
@@ -158,7 +223,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         "telemetry": {}, "limits": {"max_runtime_minutes": cfg.game.max_runtime_minutes,
                                     "max_decisions_per_seat": cfg.game.max_decisions_per_seat,
                                     "max_requests_per_seat": cfg.llm.max_requests_per_seat},
-    })
+    }, mode=cfg.perf.recording, buffered=cfg.perf.buffered_recording)
     status = lambda msg: on_status(f"[{game_id}] {msg}") if on_status else None  # noqa: E731
 
     # Player configuration for the table: bridge and human seats reserve HUMAN slots.
@@ -172,16 +237,36 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
     controllers: list[SeatController] = []
     errors: list[dict[str, Any]] = []
     t_start = time.monotonic()
+    marks: dict[str, float] = {}  # P2 profiling: monotonic time of each lifecycle step
+    mark = lambda name: marks.setdefault(name, time.monotonic())  # noqa: E731
+    polls = 0
+    if session is not None:
+        server_start_s, session.unreported_start_s = session.unreported_start_s, None
+    else:
+        server_start_s, server.unreported_start_s = server.unreported_start_s, None
     status_final, reason = "failed", "engine_error"
     try:
         rec.event("game_start", seats=names)
-        spec = start_spectator(engine, group, server.port, game_dir, players_config(table_seats, cfg.game.game_type,
-                               cfg.game.deck_type), show_window=cfg.game.show_spectator_window)
-        spec_log = game_dir / "privileged" / "spectator.log"
+        perf = cfg.perf
+        jvm_extra = perf_jvm_flags(perf)
         bridge_seats = [i for i, s in enumerate(seats) if s.type in BRIDGE_TYPES]
         waiting_humans = any(s.type == "human" for s in seats)
         table_id = None
-        if bridge_seats or waiting_humans:
+        clients: dict[int, BridgeClient] = {}
+        if session is not None:
+            spec = None
+            spec_log = session.dir / "spectator.log"
+            table_id, clients = session.begin_game(game_dir, seats, players_config(table_seats, cfg.game.game_type,
+                                                                                  cfg.game.deck_type))
+            mark("table_ready")
+            mark("bridges_launched")
+            status(f"table {table_id} joined by {len(clients)} persistent bridges")
+        else:
+            spec = start_spectator(engine, group, server.port, game_dir, players_config(table_seats, cfg.game.game_type,
+                                   cfg.game.deck_type), show_window=cfg.game.show_spectator_window,
+                                   heap_mb=perf.spectator_heap_mb, host=server.host, extra_jvm=jvm_extra)
+            spec_log = game_dir / "privileged" / "spectator.log"
+        if session is None and (bridge_seats or waiting_humans):
             def table_ready() -> bool:
                 nonlocal table_id
                 if spec_log.exists():
@@ -190,20 +275,24 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                         table_id = m.group(2)
                         return True
                 return False
-            wait_for(table_ready, 300, "table creation", spec, spec_log)
+            wait_for(table_ready, 300, "table creation", spec, spec_log, interval=perf.ready_poll_s)
+            mark("table_ready")
             status(f"table {table_id} created")
         # Start every bridge JVM at once (each joins the table by id), then attach a controller to each.
-        clients: dict[int, BridgeClient] = {}
-        for i in bridge_seats:
+        for i in ([] if session is not None else bridge_seats):
             mcp_port = free_port(19000 + server.port % 100 * 10 + i)
             start_bridge(engine, group, server.port, seats[i].name, seats[i].deck, mcp_port,
                          game_dir / "privileged" / f"seat{i}", table_id=table_id,
-                         max_interactions_per_turn=cfg.game.bridge_max_interactions_per_turn)
-            clients[i] = BridgeClient(mcp_port)
+                         max_interactions_per_turn=cfg.game.bridge_max_interactions_per_turn,
+                         heap_mb=perf.bridge_heap_mb, host=server.host, extra_jvm=jvm_extra,
+                         bridge_log=perf.recording == "full")
+            clients[i] = BridgeClient(mcp_port, keepalive=perf.http_keepalive)
+        mark("bridges_launched")
         for i in bridge_seats:
             seat = seats[i]
             client = clients[i]
-            client.wait_ready(240)
+            if session is None:
+                client.wait_ready(240)
             info = SeatInfo(game_id=game_id, seat=i, name=seat.name, commander=metas[i]["commander"] or "unknown",
                             decklist=metas[i]["decklist"], deck_name=decks[i].name,
                             opponents=[{"name": m["name"], "commander": m["commander"]} for j, m in enumerate(metas) if j != i])
@@ -218,16 +307,24 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             ctl.start()
             rec.event("seat_ready", seat=i, mcp_port=client.url)
             status(f"seat {i} {seat.name} ({seat.type}) joined")
+        mark("seats_ready")
         if waiting_humans and human_launcher:
             human_launcher(server.port, [s for s in seats if s.type == "human"][0])
         deadline = t_start + cfg.game.max_runtime_minutes * 60
         last_turns, last_progress = None, time.monotonic()
+        tracker = OutcomeTracker(game_dir, names) if perf.incremental_outcome else None
         while True:
+            polls += 1
             if stop.is_set():
                 status_final, reason = "interrupted", "user_interrupt"
                 break
-            if spec.poll() is not None:
+            if spec is not None and spec.poll() is not None:
+                mark("game_over_detected")
                 status_final, reason = "completed", "game_over"
+                break
+            if session is not None and not session.alive():
+                errors.append({"ts": time.time(), "where": "session", "message": "a persistent process exited"})
+                status_final, reason = "failed", "process_exited"
                 break
             if not server.alive():
                 errors.append({"ts": time.time(), "where": "server", "message": "XMage server exited (see server.log)"})
@@ -237,7 +334,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 errors.append({"ts": time.time(), "where": "spectator", "message": "lost the server connection"})
                 status_final, reason = "failed", "spectator_disconnected"
                 break
-            outcome_now = parse_privileged_outcome(game_dir, names)
+            outcome_now = tracker.update() if tracker else parse_privileged_outcome(game_dir, names)
             if outcome_now["turns"] != last_turns:
                 last_turns, last_progress = outcome_now["turns"], time.monotonic()
             elif cfg.game.stall_minutes and time.monotonic() - last_progress > cfg.game.stall_minutes * 60:
@@ -248,7 +345,8 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 status_final, reason = "failed", "engine_stall"
                 break
             if outcome_now["game_over"]:
-                time.sleep(2)
+                mark("game_over_detected")
+                time.sleep(perf.game_over_grace_s)
                 status_final, reason = "completed", "game_over"
                 break
             if controllers and any(c.paused for c in controllers) and cfg.llm.max_pause_minutes <= 0:
@@ -263,7 +361,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 status_final, reason = "timeout", "max_runtime"
                 rec.event("timeout", seat=None, reason="max_runtime", minutes=cfg.game.max_runtime_minutes)
                 break
-            time.sleep(1.0)
+            time.sleep(perf.monitor_interval_s)
     except EngineError as exc:
         errors.append({"ts": time.time(), "where": "engine", "message": str(exc)[:2000]})
         status_final, reason = "failed", "engine_error"
@@ -272,10 +370,23 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         stop.set()
         raise
     finally:
+        mark("loop_exit")
         game_stop.set()
         group.stop_all()
+        if session is not None:
+            if status_final == "completed":
+                session.wait_game_end(game_dir)
+            else:
+                session.broken = True
+                session.stop()  # unblocks seat threads waiting on the bridges
+        mark("processes_stopped")
         for c in controllers:
             c.join(timeout=10)
+        if session is not None and any(c.is_alive() for c in controllers):
+            # A seat thread still talking to a persistent bridge could act in the next game: never reuse it.
+            errors.append({"ts": time.time(), "where": "session", "message": "a seat thread did not finish"})
+            session.broken = True
+            session.stop()
         out = parse_privileged_outcome(game_dir, names)
         winner = out["winner"]
         if status_final == "completed" and not out["game_over"] and winner is None:
@@ -284,12 +395,22 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         if status_final == "completed" and winner is None:
             reason = "draw_or_unknown"
         telemetry = {str(c.info.seat): c.stats.summary() for c in controllers}
+        firsts = [c.first_decision_at for c in controllers if c.first_decision_at]
+        if firsts:
+            marks["first_decision"] = min(firsts)
+        rel = {k: round(v - t_start, 3) for k, v in sorted(marks.items(), key=lambda kv: kv[1])}
+        perf = {"marks_s": rel, "server_start_s": server_start_s, "monitor_polls": polls,
+                "startup_s": rel.get("first_decision"),
+                "active_s": (round(marks["game_over_detected"] - marks["first_decision"], 3)
+                             if "game_over_detected" in marks and "first_decision" in marks else None),
+                "seats": {str(c.info.seat): c.perf_summary() for c in controllers}}
         for c in controllers:
             if c.error and not any(e.get("message") == c.error for e in errors):
                 errors.append({"ts": time.time(), "where": c.name, "message": c.error})
         rec.finish(status=status_final, termination_reason=reason, winner=winner,
                    winner_seat=names.index(winner) if winner in names else None,
-                   elimination_order=out["eliminated"], turns=out["turns"], errors=errors, telemetry=telemetry)
+                   elimination_order=out["eliminated"], turns=out["turns"], errors=errors, telemetry=telemetry,
+                   perf=perf)
         agent_stats = {}
         for i, p in players.items():
             try:
@@ -301,13 +422,55 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         if agent_stats:
             (game_dir / "agents.json").write_text(json.dumps(agent_stats, indent=1, default=str), encoding="utf-8")
         try:
-            from .report import game_summary
-            (game_dir / "summary.md").write_text(game_summary(game_dir), encoding="utf-8")
+            if cfg.perf.recording != "minimal":
+                from .report import game_summary
+                (game_dir / "summary.md").write_text(game_summary(game_dir), encoding="utf-8")
         except Exception as exc:  # noqa: BLE001
             rec.event("summary_error", message=str(exc)[:500])
+        try:
+            apply_retention(game_dir, cfg.perf.recording, status_final)
+        except OSError as exc:
+            rec.event("retention_error", message=str(exc)[:500])
+        perf["shutdown_s"] = round(time.monotonic() - marks.get("loop_exit", time.monotonic()), 3)
+        rec.meta["perf"] = perf
+        rec.write_meta()
     return GameOutcome(game_id=game_id, status=status_final, termination_reason=reason, winner=winner,
                        winner_seat=names.index(winner) if winner in names else None,
                        elimination_order=out["eliminated"], turns=out["turns"], game_dir=game_dir)
+
+
+PRIVILEGED_EVENT_LOGS = ("server_game_events.jsonl", "game_events.jsonl")
+
+
+def apply_retention(game_dir: Path, mode: str, status: str) -> None:
+    """P8: after the outcome is recorded, shrink privileged files for the lighter recording modes.
+
+    Failed, timed-out or interrupted games always keep everything, whatever the mode.
+    training: privileged event logs are gzipped (kept for audits); benchmark and minimal: they are
+    deleted, and per-process stdout logs are deleted unless they are error logs with content.
+    """
+    import gzip
+    import shutil
+
+    if mode == "full" or status != "completed":
+        return
+    priv = game_dir / "privileged"
+    for name in PRIVILEGED_EVENT_LOGS:
+        f = priv / name
+        if not f.exists():
+            continue
+        if mode == "training":
+            with open(f, "rb") as src, gzip.open(f.with_suffix(f.suffix + ".gz"), "wb", compresslevel=6) as dst:
+                shutil.copyfileobj(src, dst)
+        f.unlink()
+    if mode in ("benchmark", "minimal"):
+        for f in list(priv.rglob("*.log")) + list(priv.rglob("bridge.jsonl")):
+            if "error" in f.name and f.stat().st_size > 0:
+                continue
+            f.unlink()
+    if mode == "minimal":
+        for name in ("agents.json", "summary.md"):
+            (game_dir / name).unlink(missing_ok=True)
 
 
 def new_game_id(index: int) -> str:
