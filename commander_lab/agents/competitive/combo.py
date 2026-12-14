@@ -2,7 +2,7 @@
 
 * **Intents.** A loop step is often several engine prompts: select a permanent, pick which of its abilities,
   choose the ability's target, then answer its triggers ("Untap that permanent?"). The specialist that chose the
-  step attaches an ``intent`` feature to its recommendation; when that recommendation wins, the player stores the
+  step attaches a ``combo_intent`` feature to its recommendation; when that recommendation wins, the player stores the
   intent and :class:`IntentSpecialist` answers the follow-up prompts the way the step needs them. An intent lives
   for one turn and a few decisions.
 * **Loop guard.** Every loop is bounded: a per-turn action cap and a no-progress check (the loop's own progress

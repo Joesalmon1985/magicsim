@@ -669,3 +669,21 @@ def test_discard_and_bottom_keep_combo_pieces_and_early_mana():
                     (712, "Thassa's Oracle")):
         name, why = picked(i)
         assert name != lost, (i, why)
+
+
+def test_a_generalist_intent_feature_is_not_taken_for_a_combo_intent():
+    # iteration 01 RogThras goldfish g01-3aad: the targeting specialist's string feature 'intent' crashed the seat
+    a = agent("rogthras")
+    opp = player("Kinnan", battlefield=[creature("Llanowar Elves", 1, 1)])
+    req = request(me=player("Me", me=True, battlefield=[land("Forest")], commanders=["Rograkh, Son of Rohgahh"]),
+                  opps=[opp], response_type="index", action_type="GAME_TARGET",
+                  message="Select a creature to copy (Phantasmal Image)",
+                  choices=[{"name": "Llanowar Elves", "id": "c1", "index": 0}])
+    decide(a, req)
+    from types import SimpleNamespace
+    d = a.decide(req)      # a live decision first, then the recorded crash: a string 'intent' feature leading
+    ctx = SimpleNamespace(view=SimpleNamespace(turn=2), kind="target", req=req, memory=a.memory)
+    verdict = SimpleNamespace(lead="targeting", action=d.params, reason="harmful_opposing_permanent",
+                              contributions=[{"features": {"intent": "harmful_opposing_permanent"}}])
+    a._record(ctx, verdict)
+    assert not isinstance(a.memory.__dict__.get("cedh_intent"), str)

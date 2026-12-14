@@ -188,8 +188,8 @@ class CompetitivePlayer(GeneralistPlayer):
         s = self.stats
         s["last_turn"] = ctx.view.turn
         for f in feats[:1]:     # the leading contribution's planned follow-ups (combo.py intents)
-            if f.get("intent"):
-                store_intent(ctx, f["intent"])
+            if isinstance(f.get("combo_intent"), dict):
+                store_intent(ctx, f["combo_intent"])
             if f.get("engine"):
                 s["engine"] = dict(f["engine"], turn=ctx.view.turn)
                 s["engine_actions"] = s.get("engine_actions", 0) + 1

@@ -19,8 +19,7 @@ The pilot never reached a combo stage (see 2) and never attempted either line.
   (Gifts in hand T20 to T34, never cast). Only one tutor was cast in 34 turns: Vampiric Tutor at T16 for Thassa's Oracle,
   paid with a Lotus Petal. Demonic Tutor was cast at T34, in the winning turn.
 - Mana development: land drops stalled at 3 lands plus Sol Ring until about T26. Rhystic Study, Grinding Station, Mystic Remora,
-  Lion's Eye Diamond and Smothering Tithe were cast instead. The commander cast attempts at T19 to T21 (rows 278-294) did not resolve.
-  Kraum was only on the battlefield much later.
+  Lion's Eye Diamond and Smothering Tithe were cast instead. The pilot chose "cast the commander" at T19-T21 (rows 278-311); I did not check why Kraum did not stick then.
 
 ## 3. First turn it could have won
 Honest answer: no turn in this game, because the colours were missing.
@@ -75,7 +74,7 @@ Four mulligans (one free, then 6, 5, 4), final keep of 4 cards: Exotic Orchard, 
 - Row 3, 6 cards after bottoming Lotus Petal: Culling the Weak, Final Fortune, Gemstone Caverns, Mnemonic Betrayal, Tainted Pact,
   Verdant Catacombs: mulliganed ("2 lands, 1 fast mana"). Borderline; a 6-card with 2 lands, Gemstone Caverns and Pact is
   playable in cEDH.
-- Row 6: the 7 drawn were Ad Nauseam, Ancient Tomb, Flash Photography, Grinding Station, Lotus Petal, Professional
+- Rows 4-6: the 7 drawn were Ad Nauseam, Ancient Tomb, Flash Photography, Grinding Station, Lotus Petal, Professional
   Face-Breaker, Thassa's Oracle; it bottomed Lotus Petal and Flash Photography first, leaving only Ancient Tomb as a source, then mulliganed
   to 4 for "too few mana sources". The bottoming step (SacrificeSpecialist again, "bottom: Lotus Petal is the least useful
   (1.0)", rows 2 and 4) throws out cheap mana first, which then makes the keep decision fail.
@@ -88,5 +87,4 @@ Four mulligans (one free, then 6, 5, 4), final keep of 4 cards: Exotic Orchard, 
 - Latency (688 rows with a `latency_ms`; the 75 forced rows have none): mean 2.0 ms, p95 3.6 ms, max 16.5 ms. Agent
   thinking time is not an issue; the 103.6 s game time is the engine.
 - No invalid attempts (summary.md).
-- Dead time: most T1-T20 rows are "pass: engine lists no playable spells" or "pass priority" (only about 190 rows are a real
-  play), because the pilot was colour-starved and kept 7-8 cards.
+- Most T1-T20 rows are "pass: engine lists no playable spells" or "pass priority"; the pilot had little it could legally cast.

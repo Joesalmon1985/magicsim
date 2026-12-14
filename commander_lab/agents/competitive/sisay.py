@@ -87,7 +87,7 @@ class SisayEngineSpecialist(Specialist):
             if c is None:
                 return []
             return [self.rec({"choice": choice_key(c)}, 120.0, f"{state['line']}: {why}", line=state["line"],
-                             intent=it, engine=state)]
+                             combo_intent=it, engine=state)]
 
         # 1. ping
         if doom is not None and not doom.tapped and fp.get("B", 0) >= 1 and fp.get("R", 0) >= 1 and total >= PING \
