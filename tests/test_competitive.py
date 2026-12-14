@@ -713,3 +713,28 @@ def test_colour_prompts_pay_what_the_cost_still_needs():
             colours.append(next(c["description"] for c in r["legal"]["choices"] if str(c.get("index")) == d.params["choice"]
                                 or c.get("id") == d.params["choice"]))
     assert len(colours) == 4 and len(set(colours)) == 4, colours
+
+
+def test_basalt_loop_restarts_from_lands_once_and_holds_other_spells():
+    # iteration 01 (Kinnan goldfish g01-2dc4): Basalt was left tapped in round 5 (Phyrexian Metamorph was cast with
+    # the loop's mana at 8 of 12) and, since it never untaps in the untap step, stayed tapped for 12 rounds
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+
+    def me(pool=0):
+        m = _kinnan_me([thr, land("Island")])
+        for p in m["battlefield"]:
+            if p.get("name") == "Basalt Monolith":
+                p["tapped"] = True
+        if pool:
+            m["mana_pool"] = {"C": pool}
+        m["is_active"] = True
+        return m
+
+    d = decide(a, request(me=me(), opps=OPPS, choices=[BASALT_UNTAP]))
+    assert d.params == {"choice": "pB"} and "restart" in d.rationale, d.rationale
+    again = decide(a, request(me=me(), opps=OPPS, choices=[BASALT_UNTAP]))
+    assert "restart" not in again.rationale     # once per turn
+    meta = cast("Phyrexian Metamorph", "pM", "{3}{U/P}")
+    d = decide(a, request(me=me(pool=2), opps=OPPS, choices=[BASALT_UNTAP, meta]))
+    assert d.params != {"choice": "pM"}, d.rationale

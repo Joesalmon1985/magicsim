@@ -839,6 +839,11 @@ class CedhAskSpecialist(Specialist):
 
 # ---- 8. productive loops (Basalt Monolith + Kinnan / Nyxbloom) -------------------------------------------------------
 
+def view_main(ctx: Context) -> bool:
+    """Our own main phase with nothing on the stack."""
+    return bool(ctx.view.my_turn and ctx.view.is_main_phase and not ctx.view.stack)
+
+
 class LoopExecutionSpecialist(Specialist):
     """Runs a recognised productive loop a bounded number of times for a defined outlet, never an open-ended loop.
 
@@ -889,6 +894,16 @@ class LoopExecutionSpecialist(Specialist):
                                     loop=rec["done"]))
                 break
             if pool_total(ctx) < 3:
+                # Basalt never untaps in the untap step: a rock left tapped strands the line for the rest of the
+                # game (iteration 01, Kinnan goldfish g01-2dc4: tapped from round 5 to 17). Once per turn, with
+                # the mana in untapped sources and nothing of ours pending, the first untap is paid from lands.
+                # Never more than once (stacked untaps paid from painlands killed a goldfish Kinnan in cedh2).
+                if rec["done"] == 0 and not rec.get("boot") and st.mana.total >= 3 and view_main(ctx):
+                    rec["boot"] = 1
+                    rec["done"] += 1
+                    out.append(self.rec({"choice": choice_key(c)}, 35.0,
+                                        f"{lid}: untap {rock} from lands to restart the loop", line=lid, loop=1))
+                    break
                 continue    # the untap would be paid from lands (painlands killed a goldfish Kinnan this way)
             rec["done"] += 1
             out.append(self.rec({"choice": choice_key(c)}, 35.0,
@@ -897,6 +912,26 @@ class LoopExecutionSpecialist(Specialist):
             break
         if not out:
             out.extend(self._spend_on_outlet(ctx, st))
+        out.extend(self._hold_mid_loop(ctx, st))
+        return out
+
+    @staticmethod
+    def _hold_mid_loop(ctx: Context, st: CedhState) -> list[Recommendation]:
+        """While a loop is short of its target this turn, other spells wait: iteration 01 (Kinnan goldfish
+        g01-2dc4) cast Phyrexian Metamorph with the loop's floating mana at 8 of 12 and left Basalt tapped."""
+        mem = ctx.memory.__dict__.get("cedh_loops", {})
+        live = [(lid, r) for (turn, lid), r in mem.items()
+                if turn == ctx.view.turn and 0 < r["done"] < (r["target"] or 0)]
+        if not live:
+            return []
+        lid = live[0][0]
+        s = st.status(lid)
+        keep = set(s.line.pieces) | set(s.line.outlets) if s is not None else set()
+        out = []
+        for c in ctx.choices:
+            if is_cast(c) and _name(c) not in keep:
+                out.append(LoopExecutionSpecialist().rec({"choice": choice_key(c)}, -40.0,
+                                                         f"{lid}: finish the loop before casting {_name(c)}"))
         return out
 
     def _spend_on_outlet(self, ctx: Context, st: CedhState) -> list[Recommendation]:
