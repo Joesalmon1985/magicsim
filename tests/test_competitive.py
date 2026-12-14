@@ -643,3 +643,29 @@ def test_sisay_engine_needs_a_net_positive_source_and_stays_bounded():
         d = decide(b, request(me=_sisay_me(pool={"G": 3}, bloom_tapped=True, doom_tapped=True), opps=OPPS,
                               choices=SISAY_CHOICES))
     assert "sisay_engine" not in d.rationale, d.rationale
+
+
+# ---- card priority: discard and bottom (iteration 01, Blue Farm goldfish g01-3259) -------------------------------
+
+def _replay(row):
+    import inspect
+    names = set(inspect.signature(LegalSpec).parameters)
+    legal = LegalSpec(**{k: v for k, v in row["legal"].items() if k in names})
+    return DecisionRequest(game_id="replay", seat=row["seat"], player_name="BlueFarm", seq=1,
+                           action_type=row["decision_type"], message=row["message"], context=row["context"],
+                           turn=row["turn"], step=row["step"], active_player=row["active_player"],
+                           observation=row["observation"], legal=legal)
+
+
+def test_discard_and_bottom_keep_combo_pieces_and_early_mana():
+    rows = json.loads((ROOT / "tests/fixtures/iter01-bluefarm-discards.json").read_text(encoding="utf-8"))
+
+    def picked(i):
+        r = rows[str(i)]
+        d = decide(agent("bluefarm", name="BlueFarm"), _replay(r))
+        return next(c["name"] for c in r["legal"]["choices"] if c["id"] == d.params["choice"]), d.rationale
+
+    for i, lost in ((2, "Lotus Petal"), (4, "Lotus Petal"), (173, "Demonic Consultation"), (298, "Tainted Pact"),
+                    (712, "Thassa's Oracle")):
+        name, why = picked(i)
+        assert name != lost, (i, why)

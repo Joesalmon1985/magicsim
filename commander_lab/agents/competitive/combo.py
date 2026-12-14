@@ -161,3 +161,55 @@ def perm_named(ctx: Context, name: str):
 
 def activate_choice(ctx: Context, name: str) -> dict[str, Any] | None:
     return next((c for c in ctx.choices if str(c.get("name") or "") == name and c.get("action") == "activate"), None)
+
+
+# ---- card priority: what never to discard or bottom -----------------------------------------------------------------
+
+class KeepSpecialist(Specialist):
+    """Discard, bottom and similar 'lose a card from hand' prompts. The generalist throws away the cheapest card,
+    which in cEDH is the combination: iteration 01 (Blue Farm goldfish) discarded Demonic Consultation, Tainted Pact
+    and Thassa's Oracle at cleanup and bottomed Lotus Petal on two mulligans. This keeps, in order: pieces of a line
+    that is not dormant, tutors that find a missing piece of the best line, mana while we are short of it (lands and
+    fast mana with fewer than four lands out), and pieces of any catalogued line. Everything else is left to the
+    generalist's lowest-value rule."""
+
+    id = "keep"
+    kinds = ("target",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        from ..generalist.specialists import target_intent
+        from .plans import tutor_can_find
+        from .roles import role_of
+
+        what, _ = target_intent(ctx)
+        if what not in ("discard", "bottom"):
+            return []
+        st = getattr(ctx, "cedh", None)
+        if st is None:
+            return []
+        hand_ids = {str(h.id) for h in ctx.view.hand}
+        live = {p for s in st.statuses if s.stage != "dormant" for p in s.line.pieces}
+        every = {p for s in st.statuses for p in s.line.pieces}
+        best = st.best
+        missing = list(best.in_library) if best is not None else []
+        lands_out = len(ctx.view.me.lands)
+        out = []
+        for c in ctx.choices:
+            key = choice_key(c)
+            if key not in hand_ids and ctx.view.perms_by_id.get(key) is not None:
+                continue        # a permanent (sacrifice-like prompt): not a hand card
+            name = str(c.get("name") or "")
+            role = role_of(name, ctx.catalogue)
+            e = ctx.catalogue.get(name) or {}
+            if name in live:
+                out.append(self.rec({"choice": key}, -30.0, f"keep {name}: a piece of a live line", keep="line"))
+            elif missing and role.adviser in ("tutor", "finale") and any(tutor_can_find(name, p, ctx.catalogue)
+                                                                         for p in missing):
+                out.append(self.rec({"choice": key}, -15.0, f"keep {name}: it finds {missing[0]}", keep="tutor"))
+            elif lands_out < 4 and ("Land" in (e.get("types") or []) or role.adviser in ("fast_mana", "mana_rock",
+                                                                                          "mana_dork")):
+                out.append(self.rec({"choice": key}, -10.0, f"keep {name}: mana while we have {lands_out} lands",
+                                    keep="mana"))
+            elif name in every:
+                out.append(self.rec({"choice": key}, -6.0, f"keep {name}: a combination piece", keep="piece"))
+        return out
