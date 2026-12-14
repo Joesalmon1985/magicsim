@@ -7,7 +7,7 @@
 
 [game]
 max_runtime_minutes = 60
-stall_minutes = 10
+stall_minutes = 5                  # games take 1-2 minutes; no decision for 5 is a stall
 engine_seed = true
 
 [sim]

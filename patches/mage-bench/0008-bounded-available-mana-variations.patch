@@ -1,9 +1,9 @@
 diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java
 new file mode 100644
-index 00000000..892f436a
+index 00000000..936e5339
 --- /dev/null
 +++ b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,78 @@
 +package org.mage.test.utils;
 +
 +import mage.Mana;
@@ -40,6 +40,35 @@ index 00000000..892f436a
 +    }
 +
 +    @Test
++    public void testKinnanBoardWithTriggeredManaStaysFast() {
++        // Kinnan adds mana whenever a nonland permanent is tapped for mana: every option of every source fires
++        // triggers while the available mana is estimated. Seen stalling a cEDH game for minutes before patch 0008.
++        addCard(Zone.BATTLEFIELD, playerA, "Kinnan, Bonder Prodigy", 1);
++        addCard(Zone.BATTLEFIELD, playerA, "Talisman of Curiosity", 4);
++        addCard(Zone.BATTLEFIELD, playerA, "Fyndhorn Elves", 3);
++        addCard(Zone.BATTLEFIELD, playerA, "Birds of Paradise", 3);
++        addCard(Zone.BATTLEFIELD, playerA, "Breeding Pool", 4);
++        addCard(Zone.BATTLEFIELD, playerA, "Tropical Island", 4);
++        addCard(Zone.BATTLEFIELD, playerA, "Yavimaya Coast", 3);
++
++        setStopAt(3, PhaseStep.UPKEEP);
++        execute();
++        long t0 = System.currentTimeMillis();
++        ManaOptions manaOptions = playerA.getAvailableManaTest(currentGame);
++        long ms = System.currentTimeMillis() - t0;
++
++        Assert.assertTrue("variations bounded: " + manaOptions.size(), manaOptions.size() <= ManaOptions.MAX_VARIATIONS);
++        int most = 0;
++        for (Mana m : manaOptions) {
++            most = Math.max(most, m.count());
++        }
++        // XMage's own estimate for this board (11 lands, 4 talismans, 6 dorks, Kinnan's extra mana); checked to be
++        // the same with and without patch 0008's change to addManaVariation
++        Assert.assertEquals("most mana available", 28, most);
++        Assert.assertTrue("calculation took " + ms + " ms", ms < 10000);
++    }
++
++    @Test
 +    public void testLimitKeepsMostManaDeterministically() {
 +        ManaOptions options = new ManaOptions();
 +        for (int i = 0; i < 10; i++) {
@@ -70,10 +99,32 @@ index 911c89f6..a7e6f148 100644
  
      /**
 diff --git a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
-index 000e6104..d2f77076 100644
+index 000e6104..cd1c55a0 100644
 --- a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
 +++ b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
-@@ -536,6 +536,30 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+@@ -98,12 +98,16 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+         List<Mana> copy = new ArrayList<>(this);
+         this.clear();
+         for (Mana netMana : netManas) {
++            // commander-lab patch 0008: the replacement/trigger check depends only on the ability and the produced
++            // mana, so run it once per produced option instead of once per existing variation (each call fires
++            // events and applies continuous effects; on large boards that kept the game thread busy for minutes)
++            if (ability.hasTapCost() && !checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
++                continue;
++            }
+             for (Mana mana : copy) {
+-                if (!ability.hasTapCost() || checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
+-                    newMana = mana.copy();
+-                    newMana.add(netMana);
+-                    this.add(newMana);
+-                }
++                newMana = mana.copy();
++                newMana.add(netMana);
++                this.add(newMana);
+             }
+         }
+     }
+@@ -536,6 +540,30 @@ public class ManaOptions extends LinkedHashSet<Mana> {
       * Remove fully included variations.
       * E.g. If both {R} and {R}{W} are in this, then {R} will be removed.
       */
