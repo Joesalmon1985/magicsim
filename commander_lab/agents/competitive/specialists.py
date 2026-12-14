@@ -502,10 +502,31 @@ class CardAdviserSpecialist(Specialist):
             elif a in ("tymna", "rograkh", "sisay", "thrasios"):
                 out.append(self.rec(key, 4.0, f"{name}: commander, deploy early", adviser=a))
             elif a == "finale":
-                pass  # handled by the loop and assembly specialists
+                out.extend(self._finale(ctx, st, key))
             elif a == "deadpool":
                 out.append(self.rec(key, -2.0, "Deadpool: upkeep life loss; a legendary body for Sisay only", adviser=a))
         return out
+
+    def _finale(self, ctx: Context, st: CedhState | None, key: dict[str, Any]) -> list[Recommendation]:
+        """Finale of Devastation is Kinnan's finisher (X >= 10: creatures get +X/+X and haste). Cast it when X is
+        lethal: X at least the highest opposing life and enough attackers for every opponent left (Finale's own
+        creature counts). Otherwise hold it, unless the assembly specialist wants it as a tutor for a missing
+        piece. Iteration 01 (Kinnan goldfish g01-2dc4) spent it at X=5 on Elvish Spirit Guide."""
+        if st is None:
+            return []
+        view = ctx.view
+        x = st.mana.total + pool_total(ctx) - 2
+        lives = [o.life for o in view.opponents if o.alive and o.life > 0]
+        attackers = sum(1 for p in view.me.battlefield if p.is_creature) + 1
+        if view.my_turn and view.is_main_phase and lives and x >= max(10, max(lives)) and attackers >= len(lives):
+            return [self.rec(key, 60.0, f"Finale as the finisher: X={x}, {attackers} hasty attackers at +{x}/+{x}",
+                             adviser="finale", finisher=1)]
+        best = st.best
+        finds = best is not None and any(tutor_can_find("Finale of Devastation", p, ctx.catalogue)
+                                         for p in best.in_library)
+        if finds:
+            return []
+        return [self.rec(key, -15.0, f"hold Finale for the finish (X would be {x})", adviser="finale")]
 
     def _activation(self, ctx: Context, st: CedhState | None, c: dict[str, Any], role) -> list[Recommendation]:
         name = _name(c)
@@ -831,7 +852,7 @@ class CedhAskSpecialist(Specialist):
         src = m.group(1) if m else ""
         if src == "Finale of Devastation" and st is not None:
             hi = min(legal.max if legal.max is not None else 999, 999)
-            avail = st.mana.total - 2
+            avail = st.mana.total + pool_total(ctx) - 2     # floating mana from a loop counts
             x = max(legal.min or 0, min(hi, avail))
             return [self.rec({"amount": int(x)}, 6.0, f"Finale X={x} from exact mana ({st.mana.total} available)")]
         return []
@@ -875,6 +896,8 @@ class LoopExecutionSpecialist(Specialist):
             mem = ctx.memory.__dict__.setdefault("cedh_loops", {})
             rec = mem.setdefault((ctx.view.turn, lid), {"done": 0, "target": None})
             cap = int(ctx.p("loop_iteration_cap", 60))
+            if "Finale of Devastation" in st.zones.hand:
+                cap = max(cap, int(ctx.p("loop_finisher_cap", 100)))   # a lethal Finale against 40 life
             if rec["target"] is None:
                 rec["target"] = self._target(ctx, st, outlets)
             if rec["done"] >= min(cap, rec["target"]):
@@ -961,7 +984,10 @@ class LoopExecutionSpecialist(Specialist):
             draws = max(0, min(lib - int(ctx.p("thrasios_keep_library", 5)), int(ctx.p("thrasios_draw_target", 12))))
             return 4 * draws
         if "Finale of Devastation" in st.zones.hand:
-            return 12
+            # enough for a lethal X: the highest opposing life (at least 10), plus {G}{G} from lands
+            lives = [o.life for o in ctx.view.opponents if o.alive and o.life > 0]
+            # each cycle is two loop actions (tap, untap) and nets one mana with Kinnan
+            return max(12, 2 * (max(lives, default=0) + 2 - st.mana.total))
         return 8
 
 

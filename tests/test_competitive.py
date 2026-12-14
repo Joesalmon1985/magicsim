@@ -738,3 +738,18 @@ def test_basalt_loop_restarts_from_lands_once_and_holds_other_spells():
     meta = cast("Phyrexian Metamorph", "pM", "{3}{U/P}")
     d = decide(a, request(me=me(pool=2), opps=OPPS, choices=[BASALT_UNTAP, meta]))
     assert d.params != {"choice": "pM"}, d.rationale
+
+
+def test_finale_is_held_until_its_x_is_lethal():
+    # iteration 01 (Kinnan goldfish g01-2dc4): Finale of Devastation cast at X=5 for Elvish Spirit Guide, leaving no
+    # finisher for the Basalt loop's mana
+    a = agent("kinnan")
+    fin = cast("Finale of Devastation", "pF", "{X}{G}{G}")
+    me = _kinnan_me([creature("Llanowar Elves", 1, 1), land("Island"), land("Breeding Pool")],
+                    hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")])
+    me["is_active"] = True
+    d = decide(a, request(me=me, opps=OPPS, choices=[fin]))
+    assert d.params != {"choice": "pF"}, d.rationale
+    me["mana_pool"] = {"C": 45}
+    d = decide(agent("kinnan"), request(me=me, opps=OPPS, choices=[fin]))
+    assert d.params == {"choice": "pF"} and "finisher" in d.rationale, d.rationale
