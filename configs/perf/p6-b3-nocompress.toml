@@ -1,0 +1,41 @@
+# Ablation: B3 + uncompressed engine callbacks only, to measure that option on its own.
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true                 # same games at every level (engine patch 0004)
+
+[sim]
+games = 1
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+no_compress = true
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"
+
+[[seats]]
+name = "Eowyn"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"

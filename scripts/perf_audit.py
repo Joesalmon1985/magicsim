@@ -10,6 +10,7 @@ events and writes audit.json next to perf.json; scripts/perf_table.py adds its c
 * illegal decisions: answers that were refused, by the lab's pre-send validation or by the engine
   ("refused attempts": enforcement working; the seat then answers again or falls back), and decisions that
   ended unaccepted (an illegal answer that got through, or a seat that never answered: a failure);
+* LLM requests: the per-seat llm_requests counters in game.json (must be 0 in benchmarks);
 * engine errors: engine_error events (bridge or seat controller) and decisions carrying engine_error;
 * equivalence (with --reference, seeded runs only): game i of each run against game i of the reference
   run, which played the same seed, decision by decision (scripts/compare_games.py, order-free choice lists);
@@ -22,6 +23,7 @@ events and writes audit.json next to perf.json; scripts/perf_table.py adds its c
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -46,6 +48,10 @@ def audit_game(g: Path) -> dict:
             out["invalid_attempts"] += len(r.get("invalid_attempts") or [])
             out["unaccepted"] += 0 if r.get("accepted", True) else 1
             out["engine_errors"] += 1 if r.get("engine_error") else 0
+    meta = g / "game.json"
+    if meta.exists():
+        text = meta.read_text(encoding="utf-8")
+        out["llm_requests"] = sum(int(n) for n in re.findall(r'"llm_requests":\s*(\d+)', text))
     ev = g / "events.jsonl"
     if ev.exists():
         for line in ev.read_text(encoding="utf-8").splitlines():
@@ -91,6 +97,7 @@ def audit_run(run: Path, reference: Path | None = None) -> dict:
         "refused_attempts": sum(g["invalid_attempts"] for g in games),
         "unaccepted_decisions": sum(g["unaccepted"] for g in games),
         "engine_errors": sum(g["engine_errors"] for g in games),
+        "llm_requests": sum(g.get("llm_requests", 0) for g in games),
         "hidden_info_games_audited": len(audited),
         "hidden_info_violations": sum(g["hidden_info"]["violations"] for g in audited) if audited else None,
         "equivalence_checked": sum(1 for g in games if "equivalent_to_reference" in g),
@@ -117,7 +124,7 @@ def main() -> int:
               else f"{s['hidden_info_violations']} violations in {s['hidden_info_games_audited']} games")
         print(f"{s['run_id']}: {s['games']} games, {s['decisions']} decisions, {s['refused_attempts']} refused attempts, "
               f"{s['unaccepted_decisions']} unaccepted, "
-              f"{s['engine_errors']} engine errors, hidden information: {hi}"
+              f"{s['engine_errors']} engine errors, {s['llm_requests']} LLM requests, hidden information: {hi}"
               + (f", equivalent to reference: {s['equivalent']}/{s['equivalence_checked']} ({', '.join(s['equivalence_basis'])})"
                  if s["equivalence_checked"] else ""))
         bad += 1 if (s["unaccepted_decisions"] or s["engine_errors"] or s["hidden_info_violations"]) else 0

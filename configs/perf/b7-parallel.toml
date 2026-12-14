@@ -1,0 +1,55 @@
+# B7: the best measured architecture for parallel workers. B6* (B4 + benchmark recording) plus the four bridge
+# seats in one JVM (P5: -37% memory, +16% throughput at 4 concurrent games), the serial collector (P10: -12%
+# memory, +4%) and heaps sized to measured use. Run with --concurrency N; see docs/performance/README.md for
+# the measured best N on this machine. Correctness of each component was audited under full recording
+# (runs p5-sharedbr-c4, p10-serial-c4); this config keeps only results and counts.
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true                 # same games at every level (engine patch 0004)
+
+[sim]
+games = 1
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"
+
+[[seats]]
+name = "Eowyn"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"

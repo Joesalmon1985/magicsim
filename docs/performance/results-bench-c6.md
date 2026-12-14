@@ -1,0 +1,3 @@
+| Config | Conc. | Games | Done | Fail % | Mean s | Median s | p95 s | Active mean s | Active median s | Startup s | Overhead s/game | Active ms/decision | Games/h | Decisions/s | Turns/s | CPU-s/game | MB/conc. game | Disk MB/game | Games/h vs base | Refused answers | Unaccepted | Engine errors | Hidden-info violations | Same games as ref. |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B7 c6 | 6 | 12 | 12 | 0.0 | 110.7 | 113.8 | 159.3 | 104.3 | 107.4 | 5.5 | 61.6 | 75.7 | 130.2 | 12.4 | 0.344 | 267.1 | 2184.0 | 0.0 | 1.00x |  |  |  |  |  |

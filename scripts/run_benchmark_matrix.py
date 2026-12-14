@@ -29,6 +29,7 @@ LEVELS = {
     "B3": ("configs/perf/b3-persistent-clients.toml", "B1 + persistent server, spectator and bridges"),
     "B4": ("configs/perf/b4-communication.toml", "B3 + optimised communication and server views"),
     "B6*": ("configs/perf/b6-logging.toml", "B4 + benchmark recording (optimised logging, no direct integration)"),
+    "B7": ("configs/perf/b7-parallel.toml", "B6* + one bridge JVM, serial GC, sized heaps; for parallel workers"),
 }
 DEFAULT = ["B0s", "B1", "B2", "B3", "B4", "B6*"]
 

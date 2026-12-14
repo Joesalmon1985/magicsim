@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from commander_lab.config import REPO_ROOT
+
 from commander_lab.bridge import BridgeClient
 from commander_lab.config import ConfigError, PerfConfig, parse_config
 from commander_lab.decisions import Decision, DecisionRequest, LegalSpec
@@ -45,6 +47,14 @@ def test_perf_section_parses_and_validates():
     with pytest.raises(ConfigError):
         _cfg({"perf": {"no_such_option": 1}})
     assert "-Dxmage.network.nocompress=true" in perf_jvm_flags(_cfg({"perf": {"no_compress": True}}).perf)
+
+
+def test_stop_on_seat_limit_is_off_by_default_and_on_in_simulation_mode():
+    from commander_lab.config import load_config
+    assert _cfg().perf.stop_on_seat_limit is False
+    sim = load_config(REPO_ROOT / "configs" / "simulation.toml")
+    assert sim.perf.stop_on_seat_limit and sim.perf.recording == "benchmark" and sim.perf.persistent_session
+    assert all(s.type not in ("claude", "llm") for s in sim.seats)
 
 
 def test_engine_seed_adds_deterministic_hash_flags_once():

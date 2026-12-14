@@ -1,0 +1,60 @@
+# Simulation mode (P13): genuine XMage rules engine, no graphical client, no card images, no LLM, persistent
+# workers, minimal communication overhead, parallel games. Same as configs/perf/b7-parallel.toml with the
+# measured best concurrency. Change the seats (decks, agents) for your experiment; keep [perf] as is.
+#
+#   .\lab.cmd sim --config configs\simulation.toml --games 1000
+#
+# recording: "benchmark" keeps game.json (result, turns, eliminations, decision counts, runtime), events and
+# agent stats, about 24 KB a game. Use "training" for decision rows (datasets), "full" for diagnostics,
+# "minimal" for the smallest footprint (docs/performance/README.md, recording modes).
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true                 # reproducible deals and random events per seed (engine patch 0004)
+
+[sim]
+games = 100
+concurrency = 4                    # measured best on the 8-core / 16-thread development machine (P10)
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "Pantlaza"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/pantlaza.txt"
+
+[[seats]]
+name = "Lathril"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/lathril.txt"
+
+[[seats]]
+name = "Wilhelt"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/wilhelt.txt"
+
+[[seats]]
+name = "Eowyn"
+type = "generalist"
+deck = "decks/benchmark/core-combat-pod-v1/eowyn.txt"

@@ -367,6 +367,15 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             if controllers and any(c.paused for c in controllers) and cfg.llm.max_pause_minutes <= 0:
                 status_final, reason = "paused", "usage_limit_or_auth"
                 break
+            if perf.stop_on_seat_limit:
+                capped = [c for c in controllers if c.finished_reason == "max_decisions"]
+                if capped:
+                    # the seat has stopped answering (runaway loop guard), so the game cannot finish; end it
+                    # now as a timeout instead of waiting stall_minutes for the stall watchdog
+                    errors.append({"ts": time.time(), "where": capped[0].name,
+                                   "message": f"seat reached max_decisions_per_seat ({cfg.game.max_decisions_per_seat})"})
+                    status_final, reason = "timeout", "max_decisions"
+                    break
             dead = [c for c in controllers if not c.is_alive() and c.error]
             if dead:
                 errors.append({"ts": time.time(), "where": dead[0].name, "message": dead[0].error})

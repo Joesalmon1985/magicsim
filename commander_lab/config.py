@@ -91,6 +91,7 @@ class PerfConfig:
     jvm_flags: list[str] = field(default_factory=list)  # extra flags for every lab JVM (e.g. GC choice)
     incremental_outcome: bool = False  # follow the privileged event log incrementally instead of re-reading it
     persistent_session: bool = False   # P4+P5: keep server, spectator and bridges alive across games
+    stop_on_seat_limit: bool = False   # end a game as a timeout when a seat hits max_decisions_per_seat (else: stall watchdog)
     session_max_games: int = 0         # recycle a session after this many games (0 = never)
     session_max_server_rss_mb: float = 0.0  # recycle when the server's resident memory passes this (0 = off)
     recording: str = "full"            # P8: full | training | benchmark | minimal (docs/performance/README.md)

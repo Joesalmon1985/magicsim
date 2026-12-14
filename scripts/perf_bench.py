@@ -41,8 +41,10 @@ def role_of(proc: psutil.Process) -> str:
         return "server"
     if "ObserverMain" in cmd:
         return "spectator"
-    if "BridgeClient" in cmd:
+    if "BridgeClient" in cmd or "MultiSeatBridge" in cmd:
         return "bridge"
+    if "DeckCheck" in cmd:
+        return "deck_check"
     if "commanderlab.DirectGame" in cmd or "DirectGameMain" in cmd:
         return "direct_engine"
     if "python" in proc.name().lower():
@@ -85,6 +87,8 @@ class Sampler(threading.Thread):
         self.procs: dict[int, dict] = {}
         self.agg_rss: list[float] = []
         self.sys_cpu: list[float] = []
+        self.t0 = time.time()
+        self.series: list[dict] = []  # P4: memory over the batch, per role (seconds since start, MB)
         self.handles: dict[int, psutil.Process] = {}
         psutil.cpu_percent(None)
 
@@ -100,6 +104,8 @@ class Sampler(threading.Thread):
         except psutil.Error:
             kids = []
         total = 0
+        by_role: dict[str, float] = {}
+        counts: dict[str, int] = {}
         for p in kids:
             h = self.handles.setdefault(p.pid, p)
             try:
@@ -117,7 +123,12 @@ class Sampler(threading.Thread):
             rec["peak_rss_mb"] = max(rec["peak_rss_mb"], rss / 2**20)
             rec["last_seen"] = time.time()
             total += rss
+            by_role[rec["role"]] = by_role.get(rec["role"], 0.0) + rss / 2**20
+            counts[rec["role"]] = counts.get(rec["role"], 0) + 1
         self.agg_rss.append(total / 2**20)
+        self.series.append({"t": round(time.time() - self.t0, 1), "rss_mb": round(total / 2**20),
+                            **{k: round(v) for k, v in by_role.items()},
+                            "n": {k: v for k, v in counts.items() if k in ("server", "spectator", "bridge")}})
         self.sys_cpu.append(psutil.cpu_percent(None))
 
 
@@ -274,6 +285,7 @@ def main() -> int:
         "cpu_utilisation_of_machine_mean_pct": round(statistics.mean(sampler.sys_cpu), 1) if sampler.sys_cpu else None,
         "aggregate_rss_mb_peak": round(max(sampler.agg_rss), 0) if sampler.agg_rss else None,
         "aggregate_rss_mb_mean": round(statistics.mean(sampler.agg_rss), 0) if sampler.agg_rss else None,
+        "rss_series": sampler.series,
         "aggregate_rss_mb_per_concurrent_game_peak": round(max(sampler.agg_rss) / a.concurrency, 0) if sampler.agg_rss else None,
         "by_role": by_role,
         "games": run["games"],
