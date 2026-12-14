@@ -35,15 +35,25 @@ SISAY_COST = 5     # {W}{U}{B}{R}{G}
 TRIGGER_ANSWERS = {"untap that permanent": "yes", "tap that permanent": "no", "pay {g/w}": "no"}
 
 
-def engine_source(ctx: Context) -> tuple[str, int, str] | None:
-    """The mana source the blink loop untaps: (name, mana per tap, ability fragment), the most productive first."""
+def engine_sources(ctx: Context) -> list[tuple[str, int, str, set[str]]]:
+    """Mana sources the blink loop can untap: (name, mana per tap, ability fragment, colours), net positive only."""
     out = []
     if perm_named(ctx, "Bloom Tender"):
-        out.append(("Bloom Tender", len(colours_among_permanents(ctx)), "for each color"))
+        cols = colours_among_permanents(ctx)
+        out.append(("Bloom Tender", len(cols), "for each color", cols))
     if perm_named(ctx, "Gaea's Cradle"):
-        out.append(("Gaea's Cradle", sum(1 for p in ctx.view.me.battlefield if p.is_creature), "for each creature"))
-    out = [s for s in out if s[1] > BLINK]
-    return max(out, key=lambda s: s[1]) if out else None
+        out.append(("Gaea's Cradle", sum(1 for p in ctx.view.me.battlefield if p.is_creature), "for each creature",
+                    {"G"}))
+    return [s for s in out if s[1] > BLINK]
+
+
+def engine_source(ctx: Context, want: set[str] = frozenset()) -> tuple[str, int, str, set[str]] | None:
+    """The source to untap next: one that makes a colour the pool lacks (iteration 02: Gaea's Cradle floated 150
+    green and no red, so Mount Doom could not ping), otherwise the most productive."""
+    out = engine_sources(ctx)
+    if not out:
+        return None
+    return max(out, key=lambda s: (bool(want & s[3]), s[1]))
 
 
 class SisayEngineSpecialist(Specialist):
@@ -57,17 +67,18 @@ class SisayEngineSpecialist(Specialist):
         derevi, emiel = perm_named(ctx, DEREVI), perm_named(ctx, EMIEL)
         if derevi is None or emiel is None:
             return []
-        src = engine_source(ctx)
-        if src is None:
-            return []
         lives = opposing_life(ctx)
         if not lives:
             return []
-        name, yield_, frag = src
-        source = perm_named(ctx, name)
         fp = pool(ctx)
         total = sum(fp.values())
         doom = perm_named(ctx, DOOM)
+        want = ({"B", "R"} if doom is not None else set("WUBRG")) - {k for k, v in fp.items() if v > 0}
+        src = engine_source(ctx, want)
+        if src is None:
+            return []
+        name, yield_, frag, _cols = src
+        source = perm_named(ctx, name)
         mem = ctx.memory.__dict__.setdefault("sisay_engine", {})
         if mem.get("turn") != view.turn:
             mem.clear()
@@ -104,11 +115,12 @@ class SisayEngineSpecialist(Specialist):
             r = go(SISAY, intent(SISAY, "search your library", targets=[DOOM]), "Sisay finds Mount Doom")
             if r:
                 return r
-        # 3. tap the source
-        if source_ready:
-            r = go(name, intent(name, frag), f"tap {name} for {yield_}")
-            if r:
-                return r
+        # 3. tap every productive source that is untapped (the one with the wanted colour first)
+        for sname, syield, sfrag, _c in sorted(engine_sources(ctx), key=lambda s: (s[0] != name, -s[1])):
+            if can_tap(ctx, perm_named(ctx, sname)):
+                r = go(sname, intent(sname, sfrag), f"tap {sname} for {syield}")
+                if r:
+                    return r
         # 4. blink Derevi
         if total >= BLINK:
             target = DOOM if (doom is not None and doom.tapped and total >= BLINK + PING + BLINK) else name

@@ -358,3 +358,43 @@ class PaymentSpecialist(Specialist):
                 return [self.rec({"choice": choice_key(best)}, best_score, f"pay: {best_col} for the cost",
                                  colour="" if anycol else best_col)]
         return []
+
+
+class PlayManaSpecialist(Specialist):
+    """GAME_PLAY_MANA ('Pay {3}Emiel the Blessed'): the engine wants us to pick which floating mana (or which source)
+    pays the rest of a cost. Cancelling ('no') undoes the activation: iteration 02 (Sisay goldfish g01-afaf) cancelled
+    every one, breaking the Emiel loop with 150 mana floating. Coloured symbols take their colour; generic takes
+    colourless first, then the colour we float most of (scarce colours are kept for Mount Doom's {B}{R} and Sisay's
+    {W}{U}{B}{R}{G}); a source is tapped only when the pool cannot pay, painless and on the battlefield first."""
+
+    id = "play_mana"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        import re
+        if ctx.req.action_type != "GAME_PLAY_MANA":
+            return []
+        msg = ctx.req.message or ""
+        m = re.match(r"\s*Pay\s+((?:\{[^}]+\})+)", msg)
+        syms = re.findall(r"\{([^}]+)\}", m.group(1)) if m else []
+        coloured = [s for s in syms if s in "WUBRG" and len(s) == 1]
+        pool_choices = [c for c in ctx.choices if c.get("choice_type") == "pool_mana"]
+        word = {v: k for k, v in COLOUR_WORDS.items()}
+        for col in coloured:
+            c = next((c for c in pool_choices if str(c.get("name", "")).lower() == word.get(col, "?")), None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 50.0, f"pay {{{col}}} from the pool")]
+        if pool_choices and (not coloured or not syms):
+            def rank(c: dict[str, Any]) -> tuple[int, int]:
+                name = str(c.get("name", "")).lower()
+                return (1 if name == "colorless" else 0, int(c.get("count") or 0))
+            c = max(pool_choices, key=rank)
+            return [self.rec({"choice": choice_key(c)}, 50.0, f"pay generic from the pool ({c.get('name')} x{c.get('count')})")]
+        sources = [c for c in ctx.choices if c.get("choice_type") in ("tap_source", "mana_source")]
+        if sources:
+            def srank(c: dict[str, Any]) -> tuple[int, int]:
+                ab = str(c.get("ability", "")).lower()
+                return (0 if any(w in ab for w in PAIN_WORDS) else 1, 1 if c.get("choice_type") == "tap_source" else 0)
+            c = max(sources, key=srank)
+            return [self.rec({"choice": choice_key(c)}, 40.0, f"pay with {c.get('name')}")]
+        return []

@@ -753,3 +753,28 @@ def test_finale_is_held_until_its_x_is_lethal():
     me["mana_pool"] = {"C": 45}
     d = decide(agent("kinnan"), request(me=me, opps=OPPS, choices=[fin]))
     assert d.params == {"choice": "pF"} and "finisher" in d.rationale, d.rationale
+
+
+def test_play_mana_pays_from_the_pool_instead_of_cancelling():
+    # iteration 02 (Sisay goldfish g01-afaf): every 'Pay {N}' prompt was answered 'no', cancelling the Emiel blink
+    # with up to 150 mana floating
+    rows = json.loads((ROOT / "tests/fixtures/iter02-sisay-play-mana.json").read_text(encoding="utf-8"))
+    for r in rows.values():
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = decide(agent("sisay", name="Sisay"), req)
+        assert d.params != {"choice": "no"}, (r["message"], d.rationale)
+        if "Emiel" in r["message"] and any(c.get("name") == "Green" for c in r["legal"]["choices"]):
+            picked = next(c for c in r["legal"]["choices"] if str(c.get("id", c.get("index"))) == d.params["choice"])
+            assert picked["name"] in ("Green", "Colorless"), picked
+
+
+def test_sisay_engine_untaps_bloom_tender_when_the_pool_lacks_red():
+    # iteration 02 (Sisay goldfish g01-afaf): Gaea's Cradle (biggest yield) was untapped every cycle; the pool held
+    # 150 green and no red, so Mount Doom's {1}{B}{R} could never be paid
+    a = agent("sisay")
+    me = _sisay_me(pool={"G": 40, "B": 2}, bloom_tapped=True, doom_tapped=False,
+                   extra=[land("Gaea's Cradle", tapped=True, rules=["{T}: Add {G} for each creature you control."])]
+                   + [creature(f"Llanowar Elves", 1, 1) for _ in range(6)])
+    d = decide(a, request(me=me, opps=OPPS, choices=SISAY_CHOICES + [_act("Gaea's Cradle", "aC")]))
+    assert d.params == {"choice": "aE"} and "untap Bloom Tender" in d.rationale, d.rationale
