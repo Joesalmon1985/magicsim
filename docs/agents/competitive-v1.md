@@ -11,7 +11,7 @@ How to play against it: [../cedh/playing-against-cedh.md](../cedh/playing-agains
 ## Relation to GCA-001
 
 CCA-001 **imports** the generalist and does not modify it. GCA-001 (commit `9797b3b`, `configs/agents/generalist-v1.toml`)
-stays frozen; its 19 specialists still run inside CCA-001 and handle combat, blocking, ordinary development and every
+stays frozen; its 20 specialists still run inside CCA-001 and handle combat, blocking, ordinary development and every
 prompt the cEDH layer has no opinion on. CCA-001 adds nine specialists and a per-decision strategic state, and its
 config sets GCA-001's own mulligan weight to 0 (the cEDH mulligan replaces it). The same arbiter sums the weighted
 scores: `Σ weight × score` per action, the best valid action wins, and ties go to the engine's order.
@@ -25,7 +25,7 @@ DecisionRequest
        line statuses  every catalogued line for our deck: ready / tutor / develop / blocked / risky / dormant
        plan           the persistent plan (best line), kept across decisions; abandonments counted
        risk           chance an opponent interacts with a win attempt, from hand sizes and open mana only
-  └─ 19 GCA-001 specialists + 9 cEDH specialists → Recommendations
+  └─ 20 GCA-001 specialists + 9 cEDH specialists → Recommendations
   └─ arbiter (GCA-001)
 ```
 

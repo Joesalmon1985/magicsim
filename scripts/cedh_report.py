@@ -48,7 +48,7 @@ def win_method(rec: dict) -> str:
         return "none"
     seat = g["seats"][ws]
     if seat.get("type") != "competitive":
-        return "board/combat (GCA-001)"
+        return "not classified (GCA-001 keeps no plan)"
     st = (rec["agents"].get(str(ws)) or {}).get("cedh") or {}
     fp = st.get("final_plan") or {}
     if fp.get("status") == "executing" and fp.get("history"):

@@ -1,0 +1,61 @@
+# Ablation of `assembly` on cedh-mixed-a.toml (CCA-001 seats use cca-001-no-assembly.toml).
+# cEDH pod v1, Head to head: CCA-001 on Blue Farm and Sisay, GCA-001 on Kinnan and RogThras. Pair with cedh-mixed-b,
+# which swaps the pilots, so each deck is played by each agent equally often.
+# Simulation mode, no LLM.
+#
+#   .\lab.cmd sim --config configs\cedh\cedh-mixed-a.toml --games 20
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true
+
+[sim]
+games = 20
+concurrency = 4
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "BlueFarm"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/ablation/cca-001-no-assembly.toml"
+
+[[seats]]
+name = "Kinnan"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+agent_config = "configs/agents/generalist-v1-play.toml"
+
+[[seats]]
+name = "Sisay"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/sisay.txt"
+agent_config = "configs/agents/ablation/cca-001-no-assembly.toml"
+
+[[seats]]
+name = "RogThras"
+type = "generalist"
+deck = "decks/benchmark/cedh-pod-v1/rogthras.txt"
+agent_config = "configs/agents/generalist-v1-play.toml"

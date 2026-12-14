@@ -1,0 +1,135 @@
+# Ablation: CCA-001 with the `card_adviser` specialist switched off; everything else identical to cca-001.toml.
+# Competitive Commander Agent v1 (CCA-001): weights and parameters.
+#
+# CCA-001 runs the 20 GCA-001 specialists unchanged (the frozen reference code is imported, not modified) plus
+# the cEDH specialists in commander_lab/agents/competitive/. The first two sections repeat GCA-001's genes so
+# this file is a complete genome; the cEDH sections follow. Every value is a flat number an evolutionary
+# optimiser may mutate. It must not mutate legality enforcement or the hidden-information boundary, which are
+# not genes (they live in the engine, the bridge and commander_lab/decisions.py).
+#
+# Frozen as CCA-001 when the cedh-pod-v1 benchmark report was written; tune a copy (cca-002.toml), not this file.
+
+name = "cca-001-no-card_adviser"
+catalogue = "data/catalogue/lab-decks-v1.json"
+profiles_dir = "data/profiles/core-combat-pod-v1"
+
+[weights]
+mulligan = 0.0                   # replaced by cedh_mulligan
+land = 1.0
+mana = 1.0
+ramp = 1.0
+creature = 1.0
+card_advantage = 1.0
+attack = 1.0
+block = 1.0
+threat = 1.0
+targeting = 1.0
+removal = 1.0
+protection = 1.0
+board_wipe = 1.0
+commander = 1.0
+activated = 1.0
+sacrifice = 1.0
+priority = 1.0
+sequencing = 1.0
+tribal = 1.0
+# cEDH specialists
+cedh_mulligan = 1.0
+win_planner = 1.0
+assembly = 1.0
+card_adviser = 1.0
+stack = 1.0
+cedh_target = 1.0
+cedh_ask = 1.0
+loop = 1.0
+reservation = 1.0
+
+[params]
+disable_card_adviser = 1
+# priority / arbiter
+pass_score = 1.0                 # an action must beat this total to be taken instead of passing
+# mulligan
+mull_min_lands = 2
+mull_max_lands = 5
+mull_ideal_lands = 3
+mull_free_first = 1              # take the free first mulligan on a marginal hand (1 = yes)
+mull_needs_commander_color = 1
+# land selection
+land_untapped_bonus = 2.0
+land_needed_color_bonus = 1.5
+land_fetch_bonus = 0.5
+# mana / ramp
+ramp_early_turns = 5
+ramp_base = 6.0
+ramp_late = 2.0
+rock_early_bonus = 3.0
+# creature development
+creature_base = 4.0
+creature_value_per_mv = 0.6
+creature_haste_precombat_bonus = 1.5
+creature_curve_bonus = 1.0
+# card advantage
+draw_base = 3.0
+draw_small_hand_bonus = 2.0
+draw_hand_threshold = 3
+draw_life_floor = 12             # don't pay life to draw below this
+# tribal synergy
+tribal_payoff_bonus = 1.5
+tribal_member_bonus = 0.8
+# commander
+commander_base = 7.0
+commander_tax_penalty = 0.6      # per 2 mana of tax
+# removal
+removal_base = 4.0
+removal_min_target_value = 3.0
+removal_threat_bonus = 3.0
+instant_removal_hold = 1         # hold instant removal for the opponent's end step unless a threat appears
+# board wipes
+wipe_advantage_threshold = 8.0   # opponents' creature value minus ours (after spares) needed to wipe
+wipe_base = 6.0
+# protection
+protect_board_value_min = 8.0
+# activated abilities
+activation_cap_per_turn = 3      # same source and ability at most this often per turn
+activation_base = 1.5
+# combat: attacking
+attack_trade_tolerance = 0.0     # accept trades whose value balance is at least this
+attack_keep_blockers_life = 12   # below this life, keep enough blockers back against the biggest crack-back
+attack_lethal_bonus = 50.0
+attack_elimination_bonus = 30.0
+attack_trigger_bonus = 1.5
+aggression_start_turn = 6        # rounds
+crackback_multi_share = 0.6      # share of an opponent's power assumed to swing back at us while 2+ opponents live
+crackback_weight = 1.0           # penalty per life point the crack-back would take us below attack_keep_blockers_life
+max_same_choice_per_turn = 2     # loop guard: the same spell chosen this often in one turn is not chosen again
+max_same_block_prompt = 2        # loop guard: a block prompt that keeps returning (engine dropped our block) gets no blocks
+aggression_per_turn = 0.15
+leader_tiebreak = 0.05           # per point of life above the table average
+max_attack_search = 6            # attackers considered individually in the bounded search
+# combat: blocking
+chump_life_threshold = 10        # chump only when incoming damage would put us at or below this
+block_trade_tolerance = 0.5
+block_trigger_bonus = 1.5
+max_block_search = 5
+# progression / safeguards
+stall_rounds_without_attack = 3  # after this many of our turns without attacking, lower attack thresholds
+stall_aggression_step = 0.5
+x_spell_reserve = 0                # mana held back when choosing X
+life_payment_floor = 10
+# ---- cEDH parameters -------------------------------------------------------------------------------------------
+cedh_mull_min_sources = 3        # lands + fast mana + dorks a seven-card hand needs
+cedh_mull_aggression = 4.0       # keep threshold on the hand score (higher mulligans more)
+combo_risk_tolerance = 0.6       # win-window risk above which a protected line waits for protection
+counter_threshold = 5.0          # danger (0-10) an opposing spell needs before we spend a counter on it
+removal_danger_threshold = 5.0   # danger an opposing permanent needs before removal is used on it
+ad_nauseam_min_life = 25
+ad_nauseam_life_floor = 8
+necro_life_floor = 14
+necro_per_turn = 6
+tymna_life_floor = 20
+multikicker_cap = 2              # never pay multikicker more than this many times (GCA-001 could loop here)
+ask_repeat_cap = 8               # the same optional question this often in one step is declined
+loop_iteration_cap = 60          # productive loops: hard cap on iterations per turn
+thrasios_draw_target = 12        # Thrasios activations to fund from an infinite-mana loop
+thrasios_keep_library = 5        # never draw the library below this from a loop
+
