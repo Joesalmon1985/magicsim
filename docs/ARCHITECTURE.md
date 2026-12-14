@@ -79,6 +79,15 @@ class Player(Protocol):
   - The engine still has the final word on legality.
 - **Native AI and human seats** do not go through the interface. The server and the Swing client control them. Their actions are recorded from the game log; per-decision records for them are a known MVP gap (see Limitations).
 
+## Programmatic agents
+
+Two LLM-free agents implement the player interface:
+
+- **GCA-001**, the Generalist Combat Agent (`commander_lab/agents/generalist/`, seat type `generalist`): specialists scored by a deterministic arbiter; frozen at commit `9797b3b`. See [agents/generalist-v1.md](agents/generalist-v1.md).
+- **CCA-001**, the Competitive Commander Agent (`commander_lab/agents/competitive/`, seat type `competitive`): GCA-001 plus cEDH specialists, card advisers, a combination catalogue and exact mana planning. See [agents/competitive-v1.md](agents/competitive-v1.md).
+
+An `inert` seat (`commander_lab/players/inert.py`) never acts; it is the opponent in goldfish runs.
+
 ## Deterministic decision layer
 
 A request is auto-resolved, with source `deterministic`, only when it is provably forced:
