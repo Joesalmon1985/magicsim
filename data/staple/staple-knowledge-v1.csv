@@ -6,6 +6,7 @@ Arcane Signet,cedh_top100,26,1090,0.6434,False,True,legal,implemented,{2},Artifa
 Arid Mesa,cedh_top100,40,853,0.5035,False,True,legal,implemented,,Land,,bluefarm,https://scryfall.com/card/mh2/244/arid-mesa;https://edhtop16.com/tournaments
 Aura Shards,game_changer,,,,True,True,legal,implemented,{1}{G}{W},Enchantment,,,https://scryfall.com/card/cmd/182/aura-shards;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 Badlands,cedh_top100,81,571,0.3371,False,True,legal,implemented,,Land — Swamp Mountain,,bluefarm,https://scryfall.com/card/vma/291/badlands;https://edhtop16.com/tournaments
+Basalt Monolith,existing_adviser,,,,False,True,legal,implemented,{3},Artifact,basalt_monolith,kinnan,https://scryfall.com/card/2xm/232/basalt-monolith
 Beseech the Mirror,cedh_top100,93,543,0.3205,False,True,legal,implemented,{1}{B}{B}{B},Sorcery,tutor,bluefarm,https://scryfall.com/card/woe/82/beseech-the-mirror;https://edhtop16.com/tournaments
 Birds of Paradise,cedh_top100,51,763,0.4504,False,True,legal,implemented,{G},Creature — Bird,,kinnan;rogthras;sisay,https://scryfall.com/card/msc/170/birds-of-paradise;https://edhtop16.com/tournaments
 Bloodstained Mire,cedh_top100,36,874,0.5159,False,True,legal,implemented,,Land,,bluefarm,https://scryfall.com/card/mh3/216/bloodstained-mire;https://edhtop16.com/tournaments
@@ -21,6 +22,7 @@ Chord of Calling,cedh_top100,89,551,0.3253,False,True,legal,implemented,{X}{G}{G
 Chrome Mox,game_changer+cedh_top100,4,1584,0.9351,True,True,legal,implemented,{0},Artifact,fast_mana,bluefarm;kinnan;rogthras;sisay,https://scryfall.com/card/2xm/240/chrome-mox;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026;https://edhtop16.com/tournaments
 City of Brass,cedh_top100,10,1302,0.7686,False,True,legal,implemented,,Land,,bluefarm;kinnan;rogthras;sisay,https://scryfall.com/card/tmc/62/city-of-brass;https://edhtop16.com/tournaments
 City of Traitors,cedh_top100,45,804,0.4746,False,True,legal,implemented,,Land,,bluefarm,https://scryfall.com/card/tpr/237/city-of-traitors;https://edhtop16.com/tournaments
+Collector Ouphe,existing_adviser,,,,False,True,legal,implemented,{1}{G},Creature — Ouphe,stax,rogthras,https://scryfall.com/card/mh1/158/collector-ouphe
 Command Tower,cedh_top100,8,1468,0.8666,False,True,legal,implemented,,Land,,bluefarm;kinnan;rogthras;sisay,https://scryfall.com/card/trc/521/command-tower;https://edhtop16.com/tournaments
 Commandeer,cedh_top100,94,526,0.3105,False,True,legal,implemented,{5}{U}{U},Instant,counterspell,kinnan;rogthras,https://scryfall.com/card/cmm/80/commandeer;https://edhtop16.com/tournaments
 Crop Rotation,game_changer+cedh_top100,75,581,0.343,True,True,legal,implemented,{G},Instant,tutor,kinnan;rogthras,https://scryfall.com/card/dmr/154/crop-rotation;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026;https://edhtop16.com/tournaments
@@ -55,6 +57,7 @@ Gemstone Caverns,game_changer+cedh_top100,2,1629,0.9616,True,True,legal,implemen
 Gifts Ungiven,game_changer,,,,True,True,legal,implemented,{3}{U},Instant,tutor,bluefarm,https://scryfall.com/card/2x2/51/gifts-ungiven;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 Glacial Chasm,game_changer,,,,True,True,legal,implemented,,Land,,,https://scryfall.com/card/me2/229/glacial-chasm;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 Gleaming Splendor,cedh_top100,70,613,0.3619,False,True,legal,implemented,{1}{W},Enchantment,draw_engine,bluefarm;sisay,https://scryfall.com/card/hob/15/gleaming-splendor;https://edhtop16.com/tournaments
+Grand Abolisher,existing_adviser,,,,False,True,legal,implemented,{W}{W},Creature — Human Cleric,stax,bluefarm,https://scryfall.com/card/big/2/grand-abolisher
 Grand Arbiter Augustin IV,game_changer,,,,True,True,legal,implemented,{2}{W}{U},Legendary Creature — Human Advisor,,,https://scryfall.com/card/2x2/221/grand-arbiter-augustin-iv;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 Grim Monolith,game_changer,,,,True,True,legal,implemented,{2},Artifact,fast_mana,kinnan,https://scryfall.com/card/ulg/126/grim-monolith;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 Griselbrand,game_changer,,,,True,True,legal,implemented,{4}{B}{B}{B}{B},Legendary Creature — Demon,,,https://scryfall.com/card/inr/115/griselbrand;https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026

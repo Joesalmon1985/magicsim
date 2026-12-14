@@ -180,7 +180,14 @@ def selected_names() -> tuple[dict[str, dict], int, int, int]:
     for r in top:
         sel.setdefault(r["name"], {})["top"] = r
     both = sum(1 for v in sel.values() if "gc" in v and "top" in v)
+    for n in EXISTING_ADVISERS:     # brief section 3, item 3: existing advisers the brief's examples rely on
+        sel.setdefault(n, {})["existing"] = True
     return sel, len(gc), len(top), both
+
+
+# Section 3 item 3: existing card-specific advisers (roles.py) incorporated because the brief's required behaviours
+# name them (Collector Ouphe, Basalt Monolith with Kinnan, Grand Abolisher) although they are in neither list.
+EXISTING_ADVISERS = ("Basalt Monolith", "Collector Ouphe", "Grand Abolisher")
 
 
 def post_json(url: str, payload: dict) -> dict:
@@ -320,7 +327,8 @@ def build() -> None:
         mana = (c.get("mana_cost") if c and c.get("mana_cost") else
                 " // ".join(f.get("mana_cost", "") for f in faces) if faces else "")
         legal = (c["legalities"].get("commander") if c else None)
-        sel_tags = (["game_changer"] if "gc" in v else []) + (["cedh_top100"] if "top" in v else [])
+        sel_tags = ((["game_changer"] if "gc" in v else []) + (["cedh_top100"] if "top" in v else [])
+                    + (["existing_adviser"] if v.get("existing") and not ("gc" in v or "top" in v) else []))
         key = fold(name)
         keyf = fold(front(name))
         cards.append({

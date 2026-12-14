@@ -7,7 +7,7 @@ game_changers_date = "2026-12-14"
 cedh_source = "EDHTop16 (edhtop16.com) tournament decklists, top-16 finishers of cEDH tournaments with 50+ players, via the site persisted GraphQL queries"
 cedh_window = "2026-09-15 to 2026-12-14"
 cedh_decks_sampled = 1694
-notes = "Game Changers 59 (WotC, 2026-12-14); cEDH top-100 after excluding basics; overlap 26; total 133. Scryfall is_gamechanger was stale on collection day (Feb 2026 list): WotC-only 10, Scryfall-only 4. Inclusion rate = decks containing the card / 1694 sampled top-16 decks of tournaments with 50+ players. See docs/staple/catalogue-methodology.md."
+notes = "Game Changers 59 (WotC, 2026-12-14); cEDH top-100 after excluding basics; overlap 26; total 136. Scryfall is_gamechanger was stale on collection day (Feb 2026 list): WotC-only 10, Scryfall-only 4. Inclusion rate = decks containing the card / 1694 sampled top-16 decks of tournaments with 50+ players. See docs/staple/catalogue-methodology.md."
 
 [[card]]
 name = "Ad Nauseam"
@@ -128,6 +128,21 @@ oracle = "({T}: Add {B} or {R}.)"
 existing_adviser = ""
 in_cedh_pod = ["bluefarm"]
 sources = ["https://scryfall.com/card/vma/291/badlands", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Basalt Monolith"
+selection = ["existing_adviser"]
+selection_source = "existing_adviser"
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}"
+type_line = "Artifact"
+oracle = "This artifact doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{3}: Untap this artifact."
+existing_adviser = "basalt_monolith"
+in_cedh_pod = ["kinnan"]
+sources = ["https://scryfall.com/card/2xm/232/basalt-monolith"]
 
 [[card]]
 name = "Beseech the Mirror"
@@ -392,6 +407,21 @@ oracle = "When you play another land, sacrifice this land.\n{T}: Add {C}{C}."
 existing_adviser = ""
 in_cedh_pod = ["bluefarm"]
 sources = ["https://scryfall.com/card/tpr/237/city-of-traitors", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Collector Ouphe"
+selection = ["existing_adviser"]
+selection_source = "existing_adviser"
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{G}"
+type_line = "Creature — Ouphe"
+oracle = "Activated abilities of artifacts can't be activated."
+existing_adviser = "stax"
+in_cedh_pod = ["rogthras"]
+sources = ["https://scryfall.com/card/mh1/158/collector-ouphe"]
 
 [[card]]
 name = "Command Tower"
@@ -980,6 +1010,21 @@ oracle = "Whenever an opponent draws their second card each turn, you create a T
 existing_adviser = "draw_engine"
 in_cedh_pod = ["bluefarm", "sisay"]
 sources = ["https://scryfall.com/card/hob/15/gleaming-splendor", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Grand Abolisher"
+selection = ["existing_adviser"]
+selection_source = "existing_adviser"
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{W}{W}"
+type_line = "Creature — Human Cleric"
+oracle = "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
+existing_adviser = "stax"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/big/2/grand-abolisher"]
 
 [[card]]
 name = "Grand Arbiter Augustin IV"

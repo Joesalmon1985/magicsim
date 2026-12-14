@@ -9,7 +9,9 @@ Built 2026-12-14 by `scripts/staple_catalogue.py` (SCS-001, Agent A). Outputs: `
 | Official Game Changers (WotC, 14 Dec 2026) | 59 |
 | cEDH top-100 after exclusions | 100 |
 | In both lists (`game_changer+cedh_top100`) | 26 |
-| Final catalogue (59 + 100 - 26) | 133 |
+| Lists combined (59 + 100 - 26) | 133 |
+| Existing advisers added (section 3, item 3) | 3 |
+| Final catalogue | 136 |
 | Game Changers only / top-100 only | 33 / 74 |
 | Decks sampled for the cEDH ranking | 1694 |
 | XMage: implemented / implemented-by-patch-0007 / missing | 133 / 0 / 0 |
@@ -53,3 +55,17 @@ Built 2026-12-14 by `scripts/staple_catalogue.py` (SCS-001, Agent A). Outputs: `
 - Window boundaries use the tournament date as stored by EDHTop16 (UTC date).
 - Top-100 includes strong lands and rituals; many are not Game Changers and are included only on inclusion rate.
 - Rebuild: `python scripts/staple_catalogue.py build` (offline, from the raw snapshots); the `fetch-*` subcommands redo the network steps.
+
+
+## Existing advisers added by the lead (section 3, item 3)
+
+Three cards are in neither list but are named by the brief's required behaviours and already have CCA-001
+advisers in `roles.py`: **Basalt Monolith** (Kinnan's infinite-mana partner; opponent recognition example),
+**Collector Ouphe** (required behaviour example) and **Grand Abolisher** (opponent recognition example). They are
+tagged `selection = ["existing_adviser"]`, fetched from Scryfall like the rest (all implemented in XMage), and
+listed in `EXISTING_ADVISERS` in `scripts/staple_catalogue.py`. Final total: **136**.
+
+The WotC article HTML is not committed (it is the publisher's text); `fetch-wotc` re-downloads it and the
+extracted 59-name list is kept in `raw/wotc-gamechangers-2026-12-14.txt`. Verified by the lead on 2026-12-14
+against the live page: title "Commander Brackets Beta Update – December 14, 2026"; additions and removals as above;
+the same update unbans Griselbrand and Sylvan Primordial.

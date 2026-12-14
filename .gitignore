@@ -29,3 +29,6 @@ credentials*.json
 
 # Built by launcher/build.cmd (source in launcher/)
 Play Commander.exe
+
+# WotC article snapshots are re-fetched (copyright); only the extracted card list is kept
+data/staple/raw/*.html
