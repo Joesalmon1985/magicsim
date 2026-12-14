@@ -1,0 +1,794 @@
+"""CCA-001 specialists: the cEDH layer on top of the generalist specialists.
+
+Each specialist returns Recommendations for the decision at hand; the shared deterministic arbiter adds them to
+the generalist specialists' recommendations with the weights in configs/agents/cca-001.toml. Scores are on the
+generalist's scale (passing is worth about 1-2.5, an ordinary good spell 4-8); executing a ready winning line is
+worth 40+, so it is never out-voted by short-term value, and holding a combination piece costs -15 to -20.
+
+Shared state for a decision lives on ``ctx.cedh`` (a ``CedhState`` built once per decision by the player):
+zones, the exact mana plan, every line's status and the persistent plan.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from ...catalogue import fold
+from ..generalist.core import Context, Recommendation, choice_key
+from ..generalist.specialists import PASS, Specialist, ability_texts, is_cast
+from .mana import ManaPlan, Unit, parse_cost
+from .plans import BLOCKED, READY, RISKY, TUTOR, Plan, PlanStatus, tutor_can_find
+from .roles import role_of
+
+
+@dataclass
+class CedhState:
+    deck: str
+    zones: Any
+    mana: ManaPlan
+    hand_units: list[Unit]
+    hand_mana_cards: list[str]
+    statuses: list[PlanStatus]
+    plan: Plan | None
+    opposing_names: set[str]
+    risk: float = 0.0
+    protection_in_hand: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def best(self) -> PlanStatus | None:
+        execs = [s for s in self.statuses if s.line.implemented != "documented"]
+        if not execs:
+            return None
+        return max(execs, key=lambda s: (s.score(), s.line.id))
+
+    def status(self, line_id: str) -> PlanStatus | None:
+        return next((s for s in self.statuses if s.line.id == line_id), None)
+
+
+def cedh(ctx: Context) -> CedhState | None:
+    return getattr(ctx, "cedh", None)
+
+
+def _name(c: dict[str, Any]) -> str:
+    return str(c.get("name") or "")
+
+
+def _choice_for(ctx: Context, name: str, action: str | None = None) -> dict[str, Any] | None:
+    for c in ctx.choices:
+        if _name(c) == name and (action is None or c.get("action") == action
+                                 or (action == "cast" and c.get("action") == "commander")):
+            return c
+    return None
+
+
+def stack_items(ctx: Context) -> list[dict[str, Any]]:
+    return list(ctx.view.stack or [])
+
+
+def mine(ctx: Context, item: dict[str, Any]) -> bool:
+    return item.get("owner") == ctx.view.me.name or item.get("controller") == ctx.view.me.name
+
+
+# ---- danger of opposing objects (public card knowledge only) --------------------------------------------------
+
+WIN_NOW = {"Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Brain Freeze", "Chatterstorm"}
+ENGINE_PIECES = {"Underworld Breach", "Lion's Eye Diamond", "Basalt Monolith", "Grim Monolith", "Nyxbloom Ancient",
+                 "Hullbreaker Horror", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Bloom Tender",
+                 "Ioreth of the Healing House", "Marvin, Murderous Mimic", "The Unbeatable Squirrel Girl",
+                 "Shang-Chi, Master of Kung Fu", "Earthcraft", "Talon Gates of Madara", "Oboro Breezecaller",
+                 "Grinding Station", "Wheel of Fortune", "Ad Nauseam", "Necropotence", "Dramatic Reversal",
+                 "Kinnan, Bonder Prodigy", "Selvala, Heart of the Wilds", "Seedborn Muse"}
+
+
+def danger_of(name: str, ctx: Context, *, is_ability: bool = False) -> float:
+    """How strongly an opposing spell or ability threatens us (0-10), from public card knowledge."""
+    if not name:
+        return 0.0
+    role = role_of(name, ctx.catalogue)
+    if name in WIN_NOW:
+        return 10.0
+    if is_ability:
+        return 6.0 if name in ENGINE_PIECES else 1.0
+    if name in ENGINE_PIECES:
+        return 7.5
+    a = role.adviser
+    if a in ("thassas_oracle", "combo_payoff"):
+        return 10.0
+    if a in ("combo_piece", "kinnan", "basalt_monolith"):
+        return 7.0
+    if a in ("tutor", "finale"):
+        return 5.5
+    if a in ("draw_engine", "necropotence", "ad_nauseam", "wheel"):
+        return 5.0 + 0.2 * float(role.get("priority", 5))
+    if a == "stax":
+        return 4.5
+    if a == "removal":
+        return 4.0
+    e = ctx.catalogue.get(name) or {}
+    return min(4.0, 1.0 + 0.4 * int(e.get("mana_value") or 0))
+
+
+def card_types(ctx: Context, name: str) -> set[str]:
+    return set((ctx.catalogue.get(name) or {}).get("types") or [])
+
+
+def counter_applies(ctx: Context, counter: str, item: dict[str, Any]) -> bool:
+    role = role_of(counter, ctx.catalogue)
+    scope = role.get("scope", "any")
+    if item.get("ability_text"):
+        return scope == "ability_or_noncreature"
+    name = _name(item)
+    types = card_types(ctx, name)
+    e = ctx.catalogue.get(name) or {}
+    mv = int(e.get("mana_value") or 0)
+    if scope == "any":
+        return True
+    if scope == "noncreature" or scope == "ability_or_noncreature":
+        return "Creature" not in types and bool(types)
+    if scope == "instant_sorcery":
+        return bool(types & {"Instant", "Sorcery"})
+    if scope == "ench_inst_sorc":
+        return bool(types & {"Instant", "Sorcery", "Enchantment"})
+    if scope == "instant":
+        return "Instant" in types
+    if scope == "mv1":
+        return mv == 1
+    if scope == "blue":
+        return "U" in set(e.get("color_identity") or []) and "U" in (e.get("mana_cost") or "")
+    if scope == "creature":
+        return "Creature" in types
+    return False
+
+
+def counter_castable(ctx: Context, st: CedhState, counter: str) -> tuple[bool, str]:
+    """Can we pay for this counter now (mana, or its free alternative cost)?"""
+    role = role_of(counter, ctx.catalogue)
+    free = role.get("free", "none")
+    e = ctx.catalogue.get(counter) or {}
+    cost = role.get("cost") or e.get("mana_cost") or ""
+    if st.mana.can_pay(parse_cost(cost)):
+        return True, "mana"
+    blue_cards = [h for h in ctx.view.hand if h.name != counter and "U" in ((h.card or {}).get("color_identity") or [])
+                  and not h.is_land]
+    if free == "pitch" and blue_cards and ctx.view.me.life > 1:
+        return True, "pitch"
+    if free == "pitch_off_turn" and blue_cards and not ctx.view.my_turn:
+        return True, "pitch"
+    if free == "pitch2" and len(blue_cards) >= 2:
+        return True, "pitch"
+    if free == "commander" and any(p.is_commander for p in ctx.view.me.battlefield):
+        return True, "commander"
+    if free == "pact":
+        return True, "pact"
+    if free == "phyrexian" and ctx.view.me.life > 10:
+        return True, "life"
+    if free == "sac_creature" and any(p.is_creature and not p.is_token and not p.is_commander
+                                      and "U" in ((p.card or {}).get("color_identity") or [])
+                                      for p in ctx.view.me.battlefield):
+        return True, "sacrifice"
+    return False, ""
+
+
+# ---- 1. mulligan ------------------------------------------------------------------------------------------------
+
+class CedhMulliganSpecialist(Specialist):
+    """cEDH mulligans: keep fast, interactive or combo-relevant hands; mulligan slow or land-light hands."""
+
+    id = "cedh_mulligan"
+    kinds = ("mulligan",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        hand = ctx.view.hand
+        n = len(hand)
+        lands = sum(1 for h in hand if h.is_land)
+        fast = sum(1 for h in hand if role_of(h.name, ctx.catalogue).adviser in ("fast_mana", "lions_eye_diamond",
+                                                                               "basalt_monolith", "mana_rock", "mana_dork"))
+        tutors = sum(1 for h in hand if role_of(h.name, ctx.catalogue).adviser in ("tutor", "finale"))
+        interaction = sum(1 for h in hand if role_of(h.name, ctx.catalogue).adviser in ("counterspell", "silence",
+                                                                                      "removal", "redirect"))
+        engines = sum(1 for h in hand if role_of(h.name, ctx.catalogue).adviser in ("draw_engine", "necropotence",
+                                                                                  "combo_piece", "kinnan"))
+        st = cedh(ctx)
+        pieces = 0
+        if st:
+            names = {h.name for h in hand}
+            for s in st.statuses:
+                pieces = max(pieces, sum(1 for p in s.line.pieces if p in names))
+        sources = lands + fast
+        score = 0.0
+        why = [f"{lands} lands", f"{fast} fast mana/dorks", f"{tutors} tutors", f"{interaction} interaction",
+               f"{engines} engines", f"{pieces} pieces of one line"]
+        lo = ctx.p("cedh_mull_min_sources", 3)
+        if sources < lo - (1 if n <= 6 else 0):
+            score -= 10
+            why.append("too few mana sources")
+        if lands == 0 and n >= 7:
+            score -= 6
+            why.append("no land")
+        if lands >= 5 and n >= 7:
+            score -= 4
+            why.append("too many lands")
+        score += 2.0 * min(tutors, 2) + 1.5 * min(interaction, 2) + 1.5 * min(engines, 2) + 3.0 * (pieces >= 2)
+        score += 0.5 * min(fast, 3)
+        aggression = ctx.p("cedh_mull_aggression", 4.0)   # evolvable: higher keeps fewer hands
+        threshold = aggression - (3.0 if n == 6 else 0.0) - (8.0 if n <= 5 else 0.0)
+        if "free" in (ctx.req.message or "").lower():
+            threshold += 1.0
+        mull = score < threshold
+        why_s = ("mulligan: " if mull else "keep: ") + ", ".join(why) + f" (score {score:.1f} vs {threshold:.1f})"
+        return [self.rec({"choice": "yes"}, 6.0 if mull else 0.0, why_s, keep_score=score),
+                self.rec({"choice": "no"}, 0.0 if mull else 6.0, why_s, keep_score=score)]
+
+
+# ---- 2. win planner: select the objective, execute ready lines ----------------------------------------------------
+
+class WinPlannerSpecialist(Specialist):
+    """Strategic win-condition planner and combination execution agent.
+
+    Picks the persistent objective (the best line), keeps its stage up to date and, when a line is executable
+    and ready, recommends its next step with a score that dominates ordinary value plays. Steps are revalidated
+    every decision; a step whose card is no longer castable ends the attempt (the recovery specialist then
+    reassesses)."""
+
+    id = "win_planner"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        st = cedh(ctx)
+        if not st:
+            return []
+        out: list[Recommendation] = []
+        view = ctx.view
+        # 1. respond to our own trigger (Thassa's Oracle on the stack) with the payoff
+        for s in st.statuses:
+            for step in s.line.steps:
+                if not step.startswith("respond:"):
+                    continue
+                _, trig, payoff = step.split(":", 2)
+                if any(mine(ctx, it) and _name(it) == trig and it.get("ability_text") for it in stack_items(ctx)):
+                    c = _choice_for(ctx, payoff, "cast")
+                    if c is not None:
+                        out.append(self.rec({"choice": choice_key(c)}, 60.0,
+                                            f"{s.line.id}: {trig} trigger on the stack, cast {payoff} in response",
+                                            line=s.line.id, step=step, plan=s.line.id))
+                        if st.plan:
+                            st.plan.status = "executing"
+                            st.plan.log(f"T{view.turn} respond with {payoff}")
+        if out:
+            return out
+        best = st.best
+        if not best or best.stage not in (READY, RISKY) or not best.line.executable:
+            return out
+        line = best.line
+        # a line whose first step is a creature/sorcery needs our main phase with an empty stack
+        main_ok = view.my_turn and view.is_main_phase and not view.stack
+        first = line.steps[0] if line.steps else ""
+        if first.startswith("cast:"):
+            piece = first.split(":", 1)[1]
+            if not main_ok and "Instant" not in card_types(ctx, piece):
+                return out
+            if best.stage == RISKY and st.risk > ctx.p("combo_risk_tolerance", 0.6) and not self._time_pressure(ctx):
+                out.append(self.rec(PASS, 0.0, f"{line.id}: ready but win window risky ({st.risk:.2f}); waiting",
+                                    line=line.id))
+                return out
+            # protection first: Silence / Grand Abolisher when the line wants it and the mana covers both
+            if line.protection:
+                for prot in ("Silence", "Grand Abolisher"):
+                    c = _choice_for(ctx, prot, "cast")
+                    if c is not None and prot not in st.zones.battlefield:
+                        need = parse_cost(best.mana_needed + ((ctx.catalogue.get(prot) or {}).get("mana_cost") or ""))
+                        if st.mana.can_pay(need):
+                            out.append(self.rec({"choice": choice_key(c)}, 55.0,
+                                                f"{line.id}: cast {prot} before going off", line=line.id, protect=prot))
+                            return out
+            # fast mana needed to afford the line is cast first
+            if not st.mana.can_pay(parse_cost(best.mana_needed)) and st.hand_mana_cards:
+                for nm in st.hand_mana_cards:
+                    c = _choice_for(ctx, nm, "cast") or _choice_for(ctx, nm)
+                    if c is not None:
+                        out.append(self.rec({"choice": choice_key(c)}, 45.0, f"{line.id}: {nm} for the line's mana",
+                                            line=line.id))
+                        return out
+            c = _choice_for(ctx, piece, "cast")
+            if c is not None:
+                out.append(self.rec({"choice": choice_key(c)}, 50.0, f"{line.id}: start the line, cast {piece}",
+                                    line=line.id, step=first, mana=best.mana_needed))
+                if st.plan and st.plan.line_id == line.id:
+                    st.plan.status = "executing"
+                    st.plan.attempts += 1
+                    st.plan.log(f"T{view.turn} start: cast {piece}")
+        return out
+
+    @staticmethod
+    def _time_pressure(ctx: Context) -> bool:
+        """An opponent looks close to winning: go now rather than wait for a safer window."""
+        st = cedh(ctx)
+        return bool(st and any(n in st.opposing_names for n in ENGINE_PIECES)) or ctx.view.turn >= 12
+
+
+# ---- 3. combination assembly: tutors and pieces ----------------------------------------------------------------
+
+class AssemblySpecialist(Specialist):
+    """Combination assembly and tutor timing: tutor for missing pieces, deploy engine pieces, hold payoffs."""
+
+    id = "assembly"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        st = cedh(ctx)
+        if not st:
+            return []
+        out: list[Recommendation] = []
+        best = st.best
+        for c in ctx.choices:
+            if not is_cast(c):
+                continue
+            name = _name(c)
+            role = role_of(name, ctx.catalogue)
+            if role.adviser in ("tutor", "finale") and best is not None:
+                finds = [p for p in best.in_library if tutor_can_find(name, p, ctx.catalogue)]
+                if finds and best.stage in (TUTOR, "develop"):
+                    after = 12.0 if len(best.missing) == 1 else 6.0
+                    out.append(self.rec({"choice": choice_key(c)}, after,
+                                        f"tutor for {finds[0]} ({best.line.id} missing {len(best.missing)})",
+                                        line=best.line.id, target=finds[0]))
+                elif ctx.view.turn >= 2 and role.get("dest") in ("hand", "top", "battlefield"):
+                    out.append(self.rec({"choice": choice_key(c)}, 2.5, "tutor for the best available engine or answer"))
+            # deploy non-held engine pieces of the best line
+            lines = role.get("lines") or []
+            if best is not None and best.line.id in lines and not role.get("hold", 0) \
+                    and best.line.zone_of(name) == "battlefield":
+                out.append(self.rec({"choice": choice_key(c)}, 7.0, f"deploy {name} for {best.line.id}",
+                                    line=best.line.id))
+        return out
+
+
+# ---- 4. card advisers: per-card cast/hold rules ---------------------------------------------------------------------
+
+class CardAdviserSpecialist(Specialist):
+    """Applies each card's adviser to priority choices: cast it, hold it, or never cast it here.
+
+    An adviser can recommend against a playable card (Thassa's Oracle is held until its line is ready)."""
+
+    id = "card_adviser"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        st = cedh(ctx)
+        out: list[Recommendation] = []
+        view = ctx.view
+        early = view.turn <= 2 * 4 + 2  # our first few turns in a four-player game
+        for c in ctx.choices:
+            name = _name(c)
+            role = role_of(name, ctx.catalogue)
+            a = role.adviser
+            key = {"choice": choice_key(c)}
+            act = c.get("action")
+            if act == "activate":
+                out.extend(self._activation(ctx, st, c, role))
+                continue
+            if not is_cast(c):
+                continue
+            if a == "never":
+                out.append(self.rec(key, -50.0, f"{name}: {role.get('reason', 'never cast')}", adviser=a))
+            elif a in ("thassas_oracle", "combo_payoff"):
+                out.append(self.rec(key, -20.0, f"{name}: held for its line (cast only as a combo step)", adviser=a))
+            elif a == "combo_piece" and role.get("hold"):
+                out.append(self.rec(key, -12.0, f"{name}: combination piece held for its line", adviser=a))
+            elif a == "hold":
+                out.append(self.rec(key, -8.0, f"{name}: {role.get('reason')}", adviser=a))
+            elif a == "counterspell" or a == "redirect":
+                # always held: the stack specialist outbids this (+25 + danger) when a real threat is on the stack
+                out.append(self.rec(key, -15.0, f"{name}: interaction held for a dangerous stack object", adviser=a))
+            elif a == "silence":
+                out.append(self.rec(key, -10.0, "Silence: held to protect a win attempt", adviser=a))
+            elif a == "fast_mana":
+                kind = role.get("kind")
+                if kind in ("rock", "mox"):
+                    out.append(self.rec(key, 6.0 if early else 3.0, f"{name}: permanent fast mana, deploy", adviser=a))
+                else:
+                    out.append(self.rec(key, -6.0, f"{name}: temporary mana, only for a planned sequence", adviser=a))
+            elif a == "lions_eye_diamond":
+                out.append(self.rec(key, -8.0, "Lion's Eye Diamond: discards our hand; only inside a Breach line",
+                                    adviser=a))
+            elif a in ("mana_rock", "mana_dork", "basalt_monolith", "kinnan"):
+                out.append(self.rec(key, 5.0 if early else 2.5, f"{name}: develop mana", adviser=a))
+            elif a in ("draw_engine", "necropotence", "commander_engine"):
+                prio = float(role.get("priority", 5))
+                if role.get("early_only") and not early:
+                    continue
+                out.append(self.rec(key, 1.0 + 0.5 * prio, f"{name}: card-advantage engine", adviser=a))
+            elif a == "stax":
+                out.append(self.rec(key, 1.0 + 0.3 * float(role.get("priority", 3)), f"{name}: stax piece", adviser=a))
+            elif a == "removal":
+                if not self._good_removal_target(ctx):
+                    out.append(self.rec(key, -6.0, f"{name}: no dangerous opposing permanent to answer", adviser=a))
+            elif a == "ad_nauseam":
+                life = view.me.life
+                ok = life >= ctx.p("ad_nauseam_min_life", 25) and st is not None and st.best is not None \
+                    and st.best.stage != READY
+                out.append(self.rec(key, 6.0 if ok else -10.0, f"Ad Nauseam at {life} life", adviser=a))
+            elif a == "wheel":
+                out.append(self.rec(key, 2.0 if len(view.hand) <= 2 else -4.0, "Wheel of Fortune: refill only when empty",
+                                    adviser=a))
+            elif a in ("tymna", "rograkh", "sisay", "thrasios"):
+                out.append(self.rec(key, 4.0, f"{name}: commander, deploy early", adviser=a))
+            elif a == "finale":
+                pass  # handled by the loop and assembly specialists
+            elif a == "deadpool":
+                out.append(self.rec(key, -2.0, "Deadpool: upkeep life loss; a legendary body for Sisay only", adviser=a))
+        return out
+
+    def _activation(self, ctx: Context, st: CedhState | None, c: dict[str, Any], role) -> list[Recommendation]:
+        name = _name(c)
+        texts = " ".join(ability_texts(c, ctx)).lower()
+        key = {"choice": choice_key(c)}
+        if name == "Lion's Eye Diamond":
+            return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
+        if name == "Necropotence" and "pay 1 life" in texts:
+            life = ctx.view.me.life
+            n = sum(v for (t, _cid, tx), v in ctx.memory.activations.items() if t == ctx.view.turn and "necro" in tx)
+            ok = life - 1 >= ctx.p("necro_life_floor", 14) and n < ctx.p("necro_per_turn", 6)
+            return [self.rec(key, 3.0 if ok else -10.0, f"Necropotence at {life} life, {n} this turn", adviser="necropotence")]
+        if name == "Sisay, Weatherlight Captain" and "search your library for a legendary" in texts:
+            ok = st is not None and st.mana.can_pay(parse_cost("{W}{U}{B}{R}{G}"))
+            return [self.rec(key, 7.0 if ok else -5.0, "Sisay: tutor the next legendary of the chain", adviser="sisay")]
+        if name == "Thrasios, Triton Hero" and "scry 1" in texts:
+            # spend spare mana at the end of an opponent's turn, or in our main phase with nothing else to do
+            ok = (not ctx.view.my_turn and (ctx.view.step or "").startswith("END")) or ctx.view.my_turn
+            return [self.rec(key, 2.0 if ok else -1.0, "Thrasios: turn spare mana into cards", adviser="thrasios")]
+        if name in ("Gaea's Cradle",):
+            return []
+        return []
+
+    @staticmethod
+    def _good_removal_target(ctx: Context) -> bool:
+        for o in ctx.view.opponents:
+            for p in o.battlefield:
+                if danger_of(p.name, ctx) >= ctx.p("removal_danger_threshold", 5.0):
+                    return True
+        return False
+
+
+# ---- 5. stack interaction and counter wars ------------------------------------------------------------------------
+
+class StackInteractionSpecialist(Specialist):
+    """Counter the most dangerous opposing spell when justified; protect our own key spells in counter wars."""
+
+    id = "stack"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        st = cedh(ctx)
+        items = stack_items(ctx)
+        if not st or not items:
+            return []
+        out: list[Recommendation] = []
+        # the item we care about: the top opposing object, or an opposing counter aimed at our spell
+        top = items[-1]
+        if mine(ctx, top):
+            return []
+        name = _name(top)
+        danger = danger_of(name, ctx, is_ability=bool(top.get("ability_text")))
+        our_key_below = any(mine(ctx, it) and (danger_of(_name(it), ctx) >= 7 or self._plan_piece(st, _name(it)))
+                            for it in items[:-1])
+        if our_key_below and role_of(name, ctx.catalogue).adviser in ("counterspell", "removal", "redirect"):
+            danger = max(danger, 9.0)    # counter war: protect our win attempt / engine
+        threshold = ctx.p("counter_threshold", 5.0)
+        if danger < threshold:
+            return out
+        options = []
+        for c in ctx.choices:
+            if not is_cast(c):
+                continue
+            cn = _name(c)
+            role = role_of(cn, ctx.catalogue)
+            if role.adviser not in ("counterspell",):
+                continue
+            if not counter_applies(ctx, cn, top):
+                continue
+            ok, how = counter_castable(ctx, st, cn)
+            if not ok:
+                continue
+            if how == "pact" and danger < 10:
+                continue
+            if how == "pact" and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))) and danger < 10:
+                continue
+            cost = 0.0 if how != "mana" else float(parse_cost(role.get("cost", "")).total)
+            card_cost = 1.0 if how in ("pitch",) else 0.0
+            premium = 2.0 if cn in ("Force of Will", "Pact of Negation", "Mindbreak Trap") else 0.0
+            options.append((cost + card_cost + premium, cn, c, how))
+        options.sort(key=lambda t: (t[0], t[1]))
+        for i, (_cost, cn, c, how) in enumerate(options):
+            score = 25.0 + danger - i * 1.5
+            out.append(self.rec({"choice": choice_key(c)}, score,
+                                f"counter {name} (danger {danger:.1f}) with {cn} via {how}",
+                                target=name, danger=danger))
+        if options:
+            ctx.memory.__dict__.setdefault("cedh_counter_target", {})[ctx.view.turn] = name
+        return out
+
+    @staticmethod
+    def _plan_piece(st: CedhState, name: str) -> bool:
+        best = st.best
+        return bool(best and name in best.line.pieces)
+
+
+# ---- 6. targets: tutors, counters, copies, removal, card naming -----------------------------------------------------
+
+class CedhTargetSpecialist(Specialist):
+    id = "cedh_target"
+    kinds = ("target", "choose_choice")
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        st = cedh(ctx)
+        if not st:
+            return []
+        msg = (ctx.req.message or "").lower()
+        if ctx.kind == "choose_choice" or "name" in msg and ("card" in msg):
+            if "name" in msg and "card" in msg:
+                return self._name_card(ctx, st)
+            return []
+        choices = ctx.choices
+        if not choices:
+            return []
+        # counterspell targets: spells on the stack
+        if any(c.get("target_type") in ("spell", "stack_object") for c in choices) or "spell" in msg:
+            return self._spell_target(ctx, choices)
+        if all(c.get("target_type") == "card" for c in choices) and self._is_search(ctx, msg):
+            return self._tutor_target(ctx, st, choices, msg)
+        if "copy" in msg or "to copy" in msg:
+            return self._copy_target(ctx, st, choices)
+        return []
+
+    @staticmethod
+    def _is_search(ctx: Context, msg: str) -> bool:
+        if "graveyard" in msg or "discard" in msg or "exile" in msg or "bottom" in msg or "scry" in msg \
+                or "surveil" in msg or "hand" in msg and "your hand" in msg and "put" not in msg:
+            return False
+        lib_ids = {str(h.id) for h in ctx.view.hand} | set(ctx.view.perms_by_id)
+        return all(str(c.get("id")) not in lib_ids for c in ctx.choices)
+
+    def _name_card(self, ctx: Context, st: CedhState) -> list[Recommendation]:
+        # Demonic Consultation: name a card that is not in our library (a commander in the command zone or on the
+        # battlefield is certainly not there), so the whole library is exiled.
+        name = (sorted(st.zones.command) or sorted(n for n in st.zones.battlefield) or ["Thassa's Oracle"])[0]
+        if ctx.choices:
+            for c in ctx.choices:
+                d = str(c.get("description") or c.get("name") or "")
+                if d == name:
+                    return [self.rec({"choice": choice_key(c)}, 30.0, f"name {name}: not in our library")]
+        return [self.rec({"text": name}, 30.0, f"name {name}: not in our library")]
+
+    def _spell_target(self, ctx: Context, choices: list[dict[str, Any]]) -> list[Recommendation]:
+        out = []
+        for c in choices:
+            nm = _name(c)
+            theirs = c.get("controller") not in (None, ctx.view.me.name) or not c.get("is_you", False)
+            own = any(mine(ctx, it) and _name(it) == nm for it in stack_items(ctx)) and not any(
+                not mine(ctx, it) and _name(it) == nm for it in stack_items(ctx))
+            d = danger_of(nm, ctx)
+            score = (d + 5.0) if not own else -20.0
+            out.append(self.rec({"choice": choice_key(c)}, score, f"target {nm} (danger {d:.1f})"))
+        return out
+
+    def _tutor_target(self, ctx: Context, st: CedhState, choices: list[dict[str, Any]], msg: str) -> list[Recommendation]:
+        """Tutor priorities: immediate win > missing combination piece > protection > mana > card advantage >
+        removal > recovery. Ties break by the engine's order (deterministic)."""
+        best = st.best
+        want_pieces: list[str] = []
+        if best is not None:
+            want_pieces = list(best.missing)
+        for s in sorted(st.statuses, key=lambda s: -s.score()):
+            for p in s.missing:
+                if p not in want_pieces:
+                    want_pieces.append(p)
+        ready_soon = best is not None and best.stage in (READY, TUTOR)
+        out = []
+        for i, c in enumerate(choices):
+            nm = _name(c)
+            role = role_of(nm, ctx.catalogue)
+            a = role.adviser
+            score = 1.0 - i * 0.001
+            why = "other"
+            if best is not None and nm in best.missing and len(best.missing) == 1:
+                score, why = 40.0, f"completes {best.line.id}"
+            elif nm in want_pieces:
+                score, why = 25.0 - want_pieces.index(nm) * 0.5, "combination piece"
+            elif a in ("counterspell", "silence") or (a == "stax" and role.get("protects")):
+                score, why = (18.0 if ready_soon else 9.0), "protection"
+            elif a in ("fast_mana", "mana_rock", "mana_dork", "basalt_monolith", "kinnan") or "Land" in card_types(ctx, nm):
+                score, why = 12.0 if ctx.view.turn <= 8 else 6.0, "mana development"
+            elif a in ("draw_engine", "necropotence", "ad_nauseam", "commander_engine"):
+                score, why = 10.0 + 0.3 * float(role.get("priority", 5)), "card advantage"
+            elif a in ("removal",):
+                score, why = 7.0, "answer"
+            elif a in ("tutor", "finale"):
+                score, why = 5.0, "another tutor"
+            out.append(self.rec({"choice": choice_key(c)}, score, f"tutor target {nm}: {why}"))
+        return out
+
+    def _copy_target(self, ctx: Context, st: CedhState, choices: list[dict[str, Any]]) -> list[Recommendation]:
+        out = []
+        for c in choices:
+            nm = _name(c)
+            role = role_of(nm, ctx.catalogue)
+            score = 1.0
+            if role.adviser in ("kinnan", "combo_piece", "basalt_monolith"):
+                score = 15.0
+            elif role.adviser in ("draw_engine", "stax"):
+                score = 8.0
+            elif role.adviser in ("mana_dork", "fast_mana", "mana_rock"):
+                score = 5.0
+            out.append(self.rec({"choice": choice_key(c)}, score, f"copy {nm} ({role.adviser})"))
+        return out
+
+
+# ---- 7. yes/no questions, costs and loop safeguards -----------------------------------------------------------------
+
+class CedhAskSpecialist(Specialist):
+    """Questions with strategic weight in cEDH, and a bound on repeated optional payments (no multikicker loop)."""
+
+    id = "cedh_ask"
+    kinds = ("ask", "amount")
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        msg = (ctx.req.message or "")
+        low = msg.lower()
+        st = cedh(ctx)
+        mem = ctx.memory
+        counts = mem.__dict__.setdefault("cedh_ask_counts", {})
+        key = (ctx.view.turn, ctx.view.step, re.sub(r"\d+", "N", low)[:60])
+        counts[key] = counts.get(key, 0) + 1
+        n_asked = counts[key]
+        if ctx.kind == "amount":
+            return self._amount(ctx, st, low)
+        m = re.search(r"pay (\d+) times? multikicker", low)
+        if m:
+            times = int(m.group(1))
+            cap = int(ctx.p("multikicker_cap", 2))
+            cost = parse_cost(msg[msg.lower().find("multikicker") + 11:])
+            afford = st is not None and st.mana.total >= (times + 1) * max(1, cost.total)
+            ok = times <= cap and afford
+            return [self.rec({"choice": "yes" if ok else "no"}, 30.0,
+                             f"multikicker: kick {times} time(s)? cap {cap}, affordable {afford}")]
+        if "multikicker" in low or "kicker" in low and n_asked > 2:
+            return [self.rec({"choice": "no"}, 30.0, "repeated kicker question: stop paying")]
+        if n_asked > int(ctx.p("ask_repeat_cap", 8)):
+            return [self.rec({"choice": "no"}, 25.0, f"same optional question {n_asked} times this step: decline")]
+        if "pact of negation" in low or ("{3}{u}{u}" in low and "pay" in low):
+            return [self.rec({"choice": "yes"}, 50.0, "pay for Pact of Negation (otherwise we lose the game)")]
+        if "tainted pact" in low or ("put" in low and "into your hand" in low and st and self._pact_active(ctx, st)):
+            return [self.rec({"choice": "no"}, 40.0, "Tainted Pact: keep exiling (library has no duplicate names)")]
+        if "ad nauseam" in low or ("reveal" in low and "lose life" in low):
+            ok = ctx.view.me.life > ctx.p("ad_nauseam_life_floor", 8)
+            return [self.rec({"choice": "yes" if ok else "no"}, 20.0, f"Ad Nauseam: continue at {ctx.view.me.life} life")]
+        if "mana vault" in low and "pay" in low:
+            ok = st is not None and st.mana.total >= 6
+            return [self.rec({"choice": "yes" if ok else "no"}, 10.0, "untap Mana Vault only with mana to spare")]
+        if "you may pay x life" in low or "postcombat main" in low and "pay x" in low:
+            ok = ctx.view.me.life >= ctx.p("tymna_life_floor", 20)
+            return [self.rec({"choice": "yes" if ok else "no"}, 8.0, f"Tymna: draw for life at {ctx.view.me.life}")]
+        if "exchange his text box" in low or "exchange" in low and "text box" in low:
+            return [self.rec({"choice": "no"}, 8.0, "Deadpool: keep our own text box")]
+        return []
+
+    @staticmethod
+    def _pact_active(ctx: Context, st: CedhState) -> bool:
+        return any(mine(ctx, it) and _name(it) == "Tainted Pact" for it in stack_items(ctx)) or \
+            (st.plan is not None and st.plan.line_id == "oracle_pact")
+
+    def _amount(self, ctx: Context, st: CedhState | None, low: str) -> list[Recommendation]:
+        legal = ctx.req.legal
+        m = re.search(r"\(source: ([^)]+)\)", ctx.req.message or "")
+        src = m.group(1) if m else ""
+        if src == "Finale of Devastation" and st is not None:
+            hi = min(legal.max if legal.max is not None else 999, 999)
+            avail = st.mana.total - 2
+            x = max(legal.min or 0, min(hi, avail))
+            return [self.rec({"amount": int(x)}, 6.0, f"Finale X={x} from exact mana ({st.mana.total} available)")]
+        return []
+
+
+# ---- 8. productive loops (Basalt Monolith + Kinnan / Nyxbloom) -------------------------------------------------------
+
+class LoopExecutionSpecialist(Specialist):
+    """Runs a recognised productive loop a bounded number of times for a defined outlet, never an open-ended loop.
+
+    kinnan_basalt: each 'untap Basalt Monolith' activation nets one colourless mana. The target is the mana the
+    outlet needs (Thrasios: 4 per activation, a bounded number of draws keeping cards in the library; Finale of
+    Devastation: X >= 10 plus {G}{G} from coloured sources). The loop stops at the target, at the iteration cap,
+    when the line's prerequisites stop holding (Basalt or Kinnan gone, an opposing Collector Ouphe), or when an
+    activation fails to change the state twice."""
+
+    id = "loop"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        st = cedh(ctx)
+        if not st:
+            return []
+        out: list[Recommendation] = []
+        for lid, rock in (("kinnan_basalt", "Basalt Monolith"), ("nyxbloom_basalt", "Basalt Monolith"),
+                          ("nyxbloom_grim", "Grim Monolith")):
+            s = st.status(lid)
+            if s is None or s.stage == BLOCKED:
+                continue
+            have = all(p in st.zones.battlefield for p in s.line.pieces)
+            if not have:
+                continue
+            outlets = [o for o in s.line.outlets if o in st.zones.battlefield or o in st.zones.hand]
+            if not outlets:
+                continue
+            mem = ctx.memory.__dict__.setdefault("cedh_loops", {})
+            rec = mem.setdefault((ctx.view.turn, lid), {"done": 0, "target": None})
+            cap = int(ctx.p("loop_iteration_cap", 60))
+            if rec["target"] is None:
+                rec["target"] = self._target(ctx, st, outlets)
+            if rec["done"] >= min(cap, rec["target"]):
+                continue
+            c = next((c for c in ctx.choices if _name(c) == rock and c.get("action") == "activate"
+                      and any("untap" in t.lower() for t in ability_texts(c, ctx))), None)
+            if c is None:
+                continue
+            rec["done"] += 1
+            out.append(self.rec({"choice": choice_key(c)}, 35.0,
+                                f"{lid}: untap {rock} ({rec['done']}/{rec['target']}) for {outlets[0]}",
+                                line=lid, loop=rec["done"]))
+            break
+        return out
+
+    @staticmethod
+    def _target(ctx: Context, st: CedhState, outlets: list[str]) -> int:
+        lib = ctx.view.me.library_size
+        if "Thrasios, Triton Hero" in st.zones.battlefield:
+            draws = max(0, min(lib - int(ctx.p("thrasios_keep_library", 5)), int(ctx.p("thrasios_draw_target", 12))))
+            return 4 * draws
+        if "Finale of Devastation" in st.zones.hand:
+            return 12
+        return 8
+
+
+# ---- 9. reservation and recovery ------------------------------------------------------------------------------------
+
+class ReservationSpecialist(Specialist):
+    """Keep the mana and pieces an imminent line needs: penalise unrelated spells that would make it unaffordable."""
+
+    id = "reservation"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        st = cedh(ctx)
+        if not st or st.best is None:
+            return []
+        best = st.best
+        if best.stage not in (READY, RISKY, TUTOR) or not best.line.executable:
+            return []
+        reserve = parse_cost(best.mana_needed)
+        out = []
+        for c in ctx.choices:
+            if not is_cast(c):
+                continue
+            nm = _name(c)
+            if nm in best.line.pieces or role_of(nm, ctx.catalogue).adviser in ("fast_mana", "silence", "counterspell"):
+                continue
+            if best.stage == TUTOR and any(tutor_can_find(nm, p, ctx.catalogue) for p in best.in_library):
+                continue
+            cost = parse_cost((ctx.catalogue.get(nm) or {}).get("mana_cost") or c.get("mana_cost") or "")
+            if cost.total == 0:
+                continue
+            if not st.mana.can_pay(cost, reserve=reserve):
+                out.append(self.rec({"choice": choice_key(c)}, -8.0,
+                                    f"{nm} would spend mana reserved for {best.line.id} ({best.mana_needed})",
+                                    line=best.line.id))
+        return out
+
+
+ALL_CEDH_SPECIALISTS: list[Specialist] = [
+    CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
+    StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
+    ReservationSpecialist(),
+]

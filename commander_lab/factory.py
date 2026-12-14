@@ -42,4 +42,12 @@ def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Pat
         from .agents.generalist import GeneralistPlayer
 
         return GeneralistPlayer(config_path=seat.agent_config)
+    if seat.type == "competitive":
+        from .agents.competitive import CompetitivePlayer
+
+        return CompetitivePlayer(config_path=seat.agent_config)
+    if seat.type == "inert":
+        from .players.inert import InertPlayer
+
+        return InertPlayer()
     return None  # native and human seats are not driven through the Player interface

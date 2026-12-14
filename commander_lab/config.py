@@ -10,8 +10,8 @@ from typing import Any
 
 from .engine import REPO_ROOT, USERNAME_MAX
 
-SEAT_TYPES = {"llm", "random", "heuristic", "generalist", "native", "human"}
-BRIDGE_TYPES = {"llm", "random", "heuristic", "generalist"}
+SEAT_TYPES = {"llm", "random", "heuristic", "generalist", "competitive", "inert", "native", "human"}
+BRIDGE_TYPES = {"llm", "random", "heuristic", "generalist", "competitive", "inert"}
 NATIVE_AIS = {"COMPUTER_MAD", "COMPUTER_MONTE_CARLO"}
 LLM_PROVIDERS = {"claude-code", "mock"}
 BILLED_PROVIDERS: set[str] = set()  # none implemented; any future API provider must be listed here

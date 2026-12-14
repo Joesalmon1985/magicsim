@@ -1,0 +1,346 @@
+# CCA-001 combination catalogue for benchmark cedh-pod-v1.
+#
+# Every line below uses only cards in the pinned list of its deck. Lines marked with a `spellbook` id were
+# returned by Commander Spellbook's find-my-combos for that exact list (queried 14 December 2026); lines without
+# one are win conversions built from cards in the list (for example infinite mana into an outlet).
+#
+# Fields
+#   id, deck              unique id; deck short name (bluefarm, kinnan, sisay, rogthras)
+#   outcome               "win" (the line itself wins), "engine" (unbounded resource; needs an outlet listed
+#                         in `outlets` to win), "draw" (unbounded card draw)
+#   pieces                card names; zones say where each must be before the line starts
+#   zones                 one per piece: "hand" (cast during the line), "battlefield" (must be there, untapped
+#                         if listed in `untapped`), "castable" (hand or command zone)
+#   mana                  mana the line spends on top of pieces already in play (exact symbols)
+#   untapped              pieces that must be untapped
+#   min_creatures         creatures we must control (Gaea's Cradle lines)
+#   steps                 ordered actions; "cast:<card>", "activate:<card>", "respond:<trigger card>:<card>"
+#   protection            1 = try to have protection (counter, Silence, Grand Abolisher) before starting
+#   blocked_by            opposing permanents that stop the line
+#   outlets               ids of lines or cards that turn an engine into a win
+#   implemented           "executable": the agent plays the steps itself; "assembly": the agent tutors and
+#                         protects the pieces and plays them as ordinary spells, but does not script the loop;
+#                         "documented": recorded for interruption and reporting only
+#   priority              tie-break between executable lines (higher first)
+
+# ------------------------------------------------------------------ Blue Farm (Kraum + Tymna) ----------------
+
+[[lines]]
+id = "oracle_consultation"
+deck = "bluefarm"
+spellbook = "742-1295"
+outcome = "win"
+pieces = ["Thassa's Oracle", "Demonic Consultation"]
+zones = ["hand", "hand"]
+mana = ""
+steps = ["cast:Thassa's Oracle", "respond:Thassa's Oracle:Demonic Consultation"]
+protection = 1
+blocked_by = []
+implemented = "executable"
+priority = 10
+notes = """Protected ordering: Oracle resolves first; with its enters trigger on the stack we cast Consultation
+naming a card that is not in our library (one of our commanders), exiling the library; the trigger then sees
+devotion >= library size (0) and we win. If Consultation is countered the trigger resolves harmlessly and the
+library is intact."""
+
+[[lines]]
+id = "oracle_pact"
+deck = "bluefarm"
+spellbook = "1295-3093"
+outcome = "win"
+pieces = ["Thassa's Oracle", "Tainted Pact"]
+zones = ["hand", "hand"]
+mana = ""
+steps = ["cast:Thassa's Oracle", "respond:Thassa's Oracle:Tainted Pact"]
+protection = 1
+blocked_by = []
+implemented = "executable"
+priority = 9
+notes = """Blue Farm's library has no two cards with the same name (no basic lands), so Tainted Pact exiles the
+whole library when every 'put it into your hand?' is declined. Same protected ordering as Consultation."""
+
+[[lines]]
+id = "breach_led_brainfreeze"
+deck = "bluefarm"
+spellbook = "1368-3518-4856"
+outcome = "win"
+pieces = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"]
+zones = ["hand", "hand", "castable"]
+mana = ""
+steps = []
+protection = 1
+implemented = "documented"
+notes = "Mill every opponent with storm copies of Brain Freeze; needs 6+ other cards in hand/graveyard."
+
+[[lines]]
+id = "breach_petal_brainfreeze"
+deck = "bluefarm"
+spellbook = "1368-1414-4856"
+outcome = "win"
+pieces = ["Underworld Breach", "Lotus Petal", "Brain Freeze"]
+zones = ["hand", "hand", "castable"]
+mana = ""
+steps = []
+implemented = "documented"
+
+[[lines]]
+id = "breach_led_wheel"
+deck = "bluefarm"
+spellbook = "1368-2706-3518"
+outcome = "draw"
+pieces = ["Underworld Breach", "Lion's Eye Diamond", "Wheel of Fortune"]
+zones = ["hand", "hand", "castable"]
+mana = ""
+steps = []
+implemented = "documented"
+
+[[lines]]
+id = "breach_grinding_station"
+deck = "bluefarm"
+spellbook = "1368-3698--44"
+outcome = "engine"
+pieces = ["Underworld Breach", "Grinding Station"]
+zones = ["hand", "hand"]
+mana = ""
+steps = []
+implemented = "documented"
+notes = "Needs a 0-cost artifact (Lotus Petal, Mox Opal, Mox Diamond, Chrome Mox, Lion's Eye Diamond)."
+
+[[lines]]
+id = "tithe_breach_wheel"
+deck = "bluefarm"
+spellbook = "1368-2706-4682"
+outcome = "draw"
+pieces = ["Smothering Tithe", "Underworld Breach", "Wheel of Fortune"]
+zones = ["battlefield", "hand", "castable"]
+mana = ""
+steps = []
+implemented = "documented"
+
+# ------------------------------------------------------------------ Kinnan, Bonder Prodigy -------------------
+
+[[lines]]
+id = "kinnan_basalt"
+deck = "kinnan"
+spellbook = "129-4131"
+outcome = "engine"
+pieces = ["Kinnan, Bonder Prodigy", "Basalt Monolith"]
+zones = ["battlefield", "battlefield"]
+untapped = ["Basalt Monolith"]
+mana = ""
+steps = ["loop:Basalt Monolith"]
+protection = 0
+blocked_by = ["Collector Ouphe"]
+outlets = ["Thrasios, Triton Hero", "Finale of Devastation"]
+implemented = "executable"
+priority = 10
+notes = """Tap Basalt for {C}{C}{C}, Kinnan adds {C}: four mana; untapping costs {3}: +1 colourless per loop.
+The loop is run a bounded number of times for a defined outlet: Thrasios activations ({4} each) to draw and put
+lands onto the battlefield, or Finale of Devastation with X >= 10 (needs {G}{G} from other sources) to give our
+creatures +X/+X and haste before combat. Colourless mana is never counted as coloured."""
+
+[[lines]]
+id = "nyxbloom_basalt"
+deck = "kinnan"
+spellbook = "3430-4131"
+outcome = "engine"
+pieces = ["Nyxbloom Ancient", "Basalt Monolith"]
+zones = ["battlefield", "battlefield"]
+untapped = ["Basalt Monolith"]
+mana = ""
+steps = ["loop:Basalt Monolith"]
+blocked_by = ["Collector Ouphe"]
+outlets = ["Thrasios, Triton Hero", "Finale of Devastation"]
+implemented = "executable"
+priority = 8
+
+[[lines]]
+id = "nyxbloom_grim"
+deck = "kinnan"
+spellbook = "2585-3430"
+outcome = "engine"
+pieces = ["Nyxbloom Ancient", "Grim Monolith"]
+zones = ["battlefield", "battlefield"]
+untapped = ["Grim Monolith"]
+mana = ""
+steps = ["loop:Grim Monolith"]
+blocked_by = ["Collector Ouphe"]
+outlets = ["Thrasios, Triton Hero", "Finale of Devastation"]
+implemented = "executable"
+priority = 7
+
+[[lines]]
+id = "hullbreaker_sol_ring"
+deck = "kinnan"
+spellbook = "513-5034--46"
+outcome = "engine"
+pieces = ["Hullbreaker Horror", "Sol Ring"]
+zones = ["battlefield", "hand"]
+mana = ""
+steps = []
+implemented = "documented"
+notes = "Needs a permanent castable for {C}; nets infinite colourless mana and storm."
+
+[[lines]]
+id = "hullbreaker_mana_vault"
+deck = "kinnan"
+spellbook = "513-2364--47"
+outcome = "engine"
+pieces = ["Hullbreaker Horror", "Mana Vault"]
+zones = ["battlefield", "hand"]
+mana = ""
+steps = []
+implemented = "documented"
+
+[[lines]]
+id = "hullbreaker_mox_amber"
+deck = "kinnan"
+spellbook = "513-3682"
+outcome = "engine"
+pieces = ["Hullbreaker Horror", "Mox Amber"]
+zones = ["battlefield", "hand"]
+mana = ""
+steps = []
+implemented = "documented"
+
+# ------------------------------------------------------------------ Sisay, Weatherlight Captain -------------
+
+[[lines]]
+id = "derevi_emiel_bloomtender"
+deck = "sisay"
+spellbook = "2608-4499-5168"
+outcome = "engine"
+pieces = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Bloom Tender"]
+zones = ["battlefield", "battlefield", "battlefield"]
+untapped = ["Bloom Tender"]
+mana = ""
+steps = []
+implemented = "assembly"
+notes = "Tap Bloom Tender, pay {3} to blink Derevi with Emiel, Derevi's enters trigger untaps Bloom Tender."
+
+[[lines]]
+id = "derevi_emiel_cradle"
+deck = "sisay"
+spellbook = "2404-2608-4499"
+outcome = "engine"
+pieces = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Gaea's Cradle"]
+zones = ["battlefield", "battlefield", "battlefield"]
+untapped = ["Gaea's Cradle"]
+min_creatures = 3
+mana = ""
+steps = []
+implemented = "assembly"
+
+[[lines]]
+id = "derevi_emiel_selvala"
+deck = "sisay"
+spellbook = "527-2608-4499"
+outcome = "engine"
+pieces = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds"]
+zones = ["battlefield", "battlefield", "battlefield"]
+untapped = ["Selvala, Heart of the Wilds"]
+mana = "{G}"
+steps = []
+implemented = "assembly"
+
+[[lines]]
+id = "derevi_emiel_vault"
+deck = "sisay"
+spellbook = "2364-2608-4499"
+outcome = "engine"
+pieces = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Mana Vault"]
+zones = ["battlefield", "battlefield", "battlefield"]
+mana = ""
+steps = []
+implemented = "documented"
+notes = "Infinite blinks only (enter/leave triggers); not a mana engine on its own."
+
+[[lines]]
+id = "selvala_tyvar_emiel"
+deck = "sisay"
+spellbook = "527-4499-4927"
+outcome = "engine"
+pieces = ["Selvala, Heart of the Wilds", "Tyvar, Jubilant Brawler", "Emiel the Blessed"]
+zones = ["battlefield", "battlefield", "battlefield"]
+mana = "{G}"
+steps = []
+implemented = "assembly"
+
+[[lines]]
+id = "marvin_ioreth"
+deck = "sisay"
+spellbook = "1432-5963"
+outcome = "engine"
+pieces = ["Marvin, Murderous Mimic", "Ioreth of the Healing House"]
+zones = ["battlefield", "battlefield"]
+mana = ""
+steps = []
+implemented = "assembly"
+notes = """Infinite untaps of legendary creatures, so infinite mana from legendary mana creatures (Selvala, Kinnan
+with mana rocks, Delighted Halfling is not in this list). Outlets in the list: Sisay's tutor ability, Mount Doom
+({1}{B}{R}, {T}: 1 damage to each opponent) once it can be untapped repeatedly."""
+
+# ------------------------------------------------------------------ RogThras (Rograkh + Thrasios) -----------
+
+[[lines]]
+id = "witness_snap_cradle"
+deck = "rogthras"
+spellbook = "802-864-2404"
+outcome = "engine"
+pieces = ["Eternal Witness", "Snap", "Gaea's Cradle"]
+zones = ["castable", "hand", "battlefield"]
+untapped = ["Gaea's Cradle"]
+min_creatures = 4
+mana = ""
+steps = []
+outlets = ["Thrasios, Triton Hero", "Chatterstorm"]
+implemented = "assembly"
+notes = "Each loop: Snap Witness untapping Cradle and a blue land, recast Witness returning Snap. Storm grows."
+
+[[lines]]
+id = "oboro_talon_cradle"
+deck = "rogthras"
+spellbook = "1174-2404-6678"
+outcome = "engine"
+pieces = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle"]
+zones = ["battlefield", "battlefield", "battlefield"]
+min_creatures = 5
+mana = ""
+steps = []
+implemented = "documented"
+
+[[lines]]
+id = "squirrel_girl_vitality_shangchi"
+deck = "rogthras"
+spellbook = "6006-7686-7730"
+outcome = "win"
+pieces = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu"]
+zones = ["battlefield", "battlefield", "battlefield"]
+mana = "{1}{G}{G}{G}"
+steps = []
+implemented = "assembly"
+notes = """Unbounded hasty-for-abilities Squirrels; with Samut, Hazoret's Champion (in the list) they can attack the
+same turn. Needs four Squirrels to start."""
+
+[[lines]]
+id = "squirrel_girl_rite_shangchi"
+deck = "rogthras"
+spellbook = "4289-7686-7730"
+outcome = "win"
+pieces = ["The Unbeatable Squirrel Girl", "Cryptolith Rite", "Shang-Chi, Master of Kung Fu"]
+zones = ["battlefield", "battlefield", "battlefield"]
+mana = "{1}{G}{G}{G}"
+steps = []
+implemented = "assembly"
+
+[[lines]]
+id = "squirrel_girl_earthcraft"
+deck = "rogthras"
+spellbook = "2757-7686"
+outcome = "win"
+pieces = ["The Unbeatable Squirrel Girl", "Earthcraft"]
+zones = ["battlefield", "battlefield"]
+mana = "{1}{G}{G}{G}"
+steps = []
+implemented = "assembly"
+notes = "Needs a basic Forest (the list has one) and four Squirrels."

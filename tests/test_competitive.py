@@ -1,0 +1,385 @@
+"""CCA-001 tests: exact mana planning, plans, advisers, and the Combo Laboratory decision scenarios.
+
+Each scenario is a hand-built, seat-visible DecisionRequest checked against the decision CCA-001 takes. The
+scenario names follow the brief's Combo Laboratory list (all pieces, one missing + tutor, insufficient mana,
+wrong colours, opposing interaction, protection, stax, disruption and recovery, execution).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from commander_lab.agents.competitive import CompetitivePlayer
+from commander_lab.agents.competitive.mana import ManaPlan, ManaSource, Unit, parse_cost, source_options
+from commander_lab.agents.competitive.plans import load_lines
+from commander_lab.agents.competitive.roles import ALL_ADVISERS, coverage, role_of
+from commander_lab.catalogue import Catalogue
+from commander_lab.decisions import DecisionRequest, LegalSpec, validate
+from commander_lab.players.base import SeatInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+CAT = ROOT / "data/catalogue/lab-decks-v1.json"
+pytestmark = pytest.mark.skipif(not CAT.exists(), reason="lab catalogue not built")
+
+_ids = iter(range(5000, 100000))
+
+
+def card(name, **kw):
+    d = {"name": name, "id": kw.pop("id", f"p{next(_ids)}")}
+    d.update(kw)
+    return d
+
+
+def land(name, tapped=False, rules=None):
+    base = {"Island": ["{T}: Add {U}."], "Swamp": ["{T}: Add {B}."], "Underground Sea": ["{T}: Add {U}.", "{T}: Add {B}."],
+            "Volcanic Island": ["{T}: Add {U}.", "{T}: Add {R}."], "Plateau": ["{T}: Add {R}.", "{T}: Add {W}."],
+            "Tropical Island": ["{T}: Add {G}.", "{T}: Add {U}."], "Forest": ["{T}: Add {G}."],
+            "Command Tower": ["{T}: Add one mana of any color in your commander's color identity."]}
+    return card(name, tapped=tapped, rules=rules or base.get(name, ["{T}: Add {C}."]), is_land=True)
+
+
+def creature(name, power=1, toughness=1, tapped=False, sick=False, rules=None):
+    return card(name, tapped=tapped, summoning_sick=sick, rules=rules or [], power=str(power), toughness=str(toughness))
+
+
+def player(name, life=40, me=False, battlefield=(), hand=(), commanders=(), active=False, graveyard=(), hand_size=None,
+           library=60):
+    d = {"name": name, "life": life, "is_you": me, "is_active": active,
+         "hand_size": len(hand) if hand_size is None else hand_size, "library_size": library,
+         "commanders": list(commanders), "battlefield": list(battlefield), "graveyard": list(graveyard)}
+    if me:
+        d["hand"] = list(hand)
+    return d
+
+
+def request(*, me, opps, choices=(), response_type="select", action_type="GAME_SELECT", message="Play spells and abilities",
+            turn=9, step="PRECOMBAT_MAIN", active=None, stack=None, **legal_kw):
+    obs = {"board": [me] + list(opps), "untapped_lands": sum(1 for p in me["battlefield"] if p.get("is_land") and not p.get("tapped"))}
+    if stack:
+        obs["stack"] = stack
+    legal = LegalSpec(response_type=response_type, choices=list(choices), **legal_kw)
+    return DecisionRequest(game_id="t", seat=0, player_name=me["name"], seq=1, action_type=action_type, message=message,
+                           context=f"T{turn}", turn=turn, step=step, active_player=active or me["name"],
+                           observation=obs, legal=legal)
+
+
+def deck_lines(deck):
+    cmd = {"bluefarm": ["Kraum, Ludevic's Opus", "Tymna the Weaver"], "kinnan": ["Kinnan, Bonder Prodigy"],
+           "sisay": ["Sisay, Weatherlight Captain"], "rogthras": ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero"]}[deck]
+    text = (ROOT / f"decks/benchmark/cedh-pod-v1/{deck}.txt").read_text(encoding="utf-8")
+    cards = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line in ("Commander", "Deck"):
+            continue
+        q, _, n = line.partition(" ")
+        if n not in cmd:
+            cards.append(f"{q} {n}")
+    return cmd, [f"1 {c} (commander)" for c in cmd] + cards
+
+
+_CATALOGUE = None
+
+
+def agent(deck="bluefarm", name="Me"):
+    global _CATALOGUE
+    if _CATALOGUE is None:
+        _CATALOGUE = Catalogue.load(CAT)
+    a = CompetitivePlayer(catalogue=_CATALOGUE)
+    cmd, decklist = deck_lines(deck)
+    a.on_game_start(SeatInfo(game_id="t", seat=0, name=name, commander=" + ".join(cmd), decklist=decklist))
+    return a
+
+
+def decide(a, req):
+    d = a.decide(req)
+    assert validate(d.params, req.legal) is None, d.params
+    assert d.source in ("competitive", "fallback"), d.source
+    return d
+
+
+def cast(name, cid, cost=None, action="cast"):
+    d = {"name": name, "id": cid, "action": action, "index": 0}
+    if cost:
+        d["mana_cost"] = cost
+    return d
+
+
+OPPS = [player("Kinnan", hand_size=0), player("Sisay", hand_size=0), player("RogThras", hand_size=0)]
+BF_COMMANDERS = ["Kraum, Ludevic's Opus", "Tymna the Weaver"]
+
+
+# ---- exact mana planning ------------------------------------------------------------------------------------------
+
+def test_parse_cost_and_exact_colours():
+    c = parse_cost("{2}{U}{U}")
+    assert c.generic == 2 and len(c.pips) == 2
+    plan = ManaPlan(sources=[ManaSource("a", "Island", [[Unit("Island", frozenset("U"))]]),
+                             ManaSource("b", "Swamp", [[Unit("Swamp", frozenset("B"))]]),
+                             ManaSource("c", "Sol Ring", [[Unit("Sol Ring", frozenset("C"))] * 2])])
+    assert plan.total == 4
+    assert plan.can_pay("{U}{B}{2}")
+    assert not plan.can_pay("{U}{U}")            # colourless never pays coloured pips
+    assert not plan.can_pay("{U}{B}{3}")
+    assert plan.can_pay("{C}{C}{U}")
+
+
+def test_dual_land_counts_as_either_colour_once():
+    opts = source_options("Underground Sea", ["{T}: Add {U}.", "{T}: Add {B}."])
+    plan = ManaPlan(sources=[ManaSource("a", "Underground Sea", opts)])
+    assert plan.can_pay("{U}") and plan.can_pay("{B}") and not plan.can_pay("{U}{B}")
+
+
+def test_kinnan_adds_mana_for_nonland_sources():
+    rock = ManaSource("r", "Basalt Monolith", source_options("Basalt Monolith", ["{T}: Add {C}{C}{C}."]))
+    plan = ManaPlan(sources=[rock], kinnan=True)
+    assert plan.total == 4
+
+
+def test_gaeas_cradle_counts_creatures_and_filters_need_input():
+    assert len(source_options("Gaea's Cradle", ["{T}: Add {G} for each creature you control."], creatures=5)[0]) == 5
+    signet = source_options("Simic Signet", ["{1}, {T}: Add {G}{U}."])
+    assert len(signet[0]) == 1    # net +1
+
+
+# ---- coverage ------------------------------------------------------------------------------------------------------
+
+def test_every_cedh_card_has_a_known_adviser():
+    cat = Catalogue.load(CAT)
+    decks = {}
+    for d in ("bluefarm", "kinnan", "sisay", "rogthras"):
+        cmd, lines = deck_lines(d)
+        decks[d] = [ln.split(" ", 1)[1].replace(" (commander)", "") for ln in lines]
+    rows = coverage(cat, decks)
+    assert len(rows) >= 240
+    unknown = [r["card"] for r in rows if r["adviser"] not in ALL_ADVISERS or r["adviser"] == "generic_unknown"]
+    assert unknown == []
+
+
+def test_lines_reference_only_cards_in_their_deck():
+    for ln in load_lines():
+        _cmd, lines = deck_lines(ln.deck)
+        names = {x.split(" ", 1)[1].replace(" (commander)", "") for x in lines}
+        assert set(ln.pieces) <= names, (ln.id, set(ln.pieces) - names)
+
+
+# ---- Combo Laboratory: Thassa's Oracle + Demonic Consultation (Blue Farm) ---------------------------------------
+
+def _bf_me(hand, lands=("Underground Sea", "Island", "Swamp"), battlefield_extra=(), graveyard=()):
+    return player("Me", me=True, hand=hand, battlefield=[land(n) for n in lands] + list(battlefield_extra),
+                  commanders=BF_COMMANDERS, graveyard=graveyard)
+
+
+def test_lab_all_pieces_available_casts_oracle_first():
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO", mana_cost="{U}{U}"), card("Demonic Consultation", id="pD", mana_cost="{B}")]
+    req = request(me=_bf_me(hand), opps=OPPS, choices=[cast("Thassa's Oracle", "pO", "{U}{U}")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pO"}, d.rationale
+    assert "oracle_consultation" in d.rationale
+
+
+def test_lab_execution_responds_to_own_oracle_trigger_with_consultation():
+    a = agent("bluefarm")
+    hand = [card("Demonic Consultation", id="pD", mana_cost="{B}")]
+    me = _bf_me(hand, lands=("Swamp",), battlefield_extra=[creature("Thassa's Oracle", 1, 3, sick=True)])
+    stack = [{"owner": "Me", "name": "Thassa's Oracle", "source_card": "Thassa's Oracle",
+              "ability_text": "When Thassa's Oracle enters, look at the top X cards of your library..."}]
+    req = request(me=me, opps=OPPS, stack=stack, choices=[cast("Demonic Consultation", "pD", "{B}")])
+    assert decide(a, req).params == {"choice": "pD"}
+
+
+def test_lab_consultation_names_a_card_not_in_the_library():
+    a = agent("bluefarm")
+    me = _bf_me([], lands=())
+    req = request(me=me, opps=OPPS, response_type="index", action_type="GAME_CHOOSE_CHOICE",
+                  message="Choose a card name", choices=[])
+    d = decide(a, req)
+    assert d.params.get("text") in BF_COMMANDERS
+
+
+def test_lab_insufficient_mana_holds_the_oracle():
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO", mana_cost="{U}{U}"), card("Demonic Consultation", id="pD", mana_cost="{B}")]
+    req = request(me=_bf_me(hand, lands=("Island", "Island")), opps=OPPS, choices=[cast("Thassa's Oracle", "pO", "{U}{U}")])
+    assert decide(a, req).params == {"choice": "no"}
+
+
+def test_lab_wrong_colours_hold_the_oracle():
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO", mana_cost="{U}{U}"), card("Demonic Consultation", id="pD", mana_cost="{B}")]
+    req = request(me=_bf_me(hand, lands=("Plateau", "Plateau", "Swamp", "Island")), opps=OPPS,
+                  choices=[cast("Thassa's Oracle", "pO", "{U}{U}")])
+    assert decide(a, req).params == {"choice": "no"}
+
+
+def test_lab_missing_piece_with_tutor_casts_the_tutor_and_picks_the_piece():
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO", mana_cost="{U}{U}"), card("Demonic Tutor", id="pT", mana_cost="{1}{B}")]
+    req = request(me=_bf_me(hand, lands=("Underground Sea", "Island", "Swamp", "Swamp")), opps=OPPS,
+                  choices=[cast("Demonic Tutor", "pT", "{1}{B}"), cast("Thassa's Oracle", "pO", "{U}{U}")])
+    assert decide(a, req).params == {"choice": "pT"}
+    # the search: library cards offered as targets
+    lib = [{"name": n, "target_type": "card", "index": i, "id": f"pL{i}"} for i, n in
+           enumerate(["Sol Ring", "Rhystic Study", "Demonic Consultation", "Force of Will"])]
+    req2 = request(me=_bf_me([hand[0]], lands=("Island", "Island")), opps=OPPS, response_type="index",
+                   action_type="GAME_TARGET", message="Select a card", choices=lib)
+    assert decide(a, req2).params == {"choice": "pL2"}
+
+
+def test_lab_protection_casts_silence_before_going_off():
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO", mana_cost="{U}{U}"), card("Demonic Consultation", id="pD", mana_cost="{B}"),
+            card("Silence", id="pS", mana_cost="{W}")]
+    opps = [player("Kinnan", hand_size=5, battlefield=[land("Island"), land("Island")]), player("Sisay", hand_size=4),
+            player("RogThras", hand_size=3)]
+    req = request(me=_bf_me(hand, lands=("Underground Sea", "Island", "Swamp", "Plateau")), opps=opps,
+                  choices=[cast("Thassa's Oracle", "pO", "{U}{U}"), cast("Silence", "pS", "{W}")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pS"}, d.rationale
+
+
+def test_lab_opposing_interaction_counter_war_protects_our_spell():
+    a = agent("bluefarm")
+    hand = [card("Swan Song", id="pW", mana_cost="{U}")]
+    me = _bf_me(hand, lands=("Island",), battlefield_extra=[creature("Thassa's Oracle", 1, 3)])
+    stack = [{"owner": "Me", "name": "Demonic Consultation"}, {"owner": "Kinnan", "name": "Swan Song"}]
+    req = request(me=me, opps=OPPS, stack=stack, active="Me", choices=[cast("Swan Song", "pW", "{U}")])
+    assert decide(a, req).params == {"choice": "pW"}
+
+
+def test_lab_counter_opposing_win_attempt_but_not_irrelevant_spells():
+    a = agent("bluefarm")
+    hand = [card("Flusterstorm", id="pF", mana_cost="{U}"), card("Swan Song", id="pW", mana_cost="{U}")]
+    me = _bf_me(hand, lands=("Island", "Island"))
+    win = request(me=me, opps=OPPS, active="Kinnan", step="PRECOMBAT_MAIN",
+                  stack=[{"owner": "Kinnan", "name": "Tainted Pact"}],
+                  choices=[cast("Flusterstorm", "pF", "{U}"), cast("Swan Song", "pW", "{U}")])
+    assert decide(a, win).params["choice"] in ("pF", "pW")
+    harmless = request(me=me, opps=OPPS, active="Kinnan", stack=[{"owner": "Kinnan", "name": "Llanowar Elves"}],
+                       choices=[cast("Flusterstorm", "pF", "{U}"), cast("Swan Song", "pW", "{U}")])
+    assert decide(a, harmless).params == {"choice": "no"}
+
+
+def test_lab_disrupted_line_recovers_to_the_other_payoff():
+    a = agent("bluefarm")
+    # Consultation was countered (in the graveyard); Tainted Pact in hand gives the second line
+    hand = [card("Thassa's Oracle", id="pO", mana_cost="{U}{U}"), card("Tainted Pact", id="pP", mana_cost="{1}{B}")]
+    me = _bf_me(hand, lands=("Underground Sea", "Island", "Swamp", "Swamp"),
+                graveyard=[{"name": "Demonic Consultation"}])
+    req = request(me=me, opps=OPPS, choices=[cast("Thassa's Oracle", "pO", "{U}{U}")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pO"} and "oracle_pact" in d.rationale
+
+
+def test_tainted_pact_declines_every_card():
+    a = agent("bluefarm")
+    me = _bf_me([], lands=())
+    req = request(me=me, opps=OPPS, response_type="boolean", action_type="GAME_ASK",
+                  message="Put Sol Ring into your hand? (Tainted Pact)",
+                  stack=[{"owner": "Me", "name": "Tainted Pact"}])
+    assert decide(a, req).params == {"choice": "no"}
+
+
+def test_final_fortune_is_never_cast():
+    a = agent("bluefarm")
+    hand = [card("Final Fortune", id="pX", mana_cost="{R}{R}")]
+    req = request(me=_bf_me(hand, lands=("Volcanic Island", "Volcanic Island")), opps=OPPS,
+                  choices=[cast("Final Fortune", "pX", "{R}{R}")])
+    assert decide(a, req).params == {"choice": "no"}
+
+
+# ---- Kinnan: Basalt Monolith loop, stax --------------------------------------------------------------------------
+
+def _kinnan_me(extra=(), hand=(), library=60):
+    bf = [land("Tropical Island"), land("Forest"), creature("Kinnan, Bonder Prodigy", 2, 2,
+                                                           rules=["Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced."]),
+          card("Basalt Monolith", id="pB", rules=["{this} doesn't untap during your untap step.", "{T}: Add {C}{C}{C}.",
+                                                   "{3}: Untap {this}."])] + list(extra)
+    return player("Me", me=True, battlefield=bf, hand=list(hand), commanders=["Kinnan, Bonder Prodigy"], library=library)
+
+
+BASALT_UNTAP = {"name": "Basalt Monolith", "id": "pB", "action": "activate", "index": 0,
+                "playable_abilities": ["{3}: Untap {this}."]}
+
+
+def test_lab_kinnan_basalt_loops_for_thrasios():
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card of your library..."])
+    req = request(me=_kinnan_me([thr]), opps=OPPS, choices=[BASALT_UNTAP])
+    d = decide(a, req)
+    assert d.params == {"choice": "pB"} and "kinnan_basalt" in d.rationale
+
+
+def test_lab_kinnan_basalt_blocked_by_collector_ouphe():
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+    opps = [player("RogThras", battlefield=[creature("Collector Ouphe", 2, 2)]), player("Sisay"), player("BlueFarm")]
+    req = request(me=_kinnan_me([thr]), opps=opps, choices=[BASALT_UNTAP])
+    assert decide(a, req).params == {"choice": "no"}
+
+
+def test_lab_kinnan_without_outlet_does_not_loop():
+    a = agent("kinnan")
+    req = request(me=_kinnan_me(), opps=OPPS, choices=[BASALT_UNTAP])
+    assert "kinnan_basalt" not in decide(a, req).rationale
+
+
+def test_loop_is_bounded():
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+    n = 0
+    for _ in range(80):
+        d = decide(a, request(me=_kinnan_me([thr], library=10), opps=OPPS, choices=[BASALT_UNTAP]))
+        if d.params == {"choice": "pB"}:
+            n += 1
+    # library 10, keep 5 -> 5 Thrasios activations -> 20 mana target
+    assert n == 20
+
+
+# ---- asks: multikicker cap, Pact of Negation ----------------------------------------------------------------------
+
+def test_multikicker_is_capped():
+    a = agent("kinnan")
+    me = _kinnan_me()
+    answers = []
+    for n in range(1, 6):
+        req = request(me=me, opps=OPPS, response_type="boolean", action_type="GAME_ASK",
+                      message=f"Pay {n} time{'s' if n > 1 else ''} Multikicker {{1}}{{G}} ?")
+        answers.append(decide(a, req).params["choice"])
+    assert answers[:2] == ["yes", "yes"] and "no" in answers and answers[-1] == "no"
+
+
+def test_pact_of_negation_upkeep_is_paid():
+    a = agent("kinnan")
+    req = request(me=_kinnan_me(), opps=OPPS, response_type="boolean", action_type="GAME_ASK", step="UPKEEP",
+                  message="Pay {3}{U}{U}? (Pact of Negation)")
+    assert decide(a, req).params == {"choice": "yes"}
+
+
+# ---- mulligan --------------------------------------------------------------------------------------------------------
+
+def test_cedh_mulligan_keeps_fast_hand_and_ships_slow_one():
+    a = agent("bluefarm")
+    fast = [land("Underground Sea") | {"is_land": True}, card("Sol Ring"), card("Mana Vault"), card("Demonic Tutor"),
+            card("Rhystic Study"), card("Force of Will"), card("Swan Song")]
+    me = player("Me", me=True, hand=fast, commanders=BF_COMMANDERS)
+    req = request(me=me, opps=OPPS, response_type="boolean", action_type="GAME_ASK",
+                  message="Mulligan for free, draw another 7 cards?")
+    assert decide(a, req).params == {"choice": "no"}
+    slow = [land("Island") | {"is_land": True}, card("Wheel of Fortune"), card("Final Fortune"), card("Gifts Ungiven"),
+            card("Grinding Station"), card("Mayhem Devil"), card("Snapback")]
+    me2 = player("Me", me=True, hand=slow, commanders=BF_COMMANDERS)
+    req2 = request(me=me2, opps=OPPS, response_type="boolean", action_type="GAME_ASK",
+                   message="Mulligan for free, draw another 7 cards?")
+    assert decide(a, req2).params == {"choice": "yes"}
+
+
+def test_roles_bespoke_examples():
+    cat = Catalogue.load(CAT)
+    assert role_of("Thassa's Oracle", cat).adviser == "thassas_oracle"
+    assert role_of("Force of Will", cat).get("free") == "pitch"
+    assert role_of("Chord of Calling", cat).get("finds") == "creature"
+    assert role_of("Scalding Tarn", cat).adviser == "fetch_land"

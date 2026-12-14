@@ -1,0 +1,208 @@
+"""CompetitivePlayer: CCA-001, the Competitive Commander Agent.
+
+Architecture (brief, section 6): XMage -> seat-visible observation -> legal decision specification -> shared
+specialist agents (the 20 generalist specialists, unchanged) + cEDH specialists -> card advisers -> strategic
+planner -> deterministic arbiter -> XMage. The generalist code (GCA-001) is imported, not modified.
+
+No LLM, network, neural network or random choice is used: the same request always yields the same decision. All
+state the agent keeps is about its own past choices and public information.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+from ...catalogue import Catalogue, fold
+from ...decisions import Decision, DecisionRequest
+from ...players.base import SeatInfo
+from ..generalist.arbiter import arbitrate
+from ..generalist.core import AgentConfig, Context, Recommendation, classify_request
+from ..generalist.player import GeneralistPlayer, _compact, _key, _pattern
+from ..generalist.specialists import ALL_SPECIALISTS
+from ..generalist.view import build_view
+from .mana import build_plan, hand_fast_mana_units
+from .plans import READY, RISKY, Plan, deck_of, evaluate_line, lines_for_deck, load_lines, read_zones
+from .roles import role_of
+from .specialists import ALL_CEDH_SPECIALISTS, CedhState
+
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG = ROOT / "configs" / "agents" / "cca-001.toml"
+SOURCE = "competitive"
+
+
+def _names_from_decklist(decklist: list[str]) -> tuple[list[str], list[str]]:
+    cards, commanders = [], []
+    for line in decklist or []:
+        m = re.match(r"^\s*(\d+)\s+(.+?)\s*$", str(line))
+        name = m.group(2) if m else str(line)
+        if name.endswith("(commander)"):
+            name = name[: -len("(commander)")].strip()
+            commanders.append(name)
+        cards.append(name)
+    return cards, commanders
+
+
+class CompetitivePlayer(GeneralistPlayer):
+    kind = "competitive"
+
+    def __init__(self, config: AgentConfig | None = None, catalogue: Catalogue | None = None,
+                 config_path: str | Path | None = None, disabled: set[str] | None = None):
+        cfg = config or AgentConfig.load(config_path or DEFAULT_CONFIG)
+        specialists = list(ALL_SPECIALISTS) + list(ALL_CEDH_SPECIALISTS)
+        self.disabled = set(disabled or ()) | {k for k, v in cfg.params.items() if k.startswith("disable_") and v}
+        specialists = [s for s in specialists if s.id not in self.disabled and f"disable_{s.id}" not in self.disabled]
+        super().__init__(config=cfg, catalogue=catalogue, specialists=specialists)
+        self.lines = load_lines()
+        self.deck = ""
+        self.deck_cards: list[str] = []
+        self.commander_names: list[str] = []
+        self.plan: Plan | None = None
+        self.stats: dict[str, Any] = {}
+
+    def on_game_start(self, info: SeatInfo) -> None:
+        super().on_game_start(info)
+        self.deck = deck_of(info.commander)
+        self.deck_cards, self.commander_names = _names_from_decklist(info.decklist)
+        if not self.commander_names:
+            self.commander_names = [c.strip() for c in (info.commander or "").split("+") if c.strip()]
+        self.plan = None
+        self.stats = {"plan_selected": {}, "plan_attempts": {}, "plan_ready_turns": {}, "counters": 0,
+                      "tutor_targets": [], "loops": 0, "holds": 0, "mulligans": 0, "abandoned": 0,
+                      "first_ready_turn": None, "first_attempt_turn": None}
+
+    def describe(self) -> dict[str, Any]:
+        d = super().describe()
+        d.update({"kind": self.kind, "agent": self.config.name, "deck": self.deck or None,
+                  "lines": [ln.id for ln in lines_for_deck(self.lines, self.deck)], "llm": False})
+        return d
+
+    # -- state ---------------------------------------------------------------------------------------------------------
+    def _cedh_state(self, view) -> CedhState:
+        zones = read_zones(view, self.deck_cards, self.commander_names)
+        identity = self.profile.colors or ""
+        mana = build_plan(view, self.catalogue, identity)
+        units, cards = hand_fast_mana_units(view, mana)
+        opposing = {p.name for o in view.opponents for p in o.battlefield}
+        statuses = [evaluate_line(ln, zones, mana, view, self.catalogue, opposing, extra_units=len(units))
+                    for ln in lines_for_deck(self.lines, self.deck)]
+        risk = self._risk(view)
+        tolerance = float(self.config.params.get("combo_risk_tolerance", 0.6))
+        protection = [h.name for h in view.hand if role_of(h.name, self.catalogue).adviser in ("counterspell", "silence")]
+        for s in statuses:
+            if s.stage == READY and s.line.protection and risk > tolerance and not protection:
+                s.stage = RISKY
+                s.risk = risk
+        st = CedhState(deck=self.deck, zones=zones, mana=mana, hand_units=units, hand_mana_cards=cards,
+                       statuses=statuses, plan=self.plan, opposing_names=opposing, risk=risk,
+                       protection_in_hand=protection)
+        self._update_plan(st, view)
+        st.plan = self.plan
+        return st
+
+    def _risk(self, view) -> float:
+        """Win-window risk from legally observable information: each opponent with cards in hand and untapped
+        blue sources (or a free counter's commander condition) may interact; Grand Abolisher, Silence-like effects
+        and Voice of Victory on our side remove that on our turn. Never looks at hidden cards."""
+        mine = {p.name for p in view.me.battlefield}
+        if view.my_turn and mine & {"Grand Abolisher", "Voice of Victory"}:
+            return 0.0
+        r = 0.0
+        for o in view.opponents:
+            if o.hand_size <= 0:
+                continue
+            untapped = [p for p in o.battlefield if not p.tapped and (p.is_land or "mana_production" in p.classes)]
+            blue = sum(1 for p in untapped if "U" in "".join(p.rules) or "any color" in " ".join(p.rules).lower())
+            commander_out = any(p.is_commander for p in o.battlefield)
+            part = 0.15 + 0.1 * min(o.hand_size, 5) / 5 + (0.25 if blue else 0.0) + (0.15 if commander_out else 0.0)
+            r = 1 - (1 - r) * (1 - min(part, 0.7))
+        return round(r, 3)
+
+    def _update_plan(self, st: CedhState, view) -> None:
+        best = st.best
+        turn = view.turn
+        if best is None:
+            return
+        if best.stage in (READY, RISKY) and self.stats["first_ready_turn"] is None:
+            self.stats["first_ready_turn"] = turn
+        if self.plan is None or self.plan.line_id != best.line.id:
+            if self.plan is not None and self.plan.status in ("active", "executing"):
+                self.plan.status = "abandoned"
+                self.stats["abandoned"] += 1
+            self.plan = Plan(line_id=best.line.id, stage=best.stage, started_turn=turn,
+                             reserved=[p for p in best.line.pieces])
+            self.stats["plan_selected"][best.line.id] = self.stats["plan_selected"].get(best.line.id, 0) + 1
+        self.plan.stage = best.stage
+
+    # -- decisions -----------------------------------------------------------------------------------------------------
+    def decide(self, req: DecisionRequest) -> Decision:
+        t0 = time.perf_counter()
+        view = build_view(req, self.catalogue)
+        kind = classify_request(req)
+        ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
+                      config=self.config, memory=self.memory, seat_name=req.player_name)
+        try:
+            ctx.cedh = self._cedh_state(view)  # type: ignore[attr-defined]
+        except Exception as e:  # noqa: BLE001 - the generalist layer still plays if the planner breaks
+            ctx.cedh = None  # type: ignore[attr-defined]
+            self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
+        if kind == "attackers":
+            self._sync_declared(req)
+        recs: list[Recommendation] = []
+        for sp in self.specialists:
+            try:
+                recs.extend(sp.recommend(ctx))
+            except Exception as e:  # noqa: BLE001 - one broken specialist must not lose the game
+                self.memory.unsupported[f"specialist_error:{sp.id}:{type(e).__name__}"] += 1
+        weights = dict(self.config.weights)
+        for k, v in self.profile.weights.items():
+            weights[k] = weights.get(k, 1.0) * v
+        verdict = arbitrate(recs, weights, req.legal)
+        if verdict.fallback or kind == "unknown":
+            self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
+        self._remember(ctx, verdict.action)
+        self._record(ctx, verdict)
+        self.memory.specialist_counts[verdict.lead] += 1
+        st: CedhState | None = getattr(ctx, "cedh", None)
+        details = {"kind": kind, "lead": verdict.lead, "total": verdict.total,
+                   "contributions": verdict.contributions[:6], "rejected": verdict.rejected[:3],
+                   "candidates": len({r.key for r in recs})}
+        if st is not None:
+            details["plan"] = {"line": st.plan.line_id if st.plan else None,
+                               "stage": st.plan.stage if st.plan else None,
+                               "lines": {s.line.id: s.stage for s in st.statuses if s.stage != "dormant"},
+                               "mana": st.mana.total, "risk": st.risk}
+        source = "fallback" if verdict.fallback else SOURCE
+        return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
+                        latency_ms=(time.perf_counter() - t0) * 1000, plan=_compact(details))
+
+    def _record(self, ctx: Context, verdict) -> None:
+        lead = verdict.lead
+        feats = [c.get("features") or {} for c in verdict.contributions]
+        s = self.stats
+        if ctx.kind == "mulligan" and verdict.action.get("choice") == "yes":
+            s["mulligans"] += 1
+        if lead == "win_planner":
+            line = next((f.get("line") for f in feats if f.get("line")), None)
+            if line:
+                s["plan_attempts"][line] = s["plan_attempts"].get(line, 0) + 1
+                if s["first_attempt_turn"] is None:
+                    s["first_attempt_turn"] = ctx.view.turn
+        if lead == "stack":
+            s["counters"] += 1
+        if lead == "loop":
+            s["loops"] += 1
+        if lead == "cedh_target" and ctx.kind == "target":
+            reason = verdict.reason
+            if "tutor target" in reason:
+                s["tutor_targets"].append({"turn": ctx.view.turn, "reason": reason[:120]})
+
+    def game_stats(self) -> dict[str, Any]:
+        d = super().game_stats()
+        d["cedh"] = dict(self.stats)
+        d["cedh"]["final_plan"] = None if self.plan is None else {
+            "line": self.plan.line_id, "stage": self.plan.stage, "status": self.plan.status,
+            "attempts": self.plan.attempts, "history": self.plan.history[-10:]}
+        return d
