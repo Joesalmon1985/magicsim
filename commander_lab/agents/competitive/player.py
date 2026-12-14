@@ -19,13 +19,13 @@ from ...catalogue import Catalogue, fold
 from ...decisions import Decision, DecisionRequest
 from ...players.base import SeatInfo
 from ..generalist.arbiter import arbitrate
-from ..generalist.core import AgentConfig, Context, Recommendation, classify_request
+from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import GeneralistPlayer, _compact, _key, _pattern
 from ..generalist.specialists import ALL_SPECIALISTS
 from ..generalist.view import build_view
 from .mana import build_plan, hand_fast_mana_units
 from .plans import READY, RISKY, Plan, deck_of, evaluate_line, lines_for_deck, load_lines, read_zones
-from .combo import store_intent
+from .combo import cost_of_text, paid, start_payment, store_intent
 from .roles import role_of
 from .specialists import ALL_CEDH_SPECIALISTS, CedhState
 
@@ -187,6 +187,7 @@ class CompetitivePlayer(GeneralistPlayer):
         feats = [c.get("features") or {} for c in verdict.contributions]
         s = self.stats
         s["last_turn"] = ctx.view.turn
+        self._track_payment(ctx, verdict, feats)
         for f in feats[:1]:     # the leading contribution's planned follow-ups (combo.py intents)
             if isinstance(f.get("combo_intent"), dict):
                 store_intent(ctx, f["combo_intent"])
@@ -215,6 +216,33 @@ class CompetitivePlayer(GeneralistPlayer):
             reason = verdict.reason
             if "tutor target" in reason:
                 s["tutor_targets"].append({"turn": ctx.view.turn, "reason": reason[:120]})
+
+    def _track_payment(self, ctx: Context, verdict, feats: list[dict[str, Any]]) -> None:
+        """Remember the cost of the spell or ability we just chose, so the colour prompts that follow pay it
+        (combo.PaymentSpecialist); count each colour paid."""
+        chosen = str(verdict.action.get("choice", ""))
+        if verdict.lead == "mana_pay":
+            col = next((f.get("colour") for f in feats if f.get("colour")), "")
+            paid(ctx, col)
+            return
+        if ctx.kind == "choose_ability" and "to play:" in (ctx.req.message or "").lower():
+            c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+            d = str((c or {}).get("description") or "")
+            tail = d.split(":", 1)[1].lower() if ":" in d else ""
+            if not tail.strip().startswith("add"):
+                start_payment(ctx, cost_of_text(d))
+            return
+        if ctx.kind == "priority":
+            c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+            if c is None:
+                return
+            if c.get("action") in ("cast", "commander"):
+                e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
+                start_payment(ctx, (e or {}).get("mana_cost") or str(c.get("mana_cost") or ""))
+            elif c.get("action") == "activate":
+                texts = [str(t) for t in (c.get("playable_abilities") or [])]
+                if len(texts) == 1:
+                    start_payment(ctx, cost_of_text(texts[0]))
 
     def game_stats(self) -> dict[str, Any]:
         d = super().game_stats()

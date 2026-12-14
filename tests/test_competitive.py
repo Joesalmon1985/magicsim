@@ -696,3 +696,20 @@ def test_fetch_takes_the_land_with_the_missing_colour():
     d = decide(agent("bluefarm", name="BlueFarm"), _replay(r))
     name = next(c["name"] for c in r["legal"]["choices"] if c["id"] == d.params["choice"])
     assert name in ("Tundra", "Scrubland"), d.rationale
+
+
+def test_colour_prompts_pay_what_the_cost_still_needs():
+    # iteration 01 (Sisay goldfish g01-daf6, round 15 upkeep): paying Sisay's {W}{U}{B}{R}{G}, every 'Select a color
+    # of mana' prompt answered Blue, so 23 of 30 activations could not complete and were rolled back
+    rows = json.loads((ROOT / "tests/fixtures/iter01-sisay-payment.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    colours = []
+    for i in range(588, 597):
+        r = rows[str(i)]
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = decide(a, req)
+        if "color of mana" in r["message"]:
+            colours.append(next(c["description"] for c in r["legal"]["choices"] if str(c.get("index")) == d.params["choice"]
+                                or c.get("id") == d.params["choice"]))
+    assert len(colours) == 4 and len(set(colours)) == 4, colours

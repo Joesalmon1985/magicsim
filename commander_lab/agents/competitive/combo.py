@@ -261,3 +261,100 @@ def colour_need(ctx: Context, st) -> dict[str, float]:
         else:
             need[c] = 0.3
     return need
+
+
+# ---- mana payment: answer colour prompts with what the cost still needs -------------------------------------------
+
+PAYING = "cedh_paying"
+COLOUR_WORDS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G", "colorless": "C"}
+PAIN_WORDS = ("damage to you", "deals 1 damage", "deals 3 damage", "pay 1 life", "lose 1 life", "loses 1 life")
+
+
+def cost_of_text(text: str) -> str:
+    """Mana symbols in an ability's cost (the part before ':'), e.g. '{W}{U}{B}{R}{G}: Search ...' -> '{W}{U}{B}{R}{G}'."""
+    import re
+    head = text.split(":", 1)[0] if ":" in text else ""
+    return "".join(re.findall(r"\{(?:[WUBRGC]|\d+)\}", head))
+
+
+def start_payment(ctx: Context, cost: str) -> None:
+    import re
+    pips = re.findall(r"\{([WUBRG])\}", cost or "")
+    generic = sum(int(n) for n in re.findall(r"\{(\d+)\}", cost or "")) + len(re.findall(r"\{C\}", cost or ""))
+    if pips or generic:
+        ctx.memory.__dict__[PAYING] = {"turn": ctx.view.turn, "pips": pips, "generic": generic, "left": 16}
+
+
+def paying(ctx: Context) -> dict[str, Any] | None:
+    p = ctx.memory.__dict__.get(PAYING)
+    if not p or p["turn"] != ctx.view.turn or p["left"] <= 0 or not (p["pips"] or p["generic"]):
+        return None
+    return p
+
+
+def paid(ctx: Context, colour: str) -> None:
+    p = paying(ctx)
+    if p is None or not colour:
+        return
+    p["left"] -= 1
+    if colour in p["pips"]:
+        p["pips"].remove(colour)
+    elif p["generic"]:
+        p["generic"] -= 1
+
+
+def _produces(desc: str) -> set[str]:
+    import re
+    d = desc.split(":", 1)[1] if ":" in desc else desc
+    out = set(re.findall(r"\{([WUBRGC])\}", d))
+    if "any color" in d.lower() or "any colour" in d.lower():
+        out |= set("WUBRG")
+    return out
+
+
+class PaymentSpecialist(Specialist):
+    """While a cost is being paid, colour prompts ('Select a color of mana', 'Choose which mana to produce from X')
+    get a colour the cost still needs, from a painless ability where there is one. Iteration 01 (Sisay goldfish):
+    every colour prompt for Sisay's {W}{U}{B}{R}{G} answered Blue, the payment could not complete and was rolled
+    back (23 of 30 activations), and the successful ones were paid with Tarnished Citadel's 3 damage."""
+
+    id = "mana_pay"
+    kinds = ("choose_choice", "choose_ability")
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        p = paying(ctx)
+        if p is None:
+            return []
+        msg = (ctx.req.message or "").lower()
+        need = list(p["pips"])
+        if ctx.kind == "choose_choice" and "color of mana" in msg:
+            for c in ctx.choices:
+                col = COLOUR_WORDS.get(str(c.get("name") or c.get("description") or c.get("text") or "").strip().lower())
+                if col and col in need:
+                    return [self.rec({"choice": choice_key(c)}, 30.0, f"pay: the cost still needs {col}", colour=col)]
+            return []
+        if ctx.kind == "choose_ability" and ("which mana" in msg or "to play:" in msg):
+            descs = [(c, str(c.get("description") or "")) for c in ctx.choices]
+            if not descs or not all("add" in d.lower() for _, d in descs):
+                return []       # not a pure mana-ability choice
+            best, best_score, best_col = None, -1.0, ""
+            for c, d in descs:
+                gives = _produces(d)
+                pain = any(w in d.lower() for w in PAIN_WORDS)
+                hit = [col for col in need if col in gives]
+                if hit:
+                    score, col = 30.0, hit[0]
+                elif p["generic"] and gives:
+                    score, col = 20.0, ("C" if "C" in gives else sorted(gives)[0])
+                else:
+                    continue
+                if pain:
+                    score -= 8.0
+                if score > best_score:
+                    best, best_score, best_col = c, score, col
+            if best is not None:
+                # an 'any colour' ability is followed by its own colour prompt, which is what gets counted
+                anycol = _produces(str(best.get("description") or "")) >= set("WUBRG")
+                return [self.rec({"choice": choice_key(best)}, best_score, f"pay: {best_col} for the cost",
+                                 colour="" if anycol else best_col)]
+        return []

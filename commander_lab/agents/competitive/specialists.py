@@ -529,6 +529,14 @@ class CardAdviserSpecialist(Specialist):
             return [self.rec(key, 3.0 if ok else -10.0, f"Necropotence at {life} life, {n} this turn", adviser="necropotence")]
         if name == "Sisay, Weatherlight Captain" and "search your library for a legendary" in texts:
             ok = st is not None and st.mana.can_pay(parse_cost("{W}{U}{B}{R}{G}"))
+            # iteration 01 (Sisay goldfish g01-daf6): activations on opponents' turns and in her upkeep were rolled
+            # back for want of colours (about 9 decisions each), and the last one, at 4 life in her upkeep, was paid
+            # with Tarnished Citadel and Mana Confluence and killed her. Her own main phase only, never at low life.
+            view = ctx.view
+            if not (view.my_turn and view.is_main_phase):
+                return [self.rec(key, -6.0, "Sisay: tutor in our own main phase only", adviser="sisay")]
+            if view.me.life <= ctx.p("sisay_life_floor", 8):
+                return [self.rec(key, -6.0, f"Sisay: not at {view.me.life} life (pain lands may pay)", adviser="sisay")]
             return [self.rec(key, 7.0 if ok else -5.0, "Sisay: tutor the next legendary of the chain", adviser="sisay")]
         if name == "Thrasios, Triton Hero" and "scry 1" in texts:
             # spend spare mana at the end of an opponent's turn, or in our main phase with nothing else to do
@@ -957,11 +965,11 @@ class ReservationSpecialist(Specialist):
         return out
 
 
-from .combo import IntentSpecialist, KeepSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
 from .sisay import SisayEngineSpecialist  # noqa: E402
 
 ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
-    ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), SisayEngineSpecialist(),
+    ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), PaymentSpecialist(), SisayEngineSpecialist(),
 ]
