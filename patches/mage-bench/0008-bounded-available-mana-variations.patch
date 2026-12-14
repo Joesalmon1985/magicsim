@@ -1,9 +1,9 @@
 diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java
 new file mode 100644
-index 00000000..936e5339
+index 00000000..205121cc
 --- /dev/null
 +++ b/Mage.Tests/src/test/java/org/mage/test/utils/ManaOptionsLimitTest.java
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,122 @@
 +package org.mage.test.utils;
 +
 +import mage.Mana;
@@ -69,6 +69,50 @@ index 00000000..936e5339
 +    }
 +
 +    @Test
++    public void testRepeatableFilterWithManyLandsStaysBounded() {
++        // "{R}: Add {B}" has only mana costs, so the estimate repeats it while mana is left; each repeat used to add
++        // a variation without bound inside one calculation (cEDH goldfish stall with a large mana pool)
++        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 40);
++        addCard(Zone.BATTLEFIELD, playerA, "Agent of Stromgald", 3);
++
++        setStopAt(3, PhaseStep.UPKEEP);
++        execute();
++        long t0 = System.currentTimeMillis();
++        ManaOptions manaOptions = playerA.getAvailableManaTest(currentGame);
++        long ms = System.currentTimeMillis() - t0;
++
++        Assert.assertTrue("variations bounded: " + manaOptions.size(), manaOptions.size() <= ManaOptions.MAX_VARIATIONS);
++        int most = 0;
++        for (Mana m : manaOptions) {
++            most = Math.max(most, m.count());
++        }
++        Assert.assertEquals("all 40 Mountains counted", 40, most);
++        Assert.assertTrue("calculation took " + ms + " ms", ms < 10000);
++    }
++
++    @Test
++    public void testManyTriggeredManaSourcesStayBounded() {
++        // Kinnan fires for each of 60 mana creatures; simulated mana events beyond the budget still add their own
++        // mana but not Kinnan's extra mana
++        addCard(Zone.BATTLEFIELD, playerA, "Kinnan, Bonder Prodigy", 1);
++        addCard(Zone.BATTLEFIELD, playerA, "Llanowar Elves", 60);
++
++        setStopAt(3, PhaseStep.UPKEEP);
++        execute();
++        long t0 = System.currentTimeMillis();
++        ManaOptions manaOptions = playerA.getAvailableManaTest(currentGame);
++        long ms = System.currentTimeMillis() - t0;
++
++        int most = 0;
++        for (Mana m : manaOptions) {
++            most = Math.max(most, m.count());
++        }
++        Assert.assertTrue("every Elf counted at least once: " + most, most >= 60);
++        Assert.assertTrue("variations bounded: " + manaOptions.size(), manaOptions.size() <= ManaOptions.MAX_VARIATIONS);
++        Assert.assertTrue("calculation took " + ms + " ms", ms < 15000);
++    }
++
++    @Test
 +    public void testLimitKeepsMostManaDeterministically() {
 +        ManaOptions options = new ManaOptions();
 +        for (int i = 0; i < 10; i++) {
@@ -99,10 +143,33 @@ index 911c89f6..a7e6f148 100644
  
      /**
 diff --git a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
-index 000e6104..cd1c55a0 100644
+index 000e6104..9cf71648 100644
 --- a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
 +++ b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
-@@ -98,12 +98,16 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+@@ -31,6 +31,22 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+ 
+     private static final Logger logger = Logger.getLogger(ManaOptions.class);
+ 
++    /**
++     * commander-lab patch 0008: at most this many simulated mana events (tapped-for-mana and mana-added, with the
++     * triggered mana and replacement effects they cause) per available-mana calculation. Each one resolves triggers
++     * and applies all continuous effects; with Kinnan-style triggered mana on a large board (clones, copies, tokens)
++     * one calculation could take minutes, and it runs for every game view. Sources beyond the budget still add
++     * their own mana; only the extra triggered mana they would cause is left out of the estimate. Deterministic.
++     */
++    public static final int MAX_SIMULATED_MANA_EVENTS = 48;
++    /**
++     * commander-lab patch 0008: at most this many simulated repeat activations of one mana ability with only mana
++     * costs (filters such as "{1}: Add one mana of any color"). With dozens of Treasures or untapped lands each repeat
++     * added a variation and the set grew without bound inside one calculation (stalled cEDH benchmark games).
++     */
++    public static final int MAX_SIMULATED_REPEATS = 32;
++    private int simulatedManaEvents = 0;
++
+     public ManaOptions() {
+     }
+ 
+@@ -98,12 +114,16 @@ public class ManaOptions extends LinkedHashSet<Mana> {
          List<Mana> copy = new ArrayList<>(this);
          this.clear();
          for (Mana netMana : netManas) {
@@ -124,7 +191,36 @@ index 000e6104..cd1c55a0 100644
              }
          }
      }
-@@ -536,6 +540,30 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+@@ -128,6 +148,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+      * @return false if mana production was completely replaced
+      */
+     private boolean checkManaReplacementAndTriggeredMana(Ability ability, Game game, Mana mana) {
++        if (++simulatedManaEvents > MAX_SIMULATED_MANA_EVENTS) { // commander-lab patch 0008
++            return true;
++        }
+         if (ability.hasTapCost()) {
+             ManaEvent event = new TappedForManaEvent(ability.getSourceId(), ability, ability.getControllerId(), mana, game);
+             if (game.replaceEvent(event)) {
+@@ -393,7 +416,7 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+                 && onlyManaCosts
+                 && manaToAdd.countColored() > 0;
+         boolean canHaveBetterValues;
+-        int maxRepeat = manaAbility.getMaxMoreActivationsThisTurn(game);
++        int maxRepeat = Math.min(manaAbility.getMaxMoreActivationsThisTurn(game), MAX_SIMULATED_REPEATS); // commander-lab patch 0008
+ 
+         Mana possibleMana = new Mana();
+         Mana improvedMana = new Mana();
+@@ -433,6 +456,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
+ 
+                     // found new combination - add it to final options
+                     this.add(possibleMana.copy());
++                    if (this.size() > 4 * MAX_VARIATIONS) { // commander-lab patch 0008: keep the set bounded mid-calculation
++                        limitVariations(MAX_VARIATIONS);
++                    }
+                     canHaveBetterValues = true;
+ 
+                     // remove old worse options
+@@ -536,6 +562,30 @@ public class ManaOptions extends LinkedHashSet<Mana> {
       * Remove fully included variations.
       * E.g. If both {R} and {R}{W} are in this, then {R} will be removed.
       */
