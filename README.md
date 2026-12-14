@@ -42,17 +42,20 @@ All commands go through `lab.cmd` in the repository root.
 
 Batches that include Claude seats need `--yes-llm`, so a subscription-using run never starts by accident.
 
-### Play against the Generalist AI
+### Play against the AI pilots (precons and cEDH)
 
 Double-click **`Play Commander.exe`** in the repository folder, type your name, pick your deck and tick three
-opponents. You can choose from the four Bracket 2 precons and the cEDH tournament lists (Blue Farm and Kinnan;
-Sisay and RogThras wait on cards the pinned XMage lacks, see `decks/benchmark/cedh-pod-v1/README.md`). A
-console window starts the XMage server and opens the client. Join the table it names, using the deck file it
-prints. Every opponent is piloted by the Generalist Combat Agent (GCA-001, no Claude, no tokens). It plays the
-cEDH lists as ordinary midrange decks and does not know their combos yet. From PowerShell:
+opponents from the four Bracket 2 precons and the four cEDH tournament lists (Blue Farm, Kinnan, Sisay,
+RogThras). "Opponent AI" chooses the pilots. The default seats **CCA-001**, the competitive cEDH agent, on the
+cEDH decks and **GCA-001**, the Generalist, on the precons. Neither uses Claude or any tokens. A console window
+starts the XMage server and opens the client. Join the table it names, using the deck file it prints. CCA-001
+knows each cEDH deck's win lines, tutors and interaction (see [docs/cedh/playing-against-cedh.md](docs/cedh/playing-against-cedh.md)).
+From PowerShell:
 
 ```powershell
-.\lab.cmd play --deck kinnan --opponents bluefarm,pantlaza,eowyn --name Joe
+.\lab.cmd play --deck eowyn --opponents bluefarm,kinnan,rogthras --name Joe        # CCA-001 pilots the cEDH decks
+.\lab.cmd play --deck kinnan --opponents bluefarm,sisay,rogthras --name Joe        # a full cEDH pod
+.\lab.cmd play --deck kinnan --opponents bluefarm,pantlaza,eowyn --opponent-agent generalist --name Joe
 .\lab.cmd play --deck eowyn --name Joe      # one precon against the other three
 ```
 
@@ -71,10 +74,12 @@ A config file is TOML with four `[[seats]]` and optional `[game]`, `[llm]` and `
 | `native-4.toml` | Four XMage AI seats (fast, no inference) |
 | `bridge-4.toml` | Heuristic and random-legal seats (exercises the full decision pipeline, no inference) |
 | `core-combat-pod-v1.toml` | Benchmark pod: four unmodified precons, each piloted by the Generalist Combat Agent (no inference) |
+| `cedh/cedh-pod-v1.toml` | Benchmark pod: the four cEDH tournament lists, each piloted by CCA-001 (no inference); more in `configs/cedh/` |
 | `mock-llm-4.toml` | Four LLM-pipeline seats with a mock model (no inference) |
 
-Seat `type` is one of `human`, `llm`, `native`, `generalist`, `heuristic` or `random`. A `generalist` seat may set
-`agent_config` (default `configs/agents/generalist-v1.toml`). `model` (for example `haiku` or `sonnet`) can be set per seat or in `[llm]`.
+Seat `type` is one of `human`, `llm`, `native`, `generalist`, `competitive`, `inert`, `heuristic` or `random`. A `generalist` seat may set
+`agent_config` (default `configs/agents/generalist-v1.toml`); a `competitive` seat (CCA-001) defaults to `configs/agents/cca-001.toml`.
+An `inert` seat never casts, attacks or blocks (goldfish opponents). `model` (for example `haiku` or `sonnet`) can be set per seat or in `[llm]`.
 
 ### Your own decks
 
