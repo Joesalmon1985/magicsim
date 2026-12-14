@@ -182,6 +182,7 @@ class CompetitivePlayer(GeneralistPlayer):
         lead = verdict.lead
         feats = [c.get("features") or {} for c in verdict.contributions]
         s = self.stats
+        s["last_turn"] = ctx.view.turn
         if ctx.kind == "mulligan" and verdict.action.get("choice") == "yes":
             s["mulligans"] += 1
         if lead == "win_planner":
@@ -190,6 +191,7 @@ class CompetitivePlayer(GeneralistPlayer):
                 s["plan_attempts"][line] = s["plan_attempts"].get(line, 0) + 1
                 if s["first_attempt_turn"] is None:
                     s["first_attempt_turn"] = ctx.view.turn
+                s["last_attempt"] = {"turn": ctx.view.turn, "line": line}
         if ctx.kind == "amount" and "amount" in verdict.action:
             m = re.search(r"\(source: (.+?)\)", ctx.req.message or "")
             if m:   # remember X for the search that follows (an X tutor finds mana value <= X)

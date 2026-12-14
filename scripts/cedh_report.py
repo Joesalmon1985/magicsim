@@ -6,7 +6,8 @@ Reads, per game: game.json (result, turns, termination, telemetry), events.jsonl
 invalid attempts) and agents.json (CCA-001 plan statistics). Works with the "benchmark" recording mode.
 
 Win method for a winning CCA-001 seat:
-  * "combo line": the winner's plan was executing a catalogued line when the game ended (it had started its steps);
+  * "combo line": the winner's plan was executing a catalogued line when the game ended, or the winner took a line
+    step on the turn the game ended (the record of games before this field existed may undercount combo wins);
   * otherwise "board/combat" (damage, commander damage, opponents' own losses).
 Simultaneous elimination of every remaining opponent is reported separately (Thassa's Oracle wins look like this).
 """
@@ -47,12 +48,17 @@ def win_method(rec: dict) -> str:
     if ws is None:
         return "none"
     seat = g["seats"][ws]
+    if seat.get("type") == "inert":
+        return "goldfish seat outlasted the pilot (pilot died or decked)"
     if seat.get("type") != "competitive":
         return "not classified (GCA-001 keeps no plan)"
     st = (rec["agents"].get(str(ws)) or {}).get("cedh") or {}
     fp = st.get("final_plan") or {}
     if fp.get("status") == "executing" and fp.get("history"):
         return f"combo line: {fp.get('line')}"
+    last = st.get("last_attempt") or {}
+    if last and last.get("turn") == st.get("last_turn"):
+        return f"combo line: {last.get('line')}"     # a line step on the turn the game ended
     return "board/combat"
 
 
