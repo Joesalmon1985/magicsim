@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CATALOGUE = ROOT / "data" / "staple" / "staple-knowledge-v1.toml"
 VERSION = "SCS-001"
 
-MODULES = ("mana", "cards", "interaction", "control", "combo", "opponent")
+MODULES = ("mana", "cards", "interaction", "control", "combo", "creatures", "opponent")
 
 
 @lru_cache(maxsize=1)
