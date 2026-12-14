@@ -690,6 +690,7 @@ class CedhTargetSpecialist(Specialist):
                 max_mv = x_announced(ctx, _name(it))
                 break
         out = []
+        need = colour_need(ctx, st)
         for i, c in enumerate(choices):
             nm = _name(c)
             if not search_allows(ctx, nm, msg, max_mv):
@@ -705,7 +706,14 @@ class CedhTargetSpecialist(Specialist):
                 score, why = 25.0 - want_pieces.index(nm) * 0.5, "combination piece"
             elif a in ("counterspell", "silence") or (a == "stax" and role.get("protects")):
                 score, why = (18.0 if ready_soon else 9.0), "protection"
-            elif a in ("fast_mana", "mana_rock", "mana_dork", "basalt_monolith", "kinnan") or "Land" in card_types(ctx, nm):
+            elif "Land" in card_types(ctx, nm):
+                # a land is fetched for the colours we lack (iteration 01: Windswept Heath took Plateau over Tundra
+                # and Scrubland while Blue Farm had one blue source and no black for ~15 rounds)
+                gives = colours_produced(ctx, nm)
+                bonus = sum(need.get(col, 0.0) for col in gives)
+                score = (12.0 if ctx.view.turn <= 8 else 6.0) + bonus
+                why = "mana development, adds " + ("".join(sorted(gives & set(need))) or "no needed colour")
+            elif a in ("fast_mana", "mana_rock", "mana_dork", "basalt_monolith", "kinnan"):
                 score, why = 12.0 if ctx.view.turn <= 8 else 6.0, "mana development"
             elif a in ("draw_engine", "necropotence", "ad_nauseam", "commander_engine"):
                 score, why = 10.0 + 0.3 * float(role.get("priority", 5)), "card advantage"
@@ -949,7 +957,7 @@ class ReservationSpecialist(Specialist):
         return out
 
 
-from .combo import IntentSpecialist, KeepSpecialist  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .combo import IntentSpecialist, KeepSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
 from .sisay import SisayEngineSpecialist  # noqa: E402
 
 ALL_CEDH_SPECIALISTS: list[Specialist] = [

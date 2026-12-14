@@ -213,3 +213,51 @@ class KeepSpecialist(Specialist):
             elif name in every:
                 out.append(self.rec({"choice": key}, -6.0, f"keep {name}: a combination piece", keep="piece"))
         return out
+
+
+# ---- colour needs (tutor priority for lands) --------------------------------------------------------------------------
+
+def colours_produced(ctx: Context, name: str, rules: list[str] | None = None) -> set[str]:
+    from .mana import source_options
+    e = ctx.catalogue.get(name) or {}
+    out: set[str] = set()
+    for opt in source_options(name, rules if rules is not None else list(e.get("rules") or [])):
+        for u in opt:
+            out |= set(u.colors) & set("WUBRG")
+    return out
+
+
+# Colours that depend on opposing lands (Exotic Orchard makes nothing against the goldfish seats)
+UNRELIABLE_COLOUR_SOURCES = {"Exotic Orchard"}
+
+
+def colour_need(ctx: Context, st) -> dict[str, float]:
+    """How much each colour of our identity is wanted from one more source: 4 plus its pips for a colour the best
+    line needs and no permanent of ours makes, 2 for any other colour we cannot make, 2 for one made fewer times
+    than the line needs it, otherwise a little.
+    Counts tapped permanents too: they untap next turn."""
+    import re
+    ident = set(getattr(ctx.profile, "colors", "") or "") or set("WUBRG")
+    have = {c: 0 for c in "WUBRG"}
+    for p in ctx.view.me.battlefield:
+        if p.name in UNRELIABLE_COLOUR_SOURCES:
+            continue
+        for c in colours_produced(ctx, p.name, list(p.rules) or None):
+            have[c] += 1
+    pips = {c: 0 for c in "WUBRG"}
+    best = st.best if st is not None else None
+    cost = ""
+    if best is not None:     # the whole line: its own mana plus every piece still to be cast, wherever it is now
+        cost = best.line.mana + "".join((ctx.catalogue.get(pc) or {}).get("mana_cost") or "" for pc in best.line.pieces
+                                        if best.line.zone_of(pc) != "battlefield")
+    for sym in re.findall(r"\{([WUBRG])\}", cost):
+        pips[sym] += 1
+    need = {}
+    for c in ident & set("WUBRG"):
+        if have[c] == 0:
+            need[c] = 4.0 + pips[c] if pips[c] else 2.0
+        elif have[c] < pips[c]:
+            need[c] = 2.0
+        else:
+            need[c] = 0.3
+    return need

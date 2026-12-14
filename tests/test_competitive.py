@@ -687,3 +687,12 @@ def test_a_generalist_intent_feature_is_not_taken_for_a_combo_intent():
                               contributions=[{"features": {"intent": "harmful_opposing_permanent"}}])
     a._record(ctx, verdict)
     assert not isinstance(a.memory.__dict__.get("cedh_intent"), str)
+
+
+def test_fetch_takes_the_land_with_the_missing_colour():
+    # iteration 01 (Blue Farm goldfish g01-3259, round 2): Windswept Heath took Plateau over Tundra and Scrubland;
+    # Blue Farm then had no black source for ~15 rounds with Demonic Consultation and Vampiric Tutor in hand
+    r = json.loads((ROOT / "tests/fixtures/iter01-bluefarm-discards.json").read_text(encoding="utf-8"))["37"]
+    d = decide(agent("bluefarm", name="BlueFarm"), _replay(r))
+    name = next(c["name"] for c in r["legal"]["choices"] if c["id"] == d.params["choice"])
+    assert name in ("Tundra", "Scrubland"), d.rationale
