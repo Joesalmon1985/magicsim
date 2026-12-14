@@ -38,9 +38,13 @@ substituted. `scripts/setup.ps1` applies the patch and rebuilds the card sets.
 No card in any of the four lists is on the Commander banned list as XMage enforces it (the engine reports all
 four legal).
 
-## Who pilots them today
+## Who pilots them
 
-Only the Generalist Combat Agent exists so far: GCA-001 code, with `configs/agents/generalist-v1-play.toml`
-adding a catalogue that covers all eight decks. It plays these lists as ordinary midrange decks. It
-has no combo knowledge, no counter-magic logic beyond generic targeting, and no tutor strategy. The
-Competitive Commander Agent (CCA-001) in the brief is not built yet.
+* **CCA-001**, the Competitive Commander Agent (`configs/agents/cca-001.toml`), is the deck-aware pilot. It knows
+  each list's win lines, tutors, interaction and mana: [docs/agents/competitive-v1.md](../../../docs/agents/competitive-v1.md),
+  [docs/cedh/strategy-guides.md](../../../docs/cedh/strategy-guides.md).
+* **GCA-001**, the Generalist (`configs/agents/generalist-v1-play.toml`, a catalogue covering all eight decks),
+  plays them as ordinary midrange decks. It is the baseline.
+
+Benchmark: [docs/benchmarks/cedh-pod-v1.md](../../../docs/benchmarks/cedh-pod-v1.md). To play against them:
+[docs/cedh/playing-against-cedh.md](../../../docs/cedh/playing-against-cedh.md).
