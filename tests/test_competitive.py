@@ -283,6 +283,16 @@ def test_tainted_pact_declines_every_card():
     assert decide(a, req).params == {"choice": "no"}
 
 
+
+def test_tainted_pact_does_not_take_pact_of_negation():
+    # goldfish run cedh2: the engine asked "Put Pact of Negation into your hand?" mid-Pact and the Pact of Negation
+    # payment rule answered yes, stopping the exile with the library still full
+    a = agent("bluefarm")
+    req = request(me=_bf_me([], lands=()), opps=OPPS, response_type="boolean", action_type="GAME_ASK",
+                  message="Put Pact of Negation into your hand?",
+                  stack=[{"owner": "Me", "name": "Tainted Pact"}])
+    assert decide(a, req).params == {"choice": "no"}
+
 def test_final_fortune_is_never_cast():
     a = agent("bluefarm")
     hand = [card("Final Fortune", id="pX", mana_cost="{R}{R}")]

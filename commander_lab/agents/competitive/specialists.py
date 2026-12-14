@@ -749,10 +749,11 @@ class CedhAskSpecialist(Specialist):
             return [self.rec({"choice": "no"}, 30.0, "repeated kicker question: stop paying")]
         if n_asked > int(ctx.p("ask_repeat_cap", 8)):
             return [self.rec({"choice": "no"}, 25.0, f"same optional question {n_asked} times this step: decline")]
-        if "pact of negation" in low or ("{3}{u}{u}" in low and "pay" in low):
-            return [self.rec({"choice": "yes"}, 50.0, "pay for Pact of Negation (otherwise we lose the game)")]
+        # Tainted Pact first: its "Put <card> into your hand?" names any card, Pact of Negation included
         if "tainted pact" in low or ("put" in low and "into your hand" in low and st and self._pact_active(ctx, st)):
             return [self.rec({"choice": "no"}, 40.0, "Tainted Pact: keep exiling (library has no duplicate names)")]
+        if "pay" in low and ("pact of negation" in low or "{3}{u}{u}" in low):
+            return [self.rec({"choice": "yes"}, 50.0, "pay for Pact of Negation (otherwise we lose the game)")]
         if "ad nauseam" in low or ("reveal" in low and "lose life" in low):
             ok = ctx.view.me.life > ctx.p("ad_nauseam_life_floor", 8)
             return [self.rec({"choice": "yes" if ok else "no"}, 20.0, f"Ad Nauseam: continue at {ctx.view.me.life} life")]
