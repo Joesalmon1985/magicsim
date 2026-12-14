@@ -797,3 +797,53 @@ def test_thrasios_is_bounded_by_the_stack_the_library_and_a_per_turn_cap():
     picks = [run(a, 56).params == {"choice": "p8"} for _ in range(5)]
     assert picks[0], "an empty stack and a full library: Thrasios may draw"
     assert sum(picks) <= 3, picks
+
+
+def test_hand_costs_never_pay_with_a_combo_piece():
+    # card analysis (docs/cedh/cards/bluefarm.md): Force of Will's pitch, Chrome Mox's imprint and the fast-mana count
+    # could all spend Thassa's Oracle, the deck's win condition
+    from commander_lab.agents.competitive.specialists import counter_castable
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO"), card("Brainstorm", id="pB"), card("Demonic Consultation", id="pC"),
+            card("Force of Will", id="pF")]
+    me = _bf_me(hand, lands=("Island",))
+    stack = [{"owner": "Kinnan", "name": "Finale of Devastation"}, {"owner": "Me", "name": "Force of Will"}]
+    req = request(me=me, opps=OPPS, stack=stack, response_type="target", action_type="GAME_TARGET",
+                  message="Select a blue card from your hand",
+                  choices=[card("Thassa's Oracle", id="pO", target_type="card"),
+                           card("Brainstorm", id="pB", target_type="card")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pB"}, d.rationale
+    # Chrome Mox: imprint the spare card, never the Oracle
+    req = request(me=me, opps=OPPS, response_type="target", action_type="GAME_TARGET",
+                  message="Select nonartifact, nonland card to exile (Imprint)",
+                  choices=[card("Thassa's Oracle", id="pO", target_type="card"),
+                           card("Brainstorm", id="pB", target_type="card")])
+    assert decide(a, req).params == {"choice": "pB"}
+    # with only the Oracle as blue fodder, Force of Will is not counted as castable for free
+    from commander_lab.agents.generalist.core import Context
+    from commander_lab.agents.generalist.view import build_view
+    hand2 = [card("Thassa's Oracle", id="pO"), card("Demonic Consultation", id="pC"), card("Force of Will", id="pF")]
+    a2 = agent("bluefarm")
+    req2 = request(me=_bf_me(hand2, lands=()), opps=OPPS)
+    view = build_view(req2, a2.catalogue)
+    ctx = Context(req=req2, view=view, kind="priority", catalogue=a2.catalogue, valuer=a2.valuer, profile=a2.profile,
+                  config=a2.config, memory=a2.memory, seat_name="Me")
+    ok, how = counter_castable(ctx, a2._cedh_state(view), "Force of Will")
+    assert not ok, how
+
+
+def test_chrome_mox_and_culling_count_only_with_a_spare_card_or_a_creature():
+    from commander_lab.agents.competitive.mana import build_plan, hand_fast_mana_units
+    from commander_lab.agents.generalist.view import build_view
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO"), card("Chrome Mox", id="pM"), card("Culling the Weak", id="pW")]
+    req = request(me=_bf_me(hand, lands=("Swamp",)), opps=OPPS)
+    view = build_view(req, a.catalogue)
+    plan = build_plan(view, a.catalogue, "WUBR")
+    # the only imprint candidates are the Oracle (protected) and Culling; with Culling protected too, no Mox
+    _units, used = hand_fast_mana_units(view, plan, {"Thassa's Oracle", "Culling the Weak"})
+    assert "Chrome Mox" not in used, used
+    assert "Culling the Weak" not in used, "no creature to sacrifice"
+    _units, used = hand_fast_mana_units(view, plan, {"Thassa's Oracle"})
+    assert "Chrome Mox" in used, used

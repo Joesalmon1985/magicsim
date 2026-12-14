@@ -221,8 +221,10 @@ def counter_castable(ctx: Context, st: CedhState, counter: str) -> tuple[bool, s
     cost = role.get("cost") or e.get("mana_cost") or ""
     if st.mana.can_pay(parse_cost(cost)):
         return True, "mana"
+    # never pitch a piece of a live line (Thassa's Oracle to Force of Will)
+    live = {p for s in st.statuses if s.stage != "dormant" for p in s.line.pieces}
     blue_cards = [h for h in ctx.view.hand if h.name != counter and "U" in ((h.card or {}).get("color_identity") or [])
-                  and not h.is_land]
+                  and not h.is_land and h.name not in live]
     if free == "pitch" and blue_cards and ctx.view.me.life > 1:
         return True, "pitch"
     if free == "pitch_off_turn" and blue_cards and not ctx.view.my_turn:

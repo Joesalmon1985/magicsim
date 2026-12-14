@@ -165,8 +165,23 @@ def activate_choice(ctx: Context, name: str) -> dict[str, Any] | None:
 
 # ---- card priority: what never to discard or bottom -----------------------------------------------------------------
 
+# cards whose cost or trigger takes a card from our hand (pitch, evoke, imprint); the prompt names a card filter
+HAND_COST_SOURCES = {"Force of Will", "Force of Negation", "Snapback", "Misdirection", "Commandeer", "Subtlety",
+                     "Endurance", "Chrome Mox", "Gemstone Caverns"}
+
+
+def hand_cost_prompt(ctx: Context, hand_ids: set[str]) -> bool:
+    """A prompt choosing a card from our hand to exile or imprint as a cost (Force of Will's pitch, Chrome Mox)."""
+    from ..generalist.specialists import pending_source
+    keys = [choice_key(c) for c in ctx.choices]
+    if not keys or not all(k in hand_ids for k in keys):
+        return False
+    msg = (ctx.req.message or "").lower()
+    return "exile" in msg or "imprint" in msg or pending_source(ctx) in HAND_COST_SOURCES
+
+
 class KeepSpecialist(Specialist):
-    """Discard, bottom and similar 'lose a card from hand' prompts. The generalist throws away the cheapest card,
+    """Discard, bottom, pitch and imprint: the 'lose a card from hand' prompts. The generalist throws away the cheapest card,
     which in cEDH is the combination: iteration 01 (Blue Farm goldfish) discarded Demonic Consultation, Tainted Pact
     and Thassa's Oracle at cleanup and bottomed Lotus Petal on two mulligans. This keeps, in order: pieces of a line
     that is not dormant, tutors that find a missing piece of the best line, mana while we are short of it (lands and
@@ -182,12 +197,12 @@ class KeepSpecialist(Specialist):
         from .roles import role_of
 
         what, _ = target_intent(ctx)
-        if what not in ("discard", "bottom"):
-            return []
         st = getattr(ctx, "cedh", None)
         if st is None:
             return []
         hand_ids = {str(h.id) for h in ctx.view.hand}
+        if what not in ("discard", "bottom") and not hand_cost_prompt(ctx, hand_ids):
+            return []
         live = {p for s in st.statuses if s.stage != "dormant" for p in s.line.pieces}
         every = {p for s in st.statuses for p in s.line.pieces}
         best = st.best

@@ -85,10 +85,11 @@ class CompetitivePlayer(GeneralistPlayer):
         zones = read_zones(view, self.deck_cards, self.commander_names)
         identity = self.profile.colors or ""
         mana = build_plan(view, self.catalogue, identity)
-        units, cards = hand_fast_mana_units(view, mana)
+        deck_lines = lines_for_deck(self.lines, self.deck)
+        units, cards = hand_fast_mana_units(view, mana, {p for ln in deck_lines for p in ln.pieces})
         opposing = {p.name for o in view.opponents for p in o.battlefield}
         statuses = [evaluate_line(ln, zones, mana, view, self.catalogue, opposing, extra_units=len(units))
-                    for ln in lines_for_deck(self.lines, self.deck)]
+                    for ln in deck_lines]
         risk = self._risk(view)
         tolerance = float(self.config.params.get("combo_risk_tolerance", 0.6))
         protection = [h.name for h in view.hand if role_of(h.name, self.catalogue).adviser in ("counterspell", "silence")]

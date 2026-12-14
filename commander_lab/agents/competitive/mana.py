@@ -332,8 +332,11 @@ HAND_FAST_MANA: dict[str, tuple[str, str]] = {
 }
 
 
-def hand_fast_mana_units(view, plan: ManaPlan) -> tuple[list[Unit], list[str]]:
-    """Net extra units cards in hand could add this turn (deterministic, conservative)."""
+def hand_fast_mana_units(view, plan: ManaPlan, protect: frozenset[str] | set[str] = frozenset()
+                         ) -> tuple[list[Unit], list[str]]:
+    """Net extra units cards in hand could add this turn (deterministic, conservative). `protect` names cards that
+    must not pay a cost (combination pieces): Chrome Mox counts only with something else to imprint. Culling the Weak
+    needs a creature to sacrifice."""
     units: list[Unit] = []
     used: list[str] = []
     artifacts = sum(1 for p in view.me.battlefield if "Artifact" in ((p.card or {}).get("types") or []))
@@ -351,7 +354,11 @@ def hand_fast_mana_units(view, plan: ManaPlan) -> tuple[list[Unit], list[str]]:
             continue
         if h.name == "Mox Diamond" and not any(x.is_land for x in view.hand):
             continue
-        if h.name == "Chrome Mox" and not any(not x.is_land and x.name != "Chrome Mox" for x in view.hand):
+        if h.name == "Chrome Mox" and not any(not x.is_land and x.name != "Chrome Mox" and x.name not in protect
+                                              and "Artifact" not in ((x.card or {}).get("types") or [])
+                                              for x in view.hand):
+            continue
+        if h.name == "Culling the Weak" and not any(p.is_creature for p in view.me.battlefield):
             continue
         if prod == "any":
             gain = [Unit(h.name, ANY)]
