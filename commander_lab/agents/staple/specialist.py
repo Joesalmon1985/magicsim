@@ -63,7 +63,7 @@ class StapleCardSpecialist(Specialist):
         reg = self.registry
         deck = list(getattr(self._player, "deck_cards", []) or [])
         s = StapleState(ctx=ctx, registry=reg, book=book_of(ctx.memory), deck_cards=deck)
-        if not s.relevant and not self._source_relevant(s) and not self._opp_profiled(s):
+        if not self._applies(s) and not self._source_relevant(s) and not self._opp_profiled(s):
             return []
         stats["activations"] += 1
         book = s.book
@@ -171,6 +171,25 @@ class StapleCardSpecialist(Specialist):
             if (it.get("controller") or it.get("owner")) == s.me:
                 return str(it.get("name") or "") or None
         return None
+
+    def _applies(self, s: StapleState) -> bool:
+        """A registered card is relevant only if one of its hooks applies to this decision: it is offered as a
+        choice (cast / activate / land), modifies choices from a battlefield, reserves resources from our zones, or
+        (mulligan) sits in the hand being judged. A registered land merely lying on our battlefield is not."""
+        reg, kind = self.registry, s.ctx.kind
+        if kind == "mulligan":
+            return any(reg.has_hook(n, "mulligan") for n in s.hand_names)
+        if kind != "priority":
+            return False
+        offered = {str(c.get("name") or "") for c in s.ctx.choices}
+        for x in s.relevant:
+            if x.name in offered:
+                return True
+            if x.zone in ("battlefield", "opp_battlefield") and reg.has_hook(x.name, "modify"):
+                return True
+            if x.controller == s.me and reg.has_hook(x.name, "reserve") and x.zone in ("hand", "battlefield", "graveyard"):
+                return True
+        return False
 
     def _opp_profiled(self, s: StapleState) -> bool:
         """An opposing public card that has an adviser or a threat profile (threat.PROFILES) is visible."""
