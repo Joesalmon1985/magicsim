@@ -6,6 +6,7 @@ privileged log after the fact. That is game-result bookkeeping, never player inp
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -43,7 +44,9 @@ _LOST_RE = re.compile(r"^(?P<name>\S+) has (?:lost|left) the game")
 _WIN_RE = re.compile(r"(?:Player )?(?P<name>[A-Za-z0-9_]+) (?:is the winner|has won|wins|won the game)", re.IGNORECASE)
 
 
+@functools.lru_cache(maxsize=1)
 def app_version() -> str:
+    """The lab's version and commit, read once per process (the code a batch runs is the code it loaded)."""
     commit = "unknown"
     try:
         commit = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,

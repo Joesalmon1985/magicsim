@@ -43,7 +43,8 @@ def load(run: Path) -> dict:
         n = a.get("hidden_info_games_audited") or 0
         row["hidden_info"] = f"{a['hidden_info_violations']} ({n}/{a['games']} games)" if n else "not run"
         if a.get("equivalence_checked"):
-            row["equivalent"] = f"{a['equivalent']}/{a['equivalence_checked']}"
+            basis = a.get("equivalence_basis") or []
+            row["equivalent"] = f"{a['equivalent']}/{a['equivalence_checked']}" + (" (outcome)" if basis and "decisions" not in basis else "")
     # length-normalised: games differ in length, so compare engine latency and fixed cost per game as well
     done = [g for g in d.get("games", []) if g.get("status") == "completed" and g.get("perf", {}).get("active_s")]
     if done:

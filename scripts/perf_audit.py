@@ -13,6 +13,7 @@ events and writes audit.json next to perf.json; scripts/perf_table.py adds its c
 * engine errors: engine_error events (bridge or seat controller) and decisions carrying engine_error;
 * equivalence (with --reference, seeded runs only): game i of each run against game i of the reference
   run, which played the same seed, decision by decision (scripts/compare_games.py, order-free choice lists);
+  for benchmark/minimal recording, which keeps no decision rows, outcome and decision count only (labelled);
 * hidden information: commander_lab.audit.audit_hidden_info per game (needs the spectator's privileged
   snapshots, so it runs on full-recording games only; benchmark recording deletes them and the audit is
   reported as not run, never as passed).
@@ -70,10 +71,19 @@ def audit_run(run: Path, reference: Path | None = None) -> dict:
     games = [audit_game(d) for d in dirs]
     if reference is not None and reference.resolve() != run.resolve():
         ref = game_dirs(reference)
+        ref_perf = {x["game_id"]: x for x in json.loads((reference / "perf.json").read_text(encoding="utf-8"))["games"]}
+        run_perf = {x["game_id"]: x for x in perf["games"]}
         for g, a, b in zip(games, ref, dirs):
-            rep = compare_games.compare(a, b)
-            g["equivalent_to_reference"] = rep["identical"]
             g["reference_game"] = a.name
+            if g["decisions"]:
+                g["equivalent_to_reference"] = compare_games.compare(a, b)["identical"]
+                g["equivalence_basis"] = "decisions"
+            else:
+                # benchmark/minimal recording keeps no decision rows: outcome and decision count only
+                same = (compare_games.outcome(a) == compare_games.outcome(b)
+                        and ref_perf[a.name]["decisions"] == run_perf[b.name]["decisions"])
+                g["equivalent_to_reference"] = same
+                g["equivalence_basis"] = "outcome and decision count"
     audited = [g for g in games if g["hidden_info"] is not None]
     summary = {
         "run_id": perf["run_id"], "games": len(games),
@@ -85,6 +95,7 @@ def audit_run(run: Path, reference: Path | None = None) -> dict:
         "hidden_info_violations": sum(g["hidden_info"]["violations"] for g in audited) if audited else None,
         "equivalence_checked": sum(1 for g in games if "equivalent_to_reference" in g),
         "equivalent": sum(1 for g in games if g.get("equivalent_to_reference")),
+        "equivalence_basis": sorted({g["equivalence_basis"] for g in games if "equivalence_basis" in g}),
         "reference": str(reference) if reference is not None else None,
         "per_game": games,
     }
@@ -107,7 +118,8 @@ def main() -> int:
         print(f"{s['run_id']}: {s['games']} games, {s['decisions']} decisions, {s['refused_attempts']} refused attempts, "
               f"{s['unaccepted_decisions']} unaccepted, "
               f"{s['engine_errors']} engine errors, hidden information: {hi}"
-              + (f", equivalent to reference: {s['equivalent']}/{s['equivalence_checked']}" if s["equivalence_checked"] else ""))
+              + (f", equivalent to reference: {s['equivalent']}/{s['equivalence_checked']} ({', '.join(s['equivalence_basis'])})"
+                 if s["equivalence_checked"] else ""))
         bad += 1 if (s["unaccepted_decisions"] or s["engine_errors"] or s["hidden_info_violations"]) else 0
     return 1 if bad else 0
 
