@@ -115,6 +115,19 @@ _COLOR_WORDS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G
 _TYPE_WORDS = ("creature", "artifact", "enchantment", "land", "instant", "sorcery", "planeswalker")
 
 
+def _board_full(ctx: Context) -> bool:
+    """Sanity bound on unbounded token engines (Squirrel Girl doubling, Chatterstorm copies): past
+    `token_board_cap` creatures the board already wins, and every extra token multiplies the engine's work for
+    each game view (a 500-token board stalled benchmark game cedh2-cca g11)."""
+    return sum(1 for p in ctx.view.me.battlefield if p.is_creature) >= int(ctx.p("token_board_cap", 40))
+
+
+def _makes_tokens(ctx: Context, name: str) -> bool:
+    e = ctx.catalogue.get(name) if ctx.catalogue else None
+    text = " ".join((e or {}).get("rules") or []).lower()
+    return "create" in text and "token" in text
+
+
 def x_announced(ctx: Context, source: str) -> int | None:
     """The X we announced for ``source`` this turn (recorded by CompetitivePlayer from the amount prompt)."""
     rec = ctx.memory.__dict__.get("cedh_x", {}).get(source)
@@ -429,6 +442,10 @@ class CardAdviserSpecialist(Specialist):
                 continue
             if not is_cast(c):
                 continue
+            if _board_full(ctx) and _makes_tokens(ctx, name):
+                out.append(self.rec(key, -40.0, f"{name}: we already control enough creatures to win; more tokens "
+                                                f"only slow the game", adviser="token_cap"))
+                continue
             if a == "never":
                 out.append(self.rec(key, -50.0, f"{name}: {role.get('reason', 'never cast')}", adviser=a))
             elif a in ("thassas_oracle", "combo_payoff"):
@@ -483,6 +500,9 @@ class CardAdviserSpecialist(Specialist):
         name = _name(c)
         texts = " ".join(ability_texts(c, ctx)).lower()
         key = {"choice": choice_key(c)}
+        if _board_full(ctx) and "create" in texts and "token" in texts:
+            return [self.rec(key, -40.0, f"{name}: we already control enough creatures to win; more tokens only "
+                                         f"slow the game", adviser="token_cap")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
         if name == "Necropotence" and "pay 1 life" in texts:

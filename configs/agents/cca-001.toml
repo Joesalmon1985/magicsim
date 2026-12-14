@@ -127,6 +127,7 @@ necro_per_turn = 6
 tymna_life_floor = 20
 multikicker_cap = 2              # never pay multikicker more than this many times (GCA-001 could loop here)
 ask_repeat_cap = 8               # the same optional question this often in one step is declined
+token_board_cap = 40              # no more token making at this many creatures (engine sanity bound)
 loop_iteration_cap = 60          # productive loops: hard cap on iterations per turn
 thrasios_draw_target = 12        # Thrasios activations to fund from an infinite-mana loop
 thrasios_keep_library = 5        # never draw the library below this from a loop

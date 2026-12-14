@@ -477,3 +477,19 @@ def test_cedh_configs_load_and_name_existing_decks_and_agents():
             assert s.deck.exists(), (p, s.deck)
             if s.agent_config:
                 assert s.agent_config.exists(), (p, s.agent_config)
+
+
+def test_token_engine_stops_when_the_board_is_already_winning():
+    # benchmark cedh2-cca g11: a copied Squirrel Girl doubled past 500 tokens and stalled the engine
+    a = agent("kinnan")
+    act = {"name": "The Unbeatable Squirrel Girl", "id": "pS", "action": "activate", "index": 0,
+           "playable_abilities": ["{1}{G}{G}{G}: Create X 1/1 green Squirrel creature tokens, where X is the number "
+                                  "of Squirrels you control."]}
+    few = [creature("Squirrel Token") for _ in range(5)]
+    many = [creature("Squirrel Token") for _ in range(40)]
+    me_few = player("Me", me=True, battlefield=[land("Forest")] * 4 + few, commanders=["Kinnan, Bonder Prodigy"])
+    me_many = player("Me", me=True, battlefield=[land("Forest")] * 4 + many, commanders=["Kinnan, Bonder Prodigy"])
+    d_many = decide(a, request(me=me_many, opps=OPPS, choices=[act]))
+    assert d_many.params == {"choice": "no"}
+    d_few = decide(a, request(me=me_few, opps=OPPS, choices=[act]))
+    assert d_few.params == {"choice": "pS"}          # a small board still uses the engine
