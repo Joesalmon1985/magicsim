@@ -68,6 +68,15 @@ def stack_items(ctx: Context) -> list[dict[str, Any]]:
     return list(ctx.view.stack or [])
 
 
+def pool_total(ctx: Context) -> int:
+    """Mana floating in our pool (seat-visible: the observation's own board entry)."""
+    for pl in (ctx.req.observation or {}).get("board") or []:
+        if isinstance(pl, dict) and pl.get("name") == ctx.view.me.name:
+            pool = pl.get("mana_pool") or {}
+            return sum(int(v) for v in pool.values() if isinstance(v, (int, float)))
+    return 0
+
+
 def mine(ctx: Context, item: dict[str, Any]) -> bool:
     return item.get("owner") == ctx.view.me.name or item.get("controller") == ctx.view.me.name
 
@@ -851,6 +860,18 @@ class LoopExecutionSpecialist(Specialist):
                       and any("untap" in t.lower() for t in ability_texts(c, ctx))), None)
             if c is None:
                 continue
+            perm = next((p for p in ctx.view.me.battlefield if p.name == rock), None)
+            if any(mine(ctx, it) and _name(it) == rock for it in stack_items(ctx)):
+                continue    # let the pending untap resolve before the next one (stacked untaps were paid from lands)
+            if perm is not None and not perm.tapped:
+                # tap the rock for mana first (selecting it asks which ability; the first is the mana ability)
+                rec["done"] += 1
+                out.append(self.rec({"choice": choice_key(c)}, 35.0,
+                                    f"{lid}: tap {rock} for mana ({rec['done']}/{rec['target']})", line=lid,
+                                    loop=rec["done"]))
+                break
+            if pool_total(ctx) < 3:
+                continue    # the untap would be paid from lands (painlands killed a goldfish Kinnan this way)
             rec["done"] += 1
             out.append(self.rec({"choice": choice_key(c)}, 35.0,
                                 f"{lid}: untap {rock} ({rec['done']}/{rec['target']}) for {outlets[0]}",

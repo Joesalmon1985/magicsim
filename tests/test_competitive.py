@@ -520,3 +520,26 @@ def test_trigger_mode_prompt_is_never_cancelled():
     d = decide(a, req)
     assert d.params != {"choice": "2"}
     assert d.params == {"choice": "1"}
+
+
+def test_basalt_loop_untaps_only_with_floating_mana_and_nothing_pending():
+    # Kinnan goldfish (benchmark run cedh2): untaps were stacked and paid from Ancient Tomb, Mana Confluence and
+    # City of Brass every turn until the pilot died at 0 life
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+
+    def me(pool):
+        m = _kinnan_me([thr])
+        for p in m["battlefield"]:
+            if p.get("name") == "Basalt Monolith":
+                p["tapped"] = True
+        if pool:
+            m["mana_pool"] = {"C": pool}
+        return m
+
+    assert "kinnan_basalt" not in decide(a, request(me=me(0), opps=OPPS, choices=[BASALT_UNTAP])).rationale
+    d = decide(a, request(me=me(4), opps=OPPS, choices=[BASALT_UNTAP]))
+    assert d.params == {"choice": "pB"} and "untap" in d.rationale
+    pending = decide(a, request(me=me(4), opps=OPPS, choices=[BASALT_UNTAP],
+                                stack=[{"owner": "Me", "name": "Basalt Monolith"}]))
+    assert "kinnan_basalt" not in pending.rationale
