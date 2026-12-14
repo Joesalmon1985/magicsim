@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import json
 import pytest
 
 from commander_lab.agents.competitive import CompetitivePlayer
@@ -543,3 +544,18 @@ def test_basalt_loop_untaps_only_with_floating_mana_and_nothing_pending():
     pending = decide(a, request(me=me(4), opps=OPPS, choices=[BASALT_UNTAP],
                                 stack=[{"owner": "Me", "name": "Basalt Monolith"}]))
     assert "kinnan_basalt" not in pending.rationale
+
+
+def test_consultation_is_never_cast_as_a_board_wipe():
+    # replay of a recorded decision (mixed-power diagnosis after run cedh3, seat-visible observation): the
+    # generalist's board-wipe specialist scored Demonic Consultation 70.7 against a wide precon board and Blue Farm
+    # cast it with no Oracle, exiling its own library. Without the decisive hold this decision casts it.
+    import inspect
+    r = json.loads((ROOT / "tests/fixtures/cedh3-mixed-power-consultation-wipe.json").read_text(encoding="utf-8"))
+    names = set(inspect.signature(LegalSpec).parameters)
+    legal = LegalSpec(**{k: v for k, v in r["legal"].items() if k in names})
+    req = DecisionRequest(game_id="replay", seat=r["seat"], player_name="BlueFarm", seq=1,
+                          action_type=r["decision_type"], message=r["message"], context=r["context"], turn=r["turn"],
+                          step=r["step"], active_player=r["active_player"], observation=r["observation"], legal=legal)
+    d = decide(agent("bluefarm"), req)
+    assert d.params == {"choice": "no"}, d.rationale

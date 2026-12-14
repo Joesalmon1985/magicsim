@@ -321,7 +321,7 @@ class WinPlannerSpecialist(Specialist):
                 if any(mine(ctx, it) and _name(it) == trig and it.get("ability_text") for it in stack_items(ctx)):
                     c = _choice_for(ctx, payoff, "cast")
                     if c is not None:
-                        out.append(self.rec({"choice": choice_key(c)}, 60.0,
+                        out.append(self.rec({"choice": choice_key(c)}, 160.0,
                                             f"{s.line.id}: {trig} trigger on the stack, cast {payoff} in response",
                                             line=s.line.id, step=step, plan=s.line.id))
                         if st.plan:
@@ -364,7 +364,7 @@ class WinPlannerSpecialist(Specialist):
                         return out
             c = _choice_for(ctx, piece, "cast")
             if c is not None:
-                out.append(self.rec({"choice": choice_key(c)}, 50.0, f"{line.id}: start the line, cast {piece}",
+                out.append(self.rec({"choice": choice_key(c)}, 150.0, f"{line.id}: start the line, cast {piece}",
                                     line=line.id, step=first, mana=best.mana_needed))
                 if st.plan and st.plan.line_id == line.id:
                     st.plan.status = "executing"
@@ -458,7 +458,9 @@ class CardAdviserSpecialist(Specialist):
             if a == "never":
                 out.append(self.rec(key, -50.0, f"{name}: {role.get('reason', 'never cast')}", adviser=a))
             elif a in ("thassas_oracle", "combo_payoff"):
-                out.append(self.rec(key, -20.0, f"{name}: held for its line (cast only as a combo step)", adviser=a))
+                # decisive: a generic specialist once cast Demonic Consultation as a "board wipe" (70.7) and decked
+                # Blue Farm; the win planner's own steps score +150/+160 to outweigh this hold
+                out.append(self.rec(key, -100.0, f"{name}: held for its line (cast only as a combo step)", adviser=a))
             elif a == "combo_piece" and role.get("hold"):
                 out.append(self.rec(key, -12.0, f"{name}: combination piece held for its line", adviser=a))
             elif a == "hold":
