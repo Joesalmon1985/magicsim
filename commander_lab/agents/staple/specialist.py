@@ -41,7 +41,7 @@ def stats_of(memory: Any) -> dict[str, Any]:
 
 class StapleCardSpecialist(Specialist):
     id = "staple"
-    kinds = ("priority", "target", "ask", "amount", "mulligan", "choose_choice")
+    kinds = ("priority", "target", "ask", "amount", "mulligan", "choose_choice", "choose_ability")
 
     def __init__(self, registry: Any, player: Any = None):
         self.registry = registry
@@ -79,7 +79,7 @@ class StapleCardSpecialist(Specialist):
         advice: list[Advice] = []
         if kind == "priority":
             advice = self._priority(s, stats)
-        elif kind in ("target", "choose_choice"):
+        elif kind in ("target", "choose_choice", "choose_ability"):
             src = self._source(s)
             if src and reg.has_hook(src, "target"):
                 advice = self._call(s, src, "target", stats, ctx.choices, ctx.req.message or "") or []
@@ -104,7 +104,7 @@ class StapleCardSpecialist(Specialist):
         for c in s.ctx.choices:
             name = str(c.get("name") or "")
             if name in reg:
-                if is_cast(c) and reg.has_hook(name, "cast"):
+                if (is_cast(c) or c.get("action") == "land") and reg.has_hook(name, "cast"):
                     out.extend(self._call(s, name, "cast", stats, c) or [])
                 elif c.get("action") == "activate" and reg.has_hook(name, "activate"):
                     texts = " ".join(ability_texts(c, s.ctx)).lower()
@@ -162,6 +162,10 @@ class StapleCardSpecialist(Specialist):
         src = s.source()
         if src:
             return src
+        # an ability / mode choice listing one card's abilities (Cyclonic Rift: cast or overload)
+        names = {str(c.get("name") or "") for c in s.ctx.choices}
+        if len(names) == 1 and next(iter(names)) in self.registry:
+            return next(iter(names))
         # target prompts while our own spell or ability is on top of the stack
         for it in reversed(s.view.stack or []):
             if (it.get("controller") or it.get("owner")) == s.me:
@@ -174,7 +178,7 @@ class StapleCardSpecialist(Specialist):
         return any(x.zone.startswith("opp_") and (x.name in self.registry or x.name in PROFILES) for x in s.seen)
 
     def _source_relevant(self, s: StapleState) -> bool:
-        if s.ctx.kind in ("target", "ask", "amount", "choose_choice"):
+        if s.ctx.kind in ("target", "ask", "amount", "choose_choice", "choose_ability"):
             src = self._source(s)
             return bool(src and src in self.registry)
         return False

@@ -40,9 +40,9 @@ Magicsim (an XMage-based Commander AI lab). Read, in this order, from YOUR workt
 * Opponent side: implement each card's `threat` hook when an opponent controlling it matters, returning a
   `Threat` with level powerful/useful/imminent/remove_now from public facts only, and `restricts` drawn from this
   vocabulary: `search`, `draw`, `extra_draw`, `commander`, `cast`, `noncreature`, `activated`, `artifact_mana`,
-  `graveyard`, `counter_our_spells`, `etb`, `attack`, `tutor_reveal`, `second_spell`, `lifegain`.
+  `graveyard`, `counter_our_spells`, `etb`, `attack`, `tutor_reveal`, `second_spell`, `lifegain`, `sacrifice`, `discard`, `upkeep`.
   Agent F turns restrictions into advice on our choices; you do not.
-* Hooks: `cast`, `activate` (texts = lowercased ability text), `modify` (only for controller_is_me cases of your
+* Hooks: `cast` (also called for land plays: action "land"; give the value DIFFERENCE, the generalist land specialist still scores every land play), `activate` (texts = lowercased ability text), `modify` (only for controller_is_me cases of your
   own cards, e.g. our Seedborn Muse changing how we value instant-speed plays), `target` (prompts whose source is
   this card: tutor targets, modes, pitch costs, sacrifice choices), `ask` (yes/no, X amounts, optional triggers,
   upkeep costs), `mulligan` (opening-hand value, typically -2..+3), `threat`, `reserve`.
