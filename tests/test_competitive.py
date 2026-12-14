@@ -507,3 +507,16 @@ def test_token_engine_stops_when_the_board_is_already_winning():
     d_stacked = decide(a, request(me=me_few, opps=OPPS, choices=[act],
                                   stack=[{"owner": "Me", "name": "The Unbeatable Squirrel Girl"}]))
     assert d_stacked.params == {"choice": "no"}
+
+
+def test_trigger_mode_prompt_is_never_cancelled():
+    # Kinnan goldfish (benchmark run cedh2): Hullbreaker Horror's "choose up to one" trigger was answered Cancel
+    # and re-asked 500 times a turn until the decision limit ended the game
+    a = agent("kinnan")
+    req = request(me=_kinnan_me(), opps=OPPS, response_type="index", action_type="GAME_CHOOSE_ABILITY",
+                  message="Choose mode (selected 0 of 1, min 0): Hullbreaker Horror",
+                  choices=[{"index": 0, "description": "2. Return target nonland permanent to its owner's hand."},
+                           {"index": 1, "description": "Done"}, {"index": 2, "description": "Cancel"}])
+    d = decide(a, req)
+    assert d.params != {"choice": "2"}
+    assert d.params == {"choice": "1"}

@@ -729,7 +729,7 @@ class CedhAskSpecialist(Specialist):
     """Questions with strategic weight in cEDH, and a bound on repeated optional payments (no multikicker loop)."""
 
     id = "cedh_ask"
-    kinds = ("ask", "amount")
+    kinds = ("ask", "amount", "choose_ability")
 
     def evaluate(self, ctx: Context) -> list[Recommendation]:
         msg = (ctx.req.message or "")
@@ -742,6 +742,8 @@ class CedhAskSpecialist(Specialist):
         n_asked = counts[key]
         if ctx.kind == "amount":
             return self._amount(ctx, st, low)
+        if ctx.kind == "choose_ability":
+            return self._modes(ctx, low, n_asked)
         m = re.search(r"pay (\d+) times? multikicker", low)
         if m:
             times = int(m.group(1))
@@ -772,6 +774,24 @@ class CedhAskSpecialist(Specialist):
         if "exchange his text box" in low or "exchange" in low and "text box" in low:
             return [self.rec({"choice": "no"}, 8.0, "Deadpool: keep our own text box")]
         return []
+
+    def _modes(self, ctx: Context, low: str, n_asked: int) -> list[Recommendation]:
+        """'Choose mode (selected k of n, min m)': Cancel on a trigger's mode prompt makes the engine ask again (a
+        Hullbreaker Horror trigger was asked 500 times a turn in a Kinnan goldfish game), so never cancel; with
+        zero modes allowed, 'Done' (no mode) is the safe answer, and after a few repeats it is the only answer."""
+        if not low.startswith("choose mode"):
+            return []
+        out: list[Recommendation] = []
+        optional = "min 0" in low
+        for c in ctx.req.legal.choices or []:
+            desc = str(c.get("description") or c.get("name") or "").strip().lower()
+            key = {"choice": choice_key(c)}
+            if desc == "cancel":
+                out.append(self.rec(key, -50.0, "never cancel a mode prompt (the engine asks again)"))
+            elif desc == "done" and (optional or n_asked > 3):
+                out.append(self.rec(key, 8.0 if n_asked <= 3 else 40.0,
+                                    f"mode prompt: no further mode (asked {n_asked} time(s) this step)"))
+        return out
 
     @staticmethod
     def _pact_active(ctx: Context, st: CedhState) -> bool:
