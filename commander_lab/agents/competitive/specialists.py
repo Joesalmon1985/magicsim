@@ -946,6 +946,8 @@ class CedhAskSpecialist(Specialist):
                 out.append(self.rec(key, -8.0, "a mana ability that costs life, with nothing to pay"))
             elif "draw a card" in tail:
                 out.append(self.rec(key, 4.0, "the draw, not floating mana"))
+            elif desc.startswith("transmute") and transmute_finds:
+                out.append(self.rec(key, 10.0, f"transmute for {transmute_finds[0]} ({best.line.id})"))
         return out
 
     def _modes(self, ctx: Context, low: str, n_asked: int) -> list[Recommendation]:

@@ -1191,3 +1191,10 @@ def test_a_painful_mana_ability_is_not_chosen_for_nothing():
     # '{T}, Pay 1 life: Add {G}' every round (12 life over the game)
     d = _iter07_kinnan(["216", "217"])
     assert d.params == {"choice": "2"}, d.rationale
+
+
+def test_transmute_over_casting_for_a_missing_piece():
+    # iteration 07 (Kinnan goldfish g01-970b): Drift of Phantasms was cast as a 0/5 in round 3; its transmute finds
+    # Basalt Monolith, the missing piece of kinnan_basalt
+    d = _iter07_kinnan(["47", "48"])
+    assert d.params == {"choice": "1"} and "Basalt Monolith" in d.rationale, d.rationale
