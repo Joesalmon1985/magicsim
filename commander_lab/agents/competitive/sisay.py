@@ -20,12 +20,13 @@ shared loop guard (an action cap and a no-progress check on mana floated plus da
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
-from .combo import (activate_choice, can_tap, colours_among_permanents, finisher_target, intent, loop_guard,
-                    opposing_life, perm_named, pool)
+from .combo import (POOL_WORDS, activate_choice, can_tap, colours_among_permanents, finisher_target, intent,
+                    loop_guard, opposing_life, perm_named, pool)
 
 DEREVI, EMIEL, DOOM, SISAY = ("Derevi, Empyrial Tactician", "Emiel the Blessed", "Mount Doom",
                               "Sisay, Weatherlight Captain")
@@ -54,6 +55,67 @@ def engine_source(ctx: Context, want: set[str] = frozenset()) -> tuple[str, int,
     if not out:
         return None
     return max(out, key=lambda s: (bool(want & s[3]), s[1]))
+
+
+def colour_taps(ctx: Context, col: str, *, tapped: bool = False) -> list[tuple[Any, int, int, bool]]:
+    """Our permanents other than Mount Doom and the engine sources that make ``col``: (perm, ability index among its
+    mana abilities, number of mana abilities, painful), painless first. Untapped and tappable now, or (tapped=True)
+    tapped ones that Derevi could untap."""
+    out = []
+    for p in ctx.view.me.battlefield:
+        if p.name in (DOOM, "Gaea's Cradle", "Bloom Tender", DEREVI, EMIEL):
+            continue
+        if tapped != bool(p.tapped) or (not tapped and not can_tap(ctx, p)):
+            continue
+        # an ability of the permanent itself: the cost before the colon is symbols (and life) only, so Cryptolith
+        # Rite's granted '"{T}: Add one mana..."' is not Rite's own
+        lines = [r for r in (p.rules or []) if ":" in r and "{t}" in r.split(":", 1)[0].lower()
+                 and "add" in r.split(":", 1)[1].lower()
+                 and re.fullmatch(r"\s*(\{[^}]+\}\s*,?\s*|pay \d+ life\s*,?\s*)+", r.split(":", 1)[0].lower())]
+        if any(re.match(r"^\s*\{\d+\}", ln) for ln in lines):
+            continue        # filters (Signets) need mana in
+        for i, ln in enumerate(lines):
+            low = ln.lower()
+            if "{" + col.lower() + "}" in low.split(":", 1)[1] or "any color" in low:
+                if "luck counter" in low and not p.counters.get("luck"):
+                    continue        # Gemstone Caverns without its luck counter makes {C}
+                if "could produce" in low or "target" in low:
+                    continue        # Exotic / Forbidden Orchard: opponents' lands; Deathrite Shaman needs a target
+                pain = "damage" in low or "life" in low or any("damage to you" in r.lower() for r in p.rules)
+                out.append((p, i, len(lines), pain))
+                break
+    return sorted(out, key=lambda t: t[3])
+
+
+def _tap_entry(t: tuple[Any, int, int, bool]) -> str:
+    return f"{t[0].id}:{t[1]}" if t[2] > 1 else str(t[0].id)
+
+
+def ping_plan(ctx: Context, fp: dict[str, int]) -> tuple[str, int] | None:
+    """A mana_plan for Mount Doom's {1}{B}{R}: B and R from the pool when floating, else from untapped permanents
+    (painless first); the {1} from the pool. Returns (plan, pool mana spent) or None.
+
+    Gaea's Cradle floats green only: gate runs g1/g2 (Sisay g02, g03, g04) had Doom out with 20-44 green floating
+    and no red, Birds of Paradise, Taiga, Bayou and Plateau on the battlefield, and the engine never pinged."""
+    left = dict(fp)
+    pool_part: list[str] = []
+    taps: list[str] = []
+    used: set[str] = set()
+    for col in ("B", "R"):
+        if left.get(col, 0) > 0:
+            left[col] -= 1
+            pool_part.append(POOL_WORDS[col])
+            continue
+        t = next((t for t in colour_taps(ctx, col) if str(t[0].id) not in used), None)
+        if t is None or (t[3] and ctx.view.me.life <= 12):
+            return None
+        used.add(str(t[0].id))
+        taps.append(_tap_entry(t))
+    g = max((k for k in "CWUBRG" if left.get(k, 0) > 0), key=lambda k: (k == "C", left[k]), default=None)
+    if g is None:
+        return None
+    pool_part.insert(0, POOL_WORDS[g])
+    return ",".join(pool_part + taps), len(pool_part)
 
 
 class SisayEngineSpecialist(Specialist):
@@ -117,14 +179,16 @@ class SisayEngineSpecialist(Specialist):
             return [self.rec({"choice": choice_key(c)}, 120.0, f"{state['line']}: {why}", line=state["line"],
                              combo_intent=it, engine=state)]
 
-        # 1. ping
-        if doom is not None and not doom.tapped and fp.get("B", 0) >= 1 and fp.get("R", 0) >= 1 and total >= PING \
-                and (source_ready or total - PING >= BLINK or max(lives) <= 1):
-            mem["pings"] += 1
-            r = go(DOOM, intent(DOOM, "damage to each opponent"), f"Mount Doom ping {mem['pings']} "
-                   f"(highest opposing life {max(lives)})")
-            if r:
-                return r
+        # 1. ping: {1}{B}{R}, the colours from the pool or from untapped permanents (ping_plan)
+        pp = ping_plan(ctx, fp) if doom is not None and not doom.tapped else None
+        if pp is not None and (source_ready or total - pp[1] >= BLINK or max(lives) <= 1):
+            c = activate_choice(ctx, DOOM)
+            if c is not None:
+                mem["pings"] += 1
+                return [self.rec({"choice": choice_key(c), "mana_plan": pp[0]}, 120.0,
+                                 f"{state['line']}: Mount Doom ping {mem['pings']} (highest opposing life {max(lives)})",
+                                 line=state["line"], engine=state,
+                                 combo_intent=intent(DOOM, "damage to each opponent"))]
         # 2. fetch Mount Doom with Sisay
         sisay = perm_named(ctx, SISAY)
         if doom is None and sisay is not None and all(fp.get(k, 0) >= 1 for k in "WUBRG") \
@@ -142,21 +206,48 @@ class SisayEngineSpecialist(Specialist):
         # Emiel's {3} (mana_plan), the rest floats, and Derevi untaps it. Gate run g2 (Sisay g02-215b, rounds 8-11):
         # Derevi, Emiel, Cradle with ten creatures and Mount Doom all untapped, an empty pool, and the loop never
         # started
-        if total < BLINK and source_ready and activate_choice(ctx, name) is None and yield_ >= BLINK:
+        def untap_target(after: int) -> str:
+            """What Derevi untaps, with ``after`` floating once the blink is paid (the source tapped)."""
+            # B and R each from the pool or a different untapped permanent (one Cryptolith Rite creature is one)
+            colours: dict[str, bool] = {}
+            used: set[str] = set()
+            for k in "BR":
+                if fp.get(k, 0) > 0:
+                    colours[k] = True
+                    continue
+                # painless only: a painful source is used by ping_plan when nothing else makes the colour, but the
+                # loop untaps a painless one rather than plan on 3 damage a ping (Tarnished Citadel, g1 g05)
+                t = next((t for t in colour_taps(ctx, k) if str(t[0].id) not in used and not t[3]), None)
+                colours[k] = t is not None
+                if t is not None:
+                    used.add(str(t[0].id))
+            # untap Mount Doom only when it can ping: {1}{B}{R} obtainable (iteration 05: Doom untapped with a
+            # green-only pool from Gaea's Cradle could never ping, and was tapped again for Emiel's {3})
+            if doom is not None and doom.tapped and all(colours.values()) and after >= 1 + BLINK:
+                return DOOM
+            # a missing colour: untap a tapped permanent that makes it, with a blink to spare
+            missing = [k for k, ok in colours.items() if not ok]
+            if doom is not None and missing and after >= 2 * BLINK:
+                t = next((t for t in colour_taps(ctx, missing[0], tapped=True) if not t[3]), None)
+                if t is not None:
+                    return t[0].name
+            return name
+
+        # 3b. a land source (Gaea's Cradle) is never offered as a choice at priority: the blink taps it to pay
+        # Emiel's {3} (mana_plan), the rest floats. Gate run g2 (Sisay g02-215b, rounds 8-11): Derevi, Emiel,
+        # Cradle with ten creatures and Mount Doom all untapped, an empty pool, and the loop never started
+        if source_ready and activate_choice(ctx, name) is None and yield_ >= BLINK:
             c = activate_choice(ctx, EMIEL)
             if c is not None:
+                target = untap_target(total + yield_ - BLINK)
                 return [self.rec({"choice": choice_key(c), "mana_plan": str(source.id)}, 120.0,
-                                 f"{state['line']}: blink Derevi paid by tapping {name} for {yield_}",
-                                 line=state["line"], engine=state,
-                                 combo_intent=intent(EMIEL, "exile another target creature", targets=[DEREVI, name],
+                                 f"{state['line']}: blink Derevi paid by tapping {name} for {yield_}, "
+                                 f"untap {target} (pool {total})", line=state["line"], engine=state,
+                                 combo_intent=intent(EMIEL, "exile another target creature", targets=[DEREVI, target],
                                                      answers=TRIGGER_ANSWERS))]
-        # 4. blink Derevi
+        # 4. blink Derevi from the pool
         if total >= BLINK:
-            # untap Mount Doom only to ping: {1}{B}{R} floating (iteration 05: Doom untapped with a green-only pool
-            # from Gaea's Cradle could never ping, and was tapped again for Emiel's {3} at 1 life a time)
-            can_ping = fp.get("B", 0) >= 1 and fp.get("R", 0) >= 1
-            target = DOOM if (doom is not None and doom.tapped and can_ping and total >= BLINK + PING + BLINK) \
-                else name
+            target = untap_target(total - BLINK)
             return go(EMIEL, intent(EMIEL, "exile another target creature", targets=[DEREVI, target],
                                     answers=TRIGGER_ANSWERS), f"blink Derevi to untap {target} (pool {total})")
         return []

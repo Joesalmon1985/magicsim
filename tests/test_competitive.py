@@ -655,7 +655,8 @@ def test_sisay_engine_pings_with_mount_doom_and_keeps_a_blink():
     a = agent("sisay")
     rich = {"W": 2, "U": 2, "B": 2, "R": 2, "G": 2}
     d = decide(a, request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, choices=SISAY_CHOICES))
-    assert d.params == {"choice": "aD"} and "Mount Doom ping" in d.rationale, d.rationale
+    assert d.params.get("choice") == "aD" and "Mount Doom ping" in d.rationale, d.rationale
+    assert d.params.get("mana_plan", "").endswith("BLACK,RED"), d.params     # paid from the pool by plan
     ab = request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, response_type="index",
                  action_type="GAME_CHOOSE_ABILITY", message="Choose spell or ability to play: Mount Doom",
                  choices=[{"index": 0, "description": "{T}, Pay 1 life: Add {B}."},
@@ -1591,3 +1592,22 @@ def test_a_land_already_tried_this_turn_and_still_in_hand_is_not_chosen_again():
         d = decide(a, req)
         picks.append({str(c.get("id")): c.get("name") for c in rows[i]["legal"]["choices"]}.get(str(d.params.get("choice"))))
     assert picks[0] == "Otawara, Soaring City" and picks[1] != "Otawara, Soaring City", picks
+
+
+def test_mount_doom_pings_take_black_and_red_from_untapped_lands():
+    # gate runs g1/g2 (Sisay g02-g05): Gaea's Cradle floats green only, so with Mount Doom out and Bayou, Taiga and
+    # Plateau on the battlefield the engine never pinged (it required {B}{R} floating). The ping's colours now come
+    # from untapped permanents by mana_plan, the {1} from the pool
+    r = json.loads((ROOT / "tests/fixtures/gate-g2-sisay-doom.json").read_text(encoding="utf-8"))["290"]
+    a = agent("sisay", name="Sisay")
+    req = _replay(r)
+    req.player_name = "Sisay"
+    d = decide(a, req)
+    assert d.params == {"choice": "p78", "mana_plan": "p88"}, d.rationale      # the first blink taps the Cradle
+    me = next(p for p in r["observation"]["board"] if p.get("is_you"))
+    me["mana_pool"] = {"G": 3}
+    req = _replay(r)
+    req.player_name = "Sisay"
+    d = decide(a, req)
+    plan = d.params.get("mana_plan", "").split(",")
+    assert d.params.get("choice") == "p108" and plan[0] == "GREEN" and "p61:0" in plan, d.params    # Bayou's {B}
