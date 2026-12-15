@@ -143,6 +143,11 @@ class CompetitivePlayer(GeneralistPlayer):
     def decide(self, req: DecisionRequest) -> Decision:
         t0 = time.perf_counter()
         view = build_view(req, self.catalogue)
+        # The engine lists the stack top first (a counterspell comes before the spell it targets; observed in every
+        # pod of iteration 08). Every specialist, generalist ones included, reads the last item as the top, so CCA
+        # flips it here: the stack specialist had been weighing the bottom object and never saw a counter aimed at
+        # our spell. (GCA-001 is frozen and keeps the engine order.)
+        view.stack = list(reversed(view.stack or []))
         kind = classify_request(req)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)

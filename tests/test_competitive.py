@@ -59,7 +59,7 @@ def request(*, me, opps, choices=(), response_type="select", action_type="GAME_S
             turn=9, step="PRECOMBAT_MAIN", active=None, stack=None, **legal_kw):
     obs = {"board": [me] + list(opps), "untapped_lands": sum(1 for p in me["battlefield"] if p.get("is_land") and not p.get("tapped"))}
     if stack:
-        obs["stack"] = stack
+        obs["stack"] = list(reversed(stack))     # tests list the stack bottom to top; the engine sends it top first
     legal = LegalSpec(response_type=response_type, choices=list(choices), **legal_kw)
     return DecisionRequest(game_id="t", seat=0, player_name=me["name"], seq=1, action_type=action_type, message=message,
                            context=f"T{turn}", turn=turn, step=step, active_player=active or me["name"],
@@ -1256,3 +1256,17 @@ def test_a_pitch_counter_needs_a_real_threat():
     req.player_name = "Kinnan"
     d = decide(agent("kinnan", name="Kinnan"), req)
     assert d.params == {"choice": "no"}, d.rationale
+
+
+def test_the_engine_stack_is_read_top_first():
+    # iteration 08 pods: the engine lists the stack top first (Colossal Skyturtle's ward trigger before the Snapback
+    # it targets). CCA read the last item as the top, so an opposing counter aimed at our spell was never seen.
+    a = agent("bluefarm")
+    hand = [card("Pact of Negation", id="pP", mana_cost="{0}")]
+    me = _bf_me(hand, lands=(), battlefield_extra=[creature("Thassa's Oracle", 1, 3)])
+    req = request(me=me, opps=OPPS, active="Me", choices=[cast("Pact of Negation", "pP", "{0}")])
+    req.observation["stack"] = [{"owner": "Kinnan", "name": "Swan Song",                       # top: engine order
+                                 "targets": [{"name": "Demonic Consultation", "id": "pD"}]},
+                                {"owner": "Me", "name": "Demonic Consultation"}]
+    d = decide(a, req)
+    assert d.params == {"choice": "pP"}, d.rationale
