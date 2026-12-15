@@ -1084,6 +1084,19 @@ def test_a_lethal_summoning_sick_army_gets_haste_before_combat():
     assert d.params == {"choice": "pH"}, d.rationale
 
 
+def test_intuition_is_the_last_choice_for_a_missing_combo_piece():
+    # iteration 05 (Blue Farm goldfish g01-b136): Intuition was cast for Thassa's Oracle; the opponent handed over
+    # Lion's Eye Diamond and Oracle went to the graveyard. Diabolic Intent finds the piece outright.
+    a = agent("bluefarm")
+    hand = [card("Demonic Consultation", id="pD", mana_cost="{B}"), card("Intuition", id="pI", mana_cost="{2}{U}"),
+            card("Diabolic Intent", id="pX", mana_cost="{1}{B}")]
+    me = _bf_me(hand, lands=("Underground Sea", "Island", "Swamp", "Island"),
+                battlefield_extra=[creature("Lotho, Corrupt Shirriff", 1, 1)])
+    req = request(me=me, opps=OPPS, choices=[cast("Intuition", "pI", "{2}{U}"), cast("Diabolic Intent", "pX", "{1}{B}")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pX"}, d.rationale
+
+
 def test_necropotence_respects_its_per_turn_cap():
     # iteration 05 (Blue Farm goldfish g01-b136): 24 activations in one turn; the cap keyed on text that never
     # contained 'necro'
