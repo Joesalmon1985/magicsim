@@ -676,11 +676,11 @@ def breach_eval(s: "StapleState") -> BreachEval:
     if not led_ok:
         ev.reasons.append("Lion's Eye Diamond is missing")
         return ev
-    if not s.p("led_activation", 0.0):
-        # harness capability: the bridge never offers a mana-only permanent at priority, and LED's ability cannot be
-        # used during a payment ('activate only as an instant'), so LED's mana is unreachable. Of 4,640 recorded
-        # priority decisions with our LED on the battlefield none offered it; gate run bf-v2 (BlueFarm g01-0c84)
-        # had Brain Freeze cancelled ('tap target not available'). Set led_activation = 1 once the bridge offers it
+    if not s.p("led_activation", 1.0):
+        # harness capability: LED's ability cannot be used during a payment ('activate only as an instant'), so a
+        # bridge must offer it at priority. Engine patch 0010 does; before it, none of 4,640 recorded priority
+        # decisions with our LED on the battlefield offered it (gate run bf-v2, BlueFarm g01-0c84, had Brain Freeze
+        # cancelled: 'tap target not available'). led_activation = 0 describes a bridge without the patch
         ev.status = "unsupported"
         ev.reasons.append("Lion's Eye Diamond cannot be activated through this bridge")
         return ev

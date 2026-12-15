@@ -2024,34 +2024,35 @@ def test_breach_loop_starts_with_led_in_the_graveyard_and_brain_freeze_in_hand()
     next(p for p in row["observation"]["board"] if p.get("is_you"))["exile"] = []
     name, d = _bf_pick(row, led_activation=1.0)
     assert name == "Underworld Breach" and "breach loop" in d.rationale, d.rationale
-    # this bridge cannot activate LED at priority: no loop is started
-    name, d = _bf_pick(row)
+    # a bridge without engine patch 0010 cannot activate LED at priority: no loop is started
+    name, d = _bf_pick(row, led_activation=0.0)
     assert "breach loop" not in d.rationale, d.rationale
     # Oracle exiled (the real row): the loop has no finish and is not started
     name, d = _bf_pick(_breach_loop_rows()["140"], led_activation=1.0)
     assert "breach loop" not in d.rationale, d.rationale
 
 
-def test_breach_loop_escapes_lions_eye_diamond_and_pays_brain_freeze_with_it():
+def test_breach_loop_escapes_lions_eye_diamond_cracks_it_and_escapes_brain_freeze():
     import copy
     row = _breach_loop_rows()["147"]          # Breach out, no blue floating, LED in the graveyard
     name, d = _bf_pick(row, led_activation=1.0)
     assert name == "Lion's Eye Diamond" and "breach loop" in d.rationale, d.rationale
-    # LED on the battlefield: the bridge never lists its mana ability, so Brain Freeze is cast with a mana_plan that
-    # taps LED (gate run bf-v1, BlueFarm g05-e5ac: LED escaped and never cracked)
+    # LED on the battlefield, offered at priority as engine patch 0010 lists it: it is cracked for blue (its
+    # discard bins Brain Freeze, which escapes next from the floating mana)
     r2 = copy.deepcopy(row)
     me = next(p for p in r2["observation"]["board"] if p.get("is_you"))
     me["graveyard"] = [c for c in me["graveyard"] if c.get("name") != "Lion's Eye Diamond"]
     me["battlefield"].append({"name": "Lion's Eye Diamond", "id": "pLED", "tapped": False, "rules": [
-        "{T}, Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."]})
+        "Sacrifice {this}, Discard your hand: Add three mana of any one color. Activate only as an instant."]})
     r2["legal"]["choices"] = [c for c in r2["legal"]["choices"] if c.get("name") != "Lion's Eye Diamond"]
+    r2["legal"]["choices"].append({"name": "Lion's Eye Diamond", "id": "pLED", "action": "activate",
+                                   "playable_abilities": ["Sacrifice Lion's Eye Diamond, Discard your hand: ..."]})
     a = agent("bluefarm", name="BlueFarm")
-    a.config.params["led_activation"] = 1.0
     req = _replay(r2)
     req.player_name = "BlueFarm"
     d = decide(a, req)
-    names = {str(c.get("id")): c.get("name") for c in r2["legal"]["choices"]}
-    assert names.get(str(d.params.get("choice"))) == "Brain Freeze" and d.params.get("mana_plan") == "pLED", d
+    assert str(d.params.get("choice")) == "pLED" and "Lion's Eye Diamond for blue" in d.rationale, d
+    assert not d.params.get("mana_plan"), d
     # the colour prompt that follows is answered blue
     col = copy.deepcopy(r2)
     col["action_type"] = col["decision_type"] = "GAME_CHOOSE_CHOICE"
@@ -2308,3 +2309,4 @@ def test_a_line_spell_is_paid_by_a_plan_that_keeps_the_partners_colour():
         d = decide(a, req)
         plan = [e.split(":")[0] for e in str(d.params.get("mana_plan") or "").split(",") if e]
         assert plan and "p72" not in plan and "p95" not in plan, d.params
+

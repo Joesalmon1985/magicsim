@@ -47,8 +47,9 @@ def _choice(ctx: Context, name: str, how: str) -> dict[str, Any] | None:
             return c
         if how == "escape" and _escape(c):
             return c
-        if how == "mana" and c.get("action") == "activate" and not _escape(c) and any(
-                "add" in str(t).lower() for t in (c.get("playable_abilities") or [])):
+        if how == "mana" and c.get("action") == "activate" and not _escape(c):
+            # the bridge truncates the ability text ("Sacrifice Lion's Eye Diamond, Discard your hand: ..."); LED's
+            # only activated ability on the battlefield is its mana ability
             return c
     return None
 
@@ -85,8 +86,8 @@ class BreachLoopSpecialist(Specialist):
         st = cedh(ctx)
         if st is not None and st.best is not None and st.best.stage in (READY, RISKY):
             return []           # an executable line is ready: the win planner plays it (Breach escapes included)
-        if not float(ctx.p("led_activation", 0.0)):
-            # LED's mana is unreachable through this bridge (see the staple breach_eval): no loop, only the guard
+        if not float(ctx.p("led_activation", 1.0)):
+            # a bridge without engine patch 0010 cannot activate LED (see the staple breach_eval): only the guard
             return self._guard(ctx) if perm_named(ctx, BREACH) is not None else []
         if perm_named(ctx, BREACH) is None:
             return self._start(ctx, mem)
@@ -95,15 +96,28 @@ class BreachLoopSpecialist(Specialist):
     # ---- the loop ------------------------------------------------------------------------------------------------
 
     def _step(self, ctx: Context, mem: dict[str, Any]) -> list[Recommendation]:
-        """One step of the loop. The bridge never lists a mana ability as a choice, so Lion's Eye Diamond's mana is
-        spent through a payment: Brain Freeze (or Oracle) is cast with a mana_plan that taps LED, and the colour
-        prompt that follows is answered blue (gate run bf-v1, BlueFarm g05-e5ac: LED escaped, never cracked)."""
+        """One step of the loop. Lion's Eye Diamond is cracked at priority, as the rules require ('activate only as
+        an instant': the engine refuses it during a payment), for three blue; it discards the hand, so Brain Freeze
+        (or Thassa's Oracle) is escaped from the graveyard with the floating mana. Engine patch 0010 lists LED as
+        an 'activate' choice; before it, LED's mana was unreachable (docs/cedh/bluefarm/02-breach-led-bridge.md)."""
         view = ctx.view
         fp = pool(ctx)
         blue, total = fp.get("U", 0), sum(fp.values())
         lib = view.me.library_size
         led = perm_named(ctx, LED)
+        crack = _choice(ctx, LED, "mana") if led is not None else None
+        hand = [h.name for h in view.hand]
+        gy = {str(c.get("name")) for c in view.me.graveyard if isinstance(c, dict)}
+        discarded = sum(1 for n in hand if n not in PROTECTED)       # fuel LED's discard adds
         out = self._guard(ctx)
+
+        def crack_for(piece: str, why: str) -> list[Recommendation] | None:
+            # LED's mana pays for the piece's escape: the piece must be in hand or graveyard with three spare cards
+            if crack is None or piece not in (set(hand) | gy) or fodder(ctx, piece) + discarded < 3:
+                return None
+            mem.update(turn=view.turn, colour="U", colour_once=True)
+            return out + [self.rec({"choice": choice_key(crack)}, 165.0, why, line="breach_led_brainfreeze")]
+
         # the finish: Oracle enters with its own {U}{U} of devotion
         if lib <= blue_devotion(ctx) + 2:
             for how in ("cast", "escape"):
@@ -113,30 +127,24 @@ class BreachLoopSpecialist(Specialist):
                 if blue >= 2 or ctx_can_pay(ctx, "{U}{U}"):
                     return out + [self.rec({"choice": choice_key(c)}, 170.0,
                                            f"breach loop: Thassa's Oracle with {lib} card(s) in the library, wins")]
-                if led is not None:
-                    mem.update(turn=view.turn, colour="U", colour_once=True)
-                    return out + [self.rec({"choice": choice_key(c), "mana_plan": str(led.id)}, 170.0,
-                                           f"breach loop: Thassa's Oracle paid by Lion's Eye Diamond ({lib} cards left), wins")]
+            r = crack_for(ORACLE, f"breach loop: Lion's Eye Diamond for blue, Thassa's Oracle next ({lib} cards left)")
+            if r is not None:
+                return r
         if lib > 0:
+            payable = (blue >= 1 and total >= 2) or (total < 2 and ctx_can_pay(ctx, "{1}{U}"))
             freeze = _choice(ctx, FREEZE, "cast") or (
                 _choice(ctx, FREEZE, "escape") if fodder(ctx, FREEZE) >= 3 else None)
-            if freeze is not None:
+            if freeze is not None and payable:
                 it = intent(FREEZE, targets=[view.me.name],
                             answers={"change this": "no", "choose the order": "no", "already selected": "no"},
                             decisions=80)
-                action = {"choice": choice_key(freeze)}
-                why = f"breach loop: Brain Freeze on ourselves ({lib} cards left)"
-                if (blue >= 1 and total >= 2) or (total < 2 and ctx_can_pay(ctx, "{1}{U}")):
-                    pass
-                elif led is not None:
-                    action["mana_plan"] = str(led.id)
-                    mem.update(colour="U", colour_once=True)
-                    why += ", paid by Lion's Eye Diamond"
-                else:
-                    freeze = None
-                if freeze is not None:
-                    mem.update(turn=view.turn, freezes=mem.get("freezes", 0) + 1)
-                    return out + [self.rec(action, 160.0, why, line="breach_led_brainfreeze", combo_intent=it)]
+                mem.update(turn=view.turn, freezes=mem.get("freezes", 0) + 1)
+                return out + [self.rec({"choice": choice_key(freeze)}, 160.0,
+                                       f"breach loop: Brain Freeze on ourselves ({lib} cards left)",
+                                       line="breach_led_brainfreeze", combo_intent=it)]
+            r = crack_for(FREEZE, f"breach loop: Lion's Eye Diamond for blue, Brain Freeze escapes next ({lib} cards left)")
+            if r is not None:
+                return r
         if led is None:
             c = _choice(ctx, LED, "cast") or (_choice(ctx, LED, "escape") if fodder(ctx, LED) >= 3 else None)
             if c is not None and (lib > 0 or _choice(ctx, ORACLE, "cast") or _choice(ctx, ORACLE, "escape")):
@@ -150,7 +158,7 @@ class BreachLoopSpecialist(Specialist):
         Station, Intuition and Lotus Petal, and the Petal's escape exiled Thassa's Oracle."""
         out = []
         gy = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)}
-        live = float(ctx.p("led_activation", 0.0)) and (
+        live = float(ctx.p("led_activation", 1.0)) and (
             _choice(ctx, FREEZE, "cast") or _choice(ctx, FREEZE, "escape") or FREEZE in gy)
         at_risk = sorted(gy & PROTECTED - {BREACH})
         for c in ctx.choices:
