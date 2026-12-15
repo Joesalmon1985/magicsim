@@ -8,8 +8,9 @@ Architecture and file ownership are in [README.md](README.md); the instructions 
 ## State
 
 * Branch `staple-card-specialist` (pushed), worktree `C:\Users\joesa\Documents\Cursor\CommanderAILab-scs`.
-  `origin/cedh-agent-v1` is merged up to e0049b9. Nothing is merged into `cedh-agent-v1` or `main`.
-* All 136 catalogue cards have advisers. 694 tests pass (495 SCS), including 12 engine-prompt tests from round 1.
+  Merged into `cedh-agent-v1` on 15 Dec 2026 (fast-forward to c57488a, which includes iterations 05-09). Not in
+  `main`. SCS is off by default.
+* All 136 catalogue cards have advisers. 719 tests pass, including 12 engine-prompt tests from round 1.
 * One diagnostic round has been played: `runs/scs-round1` (local, gitignored), SCS at ba6f032, CCA at dda320e.
   Six problems it exposed are fixed and tested: two self-inflicted Pact losses, Sol Ring lost to supersession,
   pitched Force of Will at value spells, Imperial Seal for a Signet, and pain-land value.
@@ -30,8 +31,8 @@ Architecture and file ownership are in [README.md](README.md); the instructions 
 
 ## Next steps (owner's choice)
 
-1. Decide on integration: merge `staple-card-specialist` into `cedh-agent-v1`, and decide whether SCS should be on
-   by default.
+1. Decide whether SCS should be on by default. Further SCS work goes on `staple-card-specialist`; coordinate with
+   the cEDH lead before pushing to `cedh-agent-v1` again.
 2. Backlog items 1-3 from round1-report.md: draw-punisher penalties on self-paying activations, combination
    grading that requires an outlet, and per-reservation statistics with a verdict cache.
 3. A second diagnostic round with the fixes (`--run-id scs-round2`), then add engine-prompt picks from it.
