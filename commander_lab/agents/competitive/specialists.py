@@ -1003,6 +1003,9 @@ class CedhTargetSpecialist(Specialist):
             return self._spell_target(ctx, choices)
         if msg.startswith("select card to exile") and all(_name(c) in st.zones.graveyard for c in choices):
             return self._escape_exile(ctx, st, choices)
+        hand_ids = {str(h.id) for h in ctx.view.hand}
+        if "nonartifact, nonland card" in msg and any(str(c.get("id")) in hand_ids for c in choices):
+            return self._imprint(ctx, st, [c for c in choices if str(c.get("id")) in hand_ids])
         if all(c.get("target_type") == "card" for c in choices) and self._is_search(ctx, msg):
             return self._tutor_target(ctx, st, choices, msg)
         if "copy" in msg or "to copy" in msg:
@@ -1027,6 +1030,29 @@ class CedhTargetSpecialist(Specialist):
             else:
                 score, why = 2.0, "not needed"
             out.append(self.rec({"choice": choice_key(c)}, score - 0.001 * i, f"exile {nm} for escape: {why}"))
+        return out
+
+    def _imprint(self, ctx: Context, st: CedhState, choices: list[dict[str, Any]]) -> list[Recommendation]:
+        """Chrome Mox's imprint exiles a card from hand for good: never a combination piece or a tutor; otherwise
+        the card whose colour the mana base lacks. Gate run g8 (BlueFarm g05-cb2d, round 6) imprinted Thassa's
+        Oracle (the land specialist read the prompt as a fetch) with Red Elemental Blast in hand, and the Oracle
+        lines never came back."""
+        from .sisay import card_colours
+        keep = {p for s_ in st.statuses for p in list(s_.line.pieces) + list(s_.line.outlets)} | {BREACH}
+        need = colour_need(ctx, st)
+        out = []
+        for i, c in enumerate(choices):
+            nm = _name(c)
+            role = role_of(nm, ctx.catalogue)
+            if nm in keep:
+                score, why = -40.0, "a combination piece"
+            elif role.adviser in ("tutor", "finale"):
+                score, why = -20.0, "a tutor"
+            else:
+                cols = card_colours(ctx, nm)
+                score = 6.0 + sum(need.get(col, 0.0) for col in cols)
+                why = "spare; gives " + ("".join(sorted(cols)) or "no colour")
+            out.append(self.rec({"choice": choice_key(c)}, score - 0.001 * i, f"imprint {nm}: {why}"))
         return out
 
     @staticmethod

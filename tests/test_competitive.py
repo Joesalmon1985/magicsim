@@ -1905,3 +1905,11 @@ def test_gamble_is_not_cast_for_a_spare_card_with_a_line_piece_in_hand():
     req.player_name = "BlueFarm"
     d = decide(agent("bluefarm", name="BlueFarm"), req)
     assert d.params.get("choice") != "p109", d.rationale
+
+
+def test_chrome_mox_imprints_a_spare_card_not_a_combination_piece():
+    # gate run g8 (BlueFarm g05-cb2d, round 6): the imprint took Thassa's Oracle with Red Elemental Blast in hand
+    row = json.loads((ROOT / "tests/fixtures/gate-g8-bluefarm-imprint.json").read_text(encoding="utf-8"))["109"]
+    req = _replay(row)
+    req.player_name = "BlueFarm"
+    assert decide(agent("bluefarm", name="BlueFarm"), req).params == {"choice": "p123"}
