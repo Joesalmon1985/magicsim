@@ -1564,3 +1564,16 @@ def test_the_one_ring_stops_before_its_burden_kills_us():
         names = {str(c.get("id")): c.get("name") for c in rows[i]["legal"]["choices"]}
         ring.append(names.get(str(d.params.get("choice"))) == "The One Ring")
     assert ring == [True, True, True, True, False, False], ring
+
+
+def test_the_sisay_engine_starts_by_paying_the_first_blink_with_gaeas_cradle():
+    # gate run g2 (Sisay g02-215b, rounds 8-11): Derevi, Emiel, Gaea's Cradle (ten creatures) and Mount Doom all
+    # untapped with an empty pool. The engine only blinked from floating mana, and a land's mana ability is never a
+    # choice at priority, so the loop never started. The first blink is paid by tapping the Cradle (mana_plan)
+    r = json.loads((ROOT / "tests/fixtures/gate-g2-sisay-cradle.json").read_text(encoding="utf-8"))["326"]
+    req = _replay(r)
+    req.player_name = "Sisay"
+    d = decide(agent("sisay", name="Sisay"), req)
+    names = {str(c.get("id")): c.get("name") for c in r["legal"]["choices"]}
+    assert names.get(str(d.params.get("choice"))) == "Emiel the Blessed", d.rationale
+    assert d.params.get("mana_plan") == "p122", d.params      # Gaea's Cradle

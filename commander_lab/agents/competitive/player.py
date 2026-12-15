@@ -212,6 +212,8 @@ class CompetitivePlayer(GeneralistPlayer):
 
     def _mana_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """A mana_plan for a chosen spell whose cost needs a filter source (mana.filter_mana_plan)."""
+        if action.get("mana_plan"):
+            return str(action["mana_plan"])     # a specialist's own plan (the Sisay engine's first blink)
         chosen = str(action.get("choice", ""))
         c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
         if c is None:

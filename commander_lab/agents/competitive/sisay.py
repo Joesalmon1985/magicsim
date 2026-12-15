@@ -138,6 +138,18 @@ class SisayEngineSpecialist(Specialist):
                 r = go(sname, intent(sname, sfrag), f"tap {sname} for {syield}")
                 if r:
                     return r
+        # 3b. a land source (Gaea's Cradle) is never offered as a choice at priority: the first blink taps it to pay
+        # Emiel's {3} (mana_plan), the rest floats, and Derevi untaps it. Gate run g2 (Sisay g02-215b, rounds 8-11):
+        # Derevi, Emiel, Cradle with ten creatures and Mount Doom all untapped, an empty pool, and the loop never
+        # started
+        if total < BLINK and source_ready and activate_choice(ctx, name) is None and yield_ >= BLINK:
+            c = activate_choice(ctx, EMIEL)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c), "mana_plan": str(source.id)}, 120.0,
+                                 f"{state['line']}: blink Derevi paid by tapping {name} for {yield_}",
+                                 line=state["line"], engine=state,
+                                 combo_intent=intent(EMIEL, "exile another target creature", targets=[DEREVI, name],
+                                                     answers=TRIGGER_ANSWERS))]
         # 4. blink Derevi
         if total >= BLINK:
             # untap Mount Doom only to ping: {1}{B}{R} floating (iteration 05: Doom untapped with a green-only pool
