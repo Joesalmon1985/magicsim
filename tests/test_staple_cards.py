@@ -465,8 +465,8 @@ def test_worldly_tutor_end_step_cast_and_creature_only_target(monkeypatch):
     assert score_for(main, "pW") < 0 < score_for(end, "pW")
     req = target_req("Worldly Tutor", ["Sol Ring", "Birds of Paradise", "Esper Sentinel"], deck="sisay")
     scores = {r.action["choice"]: r.score for r in staple_recs(a, req)}
-    assert scores["pL0"] <= -12 and scores["pL1"] > scores["pL2"] > 0
-    assert C.top_known(state_for(a, req)) == "Birds of Paradise"      # a top tutor remembers what it stacked
+    assert scores["pL0"] <= -12 and scores["pL1"] > 0 and scores["pL2"] > 0   # creatures only; never the rock
+    assert C.top_known(state_for(a, req)) in ("Birds of Paradise", "Esper Sentinel")  # a top tutor remembers it
 
 
 # ---- Beseech the Mirror (bargain) ---------------------------------------------------------------------------------------
@@ -655,7 +655,8 @@ TUTORS = [  # (tutor, library offered, deck, an illegal name or None, the expect
     ("Beseech the Mirror", ["Sol Ring", "Rhystic Study", "Underworld Breach"], "bluefarm", None, "Sol Ring"),
     ("Mystical Tutor", ["Force of Will", "Sol Ring", "Brain Freeze"], "bluefarm", "Sol Ring", "Force of Will"),
     ("Enlightened Tutor", ["Sol Ring", "Rhystic Study", "Thassa's Oracle"], "bluefarm", "Thassa's Oracle", "Sol Ring"),
-    ("Worldly Tutor", ["Sol Ring", "Birds of Paradise", "Esper Sentinel"], "sisay", "Sol Ring", "Birds of Paradise"),
+    # round 1 re-valuation: a draw engine outranks a plain mana dork as a premium tutor's target
+    ("Worldly Tutor", ["Sol Ring", "Birds of Paradise", "Esper Sentinel"], "sisay", "Sol Ring", "Esper Sentinel"),
 ]
 
 
@@ -870,3 +871,13 @@ def test_crop_rotation_cast_for_cradle_with_creatures_and_held_otherwise(monkeyp
     assert "Gaea's Cradle" in state_for(a, request(me=me3, opps=opps(), choices=ch)).library_assumed
     assert score_for(staple_recs(a, request(me=me3, opps=opps(), choices=ch)), "pR") >= 8
     assert score_for(staple_recs(a, request(me=me0, opps=opps(), choices=ch)), "pR") < 0
+
+
+def test_premium_tutor_prefers_fast_mana_or_an_engine_to_a_plain_rock(monkeypatch):
+    """Round 1 g02: turn-one Imperial Seal for Arcane Signet. A plain rock is now worth less than fast mana or a
+    draw engine as a tutor target."""
+    monkeypatch.setattr(C, "_cca_owns_tutor_target", lambda s, t: False)
+    a = agent()
+    req = target_req("Demonic Tutor", ["Arcane Signet", "Mana Vault", "Rhystic Study"])
+    scores = {r.action["choice"]: r.score for r in staple_recs(a, req)}
+    assert scores["pL1"] > scores["pL0"] and scores["pL2"] > scores["pL0"]

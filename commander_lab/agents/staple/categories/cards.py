@@ -261,6 +261,18 @@ def immediate_win(s: "StapleState", nm: str, tutor_cost: int) -> str:
     return ""
 
 
+def _net_mana(s: "StapleState", nm: str) -> int:
+    """Mana a reusable nonland source adds per activation minus its mana value (Sol Ring +1, Mana Vault +2, Grim
+    Monolith +1, Arcane Signet -1); one-shot sources (sacrifice) count 0."""
+    entry = s.ctx.catalogue.get(nm) if hasattr(s.ctx.catalogue, "get") else None
+    rules = " ".join(str(r) for r in ((entry or {}).get("rules") or [])).lower() if isinstance(entry, dict) else ""
+    m = re.search(r"add ((?:\{[^}]+\})+)", rules)
+    made = len(re.findall(r"\{[^}]+\}", m.group(1))) if m else (1 if "add one mana" in rules else 0)
+    if "sacrifice" in rules:
+        return 0
+    return made - int(s.mv_of(nm) or 0)
+
+
 def evaluate(s: "StapleState", nm: str, *, tutor_cost: int = 0, next_turn: bool = False) -> Cand:
     """Value of finding ``nm`` (0-12), by purpose. ``next_turn``: the card is only usable after our next draw."""
     why_win = immediate_win(s, nm, tutor_cost)
@@ -284,7 +296,14 @@ def evaluate(s: "StapleState", nm: str, *, tutor_cost: int = 0, next_turn: bool 
                 return Cand(nm, 9.0, "mana", "no land in hand and short of mana")
             return Cand(nm, 2.0, "mana", "a land")
         short = s.mana_total < s.p("scs_mana_goal", 5) and s.my_turn_number <= 6
-        return Cand(nm, 9.0 if short else 3.0, "mana", "necessary mana" if short else "more mana")
+        # a premium tutor for a plain rock is a poor trade (round 1 g02: turn-one Imperial Seal for Arcane Signet):
+        # value nonland mana by the acceleration it gives (mana produced minus its own cost)
+        net = _net_mana(s, nm)
+        if short and net >= 1:
+            return Cand(nm, 8.0, "mana", f"fast mana (+{net} net)")
+        if short:
+            return Cand(nm, 4.0, "mana", "necessary mana (a plain rock)")
+        return Cand(nm, 3.0, "mana", "more mana")
     imminent = [t for t in s.threats if t.level in ("imminent", "remove_now")]
     if klass == "removal" and imminent:
         top = imminent[0]

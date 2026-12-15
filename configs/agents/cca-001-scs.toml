@@ -74,6 +74,7 @@ scs_life_per_card = 2.0            # life we accept paying per extra card in a n
 scs_bowmasters_life_floor = 8
 # interaction
 scs_counter_risk_tolerance = 6.0   # minimum importance (0-10) of an opposing object to spend a counter on it
+scs_pitch_bar = 2.5                # extra importance a pitched (card-for-card) counter needs outside wins and counter wars
 scs_removal_threshold = 6.0
 scs_stax_value = 1.0
 scs_protection_required = 1        # protection pieces wanted before a risky win attempt

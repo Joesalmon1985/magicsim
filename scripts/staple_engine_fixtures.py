@@ -38,6 +38,10 @@ PICKS = [
      ("avoid", "Pact of Negation"), "round 1: Pact on Earthcraft with one land; BlueFarm lost at its next upkeep"),
     ("pact_unpayable_kinnan", "g03", "Kinnan", "Pact of Negation|Faerie Mastermind", 2, "PRECOMBAT_MAIN", "Play instants",
      ("avoid", "Pact of Negation"), "round 1: Pact on Faerie Mastermind with an Elf; Kinnan lost at its next upkeep"),
+    ("fow_not_pitched_at_bloom_tender", "g03", "BlueFarm", "Force of Will|Bloom Tender", 4, "PRECOMBAT_MAIN",
+     "Play instants", ("avoid", "Force of Will"), "round 1: Force of Will pitched at a mana creature"),
+    ("fow_not_pitched_at_tithe", "g03", "BlueFarm", "Force of Will|Smothering Tithe", 3, "PRECOMBAT_MAIN",
+     "Play instants", ("avoid", "Force of Will"), "round 1: Force of Will pitched at Smothering Tithe"),
 ]
 
 

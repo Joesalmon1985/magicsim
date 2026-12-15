@@ -298,6 +298,11 @@ class Counterspell(CardAdviser):
             return [self.advise(choice, 9.0 + adj, f"counter war: protect {name_of(ours)}", target=name_of(top),
                                 features={"importance": imp}, timing="in_response")]
         thr = s.p("scs_counter_risk_tolerance", 6.0) + float(self.p("bar", 0.0)) - self.threshold_relief(s, top)
+        graded = threat_for(s, name_of(top), _ctrl(top)) or threat_for(s, name_of(top))
+        if "pitch" in (note or "") and not (graded is not None and graded.level in ("imminent", "remove_now")):
+            # a pitched counter is a two-for-one: keep it for what matters (round 1 g03: BlueFarm pitched Force of
+            # Will at Smothering Tithe, Bloom Tender and Marvin, then had nothing for the real threats)
+            thr += s.p("scs_pitch_bar", 2.5)
         if imp >= thr:
             return [self.advise(choice, 4.0 + (imp - thr) + adj, f"answer {why}" + (f" [{note}]" if note else ""),
                                 target=name_of(top), features={"importance": imp}, timing="in_response")]
