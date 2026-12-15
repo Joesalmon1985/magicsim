@@ -375,3 +375,44 @@ def hand_fast_mana_units(view, plan: ManaPlan, protect: frozenset[str] | set[str
         units.extend(gain[:net] if c.total else gain)
         used.append(h.name)
     return units, used
+
+
+
+def _pay_from(units: list[Unit], cost: Cost) -> list[Unit] | None:
+    """The units left after paying `cost` from `units` (coloured pips matched first), or None."""
+    pips = list(cost.pips)
+    if len(units) < len(pips) + cost.generic:
+        return None
+    ok, used = _match(pips, units)
+    if not ok:
+        return None
+    left = [u for j, u in enumerate(units) if j not in set(used)]
+    if len(left) < cost.generic:
+        return None
+    # generic from the least flexible units
+    left.sort(key=lambda u: (len(u.colors), u.source))
+    return left[cost.generic:]
+
+
+def can_pay_with_hand(plan: ManaPlan, cost: Cost | str, cards: list[str]) -> bool:
+    """Can we pay `cost` after casting the fast-mana cards in hand, each paid from what we have at that point? The
+    sources tapped for a Cabal Ritual are not there for the line (iteration 08, pod 3 g01-0856: Blue Farm counted
+    Cabal Ritual's net B toward Thassa's Oracle's {U}{U}, called oracle_pact ready and burned the Ritual)."""
+    if isinstance(cost, str):
+        cost = parse_cost(cost)
+    units = plan.units()
+    if plan.can_pay(cost):
+        return True
+    for name in cards:
+        spec = HAND_FAST_MANA.get(name)
+        if not spec:
+            continue
+        c, prod = spec
+        rest = _pay_from(units, parse_cost(c))
+        if rest is None:
+            continue
+        gain = [Unit(name, ANY)] if prod in ("any", "legendary") else _symbols_to_units(name, prod)
+        units = rest + gain
+        if _pay_from(units, cost) is not None:
+            return True
+    return False

@@ -88,7 +88,8 @@ class CompetitivePlayer(GeneralistPlayer):
         deck_lines = lines_for_deck(self.lines, self.deck)
         units, cards = hand_fast_mana_units(view, mana, {p for ln in deck_lines for p in ln.pieces})
         opposing = {p.name for o in view.opponents for p in o.battlefield}
-        statuses = [evaluate_line(ln, zones, mana, view, self.catalogue, opposing, extra_units=len(units))
+        statuses = [evaluate_line(ln, zones, mana, view, self.catalogue, opposing, extra_units=len(units),
+                                  hand_cards=cards)
                     for ln in deck_lines]
         risk = self._risk(view)
         tolerance = float(self.config.params.get("combo_risk_tolerance", 0.6))

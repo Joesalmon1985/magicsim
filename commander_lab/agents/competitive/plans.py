@@ -209,7 +209,7 @@ def tutor_can_find(tutor: str, piece: str, catalogue: Catalogue | None) -> bool:
 
 
 def evaluate_line(line: Line, zones: Zones, mana: ManaPlan, view, catalogue: Catalogue | None,
-                  opposing_names: set[str], extra_units: int = 0) -> PlanStatus:
+                  opposing_names: set[str], extra_units: int = 0, hand_cards: list[str] | None = None) -> PlanStatus:
     missing, in_lib, reasons = [], [], []
     to_cast: list[str] = []
     for piece in line.pieces:
@@ -261,7 +261,11 @@ def evaluate_line(line: Line, zones: Zones, mana: ManaPlan, view, catalogue: Cat
     cost = parse_cost(total)
     mana_ok = mana.can_pay(cost)
     if not mana_ok and extra_units:
-        mana_ok = mana.total + extra_units >= cost.total and mana.can_pay(parse_cost(_colored_only(total)))
+        if hand_cards is not None:
+            from .mana import can_pay_with_hand
+            mana_ok = can_pay_with_hand(mana, cost, hand_cards)
+        else:
+            mana_ok = mana.total + extra_units >= cost.total and mana.can_pay(parse_cost(_colored_only(total)))
     if blocked:
         stage = BLOCKED
     elif not missing and mana_ok and not (line.min_creatures and creatures < line.min_creatures):

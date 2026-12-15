@@ -1220,3 +1220,20 @@ def test_optional_draws_stop_against_bowmasters_at_low_life():
     req.player_name = "RogThras"
     d = decide(agent("rogthras", name="RogThras"), req)
     assert d.params == {"choice": "no"} and "Bowmasters" in d.rationale, d.rationale
+
+
+def test_a_ritual_counts_only_after_paying_for_it():
+    # iteration 08 (pod 3, g01-0856): with Arcane Signet, Starting Town and Underground Sea, Cabal Ritual's net B
+    # was counted toward Thassa's Oracle's {U}{U}: oracle_pact was called ready and the Ritual was burned
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod3-bluefarm.json").read_text(encoding="utf-8"))["125"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert "Cabal Ritual for the line" not in d.rationale, d.rationale
+    from commander_lab.agents.competitive.mana import ManaPlan, ManaSource, Unit, can_pay_with_hand
+    ub = frozenset("UB")
+    plan = ManaPlan(sources=[ManaSource("a", "Underground Sea", [[Unit("Underground Sea", ub)]]),
+                             ManaSource("b", "Island", [[Unit("Island", frozenset("U"))]]),
+                             ManaSource("c", "Island", [[Unit("Island", frozenset("U"))]])])
+    assert can_pay_with_hand(plan, "{U}{U}{1}{B}", ["Dark Ritual"])          # Sea pays the Ritual, BBB covers the rest
+    assert not can_pay_with_hand(plan, "{U}{U}{U}{1}{B}", ["Dark Ritual"])   # the Sea cannot be both
