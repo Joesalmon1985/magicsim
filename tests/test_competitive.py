@@ -1026,3 +1026,12 @@ def test_derevi_combat_triggers_untap_different_mana_sources():
         req = _replay(rows[i])
         req.player_name = "Sisay"
         assert decide(a, req).params == {"choice": want}
+
+
+def test_x_tutor_pays_only_the_mana_value_of_its_pick():
+    # iteration 04 (RogThras goldfish g01-a038): Green Sun's Zenith at X=13 fetched Enduring Vitality (mana value 3)
+    r = json.loads((ROOT / "tests/fixtures/iter04-rogthras-gsz.json").read_text(encoding="utf-8"))["316"]
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = decide(agent("rogthras", name="RogThras"), req)
+    assert d.params == {"amount": 3} and "Enduring Vitality" in d.rationale, d.rationale

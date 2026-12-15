@@ -908,7 +908,34 @@ class CedhAskSpecialist(Specialist):
             avail = st.mana.total + pool_total(ctx) - 2     # floating mana from a loop counts
             x = max(legal.min or 0, min(hi, avail))
             return [self.rec({"amount": int(x)}, 6.0, f"Finale X={x} from exact mana ({st.mana.total} available)")]
+        role = role_of(src, ctx.catalogue) if src else None
+        if role is not None and role.get("x") and role.adviser == "tutor" and st is not None:
+            return self._tutor_x(ctx, st, src, role)
         return []
+
+    def _tutor_x(self, ctx: Context, st: CedhState, src: str, role) -> list[Recommendation]:
+        """X for an X tutor (Green Sun's Zenith, Chord of Calling, Nature's Rhythm, Invasion of Ikoria, Reshape): the
+        mana value of the card we would fetch, not all our mana (iteration 04, RogThras goldfish g01-a038: Green
+        Sun's Zenith at X=13 fetched a 3-drop, tapping our creatures for mana before combat). The pick is the
+        tutor-target ranking over the library cards this tutor can find within our mana."""
+        legal = ctx.req.legal
+        pips = len(re.findall(r"\{[WUBRG]\}", role.get("cost") or ""))
+        avail = st.mana.total + pool_total(ctx) - pips
+        hi = min(legal.max if legal.max is not None else 999, avail)
+        cands = []
+        for name in sorted(st.zones.library_assumed):
+            e = ctx.catalogue.get(name) or {}
+            mv = int(e.get("mana_value") or 0)
+            if mv <= hi and tutor_can_find(src, name, ctx.catalogue):
+                cands.append({"name": name, "id": name})
+        if not cands:
+            return []
+        recs = CedhTargetSpecialist()._tutor_target(ctx, st, cands, "")
+        best = max(recs, key=lambda r: r.score)
+        pick = best.action.get("choice")
+        mv = int((ctx.catalogue.get(pick) or {}).get("mana_value") or 0)
+        x = max(legal.min or 0, mv)
+        return [self.rec({"amount": int(x)}, 6.0, f"{src}: X={x} for {pick} ({best.reason})", x_for=pick)]
 
 
 # ---- 8. productive loops (Basalt Monolith + Kinnan / Nyxbloom) -------------------------------------------------------
