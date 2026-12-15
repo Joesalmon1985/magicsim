@@ -1577,3 +1577,17 @@ def test_the_sisay_engine_starts_by_paying_the_first_blink_with_gaeas_cradle():
     names = {str(c.get("id")): c.get("name") for c in r["legal"]["choices"]}
     assert names.get(str(d.params.get("choice"))) == "Emiel the Blessed", d.rationale
     assert d.params.get("mana_plan") == "p122", d.params      # Gaea's Cradle
+
+
+def test_a_land_already_tried_this_turn_and_still_in_hand_is_not_chosen_again():
+    # gate run g1 (Sisay g03-b5d9): with the land drop used, 'play Otawara' is its Channel ability, which asks for a
+    # target we decline; Otawara was chosen about 90 times in rounds 4-5 (8 times in g2 g04-7e84)
+    rows = json.loads((ROOT / "tests/fixtures/gate-g2-sisay-otawara.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    picks = []
+    for i in ("90", "92"):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        d = decide(a, req)
+        picks.append({str(c.get("id")): c.get("name") for c in rows[i]["legal"]["choices"]}.get(str(d.params.get("choice"))))
+    assert picks[0] == "Otawara, Soaring City" and picks[1] != "Otawara, Soaring City", picks

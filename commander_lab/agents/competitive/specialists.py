@@ -499,6 +499,13 @@ class CardAdviserSpecialist(Specialist):
             if act == "activate":
                 out.extend(self._activation(ctx, st, c, role))
                 continue
+            if act == "land" and ctx.memory.cast_attempts.get((view.turn, choice_key(c), name), 0) \
+                    and any(str(h.id) == choice_key(c) for h in ctx.view.hand):
+                # chosen this turn and still in hand: the land drop is gone and the choice is the card's Channel
+                # ability, which asks for a target we decline. Gate run g1 (Sisay g03-b5d9): Otawara 'played' about
+                # 90 times in rounds 4-5, delaying Sisay two turns
+                out.append(self.rec(key, -50.0, f"{name}: already tried as a land this turn, still in hand"))
+                continue
             if not is_cast(c):
                 continue
             if _board_full(ctx) and _makes_tokens(ctx, name):
