@@ -2,7 +2,8 @@
 
 Each deck plays against three inert seats (they never cast, attack or block). The game is cut off once the engine's
 turn count passes 4 x the own-turn limit (every own turn of the pilot up to the limit is inside that) or when a seat
-reaches the decision cap. A game PASSES only if the pilot wins by the end of its own turn N (default 10). A loss to
+reaches the decision cap (6000 a seat; the bridge's own per-turn loop cut-off is raised to half that, since a
+Sisay kill takes about 34 decisions per Mount Doom ping). A game PASSES only if the pilot wins by the end of its own turn N (default 10). A loss to
 the inert seats (self-kill, decking), the turn cut-off or the decision cap is a FAIL. Every game is recorded in full.
 
 Seeds are fixed per deck, so runs compare. Decks run at the same time, each on its own ports and its own run.
@@ -39,7 +40,9 @@ def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games:
     text = text.replace('recording = "benchmark"', 'recording = "full"')
     text = re.sub(r"^\[game\]\n", "[game]\n"
                   f"max_turns = {4 * own_turns}              # goldfish gate: {own_turns} own turns of the pilot\n"
-                  f"max_decisions_per_seat = {max_decisions}\n", text, count=1, flags=re.M)
+                  f"max_decisions_per_seat = {max_decisions}\n"
+                  f"bridge_max_interactions_per_turn = {max_decisions // 2}   # one engine turn may run a long loop\n",
+                  text, count=1, flags=re.M)
     text = re.sub(r"^games = \d+", f"games = {games}", text, count=1, flags=re.M)
     text = re.sub(r"^concurrency = \d+", "concurrency = 1", text, count=1, flags=re.M)
     assert "stop_on_seat_limit = true" in text, "the gate needs stop_on_seat_limit"
@@ -197,7 +200,7 @@ def main() -> None:
     ap.add_argument("--decks", default=",".join(DECKS))
     ap.add_argument("--games", type=int, default=5)
     ap.add_argument("--own-turns", type=int, default=10)
-    ap.add_argument("--max-decisions", type=int, default=4000)
+    ap.add_argument("--max-decisions", type=int, default=6000)
     ap.add_argument("--label", default=time.strftime("%Y%m%d-%H%M"))
     ap.add_argument("--summary-only", metavar="RUN", help="gate-<label>: re-read a finished run")
     ap.add_argument("--doc", action="store_true", help="write the result table into docs/cedh/goldfish-gate.md")
