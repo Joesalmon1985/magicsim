@@ -1198,3 +1198,15 @@ def test_transmute_over_casting_for_a_missing_piece():
     # Basalt Monolith, the missing piece of kinnan_basalt
     d = _iter07_kinnan(["47", "48"])
     assert d.params == {"choice": "1"} and "Basalt Monolith" in d.rationale, d.rationale
+
+
+def test_oracle_on_the_stack_holds_the_mana_for_consultation():
+    # iteration 08 (pod 4, g01-0b99): Snapback on Magda, cast with Thassa's Oracle on the stack, tapped the land
+    # that would have paid Demonic Consultation
+    rows = json.loads((ROOT / "tests/fixtures/iter08-pod4-bluefarm.json").read_text(encoding="utf-8"))
+    a = agent("bluefarm", name="BlueFarm")
+    for k in ("207", "208"):
+        req = _replay(rows[k])
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+    assert d.params == {"choice": "no"} and "mana held" in d.rationale, d.rationale

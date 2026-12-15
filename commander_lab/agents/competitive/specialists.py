@@ -335,6 +335,27 @@ class WinPlannerSpecialist(Specialist):
                             st.plan.log(f"T{view.turn} respond with {payoff}")
         if out:
             return out
+        # 2. our line's trigger card is still a spell on the stack: pass so it resolves, holding the payoff's mana
+        # (iteration 08, pod 4 g01-0b99: with Thassa's Oracle on the stack, Snapback on Magda tapped the Badlands
+        # that would have paid Demonic Consultation; a round-6 win became a round-13 combat win)
+        if st.plan is not None and st.plan.status == "executing":
+            for s in st.statuses:
+                if s.line.id != st.plan.line_id:
+                    continue
+                for step in s.line.steps:
+                    if not step.startswith("respond:"):
+                        continue
+                    _, trig, payoff = step.split(":", 2)
+                    spell = [it for it in stack_items(ctx) if mine(ctx, it) and _name(it) == trig
+                             and not it.get("ability_text")]
+                    if spell and stack_items(ctx)[-1] is spell[-1]:
+                        out.append(self.rec(PASS, 140.0, f"{s.line.id}: let {trig} resolve, mana held for {payoff}",
+                                            line=s.line.id))
+                        for c in ctx.choices:
+                            if is_cast(c) and _name(c) != payoff:
+                                out.append(self.rec({"choice": choice_key(c)}, -60.0,
+                                                    f"{s.line.id}: hold the mana for {payoff}", line=s.line.id))
+                        return out
         best = st.best
         if not best or best.stage not in (READY, RISKY) or not best.line.executable:
             return out
