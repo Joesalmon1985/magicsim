@@ -226,10 +226,17 @@ class BreachLoopSpecialist(Specialist):
 
     def _colour(self, ctx: Context, mem: dict[str, Any]) -> list[Recommendation]:
         msg = (ctx.req.message or "").lower()
-        if not mem.get("colour_once") or ("color" not in msg and "colour" not in msg):
+        if "color" not in msg and "colour" not in msg:
             return []
-        mem["colour_once"] = False
-        want = {"U": "blue", "B": "black", "R": "red", "W": "white", "G": "green"}[mem["colour"]]
+        if mem.get("colour_once"):
+            mem["colour_once"] = False
+            want = {"U": "blue", "B": "black", "R": "red", "W": "white", "G": "green"}[mem["colour"]]
+        elif "add 3" in msg and perm_named(ctx, BREACH) is not None and self._viable(ctx):
+            # LED cracked by another adviser (the staple's loop evaluation): the loop still wants blue for Brain
+            # Freeze or Oracle. Gate run bf-final50b (BlueFarm g16-4390, round 6) took white and stalled the loop
+            want = "blue"
+        else:
+            return []
         for c in ctx.choices:
             if str(c.get("description") or c.get("name") or "").lower() == want:
                 return [self.rec({"choice": choice_key(c)}, 95.0, f"breach loop: {want} from Lion's Eye Diamond")]

@@ -2365,3 +2365,15 @@ def test_breach_loop_is_not_run_with_thassas_oracle_already_in_play():
         req.player_name = "BlueFarm"
         d = decide(a, req)
         assert "breach loop" not in d.rationale, d.rationale
+
+
+def test_lions_eye_diamond_cracked_by_another_adviser_still_makes_blue_for_the_loop():
+    # gate run bf-final50b (BlueFarm g16-4390, round 6): with Breach out the staple adviser cracked LED, so the loop's
+    # colour memory was never set and the mana chooser took white; Brain Freeze in the graveyard needed blue
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-final50b-g16-colour.json").read_text(encoding="utf-8"))["246"]
+    from tests.staple_fixtures import agent as scs_agent
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert str(d.params.get("choice")) == "1", d          # Blue
