@@ -994,7 +994,7 @@ class PainLand(LandAdviser):
 
     def value(self, s: "StapleState"):
         miss = missing_colours(s)
-        v = 0.5 * len(miss) - 0.5
+        v = 1.0 * len(miss) - 0.5   # one missing colour fixed is worth playing; below Command Tower (no damage)
         if s.life <= s.p("scs_pain_life_floor", 10):
             v -= 3.0
         if s.life <= 5:
