@@ -116,7 +116,7 @@ x_spell_reserve = 0                # mana held back when choosing X
 life_payment_floor = 10
 # ---- cEDH parameters -------------------------------------------------------------------------------------------
 cedh_mull_min_sources = 3        # lands + fast mana + dorks a seven-card hand needs
-cedh_mull_aggression = 4.0       # keep threshold on the hand score (higher mulligans more)
+cedh_mull_aggression = 2.0       # keep threshold on the hand score (higher mulligans more)
 combo_risk_tolerance = 0.6       # win-window risk above which a protected line waits for protection
 counter_threshold = 5.0          # danger (0-10) an opposing spell needs before we spend a counter on it
 removal_danger_threshold = 5.0   # danger an opposing permanent needs before removal is used on it

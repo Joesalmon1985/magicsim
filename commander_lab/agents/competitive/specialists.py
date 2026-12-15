@@ -281,15 +281,22 @@ class CedhMulliganSpecialist(Specialist):
         if sources < lo - (1 if n <= 6 else 0):
             score -= 10
             why.append("too few mana sources")
-        if lands == 0 and n >= 7:
-            score -= 6
+        if lands == 0 and n >= 5:
+            # never kept, at any size above four (gate run g1, RogThras g04-53d9: a landless six with Sol Ring and
+            # Springleaf Drum made 4 land drops in 11 turns)
+            score -= 20
             why.append("no land")
+        if sources >= lo:
+            score += 2.0        # a working mana base is most of a keep (gate run g1: every RogThras game and four
+            why.append("enough mana")   # BlueFarm games went to 4-5 cards, shipping 4-land sevens)
+        if 2 <= lands <= 4:
+            score += 1.0
         if lands >= 5 and n >= 7:
             score -= 4
             why.append("too many lands")
         score += 2.0 * min(tutors, 2) + 1.5 * min(interaction, 2) + 1.5 * min(engines, 2) + 3.0 * (pieces >= 2)
         score += 0.5 * min(fast, 3)
-        aggression = ctx.p("cedh_mull_aggression", 4.0)   # evolvable: higher keeps fewer hands
+        aggression = ctx.p("cedh_mull_aggression", 2.0)   # evolvable: higher keeps fewer hands
         threshold = aggression - (3.0 if n == 6 else 0.0) - (8.0 if n <= 5 else 0.0)
         if "free" in (ctx.req.message or "").lower():
             threshold += 1.0

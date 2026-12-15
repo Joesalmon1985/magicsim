@@ -1420,3 +1420,18 @@ def test_without_thrasios_or_finale_the_kinnan_loop_pays_kinnans_dig():
         seen.append(decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, dig])).params["choice"])
     assert seen[1:5] == ["pB"] * 4, seen
     assert seen[5] == kin["id"], seen
+
+
+def test_mulligans_keep_working_mana_and_ship_landless_hands():
+    # gate run g1: every RogThras game went to 4-5 cards. g01 shipped two four-land sevens; g04 kept a landless six
+    rows = json.loads((ROOT / "tests/fixtures/gate-g1-rogthras-mulligan.json").read_text(encoding="utf-8"))
+
+    def answer(key):
+        req = _replay(rows[key])
+        req.player_name = "RogThras"
+        return decide(agent("rogthras", name="RogThras"), req).params["choice"]
+
+    assert answer("g01-0") == "no"       # 4 lands, Fierce Guardianship, Veil, Gilded Drake: keep (free mulligan)
+    assert answer("g04-2") == "no"       # 4 lands, Force of Will, Mindbreak Trap, Wan Shi Tong: keep
+    assert answer("g04-4") == "yes"      # no land in six cards
+    assert answer("g01-3") == "yes"      # one land, no fast mana
