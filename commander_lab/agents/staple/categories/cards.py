@@ -138,11 +138,12 @@ def oracle_wins_with(s: "StapleState") -> bool:
 
 
 DRAW_SPELLS = {"Brainstorm", "Ponder", "Preordain", "Gitaxian Probe", "Night's Whisper", "Sign in Blood", "Opt",
-               "Consider", "Mystical Tutor"}
+               "Consider"}
 
 
-def draw_spell_in_hand(s: "StapleState") -> bool:
-    return any(h.name in DRAW_SPELLS and s.can_pay(s.cost_of(h.name) or "{0}") for h in s.view.hand)
+def draw_spell_in_hand(s: "StapleState", exclude: str = "") -> bool:
+    return any(h.name in DRAW_SPELLS and h.name != exclude and s.can_pay(s.cost_of(h.name) or "{0}")
+               for h in s.view.hand)
 
 
 REANIMATE = {"Animate Dead", "Reanimate", "Necromancy", "Exhume", "Dance of the Dead", "Victimize",
@@ -679,11 +680,24 @@ class BolasCitadel(CardAdviser):
                                 f"play from the library for life only above {floor:g} (life {s.life})")]
         return []
 
-    def modify(self, s: "StapleState", choice: dict[str, Any], controller_is_me: bool) -> list[Advice]:
-        if not controller_is_me:
-            return []
+    @staticmethod
+    def _library_play(s: "StapleState", choice: dict[str, Any]) -> bool:
+        """A choice that plays the top card of our library. The bridge lists such a card as an ``activate`` choice
+        (BridgePublishedQueryBuilder.java: anything playable that is not in hand or on the stack), so it is recognised
+        by its id being none of ours: not in hand, on the battlefield, in the graveyard or exile."""
         zone = str(choice.get("zone") or choice.get("from_zone") or "").lower()
-        if "library" not in zone and "top of" not in str(choice.get("description") or "").lower():
+        if "library" in zone or "top of" in str(choice.get("description") or "").lower():
+            return True
+        if choice.get("action") not in ("cast", "land", "activate") or choice.get("id") is None:
+            return False
+        known = {str(x.id) for x in s.seen if x.id is not None}
+        for pl in (s.ctx.req.observation or {}).get("board") or []:
+            if isinstance(pl, dict):
+                known |= {str(c.get("id")) for c in pl.get("exile") or [] if isinstance(c, dict)}
+        return str(choice["id"]) not in known and name_of(choice) not in s.view.me.commanders
+
+    def modify(self, s: "StapleState", choice: dict[str, Any], controller_is_me: bool) -> list[Advice]:
+        if not controller_is_me or not self._library_play(s, choice):
             return []
         mv = s.mv_of(name_of(choice))
         floor = life_budget(s, s.p("scs_citadel_life_floor", 12.0))
@@ -823,7 +837,7 @@ class TutorAdviser(CardAdviser):
                 if ph in ("opp_end", "my_upkeep"):
                     return 1.15, "end_of_turn", "instant: at the end of their turn the card is drawn next"
                 if ph == "my_main":
-                    if draw_spell_in_hand(s):
+                    if draw_spell_in_hand(s, self.card):
                         return 1.0, "now", "a cantrip in hand draws the card this turn"
                     return 0.15, "hold", "instant: wait for their end step so the draw follows at once"
                 return 0.5, "hold", "instant: the end of their turn is better"
@@ -945,8 +959,10 @@ class TutorAdviser(CardAdviser):
         low = message.lower()
         if "bargain" in low or ("sacrifice" in low and ("token" in low or "artifact" in low)):
             wanted = line_pieces_wanted(s)
+            # XMage's bargain filter: an artifact, enchantment, or token (BargainAbility.java), never a plain creature
             spare = [p for p in s.view.me.battlefield if p.is_token or (
-                not p.is_land and p.name not in wanted and "mana_production" not in p.classes)]
+                not p.is_land and p.name not in wanted and "mana_production" not in p.classes
+                and _types(s, p.name) & {"Artifact", "Enchantment"})]
             cands = [c for c in self.candidates(s) if s.mv_of(c.name) <= 4 and c.score >= 6.0]
             if spare and cands:
                 return [self.advise({"choice": "yes"}, 8.0,
