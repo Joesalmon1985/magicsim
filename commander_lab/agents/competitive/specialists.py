@@ -562,7 +562,11 @@ class CardAdviserSpecialist(Specialist):
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
         if name == "Necropotence" and "pay 1 life" in texts:
             life = ctx.view.me.life
-            n = sum(v for (t, _cid, tx), v in ctx.memory.activations.items() if t == ctx.view.turn and "necro" in tx)
+            # count by Necropotence's own id: the remembered text is its ability ('pay 1 life: exile the top
+            # card...'), which never contained 'necro', so the cap never applied (iteration 05, Blue Farm goldfish
+            # g01-b136: 24 activations in one turn, 37 -> 14 life, 17 cards discarded at cleanup)
+            cid = str(key.get("choice", ""))
+            n = sum(v for (t, c, _tx), v in ctx.memory.activations.items() if t == ctx.view.turn and str(c) == cid)
             ok = life - 1 >= ctx.p("necro_life_floor", 14) and n < ctx.p("necro_per_turn", 6)
             return [self.rec(key, 3.0 if ok else -10.0, f"Necropotence at {life} life, {n} this turn", adviser="necropotence")]
         if name == "Sisay, Weatherlight Captain" and "search your library for a legendary" in texts:

@@ -1082,3 +1082,15 @@ def test_a_lethal_summoning_sick_army_gets_haste_before_combat():
                             card("Samut, Hazoret's Champion", id="pH", target_type="card")])
     d = decide(a, pick)
     assert d.params == {"choice": "pH"}, d.rationale
+
+
+def test_necropotence_respects_its_per_turn_cap():
+    # iteration 05 (Blue Farm goldfish g01-b136): 24 activations in one turn; the cap keyed on text that never
+    # contained 'necro'
+    a = agent("bluefarm")
+    necro = {"name": "Necropotence", "id": "pN", "action": "activate", "index": 0,
+             "playable_abilities": ["Pay 1 life: Exile the top card of your library face down..."]}
+    me = _bf_me([], battlefield_extra=[card("Necropotence", id="pN", rules=["Pay 1 life: Exile the top card..."])])
+    me["life"] = 40
+    picks = [decide(a, request(me=me, opps=OPPS, choices=[necro])).params for _ in range(10)]
+    assert picks.count({"choice": "pN"}) <= 6, picks
