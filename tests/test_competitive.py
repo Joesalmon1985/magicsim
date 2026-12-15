@@ -1301,3 +1301,14 @@ def test_no_ability_that_costs_our_last_life():
     req.player_name = "BlueFarm"
     d = decide(agent("bluefarm", name="BlueFarm"), req)
     assert d.params != {"choice": "p232"}, d.rationale
+
+
+def test_necropotence_draws_only_what_the_hand_can_keep():
+    # iteration 08 (pod 2, g01-eb72): 6 activations a turn with 4-5 cards in hand; 11 cards discarded at cleanup
+    a = agent("bluefarm")
+    necro = {"name": "Necropotence", "id": "pN", "action": "activate", "index": 0,
+             "playable_abilities": ["Pay 1 life: Exile the top card of your library face down..."]}
+    hand = [card(f"Island", id=f"pH{i}") for i in range(5)]
+    me = _bf_me(hand, battlefield_extra=[card("Necropotence", id="pN", rules=["Pay 1 life: Exile the top card..."])])
+    picks = [decide(a, request(me=me, opps=OPPS, choices=[necro])).params for _ in range(6)]
+    assert picks.count({"choice": "pN"}) == 2, picks

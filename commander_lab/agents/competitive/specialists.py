@@ -616,7 +616,10 @@ class CardAdviserSpecialist(Specialist):
             # g01-b136: 24 activations in one turn, 37 -> 14 life, 17 cards discarded at cleanup)
             cid = str(key.get("choice", ""))
             n = sum(v for (t, c, _tx), v in ctx.memory.activations.items() if t == ctx.view.turn and str(c) == cid)
-            ok = life - 1 >= ctx.p("necro_life_floor", 14) and n < ctx.p("necro_per_turn", 6)
+            # the cards arrive at the end step and cleanup discards down to seven: no more than the hand has room
+            # for (iteration 08, pod 2 g01-eb72: 6 a turn on 4-5 cards in hand, 11 discarded incl. Mana Vault)
+            room = 7 - ctx.view.me.hand_size
+            ok = life - 1 >= ctx.p("necro_life_floor", 14) and n < min(ctx.p("necro_per_turn", 6), room)
             return [self.rec(key, 3.0 if ok else -10.0, f"Necropotence at {life} life, {n} this turn", adviser="necropotence")]
         if name == "Sisay, Weatherlight Captain" and "search your library for a legendary" in texts:
             ok = st is not None and st.mana.can_pay(parse_cost("{W}{U}{B}{R}{G}"))
