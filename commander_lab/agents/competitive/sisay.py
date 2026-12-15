@@ -229,7 +229,10 @@ class SisayEngineSpecialist(Specialist):
             c = activate_choice(ctx, DOOM)
             if c is not None:
                 mem["pings"] += 1
-                return [self.rec({"choice": choice_key(c), "mana_plan": pp[0]}, 120.0,
+                # no mana_plan: with one, the bridge answers Doom's 'choose ability' prompt with its first ability,
+                # '{T}, Pay 1 life: Add {B}' (gate run g4: 52 activations, no damage). ping_plan only checks that
+                # {B}{R} can be paid; the payment is auto-tapped
+                return [self.rec({"choice": choice_key(c)}, 120.0,
                                  f"{state['line']}: Mount Doom ping {mem['pings']} (highest opposing life {max(lives)})",
                                  line=state["line"], engine=state,
                                  combo_intent=intent(DOOM, "damage to each opponent"))]

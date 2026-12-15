@@ -207,10 +207,38 @@ class CompetitivePlayer(GeneralistPlayer):
             if mp:
                 verdict.action = dict(verdict.action, mana_plan=mp)
                 details["mana_plan"] = mp
+            elif "mana_plan" in verdict.action:
+                verdict.action = {k: v for k, v in verdict.action.items() if k != "mana_plan"}
         return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000, plan=_compact(details))
 
     def _mana_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
+        plan = self._mana_plan_for(ctx, st, action)
+        if plan and self._picker_takes_mana_ability(ctx, action):
+            return None
+        return plan
+
+    @staticmethod
+    def _picker_takes_mana_ability(ctx: Context, action: dict[str, Any]) -> bool:
+        """With a mana_plan the bridge answers 'Choose spell or ability to play' itself, with the permanent's first
+        ability; without one the prompt comes to us. Gate run g4 (Sisay, all five games): every Mount Doom ping
+        carried a plan and the bridge chose '{T}, Pay 1 life: Add {B}' - 52 activations, 52 life lost, no damage. A
+        land whose first ability makes mana, activated for another ability, goes without a plan."""
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None or c.get("action") != "activate":
+            return False
+        perm = next((p for p in ctx.view.me.battlefield if str(p.id) == str(c.get("id"))), None) \
+            or next((p for p in ctx.view.me.battlefield if p.name == c.get("name")), None)
+        if perm is None or not perm.is_land:
+            return False
+        acts = [r for r in (perm.rules or []) if ":" in r and "{" in r.split(":", 1)[0]]
+        if len(acts) < 2 or not acts[0].split(":", 1)[1].strip().lower().startswith("add"):
+            return False
+        texts = [str(t) for t in (c.get("playable_abilities") or [])]
+        return not texts or not texts[0].split(":", 1)[-1].strip().lower().startswith("add")
+
+    def _mana_plan_for(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """A mana_plan for a chosen spell whose cost needs a filter source (mana.filter_mana_plan)."""
         if action.get("mana_plan"):
             return str(action["mana_plan"])     # a specialist's own plan (the Sisay engine's first blink)

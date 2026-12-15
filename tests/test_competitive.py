@@ -663,7 +663,8 @@ def test_sisay_engine_pings_with_mount_doom_and_keeps_a_blink():
     rich = {"W": 2, "U": 2, "B": 2, "R": 2, "G": 2}
     d = decide(a, request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, choices=SISAY_CHOICES))
     assert d.params.get("choice") == "aD" and "Mount Doom ping" in d.rationale, d.rationale
-    assert d.params.get("mana_plan", "").endswith("BLACK,RED"), d.params     # paid from the pool by plan
+    # no mana_plan: with one the bridge picks Doom's first ability, '{T}, Pay 1 life: Add {B}' (gate run g4)
+    assert "mana_plan" not in d.params, d.params
     ab = request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, response_type="index",
                  action_type="GAME_CHOOSE_ABILITY", message="Choose spell or ability to play: Mount Doom",
                  choices=[{"index": 0, "description": "{T}, Pay 1 life: Add {B}."},
@@ -1616,8 +1617,9 @@ def test_mount_doom_pings_take_black_and_red_from_untapped_lands():
     req = _replay(r)
     req.player_name = "Sisay"
     d = decide(a, req)
-    plan = d.params.get("mana_plan", "").split(",")
-    assert d.params.get("choice") == "p108" and plan[0] == "GREEN" and "p61:0" in plan, d.params    # Bayou's {B}
+    # the ping goes when Bayou can pay its {B}; it carries no mana_plan (gate run g4: with one the bridge picks Doom's
+    # mana ability), so the engine asks which ability and the payment is auto-tapped
+    assert d.params == {"choice": "p108"}, d.params
 
 
 def test_no_draw_activation_from_a_library_about_to_run_out():
@@ -1729,3 +1731,15 @@ def test_without_mount_doom_the_sisay_engine_untaps_lands_for_sisays_colours_and
     assert d.params.get("choice") == sis["id"] and "Mount Doom" in d.rationale, d.rationale
     plan = d.params["mana_plan"].split(",")
     assert plan[:2] == ["WHITE", "GREEN"] and len(plan) == 5, plan
+
+
+def test_a_mount_doom_ping_goes_without_a_mana_plan():
+    # gate run g4 (Sisay g01-9d08 and every other game): with a mana_plan the bridge answers 'Choose spell or ability
+    # to play: Mount Doom' itself with Doom's first ability, '{T}, Pay 1 life: Add {B}'. 52 pings, 52 life lost, no
+    # damage: Sisay went from 39 to 3 life. Without a plan the prompt comes to us and the intent picks the ping
+    r = json.loads((ROOT / "tests/fixtures/gate-g4-sisay-doom-ping.json").read_text(encoding="utf-8"))["350"]
+    req = _replay(r)
+    req.player_name = "Sisay"
+    d = decide(agent("sisay", name="Sisay"), req)
+    assert d.params == {"choice": "p117"}, (d.params, d.rationale)
+    # the prompt that follows is answered with the ping: test_sisay_engine_pings_with_mount_doom_and_keeps_a_blink
