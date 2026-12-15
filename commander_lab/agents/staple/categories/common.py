@@ -129,3 +129,47 @@ def line_pieces_wanted(s: "StapleState") -> set[str]:
         for c in deck_combos(s, n):
             out.update(c.pieces)
     return out
+
+
+# ---- a card we tutored to the top of our library (shared by tutors and fetch lands) ------------------------------
+# Two public signals, merged: the tutor's own target hook records the card it put on top (note_top_known), and a
+# top-of-library tutor appearing in our graveyard since the last decision (top_tutored). Either means a shuffle
+# (fetch land, Crop Rotation, a search) would lose the card until we draw it.
+
+TOP_TUTORS = {"Vampiric Tutor", "Imperial Seal", "Mystical Tutor", "Worldly Tutor", "Enlightened Tutor",
+              "Personal Tutor", "Sylvan Tutor", "Lim-Dul's Vault"}
+
+
+def note_top_known(s: "StapleState", card: str, source: str) -> None:
+    s.ctx.memory.__dict__["scs_top_known"] = {"card": card, "source": source, "turn": s.turn,
+                                              "library": s.library_size}
+
+
+def top_known(s: "StapleState") -> str | None:
+    """The card we tutored to the top and have not drawn yet (None once drawn, after a size change or when stale).
+    Land-fetch advisers should hold their crack while this is set: the shuffle would lose the card."""
+    rec = s.ctx.memory.__dict__.get("scs_top_known")
+    if not rec or s.library_size != rec["library"] or s.turn - rec["turn"] > s.players + 1:
+        return None
+    return str(rec["card"])
+
+
+
+def top_tutored(s: "StapleState") -> bool:
+    """A top-of-library tutor resolved since our last draw step: a fetch land would shuffle the card away.
+
+    Public-event memory only: the number of such tutors in our graveyard is compared with the count seen at
+    the previous decision; the flag clears once our next draw step has passed."""
+    mem = s.ctx.memory.__dict__.setdefault("scs_toptutor", {"count": 0, "turn": -1})
+    n = sum(1 for g in s.graveyard_names if g in TOP_TUTORS)
+    if n > mem["count"]:
+        mem["turn"] = s.turn
+    mem["count"] = n
+    if mem["turn"] >= 0 and s.my_turn and s.turn > mem["turn"] and (s.view.step or "") not in ("UNTAP", "UPKEEP"):
+        mem["turn"] = -1
+    return mem["turn"] >= 0
+
+
+
+def top_card_pending(s: "StapleState") -> bool:
+    return top_known(s) is not None or top_tutored(s)

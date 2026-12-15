@@ -33,7 +33,7 @@ from ..combos import combos_with
 from ..framework import Advice, CardAdviser, Registry, Threat
 from ..reservations import Reservation
 from ..threat import opp_visible, threat_for
-from .common import follow_ups, line_pieces_wanted, name_of
+from .common import follow_ups, line_pieces_wanted, name_of, top_card_pending, top_tutored
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..state import StapleState
@@ -173,21 +173,6 @@ def has_spare_land(s: "StapleState", exclude: str = "") -> bool:
     if n >= 2:
         return True
     return n == 1 and (bf >= 5 or (land_drop_used(s) and bf >= 3))
-
-
-def top_tutored(s: "StapleState") -> bool:
-    """A top-of-library tutor resolved since our last draw step: a fetch land would shuffle the card away.
-
-    Public-event memory only: the number of such tutors in our graveyard is compared with the count seen at
-    the previous decision; the flag clears once our next draw step has passed."""
-    mem = s.ctx.memory.__dict__.setdefault("scs_toptutor", {"count": 0, "turn": -1})
-    n = sum(1 for g in s.graveyard_names if g in TOP_TUTORS)
-    if n > mem["count"]:
-        mem["turn"] = s.turn
-    mem["count"] = n
-    if mem["turn"] >= 0 and s.my_turn and s.turn > mem["turn"] and (s.view.step or "") not in ("UNTAP", "UPKEEP"):
-        mem["turn"] = -1
-    return mem["turn"] >= 0
 
 
 def types_of_perm(p: Any) -> set[str]:
@@ -1215,7 +1200,7 @@ class FetchLand(LandAdviser):
                                 avoid=["life total"], timing="hold")]
         miss = missing_colours(s)
         fixable = {c for n in tg for c in self._land_colours(s, n)} & miss
-        if top_tutored(s):
+        if top_card_pending(s):
             if fixable and s.my_turn:
                 return [self.advise(choice, -4.0, "a tutored card is on top: crack only because a needed colour is "
                                     "missing; this shuffles it away", features=feats,

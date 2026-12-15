@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..combos import COMBOS, possible_in_deck
 from ..framework import Advice, CardAdviser, Registry, Threat
-from .common import deck_combos, line_pieces_wanted, name_of
+from .common import deck_combos, line_pieces_wanted, name_of, note_top_known, top_known
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..state import StapleState
@@ -159,20 +159,6 @@ LAND_KEEP = {"Gaea's Cradle": 10.0, "Ancient Tomb": 6.0, "Cabal Coffers": 5.0, "
 
 
 # ---- top-of-library knowledge (for fetch-timing advisers: never shuffle away a tutored top card) -------------------
-
-def note_top_known(s: "StapleState", card: str, source: str) -> None:
-    s.ctx.memory.__dict__["scs_top_known"] = {"card": card, "source": source, "turn": s.turn,
-                                              "library": s.library_size}
-
-
-def top_known(s: "StapleState") -> str | None:
-    """The card we tutored to the top and have not drawn yet (None once drawn, after a size change or when stale).
-    Land-fetch advisers should hold their crack while this is set: the shuffle would lose the card."""
-    rec = s.ctx.memory.__dict__.get("scs_top_known")
-    if not rec or s.library_size != rec["library"] or s.turn - rec["turn"] > s.players + 1:
-        return None
-    return str(rec["card"])
-
 
 # ---- CCA ownership of the tutor target ---------------------------------------------------------------------------------
 
