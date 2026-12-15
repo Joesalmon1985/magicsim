@@ -20,6 +20,7 @@ Pods (all four pilots at one table; seat order BlueFarm, Kinnan, Sisay, RogThras
 | Round | Seed | Pod 1 | Pod 2 | Pod 3 | Pod 4 | Failures |
 |---|---|---|---|---|---|---|
 | 08 | 3700 | Kinnan, round 9 | RogThras, round 8 | Sisay, round 10 | BlueFarm, round 11 | 0 |
+| 09 | 3800 | Sisay, round 9 | RogThras, round 9 | Kinnan, round 15 | BlueFarm, round 7 (Oracle + Tainted Pact) | 0 |
 
 Latency stayed in the low milliseconds throughout:
 - mean 1.1-3.2 ms per pilot;
@@ -48,3 +49,14 @@ Latency stayed in the low milliseconds throughout:
   - Kinnan digs with spare mana (6bbdcd6);
   - no painful mana ability for nothing (22b3f40);
   - transmute for a missing piece (49b454a).
+- **Rounds 08-09** (notes `08-pod*`):
+  - with Thassa's Oracle on the stack, hold the mana for Consultation (5731ba9);
+  - optional draws stop against Bowmasters at low life (a31363c);
+  - fast mana in hand counts only after paying for it (09d7fc5);
+  - pitch and free spells take their alternative cost (2fec95d);
+  - a pitch counter needs danger 7 (452dab5);
+  - **CCA reads the engine's stack top first (e1d35a7)**: the stack specialist had been looking at the bottom item;
+  - ward is paid (fd9bc3e);
+  - Kinnan's dig is capped at three a turn (0ad1c3a);
+  - no ability that costs our last life (9f5ba42);
+  - Necropotence draws only what the hand can keep (991cb30).
