@@ -1895,3 +1895,13 @@ def test_a_kicker_with_a_colourless_pip_is_declined():
     req = _replay(row)
     req.player_name = "RogThras"
     assert decide(agent("rogthras", name="RogThras"), req).params == {"choice": "no"}
+
+
+def test_gamble_is_not_cast_for_a_spare_card_with_a_line_piece_in_hand():
+    # gate run g8 (BlueFarm g04-93a8, round 7): Thassa's Oracle and Demonic Consultation in hand, two mana short;
+    # Gamble went for Grinding Station and its random discard binned the Oracle
+    row = json.loads((ROOT / "tests/fixtures/gate-g8-bluefarm-gamble.json").read_text(encoding="utf-8"))["120"]
+    req = _replay(row)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params.get("choice") != "p109", d.rationale

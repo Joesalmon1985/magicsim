@@ -511,7 +511,16 @@ class AssemblySpecialist(Specialist):
                                         line=best.line.id, target=finds[0]))
                 elif ctx.view.turn >= 2 and role.get("dest") in ("hand", "top", "battlefield", "exile_cast", "pile3",
                                                                   "pile4"):
-                    out.append(self.rec({"choice": choice_key(c)}, 2.5, "tutor for the best available engine or answer"))
+                    rules = " ".join((ctx.catalogue.get(name) or {}).get("rules") or []).lower()
+                    held = [h.name for h in ctx.view.hand if h.name != name and any(
+                        h.name in s_.line.pieces for s_ in st.statuses)]
+                    if "at random" in rules and held:
+                        # Gamble's random discard with a line piece in hand, for a card no line is missing: gate run
+                        # g8 (BlueFarm g04-93a8, round 7) fetched Grinding Station and discarded Thassa's Oracle
+                        out.append(self.rec({"choice": choice_key(c)}, -8.0,
+                                            f"{name}: a random discard could bin {held[0]}"))
+                    else:
+                        out.append(self.rec({"choice": choice_key(c)}, 2.5, "tutor for the best available engine or answer"))
             # deploy non-held engine pieces of the best line
             lines = role.get("lines") or []
             if best is not None and best.line.id in lines and not role.get("hold", 0) \
