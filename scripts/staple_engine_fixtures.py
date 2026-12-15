@@ -34,6 +34,10 @@ PICKS = [
      "Pact of Negation's upkeep is paid or we lose"),
     ("mox_amber_waits_for_a_legend", "", "Kinnan", "Mox Amber", 1, "PRECOMBAT_MAIN", "Play spells",
      ("avoid", "Mox Amber"), "no legendary permanent: Mox Amber taps for nothing"),
+    ("pact_unpayable_bluefarm", "g01", "BlueFarm", "Pact of Negation|Earthcraft", 4, "PRECOMBAT_MAIN", "Play instants",
+     ("avoid", "Pact of Negation"), "round 1: Pact on Earthcraft with one land; BlueFarm lost at its next upkeep"),
+    ("pact_unpayable_kinnan", "g03", "Kinnan", "Pact of Negation|Faerie Mastermind", 2, "PRECOMBAT_MAIN", "Play instants",
+     ("avoid", "Pact of Negation"), "round 1: Pact on Faerie Mastermind with an Elf; Kinnan lost at its next upkeep"),
 ]
 
 
@@ -52,7 +56,10 @@ def _find_in(gdir: Path, seat: str, card, turn, step, msg):
         r = json.loads(line)
         if r.get("turn") != turn or r.get("step") != step or msg not in (r.get("message") or ""):
             continue
-        if card and not any(c.get("name") == card for c in r["legal"].get("choices") or []):
+        name, _, on_stack = (card or "").partition("|")   # "Card|Spell on the stack" pins the exact request
+        if name and not any(c.get("name") == name for c in r["legal"].get("choices") or []):
+            continue
+        if on_stack and on_stack not in [str(x.get("name")) for x in (r.get("observation") or {}).get("stack") or []]:
             continue
         s = meta["seats"][i]
         return {"row": r, "seat": {"name": s["name"], "commander": s.get("commander") or "",

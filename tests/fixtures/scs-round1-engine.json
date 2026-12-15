@@ -8152,5 +8152,1678 @@
    "Mox Amber"
   ],
   "why": "no legendary permanent: Mox Amber taps for nothing"
+ },
+ "pact_unpayable_bluefarm": {
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261215-073449-g01-d796",
+   "decision_id": "20261215-073449-g01-d796:s0:00076",
+   "ts": "2026-12-15T07:35:09.889+00:00",
+   "seat": 0,
+   "player": "BlueFarm",
+   "player_type": "competitive",
+   "commander": "Kraum, Ludevic's Opus + Tymna the Weaver",
+   "turn": 4,
+   "step": "PRECOMBAT_MAIN",
+   "active_player": "RogThras",
+   "context": "T4 Precombat Main/Precombat Main (RogThras)",
+   "game_seq": 491,
+   "decision_type": "GAME_SELECT",
+   "message": "Play instants and activated abilities",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 6,
+      "graveyard": [
+       {
+        "name": "Arid Mesa",
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p39"
+       }
+      ],
+      "is_active": false,
+      "is_you": true,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Esper Sentinel",
+        "rules": [
+         "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+        ],
+        "id": "p114",
+        "power": "1",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": false,
+        "name": "Plateau",
+        "rules": [
+         "{T}: Add {R}.",
+         "{T}: Add {W}."
+        ],
+        "id": "p89"
+       },
+       {
+        "tapped": false,
+        "name": "Rhystic Study",
+        "rules": [
+         "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+        ],
+        "id": "p154"
+       },
+       {
+        "tapped": true,
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p44"
+       },
+       {
+        "tapped": true,
+        "name": "Volcanic Island",
+        "rules": [
+         "{T}: Add {U}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p173"
+       }
+      ],
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 86,
+      "life": 35,
+      "hand": [
+       {
+        "mana_cost": "{1}{B}",
+        "name": "Diabolic Intent",
+        "rules": [
+         "As an additional cost to cast this spell, sacrifice a creature.: ",
+         "Search your library for a card, put that card into your hand, then shuffle."
+        ],
+        "id": "p40"
+       },
+       {
+        "mana_cost": "{R}",
+        "name": "Gamble",
+        "rules": [
+         "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+        ],
+        "id": "p41"
+       },
+       {
+        "mana_cost": "{2}{U}{U}",
+        "name": "Mindbreak Trap",
+        "rules": [
+         "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+         "Exile any number of target spells."
+        ],
+        "id": "p12"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Pact of Negation",
+        "rules": [
+         "Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+        ],
+        "id": "p42",
+        "playable": true
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Rain of Filth",
+        "rules": [
+         "Until end of turn, lands you control gain \"Sacrifice this land: Add {B}.\""
+        ],
+        "id": "p43"
+       },
+       {
+        "mana_cost": "{2}{R}",
+        "name": "Wheel of Fortune",
+        "rules": [
+         "Each player discards their hand, then draws seven cards."
+        ],
+        "id": "p174"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "graveyard": [
+       {
+        "name": "Badgermole Cub",
+        "rules": [
+         "When {this} enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)",
+         "Whenever you tap a creature for mana, add an additional {G}."
+        ],
+        "id": "p18"
+       },
+       {
+        "name": "Fierce Guardianship",
+        "rules": [
+         "If you control a commander, you may cast this spell without paying its mana cost.",
+         "Counter target noncreature spell.",
+         ": ",
+         "ICON_BADYou control a commander"
+        ],
+        "id": "p22"
+       }
+      ],
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Breeding Pool",
+        "rules": [
+         "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p19"
+       }
+      ],
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 89,
+      "life": 37
+     },
+     {
+      "hand_size": 4,
+      "graveyard": [
+       {
+        "name": "Flooded Strand",
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p60"
+       }
+      ],
+      "is_active": true,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Breeding Pool",
+        "rules": [
+         "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p197"
+       },
+       {
+        "tapped": false,
+        "name": "Rograkh, Son of Rohgahh",
+        "rules": [
+         "First strike",
+         "Menace",
+         "Trample",
+         "Partner (You can have two commanders if both have partner.)",
+         "Haste",
+         "Commander 1 time played from the command zone."
+        ],
+        "id": "p8",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": false,
+        "name": "Samut, Hazoret's Champion",
+        "rules": [
+         "Creatures you control have haste.",
+         "Haste"
+        ],
+        "id": "p62",
+        "power": "2",
+        "toughness": "2",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Tropical Island",
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p50"
+       },
+       {
+        "tapped": false,
+        "name": "Valley Floodcaller",
+        "rules": [
+         "Flash",
+         "You may cast noncreature spells as though they had flash.",
+         "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+         "Haste"
+        ],
+        "id": "p30",
+        "power": "2",
+        "toughness": "2",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Volcanic Island",
+        "rules": [
+         "{T}: Add {U}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p63"
+       }
+      ],
+      "commanders": [
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras",
+      "library_size": 87,
+      "life": 37
+     },
+     {
+      "hand_size": 3,
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Bayou",
+        "rules": [
+         "{T}: Add {B}.",
+         "{T}: Add {G}."
+        ],
+        "id": "p52"
+       },
+       {
+        "tapped": false,
+        "name": "Birds of Paradise",
+        "rules": [
+         "Flying",
+         "{T}: Add one mana of any color."
+        ],
+        "id": "p179",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": false,
+        "name": "Exotic Orchard",
+        "rules": [
+         "{T}: Add one mana of any color that a land an opponent controls could produce."
+        ],
+        "id": "p187"
+       },
+       {
+        "tapped": false,
+        "name": "Ignoble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {B}.",
+         "{T}: Add {R}.",
+         "{T}: Add {G}."
+        ],
+        "id": "p74",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": true,
+        "name": "Noble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {G}.",
+         "{T}: Add {W}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p75",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       }
+      ],
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 91,
+      "life": 38
+     }
+    ],
+    "stack": [
+     {
+      "owner": "BlueFarm",
+      "ability_text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+      "name": "Rhystic Study",
+      "source_card": "Rhystic Study",
+      "targets": [
+       {
+        "name": "RogThras",
+        "id": "p3"
+       }
+      ]
+     },
+     {
+      "owner": "BlueFarm",
+      "ability_text": "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is Esper Sentinel's power.",
+      "name": "Esper Sentinel",
+      "source_card": "Esper Sentinel",
+      "targets": [
+       {
+        "name": "RogThras",
+        "id": "p3"
+       }
+      ]
+     },
+     {
+      "owner": "RogThras",
+      "ability_text": "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+      "name": "Valley Floodcaller",
+      "source_card": "Valley Floodcaller"
+     },
+     {
+      "owner": "RogThras",
+      "name": "Earthcraft"
+     }
+    ],
+    "untapped_lands": 1
+   },
+   "legal": {
+    "response_type": "select",
+    "choices": [
+     {
+      "mana_cost": "{0}",
+      "name": "Pact of Negation",
+      "index": 0,
+      "action": "cast",
+      "id": "p42"
+     }
+    ],
+    "respond_with": "choice=pN to play, or choice=no to pass"
+   },
+   "decision": {
+    "choice": "p42"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "stack: [stack] counter Earthcraft (danger 7.5) with Pact of Negation via mana; [staple] Pact of Negation: could not pay {3}{U}{U} next upkeep",
+   "plan": "{\"kind\":\"priority\",\"lead\":\"stack\",\"total\":20.5,\"contributions\":[{\"specialist\":\"stack\",\"score\":32.5,\"weighted\":32.5,\"reason\":\"counter Earthcraft (danger 7.5) with Pact of Negation via mana\",\"features\":{\"target\":\"Earthcraft\",\"danger\":7.5}},{\"specialist\":\"staple\",\"score\":-12.0,\"weighted\":-12.0,\"reason\":\"Pact of Negation: could not pay {3}{U}{U} next upkeep\",\"features\":{\"card\":\"Pact of Negation\",\"adviser\":\"counterspell\",\"band\":\"card\",\"state\":{\"importance\":7.5},\"timing\":\"hold\"}}],\"rejected\":[],\"candidates\":2,\"plan\":{\"line\":\"oracle_consultation\",\"stage\":\"dormant\",\"lines\":{},\"mana\":1,\"risk\":0.9}}",
+   "latency_ms": 1.6,
+   "usage": null,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false,
+   "next_observation": {
+    "action_pending": true,
+    "action_type": "GAME_CHOOSE_ABILITY",
+    "context": "T4 Precombat Main/Precombat Main (RogThras)",
+    "game_seq": 492,
+    "message": "Choose spell or ability to play: Pact of Negation",
+    "board": [
+     {
+      "hand_size": 6,
+      "graveyard": [
+       {
+        "name": "Arid Mesa",
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p39"
+       }
+      ],
+      "is_active": false,
+      "is_you": true,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Esper Sentinel",
+        "rules": [
+         "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+        ],
+        "id": "p114",
+        "power": "1",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": false,
+        "name": "Plateau",
+        "rules": [
+         "{T}: Add {R}.",
+         "{T}: Add {W}."
+        ],
+        "id": "p89"
+       },
+       {
+        "tapped": false,
+        "name": "Rhystic Study",
+        "rules": [
+         "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+        ],
+        "id": "p154"
+       },
+       {
+        "tapped": true,
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p44"
+       },
+       {
+        "tapped": true,
+        "name": "Volcanic Island",
+        "rules": [
+         "{T}: Add {U}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p173"
+       }
+      ],
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 86,
+      "life": 35,
+      "hand": [
+       {
+        "mana_cost": "{1}{B}",
+        "name": "Diabolic Intent",
+        "rules": [
+         "As an additional cost to cast this spell, sacrifice a creature.: ",
+         "Search your library for a card, put that card into your hand, then shuffle."
+        ],
+        "id": "p40"
+       },
+       {
+        "mana_cost": "{R}",
+        "name": "Gamble",
+        "rules": [
+         "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+        ],
+        "id": "p41"
+       },
+       {
+        "mana_cost": "{2}{U}{U}",
+        "name": "Mindbreak Trap",
+        "rules": [
+         "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+         "Exile any number of target spells."
+        ],
+        "id": "p12"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Pact of Negation",
+        "rules": [
+         "Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+        ],
+        "id": "p42",
+        "playable": true
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Rain of Filth",
+        "rules": [
+         "Until end of turn, lands you control gain \"Sacrifice this land: Add {B}.\""
+        ],
+        "id": "p43"
+       },
+       {
+        "mana_cost": "{2}{R}",
+        "name": "Wheel of Fortune",
+        "rules": [
+         "Each player discards their hand, then draws seven cards."
+        ],
+        "id": "p174"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "graveyard": [
+       {
+        "name": "Badgermole Cub",
+        "rules": [
+         "When {this} enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)",
+         "Whenever you tap a creature for mana, add an additional {G}."
+        ],
+        "id": "p18"
+       },
+       {
+        "name": "Fierce Guardianship",
+        "rules": [
+         "If you control a commander, you may cast this spell without paying its mana cost.",
+         "Counter target noncreature spell.",
+         ": ",
+         "ICON_BADYou control a commander"
+        ],
+        "id": "p22"
+       }
+      ],
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Breeding Pool",
+        "rules": [
+         "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p19"
+       }
+      ],
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 89,
+      "life": 37
+     },
+     {
+      "hand_size": 4,
+      "graveyard": [
+       {
+        "name": "Flooded Strand",
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p60"
+       }
+      ],
+      "is_active": true,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Breeding Pool",
+        "rules": [
+         "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p197"
+       },
+       {
+        "tapped": false,
+        "name": "Rograkh, Son of Rohgahh",
+        "rules": [
+         "First strike",
+         "Menace",
+         "Trample",
+         "Partner (You can have two commanders if both have partner.)",
+         "Haste",
+         "Commander 1 time played from the command zone."
+        ],
+        "id": "p8",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": false,
+        "name": "Samut, Hazoret's Champion",
+        "rules": [
+         "Creatures you control have haste.",
+         "Haste"
+        ],
+        "id": "p62",
+        "power": "2",
+        "toughness": "2",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Tropical Island",
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p50"
+       },
+       {
+        "tapped": false,
+        "name": "Valley Floodcaller",
+        "rules": [
+         "Flash",
+         "You may cast noncreature spells as though they had flash.",
+         "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+         "Haste"
+        ],
+        "id": "p30",
+        "power": "2",
+        "toughness": "2",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Volcanic Island",
+        "rules": [
+         "{T}: Add {U}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p63"
+       }
+      ],
+      "commanders": [
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras",
+      "library_size": 87,
+      "life": 37
+     },
+     {
+      "hand_size": 3,
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Bayou",
+        "rules": [
+         "{T}: Add {B}.",
+         "{T}: Add {G}."
+        ],
+        "id": "p52"
+       },
+       {
+        "tapped": false,
+        "name": "Birds of Paradise",
+        "rules": [
+         "Flying",
+         "{T}: Add one mana of any color."
+        ],
+        "id": "p179",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": false,
+        "name": "Exotic Orchard",
+        "rules": [
+         "{T}: Add one mana of any color that a land an opponent controls could produce."
+        ],
+        "id": "p187"
+       },
+       {
+        "tapped": false,
+        "name": "Ignoble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {B}.",
+         "{T}: Add {R}.",
+         "{T}: Add {G}."
+        ],
+        "id": "p74",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": true,
+        "name": "Noble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {G}.",
+         "{T}: Add {W}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p75",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       }
+      ],
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 91,
+      "life": 38
+     }
+    ],
+    "stack": [
+     {
+      "owner": "BlueFarm",
+      "ability_text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+      "name": "Rhystic Study",
+      "source_card": "Rhystic Study",
+      "targets": [
+       {
+        "name": "RogThras",
+        "id": "p3"
+       }
+      ]
+     },
+     {
+      "owner": "BlueFarm",
+      "ability_text": "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is Esper Sentinel's power.",
+      "name": "Esper Sentinel",
+      "source_card": "Esper Sentinel",
+      "targets": [
+       {
+        "name": "RogThras",
+        "id": "p3"
+       }
+      ]
+     },
+     {
+      "owner": "RogThras",
+      "ability_text": "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+      "name": "Valley Floodcaller",
+      "source_card": "Valley Floodcaller"
+     },
+     {
+      "owner": "RogThras",
+      "name": "Earthcraft"
+     }
+    ]
+   }
+  },
+  "seat": {
+   "name": "BlueFarm",
+   "commander": "Kraum, Ludevic's Opus + Tymna the Weaver",
+   "decklist": [
+    "1 Kraum, Ludevic's Opus (commander)",
+    "1 Tymna the Weaver (commander)",
+    "1 Ad Nauseam",
+    "1 An Offer You Can't Refuse",
+    "1 Ancient Tomb",
+    "1 Arcane Signet",
+    "1 Arid Mesa",
+    "1 Badlands",
+    "1 Beseech the Mirror",
+    "1 Bloodstained Mire",
+    "1 Borne Upon a Wind",
+    "1 Brain Freeze",
+    "1 Cabal Ritual",
+    "1 Cavern of Souls",
+    "1 Chain of Vapor",
+    "1 Chrome Mox",
+    "1 City of Brass",
+    "1 City of Traitors",
+    "1 Command Tower",
+    "1 Culling the Weak",
+    "1 Dark Ritual",
+    "1 Deflecting Swat",
+    "1 Delney, Streetwise Lookout",
+    "1 Demonic Consultation",
+    "1 Demonic Tutor",
+    "1 Diabolic Intent",
+    "1 Enlightened Tutor",
+    "1 Esper Sentinel",
+    "1 Exotic Orchard",
+    "1 Faerie Mastermind",
+    "1 Fellwar Stone",
+    "1 Fierce Guardianship",
+    "1 Final Fortune",
+    "1 Flash Photography",
+    "1 Flooded Strand",
+    "1 Flusterstorm",
+    "1 Force of Negation",
+    "1 Force of Will",
+    "1 Gamble",
+    "1 Gemstone Caverns",
+    "1 Gifts Ungiven",
+    "1 Gleaming Splendor",
+    "1 Grand Abolisher",
+    "1 Grinding Station",
+    "1 Imperial Seal",
+    "1 Into the Flood Maw",
+    "1 Intuition",
+    "1 Lion's Eye Diamond",
+    "1 Lotho, Corrupt Shirriff",
+    "1 Lotus Petal",
+    "1 Mana Confluence",
+    "1 Mana Vault",
+    "1 Marsh Flats",
+    "1 Mayhem Devil",
+    "1 Mental Misstep",
+    "1 Mindbreak Trap",
+    "1 Mistrise Village",
+    "1 Misty Rainforest",
+    "1 Mnemonic Betrayal",
+    "1 Mox Diamond",
+    "1 Mox Opal",
+    "1 Mystic Remora",
+    "1 Necropotence",
+    "1 Opposition Agent",
+    "1 Orcish Bowmasters",
+    "1 Otawara, Soaring City",
+    "1 Pact of Negation",
+    "1 Plateau",
+    "1 Polluted Delta",
+    "1 Professional Face-Breaker",
+    "1 Rain of Filth",
+    "1 Ranger-Captain of Eos",
+    "1 Red Elemental Blast",
+    "1 Redirect Lightning",
+    "1 Rhystic Study",
+    "1 Rite of Flame",
+    "1 Scalding Tarn",
+    "1 Scrubland",
+    "1 Sevinne's Reclamation",
+    "1 Silence",
+    "1 Simian Spirit Guide",
+    "1 Smothering Tithe",
+    "1 Snapback",
+    "1 Sol Ring",
+    "1 Starting Town",
+    "1 Swan Song",
+    "1 Tainted Pact",
+    "1 Tataru Taru",
+    "1 Thassa's Oracle",
+    "1 Tundra",
+    "1 Underground Sea",
+    "1 Underworld Breach",
+    "1 Valley Floodcaller",
+    "1 Vampiric Tutor",
+    "1 Verdant Catacombs",
+    "1 Voice of Victory",
+    "1 Volcanic Island",
+    "1 Watery Grave",
+    "1 Wheel of Fortune",
+    "1 Windswept Heath"
+   ],
+   "deck_name": "bluefarm.resolved",
+   "index": 0
+  },
+  "game": "20261215-073449-g01-d796",
+  "expect": [
+   "avoid",
+   "Pact of Negation"
+  ],
+  "why": "round 1: Pact on Earthcraft with one land; BlueFarm lost at its next upkeep"
+ },
+ "pact_unpayable_kinnan": {
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261215-073632-g03-15d3",
+   "decision_id": "20261215-073632-g03-15d3:s3:00038",
+   "ts": "2026-12-15T07:36:45.587+00:00",
+   "seat": 3,
+   "player": "Kinnan",
+   "player_type": "competitive",
+   "commander": "Kinnan, Bonder Prodigy",
+   "turn": 2,
+   "step": "PRECOMBAT_MAIN",
+   "active_player": "RogThras",
+   "context": "T2 Precombat Main/Precombat Main (RogThras)",
+   "game_seq": 263,
+   "decision_type": "GAME_SELECT",
+   "message": "Play instants and activated abilities",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 6,
+      "is_active": false,
+      "is_you": true,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Fyndhorn Elves",
+        "rules": [
+         "{T}: Add {G}."
+        ],
+        "id": "p21",
+        "power": "1",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": true,
+        "name": "Gaea's Cradle",
+        "modified": true,
+        "rules": [
+         "{T}: Add {G} for each creature you control.",
+         ": ",
+         "Creatures you control: 1"
+        ],
+        "id": "p22"
+       },
+       {
+        "tapped": true,
+        "name": "Rejuvenating Springs",
+        "rules": [
+         "{this} enters tapped unless you have two or more opponents.",
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p179"
+       }
+      ],
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 90,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{4}{U}{U}",
+        "name": "Consecrated Sphinx",
+        "rules": [
+         "Flying",
+         "Whenever an opponent draws a card, you may draw two cards."
+        ],
+        "power": "4",
+        "id": "p18",
+        "toughness": "6"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Delighted Halfling",
+        "rules": [
+         "{T}: Add {C}.",
+         "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+        ],
+        "power": "1",
+        "id": "p19",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{1}{G}{G}",
+        "name": "Enduring Vitality",
+        "rules": [
+         "Vigilance",
+         "Creatures you control have \"{T}: Add one mana of any color.\"",
+         "When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+        ],
+        "power": "3",
+        "id": "p20",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{X}{G}{G}",
+        "name": "Invasion of Ikoria",
+        "rules": [
+         "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)",
+         "When {this} enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle."
+        ],
+        "id": "p170"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Mystic Remora",
+        "rules": [
+         "Cumulative upkeep {1}",
+         "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+        ],
+        "id": "p23"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Pact of Negation",
+        "rules": [
+         "Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+        ],
+        "id": "p24",
+        "playable": true
+       }
+      ]
+     },
+     {
+      "hand_size": 4,
+      "graveyard": [
+       {
+        "name": "City of Traitors",
+        "rules": [
+         "When you play another land, sacrifice {this}.",
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p11"
+       }
+      ],
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Command Tower",
+        "rules": [
+         "{T}: Add one mana of any color in your commander's color identity."
+        ],
+        "id": "p182"
+       },
+       {
+        "tapped": true,
+        "name": "Mana Vault",
+        "rules": [
+         "{this} doesn't untap during your untap step.",
+         "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+         "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+         "{T}: Add {C}{C}{C}."
+        ],
+        "id": "p53"
+       },
+       {
+        "tapped": false,
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p56"
+       }
+      ],
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 90,
+      "life": 39
+     },
+     {
+      "hand_size": 5,
+      "is_active": true,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Minamo, School at Water's Edge",
+        "rules": [
+         "{T}: Add {U}.",
+         "{U}, {T}: Untap target legendary permanent."
+        ],
+        "id": "p46"
+       },
+       {
+        "tapped": false,
+        "name": "Rograkh, Son of Rohgahh",
+        "rules": [
+         "First strike",
+         "Menace",
+         "Trample",
+         "Partner (You can have two commanders if both have partner.)",
+         "Commander 1 time played from the command zone."
+        ],
+        "id": "p9",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Tropical Island",
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p62"
+       }
+      ],
+      "commanders": [
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras",
+      "library_size": 90,
+      "life": 40
+     },
+     {
+      "hand_size": 3,
+      "graveyard": [
+       {
+        "name": "Windswept Heath",
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p38"
+       }
+      ],
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Ignoble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {B}.",
+         "{T}: Add {R}.",
+         "{T}: Add {G}."
+        ],
+        "id": "p75",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Mount Doom",
+        "rules": [
+         "{T}, Pay 1 life: Add {B}.",
+         "{T}, Pay 1 life: Add {R}.",
+         "{1}{B}{R}, {T}: {this} deals 1 damage to each opponent.",
+         "{5}{B}{R}, {T}, Sacrifice {this} and a legendary artifact: Choose up to two creatures, then destroy the rest. Activate only as a sorcery."
+        ],
+        "id": "p34"
+       },
+       {
+        "tapped": false,
+        "name": "Noble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {G}.",
+         "{T}: Add {W}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p135",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": false,
+        "name": "Ragavan, Nimble Pilferer",
+        "rules": [
+         "Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+         "Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)"
+        ],
+        "id": "p35",
+        "power": "2",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": true,
+        "name": "Savannah",
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {W}."
+        ],
+        "id": "p144"
+       },
+       {
+        "tapped": false,
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p37"
+       }
+      ],
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 89,
+      "life": 38
+     }
+    ],
+    "stack": [
+     {
+      "owner": "RogThras",
+      "name": "Faerie Mastermind"
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "select",
+    "choices": [
+     {
+      "mana_cost": "{0}",
+      "name": "Pact of Negation",
+      "index": 0,
+      "action": "cast",
+      "id": "p24"
+     }
+    ],
+    "respond_with": "choice=pN to play, or choice=no to pass"
+   },
+   "decision": {
+    "choice": "p24"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "stack: [stack] counter Faerie Mastermind (danger 6.0) with Pact of Negation via mana; [staple] Pact of Negation: could not pay {3}{U}{U} next upkeep",
+   "plan": "{\"kind\":\"priority\",\"lead\":\"stack\",\"total\":19.0,\"contributions\":[{\"specialist\":\"stack\",\"score\":31.0,\"weighted\":31.0,\"reason\":\"counter Faerie Mastermind (danger 6.0) with Pact of Negation via mana\",\"features\":{\"target\":\"Faerie Mastermind\",\"danger\":6.0}},{\"specialist\":\"staple\",\"score\":-12.0,\"weighted\":-12.0,\"reason\":\"Pact of Negation: could not pay {3}{U}{U} next upkeep\",\"features\":{\"card\":\"Pact of Negation\",\"adviser\":\"counterspell\",\"band\":\"card\",\"state\":{\"importance\":6.0},\"timing\":\"hold\"}}],\"rejected\":[],\"candidates\":2,\"plan\":{\"line\":\"kinnan_basalt\",\"stage\":\"dormant\",\"lines\":{},\"mana\":0,\"risk\":0.832}}",
+   "latency_ms": 2.3,
+   "usage": null,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false,
+   "next_observation": {
+    "action_pending": true,
+    "action_type": "GAME_CHOOSE_ABILITY",
+    "context": "T2 Precombat Main/Precombat Main (RogThras)",
+    "game_seq": 264,
+    "message": "Choose spell or ability to play: Pact of Negation",
+    "board": [
+     {
+      "hand_size": 6,
+      "is_active": false,
+      "is_you": true,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Fyndhorn Elves",
+        "rules": [
+         "{T}: Add {G}."
+        ],
+        "id": "p21",
+        "power": "1",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": true,
+        "name": "Gaea's Cradle",
+        "modified": true,
+        "rules": [
+         "{T}: Add {G} for each creature you control.",
+         ": ",
+         "Creatures you control: 1"
+        ],
+        "id": "p22"
+       },
+       {
+        "tapped": true,
+        "name": "Rejuvenating Springs",
+        "rules": [
+         "{this} enters tapped unless you have two or more opponents.",
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p179"
+       }
+      ],
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 90,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{4}{U}{U}",
+        "name": "Consecrated Sphinx",
+        "rules": [
+         "Flying",
+         "Whenever an opponent draws a card, you may draw two cards."
+        ],
+        "power": "4",
+        "id": "p18",
+        "toughness": "6"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Delighted Halfling",
+        "rules": [
+         "{T}: Add {C}.",
+         "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+        ],
+        "power": "1",
+        "id": "p19",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{1}{G}{G}",
+        "name": "Enduring Vitality",
+        "rules": [
+         "Vigilance",
+         "Creatures you control have \"{T}: Add one mana of any color.\"",
+         "When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+        ],
+        "power": "3",
+        "id": "p20",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{X}{G}{G}",
+        "name": "Invasion of Ikoria",
+        "rules": [
+         "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)",
+         "When {this} enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle."
+        ],
+        "id": "p170"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Mystic Remora",
+        "rules": [
+         "Cumulative upkeep {1}",
+         "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+        ],
+        "id": "p23"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Pact of Negation",
+        "rules": [
+         "Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+        ],
+        "id": "p24",
+        "playable": true
+       }
+      ]
+     },
+     {
+      "hand_size": 4,
+      "graveyard": [
+       {
+        "name": "City of Traitors",
+        "rules": [
+         "When you play another land, sacrifice {this}.",
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p11"
+       }
+      ],
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": false,
+        "name": "Command Tower",
+        "rules": [
+         "{T}: Add one mana of any color in your commander's color identity."
+        ],
+        "id": "p182"
+       },
+       {
+        "tapped": true,
+        "name": "Mana Vault",
+        "rules": [
+         "{this} doesn't untap during your untap step.",
+         "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+         "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+         "{T}: Add {C}{C}{C}."
+        ],
+        "id": "p53"
+       },
+       {
+        "tapped": false,
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p56"
+       }
+      ],
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 90,
+      "life": 39
+     },
+     {
+      "hand_size": 5,
+      "is_active": true,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Minamo, School at Water's Edge",
+        "rules": [
+         "{T}: Add {U}.",
+         "{U}, {T}: Untap target legendary permanent."
+        ],
+        "id": "p46"
+       },
+       {
+        "tapped": false,
+        "name": "Rograkh, Son of Rohgahh",
+        "rules": [
+         "First strike",
+         "Menace",
+         "Trample",
+         "Partner (You can have two commanders if both have partner.)",
+         "Commander 1 time played from the command zone."
+        ],
+        "id": "p9",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Tropical Island",
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p62"
+       }
+      ],
+      "commanders": [
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras",
+      "library_size": 90,
+      "life": 40
+     },
+     {
+      "hand_size": 3,
+      "graveyard": [
+       {
+        "name": "Windswept Heath",
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p38"
+       }
+      ],
+      "is_active": false,
+      "is_you": false,
+      "battlefield": [
+       {
+        "tapped": true,
+        "name": "Ignoble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {B}.",
+         "{T}: Add {R}.",
+         "{T}: Add {G}."
+        ],
+        "id": "p75",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": false
+       },
+       {
+        "tapped": true,
+        "name": "Mount Doom",
+        "rules": [
+         "{T}, Pay 1 life: Add {B}.",
+         "{T}, Pay 1 life: Add {R}.",
+         "{1}{B}{R}, {T}: {this} deals 1 damage to each opponent.",
+         "{5}{B}{R}, {T}, Sacrifice {this} and a legendary artifact: Choose up to two creatures, then destroy the rest. Activate only as a sorcery."
+        ],
+        "id": "p34"
+       },
+       {
+        "tapped": false,
+        "name": "Noble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {G}.",
+         "{T}: Add {W}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p135",
+        "power": "0",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": false,
+        "name": "Ragavan, Nimble Pilferer",
+        "rules": [
+         "Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+         "Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)"
+        ],
+        "id": "p35",
+        "power": "2",
+        "toughness": "1",
+        "summoning_sick": true
+       },
+       {
+        "tapped": true,
+        "name": "Savannah",
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {W}."
+        ],
+        "id": "p144"
+       },
+       {
+        "tapped": false,
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p37"
+       }
+      ],
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 89,
+      "life": 38
+     }
+    ],
+    "stack": [
+     {
+      "owner": "RogThras",
+      "name": "Faerie Mastermind"
+     }
+    ]
+   }
+  },
+  "seat": {
+   "name": "Kinnan",
+   "commander": "Kinnan, Bonder Prodigy",
+   "decklist": [
+    "1 Kinnan, Bonder Prodigy (commander)",
+    "1 Badgermole Cub",
+    "1 Birds of Paradise",
+    "1 Clever Impersonator",
+    "1 Colossal Skyturtle",
+    "1 Consecrated Sphinx",
+    "1 Delighted Halfling",
+    "1 Drift of Phantasms",
+    "1 Elvish Mystic",
+    "1 Elvish Spirit Guide",
+    "1 Endurance",
+    "1 Enduring Vitality",
+    "1 Faerie Mastermind",
+    "1 Fyndhorn Elves",
+    "1 Gilded Drake",
+    "1 Hullbreaker Horror",
+    "1 Invasion of Ikoria",
+    "1 Llanowar Elves",
+    "1 Nyxbloom Ancient",
+    "1 Phyrexian Metamorph",
+    "1 Prophet of Distortion",
+    "1 Seedborn Muse",
+    "1 Spellskite",
+    "1 Stonework Packbeast",
+    "1 Subtlety",
+    "1 Thrasios, Triton Hero",
+    "1 Trophy Mage",
+    "1 Valley Floodcaller",
+    "1 Wan Shi Tong, Librarian",
+    "1 Chord of Calling",
+    "1 Commandeer",
+    "1 Crop Rotation",
+    "1 Dispel",
+    "1 Dramatic Reversal",
+    "1 Fierce Guardianship",
+    "1 Flusterstorm",
+    "1 Force of Negation",
+    "1 Force of Will",
+    "1 Into the Flood Maw",
+    "1 Legolas's Quick Reflexes",
+    "1 Mental Misstep",
+    "1 Mindbreak Trap",
+    "1 Misdirection",
+    "1 Pact of Negation",
+    "1 Pongify",
+    "1 Sink into Stupor",
+    "1 Swan Song",
+    "1 Fabricate",
+    "1 Finale of Devastation",
+    "1 Green Sun's Zenith",
+    "1 Nature's Rhythm",
+    "1 Reshape",
+    "1 Transmute Artifact",
+    "1 Arcane Signet",
+    "1 Basalt Monolith",
+    "1 Chrome Mox",
+    "1 Fellwar Stone",
+    "1 Grim Monolith",
+    "1 Imposter Mech",
+    "1 Lotus Petal",
+    "1 Mana Vault",
+    "1 Mirage Mirror",
+    "1 Moonsilver Key",
+    "1 Mox Amber",
+    "1 Mox Diamond",
+    "1 Mox Opal",
+    "1 Simic Signet",
+    "1 Sol Ring",
+    "1 Springleaf Drum",
+    "1 Talisman of Curiosity",
+    "1 The One Ring",
+    "1 Copy Enchantment",
+    "1 Mirrormade",
+    "1 Mystic Remora",
+    "1 Rhystic Study",
+    "1 Tezzeret the Seeker",
+    "1 Ancient Tomb",
+    "1 Boseiju, Who Endures",
+    "1 Breeding Pool",
+    "1 City of Brass",
+    "1 Command Tower",
+    "1 Emergence Zone",
+    "1 Flooded Strand",
+    "1 Forest",
+    "1 Gaea's Cradle",
+    "1 Gemstone Caverns",
+    "1 Hedge Maze",
+    "1 Island",
+    "1 Mana Confluence",
+    "1 Misty Rainforest",
+    "1 Otawara, Soaring City",
+    "1 Polluted Delta",
+    "1 Rejuvenating Springs",
+    "1 Scalding Tarn",
+    "1 Shifting Woodland",
+    "1 Treasure Vault",
+    "1 Tropical Island",
+    "1 Verdant Catacombs",
+    "1 Waterlogged Grove",
+    "1 Yavimaya Coast"
+   ],
+   "deck_name": "kinnan.resolved",
+   "index": 3
+  },
+  "game": "20261215-073632-g03-15d3",
+  "expect": [
+   "avoid",
+   "Pact of Negation"
+  ],
+  "why": "round 1: Pact on Faerie Mastermind with an Elf; Kinnan lost at its next upkeep"
  }
 }

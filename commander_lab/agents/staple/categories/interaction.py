@@ -254,6 +254,13 @@ class Counterspell(CardAdviser):
         imp, why = stack_importance(s)
         adj, note, veto = self.economics(s, top, imp)
         stops_win = win is not None and name_of(top) == win.card
+        if veto and getattr(self, "fatal_veto", False):
+            # a loss we would cause ourselves is decided at the victory band (round 1: two pilots countered
+            # Earthcraft / Faerie Mastermind with Pact of Negation, CCA's stack specialist at +31, and lost at the
+            # next upkeep; the card-band hold of -15 could not stop it)
+            return [self.advise(choice, -150.0, f"{note}: casting it loses the game at our next upkeep",
+                                band="victory", timing="hold", features={"importance": imp},
+                                avoid=["self-inflicted loss"])]
         if veto:
             return self._hold(choice, note, features={"importance": imp})
         if stops_win:
@@ -348,6 +355,8 @@ class ManaDrain(Counterspell):
 
 class PactOfNegation(Counterspell):
     """Free now, {3}{U}{U} next upkeep or we lose: only when we can pay it or this is our winning turn."""
+
+    fatal_veto = True
 
     def economics(self, s, top, imp):
         if win_window(s) is not None and s.my_turn:

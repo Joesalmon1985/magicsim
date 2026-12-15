@@ -475,3 +475,14 @@ def test_decide_casts_swat_into_a_counter_war():
     stack = [{"owner": "Me", "name": "Demonic Consultation"}, {"owner": "Opp1", "name": "Force of Will"}]
     req = opp_turn(hand, stack, lands=(), extra=[creature("Tymna the Weaver", 2, 2, is_commander=True)])
     assert decide(a, req).params == {"choice": "h0"}
+
+
+def test_pact_that_cannot_be_paid_is_vetoed_at_the_victory_band_through_the_full_agent():
+    """Round 1 (runs/scs-round1 g01 BlueFarm, g03 Kinnan): Pact of Negation cast on a value spell with too few
+    sources for {3}{U}{U}; the pilot lost at its next upkeep."""
+    a = agent()
+    hand = hand_cards("Pact of Negation", "Brain Freeze")
+    req = opp_turn(hand, [{"owner": "Opp1", "name": "Earthcraft"}], lands=("Plateau",))
+    recs = staple_recs(a, req)
+    assert score_for(recs, "h0") <= -100
+    assert decide(a, req).params != {"choice": "h0"}
