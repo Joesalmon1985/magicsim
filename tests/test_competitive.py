@@ -1247,3 +1247,12 @@ def test_a_pitch_spell_takes_its_alternative_cost_when_the_mana_is_not_there():
     req.player_name = "Kinnan"
     d = decide(agent("kinnan", name="Kinnan"), req)
     assert d.params == {"choice": "0"}, d.rationale
+
+
+def test_a_pitch_counter_needs_a_real_threat():
+    # iteration 08 (pod 1, g01-e2d0): Force of Negation pitched against a turn-one Enlightened Tutor (danger 5.5)
+    rows = json.loads((ROOT / "tests/fixtures/iter08-pod1-kinnan.json").read_text(encoding="utf-8"))
+    req = _replay(rows["27"])
+    req.player_name = "Kinnan"
+    d = decide(agent("kinnan", name="Kinnan"), req)
+    assert d.params == {"choice": "no"}, d.rationale

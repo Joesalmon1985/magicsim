@@ -710,6 +710,10 @@ class StackInteractionSpecialist(Specialist):
                 continue
             if how == "pact" and danger < 10:
                 continue
+            if how == "pitch" and danger < ctx.p("pitch_threshold", 7.0):
+                # a pitch counter costs two cards: only for a real threat (iteration 08, pod 1 g01-e2d0: Force of
+                # Negation pitched against a turn-one Enlightened Tutor, danger 5.5)
+                continue
             if how == "pact" and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))) and danger < 10:
                 continue
             cost = 0.0 if how != "mana" else float(parse_cost(role.get("cost", "")).total)
