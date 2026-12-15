@@ -116,6 +116,11 @@ def source_options(name: str, rules: Iterable[str], *, creatures: int = 1, great
                 continue
         restricted = ""
         el = effect.lower()
+        if "target" in el:
+            # an ability with a target is not a mana ability: it uses the stack and cannot pay a cost. Gate run g7
+            # (Sisay g03-817b, rounds 7-9) planned Deathrite Shaman's '{T}: Exile target land card from a graveyard.
+            # Add one mana of any color.' for Derevi's {W}, and the bridge cancelled Derevi three turns running
+            continue
         if "spend this mana only" in el:
             if "legendary" in el:
                 restricted = "legendary"

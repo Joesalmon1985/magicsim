@@ -1873,3 +1873,16 @@ def test_breach_escapes_only_line_pieces_and_tutors():
         req.player_name = "BlueFarm"
         d = decide(agent("bluefarm", name="BlueFarm"), req)
         assert names.get(str(d.params.get("choice"))) != bad, d.rationale
+
+
+def test_an_ability_with_a_target_is_not_a_mana_source():
+    # gate run g7 (Sisay g03-817b, rounds 7-9): Derevi's {W} was planned from Deathrite Shaman's '{T}: Exile target
+    # land card from a graveyard. Add one mana of any color.', which is not a mana ability; Derevi was cancelled
+    from commander_lab.agents.competitive.mana import source_options
+    assert source_options("Deathrite Shaman", ["{T}: Exile target land card from a graveyard. Add one mana of any color."]) == []
+    row = json.loads((ROOT / "tests/fixtures/gate-g7-sisay-deathrite.json").read_text(encoding="utf-8"))["146"]
+    req = _replay(row)
+    req.player_name = "Sisay"
+    d = decide(agent("sisay", name="Sisay"), req)
+    assert d.params.get("choice") == "p74", d.rationale                          # Derevi
+    assert "p34" not in str(d.params.get("mana_plan") or "").split(","), d.params
