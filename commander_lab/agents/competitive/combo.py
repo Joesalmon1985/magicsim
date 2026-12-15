@@ -424,3 +424,81 @@ class PlayManaSpecialist(Specialist):
             c = max(sources, key=srank)
             return [self.rec({"choice": choice_key(c)}, 40.0, f"pay with {c.get('name')}")]
         return []
+
+
+# ---- combat: split a lethal army across opponents -------------------------------------------------------------------
+
+class SplitAttackSpecialist(Specialist):
+    """GCA-001's attack planner scores one defender with the whole attacking set, so an army big enough to kill two
+    or three opponents is sent at one of them (iteration 04, RogThras goldfish g01-a038: 71 attackers into Kinnan at
+    29 life while Sisay sat at 6; three rounds to finish what one swing could). When the attack can kill at least
+    two opponents, this assigns attackers greedily, lowest life first: enough damage for each kill, assuming each of
+    that opponent's untapped creatures blocks one of our biggest attackers, and the rest at the next opponent.
+    Otherwise it leaves the decision to the generalist."""
+
+    id = "split_attack"
+    kinds = ("attackers",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        view = ctx.view
+        if ctx.req.legal.response_type == "boolean" or not ctx.choices:
+            return []
+        mem = ctx.memory.attack_plan
+        if mem.get("turn") == view.turn and mem.get("split"):
+            return []       # already planned this turn; the generalist continues declaring from memory
+        pool = []
+        for c in ctx.choices:
+            if c.get("choice_type") == "special" or choice_key(c) == "all":
+                continue
+            p = view.perms_by_id.get(choice_key(c))
+            if p is None or p.has("defender"):
+                continue
+            dmg = (p.power or 0) * (2 if p.has("double strike") else 1)
+            if dmg > 0:
+                pool.append((dmg, choice_key(c)))
+        pool.sort(key=lambda t: -t[0])
+        opps = sorted((o for o in view.opponents if o.alive and o.life > 0), key=lambda o: o.life)
+        if len(opps) < 2 or not pool:
+            return []
+        assign: dict[str, str] = {}
+        left = list(pool)
+        kills = 0
+        for o in opps:
+            blockers = sum(1 for p in o.creatures if not p.tapped)
+            need = o.life
+            chosen: list[tuple[int, str]] = []
+            # blockers stop our biggest attackers first: send those as the sacrifice, then enough to get through
+            for _ in range(min(blockers, len(left))):
+                chosen.append(left.pop(0))
+            through = 0
+            # take the smallest attackers that still cover the need, keeping the big ones for the next opponent
+            for a in sorted(left, key=lambda t: t[0]):
+                if through >= need:
+                    break
+                chosen.append(a)
+                through += a[0]
+            if through < need:
+                for a in chosen:
+                    if a not in left:
+                        left.append(a)
+                left.sort(key=lambda t: -t[0])
+                break
+            for a in chosen:
+                if a in left:
+                    left.remove(a)
+                assign[a[1]] = o.name
+            kills += 1
+        if kills < 2:
+            return []
+        survivors = [o for o in opps if o.name not in set(assign.values())]
+        killed = [o.name for o in opps if o.name in set(assign.values())]
+        for i, (_, cid) in enumerate(left):
+            # the rest go at the next opponent, or (everyone lethal already) spread as a margin over the kills
+            assign[cid] = survivors[0].name if survivors else killed[i % len(killed)]
+        order = [cid for _, cid in pool if cid in assign]
+        ctx.memory.attack_plan = {"turn": view.turn, "order": order, "declared": [], "defender_by_attacker": assign,
+                                  "primary": opps[0].name, "split": True}
+        ctx.memory.attack_turns.add(view.turn)
+        names = sorted(set(assign.values()))
+        return [self.rec({"attackers": ",".join(order)}, 30.0,
+                         f"split the attack: {kills} lethal ({', '.join(names)})", kills=kills)]

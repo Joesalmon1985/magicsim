@@ -938,3 +938,25 @@ def test_iteration_04_sisay_vault_and_gemstone_caverns():
     assert picked == "Gran-Gran", why
     assert run("247")[0] == "no"      # ICON_GOOD: already untapped
     assert run("203")[0] == "no"      # 6 mana, 37 life: take the 1 damage
+
+
+def test_a_lethal_army_is_split_across_opponents():
+    # iteration 04 (RogThras goldfish g01-a038): 71 Squirrel-heavy attackers all went at Kinnan (29 life) while
+    # Sisay sat at 6; round 10 likewise sent 57 at BlueFarm. Each swing could kill two opponents.
+    import collections
+    rows = json.loads((ROOT / "tests/fixtures/iter04-rogthras-attack.json").read_text(encoding="utf-8"))
+    for i, must_die in (("338", {"Sisay", "Kinnan"}), ("369", {"Sisay", "Kinnan"})):
+        req = _replay(rows[i])
+        req.player_name = "RogThras"
+        a = agent("rogthras", name="RogThras")
+        d = decide(a, req)
+        assert "split the attack" in d.rationale, d.rationale
+        plan = a.memory.attack_plan
+        power = {p["id"]: int(p.get("power") or 0) for b in rows[i]["observation"]["board"] if b.get("is_you")
+                 for p in b["battlefield"]}
+        dealt = collections.Counter()
+        for cid, who in plan["defender_by_attacker"].items():
+            dealt[who] += power.get(cid, 0)
+        life = {b["name"]: b["life"] for b in rows[i]["observation"]["board"]}
+        for who in must_die:
+            assert dealt[who] >= life[who], (who, dealt, life)
