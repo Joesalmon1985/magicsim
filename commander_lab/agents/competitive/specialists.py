@@ -1090,14 +1090,23 @@ class CedhTargetSpecialist(Specialist):
         # Demonic Consultation: name a card that is not in our library (a commander in the command zone or on the
         # battlefield is certainly not there), so the whole library is exiled.
         name = (sorted(st.zones.command) or sorted(n for n in st.zones.battlefield) or ["Thassa's Oracle"])[0]
+        why = "not in our library"
+        oracle = any(mine(ctx, it) and _name(it) == "Thassa's Oracle" for it in stack_items(ctx)) \
+            or any(h.name == "Thassa's Oracle" for h in ctx.view.hand)
+        best = st.best
+        if not oracle and best is not None and len(best.missing) == 1 and best.missing[0] in best.in_library:
+            # tutor mode (no Oracle to win with): name the missing piece, as the SCS Consultation adviser does. Gate
+            # run bf-v4 (BlueFarm g01-b575, round 10) cast Consultation as a tutor for Underworld Breach with Oracle
+            # in the graveyard, and this rule named Ancient Tomb, which would exile the whole library
+            name, why = best.missing[0], "the missing piece"
         if ctx.choices:
             for i, c in enumerate(ctx.choices):
                 d = str(c.get("description") or c.get("name") or "")
                 if d == name:
                     # the frozen GCA-001 sequencing specialist scores choice i at 1 - 0.01 * i; the engine lists
                     # every card name (over 30,000), so offset that or a late name could never win
-                    return [self.rec({"choice": choice_key(c)}, 30.0 + 0.01 * i, f"name {name}: not in our library")]
-        return [self.rec({"text": name}, 30.0, f"name {name}: not in our library")]
+                    return [self.rec({"choice": choice_key(c)}, 30.0 + 0.01 * i, f"name {name}: {why}")]
+        return [self.rec({"text": name}, 30.0, f"name {name}: {why}")]
 
     def _spell_target(self, ctx: Context, choices: list[dict[str, Any]]) -> list[Recommendation]:
         out = []

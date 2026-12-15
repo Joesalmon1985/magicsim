@@ -2173,3 +2173,17 @@ def test_tainted_pact_as_a_tutor_takes_the_missing_piece_and_never_empties_the_l
             req.player_name = "BlueFarm"
             d = decide(a, req)
             assert d.params.get("choice") == want, (key, d.rationale)
+
+
+def test_demonic_consultation_as_a_tutor_names_the_missing_piece():
+    # gate run bf-v4 (BlueFarm g01-b575, round 10): Thassa's Oracle in the graveyard, Consultation cast as a tutor for
+    # Underworld Breach, and the name rule named Ancient Tomb (not in the library), exiling it all. The fixture is
+    # row 314's state (Consultation on the stack, 64 cards left) with row 381's name prompt, choices trimmed
+    from tests.staple_fixtures import agent as scs_agent
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-v4-consultation-name.json").read_text(encoding="utf-8"))["314+381"]
+    names = {str(c["index"]): c["description"] for c in r["legal"]["choices"]}
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert names.get(str(d.params.get("choice"))) == "Underworld Breach", d.rationale
