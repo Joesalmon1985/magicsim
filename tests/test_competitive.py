@@ -1701,3 +1701,31 @@ def test_the_hunt_lets_each_thrasios_draw_resolve_before_the_next_untap():
         picks.append(decide(agent("kinnan", name="Kinnan"), req).params.get("choice"))
     # 158: the draw (empty stack); 159 and 172: Thrasios on the stack, no Basalt untap and no second draw
     assert picks == ["p137", "no", "no"], picks
+
+
+def test_without_mount_doom_the_sisay_engine_untaps_lands_for_sisays_colours_and_fetches_it():
+    # gate run g4 (Sisay g02-942a, rounds 8-9): Derevi, Emiel and Gaea's Cradle floated 996 green and a white, 331
+    # blinks a turn until the decision cap. The fetch read WUBRG from the pool only, and Derevi untapped only the
+    # Cradle. Plateau (R) was untapped and Derevi could untap Forbidden Orchard (B) and Tundra (U)
+    import copy
+    row = json.loads((ROOT / "tests/fixtures/gate-g4-sisay-fetch.json").read_text(encoding="utf-8"))["217"]
+    req = _replay(row)
+    req.player_name = "Sisay"
+    d = decide(agent("sisay", name="Sisay"), req)
+    assert "untap Forbidden Orchard" in d.rationale, d.rationale
+    # Orchard and Tundra untapped, W and G floating: Sisay's {W}{U}{B}{R}{G} is offered and paid from both
+    row = copy.deepcopy(row)
+    me = next(p for p in row["observation"]["board"] if p.get("is_you"))
+    for c in me["battlefield"]:
+        if c["name"] in ("Forbidden Orchard", "Tundra"):
+            c["tapped"] = False
+    sis = next(c for c in me["battlefield"] if c["name"] == "Sisay, Weatherlight Captain")
+    row["legal"]["choices"].append({"id": sis["id"], "name": sis["name"], "action": "activate",
+                                    "playable_abilities": ["{W}{U}{B}{R}{G}: Search your library for a legendary "
+                                                           "permanent card with mana value less than Sisay's power"]})
+    req = _replay(row)
+    req.player_name = "Sisay"
+    d = decide(agent("sisay", name="Sisay"), req)
+    assert d.params.get("choice") == sis["id"] and "Mount Doom" in d.rationale, d.rationale
+    plan = d.params["mana_plan"].split(",")
+    assert plan[:2] == ["WHITE", "GREEN"] and len(plan) == 5, plan

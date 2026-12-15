@@ -8,7 +8,8 @@ the engine asking in a different order):
 
 1. ping: Mount Doom untapped and {1}{B}{R} floating, keeping enough to continue: activate it (1 damage to each
    opponent);
-2. fetch: Mount Doom not on the battlefield, Sisay out and WUBRG floating plus a blink to spare: Sisay finds it
+2. fetch: Mount Doom not on the battlefield, Sisay out and WUBRG from the pool or untapped lands (Derevi untaps the
+   lands for missing colours), with a blink to spare: Sisay finds it
    (mana value 0 is always below her power);
 3. tap the source for mana;
 4. blink Derevi: target Mount Doom with the trigger when it is tapped and the pool covers blink + ping + the next
@@ -91,6 +92,46 @@ def _tap_entry(t: tuple[Any, int, int, bool]) -> str:
     return f"{t[0].id}:{t[1]}" if t[2] > 1 else str(t[0].id)
 
 
+def colour_sources(ctx: Context, fp: dict[str, int], colours: str, *, painless: bool = False,
+                   extra: frozenset[str] = frozenset()) -> tuple[list[str], dict[str, Any], list[str]]:
+    """Each of ``colours`` from the pool when floating, else from a different untapped permanent (painless first; a
+    painful one only above 12 life, never with ``painless``). Returns (colours paid from the pool, colour -> tap,
+    colours no source covers), the taps assigned by a small search so one dual land is not spent on the wrong colour."""
+    left = dict(fp)
+    from_pool: list[str] = []
+    need: list[str] = []
+    for col in colours:
+        if left.get(col, 0) > 0:
+            left[col] -= 1
+            from_pool.append(col)
+        else:
+            need.append(col)
+    opts = {}
+    for col in need:
+        cands = colour_taps(ctx, col) + [t for t in colour_taps(ctx, col, tapped=True) if str(t[0].id) in extra]
+        opts[col] = [t for t in cands if not (t[3] and (painless or ctx.view.me.life <= 12))]
+    best: dict[str, Any] = {}
+
+    def search(i: int, used: set[str], got: dict[str, Any]) -> None:
+        nonlocal best
+        if len(got) > len(best):
+            best = dict(got)
+        if i == len(need) or len(best) == len(need):
+            return
+        col = need[i]
+        for t in opts[col]:
+            if str(t[0].id) not in used:
+                got[col] = t
+                search(i + 1, used | {str(t[0].id)}, got)
+                del got[col]
+                if len(best) == len(need):
+                    return
+        search(i + 1, used, got)
+
+    search(0, set(), {})
+    return from_pool, best, [c for c in need if c not in best]
+
+
 def ping_plan(ctx: Context, fp: dict[str, int]) -> tuple[str, int] | None:
     """A mana_plan for Mount Doom's {1}{B}{R}: B and R from the pool when floating, else from untapped permanents
     (painless first); the {1} from the pool. Returns (plan, pool mana spent) or None.
@@ -163,7 +204,10 @@ class SisayEngineSpecialist(Specialist):
             mem.clear()
             mem.update(turn=view.turn, life0=sum(lives), pings=0)
         dealt = mem["life0"] - sum(lives)
-        ok, guard = loop_guard(ctx, "sisay_engine", total + 10 * dealt, cap=int(ctx.p("sisay_loop_cap", 900)),
+        # floating mana past a hundred is not progress: g4 (Sisay g02-942a) floated 996 green it could not use and
+        # ran 331 blinks a turn until the game's decision cap
+        useful = min(total, int(ctx.p("sisay_pool_progress_cap", 100)))
+        ok, guard = loop_guard(ctx, "sisay_engine", useful + 10 * dealt, cap=int(ctx.p("sisay_loop_cap", 900)),
                                patience=int(ctx.p("sisay_loop_patience", 12)))
         if not ok:
             return []
@@ -190,12 +234,17 @@ class SisayEngineSpecialist(Specialist):
                                  line=state["line"], engine=state,
                                  combo_intent=intent(DOOM, "damage to each opponent"))]
         # 2. fetch Mount Doom with Sisay
+        # each colour from the pool or an untapped permanent (fetch_plan): gate run g4 (Sisay g02-942a, rounds 8-9)
+        # floated 996 green and a white with Plateau untapped and Tundra and Forbidden Orchard for Derevi to untap,
+        # and never fetched Doom: the fetch read the colours from the pool only
         sisay = perm_named(ctx, SISAY)
-        if doom is None and sisay is not None and all(fp.get(k, 0) >= 1 for k in "WUBRG") \
-                and total >= SISAY_COST + (0 if source_ready else BLINK):
-            r = go(SISAY, intent(SISAY, "search your library", targets=[DOOM]), "Sisay finds Mount Doom")
-            if r:
-                return r
+        sp = fetch_plan(ctx, fp) if doom is None and sisay is not None and not sisay.tapped else None
+        if sp is not None and (source_ready or total - sp[1] >= BLINK):
+            c = activate_choice(ctx, SISAY)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c), "mana_plan": sp[0]}, 120.0,
+                                 f"{state['line']}: Sisay finds Mount Doom", line=state["line"], engine=state,
+                                 combo_intent=intent(SISAY, "search your library", targets=[DOOM]))]
         # 3. tap every productive source that is untapped (the one with the wanted colour first)
         for sname, syield, sfrag, _c in sorted(engine_sources(ctx), key=lambda s: (s[0] != name, -s[1])):
             if can_tap(ctx, perm_named(ctx, sname)):
@@ -225,6 +274,17 @@ class SisayEngineSpecialist(Specialist):
             # green-only pool from Gaea's Cradle could never ping, and was tapped again for Emiel's {3})
             if doom is not None and doom.tapped and all(colours.values()) and after >= 1 + BLINK:
                 return DOOM
+            if doom is None and sisay is not None and after >= 2 * BLINK:
+                # no Doom yet: untap a land that makes a colour Sisay's fetch still lacks
+                _p, _t, lack = colour_sources(ctx, fp, "WUBRG", painless=True)
+                if lack:
+                    # the tapped land whose untap covers one more colour (an any-colour land may be needed for B
+                    # while the assignment gave it U)
+                    for t in sorted({str(t[0].id): t for k in "WUBRG" for t in colour_taps(ctx, k, tapped=True)
+                                     if not t[3]}.values(), key=lambda t: t[2]):
+                        if len(colour_sources(ctx, fp, "WUBRG", painless=True,
+                                              extra=frozenset({str(t[0].id)}))[2]) < len(lack):
+                            return t[0].name
             # a missing colour: untap a tapped permanent that makes it, with a blink to spare
             missing = [k for k, ok in colours.items() if not ok]
             if doom is not None and missing and after >= 2 * BLINK:
@@ -251,6 +311,15 @@ class SisayEngineSpecialist(Specialist):
             return go(EMIEL, intent(EMIEL, "exile another target creature", targets=[DEREVI, target],
                                     answers=TRIGGER_ANSWERS), f"blink Derevi to untap {target} (pool {total})")
         return []
+
+
+def fetch_plan(ctx: Context, fp: dict[str, int]) -> tuple[str, int] | None:
+    """A mana_plan for Sisay's {W}{U}{B}{R}{G}: each colour from the pool or a different untapped permanent.
+    Returns (plan, pool mana spent) or None."""
+    from_pool, taps, missing = colour_sources(ctx, fp, "WUBRG")
+    if missing:
+        return None
+    return ",".join([POOL_WORDS[c] for c in from_pool] + [_tap_entry(t) for t in taps.values()]), len(from_pool)
 
 
 # ---- what Sisay fetches: her power and tiers (docs/briefs/cca-001-sisay-design.md, sections 3 and 7) ----------------
