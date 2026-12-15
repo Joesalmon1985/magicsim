@@ -518,3 +518,62 @@ class SplitAttackSpecialist(Specialist):
         names = sorted(set(assign.values()))
         return [self.rec({"attackers": ",".join(order)}, 30.0,
                          f"split the attack: {kills} lethal ({', '.join(names)})", kills=kills)]
+
+
+# ---- Derevi's triggers outside the engine: untap our mana ----------------------------------------------------------
+
+DEREVI_NAME = "Derevi, Empyrial Tactician"
+
+
+class DereviSpecialist(Specialist):
+    """Derevi: 'Whenever Derevi enters or a creature you control deals combat damage to a player, you may tap or untap
+    target permanent.' The catalogue reads it as harmful, so the generalist aimed every trigger at our own Gemstone
+    Caverns and then answered 'Tap that permanent?' yes, undoing each untap (iteration 04, Sisay goldfish g01-25eb:
+    7-10 triggers a combat, no mana). Each trigger now targets a different tapped mana source of ours, biggest yield
+    first (Gaea's Cradle, Bloom Tender, then other mana permanents); 'Untap that permanent?' yes, 'Tap that
+    permanent?' no. The engine loop's own intents (score 90) still lead while it runs."""
+
+    id = "derevi"
+    kinds = ("target", "ask")
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        from ..generalist.specialists import pending_source
+        if perm_named(ctx, DEREVI_NAME) is None:
+            return []
+        msg = (ctx.req.message or "").lower()
+        if ctx.kind == "ask":
+            if msg.startswith("untap that permanent"):
+                return [self.rec({"choice": "yes"}, 20.0, "Derevi: untap our mana source")]
+            if msg.startswith("tap that permanent"):
+                return [self.rec({"choice": "no"}, 20.0, "Derevi: never tap our own permanent")]
+            return []
+        if pending_source(ctx) != DEREVI_NAME or "permanent" not in msg:
+            return []
+        mem = ctx.memory.__dict__.setdefault("cedh_derevi", {})
+        stamp = (ctx.view.turn, ctx.req.step)
+        if mem.get("stamp") != stamp:
+            mem.clear()
+            mem["stamp"], mem["used"] = stamp, set()
+        mine_ids = {p.id: p for p in ctx.view.me.battlefield}
+        creatures = len(ctx.view.me.creatures)
+        best, best_score = None, 0.0
+        for c in ctx.choices:
+            key = choice_key(c)
+            p = mine_ids.get(key)
+            if p is None or not p.tapped or key in mem["used"]:
+                continue
+            if p.name == "Gaea's Cradle":
+                y = creatures
+            elif p.name == "Bloom Tender":
+                y = len(colours_among_permanents(ctx))
+            else:
+                prod = colours_produced(ctx, p.name, list(p.rules or []) or None)
+                if not prod and not any("add" in r.lower() for r in (p.rules or [])):
+                    continue
+                y = 1 + 0.1 * len(prod)
+            if y > best_score:
+                best, best_score = key, y
+        if best is None:
+            return []
+        mem["used"].add(best)
+        return [self.rec({"choice": best}, 20.0, f"Derevi: untap our tapped mana source ({best_score:g})")]

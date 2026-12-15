@@ -1009,3 +1009,20 @@ def test_commander_cast_colour_prompt_pays_the_scarce_colour():
         req.player_name = "Kinnan"
         d = decide(a, req)
     assert d.params == {"choice": "0"} and "needs U" in d.rationale, d.rationale
+
+
+def test_derevi_combat_triggers_untap_different_mana_sources():
+    # iteration 04 (Sisay goldfish g01-25eb): every combat-damage trigger targeted our Gemstone Caverns and the
+    # 'Tap that permanent?' answers undid the untaps
+    rows = json.loads((ROOT / "tests/fixtures/iter04-sisay-derevi.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    picks = []
+    for i in ("214", "215", "216", "217"):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        picks.append(decide(a, req).params["choice"])
+    assert len(set(picks)) == 4, picks
+    for i, want in (("223", "yes"), ("225", "no")):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        assert decide(a, req).params == {"choice": want}
