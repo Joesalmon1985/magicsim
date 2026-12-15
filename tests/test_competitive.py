@@ -1815,3 +1815,18 @@ def test_an_enchantment_that_grants_a_mana_ability_is_not_itself_a_mana_source()
         d = decide(agent("sisay", name="Sisay"), req)
         assert d.params.get("choice") == want, d.rationale
         assert "p83" not in str(d.params.get("mana_plan") or "").split(","), d.params
+
+
+def test_gemstone_caverns_choose_color_prompt_pays_the_cost():
+    # gate run g6 (Sisay g03-5981, round 9): Mount Doom's ping auto-tapped Gemstone Caverns and its 'Choose color'
+    # prompt was answered Blue; the payment failed, the bridge marked Doom failed for the turn, and 64 blinks went by
+    # with 126 green floating and no further ping
+    rows = json.loads((ROOT / "tests/fixtures/gate-g6-sisay-gemstone.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    picks = []
+    for i in ("1110", "1111", "1112"):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        picks.append(decide(a, req).params.get("choice"))
+    assert picks[:2] == ["p108", "2"], picks
+    assert str(picks[2]) == "3", picks          # Red (Bayou, untapped, makes the black)

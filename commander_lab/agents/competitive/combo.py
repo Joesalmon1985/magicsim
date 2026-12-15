@@ -412,7 +412,11 @@ class PaymentSpecialist(Specialist):
             return []
         msg = (ctx.req.message or "").lower()
         need = list(p["pips"])
-        if ctx.kind == "choose_choice" and ("color of mana" in msg or "mana color" in msg):
+        # 'Choose color' (Gemstone Caverns) and 'Pick the type of mana to produce' too: gate run g6 (Sisay g03-5981,
+        # round 9) answered Gemstone's prompt Blue for Mount Doom's {1}{B}{R}, the payment failed, the bridge marked
+        # Doom failed for the turn, and 64 blinks went by with 126 green floating and no ping
+        if ctx.kind == "choose_choice" and ("color of mana" in msg or "mana color" in msg or msg == "choose color"
+                                            or "type of mana to produce" in msg):
             # 'Pick a mana color' too (iteration 04, Kinnan goldfish g01-5696: Kinnan's {1}{G}{U} was cast twice
             # with Green picked, the payment failed and two turns went by). Colours already floating are paid;
             # of the rest, the one our other untapped sources make least, since the engine's auto-payment takes
