@@ -182,7 +182,7 @@ def test_lab_all_pieces_available_casts_oracle_first():
     hand = [card("Thassa's Oracle", id="pO", mana_cost="{U}{U}"), card("Demonic Consultation", id="pD", mana_cost="{B}")]
     req = request(me=_bf_me(hand), opps=OPPS, choices=[cast("Thassa's Oracle", "pO", "{U}{U}")])
     d = decide(a, req)
-    assert d.params == {"choice": "pO"}, d.rationale
+    assert d.params.get("choice") == "pO", d.rationale   # plus a mana_plan keeping the line mana
     assert "oracle_consultation" in d.rationale
 
 
@@ -255,7 +255,7 @@ def test_lab_protection_casts_silence_before_going_off():
     req = request(me=_bf_me(hand, lands=("Underground Sea", "Island", "Swamp", "Plateau")), opps=opps,
                   choices=[cast("Thassa's Oracle", "pO", "{U}{U}"), cast("Silence", "pS", "{W}")])
     d = decide(a, req)
-    assert d.params == {"choice": "pS"}, d.rationale
+    assert d.params.get("choice") == "pS", d.rationale
 
 
 def test_lab_opposing_interaction_counter_war_protects_our_spell():
@@ -288,7 +288,7 @@ def test_lab_disrupted_line_recovers_to_the_other_payoff():
                 graveyard=[{"name": "Demonic Consultation"}])
     req = request(me=me, opps=OPPS, choices=[cast("Thassa's Oracle", "pO", "{U}{U}")])
     d = decide(a, req)
-    assert d.params == {"choice": "pO"} and "oracle_pact" in d.rationale
+    assert d.params.get("choice") == "pO" and "oracle_pact" in d.rationale
 
 
 def test_tainted_pact_declines_every_card():
@@ -2294,3 +2294,17 @@ def test_a_mana_plan_spends_sacrificed_sources_after_metalcraft_ones():
         d = decide(a, req)
         plan = str(d.params.get("mana_plan") or "").split(",")
         assert "p80" in plan and "p128" in plan and plan.index("p80") < plan.index("p128"), d.params
+
+
+def test_a_line_spell_is_paid_by_a_plan_that_keeps_the_partners_colour():
+    # gate run bf-val50 (BlueFarm g04-91eb, round 8): Thassa's Oracle cast for the Tainted Pact line with no mana plan
+    # (Gemstone Caverns, without a luck counter, read as black); the engine paid Oracle with Badlands, the only {B}
+    # left for the Pact, and the trigger resolved for nothing. Badlands (p72) must stay untapped
+    from tests.staple_fixtures import agent as scs_agent
+    r = json.loads((ROOT / "tests/fixtures/gate-val50-g04-gemstone.json").read_text(encoding="utf-8"))["157"]
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        plan = [e.split(":")[0] for e in str(d.params.get("mana_plan") or "").split(",") if e]
+        assert plan and "p72" not in plan and "p95" not in plan, d.params

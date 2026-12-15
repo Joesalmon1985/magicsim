@@ -112,7 +112,7 @@ def test_silence_on_our_turn_before_the_win_when_opponents_hold_interaction():
          player("Opp3", hand_size=5)]
     req = request(me=me_player(hand, lands=("Plains", "Underground Sea", "Island", "Swamp")), opps=o,
                   choices=[cast("Silence", "pS"), cast("Thassa's Oracle", "pO"), cast("Demonic Consultation", "pD")])
-    assert decide(a, req).params == {"choice": "pS"}
+    assert decide(a, req).params.get("choice") == "pS"
 
 
 # ---- Rhystic Study + opposing sequencing --------------------------------------------------------------------------

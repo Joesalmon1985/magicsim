@@ -71,7 +71,7 @@ def test_oracle_plus_consultation_planner_line_is_cast_by_the_full_agent():
     hand = [card("Thassa's Oracle", id="pO"), card("Demonic Consultation", id="pD")]
     req = request(me=me_player(hand), opps=opps(), choices=[cast("Thassa's Oracle", "pO"), cast("Demonic Consultation", "pD")])
     d = decide(a, req)
-    assert d.params == {"choice": "pO"}, "Oracle first; the partner answers its trigger"
+    assert d.params.get("choice") == "pO", "Oracle first; the partner answers its trigger"
 
 
 def test_oracle_plus_consultation_unfamiliar_deck_scs_plays_the_line():

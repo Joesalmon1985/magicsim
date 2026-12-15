@@ -326,6 +326,12 @@ def build_plan(view, catalogue=None, identity: str = "") -> ManaPlan:
         if p.is_creature and p.summoning_sick and not (haste_all or ability_haste or p.has("haste")):
             continue
         rules = list(p.rules) or list((p.card or {}).get("rules", []))
+        if any("luck counter on it, instead add" in str(r).lower() for r in rules) and \
+                not any("luck" in str(k).lower() and v for k, v in (p.counters or {}).items()):
+            # Gemstone Caverns makes a colour only with a luck counter (begun on the battlefield). Gate run bf-val50
+            # (BlueFarm g04-91eb, round 8) counted a land-drop Caverns as black, no plan kept Badlands' {B}, and the
+            # Oracle trigger resolved without Tainted Pact
+            rules = ["{T}: Add {C}."]
         if any("of the exiled card's colors" in r for r in rules):
             # Chrome Mox: one mana of the imprinted card's colours, which the engine shows as '[Imprinted card - X]'
             # (none without an imprint). Gate run bf-base (BlueFarm g02-1049, round 5) counted nothing from a Mox
@@ -672,8 +678,20 @@ def plan_if_needed(view, plan: ManaPlan, cost: Cost | str, reserve: Cost | None)
     if cost.x or cost.phyrexian:
         return None
     explicit = explicit_mana_plan(view, plan, cost, reserve)
+    if explicit is None and reserve is not None and reserve.pips and reserve.generic:
+        # the reserve's generic may come from the hand (Simian Spirit Guide, a ritual): keep at least its colours.
+        # Gate run bf-val50 (BlueFarm g04-91eb, round 8): Tainted Pact's {1}{B} was reserved, only Badlands could
+        # keep the {B} on the battlefield, no plan was made and the auto-tap spent Badlands on Oracle's generic
+        reserve = Cost(pips=list(reserve.pips), generic=0)
+        explicit = explicit_mana_plan(view, plan, cost, reserve)
     if explicit is None:
         return None
+    if reserve is not None:
+        # a line's mana is reserved: send the plan that keeps it. The battlefield-order simulation below is not
+        # XMage's auto-tap (see the end of this function): gate run bf-val50 (BlueFarm g04-91eb, round 8) judged
+        # the reserve safe, sent no plan, and the engine paid Thassa's Oracle with Badlands, the only {B} left for
+        # Tainted Pact; the trigger resolved for nothing and the game timed out
+        return explicit
     auto = auto_tap_outcome(view, plan, cost)
     if auto is None:
         return explicit
