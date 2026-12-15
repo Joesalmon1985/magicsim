@@ -1107,3 +1107,17 @@ def test_necropotence_respects_its_per_turn_cap():
     me["life"] = 40
     picks = [decide(a, request(me=me, opps=OPPS, choices=[necro])).params for _ in range(10)]
     assert picks.count({"choice": "pN"}) <= 6, picks
+
+
+def _iter05_kinnan(i):
+    r = json.loads((ROOT / "tests/fixtures/iter05-kinnan.json").read_text(encoding="utf-8"))[i]
+    req = _replay(r)
+    req.player_name = "Kinnan"
+    return decide(agent("kinnan", name="Kinnan"), req)
+
+
+def test_finale_is_cast_when_the_board_makes_it_lethal():
+    # iteration 05 (Kinnan goldfish g01-1ec1): X=15 with 13 creatures against 30 and 10 life was held because X was
+    # below the highest life total; Kinnan decked the next turn
+    d = _iter05_kinnan("566")
+    assert d.params == {"choice": "p124"} and "finisher" in d.rationale, d.rationale

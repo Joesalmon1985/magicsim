@@ -528,8 +528,11 @@ class CardAdviserSpecialist(Specialist):
         view = ctx.view
         x = st.mana.total + pool_total(ctx) - 2
         lives = [o.life for o in view.opponents if o.alive and o.life > 0]
-        attackers = sum(1 for p in view.me.battlefield if p.is_creature) + 1
-        if view.my_turn and view.is_main_phase and lives and x >= max(10, max(lives)) and attackers >= len(lives):
+        attackers = sum(1 for p in view.me.battlefield if p.is_creature and not p.tapped) + 1
+        # lethal by the board, not by X alone (iteration 05, Kinnan goldfish g01-1ec1: X=11 with 11 creatures
+        # against 30 and 10 life was held because X < 30; Kinnan decked the next turn)
+        if view.my_turn and view.is_main_phase and view.precombat and lives and x >= 10 \
+                and finale_lethal(ctx, x):
             return [self.rec(key, 60.0, f"Finale as the finisher: X={x}, {attackers} hasty attackers at +{x}/+{x}",
                              adviser="finale", finisher=1)]
         best = st.best
@@ -965,6 +968,28 @@ def view_main(ctx: Context) -> bool:
     return bool(ctx.view.my_turn and ctx.view.is_main_phase and not ctx.view.stack)
 
 
+def finale_lethal(ctx: Context, x: int) -> bool:
+    """Finale of Devastation at X (10 or more): our untapped creatures and the one it fetches get +X/+X and haste.
+    Lethal when, after each untapped opposing creature blocks one of our biggest attackers, the rest kill every
+    opponent (greedy: lowest life first, biggest attackers first)."""
+    if x < 10:
+        return False
+    lives = sorted(o.life for o in ctx.view.opponents if o.alive and o.life > 0)
+    if not lives:
+        return False
+    hits = sorted((max(0, p.power) + x for p in ctx.view.me.creatures if not p.tapped), reverse=True) + [x]
+    hits.sort(reverse=True)
+    blockers = sum(1 for o in ctx.view.opponents if o.alive for p in o.creatures if not p.tapped)
+    hits = hits[blockers:]
+    for life in lives:
+        dealt = 0
+        while dealt < life and hits:
+            dealt += hits.pop()          # smallest first, so big hits are left for big life totals
+        if dealt < life:
+            return False
+    return True
+
+
 class LoopExecutionSpecialist(Specialist):
     """Runs a recognised productive loop a bounded number of times for a defined outlet, never an open-ended loop.
 
@@ -1100,7 +1125,8 @@ class LoopExecutionSpecialist(Specialist):
         cap = int(ctx.p("loop_iteration_cap", 60))
         if "Finale of Devastation" in st.zones.hand:
             lives = [o.life for o in ctx.view.opponents if o.alive and o.life > 0]
-            x = max(10, max(lives, default=0))
+            x = next((x for x in range(10, max(10, max(lives, default=0)) + 1) if finale_lethal(ctx, x)),
+                     max(10, max(lives, default=0)))
             # {G}{G} comes from lands; X from the pool (each cycle is two actions and nets at least one mana)
             return {"for": "Finale of Devastation", "goal": x, "target": max(cap, int(ctx.p("loop_finisher_cap", 100)),
                                                                               2 * x + 8)}
