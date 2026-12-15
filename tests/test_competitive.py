@@ -1134,3 +1134,24 @@ def test_transmute_artifact_pays_the_difference():
     # iteration 05 (Kinnan goldfish g01-1ec1): 'pay {X} to put it onto the battlefield' was declined with about 9
     # mana open and Basalt Monolith went to the graveyard
     assert _iter05_kinnan("125").params == {"choice": "yes"}
+
+
+def test_sisay_engine_holds_its_pool_stops_at_low_life_and_untaps_doom_only_to_ping():
+    rows = json.loads((ROOT / "tests/fixtures/iter05-sisay-engine.json").read_text(encoding="utf-8"))
+
+    def run(a, k):
+        req = _replay(rows[k])
+        req.player_name = "Sisay"
+        return decide(a, req)
+
+    # iteration 06 (g01-e95d): Emiel's blink on the stack, the pool was spent on Marvin's abilities
+    a = agent("sisay", name="Sisay")
+    for k in ("r6-174", "r6-175"):
+        run(a, k)
+    assert run(a, "r6-176").params == {"choice": "no"}
+    # iteration 05 (g01-8d21): the loop went on at 4 life, paying with Mount Doom's 1-life mana
+    d = run(agent("sisay", name="Sisay"), "r5-low")
+    assert "sisay_engine" not in d.rationale.split(":")[0], d.rationale
+    # and untapped Mount Doom with a green-only pool, which can never ping
+    d = run(agent("sisay", name="Sisay"), "r5-doom")
+    assert "untap Mount Doom" not in d.rationale, d.rationale
