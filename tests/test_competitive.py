@@ -1155,3 +1155,15 @@ def test_sisay_engine_holds_its_pool_stops_at_low_life_and_untaps_doom_only_to_p
     # and untapped Mount Doom with a green-only pool, which can never ping
     d = run(agent("sisay", name="Sisay"), "r5-doom")
     assert "untap Mount Doom" not in d.rationale, d.rationale
+
+
+def test_sisay_engine_pays_emiel_instead_of_holding_at_the_payment_prompt():
+    # iteration 07 (Sisay goldfish g01-bb34): the hold answered 'no' to 'Pay {3}Emiel the Blessed', cancelling the
+    # blink; the loop stopped at 20 floating mana
+    rows = json.loads((ROOT / "tests/fixtures/iter07-sisay-pay.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    for k in ("223", "224", "225"):
+        req = _replay(rows[k])
+        req.player_name = "Sisay"
+        d = decide(a, req)
+    assert d.params != {"choice": "no"} and "play_mana" in d.rationale, d.rationale

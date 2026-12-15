@@ -74,7 +74,10 @@ class SisayEngineSpecialist(Specialist):
             # Marvin copying Sisay's search and Marvin's sacrifice, ending the loop)
             top = view.stack[-1] if isinstance(view.stack, list) else None
             src = str((top or {}).get("source_card") or (top or {}).get("name") or "") if isinstance(top, dict) else ""
-            if mem0.get("turn") == view.turn and src in (EMIEL, DEREVI):
+            # a priority prompt only: 'Pay {3}Emiel the Blessed' is the blink's own payment, and 'no' there cancels
+            # it (iteration 07, Sisay goldfish g01-bb34: the loop stopped at 20 floating mana this way)
+            is_priority = (ctx.req.message or "").lower().startswith("play")
+            if is_priority and mem0.get("turn") == view.turn and src in (EMIEL, DEREVI):
                 return [self.rec({"choice": "no"}, 100.0, f"sisay engine: let {src}'s ability resolve, pool held")]
             return []
         if view.me.life <= int(ctx.p("sisay_engine_life_floor", 8)):
