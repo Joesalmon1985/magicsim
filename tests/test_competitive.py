@@ -342,12 +342,43 @@ def test_loop_is_bounded():
     a = agent("kinnan")
     thr = creature("Thrasios, Triton Hero", 1, 3)
     n = 0
-    for _ in range(80):
-        d = decide(a, request(me=_kinnan_me([thr], library=10), opps=OPPS, choices=[BASALT_UNTAP]))
+    for i in range(80):
+        me = _kinnan_me([thr], library=10)
+        me["mana_pool"] = {"C": i}            # each step adds to the pool, as the real loop does
+        d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
         if d.params == {"choice": "pB"}:
             n += 1
-    # library 10, keep 5 -> 5 Thrasios activations -> 20 mana target
+    # library 10, keep 5 -> 5 Thrasios activations -> a pool of 20: the loop stops when it holds that
     assert n == 20
+
+
+def test_loop_stops_when_the_pool_stops_growing_and_runs_in_our_main_phase_only():
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+    n = 0
+    for _ in range(40):
+        me = _kinnan_me([thr], library=60)
+        me["battlefield"][-2]["tapped"] = True    # Basalt tapped: only untaps are offered
+        me["mana_pool"] = {"C": 5}               # and the pool never grows
+        if decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP])).params == {"choice": "pB"}:
+            n += 1
+    assert n <= 4, n
+    # an opponent's turn: no loop (iteration 04 ran it there, for Thrasios, paying from pain lands)
+    me = _kinnan_me([thr], library=60)
+    d = decide(agent("kinnan"), request(me=me, opps=OPPS, choices=[BASALT_UNTAP], active="Sisay"))
+    assert d.params != {"choice": "pB"}, d.rationale
+
+
+def test_the_loop_runs_for_finale_when_it_is_in_hand():
+    # iteration 04 (Kinnan goldfish g01-5696): with Thrasios out the loop always ran for 12 Thrasios draws; Finale
+    # of Devastation, the win, was held at X=12 against 26 life for three turns
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+    fin = card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")
+    me = _kinnan_me([thr], hand=[fin])
+    me["mana_pool"] = {"C": 4}
+    d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
+    assert d.params == {"choice": "pB"} and "Finale of Devastation" in d.rationale, d.rationale
 
 
 # ---- asks: multikicker cap, Pact of Negation ----------------------------------------------------------------------
@@ -463,16 +494,21 @@ def test_loop_outlet_thrasios_is_used_beyond_the_generic_activation_cap():
     a = agent("kinnan")
     thr = creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card of your library..."])
     me = _kinnan_me([thr], library=20)
-    for _ in range(8):                       # run the loop to its target with 20 cards: draws = min(20-5, 12) = 12
+    for _ in range(8):     # run the loop: draws = min(20-5, 12, 10 - hand 0) = 10, paid from the pool
         decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
     rec = next(iter(a.memory.__dict__["cedh_loops"].values()))
-    rec["done"] = rec["target"]              # loop finished
+    rec["met"] = True                        # loop finished
+    me["mana_pool"] = {"C": 40}
     thr_act = {"name": "Thrasios, Triton Hero", "id": thr["id"], "action": "activate", "index": 1,
                "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
-    ds = [decide(a, request(me=me, opps=OPPS, choices=[thr_act])) for _ in range(13)]
-    assert [d.params for d in ds[:12]] == [{"choice": thr["id"]}] * 12   # past the generalist's cap of 3 per turn
-    assert all("loop outlet" in d.rationale for d in ds[:12])
-    assert "loop outlet" not in ds[12].rationale        # the loop's outlet stops at the planned number of draws
+    ds = [decide(a, request(me=me, opps=OPPS, choices=[thr_act])) for _ in range(11)]
+    assert [d.params for d in ds[:10]] == [{"choice": thr["id"]}] * 10   # past the generalist's cap of 3 per turn
+    assert all("loop outlet" in d.rationale for d in ds[:10])
+    assert "loop outlet" not in ds[10].rationale        # the loop's outlet stops at the planned number of draws
+    me["mana_pool"] = {"C": 2}
+    rec["outlet"] = 0
+    d = decide(a, request(me=me, opps=OPPS, choices=[thr_act]))
+    assert "loop outlet" not in d.rationale             # never paid from lands
 
 
 def test_cedh_configs_load_and_name_existing_decks_and_agents():
@@ -960,3 +996,4 @@ def test_a_lethal_army_is_split_across_opponents():
         life = {b["name"]: b["life"] for b in rows[i]["observation"]["board"]}
         for who in must_die:
             assert dealt[who] >= life[who], (who, dealt, life)
+
