@@ -277,14 +277,14 @@ class Counterspell(CardAdviser):
         imp, why = stack_importance(s)
         adj, note, veto = self.economics(s, top, imp)
         stops_win = win is not None and name_of(top) == win.card
-        if veto and getattr(self, "fatal_veto", False):
+        if veto and getattr(self, "fatal_veto", False) and not stops_win:
             # a loss we would cause ourselves is decided at the victory band (round 1: two pilots countered
             # Earthcraft / Faerie Mastermind with Pact of Negation, CCA's stack specialist at +31, and lost at the
             # next upkeep; the card-band hold of -15 could not stop it)
             return [self.advise(choice, -150.0, f"{note}: casting it loses the game at our next upkeep",
                                 band="victory", timing="hold", features={"importance": imp},
                                 avoid=["self-inflicted loss"])]
-        if veto:
+        if veto and not (stops_win and getattr(self, "fatal_veto", False)):   # stopping a win: we lose either way
             return self._hold(choice, note, features={"importance": imp})
         if stops_win:
             return [self.advise(choice, 30.0 + adj, f"stop an imminent win: {win.reason}", band="victory",

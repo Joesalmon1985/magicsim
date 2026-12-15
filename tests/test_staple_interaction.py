@@ -509,3 +509,14 @@ def test_pact_payability_counts_rocks_moxen_and_kinnan():
     st2 = StapleState(ctx=_ctx(a, poor), registry=sp.registry, book=None, deck_cards=[])
     assert _unpayable_next_upkeep(st2)
     _ = catalogue
+
+
+def test_unpayable_pact_is_still_cast_to_stop_an_opposing_win():
+    """We lose either way if the win resolves; the upkeep cost does not matter (agreed with CCA-001, ce7f274)."""
+    a = agent()
+    hand = hand_cards("Pact of Negation", "Brain Freeze")
+    stack = [{"owner": "Opp1", "name": "Thassa's Oracle", "source_card": "Thassa's Oracle",
+              "ability_text": "When Thassa's Oracle enters, look at the top X cards"},
+             {"owner": "Opp1", "name": "Demonic Consultation"}]
+    req = opp_turn(hand, stack, lands=("Plateau",))
+    assert score_for(staple_recs(a, req), "h0") > 0
