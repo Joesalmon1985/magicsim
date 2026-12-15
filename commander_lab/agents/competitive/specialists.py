@@ -219,6 +219,10 @@ def counter_castable(ctx: Context, st: CedhState, counter: str) -> tuple[bool, s
     free = role.get("free", "none")
     e = ctx.catalogue.get(counter) or {}
     cost = role.get("cost") or e.get("mana_cost") or ""
+    if free == "pact":
+        # Pact of Negation costs {0}: 'payable with mana' always held, so the rule that a Pact needs its upkeep or
+        # a win this turn was never applied
+        return True, "pact"
     if st.mana.can_pay(parse_cost(cost)):
         return True, "mana"
     # never pitch a piece of a live line (Thassa's Oracle to Force of Will)
@@ -642,6 +646,11 @@ class StackInteractionSpecialist(Specialist):
                             for it in items[:-1])
         if our_key_below and role_of(name, ctx.catalogue).adviser in ("counterspell", "removal", "redirect"):
             danger = max(danger, 9.0)    # counter war: protect our win attempt / engine
+            # our winning spell below: the game ends before Pact of Negation's upkeep, so Pact is free here (card
+            # analysis, Blue Farm: counter-war danger stopped at 9 and Pact needs 10, so it never protected a win)
+            wins = {p for s in st.statuses if s.line.outcome == "win" for p in s.line.pieces}
+            if any(mine(ctx, it) and _name(it) in wins for it in items[:-1]):
+                danger = 10.0
         threshold = ctx.p("counter_threshold", 5.0)
         if danger < threshold:
             return out

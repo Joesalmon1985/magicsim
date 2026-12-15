@@ -1035,3 +1035,25 @@ def test_x_tutor_pays_only_the_mana_value_of_its_pick():
     req.player_name = "RogThras"
     d = decide(agent("rogthras", name="RogThras"), req)
     assert d.params == {"amount": 3} and "Enduring Vitality" in d.rationale, d.rationale
+
+
+def test_pact_of_negation_protects_our_winning_spell():
+    # card analysis (Blue Farm): counter-war danger stopped at 9 while Pact of Negation needs 10, so Pact never
+    # protected the Oracle; the game ends before Pact's upkeep
+    a = agent("bluefarm")
+    hand = [card("Pact of Negation", id="pP", mana_cost="{0}")]
+    me = _bf_me(hand, lands=(), battlefield_extra=[creature("Thassa's Oracle", 1, 3)])
+    stack = [{"owner": "Me", "name": "Demonic Consultation"}, {"owner": "Kinnan", "name": "Swan Song"}]
+    req = request(me=me, opps=OPPS, stack=stack, active="Me", choices=[cast("Pact of Negation", "pP", "{0}")])
+    assert decide(a, req).params == {"choice": "pP"}
+
+
+def test_pact_of_negation_is_not_cast_without_its_upkeep_unless_we_win():
+    a = agent("bluefarm")
+    hand = [card("Pact of Negation", id="pP", mana_cost="{0}")]
+    me = _bf_me(hand, lands=(), battlefield_extra=[creature("Rhystic Study", 0, 0)])
+    # an opposing spell, not a win: no lands for the {3}{U}{U} upkeep, so no Pact
+    stack = [{"owner": "Kinnan", "name": "Finale of Devastation"}]
+    req = request(me=me, opps=OPPS, stack=stack, active="Kinnan", choices=[cast("Pact of Negation", "pP", "{0}")])
+    d = decide(a, req)
+    assert d.params != {"choice": "pP"} or "pact" in d.rationale and "danger 10" in d.rationale, d.rationale
