@@ -1450,3 +1450,20 @@ def test_an_activation_the_pool_pays_carries_a_pool_mana_plan():
     me["mana_pool"] = {"C": 2}
     d = decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
     assert "mana_plan" not in d.params          # the pool cannot pay it: the bridge pays as before
+
+
+def test_no_phantom_mana_from_arbor_opal_orchard_or_led():
+    # gate run g1: Dryad Arbor took Kinnan's bonus as a 'nonland' creature (RogThras g03), and Mox Opal without
+    # metalcraft, Lion's Eye Diamond and Exotic Orchard against landless opponents counted as mana (BlueFarm g03/g04)
+    from commander_lab.agents.competitive.mana import build_plan
+    from commander_lab.agents.generalist.view import build_view
+    a = agent("kinnan")
+    bf = [creature("Kinnan, Bonder Prodigy", 2, 2), card("Dryad Arbor", power="1", toughness="1",
+                                                        rules=["{T}: Add {G}."]),
+          card("Mox Opal", rules=["Metalcraft — {T}: Add one mana of any color. Activate only if you control three or more artifacts."]),
+          card("Lion's Eye Diamond", rules=["Discard your hand, Sacrifice {this}: Add three mana of any one color."]),
+          land("Exotic Orchard", rules=["{T}: Add one mana of any color that a land an opponent controls could produce."])]
+    me = player("Me", me=True, battlefield=bf, commanders=["Kinnan, Bonder Prodigy"])
+    view = build_view(request(me=me, opps=OPPS, choices=[]), a.catalogue)
+    plan = build_plan(view, a.catalogue)
+    assert plan.total == 1, plan.units()      # Dryad Arbor's {G}, without a Kinnan bonus

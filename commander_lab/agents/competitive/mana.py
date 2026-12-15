@@ -89,7 +89,8 @@ def _symbols_to_units(source: str, syms: str, restricted: str = "") -> list[Unit
 
 
 def source_options(name: str, rules: Iterable[str], *, creatures: int = 1, greatest_power: int = 0,
-                   identity: frozenset[str] = ANY, devotion_any: bool = False) -> list[list[Unit]]:
+                   identity: frozenset[str] = ANY, devotion_any: bool = False,
+                   opposing_lands: bool = True) -> list[list[Unit]]:
     """Alternative productions of one untapped source (one list of units per mana ability), from its rules lines.
 
     Only abilities whose cost is just {T} (optionally with life payment) are counted: an ability that needs other
@@ -120,6 +121,10 @@ def source_options(name: str, rules: Iterable[str], *, creatures: int = 1, great
             else:
                 restricted = "other"
         extra_generic = sum(int(s) for s in _PIP.findall(cost_part) if s.isdigit())
+        if "a land an opponent controls could produce" in el:
+            if opposing_lands:      # Exotic Orchard, Fellwar Stone: nothing without an opposing land (gate run g1,
+                opts.append([Unit(name, ANY, restricted)])  # BlueFarm g03-c451 against inert seats)
+            continue
         if "one mana of any color" in el or "one mana of any one color" in el:
             colors = identity if "commander's color identity" in el else ANY
             opts.append([Unit(name, frozenset(colors), restricted)])
@@ -140,9 +145,6 @@ def source_options(name: str, rules: Iterable[str], *, creatures: int = 1, great
             continue
         if "for each color among permanents you control" in el:
             opts.append([Unit(name, frozenset(c), restricted) for c in sorted(identity)])
-            continue
-        if "of any color that a land an opponent controls could produce" in el:
-            opts.append([Unit(name, ANY, restricted)])
             continue
         if "of any color among legendary creatures" in el:
             opts.append([Unit(name, frozenset(identity), restricted)])
@@ -300,16 +302,28 @@ def build_plan(view, catalogue=None, identity: str = "") -> ManaPlan:
     haste_all = "Samut, Hazoret's Champion" in names
     ability_haste = bool(names & {"Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler"})
     sources: list[ManaSource] = []
+    opposing_lands = any(q.is_land for o in view.opponents for q in o.battlefield)
+    artifacts = sum(1 for q in me.battlefield if "Artifact" in ((q.card or {}).get("types") or []))
     for p in me.battlefield:
         if p.tapped:
+            continue
+        # gate run g1 (BlueFarm g03-c451, g04-61cc): about 30 spells chosen and never paid for, counting mana
+        # from Mox Opal without metalcraft and from Lion's Eye Diamond, which the pilot never sacrifices
+        if p.name == "Mox Opal" and artifacts < 3:
+            continue
+        if p.name == "Lion's Eye Diamond":
             continue
         if p.is_creature and p.summoning_sick and not (haste_all or ability_haste or p.has("haste")):
             continue
         rules = list(p.rules) or list((p.card or {}).get("rules", []))
-        opts = source_options(p.name, rules, creatures=creatures, greatest_power=greatest, identity=ident)
+        opts = source_options(p.name, rules, creatures=creatures, greatest_power=greatest, identity=ident,
+                              opposing_lands=opposing_lands)
         if not opts:
             continue
-        sources.append(ManaSource(id=p.id, name=p.name, options=opts, nonland=not p.is_land,
+        # a land creature (Dryad Arbor) is a land: no extra mana from Kinnan (gate run g1, RogThras g03-0b18: one
+        # phantom mana, and Finale of Devastation's X one too high five turns running)
+        land = p.is_land or "Land" in ((p.card or {}).get("types") or [])
+        sources.append(ManaSource(id=p.id, name=p.name, options=opts, nonland=not land,
                                   one_shot=p.name in ("Lotus Petal", "Lion's Eye Diamond") or "Treasure" in p.name))
     return ManaPlan(sources=sources, life=me.life, kinnan="Kinnan, Bonder Prodigy" in names)
 
