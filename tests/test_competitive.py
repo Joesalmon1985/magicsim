@@ -1759,3 +1759,44 @@ def test_a_hybrid_cost_is_paid_with_one_of_its_colours():
         picks.append(decide(a, req).params.get("choice"))
     assert picks[0] == "p146", picks                    # Vibrance, as recorded
     assert str(picks[2]) in ("3", "4"), picks           # Red or Green, not Blue
+
+
+def test_a_tutor_in_the_graveyard_escapes_with_underworld_breach():
+    # gate runs g4/g5 (BlueFarm g02, rounds 9-10): Underworld Breach and Thassa's Oracle in hand with 16 mana, and
+    # Vampiric Tutor in the graveyard; the line sat at 'develop' to the end. Breach is cast so the tutor escapes
+    import copy
+    row = json.loads((ROOT / "tests/fixtures/gate-g5-bluefarm-breach-tutor.json").read_text(encoding="utf-8"))["265"]
+    r = copy.deepcopy(row)
+    r["legal"]["choices"] = [c for c in r["legal"]["choices"] if c.get("name") not in ("Sol Ring", "Otawara, Soaring City")]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params.get("choice") == "p143" and "Vampiric Tutor escapes" in d.rationale, d.rationale
+    # Breach resolved: Vampiric Tutor is cast with escape
+    r = copy.deepcopy(row)
+    me = next(p for p in r["observation"]["board"] if p.get("is_you"))
+    breach = next(c for c in me["hand"] if c["name"] == "Underworld Breach")
+    me["hand"] = [c for c in me["hand"] if c is not breach]
+    me["battlefield"].append(dict(breach, tapped=False))
+    vamp = next(c for c in me["graveyard"] if c["name"] == "Vampiric Tutor")
+    r["legal"]["choices"] = [c for c in r["legal"]["choices"] if c.get("name") not in
+                             ("Sol Ring", "Otawara, Soaring City", "Underworld Breach")]
+    r["legal"]["choices"].append({"id": vamp["id"], "name": "Vampiric Tutor", "action": "activate",
+                                  "playable_abilities": ["Cast Vampiric Tutor with Escape"]})
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params.get("choice") == vamp["id"] and "escape Vampiric Tutor" in d.rationale, d.rationale
+
+
+def test_escape_exiles_lands_before_tutors_and_combination_pieces():
+    a = agent("bluefarm")
+    gy = [card("Misty Rainforest", id="g1", types=["Land"]), card("Gifts Ungiven", id="g2"),
+          card("Tainted Pact", id="g3"), card("Cabal Ritual", id="g4")]
+    me = player("Me", me=True, graveyard=gy, commanders=["Kraum, Ludevic's Opus", "Tymna the Weaver"])
+    choices = [{"id": c["id"], "name": c["name"], "target_type": "card"} for c in gy]
+    req = request(me=me, opps=OPPS, response_type="index", action_type="GAME_TARGET",
+                  message="Select card to exile (selected 0 of 3, min 3)", choices=choices)
+    req.player_name = "Me"
+    d = decide(a, req)
+    assert d.params.get("choice") == "g1", d.rationale         # the land first, never Tainted Pact or Gifts

@@ -19,7 +19,7 @@ from ...catalogue import fold
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import PASS, Specialist, ability_texts, is_cast
 from .mana import ManaPlan, Unit, parse_cost
-from .plans import BLOCKED, READY, RISKY, TUTOR, Plan, PlanStatus, tutor_can_find
+from .plans import BLOCKED, BREACH, READY, RISKY, TUTOR, Plan, PlanStatus, tutor_can_find
 from .roles import role_of
 
 
@@ -495,6 +495,51 @@ class AssemblySpecialist(Specialist):
                     and best.line.zone_of(name) == "battlefield":
                 out.append(self.rec({"choice": choice_key(c)}, 7.0, f"deploy {name} for {best.line.id}",
                                     line=best.line.id))
+        out.extend(self._escape_tutor(ctx, st))
+        return out
+
+    def _escape_tutor(self, ctx: Context, st: CedhState) -> list[Recommendation]:
+        """A tutor in the graveyard escapes with Underworld Breach (its cost and three other cards): gate runs g4/g5
+        (BlueFarm g02, rounds 9-10) held Breach and Thassa's Oracle with 16 mana and Vampiric Tutor and Ad Nauseam in
+        the graveyard, and g05 held Breach with Gifts Ungiven and Imperial Seal there, and neither tutored. Breach in
+        hand is cast first when the mana covers both; in our main phase (Breach is sacrificed at the end step)."""
+        best = st.best
+        view = ctx.view
+        if best is None or best.stage not in (TUTOR, "develop") or not (view.my_turn and view.is_main_phase) \
+                or view.stack or not best.in_library:
+            return []
+        gy = st.zones.graveyard
+        if len(gy) < 4:
+            return []
+        tutors = []
+        for nm in sorted(gy):
+            role = role_of(nm, ctx.catalogue)
+            if role.adviser != "tutor" or role.get("x"):
+                continue
+            finds = [p for p in best.in_library if tutor_can_find(nm, p, ctx.catalogue)]
+            if finds:
+                cost = (ctx.catalogue.get(nm) or {}).get("mana_cost") or str(role.get("cost") or "")
+                tutors.append((nm, finds[0], cost))
+        if not tutors:
+            return []
+        tutors.sort(key=lambda t: role_of(t[0], ctx.catalogue).get("dest") != "hand")     # to hand, not on top
+        out = []
+        if BREACH in st.zones.battlefield:
+            for nm, piece, _cost in tutors:
+                c = _choice_for(ctx, nm, "cast")
+                if c is not None and c.get("action") == "activate":
+                    out.append(self.rec({"choice": choice_key(c)}, 12.0,
+                                        f"escape {nm} for {piece} ({best.line.id} missing {len(best.missing)})",
+                                        line=best.line.id, target=piece))
+                    break
+        elif BREACH in st.zones.hand:
+            c = _choice_for(ctx, BREACH, "cast")
+            breach_cost = (ctx.catalogue.get(BREACH) or {}).get("mana_cost") or "{1}{R}"
+            for nm, piece, cost in tutors:
+                if c is not None and st.mana.can_pay(parse_cost(breach_cost + cost)):
+                    out.append(self.rec({"choice": choice_key(c)}, 11.0,
+                                        f"cast {BREACH} so {nm} escapes for {piece}", line=best.line.id))
+                    break
         return out
 
 
@@ -880,11 +925,33 @@ class CedhTargetSpecialist(Specialist):
         # counterspell targets: spells on the stack
         if any(c.get("target_type") in ("spell", "stack_object") for c in choices) or "spell" in msg:
             return self._spell_target(ctx, choices)
+        if msg.startswith("select card to exile") and all(_name(c) in st.zones.graveyard for c in choices):
+            return self._escape_exile(ctx, st, choices)
         if all(c.get("target_type") == "card" for c in choices) and self._is_search(ctx, msg):
             return self._tutor_target(ctx, st, choices, msg)
         if "copy" in msg or "to copy" in msg:
             return self._copy_target(ctx, st, choices)
         return []
+
+    def _escape_exile(self, ctx: Context, st: CedhState, choices: list[dict[str, Any]]) -> list[Recommendation]:
+        """Escape's 'exile three other cards from your graveyard': lands first, then cards no line or tutor uses;
+        combination pieces and tutors last. Gate run g4 (BlueFarm g01-44da) exiled Gifts Ungiven, a tutor that
+        could escape next, before two fetch lands."""
+        keep = {p for s_ in st.statuses for p in list(s_.line.pieces) + list(s_.line.outlets)} | {BREACH}
+        out = []
+        for i, c in enumerate(choices):
+            nm = _name(c)
+            role = role_of(nm, ctx.catalogue)
+            if nm in keep:
+                score, why = -30.0, "a combination piece"
+            elif role.adviser in ("tutor", "finale"):
+                score, why = -15.0, "a tutor that can escape"
+            elif "Land" in card_types(ctx, nm):
+                score, why = 10.0, "a land"
+            else:
+                score, why = 2.0, "not needed"
+            out.append(self.rec({"choice": choice_key(c)}, score - 0.001 * i, f"exile {nm} for escape: {why}"))
+        return out
 
     @staticmethod
     def _is_search(ctx: Context, msg: str) -> bool:
