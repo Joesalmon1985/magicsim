@@ -629,6 +629,48 @@ class TymnaSpreadSpecialist(Specialist):
                          f"Tymna: one attacker at each of {hit} unblocked opponents, {hit} cards", draws=hit)]
 
 
+class TymnaDeploySpecialist(Specialist):
+    """Tymna the Weaver is Blue Farm's card engine: a card a turn for each opponent its attackers reach. Cast as any
+    commander (7.0), she lost to Orcish Bowmasters, Professional Face-Breaker and Rhystic Study, which draw or
+    make nothing until an opponent acts: gate run bf-base (BlueFarm g08-62c7) could cast her from round 3 and did
+    in round 7, and the game timed out. With at least two opponents open (no untapped creature) she gains +2 a
+    card (below a tutor for a missing piece, 12); Kraum, a hasty second attacker, gains +3 once Tymna is out or
+    castable."""
+
+    id = "tymna_deploy"
+    kinds = ("priority",)
+    KRAUM = "Kraum, Ludevic's Opus"
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        view = ctx.view
+        if not (view.my_turn and view.is_main_phase) or view.stack:
+            return []
+        open_n = sum(1 for o in view.opponents if o.alive and o.life > 0
+                     and not any(not p.tapped for p in o.creatures))
+        if open_n < 2:
+            return []
+        from .plans import READY, RISKY, TUTOR
+        from .specialists import cedh
+        st = cedh(ctx)
+        if st is not None and st.best is not None and st.best.stage in (READY, RISKY, TUTOR):
+            return []           # a line is ready or one tutor away: that comes first
+        tymna_out = perm_named(ctx, TymnaSpreadSpecialist.TYMNA) is not None
+        out = []
+        for c in ctx.choices:
+            name = str(c.get("name") or "")
+            texts = " ".join(str(t) for t in (c.get("playable_abilities") or [])).lower()
+            casting = c.get("action") == "cast" or texts.startswith("cast ")
+            if not casting:
+                continue
+            if name == TymnaSpreadSpecialist.TYMNA:
+                out.append(self.rec({"choice": choice_key(c)}, 2.0 * min(open_n, 3),
+                                    f"Tymna: up to {open_n} cards a turn from open opponents"))
+            elif name == self.KRAUM and (tymna_out or any(str(x.get("name")) == TymnaSpreadSpecialist.TYMNA
+                                                           for x in ctx.choices)):
+                out.append(self.rec({"choice": choice_key(c)}, 3.0, "Kraum: a hasty second attacker for Tymna's draws"))
+        return out
+
+
 # ---- Derevi's triggers outside the engine: untap our mana ----------------------------------------------------------
 
 DEREVI_NAME = "Derevi, Empyrial Tactician"

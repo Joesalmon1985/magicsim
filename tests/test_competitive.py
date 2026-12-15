@@ -2127,3 +2127,11 @@ def test_tymna_sends_one_attacker_at_each_unblocked_opponent():
     d = decide(a, req)
     names = {str(c.get("id")): c.get("name") for c in rows["205"]["legal"]["choices"]}
     assert names.get(str(d.params.get("choice"))) == plan["p6"], d.rationale    # Kraum, the first declared
+
+
+def test_tymna_is_deployed_over_engines_that_need_opponents_to_act():
+    # gate run bf-base (BlueFarm g08-62c7, round 3): Tymna castable against three open opponents; Professional
+    # Face-Breaker, then Rhystic Study, then Kraum came first and Tymna arrived in round 7. The game timed out
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-base-g08-tymna.json").read_text(encoding="utf-8"))["42"]
+    name, d = _bf_pick(r)
+    assert name == "Tymna the Weaver", d.rationale

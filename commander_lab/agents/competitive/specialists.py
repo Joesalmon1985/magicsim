@@ -1677,7 +1677,7 @@ class ReservationSpecialist(Specialist):
         return out
 
 
-from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, SplitAttackSpecialist, TymnaSpreadSpecialist, DereviSpecialist, HasteFinishSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, SplitAttackSpecialist, TymnaSpreadSpecialist, TymnaDeploySpecialist, DereviSpecialist, HasteFinishSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
 from .combo import haste_hunt, perm_named
 from .sisay import (SISAY_SEARCH, SisayEngineSpecialist, engine_live, sisay_best_fetch, sisay_pick,
                     sisay_power)  # noqa: E402
@@ -1687,5 +1687,5 @@ ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
     ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), PaymentSpecialist(), PlayManaSpecialist(), SisayEngineSpecialist(),
-    SplitAttackSpecialist(), DereviSpecialist(), HasteFinishSpecialist(), BreachLoopSpecialist(), TymnaSpreadSpecialist(),
+    SplitAttackSpecialist(), DereviSpecialist(), HasteFinishSpecialist(), BreachLoopSpecialist(), TymnaSpreadSpecialist(), TymnaDeploySpecialist(),
 ]
