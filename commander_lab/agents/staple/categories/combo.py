@@ -870,6 +870,14 @@ class BrainFreeze(_LoopCard):
         if not names:
             return []
         ev = self.ev(s)
+        if s.me in names and self._oracle_finish(s) and not self._finishes(s, storm_count(s)):
+            # Breach loop into Thassa's Oracle: mill ourselves. Each copy refills the graveyard that every escape
+            # exiles from, and Oracle wins the moment the library is gone. Milling an opponent refills nothing:
+            # gate run bf-v1 (BlueFarm g05-e5ac) milled Kinnan and stalled with two cards of escape fuel
+            return [self.advise(names[s.me], 40.0, "mill ourselves: the Breach loop ends in Thassa's Oracle",
+                                band="combo", target=s.me, combos=["breach_led_brainfreeze"])] + [
+                self.advise(names[o.name], -20.0, f"{o.name}: milling an opponent feeds no escape", target=o.name)
+                for o in opps]
         want_self = self._breach_here(s) and ev.status == "insufficient_fuel" and s.library_size >= 25
         out = []
         if s.me in names:
@@ -881,6 +889,21 @@ class BrainFreeze(_LoopCard):
             out.append(self.advise(names[o.name], 6.0 - 0.01 * o.library_size,
                                    f"{o.name}: smallest library first ({o.library_size})", target=o.name))
         return out
+
+    def _oracle_finish(self, s: "StapleState") -> bool:
+        """Breach on the battlefield and Thassa's Oracle still reachable (hand, graveyard or library, not exiled)."""
+        if not s.controls("Underworld Breach"):
+            return False
+        exiled = {str(c.get("name")) for c in (getattr(s.view, "my_exile", None) or []) if isinstance(c, dict)}
+        return "Thassa's Oracle" not in exiled and "Thassa's Oracle" not in {p.name for p in s.view.me.battlefield}
+
+    def ask(self, s: "StapleState", message: str) -> list[Advice]:
+        """The storm copies keep the original's target, and the milled cards' order does not matter: gate run bf-v1
+        (BlueFarm g05-e5ac) answered 'Change this 1 of 1 target?' yes for every copy."""
+        low = message.lower()
+        if any(k in low for k in ("change this", "already selected", "choose the order")):
+            return [self.advise({"choice": "no"}, 30.0, "Brain Freeze copies keep their target", band="combo")]
+        return []
 
     def threat(self, s: "StapleState", controller: str, zone: str) -> Threat | None:
         if zone == "opp_stack":

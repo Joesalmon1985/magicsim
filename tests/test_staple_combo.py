@@ -536,3 +536,18 @@ def test_breach_simulation_basics():
     assert ok and cyc >= 1
     assert cb.breach_sim(fuel=2, storm=4, my_library=60, opp_libs=[12])[0] is False
     assert cb.breach_sim(fuel=9, storm=2, my_library=2, opp_libs=[90, 90, 90])[0] is False
+
+
+def test_brain_freeze_mills_ourselves_in_a_breach_loop_that_ends_in_thassas_oracle():
+    # gate run bf-v1 (BlueFarm g05-e5ac, round 5): with Breach out, Brain Freeze targeted Kinnan ("smallest library
+    # first"), said yes to retargeting every copy, and the loop stalled: milling an opponent refills no escape fuel
+    import json as _json
+    from pathlib import Path as _P
+    rows = _json.loads((_P(__file__).parent / "fixtures/gate-bf-v1-brain-freeze-target.json").read_text(encoding="utf-8"))
+    from test_competitive import _replay
+    for key, want in (("92", "p1"), ("94", "no")):
+        a = agent("bluefarm", name="BlueFarm")
+        req = _replay(rows[key])
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert str(d.params.get("choice")) == want, (key, d.rationale)
