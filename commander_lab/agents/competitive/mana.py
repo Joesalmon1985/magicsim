@@ -326,6 +326,16 @@ def build_plan(view, catalogue=None, identity: str = "") -> ManaPlan:
         if p.is_creature and p.summoning_sick and not (haste_all or ability_haste or p.has("haste")):
             continue
         rules = list(p.rules) or list((p.card or {}).get("rules", []))
+        if any("of the exiled card's colors" in r for r in rules):
+            # Chrome Mox: one mana of the imprinted card's colours, which the engine shows as '[Imprinted card - X]'
+            # (none without an imprint). Gate run bf-base (BlueFarm g02-1049, round 5) counted nothing from a Mox
+            # imprinted with Valley Floodcaller and missed Breach + an escaped Vampiric Tutor by that one mana
+            imp = [r.split("-", 1)[1].strip(" ]") for r in rules if r.startswith("[Imprinted card")]
+            cols = frozenset(c for n in imp for c in re.findall(r"[WUBRG]", ((catalogue.get(n) if catalogue else None)
+                                                                              or {}).get("mana_cost") or ""))
+            if cols:
+                sources.append(ManaSource(id=p.id, name=p.name, options=[[Unit(p.name, cols)]], nonland=True))
+            continue
         opts = source_options(p.name, rules, creatures=creatures, greatest_power=greatest, identity=ident,
                               opposing_lands=opposing_lands)
         if not opts:

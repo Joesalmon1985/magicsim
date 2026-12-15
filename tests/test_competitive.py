@@ -2033,3 +2033,26 @@ def test_breach_loop_escapes_lions_eye_diamond_then_cracks_it_for_blue():
                                    "playable_abilities": ["Cast Thassa's Oracle with Escape"]})
     name, d = _bf_pick(r4)
     assert name == "Thassa's Oracle", d.rationale       # by the loop, or by the win planner's ready line
+
+
+def test_an_imprinted_chrome_mox_is_a_mana_source_of_the_imprinted_cards_colours():
+    # gate run bf-base (BlueFarm g02-1049, round 5): Chrome Mox imprinted with Valley Floodcaller counted no mana, so
+    # Underworld Breach + an escaped Vampiric Tutor ({1}{R} + {B}) looked one mana short
+    from commander_lab.agents.competitive.mana import build_plan, parse_cost
+    from commander_lab.agents.generalist.view import build_view
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-base-chrome-mox.json").read_text(encoding="utf-8"))["88"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    cat = agent("bluefarm", name="BlueFarm").catalogue
+    plan = build_plan(build_view(req, cat), cat)
+    mox = [s for s in plan.sources if s.name == "Chrome Mox"]
+    assert len(mox) == 1 and mox[0].options == [[mox[0].options[0][0]]] and mox[0].options[0][0].colors == {"U"}
+    assert plan.can_pay(parse_cost("{1}{R}{B}"))
+    # an unimprinted Mox makes nothing
+    me = next(p for p in r["observation"]["board"] if p.get("is_you"))
+    for c in me["battlefield"]:
+        if c["name"] == "Chrome Mox":
+            c["rules"] = [x for x in c["rules"] if not x.startswith("[Imprinted")]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    assert not [s for s in build_plan(build_view(req, cat), cat).sources if s.name == "Chrome Mox"]
