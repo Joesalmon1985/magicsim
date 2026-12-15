@@ -1292,3 +1292,12 @@ def test_kinnan_dig_is_capped_per_turn():
         req.player_name = "Kinnan"
         picks.append(decide(a, req).params == {"choice": "p7"})
     assert picks.count(True) == 3, picks
+
+
+def test_no_ability_that_costs_our_last_life():
+    # iteration 08 (pod 1, g01-e2d0): Blue Farm cracked Marsh Flats at 1 life and died
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod1-bluefarm-flats.json").read_text(encoding="utf-8"))["417"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params != {"choice": "p232"}, d.rationale

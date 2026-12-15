@@ -567,6 +567,12 @@ class CardAdviserSpecialist(Specialist):
         name = _name(c)
         texts = " ".join(ability_texts(c, ctx)).lower()
         key = {"choice": choice_key(c)}
+        m = re.search(r"pay (\d+) life", texts)
+        if m and all(f"pay {m.group(1)} life" in t.lower() for t in ability_texts(c, ctx)) \
+                and ctx.view.me.life <= int(m.group(1)):
+            # every ability offered costs at least our life (iteration 08, pod 1 g01-e2d0: Blue Farm cracked Marsh
+            # Flats at 1 life and died)
+            return [self.rec(key, -60.0, f"{name}: paying {m.group(1)} life at {ctx.view.me.life} life loses the game")]
         if "create" in texts and "token" in texts:
             if _board_full(ctx):
                 return [self.rec(key, -40.0, f"{name}: we already control enough creatures to win; more tokens only "
