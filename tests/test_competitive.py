@@ -1280,3 +1280,15 @@ def test_ward_is_paid_when_the_mana_is_there():
     req.player_name = "BlueFarm"
     d = decide(agent("bluefarm", name="BlueFarm"), req)
     assert d.params == {"choice": "yes"} and "ward" in d.rationale, d.rationale
+
+
+def test_kinnan_dig_is_capped_per_turn():
+    # iteration 09 (pod 3, g01-907b): RogThras with a copied Kinnan dug 51 times a turn
+    rows = json.loads((ROOT / "tests/fixtures/iter07-kinnan.json").read_text(encoding="utf-8"))
+    a = agent("kinnan", name="Kinnan")
+    picks = []
+    for _ in range(6):
+        req = _replay(rows["229"])
+        req.player_name = "Kinnan"
+        picks.append(decide(a, req).params == {"choice": "p7"})
+    assert picks.count(True) == 3, picks

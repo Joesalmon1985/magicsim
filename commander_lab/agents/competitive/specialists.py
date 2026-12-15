@@ -592,8 +592,14 @@ class CardAdviserSpecialist(Specialist):
             # generic 'ability' score below passing: never used in rounds 10-21 with 14-28 mana and an empty hand
             # (iteration 07, Kinnan goldfish g01-970b)
             view = ctx.view
-            ok = view.my_turn and view.is_main_phase and not view.stack and st is not None and st.mana.total >= 7
-            return [self.rec(key, 6.0 if ok else -2.0, "Kinnan: dig the top five for a non-Human creature",
+            cid = str(key.get("choice", ""))
+            n = sum(v for (t, c, _tx), v in ctx.memory.activations.items() if t == view.turn and str(c) == cid)
+            cap = int(ctx.p("kinnan_dig_per_turn", 3))
+            # capped per turn: with a copied Kinnan and a big board, iteration 09 (pod 3, g01-907b) dug 51 times a
+            # turn (RogThras, 2493 decisions in the game)
+            ok = view.my_turn and view.is_main_phase and not view.stack and st is not None and st.mana.total >= 7 \
+                and n < cap
+            return [self.rec(key, 6.0 if ok else -2.0, f"Kinnan: dig the top five for a non-Human creature ({n} this turn)",
                              adviser="kinnan")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
