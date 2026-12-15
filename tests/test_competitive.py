@@ -1952,3 +1952,11 @@ def test_demonic_consultation_is_not_escaped_outside_a_combo_step():
     req.player_name = "BlueFarm"
     d = decide(agent("bluefarm", name="BlueFarm"), req)
     assert d.params.get("choice") != "p88", d.rationale
+
+
+def test_an_optional_draw_from_an_empty_library_is_declined():
+    # gate run g10 (BlueFarm g05-3d9f, round 7): Tymna's postcombat draw was taken with the library exiled
+    row = json.loads((ROOT / "tests/fixtures/gate-g10-bluefarm-tymna.json").read_text(encoding="utf-8"))["167"]
+    req = _replay(row)
+    req.player_name = "BlueFarm"
+    assert decide(agent("bluefarm", name="BlueFarm"), req).params == {"choice": "no"}

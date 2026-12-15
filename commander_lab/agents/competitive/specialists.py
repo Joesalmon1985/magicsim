@@ -1204,6 +1204,11 @@ class CedhAskSpecialist(Specialist):
             if "to play:" in low:
                 return self._ability_choice(ctx, st, low)
             return self._modes(ctx, low, n_asked)
+        me = ctx.view.me
+        if "draw" in low and me.library_size == 0 and (me.battlefield or me.hand_size):
+            # an optional draw from an empty library loses the game: gate run g10 (BlueFarm g05-3d9f, round 7) took
+            # Tymna's postcombat draw after the library was exiled
+            return [self.rec({"choice": "no"}, 60.0, "the library is empty: a draw would lose the game")]
         if low.startswith("pay kicker") and "{c}" in low:
             # a kicker with a colourless pip: the mana plan was made for the spell before the kicker was offered, so
             # the bridge's auto-tap pays the kicker and takes the creatures first, whose granted mana is coloured.
