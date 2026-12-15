@@ -1687,3 +1687,17 @@ def test_at_low_life_a_spell_only_a_painful_land_pays_is_not_cast():
         me = player("Me", me=True, life=life, hand=hand, battlefield=[citadel, land("Forest")], commanders=SISAY_CMD)
         d = decide(agent("sisay"), request(me=me, opps=OPPS, choices=choices))
         assert (d.params.get("choice") == "pE") == cast_it, (life, d.rationale)
+
+
+def test_the_hunt_lets_each_thrasios_draw_resolve_before_the_next_untap():
+    # gate run g4 (Kinnan g01-379e, round 7): each pass resolved only the Basalt untap on top of the stack, so 74
+    # Thrasios activations piled up under them and drew the whole library, Finale with it, before the hunt could
+    # stop on it. Decked in round 36. With our Thrasios draw on the stack the loop passes
+    rows = json.loads((ROOT / "tests/fixtures/gate-g4-kinnan-hunt-stack.json").read_text(encoding="utf-8"))
+    picks = []
+    for i in ("158", "159", "172"):
+        req = _replay(rows[i])
+        req.player_name = "Kinnan"
+        picks.append(decide(agent("kinnan", name="Kinnan"), req).params.get("choice"))
+    # 158: the draw (empty stack); 159 and 172: Thrasios on the stack, no Basalt untap and no second draw
+    assert picks == ["p137", "no", "no"], picks

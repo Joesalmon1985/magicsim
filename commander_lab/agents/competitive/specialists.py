@@ -1302,6 +1302,12 @@ class LoopExecutionSpecialist(Specialist):
                 digs = self._digs(ctx)
                 if digs > rec.get("digs", 0) and digs < int(ctx.p("kinnan_dig_per_turn", 3)):
                     rec.update(met=False, digs=digs, pools=[])      # the dig was made: loop for the next one
+            if rec.get("hunt") and any(mine(ctx, it) and _name(it) == "Thrasios, Triton Hero"
+                                       for it in stack_items(ctx)):
+                # one draw at a time means the draw resolves before the next untap: gate run g4 (Kinnan g01-379e)
+                # passed only to resolve each Basalt untap on top, stacked 74 Thrasios activations under them, and
+                # drew the whole library (Finale with it) before the hunt could stop; decked in round 36
+                return [self.rec(PASS, 30.0, f"{lid}: let the Thrasios draw resolve first", line=lid)]
             pool = pool_total(ctx)
             if rec.get("met") or rec["done"] >= rec["target"]:
                 continue
