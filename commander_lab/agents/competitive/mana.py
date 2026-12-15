@@ -652,11 +652,38 @@ def plan_if_needed(view, plan: ManaPlan, cost: Cost | str, reserve: Cost | None)
         if not rest.can_pay(reserve):
             return explicit
     taps = _taps(view, plan)
-    ids = [e.split(":")[0] for e in explicit.split(",")]
     exp_pain = 0
     for e in explicit.split(","):
         sid, _, idx = e.partition(":")
         opts = taps.get(sid) or []
         t = next((t for t in opts if str(t.index) == idx), opts[0] if opts else None)
         exp_pain += 1 if t is not None and t.pain else 0
-    return explicit if exp_pain < pain else None
+    if exp_pain < pain:
+        return explicit
+    # XMage's auto-tap does not take sources in battlefield order, so the simulation above can miss it: gate run g3
+    # (Sisay g05-9f59) still paid Gleaming Splendor, Eladamri's Call and Emiel with Tarnished Citadel (27 damage)
+    # while painless sources of the colour stood untapped. A painless plan goes whenever a painful source could pay
+    pips = {c for p in cost.pips for c in p}
+    painful_could_pay = any(t.pain and (cost.generic or any(pips & u.colors for u in t.units))
+                            for opts in taps.values() for t in opts)
+    return explicit if exp_pain == 0 and painful_could_pay else None
+
+
+def needs_pain(view, plan: ManaPlan, cost: Cost | str) -> bool:
+    """Whether paying ``cost`` takes a painful tap (a land's mana that deals damage or costs life): the painless-first
+    assignment (explicit_mana_plan) still uses one."""
+    if isinstance(cost, str):
+        cost = parse_cost(cost)
+    if not cost.total or cost.x or cost.phyrexian:
+        return False
+    explicit = explicit_mana_plan(view, plan, cost)
+    if explicit is None:
+        return False
+    taps = _taps(view, plan)
+    for e in explicit.split(","):
+        sid, _, idx = e.partition(":")
+        opts = taps.get(sid) or []
+        t = next((t for t in opts if str(t.index) == idx), opts[0] if opts else None)
+        if t is not None and t.pain:
+            return True
+    return False

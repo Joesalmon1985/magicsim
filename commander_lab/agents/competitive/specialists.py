@@ -512,6 +512,10 @@ class CardAdviserSpecialist(Specialist):
             a = role.adviser
             key = {"choice": choice_key(c)}
             act = c.get("action")
+            pain = self._pain_floor(ctx, st, c, name)
+            if pain is not None:
+                out.append(pain)
+                continue
             if act == "activate":
                 out.extend(self._activation(ctx, st, c, role))
                 continue
@@ -603,6 +607,34 @@ class CardAdviserSpecialist(Specialist):
         if finds:
             return []
         return [self.rec(key, -15.0, f"hold Finale for the finish (X would be {x})", adviser="finale")]
+
+    def _pain_floor(self, ctx: Context, st: CedhState | None, c: dict[str, Any], name: str) -> Recommendation | None:
+        """At low life, nothing outside a line is paid with a painful land: gate run g3 (Sisay g05-9f59) lost 27
+        life to Tarnished Citadel and 11 to City of Brass, the last of it on Gleaming Splendor's draw at 7 life and
+        Kinnan's dig at 2, and died in round 9 of a goldfish."""
+        if st is None or ctx.view.me.life > int(ctx.p("pain_life_floor", 15)):
+            return None
+        act = c.get("action")
+        if act not in ("cast", "activate"):
+            return None
+        best = st.best
+        if best is not None and name in best.line.pieces + list(best.line.outlets) + best.prelude:
+            return None
+        if act == "cast":
+            cost = (ctx.catalogue.get(name) or {}).get("mana_cost") or str(c.get("mana_cost") or "")
+        else:
+            texts = ability_texts(c, ctx)
+            if len(texts) != 1 or ":" not in texts[0] or "add" in texts[0].split(":", 1)[1].lower()[:6]:
+                return None
+            from .combo import cost_of_text
+            cost = cost_of_text(texts[0])
+        if not cost or "{X}" in cost.upper() or pool_total(ctx):
+            return None
+        from .mana import needs_pain
+        if needs_pain(ctx.view, st.mana, cost):
+            return self.rec({"choice": choice_key(c)}, -30.0,
+                            f"{name}: only a painful land pays {cost} at {ctx.view.me.life} life", adviser="pain")
+        return None
 
     def _activation(self, ctx: Context, st: CedhState | None, c: dict[str, Any], role) -> list[Recommendation]:
         name = _name(c)

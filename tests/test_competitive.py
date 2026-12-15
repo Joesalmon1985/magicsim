@@ -1656,3 +1656,27 @@ def test_thassas_oracle_escapes_with_underworld_breach_when_it_was_binned():
          "playable_abilities": ["Cast Thassa's Oracle with Escape"]}]
     name, d = pick(r3)
     assert name == "Thassa's Oracle" and "start the line" in d.rationale, d.rationale
+
+
+def test_a_painless_mana_plan_goes_whenever_a_painful_land_could_pay():
+    # gate run g3 (Sisay g05-9f59): Tarnished Citadel and City of Brass took 38 of Sisay's 40 life; XMage's auto-tap
+    # does not tap in battlefield order, so the plan goes out whenever a painful source could pay. At 3 life Gleaming
+    # Splendor's {2}{W} is paid by Plateau's {W}, Citadel's painless {C} and Bayou
+    r = json.loads((ROOT / "tests/fixtures/gate-g3-sisay-pain.json").read_text(encoding="utf-8"))["411"]
+    req = _replay(r)
+    req.player_name = "Sisay"
+    d = decide(agent("sisay", name="Sisay"), req)
+    assert d.params.get("mana_plan"), d.params
+    plan = d.params["mana_plan"].split(",")
+    assert "p68:1" not in plan and "p68" not in plan, d.params
+
+
+def test_at_low_life_a_spell_only_a_painful_land_pays_is_not_cast():
+    citadel = land("Tarnished Citadel", rules=["{T}: Add {C}.",
+                                               "{T}: Add one mana of any color. Tarnished Citadel deals 3 damage to you."])
+    choices = [cast("Esper Sentinel", "pE", "{W}")]
+    hand = [card("Esper Sentinel", id="pE", mana_cost="{W}")]
+    for life, cast_it in ((30, True), (12, False)):
+        me = player("Me", me=True, life=life, hand=hand, battlefield=[citadel, land("Forest")], commanders=SISAY_CMD)
+        d = decide(agent("sisay"), request(me=me, opps=OPPS, choices=choices))
+        assert (d.params.get("choice") == "pE") == cast_it, (life, d.rationale)
