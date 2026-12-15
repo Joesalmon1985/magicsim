@@ -1830,3 +1830,22 @@ def test_gemstone_caverns_choose_color_prompt_pays_the_cost():
         picks.append(decide(a, req).params.get("choice"))
     assert picks[:2] == ["p108", "2"], picks
     assert str(picks[2]) == "3", picks          # Red (Bayou, untapped, makes the black)
+
+
+def test_a_spirit_guide_pays_for_a_tutor_with_its_mana_ability_not_as_a_creature():
+    # gate run g6 (BlueFarm g04-9712): Intuition ({2}{U}) was cast with two lands every turn and cancelled while
+    # Simian Spirit Guide sat in hand, and the guide itself was cast as a 2/2 for three
+    rows = json.loads((ROOT / "tests/fixtures/gate-g6-bluefarm-guide.json").read_text(encoding="utf-8"))
+    a = agent("bluefarm", name="BlueFarm")
+    req = _replay(rows["93"])
+    req.player_name = "BlueFarm"
+    d = decide(a, req)
+    assert "Simian Spirit Guide's mana first" in d.rationale, d.rationale
+    req = _replay(rows["94"])                   # Cast Simian Spirit Guide / Exile ...: Add {R}
+    req.player_name = "BlueFarm"
+    assert decide(a, req).params.get("choice") == "1"
+    # a tutor the battlefield pays for (Demonic Tutor) goes before the guide
+    req = _replay(rows["137"])
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert "tutor for Demonic Consultation" in d.rationale and "Spirit Guide" not in d.rationale.split(";")[0], d.rationale

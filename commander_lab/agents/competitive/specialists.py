@@ -450,6 +450,14 @@ class AssemblySpecialist(Specialist):
             return []
         out: list[Recommendation] = []
         best = st.best
+
+        def tutor_cost(nm: str):
+            return parse_cost((ctx.catalogue.get(nm) or {}).get("mana_cost") or str(role_of(nm, ctx.catalogue).get("cost") or ""))
+        # a tutor for the line payable from the battlefield is cast before a Spirit Guide pays for another one
+        payable_tutor = best is not None and any(
+            is_cast(c) and role_of(_name(c), ctx.catalogue).adviser == "tutor" and not role_of(_name(c), ctx.catalogue).get("x")
+            and any(tutor_can_find(_name(c), p, ctx.catalogue) for p in best.in_library)
+            and st.mana.can_pay(tutor_cost(_name(c))) for c in ctx.choices)
         for c in ctx.choices:
             if not is_cast(c):
                 continue
@@ -483,6 +491,15 @@ class AssemblySpecialist(Specialist):
                         # usually goes to the graveyard (iteration 05, Blue Farm goldfish g01-b136: Thassa's Oracle
                         # and Tainted Pact milled, Lion's Eye Diamond given; Diabolic Intent was the better tutor)
                         after = 3.0
+                    cost = tutor_cost(name)
+                    guide = self._guide_first(ctx, st, cost) \
+                        if cost.total and not payable_tutor and not st.mana.can_pay(cost) else None
+                    from .combo import intent
+                    if guide is not None:
+                        out.append(self.rec({"choice": choice_key(guide)}, after + 20.0,
+                                            f"{_name(guide)}'s mana first, so {name} can tutor for {finds[0]}",
+                                            line=best.line.id, combo_intent=intent(_name(guide), "add {")))
+                        continue
                     out.append(self.rec({"choice": choice_key(c)}, after,
                                         f"tutor for {finds[0]} ({best.line.id} missing {len(best.missing)})",
                                         line=best.line.id, target=finds[0]))
@@ -497,6 +514,25 @@ class AssemblySpecialist(Specialist):
                                     line=best.line.id))
         out.extend(self._escape_tutor(ctx, st))
         return out
+
+    @staticmethod
+    def _guide_first(ctx: Context, st: CedhState, cost) -> dict[str, Any] | None:
+        """A Spirit Guide in hand whose mana ('Exile ... from your hand: Add {R}') makes ``cost`` affordable: its
+        choice, or None. The bridge's auto-payment never uses a card in hand, and a spell whose payment fails is not
+        offered again that turn. Gate runs g4-g6 (BlueFarm g04): Intuition was cast with two lands for its {2}{U}
+        every turn and cancelled, Simian Spirit Guide in hand; when the guide was used it was cast as a 2/2."""
+        from .mana import ManaPlan, ManaSource, Unit
+        guides = {"Simian Spirit Guide": "R", "Elvish Spirit Guide": "G"}
+        extra: list[ManaSource] = []
+        for h in ctx.view.hand:
+            col = guides.get(h.name)
+            if col is None:
+                continue
+            extra.append(ManaSource(id=str(h.id), name=h.name, options=[[Unit(h.name, frozenset(col))]], one_shot=True))
+            plan = ManaPlan(sources=list(st.mana.sources) + extra, life=st.mana.life, kinnan=st.mana.kinnan)
+            if plan.can_pay(cost):
+                return next((c for c in ctx.choices if str(c.get("id")) == str(extra[0].id)), None)
+        return None
 
     def _escape_tutor(self, ctx: Context, st: CedhState) -> list[Recommendation]:
         """A tutor in the graveyard escapes with Underworld Breach (its cost and three other cards): gate runs g4/g5
@@ -604,7 +640,10 @@ class CardAdviserSpecialist(Specialist):
                 if kind in ("rock", "mox"):
                     out.append(self.rec(key, 6.0 if early else 3.0, f"{name}: permanent fast mana, deploy", adviser=a))
                 else:
-                    out.append(self.rec(key, -6.0, f"{name}: temporary mana, only for a planned sequence", adviser=a))
+                    # a Spirit Guide cast as a creature is a 2/2 for three: gate run g6 (BlueFarm g04-9712) did so
+                    # in rounds 6-10 (ramp and creature outweighed -6) with Intuition short a mana each turn
+                    pen = -15.0 if kind == "guide" else -6.0
+                    out.append(self.rec(key, pen, f"{name}: temporary mana, only for a planned sequence", adviser=a))
             elif a == "lions_eye_diamond":
                 out.append(self.rec(key, -8.0, "Lion's Eye Diamond: discards our hand; only inside a Breach line",
                                     adviser=a))
