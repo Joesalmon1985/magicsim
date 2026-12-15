@@ -85,6 +85,9 @@ class BreachLoopSpecialist(Specialist):
         st = cedh(ctx)
         if st is not None and st.best is not None and st.best.stage in (READY, RISKY):
             return []           # an executable line is ready: the win planner plays it (Breach escapes included)
+        if not float(ctx.p("led_activation", 0.0)):
+            # LED's mana is unreachable through this bridge (see the staple breach_eval): no loop, only the guard
+            return self._guard(ctx) if perm_named(ctx, BREACH) is not None else []
         if perm_named(ctx, BREACH) is None:
             return self._start(ctx, mem)
         return self._step(ctx, mem)
@@ -146,15 +149,23 @@ class BreachLoopSpecialist(Specialist):
         cards run out the exile takes line pieces: gate run bf-v1 (BlueFarm g01-ba74, round 7) escaped Grinding
         Station, Intuition and Lotus Petal, and the Petal's escape exiled Thassa's Oracle."""
         out = []
-        live = (_choice(ctx, FREEZE, "cast") or _choice(ctx, FREEZE, "escape")
-                or any(str(c.get("name")) == FREEZE for c in ctx.view.me.graveyard if isinstance(c, dict)))
+        gy = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)}
+        live = float(ctx.p("led_activation", 0.0)) and (
+            _choice(ctx, FREEZE, "cast") or _choice(ctx, FREEZE, "escape") or FREEZE in gy)
+        at_risk = sorted(gy & PROTECTED - {BREACH})
         for c in ctx.choices:
             name = str(c.get("name") or "")
-            if not _escape(c) or name in (LED, FREEZE, ORACLE):
+            if not _escape(c) or name in PROTECTED:
                 continue
-            if fodder(ctx, name) < 3:
+            n = fodder(ctx, name)
+            if n < 3:
                 out.append(self.rec({"choice": choice_key(c)}, -80.0,
-                                    f"breach loop: escaping {name} would exile a line piece"))
+                                    f"breach: escaping {name} would exile a line piece"))
+            elif at_risk and n < 5:
+                # the observation can lag a cancelled cast (the card still listed in the graveyard), so a margin of
+                # two spare cards guards the pieces sitting there
+                out.append(self.rec({"choice": choice_key(c)}, -30.0,
+                                    f"breach: escaping {name} risks exiling {at_risk[0]}"))
             elif live:
                 out.append(self.rec({"choice": choice_key(c)}, -25.0,
                                     f"breach loop: {name}'s escape spends fuel the loop needs"))

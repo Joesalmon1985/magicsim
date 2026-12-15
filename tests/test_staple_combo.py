@@ -233,8 +233,13 @@ def test_oracle_threat_on_the_opposing_stack():
 
 # ---- Underworld Breach + Lion's Eye Diamond -------------------------------------------------------------------------
 
+# the LED loop's own logic, for a bridge that can activate Lion's Eye Diamond at priority (this one cannot: see
+# breach_eval's led_activation note)
+LED_ON = {"led_activation": 1.0}
+
+
 def test_breach_loop_complete_is_deployed_and_the_pieces_follow():
-    a = agent("bluefarm")
+    a = agent("bluefarm", params=LED_ON)
     me, ops, choices = breach_scene()
     recs = staple_recs(a, request(me=me, opps=ops, choices=choices))
     assert score_for(recs, "pU") >= 30
@@ -261,7 +266,7 @@ def test_breach_insufficient_mana_is_held():
 
 
 def test_breach_wrong_colours_is_held():
-    a = agent("bluefarm")
+    a = agent("bluefarm", params=LED_ON)
     me, ops, choices = breach_scene(lands=("Island", "Swamp", "Underground Sea", "Island"))
     recs = staple_recs(a, request(me=me, opps=ops, choices=choices))
     assert score_for(recs, "pU") <= -12
@@ -281,14 +286,14 @@ def test_breach_insufficient_fuel_is_held_and_lion_s_eye_never_cracked():
 
 
 def test_breach_disrupted_by_visible_graveyard_hate():
-    a = agent("bluefarm")
+    a = agent("bluefarm", params=LED_ON)
     me, ops, choices = breach_scene(opp_bf=[card("Rest in Peace", id="r1")])
     recs = staple_recs(a, request(me=me, opps=ops, choices=choices))
     assert score_for(recs, "pU") <= -30
 
 
 def test_breach_active_hate_without_protection_waits_with_protection_goes():
-    a = agent("bluefarm")
+    a = agent("bluefarm", params=LED_ON)
     me, ops, choices = breach_scene(opp_bf=[card("Relic of Progenitus", id="r2")])
     assert score_for(staple_recs(a, request(me=me, opps=ops, choices=choices)), "pU") < 0
     me2, ops2, ch2 = breach_scene(opp_bf=[card("Relic of Progenitus", id="r3")], hand_extra=[card("Force of Will", id="pF")])
@@ -296,7 +301,7 @@ def test_breach_active_hate_without_protection_waits_with_protection_goes():
 
 
 def test_breach_recovery_after_disruption_is_removed():
-    a = agent("bluefarm")
+    a = agent("bluefarm", params=LED_ON)
     me, ops, choices = breach_scene(opp_bf=[card("Rest in Peace", id="r1")])
     assert score_for(staple_recs(a, request(me=me, opps=ops, choices=choices)), "pU") <= -30
     me2, ops2, ch2 = breach_scene()
@@ -304,7 +309,7 @@ def test_breach_recovery_after_disruption_is_removed():
 
 
 def test_led_is_cracked_inside_the_loop_and_held_otherwise():
-    a = agent("bluefarm")
+    a = agent("bluefarm", params=LED_ON)
     me, ops, _ = breach_scene(with_breach_bf=True)
     me["battlefield"].append(card("Lion's Eye Diamond", id="bL"))
     me["hand"] = [h for h in me["hand"] if h["name"] != "Lion's Eye Diamond"]

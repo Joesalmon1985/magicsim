@@ -1988,10 +1988,12 @@ def _breach_loop_rows():
     return json.loads((ROOT / "tests/fixtures/gate-g8-bluefarm-breach-loop.json").read_text(encoding="utf-8"))
 
 
-def _bf_pick(row):
+def _bf_pick(row, **params):
     req = _replay(row)
     req.player_name = "BlueFarm"
-    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    a = agent("bluefarm", name="BlueFarm")
+    a.config.params.update(params)
+    d = decide(a, req)
     names = {str(c.get("id")): c.get("name") for c in row["legal"]["choices"]}
     return names.get(str(d.params.get("choice"))), d
 
@@ -1999,14 +2001,17 @@ def _bf_pick(row):
 def test_breach_loop_starts_with_led_in_the_graveyard_and_brain_freeze_in_hand():
     # gate run g8 (BlueFarm g05-cb2d, round 7): Breach and Brain Freeze in hand, LED and three spare cards in the
     # graveyard: Underworld Breach starts the LED + Brain Freeze loop
-    name, d = _bf_pick(_breach_loop_rows()["140"])
+    name, d = _bf_pick(_breach_loop_rows()["140"], led_activation=1.0)
     assert name == "Underworld Breach" and "breach loop" in d.rationale, d.rationale
+    # this bridge cannot activate LED at priority: no loop is started
+    name, d = _bf_pick(_breach_loop_rows()["140"])
+    assert "breach loop" not in d.rationale, d.rationale
 
 
 def test_breach_loop_escapes_lions_eye_diamond_and_pays_brain_freeze_with_it():
     import copy
     row = _breach_loop_rows()["147"]          # Breach out, no blue floating, LED in the graveyard
-    name, d = _bf_pick(row)
+    name, d = _bf_pick(row, led_activation=1.0)
     assert name == "Lion's Eye Diamond" and "breach loop" in d.rationale, d.rationale
     # LED on the battlefield: the bridge never lists its mana ability, so Brain Freeze is cast with a mana_plan that
     # taps LED (gate run bf-v1, BlueFarm g05-e5ac: LED escaped and never cracked)
@@ -2017,6 +2022,7 @@ def test_breach_loop_escapes_lions_eye_diamond_and_pays_brain_freeze_with_it():
         "{T}, Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."]})
     r2["legal"]["choices"] = [c for c in r2["legal"]["choices"] if c.get("name") != "Lion's Eye Diamond"]
     a = agent("bluefarm", name="BlueFarm")
+    a.config.params["led_activation"] = 1.0
     req = _replay(r2)
     req.player_name = "BlueFarm"
     d = decide(a, req)
@@ -2036,7 +2042,7 @@ def test_breach_loop_escapes_lions_eye_diamond_and_pays_brain_freeze_with_it():
     r3 = copy.deepcopy(row)
     me = next(p for p in r3["observation"]["board"] if p.get("is_you"))
     me["mana_pool"] = {"U": 3}
-    name, d = _bf_pick(r3)
+    name, d = _bf_pick(r3, led_activation=1.0)
     assert name == "Brain Freeze" and "on ourselves" in d.rationale and not d.params.get("mana_plan"), d.rationale
     # library gone: Thassa's Oracle by escape
     r4 = copy.deepcopy(r3)
@@ -2045,7 +2051,7 @@ def test_breach_loop_escapes_lions_eye_diamond_and_pays_brain_freeze_with_it():
     me["graveyard"].append({"name": "Thassa's Oracle"})
     r4["legal"]["choices"].append({"name": "Thassa's Oracle", "id": "pTO", "action": "activate",
                                    "playable_abilities": ["Cast Thassa's Oracle with Escape"]})
-    name, d = _bf_pick(r4)
+    name, d = _bf_pick(r4, led_activation=1.0)
     assert name == "Thassa's Oracle", d.rationale       # by the loop, or by the win planner's ready line
 
 
@@ -2093,3 +2099,13 @@ def test_breach_is_cast_so_a_binned_tutor_escapes_for_the_missing_piece():
     r = json.loads((ROOT / "tests/fixtures/gate-bf-base-chrome-mox.json").read_text(encoding="utf-8"))["88"]
     name, d = _bf_pick(r)
     assert name == "Underworld Breach" and "escapes for" in d.rationale, d.rationale
+
+
+def test_breach_holds_spare_escapes_while_thassas_oracle_is_in_the_graveyard():
+    # gate run bf-v2 (BlueFarm g01-0c84, round 7): Breach out, Oracle in the graveyard beside four spare cards;
+    # Grinding Station, Intuition and Lotus Petal were escaped, and the Petal's exile took Thassa's Oracle
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-v2-g01-escape.json").read_text(encoding="utf-8"))["176"]
+    r["legal"]["choices"] = [c for c in r["legal"]["choices"]
+                             if c["name"] in ("Grinding Station", "Intuition", "Lotus Petal", "Thassa's Oracle")]
+    name, d = _bf_pick(r)
+    assert name not in ("Grinding Station", "Intuition", "Lotus Petal", "Thassa's Oracle"), d.rationale
