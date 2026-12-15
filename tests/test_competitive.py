@@ -1186,7 +1186,7 @@ def test_kinnan_digs_with_spare_mana():
     # iteration 07 (Kinnan goldfish g01-970b): Kinnan's {5}{G}{U} dig was offered every main phase in rounds 10-21
     # and never used
     d = _iter07_kinnan(["229"])
-    assert d.params == {"choice": "p7"} and "Kinnan: dig" in d.rationale, d.rationale
+    assert d.params.get("choice") == "p7" and "Kinnan: dig" in d.rationale, d.rationale
 
 
 def test_a_painful_mana_ability_is_not_chosen_for_nothing():
@@ -1297,7 +1297,7 @@ def test_kinnan_dig_is_capped_per_turn():
     for _ in range(6):
         req = _replay(row)
         req.player_name = "Kinnan"
-        picks.append(decide(a, req).params == {"choice": "p7"})
+        picks.append(decide(a, req).params.get("choice") == "p7")
     assert picks.count(True) == 3, picks
 
 
@@ -1514,3 +1514,26 @@ def test_an_instant_tutor_for_a_dormant_line_is_cast_on_an_opponents_turn():
     req = request(me=me, opps=OPPS, choices=[cast("Gifts Ungiven", "pG", "{3}{U}")], active="Sisay", step="END_TURN")
     d = decide(a, req)
     assert d.params.get("choice") == "pG", d.rationale
+
+
+def _gate_payment(key, pilot, deck):
+    r = json.loads((ROOT / "tests/fixtures/gate-g1-payment.json").read_text(encoding="utf-8"))[key]
+    req = _replay(r)
+    req.player_name = pilot
+    return decide(agent(deck, name=pilot), req)
+
+
+def test_thassas_oracle_is_paid_keeping_the_black_for_consultation():
+    # gate run g1 (BlueFarm g02-f17a, round 3): auto-tap paid Oracle's {U}{U} with Command Tower and Mana Confluence,
+    # leaving Volcanic Island, which cannot make Consultation's {B}; the Oracle trigger resolved for nothing
+    d = _gate_payment("bluefarm-g02-44", "BlueFarm", "bluefarm")
+    plan = d.params.get("mana_plan", "").split(",")
+    assert "p51:0" in plan and "p50" not in plan, d.params      # Volcanic Island's {U}; Mana Confluence kept for {B}
+
+
+def test_sisays_activation_is_not_paid_with_tarnished_citadel():
+    # gate run g1 (Sisay g05-935c): Tarnished Citadel paid red, 3 damage each time, while Plateau and Bayou stood
+    # untapped; Citadel and City of Brass took 37 of her 40 life
+    d = _gate_payment("sisay-g05-133", "Sisay", "sisay")
+    plan = d.params.get("mana_plan", "")
+    assert plan and "p68" not in plan.split(","), d.params

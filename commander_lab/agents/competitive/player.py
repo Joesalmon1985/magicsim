@@ -23,10 +23,19 @@ from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, 
 from ..generalist.player import GeneralistPlayer, _compact, _key, _pattern
 from ..generalist.specialists import ALL_SPECIALISTS
 from ..generalist.view import build_view
-from .mana import build_plan, filter_mana_plan, hand_fast_mana_units
+from .mana import build_plan, cost_minus, filter_mana_plan, hand_fast_mana_units, parse_cost, plan_if_needed
 from .plans import READY, RISKY, Plan, deck_of, evaluate_line, lines_for_deck, load_lines, read_zones
-from .combo import cost_of_text, paid, pool_mana_plan, start_payment, store_intent
+from .combo import cost_of_text, paid, pool, pool_mana_plan, start_payment, store_intent
 from .roles import role_of
+from .mana import _taps
+
+
+def pool_total_of(ctx) -> int:
+    return sum(pool(ctx).values())
+
+
+def _taps_cached(ctx, st):
+    return _taps(ctx.view, st.mana)
 from .specialists import ALL_CEDH_SPECIALISTS, CedhState
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -212,7 +221,12 @@ class CompetitivePlayer(GeneralistPlayer):
         if c.get("action") == "activate" and not commander_cast:
             # an activated ability the floating mana pays in full is paid from the pool by plan (combo.pool_mana_plan)
             if len(texts) == 1 and ":" in texts[0] and not texts[0].split(":", 1)[1].strip().lower().startswith("add"):
-                return pool_mana_plan(ctx, cost_of_text(texts[0]))
+                ab_cost = cost_of_text(texts[0])
+                pp = pool_mana_plan(ctx, ab_cost)
+                if pp or not ab_cost or pool_total_of(ctx):
+                    return pp       # floating mana: the bridge pays from the pool first, as before
+                if any(t.pain for opts in _taps_cached(ctx, st).values() for t in opts):
+                    return plan_if_needed(ctx.view, st.mana, ab_cost, None)
             return None
         if c.get("action") not in ("cast", "commander") and not commander_cast:
             return None
@@ -220,7 +234,22 @@ class CompetitivePlayer(GeneralistPlayer):
         cost = (e or {}).get("mana_cost") or str(c.get("mana_cost") or "")
         if not cost:
             return None
-        return filter_mana_plan(ctx.view, st.mana, cost)
+        fp = filter_mana_plan(ctx.view, st.mana, cost)
+        if fp:
+            return fp
+        # a full plan, painless sources first, keeping what the best line still needs (mana.explicit_mana_plan)
+        name = str(c.get("name") or "")
+        reserve = None
+        best = st.best
+        if best is not None and best.stage in (READY, RISKY) and best.mana_needed:
+            line_cost = parse_cost(best.mana_needed)
+            reserve = cost_minus(line_cost, parse_cost(cost)) if name in best.line.pieces else line_cost
+            if not reserve.total:
+                reserve = None
+        painful = any(t.pain for opts in _taps_cached(ctx, st).values() for t in opts)
+        if reserve is None and not painful:
+            return None
+        return plan_if_needed(ctx.view, st.mana, cost, reserve)
 
     def _record(self, ctx: Context, verdict) -> None:
         lead = verdict.lead

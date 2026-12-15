@@ -471,3 +471,192 @@ def filter_mana_plan(view, plan: ManaPlan, cost: Cost | str, *, legendary: bool 
         if colourless:
             entries.append(colourless.pop(0).id)
     return ",".join(entries)
+
+
+@dataclass
+class _Tap:
+    """One way to tap one source: its ability index among the source's mana abilities, its units, pain."""
+    source_id: str
+    index: int
+    n_abilities: int
+    units: list[Unit]
+    pain: bool
+
+
+def _taps(view, plan: ManaPlan) -> dict[str, list[_Tap]]:
+    """Per untapped source in the plan: each of its mana abilities as a tap option, in the order XMage lists them
+    in its 'Choose which mana to produce' picker (rules order), with whether it costs life or deals damage."""
+    perms = {p.id: p for p in view.me.battlefield}
+    out: dict[str, list[_Tap]] = {}
+    for s in plan.sources:
+        p = perms.get(s.id)
+        if p is None:
+            continue
+        rules = list(p.rules) or list((p.card or {}).get("rules", []))
+        tapped_pain = any("becomes tapped" in r.lower() and "damage to you" in r.lower() for r in rules)
+        lines = [r for r in rules if ":" in r and "add" in r.split(":", 1)[1].lower()
+                 and "{t}" in r.split(":", 1)[0].lower()]
+        if not lines or is_filter_source(lines):
+            continue
+        opts = []
+        for i, line in enumerate(lines):
+            units = source_options(p.name, [line], identity=ANY)
+            if not units or not units[0]:
+                continue
+            low = line.lower()
+            pain = tapped_pain or "damage to you" in low or bool(re.search(r"pay \d+ life", low))
+            opts.append(_Tap(s.id, i, len(lines), units[0], pain))
+        if opts:
+            out[s.id] = opts
+    return out
+
+
+def explicit_mana_plan(view, plan: ManaPlan, cost: Cost | str, reserve: Cost | None = None) -> str | None:
+    """A full mana_plan for ``cost`` that taps painless sources first and keeps what ``reserve`` needs, or None.
+
+    The bridge's auto-tap takes sources in battlefield order. Gate run g1 showed two results:
+    - BlueFarm g02-f17a: Thassa's Oracle was paid with Command Tower and Mana Confluence. That left Volcanic Island,
+      which can't make Consultation's {B}, so the Oracle trigger resolved for nothing.
+    - Sisay g05-935c: red was paid with Tarnished Citadel's 3 damage while Plateau and Volcanic Island stood
+      untapped. Citadel and City of Brass took 37 of her 40 life.
+    Each pip is paid by the tap that costs least: pain first, then a colour the reserve still needs, then
+    flexibility. Generic takes what is left, painless and colourless first. None when no full assignment exists
+    (auto-tap pays, as before)."""
+    if isinstance(cost, str):
+        cost = parse_cost(cost)
+    if cost.x or cost.phyrexian:
+        return None
+    taps = _taps(view, plan)
+    if not taps:
+        return None
+    reserve_cols = {c for p in (reserve.pips if reserve else []) for c in p}
+    used: dict[str, _Tap] = {}
+    left_units: list[Unit] = []         # extra units from a multi-mana tap, for later pips
+
+    def penalty(t: _Tap, col: str) -> float:
+        u_cols = frozenset(c for u in t.units for c in u.colors)
+        return (10.0 if t.pain else 0.0) + (3.0 if (u_cols & reserve_cols) - {col} else 0.0) \
+            + 0.1 * len(u_cols) + (0.5 if len(t.units) > 1 else 0.0)
+
+    pips = sorted(cost.pips, key=len)
+    for pip in pips:
+        hit = next((u for u in left_units if pip & u.colors), None)
+        if hit is not None:
+            left_units.remove(hit)
+            continue
+        best: tuple[float, _Tap, Unit] | None = None
+        for sid, opts in taps.items():
+            if sid in used:
+                continue
+            for t in opts:
+                for u in t.units:
+                    if pip & u.colors:
+                        col = next(iter(sorted(pip & u.colors)))
+                        pen = penalty(t, col)
+                        if best is None or pen < best[0]:
+                            best = (pen, t, u)
+        if best is None:
+            return None
+        _pen, t, u = best
+        used[t.source_id] = t
+        rest = list(t.units)
+        rest.remove(u)
+        left_units.extend(rest)
+    need = cost.generic - len(left_units)
+    while need > 0:
+        best_g: tuple[float, _Tap] | None = None
+        for sid, opts in taps.items():
+            if sid in used:
+                continue
+            for t in opts:
+                u_cols = frozenset(c for u in t.units for c in u.colors)
+                pen = (10.0 if t.pain else 0.0) + (3.0 if u_cols & reserve_cols else 0.0) \
+                    + (0.0 if u_cols <= frozenset("C") else 0.2 * len(u_cols)) - 0.3 * min(len(t.units), need)
+                if best_g is None or pen < best_g[0]:
+                    best_g = (pen, t)
+        if best_g is None:
+            return None
+        used[best_g[1].source_id] = best_g[1]
+        need -= len(best_g[1].units)
+    if reserve is not None:
+        rest_plan = ManaPlan(sources=[s for s in plan.sources if s.id not in used], life=plan.life, kinnan=plan.kinnan)
+        if not rest_plan.can_pay(reserve):
+            return None
+    return ",".join(f"{t.source_id}:{t.index}" if t.n_abilities > 1 else t.source_id for t in used.values())
+
+
+def cost_minus(total: Cost, part: Cost) -> Cost:
+    """``total`` less ``part`` (matching coloured pips, then generic): what is left of a line after one of its spells."""
+    pips = list(total.pips)
+    generic = total.generic
+    for p in part.pips:
+        if p in pips:
+            pips.remove(p)
+        elif generic > 0:
+            generic -= 1
+    generic = max(0, generic - part.generic)
+    return Cost(pips=pips, generic=generic)
+
+
+def auto_tap_outcome(view, plan: ManaPlan, cost: Cost) -> tuple[set[str], int] | None:
+    """What the bridge's auto-tap would do: tap untapped sources in battlefield order, each answering its colour
+    prompt with a colour an unpaid pip needs (else paying generic), until the cost is paid. Returns (sources
+    tapped, painful taps), or None if it would not finish."""
+    taps = _taps(view, plan)
+    pips = sorted(cost.pips, key=len)
+    generic = cost.generic
+    used: set[str] = set()
+    pain = 0
+    for p in view.me.battlefield:
+        if not pips and generic <= 0:
+            break
+        opts = taps.get(p.id)
+        if not opts:
+            continue
+        # the colour prompt (or ability choice) is ours: take an option that pays a pip if any; the engine offers
+        # only sources that can pay something
+        best = next((t for t in opts if any(pip & u.colors for pip in pips for u in t.units)), None)
+        if best is None:
+            if generic <= 0:
+                continue
+            best = opts[0]
+        used.add(p.id)
+        pain += 1 if best.pain else 0
+        for u in best.units:
+            hit = next((pip for pip in pips if pip & u.colors), None)
+            if hit is not None:
+                pips.remove(hit)
+            elif generic > 0:
+                generic -= 1
+    if pips or generic > 0:
+        return None
+    return used, pain
+
+
+def plan_if_needed(view, plan: ManaPlan, cost: Cost | str, reserve: Cost | None) -> str | None:
+    """The explicit plan only where the auto-tap would go wrong: it would leave the reserve unpayable, fail, or pay
+    with more painful sources than the explicit plan."""
+    if isinstance(cost, str):
+        cost = parse_cost(cost)
+    if cost.x or cost.phyrexian:
+        return None
+    explicit = explicit_mana_plan(view, plan, cost, reserve)
+    if explicit is None:
+        return None
+    auto = auto_tap_outcome(view, plan, cost)
+    if auto is None:
+        return explicit
+    used, pain = auto
+    if reserve is not None:
+        rest = ManaPlan(sources=[s for s in plan.sources if s.id not in used], life=plan.life, kinnan=plan.kinnan)
+        if not rest.can_pay(reserve):
+            return explicit
+    taps = _taps(view, plan)
+    ids = [e.split(":")[0] for e in explicit.split(",")]
+    exp_pain = 0
+    for e in explicit.split(","):
+        sid, _, idx = e.partition(":")
+        opts = taps.get(sid) or []
+        t = next((t for t in opts if str(t.index) == idx), opts[0] if opts else None)
+        exp_pain += 1 if t is not None and t.pain else 0
+    return explicit if exp_pain < pain else None
