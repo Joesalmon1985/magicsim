@@ -407,3 +407,466 @@ def test_borne_upon_a_wind_wasted_in_main_phase():
     main = request(me=me_player(h), opps=opps(), choices=ch)
     end = request(me=opp_turn(me_player(h)), opps=opps(), choices=ch, step="END_TURN", active="Opp1")
     assert score_for(staple_recs(a, main), "pB") < 0 < score_for(staple_recs(a, end), "pB")
+
+
+# ======================================================================================================================
+# Agent C2 additions: every card gets an appropriate-use and an inappropriate-use test; shared tutor-target behaviour;
+# life floors; full decide() scenarios. Wording cited from the XMage Java sources is listed in docs/staple/cards/cards.md.
+# ======================================================================================================================
+
+def end_step(me, **kw):
+    return request(me=opp_turn(me), step="END_TURN", active="Opp1", **kw)
+
+
+def no_cedh(a, monkeypatch):
+    """An agent whose CCA state is unavailable (s.cedh is None), so staple priorities must carry the tutor choice."""
+    def boom(view):
+        raise RuntimeError("no cedh state")
+    monkeypatch.setattr(a, "_cedh_state", boom)
+    return a
+
+
+def target_req(source, names, *, me=None, deck="bluefarm", turn=2, message=None):
+    return request(me=me or me_player([], lands=("Plains",), deck=deck), opps=opps(), response_type="index",
+                   action_type="GAME_TARGET", message=message or f"Select a card (source: {source})",
+                   choices=_search("", names), turn=turn, stack=[{"owner": "Me", "name": source}])
+
+
+# ---- Mystical Tutor / Worldly Tutor ---------------------------------------------------------------------------------
+
+def test_mystical_tutor_waits_for_their_end_step_and_does_not_count_itself_as_a_cantrip():
+    a = agent()
+    h = [card("Mystical Tutor", id="pM"), card("Thassa's Oracle", id="pO")]
+    ch = [cast("Mystical Tutor", "pM")]
+    lands = ("Underground Sea", "Island", "Swamp")
+    main = staple_recs(a, request(me=me_player(h, lands=lands), opps=opps(), choices=ch))
+    end = staple_recs(a, end_step(me_player(h, lands=lands), opps=opps(), choices=ch))
+    assert main and end
+    assert score_for(end, "pM") >= 10                     # Demonic Consultation to the top wins next draw
+    assert score_for(main, "pM") < 0                      # sorcery-speed use wastes the instant; it is not a cantrip itself
+
+
+def test_mystical_tutor_only_finds_instants_and_sorceries(monkeypatch):
+    monkeypatch.setattr(C, "_cca_owns_tutor_target", lambda s, t: False)
+    a = agent()
+    req = target_req("Mystical Tutor", ["Sol Ring", "Force of Will", "Demonic Consultation"])
+    scores = {r.action["choice"]: r.score for r in staple_recs(a, req)}
+    assert scores["pL0"] <= -12 < scores["pL2"] < scores["pL1"]
+
+
+def test_worldly_tutor_end_step_cast_and_creature_only_target(monkeypatch):
+    monkeypatch.setattr(C, "_cca_owns_tutor_target", lambda s, t: False)
+    a = agent("sisay")
+    h = [card("Worldly Tutor", id="pW")]
+    ch = [cast("Worldly Tutor", "pW")]
+    me = me_player(h, lands=("Forest",) * 3, deck="sisay")
+    main = staple_recs(a, request(me=me, opps=opps(), choices=ch, turn=3))
+    end = staple_recs(a, end_step(me_player(h, lands=("Forest",) * 3, deck="sisay"), opps=opps(), choices=ch, turn=3))
+    assert score_for(main, "pW") < 0 < score_for(end, "pW")
+    req = target_req("Worldly Tutor", ["Sol Ring", "Birds of Paradise", "Esper Sentinel"], deck="sisay")
+    scores = {r.action["choice"]: r.score for r in staple_recs(a, req)}
+    assert scores["pL0"] <= -12 and scores["pL1"] > scores["pL2"] > 0
+    assert C.top_known(state_for(a, req)) == "Birds of Paradise"      # a top tutor remembers what it stacked
+
+
+# ---- Beseech the Mirror (bargain) ---------------------------------------------------------------------------------------
+
+BARGAIN = "Bargain? (To Bargain, sacrifice an artifact, enchantment, or token) (source: Beseech the Mirror)"
+
+
+def _bargain_req(extra, hand=None):
+    me = me_player(hand if hand is not None else [card("Thassa's Oracle", id="pO")], lands=("Swamp",) * 4, extra=extra)
+    return request(me=me, opps=opps(), response_type="boolean", action_type="GAME_ASK", message=BARGAIN)
+
+
+def test_beseech_bargains_with_a_spare_token_for_a_cheap_winning_card():
+    a = agent()
+    req = _bargain_req([card("Servo Token", id="tk1")], hand=[card("Thassa's Oracle", id="pO")])
+    assert best(staple_recs(a, req)) == {"choice": "yes"}
+
+
+def test_beseech_does_not_bargain_without_a_legal_expendable_permanent():
+    a = agent()
+    plain_creature = creature("Orcish Bowmasters", 1, 1, id="cr1")        # not an artifact, enchantment or token
+    assert best(staple_recs(a, _bargain_req([plain_creature]))) == {"choice": "no"}
+    assert best(staple_recs(a, _bargain_req([]))) == {"choice": "no"}
+
+
+def test_beseech_sacrifice_prefers_a_token_and_never_a_combination_piece():
+    a = agent()
+    me = me_player([card("Demonic Consultation", id="pD")], lands=("Swamp",) * 4,
+                   extra=[card("Servo Token", id="tk1"), creature("Thassa's Oracle", 1, 3, id="pO"),
+                          card("Mox Opal", id="mx")])
+    req = request(me=me, opps=opps(), response_type="index", action_type="GAME_TARGET",
+                  message="Select an artifact, enchantment, or token (to sacrifice) (source: Beseech the Mirror)",
+                  choices=[target_choice("Servo Token", "tk1"), target_choice("Thassa's Oracle", "pO"),
+                           target_choice("Mox Opal", "mx")],
+                  stack=[{"owner": "Me", "name": "Beseech the Mirror"}])
+    scores = {r.action["choice"]: r.score for r in staple_recs(a, req)}
+    assert scores["tk1"] > scores["mx"] and scores["pO"] < 0
+
+
+def test_beseech_free_cast_prompt_is_accepted_and_cast_scores_with_a_target():
+    a = agent()
+    msg = "Cast spell without paying its mana cost (Demonic Consultation)? (source: Beseech the Mirror)"
+    req = request(me=me_player([]), opps=opps(), response_type="boolean", action_type="GAME_ASK", message=msg)
+    assert best(staple_recs(a, req)) == {"choice": "yes"}
+    h = [card("Beseech the Mirror", id="pB"), card("Thassa's Oracle", id="pO")]
+    ok = request(me=me_player(h, lands=("Swamp",) * 4), opps=opps(), choices=[cast("Beseech the Mirror", "pB")])
+    poor = request(me=me_player(h, lands=("Swamp",) * 4, life=3), opps=opps(), choices=[cast("Beseech the Mirror", "pB")])
+    assert score_for(staple_recs(a, ok), "pB") >= 9 and score_for(staple_recs(a, poor), "pB") >= 0
+
+
+# ---- Survival of the Fittest -------------------------------------------------------------------------------------------
+
+SURV = ["{G}, Discard a creature card: Search your library for a creature card, reveal that card, and put it into "
+        "your hand. Then shuffle your library."]
+
+
+def test_survival_discards_a_spare_creature_but_not_with_nothing_to_discard():
+    a = agent("sisay")
+    ab = [activate("Survival of the Fittest", "pS", SURV)]
+
+    def req(hand):
+        me = me_player(hand, lands=("Forest",) * 3, extra=[card("Survival of the Fittest", id="pS")], deck="sisay")
+        return request(me=me, opps=opps(), choices=ab, turn=3)
+    assert score_for(staple_recs(a, req([creature("Esper Sentinel", 1, 1, id="hE")])), "pS") > 4
+    assert score_for(staple_recs(a, req([])), "pS") < 0
+    assert score_for(staple_recs(a, req([card("Sol Ring", id="hS")])), "pS") < 0          # a non-creature is no fodder
+
+
+def test_survival_cast_early_and_discard_prompt_keeps_combination_pieces():
+    a = agent("sisay")
+    b = agent()                     # bluefarm: Thassa's Oracle + Demonic Consultation is a deck combination
+    cs = request(me=me_player([card("Survival of the Fittest", id="pS")], lands=("Forest",) * 3, deck="sisay"),
+                 opps=opps(), choices=[cast("Survival of the Fittest", "pS")], turn=2)
+    assert score_for(staple_recs(a, cs), "pS") > 4
+    hand = [creature("Thassa's Oracle", 1, 3, id="hO"), creature("Esper Sentinel", 1, 1, id="hE"),
+            card("Demonic Consultation", id="hD")]
+    req = request(me=me_player(hand, lands=("Forest",) * 3, extra=[card("Survival of the Fittest", id="pS")],
+                               deck="sisay"), opps=opps(), response_type="index", action_type="GAME_TARGET",
+                  message="Select a creature card to discard (source: Survival of the Fittest)",
+                  choices=[target_choice("Thassa's Oracle", "hO"), target_choice("Esper Sentinel", "hE")],
+                  stack=[{"owner": "Me", "name": "Survival of the Fittest"}])
+    scores = {r.action["choice"]: r.score for r in staple_recs(b, req)}
+    assert scores["hE"] > 0 > scores["hO"]
+
+
+def test_survival_discards_a_fatty_when_we_can_reanimate():
+    a = agent("sisay")
+    hand = [creature("Griselbrand", 7, 7, id="hG"), creature("Esper Sentinel", 1, 1, id="hE"),
+            card("Reanimate", id="hR")]
+    req = request(me=me_player(hand, lands=("Forest",) * 3, extra=[card("Survival of the Fittest", id="pS")],
+                               deck="sisay"), opps=opps(), response_type="index", action_type="GAME_TARGET",
+                  message="Select a creature card to discard (source: Survival of the Fittest)",
+                  choices=[target_choice("Griselbrand", "hG"), target_choice("Esper Sentinel", "hE")],
+                  stack=[{"owner": "Me", "name": "Survival of the Fittest"}])
+    assert max(staple_recs(a, req), key=lambda r: r.score).action == {"choice": "hG"}
+
+
+# ---- Chord of Calling / Nature's Rhythm (X) -----------------------------------------------------------------------------
+
+def test_chord_of_calling_at_their_end_step_and_not_with_too_little_mana():
+    a = agent("sisay")
+    h = [card("Chord of Calling", id="pC")]
+    ch = [cast("Chord of Calling", "pC")]
+
+    def me(n):
+        return me_player(h, lands=("Forest",) * n, deck="sisay")
+    main = staple_recs(a, request(me=me(5), opps=opps(), choices=ch, turn=3))
+    end = staple_recs(a, end_step(me(5), opps=opps(), choices=ch, turn=3))
+    assert score_for(end, "pC") > score_for(main, "pC") > 0
+    low = staple_recs(a, request(me=me(2), opps=opps(), choices=ch, turn=3))
+    assert score_for(low, "pC") < 0                         # X would be 0: nothing worth fetching
+
+
+def test_chord_x_prompt_is_the_exact_mana_value_and_capped_by_available_mana():
+    a = agent("sisay")
+    msg = "Announce the value for {X} (Chord of Calling) (source: Chord of Calling)"
+    me = me_player([], lands=("Forest",) * 5, deck="sisay")
+    req = request(me=me, opps=opps(), response_type="amount", action_type="GAME_ASK", message=msg, min=0, max=9, turn=3)
+    r = max(staple_recs(a, req), key=lambda x: x.score).action
+    assert r == {"amount": 1}                               # Birds-class mana creature: MV 1, no overpaying
+    capped = request(me=me_player([], lands=("Forest",) * 3, deck="sisay"), opps=opps(), response_type="amount",
+                     action_type="GAME_ASK", message=msg, min=0, max=9, turn=3)
+    assert max(staple_recs(a, capped), key=lambda x: x.score).action == {"amount": 0}   # max X is 0 with three lands
+
+
+def test_natures_rhythm_x_prompt_and_cast_need_a_worthwhile_creature_within_x():
+    a = agent("sisay")
+    msg = "Announce the value for {X} (Nature's Rhythm) (source: Nature's Rhythm)"
+    me = me_player([card("Nature's Rhythm", id="pN")], lands=("Forest",) * 5, deck="sisay")
+    req = request(me=me, opps=opps(), response_type="amount", action_type="GAME_ASK", message=msg, min=0, max=9, turn=3)
+    recs = staple_recs(a, req)
+    assert recs and recs[0].action["amount"] >= 1
+    ch = [cast("Nature's Rhythm", "pN")]
+    rich = staple_recs(a, request(me=me, opps=opps(), choices=ch, turn=3))
+    poor = staple_recs(a, request(me=me_player([card("Nature's Rhythm", id="pN")], lands=("Forest",) * 2,
+                                               deck="sisay"), opps=opps(), choices=ch, turn=3))
+    assert score_for(rich, "pN") > 0 > score_for(poor, "pN")
+    none = request(me=me, opps=opps(), response_type="amount", action_type="GAME_ASK", message=msg, min=0, max=0, turn=3)
+    assert max(staple_recs(a, none), key=lambda x: x.score).action == {"amount": 0}
+
+
+def test_chord_search_respects_the_announced_x(monkeypatch):
+    monkeypatch.setattr(C, "_cca_owns_tutor_target", lambda s, t: False)
+    a = agent("sisay")
+    a.memory.__dict__.setdefault("cedh_x", {})["Chord of Calling"] = (9, 1)
+    req = request(me=me_player([], lands=("Forest",), deck="sisay"), opps=opps(), response_type="index",
+                  action_type="GAME_TARGET", message="Select a creature card (source: Chord of Calling)",
+                  choices=_search("", ["Birds of Paradise", "Derevi, Empyrial Tactician"]),
+                  stack=[{"owner": "Me", "name": "Chord of Calling"}])
+    scores = {r.action["choice"]: r.score for r in staple_recs(a, req)}
+    assert scores["pL1"] <= -12 < scores["pL0"]             # Derevi (MV 4) is above X=1
+
+
+# ---- Intuition (and the pile timing) -----------------------------------------------------------------------------------
+
+def test_intuition_cast_when_every_pile_card_serves_and_held_when_it_does_not():
+    a = agent()
+    ch = [cast("Intuition", "pI")]
+    strong = [card("Intuition", id="pI"), card("Thassa's Oracle", id="pO")]
+    lands = ("Island",) * 3 + ("Swamp",) * 2
+    main = staple_recs(a, request(me=me_player(strong, lands=lands), opps=opps(), choices=ch))
+    end = staple_recs(a, end_step(me_player(strong, lands=lands), opps=opps(), choices=ch))
+    assert score_for(main, "pI") >= 8 and score_for(end, "pI") >= score_for(main, "pI")
+    weak = request(me=me_player([card("Intuition", id="pI")], lands=("Island",) * 6, extra=[card("Sol Ring", id="x")]),
+                   opps=opps(), choices=ch, turn=20)
+    assert score_for(staple_recs(a, weak), "pI") < 0
+
+
+def test_intuition_is_less_urgent_in_our_other_phases():
+    a = agent()
+    ch = [cast("Intuition", "pI")]
+    h = [card("Intuition", id="pI"), card("Thassa's Oracle", id="pO")]
+    lands = ("Island",) * 3 + ("Swamp",) * 2
+    other = request(me=me_player(h, lands=lands), opps=opps(), choices=ch, step="COMBAT")
+    main = request(me=me_player(h, lands=lands), opps=opps(), choices=ch)
+    assert score_for(staple_recs(a, other), "pI") < score_for(staple_recs(a, main), "pI")
+
+
+# ---- every tutor defers to CCA-001 when it owns the pick; staple priorities when CCA has no state ------------------
+
+TUTORS = [  # (tutor, library offered, deck, an illegal name or None, the expected best name)
+    ("Demonic Tutor", ["Sol Ring", "Rhystic Study", "Underworld Breach"], "bluefarm", None, "Sol Ring"),
+    ("Vampiric Tutor", ["Sol Ring", "Rhystic Study", "Underworld Breach"], "bluefarm", None, "Sol Ring"),
+    ("Imperial Seal", ["Sol Ring", "Rhystic Study", "Underworld Breach"], "bluefarm", None, "Sol Ring"),
+    ("Gamble", ["Sol Ring", "Rhystic Study", "Underworld Breach"], "bluefarm", None, "Sol Ring"),
+    ("Beseech the Mirror", ["Sol Ring", "Rhystic Study", "Underworld Breach"], "bluefarm", None, "Sol Ring"),
+    ("Mystical Tutor", ["Force of Will", "Sol Ring", "Brain Freeze"], "bluefarm", "Sol Ring", "Force of Will"),
+    ("Enlightened Tutor", ["Sol Ring", "Rhystic Study", "Thassa's Oracle"], "bluefarm", "Thassa's Oracle", "Sol Ring"),
+    ("Worldly Tutor", ["Sol Ring", "Birds of Paradise", "Esper Sentinel"], "sisay", "Sol Ring", "Birds of Paradise"),
+]
+
+
+@pytest.mark.parametrize("tutor,names,deck,illegal,expected", TUTORS)
+def test_tutor_target_hook_is_silent_when_cca_owns_the_pick(monkeypatch, tutor, names, deck, illegal, expected):
+    monkeypatch.setattr(C, "_cca_owns_tutor_target", lambda s, t: True)
+    a = agent(deck)
+    assert staple_recs(a, target_req(tutor, names, deck=deck)) == []
+
+
+@pytest.mark.parametrize("tutor,names,deck,illegal,expected", TUTORS)
+def test_tutor_ranks_staple_priorities_when_there_is_no_cedh_state(monkeypatch, tutor, names, deck, illegal, expected):
+    a = no_cedh(agent(deck), monkeypatch)
+    req = target_req(tutor, names, deck=deck)
+    assert state_for(a, req).cedh is None
+    recs = staple_recs(a, req)
+    assert recs and all(r.score <= 12 for r in recs)
+    best_name = names[int(max(recs, key=lambda r: r.score).action["choice"][2:])]
+    assert best_name == expected
+    if illegal:
+        assert score_for(recs, "pL%d" % names.index(illegal)) <= -12
+
+
+def test_survival_natural_order_chord_and_crop_rotation_defer_to_cca_too(monkeypatch):
+    monkeypatch.setattr(C, "_cca_owns_tutor_target", lambda s, t: True)
+    a = agent("sisay")
+    names = ["Birds of Paradise", "Esper Sentinel"]
+    for src in ("Survival of the Fittest", "Natural Order", "Chord of Calling", "Nature's Rhythm"):
+        assert staple_recs(a, target_req(src, names, deck="sisay", message=f"Select a creature card (source: {src})")) == []
+    assert staple_recs(a, target_req("Crop Rotation", ["Gaea's Cradle", "Forest"], deck="sisay",
+                                     message="Select a land card (source: Crop Rotation)")) == []
+
+
+# ---- life floors ---------------------------------------------------------------------------------------------------------
+
+def test_necropotence_activation_at_the_exact_life_floor():
+    a = agent()
+    ok = score_for(staple_recs(a, _necro_req(life=11, hand=[card("Sol Ring", id="h1")])), "pN")
+    blocked = score_for(staple_recs(a, _necro_req(life=10, hand=[card("Sol Ring", id="h1")])), "pN")
+    assert ok > 0 and blocked <= -30                          # 11 - 1 = 10 is allowed; 10 - 1 would break the floor
+
+
+def test_necropotence_floor_rises_with_bowmasters():
+    a = agent()
+    bow = [creature("Orcish Bowmasters", 1, 1)]
+    assert score_for(staple_recs(a, _necro_req(life=12, opp_bf=bow)), "pN") <= -30      # floor 10 + 3
+
+
+def test_ad_nauseam_at_the_life_floor_and_one_above_it():
+    a = agent()
+    assert best(staple_recs(a, _ad_req(life=9))) == {"choice": "yes"}
+    r8 = staple_recs(a, _ad_req(life=8))
+    assert best(r8) == {"choice": "no"} and max(r.score for r in r8) >= 20          # a reservation, not a nudge
+
+
+def test_ad_nauseam_floor_rises_with_visible_damage():
+    a = agent()
+    o = opps()
+    o[0]["battlefield"] = [creature("Hydra", 18, 18)]
+    req = request(me=me_player([], life=20), opps=o, response_type="boolean", action_type="GAME_ASK", message=AD,
+                  stack=[{"owner": "Me", "name": "Ad Nauseam"}])
+    assert best(staple_recs(a, req)) == {"choice": "no"}
+
+
+# ---- Bolas's Citadel library plays (the bridge lists the top card as an activate choice) ---------------------------------
+
+def test_citadel_prices_a_library_play_by_life_and_leaves_hand_choices_alone():
+    a = agent()
+    cit = card("Bolas's Citadel", id="pC")
+    top = {"name": "Demonic Tutor", "id": "libtop", "action": "activate", "index": 1,
+           "playable_abilities": ["Cast Demonic Tutor"]}
+    hand = card("Sol Ring", id="pS")
+    ch = [top, cast("Sol Ring", "pS")]
+    rich = request(me=me_player([hand], extra=[cit], life=40), opps=opps(), choices=ch)
+    poor = request(me=me_player([hand], extra=[cit], life=13), opps=opps(), choices=ch)
+    rr, pr = staple_recs(a, rich), staple_recs(a, poor)
+    assert score_for(rr, "libtop") > 0 > score_for(pr, "libtop")
+    assert all(r.action["choice"] != "pS" or "Citadel" not in r.reason for r in rr)
+
+
+# ---- full decide() scenarios through the agent ----------------------------------------------------------------------------
+
+def test_decide_vampiric_tutor_passes_in_our_main_and_casts_at_their_end_step():
+    a = agent()
+    h = [card("Vampiric Tutor", id="pV")]
+    ch = [cast("Vampiric Tutor", "pV")]
+    main = decide(a, request(me=me_player(h), opps=opps(), choices=ch))
+    end = decide(a, end_step(me_player(h), opps=opps(), choices=ch))
+    assert main.is_pass and end.params == {"choice": "pV"}
+
+
+def test_decide_vampiric_tutor_refuses_at_low_life_even_at_their_end_step():
+    a = agent()
+    d = decide(a, end_step(me_player([card("Vampiric Tutor", id="pV")], life=5), opps=opps(),
+                           choices=[cast("Vampiric Tutor", "pV")]))
+    assert d.is_pass
+
+
+def test_decide_ad_nauseam_stops_at_the_life_floor_and_keeps_going_above_it():
+    a = agent()
+    assert decide(a, _ad_req(life=8)).params == {"choice": "no"}
+    assert decide(a, _ad_req(life=30)).params == {"choice": "yes"}
+
+
+def test_decide_necropotence_pays_in_main_and_stops_at_the_floor():
+    a = agent()
+    pay = decide(a, _necro_req(life=30, hand=[card("Sol Ring", id="h1")]))
+    assert pay.params == {"choice": "pN"}
+    assert decide(a, _necro_req(life=10)).is_pass
+
+
+# ---- remaining per-card appropriate / inappropriate pairs ------------------------------------------------------------------
+
+def test_esper_sentinel_is_worth_less_when_no_opponent_holds_cards():
+    a = agent()
+    ch = [cast("Esper Sentinel", "pE")]
+    h = [card("Esper Sentinel", id="pE")]
+    cards = staple_recs(a, request(me=me_player(h), opps=opps(hand_size=5), choices=ch, turn=1))
+    empty = staple_recs(a, request(me=me_player(h), opps=opps(hand_size=0), choices=ch, turn=1))
+    assert score_for(cards, "pE") > score_for(empty, "pE") + 2
+
+
+def test_faerie_mastermind_activation_feeds_the_table():
+    a = agent()
+    ab = activate("Faerie Mastermind", "pF", ["{3}{U}: Each player draws a card."])
+    req = request(me=me_player([], extra=[creature("Faerie Mastermind", 2, 1, id="pF")]), opps=opps(), choices=[ab])
+    assert score_for(staple_recs(a, req), "pF") < 0
+
+
+def test_citadel_cast_needs_life_to_fuel_it():
+    a = agent()
+    h = [card("Bolas's Citadel", id="pC")]
+    ch = [cast("Bolas's Citadel", "pC")]
+    lands = ("Swamp",) * 6
+    rich = staple_recs(a, request(me=me_player(h, lands=lands, life=40), opps=opps(), choices=ch))
+    poor = staple_recs(a, request(me=me_player(h, lands=lands, life=15), opps=opps(), choices=ch))
+    assert score_for(rich, "pC") > 4 > 0 > score_for(poor, "pC")
+
+
+def test_the_one_ring_cast_for_protection_when_threatened_not_at_low_life():
+    a = agent()
+    h = [card("The One Ring", id="pR")]
+    ch = [cast("The One Ring", "pR")]
+    lands = ("Island",) * 4
+    calm = staple_recs(a, request(me=me_player(h, lands=lands, life=40), opps=opps(), choices=ch))
+    low = staple_recs(a, request(me=me_player(h, lands=lands, life=8), opps=opps(), choices=ch))
+    o = opps()
+    o[0]["battlefield"] = [creature("Griselbrand", 7, 7)]
+    threatened = staple_recs(a, request(me=me_player(h, lands=lands, life=8), opps=o, choices=ch))
+    assert score_for(calm, "pR") > score_for(low, "pR")
+    assert score_for(threatened, "pR") > 8 > score_for(low, "pR")
+
+
+def test_demonic_tutor_is_held_when_the_library_holds_nothing_worth_finding(monkeypatch):
+    a = no_cedh(agent(), monkeypatch)
+    a.deck_cards = ["Demonic Tutor", "Mayhem Devil"]
+    h = [card("Demonic Tutor", id="pT"), land("Swamp", id="hL")]
+    req = request(me=me_player(h, lands=("Underground Sea", "Island", "Swamp", "Swamp", "Swamp")), opps=opps(),
+                  choices=[cast("Demonic Tutor", "pT")], turn=12)
+    assert score_for(staple_recs(a, req), "pT") < 0
+
+
+def test_imperial_seal_not_at_low_life_but_fine_with_room():
+    a = agent()
+    ch = [cast("Imperial Seal", "pS")]
+    h = [card("Imperial Seal", id="pS")]
+    assert score_for(staple_recs(a, request(me=me_player(h, life=6), opps=opps(), choices=ch)), "pS") < 0
+    assert score_for(staple_recs(a, request(me=me_player(h, life=40), opps=opps(), choices=ch)), "pS") > 3
+
+
+def test_enlightened_tutor_end_step_cast_but_not_in_main():
+    a = agent("sisay")
+    h = [card("Enlightened Tutor", id="pE")]
+    ch = [cast("Enlightened Tutor", "pE")]
+    lands = ("Plains",) * 3
+    main = staple_recs(a, request(me=me_player(h, lands=lands, deck="sisay"), opps=opps(), choices=ch, turn=3))
+    end = staple_recs(a, end_step(me_player(h, lands=lands, deck="sisay"), opps=opps(), choices=ch, turn=3))
+    assert score_for(main, "pE") < 0 < score_for(end, "pE")
+
+
+def test_gifts_ungiven_cast_with_a_strong_pile_and_held_with_a_weak_one():
+    a = agent()
+    ch = [cast("Gifts Ungiven", "pG")]
+    strong = [card("Gifts Ungiven", id="pG"), card("Thassa's Oracle", id="pO")]
+    weak = [card("Gifts Ungiven", id="pG")]
+    lands = ("Island",) * 4 + ("Swamp",) * 2
+    s = staple_recs(a, request(me=me_player(strong, lands=lands), opps=opps(), choices=ch))
+    w = staple_recs(a, request(me=me_player(weak, lands=("Island",) * 8, extra=[card("Sol Ring", id="x")]), opps=opps(),
+                               choices=ch, turn=20))
+    assert score_for(s, "pG") >= 6 > 0 > score_for(w, "pG")
+
+
+def test_natural_order_sacrifice_prompt_spares_line_pieces():
+    a = agent()
+    me = me_player([card("Demonic Consultation", id="hD")], extra=[creature("Thassa's Oracle", 1, 3, id="pO"),
+                                                                    creature("Birds of Paradise", 0, 1, id="pB", tapped=True)])
+    req = request(me=me, opps=opps(), response_type="index", action_type="GAME_TARGET",
+                  message="Select a green creature (to sacrifice) (source: Natural Order)",
+                  choices=[target_choice("Thassa's Oracle", "pO"), target_choice("Birds of Paradise", "pB")],
+                  stack=[{"owner": "Me", "name": "Natural Order"}])
+    scores = {r.action["choice"]: r.score for r in staple_recs(a, req)}
+    assert scores["pB"] > 0 > scores["pO"]
+
+
+def test_crop_rotation_cast_for_cradle_with_creatures_and_held_otherwise(monkeypatch):
+    a = agent("sisay")
+    h = [card("Crop Rotation", id="pR")]
+    ch = [cast("Crop Rotation", "pR")]
+    three = [creature(n, 1, 1) for n in ("Birds of Paradise", "Noble Hierarch", "Ignoble Hierarch")]
+    me3 = me_player(h, lands=("Forest",) * 2, extra=three, deck="sisay")
+    me0 = me_player(h, lands=("Forest",) * 2, deck="sisay")
+    assert "Gaea's Cradle" in state_for(a, request(me=me3, opps=opps(), choices=ch)).library_assumed
+    assert score_for(staple_recs(a, request(me=me3, opps=opps(), choices=ch)), "pR") >= 8
+    assert score_for(staple_recs(a, request(me=me0, opps=opps(), choices=ch)), "pR") < 0
