@@ -1121,3 +1121,11 @@ def test_finale_is_cast_when_the_board_makes_it_lethal():
     # below the highest life total; Kinnan decked the next turn
     d = _iter05_kinnan("566")
     assert d.params == {"choice": "p124"} and "finisher" in d.rationale, d.rationale
+
+
+def test_optional_draws_stop_near_the_end_of_the_library():
+    # iteration 05 (Kinnan goldfish g01-1ec1): Consecrated Sphinx's 'you may draw two' was answered yes 25 times,
+    # 71 cards to 1 in two rounds, then a Sphinx draw decked Kinnan
+    assert _iter05_kinnan("593").params == {"choice": "no"}
+    assert _iter05_kinnan("202").params == {"choice": "yes"}
+

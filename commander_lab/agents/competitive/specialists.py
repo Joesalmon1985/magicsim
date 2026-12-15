@@ -869,6 +869,15 @@ class CedhAskSpecialist(Specialist):
             ok = times <= cap and afford
             return [self.rec({"choice": "yes" if ok else "no"}, 30.0,
                              f"multikicker: kick {times} time(s)? cap {cap}, affordable {afford}")]
+        if "you may draw" in low or low.startswith("draw a card?") or "draw two cards" in low:
+            # an optional draw near the end of the library decks us (iteration 05, Kinnan goldfish g01-1ec1:
+            # Consecrated Sphinx and its Metamorph copy were answered yes 25 times; library 71 -> 1 in two rounds,
+            # 27 cards discarded at cleanup, then decked by a Sphinx draw)
+            lib, hand = ctx.view.me.library_size, ctx.view.me.hand_size
+            floor = int(ctx.p("draw_library_floor", 15))
+            if lib < floor or hand >= int(ctx.p("draw_hand_cap", 10)):
+                return [self.rec({"choice": "no"}, 25.0, f"optional draw declined: library {lib}, hand {hand}")]
+            return []
         if "multikicker" in low or "kicker" in low and n_asked > 2:
             return [self.rec({"choice": "no"}, 30.0, "repeated kicker question: stop paying")]
         if n_asked > int(ctx.p("ask_repeat_cap", 8)):
