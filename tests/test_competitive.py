@@ -2265,3 +2265,18 @@ def test_our_exile_counts_as_not_in_the_library_and_tutors_are_not_doubled():
     d = decide(scs_agent("bluefarm", name="BlueFarm"), req)
     names = {str(c.get("id")): c.get("name") for c in rows["314"]["legal"]["choices"]}
     assert names.get(str(d.params.get("choice"))) != "Tainted Pact", d.rationale
+
+
+def test_a_tutor_does_not_fetch_a_spare_piece_while_the_line_is_complete_and_short_of_mana():
+    # gate run bf-v6 (BlueFarm g07-c344, round 4): Thassa's Oracle and Demonic Consultation in hand, two lands and
+    # none in hand; Imperial Seal fetched Tainted Pact, a third piece the line does not need (rows 52-54)
+    from tests.staple_fixtures import agent as scs_agent
+    rows = json.loads((ROOT / "tests/fixtures/gate-bf-v6-g07-seal.json").read_text(encoding="utf-8"))
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        for key in ("52", "53", "54"):
+            req = _replay(rows[key])
+            req.player_name = "BlueFarm"
+            d = decide(a, req)
+        names = {str(c.get("id")): c.get("name") for c in rows["54"]["legal"]["choices"]}
+        assert names.get(str(d.params.get("choice"))) not in ("Tainted Pact", "Demonic Consultation",
+                                                              "Thassa's Oracle"), d.rationale

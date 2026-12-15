@@ -226,11 +226,16 @@ def wanted_pieces(s: "StapleState") -> dict[str, int]:
     out: dict[str, int] = {}
     st = s.cedh
     if st is not None:
+        # a win line with every piece in place (only mana short) makes other lines' pieces spares: they rank last
+        # (7.5), below a land when none is in hand and fast mana. Gate run bf-v6 (BlueFarm g07-c344, round 4) held
+        # Oracle and Consultation on two lands with no land in hand and spent Imperial Seal on Tainted Pact
+        complete = any(ls.line.outcome == "win" and ls.line.executable and not ls.missing
+                       and ls.stage not in ("dormant", "blocked") for ls in st.statuses)
         for rank, ls in enumerate(sorted(st.statuses, key=lambda x: -x.score())):
             if ls.stage in ("dormant", "blocked"):
                 continue
             for p in ls.missing:
-                out.setdefault(p, rank)
+                out.setdefault(p, rank + (8 if complete else 0))
     have = set(s.hand_names) | {p.name for p in s.view.me.battlefield}
     for n in sorted(have):
         for c in deck_combos(s, n):

@@ -1203,6 +1203,11 @@ class CedhTargetSpecialist(Specialist):
                 score, why = 45.0, "haste for an army that is lethal this turn"
             elif best is not None and nm in best.missing and len(best.missing) == 1:
                 score, why = 40.0, f"completes {best.line.id}"
+            elif nm in want_pieces and best is not None and not best.missing and best.line.outcome == "win":
+                # the best line has every piece, only mana short: another line's piece is a spare, below mana
+                # (gate run bf-v6, BlueFarm g07-c344, round 4: Imperial Seal for Tainted Pact with Oracle and
+                # Consultation in hand on two lands and no land in hand)
+                score, why = 8.0 - want_pieces.index(nm) * 0.1, "a spare piece (the best line has all of its own)"
             elif nm in want_pieces:
                 score, why = 25.0 - want_pieces.index(nm) * 0.5, "combination piece"
             elif a in ("counterspell", "silence") or (a == "stax" and role.get("protects")):
