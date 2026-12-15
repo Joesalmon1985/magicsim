@@ -783,7 +783,6 @@ def test_finale_is_held_until_its_x_is_lethal():
     # iteration 01 (Kinnan goldfish g01-2dc4): Finale of Devastation cast at X=5 for Elvish Spirit Guide, leaving no
     # finisher for the Basalt loop's mana
     a = agent("kinnan")
-    fin = cast("Finale of Devastation", "pF", "{X}{G}{G}")
     me = _kinnan_me([creature("Llanowar Elves", 1, 1), land("Island"), land("Breeding Pool")],
                     hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")])
     me["is_active"] = True
@@ -1467,3 +1466,16 @@ def test_no_phantom_mana_from_arbor_opal_orchard_or_led():
     view = build_view(request(me=me, opps=OPPS, choices=[]), a.catalogue)
     plan = build_plan(view, a.catalogue)
     assert plan.total == 1, plan.units()      # Dryad Arbor's {G}, without a Kinnan bonus
+
+
+def test_finale_x_comes_down_after_a_cancelled_attempt():
+    # gate run g1 (RogThras g03-0b18): Finale of Devastation was cancelled at the announced X turn after turn
+    a = agent("kinnan")
+    me = _kinnan_me(hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")])
+    xs = []
+    for _ in range(2):
+        a.memory.cast_attempts[(9, "pF", "Finale of Devastation")] += 1     # the cast is chosen (again)
+        req = request(me=me, opps=OPPS, choices=[], message="Announce the value for {X} (source: Finale of Devastation)",
+                      action_type="GAME_GET_AMOUNT", response_type="amount", min=0, max=100)
+        xs.append(decide(a, req).params["amount"])
+    assert xs[1] == xs[0] - 1, xs

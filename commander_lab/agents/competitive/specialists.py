@@ -1074,8 +1074,13 @@ class CedhAskSpecialist(Specialist):
         if src == "Finale of Devastation" and st is not None:
             hi = min(legal.max if legal.max is not None else 999, 999)
             avail = st.mana.total + pool_total(ctx) - 2     # floating mana from a loop counts
-            x = max(legal.min or 0, min(hi, avail))
-            return [self.rec({"amount": int(x)}, 6.0, f"Finale X={x} from exact mana ({st.mana.total} available)")]
+            # one less for each attempt this turn the engine cancelled (gate run g1, RogThras g03-0b18: one phantom
+            # mana and Finale of Devastation cancelled at the announced X five turns running)
+            failed = max(0, sum(v for (t, _cid, nm), v in ctx.memory.cast_attempts.items()
+                                if t == ctx.view.turn and nm == src) - 1)
+            x = max(legal.min or 0, min(hi, avail - failed))
+            return [self.rec({"amount": int(x)}, 6.0, f"Finale X={x} from exact mana ({st.mana.total} available"
+                                                      + (f", {failed} failed attempt(s) this turn)" if failed else ")"))]
         role = role_of(src, ctx.catalogue) if src else None
         if role is not None and role.get("x") and role.adviser == "tutor" and st is not None:
             return self._tutor_x(ctx, st, src, role)
