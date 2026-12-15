@@ -4,6 +4,10 @@ A reusable library of card advisers for any Commander agent: every current Comma
 most-included cEDH cards (catalogue `staple-knowledge-v1`). Brief: [../briefs/staple-card-specialist-v1.md](../briefs/staple-card-specialist-v1.md).
 Fully programmatic at runtime: no LLM, no network, no neural network, no randomness.
 
+**Status (15 Dec 2026):** complete. Start at [REPORT.md](REPORT.md) (deliverables and commands); the round is in
+[diagnostic/round1-report.md](diagnostic/round1-report.md), the tests in [laboratory.md](laboratory.md), coverage in
+[coverage-matrix.md](coverage-matrix.md), and the resume notes in [HANDOVER.md](HANDOVER.md).
+
 ## Architecture
 
 ```

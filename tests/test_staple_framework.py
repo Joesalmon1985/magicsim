@@ -82,3 +82,17 @@ def test_reservation_released_when_partners_are_gone():
     assert not any("Thassa" in rid for rid in book.active)
     assert any("prerequisite failed" in r["reason"] for r in book.released)
     assert score_for(recs, "pO") > -60
+
+
+def test_scs_parameters_are_genes_and_change_behaviour():
+    """Brief section 18: adviser parameters are exposed to the genome system (AgentConfig.genome / with_genome)."""
+    from commander_lab.agents.generalist.core import AgentConfig
+    from tests.staple_fixtures import ROOT
+    cfg = AgentConfig.load(ROOT / "configs/agents/cca-001-scs.toml")
+    g = cfg.genome()
+    for gene in ("p.scs_enabled", "p.scs_desired_hand_size", "p.scs_necro_life_floor", "p.scs_counter_risk_tolerance",
+                 "p.scs_mana_reservation_threshold", "p.scs_protection_required", "p.scs_stax_value",
+                 "p.scs_temp_mana_min_gain", "p.scs_draw_engine_early", "p.scs_combo_risk_tolerance",
+                 "p.scs_pitch_bar", "p.scs_band_card"):
+        assert gene in g, gene
+    assert cfg.with_genome({"p.scs_necro_life_floor": 30.0}).params["scs_necro_life_floor"] == 30.0
