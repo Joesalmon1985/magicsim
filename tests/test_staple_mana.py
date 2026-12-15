@@ -1141,3 +1141,18 @@ def test_decide_scs_casts_sol_ring_on_turn_one_and_plays_the_petal_only_for_a_fo
     assert d.params == {"choice": "h0"} and "staple" in d.rationale
     petal = scene(H("Lotus Petal", "Vampiric Tutor"), lands=("Island", "Swamp"), turn=1)
     assert decide(agent(scs=True), petal).params == {"choice": "h0"}
+
+
+def test_cavern_of_souls_names_the_type_of_the_lines_creature_as_it_enters():
+    # gate run bf-v3 (BlueFarm g01-d865, round 6): 'Choose a creature type' came with Cavern still listed in hand
+    # and nothing on the stack; no adviser answered and the fallback named 'Advisor'. Thassa's Oracle (a Merfolk
+    # Wizard) is the line's creature: Cavern's coloured mana then pays for her and she cannot be countered
+    import json as _json
+    from pathlib import Path as _P
+    from test_competitive import _replay
+    r = _json.loads((_P(__file__).parent / "fixtures/gate-bf-v3-cavern.json").read_text(encoding="utf-8"))["98"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    named = [c["description"] for c in r["legal"]["choices"]][int(d.params["choice"])]
+    assert named in ("Merfolk", "Wizard"), d.rationale

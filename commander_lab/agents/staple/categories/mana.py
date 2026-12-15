@@ -1276,7 +1276,9 @@ class CavernOfSouls(LandAdviser):
             e = cat.get(n) or {}
             if "Creature" in (e.get("types") or []):
                 for st in e.get("subtypes") or []:
-                    w[st] = w.get(st, 0.0) + 0.3
+                    # a creature a live line needs (Thassa's Oracle) gets the type, wherever it is: Cavern's coloured
+                    # mana then pays for it and it cannot be countered
+                    w[st] = w.get(st, 0.0) + (5.0 if n in wanted and n not in s.hand_names else 0.3)
         return w
 
     def target(self, s: "StapleState", choices: list[dict[str, Any]], message: str) -> list[Advice]:

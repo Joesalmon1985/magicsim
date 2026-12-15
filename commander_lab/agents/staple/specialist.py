@@ -194,6 +194,14 @@ class StapleCardSpecialist(Specialist):
         names = {str(c.get("name") or "") for c in s.ctx.choices}
         if len(names) == 1 and next(iter(names)) in self.registry:
             return next(iter(names))
+        # "Choose a creature type" as a permanent enters (Cavern of Souls): nothing is on the stack, so the source is
+        # the permanent of ours whose adviser names types. Gate run bf-v3 (BlueFarm g01-d865) fell back to the
+        # first type listed, 'Advisor'
+        if "creature type" in (s.ctx.req.message or "").lower():
+            # the observation can still show the entering land in hand
+            for n in [p.name for p in s.view.me.battlefield] + list(s.hand_names):
+                if n in self.registry and hasattr(self.registry.get(n), "type_weights"):
+                    return n
         # target prompts while our own spell or ability is on top of the stack
         for it in reversed(s.view.stack or []):
             if (it.get("controller") or it.get("owner")) == s.me:
