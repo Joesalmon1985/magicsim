@@ -349,7 +349,7 @@ def test_loop_is_bounded():
         me = _kinnan_me([thr], library=10)
         me["mana_pool"] = {"C": i}            # each step adds to the pool, as the real loop does
         d = decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
-        if d.params == {"choice": "pB"}:
+        if d.params.get("choice") == "pB":
             n += 1
     # library 10, keep 5 -> 5 Thrasios activations -> a pool of 20: the loop stops when it holds that
     assert n == 20
@@ -381,7 +381,7 @@ def test_the_loop_runs_for_finale_when_it_is_in_hand():
     me = _kinnan_me([thr], hand=[fin])
     me["mana_pool"] = {"C": 4}
     d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
-    assert d.params == {"choice": "pB"} and "Finale of Devastation" in d.rationale, d.rationale
+    assert d.params.get("choice") == "pB" and "Finale of Devastation" in d.rationale, d.rationale
 
 
 # ---- asks: multikicker cap, Pact of Negation ----------------------------------------------------------------------
@@ -505,7 +505,7 @@ def test_loop_outlet_thrasios_is_used_beyond_the_generic_activation_cap():
     thr_act = {"name": "Thrasios, Triton Hero", "id": thr["id"], "action": "activate", "index": 1,
                "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
     ds = [decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[thr_act])) for _ in range(11)]
-    assert [d.params for d in ds[:10]] == [{"choice": thr["id"]}] * 10   # past the generalist's cap of 3 per turn
+    assert [d.params.get("choice") for d in ds[:10]] == [thr["id"]] * 10   # past the generalist's cap of 3 per turn
     assert all("loop outlet" in d.rationale for d in ds[:10])
     assert "loop outlet" not in ds[10].rationale        # the loop's outlet stops at the planned number of draws
     me["mana_pool"] = {"C": 2}
@@ -579,7 +579,7 @@ def test_basalt_loop_untaps_only_with_floating_mana_and_nothing_pending():
 
     assert "kinnan_basalt" not in decide(a, request(me=me(0), opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP])).rationale
     d = decide(a, request(me=me(4), opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
-    assert d.params == {"choice": "pB"} and "untap" in d.rationale
+    assert d.params.get("choice") == "pB" and "untap" in d.rationale
     pending = decide(a, request(me=me(4), opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP],
                                 stack=[{"owner": "Me", "name": "Basalt Monolith"}]))
     assert "kinnan_basalt" not in pending.rationale
@@ -1381,10 +1381,10 @@ def test_the_kinnan_loop_hunts_for_finale_one_thrasios_draw_at_a_time():
         me = _kinnan_me([thr], library=40)
         me["mana_pool"] = {"C": pool}
         d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT]))
-        if d.params == {"choice": "pT"}:
+        if d.params.get("choice") == "pT":
             draws += 1
             pool -= 4
-        elif d.params == {"choice": "pB"}:
+        elif d.params.get("choice") == "pB":
             untaps += 1
             pool += 1
         else:
@@ -1397,11 +1397,11 @@ def test_the_hunt_stops_when_finale_is_drawn_and_the_loop_runs_on_for_its_x():
     thr = dict(creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card..."]), id="pT")
     me = _kinnan_me([thr], library=40)
     me["mana_pool"] = {"C": 4}
-    assert decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT])).params == {"choice": "pT"}
+    assert decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT])).params.get("choice") == "pT"
     me = _kinnan_me([thr], hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")], library=39)
     me["mana_pool"] = {"C": 4}
     d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT]))
-    assert d.params == {"choice": "pB"} and "Finale of Devastation" in d.rationale, d.rationale
+    assert d.params.get("choice") == "pB" and "Finale of Devastation" in d.rationale, d.rationale
 
 
 def test_without_thrasios_or_finale_the_kinnan_loop_pays_kinnans_dig():
@@ -1435,3 +1435,17 @@ def test_mulligans_keep_working_mana_and_ship_landless_hands():
     assert answer("g04-2") == "no"       # 4 lands, Force of Will, Mindbreak Trap, Wan Shi Tong: keep
     assert answer("g04-4") == "yes"      # no land in six cards
     assert answer("g01-3") == "yes"      # one land, no fast mana
+
+
+def test_an_activation_the_pool_pays_carries_a_pool_mana_plan():
+    # gate run g1 (Sisay g02-df65, g04-f479): the bridge's auto-payment counted Emiel's pool payments across blinks
+    # and cancelled the fourth or fifth blink with 18-40 mana floating; plan entries are not counted
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+    me = _kinnan_me([thr], library=10)
+    me["mana_pool"] = {"C": 2, "G": 3}
+    d = decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
+    assert d.params == {"choice": "pB", "mana_plan": "COLORLESS,COLORLESS,GREEN"}, d.params
+    me["mana_pool"] = {"C": 2}
+    d = decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
+    assert "mana_plan" not in d.params          # the pool cannot pay it: the bridge pays as before

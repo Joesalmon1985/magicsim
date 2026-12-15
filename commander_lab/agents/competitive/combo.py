@@ -304,6 +304,39 @@ def cost_of_text(text: str) -> str:
     return "".join(re.findall(r"\{(?:[WUBRGC]|\d+)\}", head))
 
 
+POOL_WORDS = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
+
+
+def pool_mana_plan(ctx: Context, cost: str) -> str | None:
+    """The bridge's mana_plan paying ``cost`` wholly from our floating mana ('GREEN,GREEN,BLACK'), or None.
+
+    The bridge's auto-payment counts every pool payment for the same source object and cancels the activation past
+    ten (BridgeDecisionFlowService MAX_POOL_MANA_ATTEMPTS), marking it failed for the turn: Emiel's blinks ({3}
+    each) from a pool of one colour tripped it after three or four blinks, 4 times in gate run g1 Sisay g02-df65
+    and g04-f479, and the loop died with 18-40 mana floating. Plan entries are paid without that count. Coloured
+    symbols take their colour; generic takes colourless first, then the colour we float most of."""
+    import re
+    pips = re.findall(r"\{([WUBRGC])\}", cost or "")
+    generic = sum(int(n) for n in re.findall(r"\{(\d+)\}", cost or ""))
+    if not pips and not generic:
+        return None
+    left = dict(pool(ctx))
+    out: list[str] = []
+    for p in pips:
+        if left.get(p, 0) <= 0:
+            return None
+        left[p] -= 1
+        out.append(POOL_WORDS[p])
+    for _ in range(generic):
+        pick = "C" if left.get("C", 0) > 0 else max((k for k in "WUBRG" if left.get(k, 0) > 0),
+                                                     key=lambda k: left[k], default=None)
+        if pick is None:
+            return None
+        left[pick] -= 1
+        out.append(POOL_WORDS[pick])
+    return ",".join(out)
+
+
 def start_payment(ctx: Context, cost: str) -> None:
     import re
     pips = re.findall(r"\{([WUBRG])\}", cost or "")

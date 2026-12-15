@@ -25,7 +25,7 @@ from ..generalist.specialists import ALL_SPECIALISTS
 from ..generalist.view import build_view
 from .mana import build_plan, filter_mana_plan, hand_fast_mana_units
 from .plans import READY, RISKY, Plan, deck_of, evaluate_line, lines_for_deck, load_lines, read_zones
-from .combo import cost_of_text, paid, start_payment, store_intent
+from .combo import cost_of_text, paid, pool_mana_plan, start_payment, store_intent
 from .roles import role_of
 from .specialists import ALL_CEDH_SPECIALISTS, CedhState
 
@@ -209,6 +209,11 @@ class CompetitivePlayer(GeneralistPlayer):
             return None
         texts = [str(t) for t in (c.get("playable_abilities") or [])]
         commander_cast = c.get("action") == "activate" and len(texts) == 1 and texts[0].lower().startswith("cast ")
+        if c.get("action") == "activate" and not commander_cast:
+            # an activated ability the floating mana pays in full is paid from the pool by plan (combo.pool_mana_plan)
+            if len(texts) == 1 and ":" in texts[0] and not texts[0].split(":", 1)[1].strip().lower().startswith("add"):
+                return pool_mana_plan(ctx, cost_of_text(texts[0]))
+            return None
         if c.get("action") not in ("cast", "commander") and not commander_cast:
             return None
         e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
