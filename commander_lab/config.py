@@ -61,6 +61,7 @@ class GameConfig:
     bridge_max_interactions_per_turn: int = 500    # the bridge's own loop cut-off (it auto-answers past this)
     loop_guard_repeats: int = 8                    # identical question answered the same way this often: try the other answer
     engine_seed: bool = False                      # P9: seed XMage's RNG with the game's seed (patch 0004), fixed seat order, deterministic hashes
+    max_turns: int = 0                             # end the game as a timeout once the engine's turn count passes this (0 = no limit; the goldfish gate)
 
 
 @dataclass

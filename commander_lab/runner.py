@@ -363,6 +363,11 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                           message=f"no new turn for {cfg.game.stall_minutes} minutes at turn {last_turns}")
                 status_final, reason = "failed", "engine_stall"
                 break
+            if cfg.game.max_turns and outcome_now["turns"] and outcome_now["turns"] > cfg.game.max_turns \
+                    and not outcome_now["game_over"]:
+                rec.event("timeout", seat=None, reason="max_turns", turns=outcome_now["turns"])
+                status_final, reason = "timeout", "max_turns"
+                break
             if outcome_now["game_over"]:
                 mark("game_over_detected")
                 time.sleep(perf.game_over_grace_s)

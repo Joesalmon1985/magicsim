@@ -1,0 +1,212 @@
+"""Goldfish gate: can each deck's CCA-001 pilot win alone within 10 of its own turns?
+
+Each deck plays against three inert seats (they never cast, attack or block). The game is cut off once the engine's
+turn count passes 4 x the own-turn limit (every own turn of the pilot up to the limit is inside that) or when a seat
+reaches the decision cap. A game PASSES only if the pilot wins by the end of its own turn N (default 10). A loss to
+the inert seats (self-kill, decking), the turn cut-off or the decision cap is a FAIL. Every game is recorded in full.
+
+Seeds are fixed per deck, so runs compare. Decks run at the same time, each on its own ports and its own run.
+
+    .venv\\Scripts\\python.exe scripts\\goldfish_gate.py                         (all decks, 5 games each)
+    .venv\\Scripts\\python.exe scripts\\goldfish_gate.py --decks sisay --games 5
+    .venv\\Scripts\\python.exe scripts\\goldfish_gate.py --summary-only gate-<label>   (re-read a finished run)
+    .venv\\Scripts\\python.exe scripts\\goldfish_gate.py --doc                    (also rewrite docs/cedh/goldfish-gate.md)
+
+No LLM is used (every seat is CCA-001 or inert).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PY = sys.executable
+DECKS = ("bluefarm", "kinnan", "sisay", "rogthras")
+PILOT = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "sisay": "Sisay", "rogthras": "RogThras"}
+SEEDS = {"bluefarm": 7100, "kinnan": 7200, "sisay": 7300, "rogthras": 7400}
+PORT_BASE = 17600            # 17600, 17640, ...: clear of the lab default (17171) and cedh_iterate (17400+)
+
+
+def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games: int) -> Path:
+    text = (ROOT / "configs" / "cedh" / f"goldfish-{deck}.toml").read_text(encoding="utf-8")
+    text = text.replace('recording = "benchmark"', 'recording = "full"')
+    text = re.sub(r"^\[game\]\n", "[game]\n"
+                  f"max_turns = {4 * own_turns}              # goldfish gate: {own_turns} own turns of the pilot\n"
+                  f"max_decisions_per_seat = {max_decisions}\n", text, count=1, flags=re.M)
+    text = re.sub(r"^games = \d+", f"games = {games}", text, count=1, flags=re.M)
+    text = re.sub(r"^concurrency = \d+", "concurrency = 1", text, count=1, flags=re.M)
+    assert "stop_on_seat_limit = true" in text, "the gate needs stop_on_seat_limit"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    return out
+
+
+def run(label: str, decks: list[str], games: int, own_turns: int, max_decisions: int) -> None:
+    procs = []
+    for i, deck in enumerate(decks):
+        cfg = gate_config(deck, ROOT / "runs" / f"gate-{label}-configs" / f"{deck}.toml", own_turns, max_decisions,
+                          games)
+        env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(PORT_BASE + 40 * i))
+        log = open(ROOT / "runs" / f"gate-{label}-{deck}.log", "w", encoding="utf-8")
+        cmd = [PY, "-m", "commander_lab", "sim", "--config", str(cfg), "--games", str(games),
+               "--run-id", f"gate-{label}-{deck}", "--seed", str(SEEDS[deck])]
+        procs.append((deck, subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT), log))
+        print(f"{time.strftime('%H:%M:%S')} started {deck} (seed {SEEDS[deck]}, ports from {PORT_BASE + 40 * i})",
+              flush=True)
+        time.sleep(20)       # stagger the deck checks and server starts
+    for deck, p, log in procs:
+        p.wait()
+        log.close()
+        print(f"{time.strftime('%H:%M:%S')} {deck} finished (exit {p.returncode})", flush=True)
+
+
+# ---- reading a finished game ----------------------------------------------------------------------------------------
+
+def own_turns(game_dir: Path, pilot: str) -> int:
+    """How many turns the pilot started (each change of active player to the pilot counts once)."""
+    n, last = 0, None
+    path = game_dir / "privileged" / "game_events.jsonl"
+    if not path.exists():
+        return 0
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if '"active_player"' not in line:
+                continue
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            ap = e.get("active_player")
+            if ap and ap != last:
+                if ap == pilot:
+                    n += 1
+                last = ap
+    return n
+
+
+def win_method(game_dir: Path, pilot_seat: int) -> str:
+    """The pilot's win, from its decision rationales in its last turn: a named combo line, or combat."""
+    path = game_dir / "decisions" / f"seat{pilot_seat}.jsonl"
+    if not path.exists():
+        return "unknown"
+    rows = [json.loads(l) for l in path.open(encoding="utf-8") if l.strip()]
+    if not rows:
+        return "unknown"
+    last_turn = rows[-1].get("turn")
+    text = " ".join(str(r.get("rationale") or "") for r in rows if r.get("turn") == last_turn)
+    m = re.search(r"\[win_planner\] (\w+): \S+ trigger on the stack, cast ([^;]+?) in response", text)
+    if m:
+        return f"combo: {m.group(1)}"
+    if "Mount Doom ping" in text:
+        return "combo: Mount Doom pings (Sisay engine)"
+    if "Finale as the finisher" in text:
+        return "Finale of Devastation + combat"
+    m = re.search(r"\[win_planner\] (\w+): start the line", text)
+    if m:
+        return f"combo: {m.group(1)}"
+    if "attack" in text:
+        return "combat"
+    return "other"
+
+
+def summarise(label: str, decks: list[str], own_limit: int) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for deck in decks:
+        pilot = PILOT[deck]
+        rows = []
+        run_dir = ROOT / "runs" / f"gate-{label}-{deck}"
+        for gdir in sorted(p for p in run_dir.glob("2026*") if p.is_dir()) if run_dir.exists() else []:
+            gj = gdir / "game.json"
+            if not gj.exists():
+                rows.append({"game": gdir.name, "result": "FAIL", "why": "no game record"})
+                continue
+            g = json.loads(gj.read_text(encoding="utf-8"))
+            seats = g.get("seats") or []
+            if isinstance(seats, str):
+                seats = []
+            seat = next((s.get("seat") for s in seats if s.get("name") == pilot), None)
+            if seat is None:
+                seat = next((int(k) for k, v in json.loads((gdir / "agents.json").read_text(encoding="utf-8")).items()
+                             if (v.get("agent") or {}).get("kind") == "competitive"), 0)
+            n = own_turns(gdir, pilot)
+            winner, status, reason = g.get("winner"), g.get("status"), g.get("termination_reason")
+            tele = g.get("telemetry") or {}
+            if isinstance(tele, str):
+                tele = {}
+            lat = [r.get("latency_ms") for r in (json.loads(l) for l in (gdir / "decisions" / f"seat{seat}.jsonl")
+                                                  .open(encoding="utf-8") if l.strip())
+                   if isinstance(r.get("latency_ms"), (int, float))] if (gdir / "decisions" / f"seat{seat}.jsonl").exists() else []
+            row = {"game": gdir.name, "seat": seat, "own_turns": n, "winner": winner, "status": status,
+                   "reason": reason, "decisions": len(lat),
+                   "latency_mean": round(statistics.mean(lat), 2) if lat else None,
+                   "latency_p95": round(sorted(lat)[int(0.95 * (len(lat) - 1))], 2) if lat else None}
+            if winner == pilot and n <= own_limit:
+                row.update(result="PASS", method=win_method(gdir, seat), why=f"won on own turn {n}")
+            elif winner == pilot:
+                row.update(result="FAIL", method=win_method(gdir, seat), why=f"won late, own turn {n}")
+            elif status == "completed":
+                row.update(result="FAIL", method="-", why=f"lost to the inert seats (winner {winner})")
+            else:
+                row.update(result="FAIL", method="-", why=f"cut off: {reason} at own turn {n}")
+            rows.append(row)
+        out[deck] = rows
+    return out
+
+
+def table(res: dict[str, list[dict]], own_limit: int) -> str:
+    lines = [f"| Deck | Passed | Median win turn (passes) | Win methods | Fails |", "|---|---|---|---|---|"]
+    for deck, rows in res.items():
+        passed = [r for r in rows if r["result"] == "PASS"]
+        med = statistics.median(r["own_turns"] for r in passed) if passed else None
+        methods: dict[str, int] = {}
+        for r in passed:
+            methods[r["method"]] = methods.get(r["method"], 0) + 1
+        fails = "; ".join(r["why"] for r in rows if r["result"] != "PASS") or "-"
+        lines.append(f"| {deck} | {len(passed)} / {len(rows)} | {med if med is not None else '-'} | "
+                     f"{', '.join(f'{k} {v}' for k, v in sorted(methods.items())) or '-'} | {fails} |")
+    lines.append("")
+    lines.append("| Deck | Game | Seat | Result | Own turns | Method / reason | Decisions | Latency mean / p95 (ms) |")
+    lines.append("|---|---|---|---|---|---|---|---|")
+    for deck, rows in res.items():
+        for r in rows:
+            lines.append(f"| {deck} | {r['game']} | {r.get('seat', '-')} | {r['result']} | {r.get('own_turns', '-')} | "
+                         f"{r.get('method', '-') if r['result'] == 'PASS' else r['why']} | {r.get('decisions', '-')} | "
+                         f"{r.get('latency_mean', '-')} / {r.get('latency_p95', '-')} |")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--decks", default=",".join(DECKS))
+    ap.add_argument("--games", type=int, default=5)
+    ap.add_argument("--own-turns", type=int, default=10)
+    ap.add_argument("--max-decisions", type=int, default=4000)
+    ap.add_argument("--label", default=time.strftime("%Y%m%d-%H%M"))
+    ap.add_argument("--summary-only", metavar="RUN", help="gate-<label>: re-read a finished run")
+    ap.add_argument("--doc", action="store_true", help="write the result table into docs/cedh/goldfish-gate.md")
+    args = ap.parse_args()
+    decks = [d.strip() for d in args.decks.split(",") if d.strip()]
+    label = args.summary_only[len("gate-"):] if args.summary_only else args.label
+    if not args.summary_only:
+        run(label, decks, args.games, args.own_turns, args.max_decisions)
+    res = summarise(label, decks, args.own_turns)
+    md = table(res, args.own_turns)
+    print(f"\n## Goldfish gate gate-{label} (limit: own turn {args.own_turns})\n")
+    print(md)
+    (ROOT / "runs" / f"gate-{label}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    if args.doc:
+        doc = ROOT / "docs" / "cedh" / "goldfish-gate.md"
+        head = doc.read_text(encoding="utf-8").split("<!-- results -->")[0] if doc.exists() else ""
+        doc.write_text(head + "<!-- results -->\n\n" + f"### Latest run: `gate-{label}`\n\n" + md + "\n",
+                       encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

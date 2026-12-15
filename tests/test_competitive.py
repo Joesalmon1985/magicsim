@@ -1312,3 +1312,14 @@ def test_necropotence_draws_only_what_the_hand_can_keep():
     me = _bf_me(hand, battlefield_extra=[card("Necropotence", id="pN", rules=["Pay 1 life: Exile the top card..."])])
     picks = [decide(a, request(me=me, opps=OPPS, choices=[necro])).params for _ in range(6)]
     assert picks.count({"choice": "pN"}) == 2, picks
+
+
+def test_goldfish_gate_config_limits_turns_and_decisions(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("goldfish_gate", ROOT / "scripts" / "goldfish_gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    from commander_lab.config import load_config
+    cfg = load_config(gate.gate_config("sisay", tmp_path / "sisay.toml", 10, 4000, 5))
+    assert cfg.game.max_turns == 40 and cfg.game.max_decisions_per_seat == 4000
+    assert cfg.perf.recording == "full" and cfg.perf.stop_on_seat_limit and cfg.sim.games == 5
