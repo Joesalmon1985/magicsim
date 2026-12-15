@@ -1,0 +1,2350 @@
+[meta]
+catalogue = "staple-knowledge-v1"
+version = "1.0.0"
+collected = "2026-12-14"
+game_changers_source = "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"
+game_changers_date = "2026-12-14"
+cedh_source = "EDHTop16 (edhtop16.com) tournament decklists, top-16 finishers of cEDH tournaments with 50+ players, via the site persisted GraphQL queries"
+cedh_window = "2026-09-15 to 2026-12-14"
+cedh_decks_sampled = 1694
+notes = "Game Changers 59 (WotC, 2026-12-14); cEDH top-100 after excluding basics; overlap 26; total 136. Scryfall is_gamechanger was stale on collection day (Feb 2026 list): WotC-only 10, Scryfall-only 4. Inclusion rate = decks containing the card / 1694 sampled top-16 decks of tournaments with 50+ players. See docs/staple/catalogue-methodology.md."
+
+[[card]]
+name = "Ad Nauseam"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{B}{B}"
+type_line = "Instant"
+oracle = "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times."
+existing_adviser = "ad_nauseam"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/2xm/76/ad-nauseam", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "An Offer You Can't Refuse"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 43
+cedh_inclusions = 837
+cedh_inclusion_rate = 0.4941
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}"
+type_line = "Instant"
+oracle = "Counter target noncreature spell. Its controller creates two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/fdn/160/an-offer-you-cant-refuse", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Ancient Tomb"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 5
+cedh_inclusions = 1520
+cedh_inclusion_rate = 0.8973
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}: Add {C}{C}. This land deals 2 damage to you."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/uma/236/ancient-tomb", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Arcane Signet"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 26
+cedh_inclusions = 1090
+cedh_inclusion_rate = 0.6434
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}"
+type_line = "Artifact"
+oracle = "{T}: Add one mana of any color in your commander's color identity."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan"]
+sources = ["https://scryfall.com/card/trc/485/arcane-signet", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Arid Mesa"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 40
+cedh_inclusions = 853
+cedh_inclusion_rate = 0.5035
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/mh2/244/arid-mesa", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Aura Shards"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{G}{W}"
+type_line = "Enchantment"
+oracle = "Whenever a creature you control enters, you may destroy target artifact or enchantment."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/cmd/182/aura-shards", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Badlands"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 81
+cedh_inclusions = 571
+cedh_inclusion_rate = 0.3371
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Swamp Mountain"
+oracle = "({T}: Add {B} or {R}.)"
+existing_adviser = ""
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/vma/291/badlands", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Basalt Monolith"
+selection = ["existing_adviser"]
+selection_source = "existing_adviser"
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}"
+type_line = "Artifact"
+oracle = "This artifact doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{3}: Untap this artifact."
+existing_adviser = "basalt_monolith"
+in_cedh_pod = ["kinnan"]
+sources = ["https://scryfall.com/card/2xm/232/basalt-monolith"]
+
+[[card]]
+name = "Beseech the Mirror"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 93
+cedh_inclusions = 543
+cedh_inclusion_rate = 0.3205
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{B}{B}{B}"
+type_line = "Sorcery"
+oracle = "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)\nSearch your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/woe/82/beseech-the-mirror", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Birds of Paradise"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 51
+cedh_inclusions = 763
+cedh_inclusion_rate = 0.4504
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{G}"
+type_line = "Creature — Bird"
+oracle = "Flying\n{T}: Add one mana of any color."
+existing_adviser = ""
+in_cedh_pod = ["kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/msc/170/birds-of-paradise", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Bloodstained Mire"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 36
+cedh_inclusions = 874
+cedh_inclusion_rate = 0.5159
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/mh3/216/bloodstained-mire", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Bolas's Citadel"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{B}{B}{B}"
+type_line = "Legendary Artifact"
+oracle = "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/war/79/bolass-citadel", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Borne Upon a Wind"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 39
+cedh_inclusions = 854
+cedh_inclusion_rate = 0.5041
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{U}"
+type_line = "Instant"
+oracle = "You may cast spells this turn as though they had flash.\nDraw a card."
+existing_adviser = "cantrip_flash"
+in_cedh_pod = ["bluefarm", "rogthras"]
+sources = ["https://scryfall.com/card/ltr/44/borne-upon-a-wind", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Boseiju, Who Endures"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 50
+cedh_inclusions = 767
+cedh_inclusion_rate = 0.4528
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Legendary Land"
+oracle = "{T}: Add {G}.\nChannel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control."
+existing_adviser = "generic_land"
+in_cedh_pod = ["kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/neo/266/boseiju-who-endures", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Braids, Cabal Minion"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{B}{B}"
+type_line = "Legendary Creature — Human Minion"
+oracle = "At the beginning of each player's upkeep, that player sacrifices an artifact, creature, or land of their choice."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/mh2/273/braids-cabal-minion", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Brain Freeze"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 71
+cedh_inclusions = 612
+cedh_inclusion_rate = 0.3613
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{U}"
+type_line = "Instant"
+oracle = "Target player mills three cards.\nStorm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)"
+existing_adviser = "combo_piece"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/vma/57/brain-freeze", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Cabal Ritual"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 82
+cedh_inclusions = 570
+cedh_inclusion_rate = 0.3365
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{B}"
+type_line = "Instant"
+oracle = "Add {B}{B}{B}.\nThreshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/vma/106/cabal-ritual", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Cavern of Souls"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 79
+cedh_inclusions = 574
+cedh_inclusion_rate = 0.3388
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+existing_adviser = "generic_land"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/lci/269/cavern-of-souls", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Chain of Vapor"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 56
+cedh_inclusions = 749
+cedh_inclusion_rate = 0.4421
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}"
+type_line = "Instant"
+oracle = "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land of their choice. If the player does, they may copy this spell and may choose a new target for that copy."
+existing_adviser = "removal"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/c16/84/chain-of-vapor", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Chord of Calling"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 89
+cedh_inclusions = 551
+cedh_inclusion_rate = 0.3253
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{X}{G}{G}{G}"
+type_line = "Instant"
+oracle = "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nSearch your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle."
+existing_adviser = "tutor"
+in_cedh_pod = ["kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/rvr/134/chord-of-calling", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Chrome Mox"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 4
+cedh_inclusions = 1584
+cedh_inclusion_rate = 0.9351
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{0}"
+type_line = "Artifact"
+oracle = "Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.\n{T}: Add one mana of any of the exiled card's colors."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/2xm/240/chrome-mox", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "City of Brass"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 10
+cedh_inclusions = 1302
+cedh_inclusion_rate = 0.7686
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "Whenever this land becomes tapped, it deals 1 damage to you.\n{T}: Add one mana of any color."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/tmc/62/city-of-brass", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "City of Traitors"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 45
+cedh_inclusions = 804
+cedh_inclusion_rate = 0.4746
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "When you play another land, sacrifice this land.\n{T}: Add {C}{C}."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/tpr/237/city-of-traitors", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Collector Ouphe"
+selection = ["existing_adviser"]
+selection_source = "existing_adviser"
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{G}"
+type_line = "Creature — Ouphe"
+oracle = "Activated abilities of artifacts can't be activated."
+existing_adviser = "stax"
+in_cedh_pod = ["rogthras"]
+sources = ["https://scryfall.com/card/mh1/158/collector-ouphe"]
+
+[[card]]
+name = "Command Tower"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 8
+cedh_inclusions = 1468
+cedh_inclusion_rate = 0.8666
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}: Add one mana of any color in your commander's color identity."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/trc/521/command-tower", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Commandeer"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 94
+cedh_inclusions = 526
+cedh_inclusion_rate = 0.3105
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{5}{U}{U}"
+type_line = "Instant"
+oracle = "You may exile two blue cards from your hand rather than pay this spell's mana cost.\nGain control of target noncreature spell. You may choose new targets for it. (If that spell is an artifact, enchantment, or planeswalker, the permanent enters under your control.)"
+existing_adviser = "counterspell"
+in_cedh_pod = ["kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/cmm/80/commandeer", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Crop Rotation"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 75
+cedh_inclusions = 581
+cedh_inclusion_rate = 0.343
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{G}"
+type_line = "Instant"
+oracle = "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for a land card, put that card onto the battlefield, then shuffle."
+existing_adviser = "tutor"
+in_cedh_pod = ["kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/dmr/154/crop-rotation", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Culling the Weak"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 95
+cedh_inclusions = 526
+cedh_inclusion_rate = 0.3105
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{B}"
+type_line = "Instant"
+oracle = "As an additional cost to cast this spell, sacrifice a creature.\nAdd {B}{B}{B}{B}."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/exo/55/culling-the-weak", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Cyclonic Rift"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{U}"
+type_line = "Instant"
+oracle = "Return target nonland permanent you don't control to its owner's hand.\nOverload {6}{U} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")"
+existing_adviser = "removal"
+in_cedh_pod = ["rogthras", "sisay"]
+sources = ["https://scryfall.com/card/rvr/40/cyclonic-rift", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Dark Ritual"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 53
+cedh_inclusions = 752
+cedh_inclusion_rate = 0.4439
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{B}"
+type_line = "Instant"
+oracle = "Add {B}{B}{B}."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/msc/793/dark-ritual", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Deflecting Swat"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 30
+cedh_inclusions = 950
+cedh_inclusion_rate = 0.5608
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{R}"
+type_line = "Instant"
+oracle = "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability."
+existing_adviser = "redirect"
+in_cedh_pod = ["bluefarm", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/cmm/214/deflecting-swat", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Delighted Halfling"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 92
+cedh_inclusions = 544
+cedh_inclusion_rate = 0.3211
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{G}"
+type_line = "Creature — Halfling Citizen"
+oracle = "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+existing_adviser = ""
+in_cedh_pod = ["kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/ltr/158/delighted-halfling", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Demonic Consultation"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 87
+cedh_inclusions = 554
+cedh_inclusion_rate = 0.327
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{B}"
+type_line = "Instant"
+oracle = "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+existing_adviser = "combo_payoff"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/me2/85/demonic-consultation", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Demonic Tutor"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 38
+cedh_inclusions = 861
+cedh_inclusion_rate = 0.5083
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{B}"
+type_line = "Sorcery"
+oracle = "Search your library for a card, put that card into your hand, then shuffle."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/cmm/150/demonic-tutor", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Displacer Kitten"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{U}"
+type_line = "Creature — Cat Beast"
+oracle = "Avoidance — Whenever you cast a noncreature spell, exile up to one target nonland permanent you control, then return that card to the battlefield under its owner's control."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/clb/63/displacer-kitten", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Drannith Magistrate"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{W}"
+type_line = "Creature — Human Wizard"
+oracle = "Your opponents can't cast spells from anywhere other than their hands."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/iko/11/drannith-magistrate", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Elvish Spirit Guide"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 64
+cedh_inclusions = 681
+cedh_inclusion_rate = 0.402
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{G}"
+type_line = "Creature — Elf Spirit"
+oracle = "Exile this card from your hand: Add {G}."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/dmr/157/elvish-spirit-guide", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Emergence Zone"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 90
+cedh_inclusions = 549
+cedh_inclusion_rate = 0.3241
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: You may cast spells this turn as though they had flash."
+existing_adviser = ""
+in_cedh_pod = ["kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/war/245/emergence-zone", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Enlightened Tutor"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 46
+cedh_inclusions = 799
+cedh_inclusion_rate = 0.4717
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{W}"
+type_line = "Instant"
+oracle = "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/dmr/6/enlightened-tutor", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Entomb"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{B}"
+type_line = "Instant"
+oracle = "Search your library for a card, put that card into your graveyard, then shuffle."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/dmr/82/entomb", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Esper Sentinel"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 47
+cedh_inclusions = 791
+cedh_inclusion_rate = 0.4669
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{W}"
+type_line = "Artifact Creature — Human Soldier"
+oracle = "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/mh2/12/esper-sentinel", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Exotic Orchard"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 61
+cedh_inclusions = 700
+cedh_inclusion_rate = 0.4132
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}: Add one mana of any color that a land an opponent controls could produce."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/trc/528/exotic-orchard", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Faerie Mastermind"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 52
+cedh_inclusions = 758
+cedh_inclusion_rate = 0.4475
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{U}"
+type_line = "Creature — Faerie Rogue"
+oracle = "Flash\nFlying\nWhenever an opponent draws their second card each turn, you draw a card.\n{3}{U}: Each player draws a card."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/soc/114/faerie-mastermind", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Farewell"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{4}{W}{W}"
+type_line = "Sorcery"
+oracle = "Choose one or more —\n• Exile all artifacts.\n• Exile all creatures.\n• Exile all enchantments.\n• Exile all graveyards."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/mkc/64/farewell", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Fellwar Stone"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 67
+cedh_inclusions = 633
+cedh_inclusion_rate = 0.3737
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}"
+type_line = "Artifact"
+oracle = "{T}: Add one mana of any color that a land an opponent controls could produce."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan"]
+sources = ["https://scryfall.com/card/mbc/74/fellwar-stone", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Field of the Dead"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "This land enters tapped.\n{T}: Add {C}.\nWhenever this land or another land you control enters, if you control seven or more lands with different names, create a 2/2 black Zombie creature token."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/m20/247/field-of-the-dead", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Fierce Guardianship"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 22
+cedh_inclusions = 1166
+cedh_inclusion_rate = 0.6883
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{U}"
+type_line = "Instant"
+oracle = "If you control a commander, you may cast this spell without paying its mana cost.\nCounter target noncreature spell."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/cmm/94/fierce-guardianship", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Final Fortune"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 77
+cedh_inclusions = 576
+cedh_inclusion_rate = 0.34
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{R}{R}"
+type_line = "Instant"
+oracle = "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game."
+existing_adviser = "never"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/7ed/182/final-fortune", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Flooded Strand"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 12
+cedh_inclusions = 1284
+cedh_inclusion_rate = 0.758
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh3/220/flooded-strand", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Flusterstorm"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 19
+cedh_inclusions = 1186
+cedh_inclusion_rate = 0.7001
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}"
+type_line = "Instant"
+oracle = "Counter target instant or sorcery spell unless its controller pays {1}.\nStorm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)"
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/ima/55/flusterstorm", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Force of Negation"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 33
+cedh_inclusions = 906
+cedh_inclusion_rate = 0.5348
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{U}{U}"
+type_line = "Instant"
+oracle = "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/2x2/50/force-of-negation", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Force of Will"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 21
+cedh_inclusions = 1167
+cedh_inclusion_rate = 0.6889
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{U}{U}"
+type_line = "Instant"
+oracle = "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/dmr/50/force-of-will", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Gaea's Cradle"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 69
+cedh_inclusions = 616
+cedh_inclusion_rate = 0.3636
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Legendary Land"
+oracle = "{T}: Add {G} for each creature you control."
+existing_adviser = "combo_piece"
+in_cedh_pod = ["kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/usg/321/gaeas-cradle", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Gamble"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 48
+cedh_inclusions = 789
+cedh_inclusion_rate = 0.4658
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{R}"
+type_line = "Sorcery"
+oracle = "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm", "rogthras"]
+sources = ["https://scryfall.com/card/dmr/121/gamble", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Gemstone Caverns"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 2
+cedh_inclusions = 1629
+cedh_inclusion_rate = 0.9616
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Legendary Land"
+oracle = "If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.\n{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/tsr/280/gemstone-caverns", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Gifts Ungiven"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{U}"
+type_line = "Instant"
+oracle = "Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest into your hand. Then shuffle."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/2x2/51/gifts-ungiven", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Glacial Chasm"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "Cumulative upkeep—Pay 2 life. (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nWhen this land enters, sacrifice a land.\nCreatures you control can't attack.\nPrevent all damage that would be dealt to you."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/me2/229/glacial-chasm", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Gleaming Splendor"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 70
+cedh_inclusions = 613
+cedh_inclusion_rate = 0.3619
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{W}"
+type_line = "Enchantment"
+oracle = "Whenever an opponent draws their second card each turn, you create a Treasure token.\n{2}{W}: Two target players each draw a card."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/hob/15/gleaming-splendor", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Grand Abolisher"
+selection = ["existing_adviser"]
+selection_source = "existing_adviser"
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{W}{W}"
+type_line = "Creature — Human Cleric"
+oracle = "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
+existing_adviser = "stax"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/big/2/grand-abolisher"]
+
+[[card]]
+name = "Grand Arbiter Augustin IV"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{W}{U}"
+type_line = "Legendary Creature — Human Advisor"
+oracle = "White spells you cast cost {1} less to cast.\nBlue spells you cast cost {1} less to cast.\nSpells your opponents cast cost {1} more to cast."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/2x2/221/grand-arbiter-augustin-iv", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Grim Monolith"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}"
+type_line = "Artifact"
+oracle = "This artifact doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{4}: Untap this artifact."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["kinnan"]
+sources = ["https://scryfall.com/card/ulg/126/grim-monolith", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Griselbrand"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{4}{B}{B}{B}{B}"
+type_line = "Legendary Creature — Demon"
+oracle = "Flying, lifelink\nPay 7 life: Draw seven cards."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/inr/115/griselbrand", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Hexing Squelcher"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 85
+cedh_inclusions = 555
+cedh_inclusion_rate = 0.3276
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{R}"
+type_line = "Creature — Goblin Sorcerer"
+oracle = "This spell can't be countered.\nWard—Pay 2 life.\nSpells you control can't be countered.\nOther creatures you control have \"Ward—Pay 2 life.\""
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/ecl/145/hexing-squelcher", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Humility"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{W}{W}"
+type_line = "Enchantment"
+oracle = "All creatures lose all abilities and have base power and toughness 1/1."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/tpr/16/humility", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Imperial Seal"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 58
+cedh_inclusions = 727
+cedh_inclusion_rate = 0.4292
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{B}"
+type_line = "Sorcery"
+oracle = "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/2x2/79/imperial-seal", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Into the Flood Maw"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 80
+cedh_inclusions = 573
+cedh_inclusion_rate = 0.3383
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}"
+type_line = "Instant"
+oracle = "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)\nReturn target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+existing_adviser = "removal"
+in_cedh_pod = ["bluefarm", "kinnan"]
+sources = ["https://scryfall.com/card/blb/52/into-the-flood-maw", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Intuition"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{U}"
+type_line = "Instant"
+oracle = "Search your library for three cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/tpr/54/intuition", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Jeska's Will"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{R}"
+type_line = "Sorcery"
+oracle = "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Add {R} for each card in target opponent's hand.\n• Exile the top three cards of your library. You may play them this turn."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/mkc/156/jeskas-will", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Lion's Eye Diamond"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 32
+cedh_inclusions = 926
+cedh_inclusion_rate = 0.5466
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{0}"
+type_line = "Artifact"
+oracle = "Discard your hand, Sacrifice this artifact: Add three mana of any one color. Activate only as an instant."
+existing_adviser = "lions_eye_diamond"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/vma/271/lions-eye-diamond", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Lotho, Corrupt Shirriff"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 84
+cedh_inclusions = 557
+cedh_inclusion_rate = 0.3288
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{W}{B}"
+type_line = "Legendary Creature — Halfling Rogue"
+oracle = "Whenever a player casts their second spell each turn, you lose 1 life and create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/ltr/213/lotho-corrupt-shirriff", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Lotus Petal"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 3
+cedh_inclusions = 1601
+cedh_inclusion_rate = 0.9451
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{0}"
+type_line = "Artifact"
+oracle = "{T}, Sacrifice this artifact: Add one mana of any color."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/tpr/225/lotus-petal", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mana Confluence"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 11
+cedh_inclusions = 1289
+cedh_inclusion_rate = 0.7609
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life: Add one mana of any color."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "sisay"]
+sources = ["https://scryfall.com/card/jou/163/mana-confluence", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mana Drain"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}{U}"
+type_line = "Instant"
+oracle = "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/2x2/57/mana-drain", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Mana Vault"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 7
+cedh_inclusions = 1479
+cedh_inclusion_rate = 0.8731
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}"
+type_line = "Artifact"
+oracle = "This artifact doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm", "kinnan", "sisay"]
+sources = ["https://scryfall.com/card/2x2/308/mana-vault", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Marsh Flats"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 34
+cedh_inclusions = 898
+cedh_inclusion_rate = 0.5301
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/mh2/248/marsh-flats", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mental Misstep"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 15
+cedh_inclusions = 1210
+cedh_inclusion_rate = 0.7143
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U/P}"
+type_line = "Instant"
+oracle = "({U/P} can be paid with either {U} or 2 life.)\nCounter target spell with mana value 1."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/nph/38/mental-misstep", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mindbreak Trap"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 23
+cedh_inclusions = 1156
+cedh_inclusion_rate = 0.6824
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{U}{U}"
+type_line = "Instant — Trap"
+oracle = "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.\nExile any number of target spells."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/zen/57/mindbreak-trap", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Misdirection"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 83
+cedh_inclusions = 560
+cedh_inclusion_rate = 0.3306
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{U}{U}"
+type_line = "Instant"
+oracle = "You may exile a blue card from your hand rather than pay this spell's mana cost.\nChange the target of target spell with a single target."
+existing_adviser = "redirect"
+in_cedh_pod = ["kinnan"]
+sources = ["https://scryfall.com/card/ddt/15/misdirection", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mishra's Workshop"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}: Add {C}{C}{C}. Spend this mana only to cast artifact spells."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/vma/305/mishras-workshop", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Misty Rainforest"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 9
+cedh_inclusions = 1331
+cedh_inclusion_rate = 0.7857
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh2/250/misty-rainforest", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mockingbird"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 62
+cedh_inclusions = 684
+cedh_inclusion_rate = 0.4038
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{X}{U}"
+type_line = "Creature — Bird Bard"
+oracle = "Flying\nYou may have this creature enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast this creature, except it's a Bird in addition to its other types and it has flying."
+existing_adviser = "copy"
+in_cedh_pod = ["rogthras", "sisay"]
+sources = ["https://scryfall.com/card/blb/61/mockingbird", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mox Amber"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 16
+cedh_inclusions = 1198
+cedh_inclusion_rate = 0.7072
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{0}"
+type_line = "Legendary Artifact"
+oracle = "{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/dom/224/mox-amber", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mox Diamond"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 6
+cedh_inclusions = 1519
+cedh_inclusion_rate = 0.8967
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{0}"
+type_line = "Artifact"
+oracle = "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add one mana of any color."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/tpr/228/mox-diamond", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mox Opal"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 27
+cedh_inclusions = 1017
+cedh_inclusion_rate = 0.6004
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{0}"
+type_line = "Legendary Artifact"
+oracle = "Metalcraft — {T}: Add one mana of any color. Activate only if you control three or more artifacts."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm", "kinnan"]
+sources = ["https://scryfall.com/card/2xm/275/mox-opal", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mystic Remora"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 20
+cedh_inclusions = 1185
+cedh_inclusion_rate = 0.6995
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}"
+type_line = "Enchantment"
+oracle = "Cumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nWhenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/dmr/59/mystic-remora", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Mystical Tutor"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 63
+cedh_inclusions = 684
+cedh_inclusion_rate = 0.4038
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}"
+type_line = "Instant"
+oracle = "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/dmr/60/mystical-tutor", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Narset, Parter of Veils"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{U}{U}"
+type_line = "Legendary Planeswalker — Narset"
+oracle = "Each opponent can't draw more than one card each turn.\n−2: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/cmm/853/narset-parter-of-veils", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Natural Order"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{G}{G}"
+type_line = "Sorcery"
+oracle = "As an additional cost to cast this spell, sacrifice a green creature.\nSearch your library for a green creature card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/ema/177/natural-order", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Nature's Rhythm"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 91
+cedh_inclusions = 549
+cedh_inclusion_rate = 0.3241
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{X}{G}{G}"
+type_line = "Sorcery"
+oracle = "Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.\nHarmonize {X}{G}{G}{G}{G} (You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by an amount of generic mana equal to its power. Then exile this spell.)"
+existing_adviser = "tutor"
+in_cedh_pod = ["kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/tdm/150/natures-rhythm", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Necropotence"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 96
+cedh_inclusions = 520
+cedh_inclusion_rate = 0.307
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{B}{B}{B}"
+type_line = "Enchantment"
+oracle = "Skip your draw step.\nWhenever you discard a card, exile that card from your graveyard.\nPay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
+existing_adviser = "necropotence"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/ima/98/necropotence", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Notion Thief"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{U}{B}"
+type_line = "Creature — Human Rogue"
+oracle = "Flash\nIf an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/znc/96/notion-thief", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Opposition Agent"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{B}"
+type_line = "Creature — Human Rogue"
+oracle = "Flash\nYou control your opponents while they're searching their libraries.\nWhile an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them."
+existing_adviser = "stax"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/cmr/141/opposition-agent", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Orcish Bowmasters"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 78
+cedh_inclusions = 575
+cedh_inclusion_rate = 0.3394
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{B}"
+type_line = "Creature — Orc Archer"
+oracle = "Flash\nWhen this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/ltr/103/orcish-bowmasters", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Otawara, Soaring City"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 25
+cedh_inclusions = 1101
+cedh_inclusion_rate = 0.6499
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Legendary Land"
+oracle = "{T}: Add {U}.\nChannel — {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control."
+existing_adviser = "generic_land"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/neo/271/otawara-soaring-city", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Pact of Negation"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 17
+cedh_inclusions = 1196
+cedh_inclusion_rate = 0.706
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{0}"
+type_line = "Instant"
+oracle = "Counter target spell.\nAt the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/tsr/77/pact-of-negation", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Plateau"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 100
+cedh_inclusions = 510
+cedh_inclusion_rate = 0.3011
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Mountain Plains"
+oracle = "({T}: Add {R} or {W}.)"
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/vma/308/plateau", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Polluted Delta"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 13
+cedh_inclusions = 1277
+cedh_inclusion_rate = 0.7538
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh3/224/polluted-delta", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Pyroblast"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 97
+cedh_inclusions = 517
+cedh_inclusion_rate = 0.3052
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{R}"
+type_line = "Instant"
+oracle = "Choose one —\n• Counter target spell if it's blue.\n• Destroy target permanent if it's blue."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/ema/142/pyroblast", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Ragavan, Nimble Pilferer"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 37
+cedh_inclusions = 870
+cedh_inclusion_rate = 0.5136
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{R}"
+type_line = "Legendary Creature — Monkey Pirate"
+oracle = "Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.\nDash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)"
+existing_adviser = ""
+in_cedh_pod = ["rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh2/138/ragavan-nimble-pilferer", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Ranger-Captain of Eos"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 76
+cedh_inclusions = 579
+cedh_inclusion_rate = 0.3418
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{W}{W}"
+type_line = "Creature — Human Soldier Ranger"
+oracle = "When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nSacrifice this creature: Your opponents can't cast noncreature spells this turn."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/mh1/21/ranger-captain-of-eos", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Red Elemental Blast"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 68
+cedh_inclusions = 622
+cedh_inclusion_rate = 0.3672
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{R}"
+type_line = "Instant"
+oracle = "Choose one —\n• Counter target blue spell.\n• Destroy target blue permanent."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/a25/147/red-elemental-blast", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Rhystic Study"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 24
+cedh_inclusions = 1143
+cedh_inclusion_rate = 0.6747
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{U}"
+type_line = "Enchantment"
+oracle = "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/j22/114/rhystic-study", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Rite of Flame"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 54
+cedh_inclusions = 752
+cedh_inclusion_rate = 0.4439
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{R}"
+type_line = "Sorcery"
+oracle = "Add {R}{R}, then add {R} for each card named Rite of Flame in each graveyard."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/csp/96/rite-of-flame", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Scalding Tarn"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 14
+cedh_inclusions = 1239
+cedh_inclusion_rate = 0.7314
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh2/254/scalding-tarn", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Scrubland"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 73
+cedh_inclusions = 610
+cedh_inclusion_rate = 0.3601
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Plains Swamp"
+oracle = "({T}: Add {W} or {B}.)"
+existing_adviser = ""
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/vma/313/scrubland", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Seedborn Muse"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{G}{G}"
+type_line = "Creature — Spirit"
+oracle = "Untap all permanents you control during each other player's untap step."
+existing_adviser = "untap"
+in_cedh_pod = ["kinnan"]
+sources = ["https://scryfall.com/card/tdc/268/seedborn-muse", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Serra's Sanctum"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Legendary Land"
+oracle = "{T}: Add {W} for each enchantment you control."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/usg/325/serras-sanctum", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Silence"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 41
+cedh_inclusions = 845
+cedh_inclusion_rate = 0.4988
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{W}"
+type_line = "Instant"
+oracle = "Your opponents can't cast spells this turn."
+existing_adviser = "silence"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/m14/35/silence", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Simian Spirit Guide"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 42
+cedh_inclusions = 843
+cedh_inclusion_rate = 0.4976
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{R}"
+type_line = "Creature — Ape Spirit"
+oracle = "Exile this card from your hand: Add {R}."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/tsr/190/simian-spirit-guide", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Smothering Tithe"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 60
+cedh_inclusions = 709
+cedh_inclusion_rate = 0.4185
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{W}"
+type_line = "Enchantment"
+oracle = "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/cmm/57/smothering-tithe", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Sol Ring"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 1
+cedh_inclusions = 1665
+cedh_inclusion_rate = 0.9829
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}"
+type_line = "Artifact"
+oracle = "{T}: Add {C}{C}."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/trc/499/sol-ring", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Springleaf Drum"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 99
+cedh_inclusions = 512
+cedh_inclusion_rate = 0.3022
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}"
+type_line = "Artifact"
+oracle = "{T}, Tap an untapped creature you control: Add one mana of any color."
+existing_adviser = "fast_mana"
+in_cedh_pod = ["kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/ecl/260/springleaf-drum", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Starting Town"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 44
+cedh_inclusions = 818
+cedh_inclusion_rate = 0.4829
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Town"
+oracle = "This land enters tapped unless it's your first, second, or third turn of the game.\n{T}: Add {C}.\n{T}, Pay 1 life: Add one mana of any color."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/fin/289/starting-town", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Survival of the Fittest"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{G}"
+type_line = "Enchantment"
+oracle = "{G}, Discard a creature card: Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/tpr/199/survival-of-the-fittest", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Swan Song"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 28
+cedh_inclusions = 1008
+cedh_inclusion_rate = 0.595
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}"
+type_line = "Instant"
+oracle = "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+existing_adviser = "counterspell"
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/eoc/46/swan-song", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Sylvan Primordial"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{5}{G}{G}"
+type_line = "Creature — Avatar"
+oracle = "Reach\nWhen this creature enters, for each opponent, destroy target noncreature permanent that player controls. Search your library for up to X Forest cards, where X is the number of permanents destroyed this way, put those cards onto the battlefield tapped, then shuffle."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/gtc/136/sylvan-primordial", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Tainted Pact"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 66
+cedh_inclusions = 644
+cedh_inclusion_rate = 0.3802
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{B}"
+type_line = "Instant"
+oracle = "Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first."
+existing_adviser = "combo_payoff"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/ody/164/tainted-pact", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Talon Gates of Madara"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 98
+cedh_inclusions = 517
+cedh_inclusion_rate = 0.3052
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Gate"
+oracle = "When this land enters, up to one target creature phases out.\n{T}: Add {C}.\n{1}, {T}: Add one mana of any color.\n{4}: Put this card from your hand onto the battlefield."
+existing_adviser = "combo_piece"
+in_cedh_pod = ["rogthras"]
+sources = ["https://scryfall.com/card/sds/28/talon-gates-of-madara", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Tataru Taru"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 86
+cedh_inclusions = 555
+cedh_inclusion_rate = 0.3276
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{W}"
+type_line = "Legendary Creature — Dwarf Advisor"
+oracle = "When Tataru Taru enters, you draw a card and target opponent may draw a card.\nScions' Secretary — Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/fic/30/tataru-taru", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Teferi's Protection"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{W}"
+type_line = "Instant"
+oracle = "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)\nExile Teferi's Protection."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/2x2/32/teferis-protection", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Tergrid, God of Fright"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{3}{B}{B} // {3}{B}"
+type_line = "Legendary Creature — God // Legendary Artifact"
+oracle = "Menace\nWhenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.\n//\n{T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.\n{3}{B}: Untap Tergrid's Lantern."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/khm/112/tergrid-god-of-fright-tergrids-lantern", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Thassa's Oracle"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 74
+cedh_inclusions = 596
+cedh_inclusion_rate = 0.3518
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{U}{U}"
+type_line = "Creature — Merfolk Wizard"
+oracle = "When this creature enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game. (Each {U} in the mana costs of permanents you control counts toward your devotion to blue.)"
+existing_adviser = "thassas_oracle"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/thb/73/thassas-oracle", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "The One Ring"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{4}"
+type_line = "Legendary Artifact"
+oracle = "Indestructible\nWhen The One Ring enters, if you cast it, you gain protection from everything until your next turn.\nAt the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.\n{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring."
+existing_adviser = "draw_engine"
+in_cedh_pod = ["kinnan"]
+sources = ["https://scryfall.com/card/ltr/246/the-one-ring", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "The Tabernacle at Pendrell Vale"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Legendary Land"
+oracle = "All creatures have \"At the beginning of your upkeep, destroy this creature unless you pay {1}.\""
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/me3/212/the-tabernacle-at-pendrell-vale", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]
+
+[[card]]
+name = "Tropical Island"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 72
+cedh_inclusions = 611
+cedh_inclusion_rate = 0.3607
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Forest Island"
+oracle = "({T}: Add {G} or {U}.)"
+existing_adviser = ""
+in_cedh_pod = ["kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/vma/321/tropical-island", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Tundra"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 65
+cedh_inclusions = 680
+cedh_inclusion_rate = 0.4014
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Plains Island"
+oracle = "({T}: Add {W} or {U}.)"
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/vma/322/tundra", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Underground Sea"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 59
+cedh_inclusions = 721
+cedh_inclusion_rate = 0.4256
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Island Swamp"
+oracle = "({T}: Add {U} or {B}.)"
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/vma/323/underground-sea", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Underworld Breach"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 57
+cedh_inclusions = 737
+cedh_inclusion_rate = 0.4351
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{R}"
+type_line = "Enchantment"
+oracle = "Each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard. (You may cast cards from your graveyard for their escape cost.)\nAt the beginning of the end step, sacrifice this enchantment."
+existing_adviser = "combo_piece"
+in_cedh_pod = ["bluefarm"]
+sources = ["https://scryfall.com/card/thb/161/underworld-breach", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Valley Floodcaller"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 55
+cedh_inclusions = 751
+cedh_inclusion_rate = 0.4433
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{2}{U}"
+type_line = "Creature — Otter Wizard"
+oracle = "Flash\nYou may cast noncreature spells as though they had flash.\nWhenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras"]
+sources = ["https://scryfall.com/card/blb/79/valley-floodcaller", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Vampiric Tutor"
+selection = ["game_changer", "cedh_top100"]
+selection_source = "game_changer+cedh_top100"
+cedh_rank = 35
+cedh_inclusions = 881
+cedh_inclusion_rate = 0.5201
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{B}"
+type_line = "Instant"
+oracle = "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+existing_adviser = "tutor"
+in_cedh_pod = ["bluefarm", "sisay"]
+sources = ["https://scryfall.com/card/dmr/108/vampiric-tutor", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Verdant Catacombs"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 18
+cedh_inclusions = 1196
+cedh_inclusion_rate = 0.706
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "kinnan", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh2/260/verdant-catacombs", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Volcanic Island"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 49
+cedh_inclusions = 784
+cedh_inclusion_rate = 0.4628
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land — Island Mountain"
+oracle = "({T}: Add {U} or {R}.)"
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/vma/324/volcanic-island", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Windswept Heath"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 29
+cedh_inclusions = 1004
+cedh_inclusion_rate = 0.5927
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["bluefarm", "rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh3/235/windswept-heath", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Wishclaw Talisman"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 88
+cedh_inclusions = 552
+cedh_inclusion_rate = 0.3259
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{1}{B}"
+type_line = "Artifact"
+oracle = "This artifact enters with three wish counters on it.\n{1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn."
+existing_adviser = ""
+in_cedh_pod = []
+sources = ["https://scryfall.com/card/fdn/617/wishclaw-talisman", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Wooded Foothills"
+selection = ["cedh_top100"]
+selection_source = "cedh_top100"
+cedh_rank = 31
+cedh_inclusions = 937
+cedh_inclusion_rate = 0.5531
+game_changer = false
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = ""
+type_line = "Land"
+oracle = "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+existing_adviser = ""
+in_cedh_pod = ["rogthras", "sisay"]
+sources = ["https://scryfall.com/card/mh3/236/wooded-foothills", "https://edhtop16.com/tournaments"]
+
+[[card]]
+name = "Worldly Tutor"
+selection = ["game_changer"]
+selection_source = "game_changer"
+game_changer = true
+commander_legal = true
+commander_legality = "legal"
+xmage = "implemented"
+mana_cost = "{G}"
+type_line = "Instant"
+oracle = "Search your library for a creature card, reveal it, then shuffle and put the card on top."
+existing_adviser = "tutor"
+in_cedh_pod = ["sisay"]
+sources = ["https://scryfall.com/card/dmr/185/worldly-tutor", "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"]

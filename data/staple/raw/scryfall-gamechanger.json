@@ -1,0 +1,166 @@
+{
+"query": "https://api.scryfall.com/cards/search?q=is%3Agamechanger&unique=cards&order=name",
+"collected": "2026-12-14",
+"total_cards": 53,
+"data": [
+{
+"name": "Ad Nauseam"
+},
+{
+"name": "Ancient Tomb"
+},
+{
+"name": "Aura Shards"
+},
+{
+"name": "Biorhythm"
+},
+{
+"name": "Bolas's Citadel"
+},
+{
+"name": "Braids, Cabal Minion"
+},
+{
+"name": "Chrome Mox"
+},
+{
+"name": "Coalition Victory"
+},
+{
+"name": "Consecrated Sphinx"
+},
+{
+"name": "Crop Rotation"
+},
+{
+"name": "Cyclonic Rift"
+},
+{
+"name": "Demonic Tutor"
+},
+{
+"name": "Drannith Magistrate"
+},
+{
+"name": "Enlightened Tutor"
+},
+{
+"name": "Farewell"
+},
+{
+"name": "Field of the Dead"
+},
+{
+"name": "Fierce Guardianship"
+},
+{
+"name": "Force of Will"
+},
+{
+"name": "Gaea's Cradle"
+},
+{
+"name": "Gamble"
+},
+{
+"name": "Gifts Ungiven"
+},
+{
+"name": "Glacial Chasm"
+},
+{
+"name": "Grand Arbiter Augustin IV"
+},
+{
+"name": "Grim Monolith"
+},
+{
+"name": "Humility"
+},
+{
+"name": "Imperial Seal"
+},
+{
+"name": "Intuition"
+},
+{
+"name": "Jeska's Will"
+},
+{
+"name": "Lion's Eye Diamond"
+},
+{
+"name": "Mana Vault"
+},
+{
+"name": "Mishra's Workshop"
+},
+{
+"name": "Mox Diamond"
+},
+{
+"name": "Mystical Tutor"
+},
+{
+"name": "Narset, Parter of Veils"
+},
+{
+"name": "Natural Order"
+},
+{
+"name": "Necropotence"
+},
+{
+"name": "Notion Thief"
+},
+{
+"name": "Opposition Agent"
+},
+{
+"name": "Orcish Bowmasters"
+},
+{
+"name": "Panoptic Mirror"
+},
+{
+"name": "Rhystic Study"
+},
+{
+"name": "Seedborn Muse"
+},
+{
+"name": "Serra's Sanctum"
+},
+{
+"name": "Smothering Tithe"
+},
+{
+"name": "Survival of the Fittest"
+},
+{
+"name": "Teferi's Protection"
+},
+{
+"name": "Tergrid, God of Fright // Tergrid's Lantern"
+},
+{
+"name": "Thassa's Oracle"
+},
+{
+"name": "The One Ring"
+},
+{
+"name": "The Tabernacle at Pendrell Vale"
+},
+{
+"name": "Underworld Breach"
+},
+{
+"name": "Vampiric Tutor"
+},
+{
+"name": "Worldly Tutor"
+}
+]
+}

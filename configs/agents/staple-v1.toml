@@ -1,0 +1,41 @@
+# SCS-001 Staple Card Specialist parameters (merged into cca-001-scs.toml by scripts/staple_configs.py).
+# Every value here is a gene: AgentConfig.genome() exposes it as p.<name> for later optimisation.
+# Immutable rules (legality, mandatory actions, combo prerequisites) are code, not genes.
+name = "staple-v1"
+
+[params]
+# precedence bands: magnitude caps (framework.BANDS); the order itself is fixed
+scs_band_victory = 150.0
+scs_band_combo = 40.0
+scs_band_reservation = 60.0
+scs_band_card = 12.0
+scs_band_general = 4.0
+# band weights (multiply SCS scores per band; 0 silences a band for ablations)
+scs_weight_card = 1.0
+scs_weight_reservation = 1.0
+scs_weight_victory = 1.0
+scs_supersede = 1.0                # 1: SCS owns the value of its cards (no double-counting); 0: additive
+scs_restore_min = 3.0              # SCS net score from which a superseded card keeps the displaced specialists' larger value
+scs_early_turns = 3                # our first N turns count as "early"
+# mana
+scs_rock_early = 8.0
+scs_rock_late = 3.0
+scs_temp_mana_min_gain = 1         # temporary mana must enable at least this much extra spend
+# card advantage and life
+scs_desired_hand_size = 7
+scs_draw_engine_early = 7.0
+scs_draw_engine_late = 3.0
+scs_necro_life_floor = 12
+scs_ad_nauseam_life_floor = 20
+scs_life_per_card = 2.0            # life we accept paying per extra card in a normal turn
+scs_bowmasters_life_floor = 8
+# interaction
+scs_counter_risk_tolerance = 6.0   # minimum importance (0-10) of an opposing object to spend a counter on it
+scs_pitch_bar = 2.5                # extra importance a pitched (card-for-card) counter needs outside wins and counter wars
+scs_removal_threshold = 6.0
+scs_stax_value = 1.0
+scs_protection_required = 1        # protection pieces wanted before a risky win attempt
+# combos and reservations
+scs_combo_risk_tolerance = 0.6
+scs_mana_reservation_threshold = 0.5
+scs_mulligan_scale = 1.0
