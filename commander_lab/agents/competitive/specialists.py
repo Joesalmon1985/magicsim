@@ -286,6 +286,25 @@ def _makes_colour(entry: dict[str, Any]) -> bool:
     return False
 
 
+def oracle_finishes_before_draw(ctx: Context) -> bool:
+    """Whether an emptied library can still win before our next draw: our Thassa's Oracle (spell or trigger) is on
+    the stack, or it is our main phase with Oracle in hand, or with Underworld Breach (in play or in hand) and Oracle
+    in the graveyard. Gate run bf-v5 (BlueFarm g01-142a, round 10): Demonic Consultation exiled the library in our
+    upkeep with Breach in hand and Oracle in the graveyard; Breach is sorcery-speed, and the draw step lost."""
+    if any(mine(ctx, it) and _name(it) == "Thassa's Oracle" for it in stack_items(ctx)):
+        return True
+    view = ctx.view
+    if view.my_turn and any(p.name == "Thassa's Oracle" for p in view.me.battlefield):
+        return True     # older bridges showed no stack while a spell resolved (iteration 04 fixture)
+    if not (view.my_turn and view.is_main_phase):
+        return False
+    if any(h.name == "Thassa's Oracle" for h in view.hand):
+        return True
+    breach = any(p.name == "Underworld Breach" for p in view.me.battlefield) or \
+        any(h.name == "Underworld Breach" for h in view.hand)
+    return breach and any(c.name == "Thassa's Oracle" for c in (view.me.graveyard or []))
+
+
 class CedhMulliganSpecialist(Specialist):
     """cEDH mulligans: keep fast, interactive or combo-relevant hands; mulligan slow or land-light hands."""
 
@@ -1117,14 +1136,18 @@ class CedhTargetSpecialist(Specialist):
         # battlefield is certainly not there), so the whole library is exiled.
         name = (sorted(st.zones.command) or sorted(n for n in st.zones.battlefield) or ["Thassa's Oracle"])[0]
         why = "not in our library"
-        oracle = any(mine(ctx, it) and _name(it) == "Thassa's Oracle" for it in stack_items(ctx)) \
-            or any(h.name == "Thassa's Oracle" for h in ctx.view.hand)
         best = st.best
-        if not oracle and best is not None and len(best.missing) == 1 and best.missing[0] in best.in_library:
-            # tutor mode (no Oracle to win with): name the missing piece, as the SCS Consultation adviser does. Gate
-            # run bf-v4 (BlueFarm g01-b575, round 10) cast Consultation as a tutor for Underworld Breach with Oracle
-            # in the graveyard, and this rule named Ancient Tomb, which would exile the whole library
-            name, why = best.missing[0], "the missing piece"
+        if not oracle_finishes_before_draw(ctx):
+            # tutor mode (no Oracle win before our next draw): name the missing piece, as the SCS Consultation adviser
+            # does. Gate run bf-v4 (BlueFarm g01-b575, round 10) cast Consultation as a tutor for Underworld Breach
+            # with Oracle in the graveyard, and this rule named Ancient Tomb, which would exile the whole library.
+            # With nothing missing, a card we want that is still in the library; never one that empties it
+            lib = st.zones.library_assumed
+            want = [best.missing[0]] if best is not None and len(best.missing) == 1 and best.missing[0] in lib else []
+            want += [n for n in ("Thassa's Oracle", "Underworld Breach", "Demonic Tutor", "Vampiric Tutor",
+                                 "Imperial Seal", "Tainted Pact", "Demonic Consultation") if n in lib]
+            if want:
+                name, why = want[0], "a card we want, still in the library (no win before our next draw)"
         if ctx.choices:
             for i, c in enumerate(ctx.choices):
                 d = str(c.get("description") or c.get("name") or "")
@@ -1315,9 +1338,7 @@ class CedhAskSpecialist(Specialist):
             return [self.rec({"choice": "no"}, 25.0, f"same optional question {n_asked} times this step: decline")]
         # Tainted Pact first: its "Put <card> into your hand?" names any card, Pact of Negation included
         if "tainted pact" in low or ("put" in low and "into your hand" in low and st and self._pact_active(ctx, st)):
-            oracle = any(mine(ctx, it) and _name(it) == "Thassa's Oracle" for it in stack_items(ctx)) \
-                or any(h.name == "Thassa's Oracle" for h in ctx.view.hand)
-            if oracle:
+            if oracle_finishes_before_draw(ctx):
                 return [self.rec({"choice": "no"}, 40.0, "Tainted Pact: keep exiling (library has no duplicate names)")]
             # tutor mode, no Oracle to win with: an empty library loses at the next draw. Gate run bf-v4 (BlueFarm
             # g01-b575, round 10) cast Pact as a tutor for Underworld Breach (Oracle in the graveyard), declined

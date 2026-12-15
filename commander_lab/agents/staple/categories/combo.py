@@ -545,6 +545,8 @@ class OraclePartner(CardAdviser):
         oracle_mode = self._oracle_mode(s)
         name = None if oracle_mode else self._tutor_piece(s)
         if name is None:
+            if not oracle_mode:
+                return []       # nothing to tutor and no Oracle: never empty the library (gate run bf-v5, g01-142a)
             name = self._not_in_library(s)
         band = "victory" if oracle_mode else "card"
         score = 50.0 if oracle_mode else 9.0

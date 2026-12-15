@@ -168,6 +168,10 @@ def test_lines_reference_only_cards_in_their_deck():
 
 # ---- Combo Laboratory: Thassa's Oracle + Demonic Consultation (Blue Farm) ---------------------------------------
 
+ORACLE_TRIGGER = [{"owner": "Me", "controller": "Me", "name": "Thassa's Oracle",
+                   "ability_text": "When Thassa's Oracle enters the battlefield, look at the top X cards of your library"}]
+
+
 def _bf_me(hand, lands=("Underground Sea", "Island", "Swamp"), battlefield_extra=(), graveyard=()):
     return player("Me", me=True, hand=hand, battlefield=[land(n) for n in lands] + list(battlefield_extra),
                   commanders=BF_COMMANDERS, graveyard=graveyard)
@@ -195,10 +199,22 @@ def test_lab_execution_responds_to_own_oracle_trigger_with_consultation():
 def test_lab_consultation_names_a_card_not_in_the_library():
     a = agent("bluefarm")
     me = _bf_me([], lands=())
+    # Consultation resolving in response to our Oracle trigger (the only time emptying the library is right)
     req = request(me=me, opps=OPPS, response_type="index", action_type="GAME_CHOOSE_CHOICE",
-                  message="Choose a card name", choices=[])
+                  message="Choose a card name", choices=[], stack=ORACLE_TRIGGER)
     d = decide(a, req)
     assert d.params.get("text") in BF_COMMANDERS
+
+
+def test_consultation_never_empties_the_library_without_an_oracle_win_before_our_draw():
+    # gate run bf-v5 (BlueFarm g01-142a, round 10): Consultation resolved in our upkeep, Tainted Pact having just found
+    # Underworld Breach (Oracle in the graveyard). Naming a card absent from the library exiled all 34; Breach is
+    # sorcery-speed and the draw step lost the game
+    a = agent("bluefarm")
+    req = request(me=_bf_me([], lands=()), opps=OPPS, response_type="index", action_type="GAME_CHOOSE_CHOICE",
+                  message="Choose a card name", choices=[])
+    d = decide(a, req)
+    assert d.params.get("text") not in BF_COMMANDERS, d.rationale
 
 
 def test_lab_insufficient_mana_holds_the_oracle():
@@ -452,7 +468,8 @@ def test_consultation_naming_wins_from_a_full_engine_name_list():
     a = agent("bluefarm")
     names = [f"Card {i:05d}" for i in range(20000)] + ["Kraum, Ludevic's Opus"] + [f"Zed {i}" for i in range(9000)]
     req = request(me=_bf_me([], lands=()), opps=OPPS, response_type="index", action_type="GAME_CHOOSE_CHOICE",
-                  message="Choose a card name", choices=[{"index": i, "description": n} for i, n in enumerate(names)])
+                  message="Choose a card name", choices=[{"index": i, "description": n} for i, n in enumerate(names)],
+                  stack=ORACLE_TRIGGER)
     assert decide(a, req).params == {"choice": "20000"}
 
 
@@ -2207,3 +2224,17 @@ def test_cavern_of_souls_coloured_mana_is_not_chosen_for_a_noncreature_spell():
     req.player_name = "BlueFarm"
     d = decide(a, req)
     assert d.params.get("choice") == "0", d.rationale      # '{T}: Add {C}.'
+
+
+def test_consultation_in_our_upkeep_names_a_card_still_in_the_library():
+    # gate run bf-v5 (BlueFarm g01-142a, round 10, row 347; choices trimmed): Consultation resolving in our upkeep with
+    # Underworld Breach in hand and Thassa's Oracle in the graveyard named Ancient Tomb and lost at the draw step
+    from tests.staple_fixtures import agent as scs_agent
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-v5-upkeep-consultation.json").read_text(encoding="utf-8"))["347"]
+    names = {str(c["index"]): c["description"] for c in r["legal"]["choices"]}
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert names.get(str(d.params.get("choice"))) not in ("Ancient Tomb", "Kraum, Ludevic's Opus",
+                                                              "Tymna the Weaver"), d.rationale
