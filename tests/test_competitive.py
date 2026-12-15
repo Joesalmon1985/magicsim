@@ -687,3 +687,223 @@ def test_a_generalist_intent_feature_is_not_taken_for_a_combo_intent():
                               contributions=[{"features": {"intent": "harmful_opposing_permanent"}}])
     a._record(ctx, verdict)
     assert not isinstance(a.memory.__dict__.get("cedh_intent"), str)
+
+
+def test_fetch_takes_the_land_with_the_missing_colour():
+    # iteration 01 (Blue Farm goldfish g01-3259, round 2): Windswept Heath took Plateau over Tundra and Scrubland;
+    # Blue Farm then had no black source for ~15 rounds with Demonic Consultation and Vampiric Tutor in hand
+    r = json.loads((ROOT / "tests/fixtures/iter01-bluefarm-discards.json").read_text(encoding="utf-8"))["37"]
+    d = decide(agent("bluefarm", name="BlueFarm"), _replay(r))
+    name = next(c["name"] for c in r["legal"]["choices"] if c["id"] == d.params["choice"])
+    assert name in ("Tundra", "Scrubland"), d.rationale
+
+
+def test_colour_prompts_pay_what_the_cost_still_needs():
+    # iteration 01 (Sisay goldfish g01-daf6, round 15 upkeep): paying Sisay's {W}{U}{B}{R}{G}, every 'Select a color
+    # of mana' prompt answered Blue, so 23 of 30 activations could not complete and were rolled back
+    rows = json.loads((ROOT / "tests/fixtures/iter01-sisay-payment.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    colours = []
+    for i in range(588, 597):
+        r = rows[str(i)]
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = decide(a, req)
+        if "color of mana" in r["message"]:
+            colours.append(next(c["description"] for c in r["legal"]["choices"] if str(c.get("index")) == d.params["choice"]
+                                or c.get("id") == d.params["choice"]))
+    assert len(colours) == 4 and len(set(colours)) == 4, colours
+
+
+def test_basalt_loop_restarts_from_lands_once_and_holds_other_spells():
+    # iteration 01 (Kinnan goldfish g01-2dc4): Basalt was left tapped in round 5 (Phyrexian Metamorph was cast with
+    # the loop's mana at 8 of 12) and, since it never untaps in the untap step, stayed tapped for 12 rounds
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+
+    def me(pool=0):
+        m = _kinnan_me([thr, land("Island")])
+        for p in m["battlefield"]:
+            if p.get("name") == "Basalt Monolith":
+                p["tapped"] = True
+        if pool:
+            m["mana_pool"] = {"C": pool}
+        m["is_active"] = True
+        return m
+
+    d = decide(a, request(me=me(), opps=OPPS, choices=[BASALT_UNTAP]))
+    assert d.params == {"choice": "pB"} and "restart" in d.rationale, d.rationale
+    again = decide(a, request(me=me(), opps=OPPS, choices=[BASALT_UNTAP]))
+    assert "restart" not in again.rationale     # once per turn
+    meta = cast("Phyrexian Metamorph", "pM", "{3}{U/P}")
+    d = decide(a, request(me=me(pool=2), opps=OPPS, choices=[BASALT_UNTAP, meta]))
+    assert d.params != {"choice": "pM"}, d.rationale
+
+
+def test_finale_is_held_until_its_x_is_lethal():
+    # iteration 01 (Kinnan goldfish g01-2dc4): Finale of Devastation cast at X=5 for Elvish Spirit Guide, leaving no
+    # finisher for the Basalt loop's mana
+    a = agent("kinnan")
+    fin = cast("Finale of Devastation", "pF", "{X}{G}{G}")
+    me = _kinnan_me([creature("Llanowar Elves", 1, 1), land("Island"), land("Breeding Pool")],
+                    hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")])
+    me["is_active"] = True
+    d = decide(a, request(me=me, opps=OPPS, choices=[fin]))
+    assert d.params != {"choice": "pF"}, d.rationale
+    me["mana_pool"] = {"C": 45}
+    d = decide(agent("kinnan"), request(me=me, opps=OPPS, choices=[fin]))
+    assert d.params == {"choice": "pF"} and "finisher" in d.rationale, d.rationale
+
+
+def test_play_mana_pays_from_the_pool_instead_of_cancelling():
+    # iteration 02 (Sisay goldfish g01-afaf): every 'Pay {N}' prompt was answered 'no', cancelling the Emiel blink
+    # with up to 150 mana floating
+    rows = json.loads((ROOT / "tests/fixtures/iter02-sisay-play-mana.json").read_text(encoding="utf-8"))
+    for r in rows.values():
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = decide(agent("sisay", name="Sisay"), req)
+        assert d.params != {"choice": "no"}, (r["message"], d.rationale)
+        if "Emiel" in r["message"] and any(c.get("name") == "Green" for c in r["legal"]["choices"]):
+            picked = next(c for c in r["legal"]["choices"] if str(c.get("id", c.get("index"))) == d.params["choice"])
+            assert picked["name"] in ("Green", "Colorless"), picked
+
+
+def test_sisay_engine_untaps_bloom_tender_when_the_pool_lacks_red():
+    # iteration 02 (Sisay goldfish g01-afaf): Gaea's Cradle (biggest yield) was untapped every cycle; the pool held
+    # 150 green and no red, so Mount Doom's {1}{B}{R} could never be paid
+    a = agent("sisay")
+    me = _sisay_me(pool={"G": 40, "B": 2}, bloom_tapped=True, doom_tapped=False,
+                   extra=[land("Gaea's Cradle", tapped=True, rules=["{T}: Add {G} for each creature you control."])]
+                   + [creature(f"Llanowar Elves", 1, 1) for _ in range(6)])
+    d = decide(a, request(me=me, opps=OPPS, choices=SISAY_CHOICES + [_act("Gaea's Cradle", "aC")]))
+    assert d.params == {"choice": "aE"} and "untap Bloom Tender" in d.rationale, d.rationale
+
+
+def test_thrasios_is_bounded_by_the_stack_the_library_and_a_per_turn_cap():
+    # iteration 02 (RogThras goldfish g01-0391): about 77 Thrasios activations over three turns, 30 of them stacked
+    # above an unresolved Shang-Chi, decked the pilot at 24 life with a lethal board
+    rows = json.loads((ROOT / "tests/fixtures/iter02-rogthras-thrasios.json").read_text(encoding="utf-8"))
+
+    def run(a, i):
+        req = _replay(rows[str(i)])
+        req.player_name = "RogThras"
+        return decide(a, req)
+
+    for i in (245, 367, 471):  # something on the stack (Shang-Chi at 471)
+        d = run(agent("rogthras", name="RogThras"), i)
+        assert d.params != {"choice": "p8"}, (i, d.rationale)
+    a = agent("rogthras", name="RogThras")
+    picks = [run(a, 56).params == {"choice": "p8"} for _ in range(5)]
+    assert picks[0], "an empty stack and a full library: Thrasios may draw"
+    assert sum(picks) <= 3, picks
+
+
+def test_hand_costs_never_pay_with_a_combo_piece():
+    # card analysis (docs/cedh/cards/bluefarm.md): Force of Will's pitch, Chrome Mox's imprint and the fast-mana count
+    # could all spend Thassa's Oracle, the deck's win condition
+    from commander_lab.agents.competitive.specialists import counter_castable
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO"), card("Brainstorm", id="pB"), card("Demonic Consultation", id="pC"),
+            card("Force of Will", id="pF")]
+    me = _bf_me(hand, lands=("Island",))
+    stack = [{"owner": "Kinnan", "name": "Finale of Devastation"}, {"owner": "Me", "name": "Force of Will"}]
+    req = request(me=me, opps=OPPS, stack=stack, response_type="target", action_type="GAME_TARGET",
+                  message="Select a blue card from your hand",
+                  choices=[card("Thassa's Oracle", id="pO", target_type="card"),
+                           card("Brainstorm", id="pB", target_type="card")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pB"}, d.rationale
+    # Chrome Mox: imprint the spare card, never the Oracle
+    req = request(me=me, opps=OPPS, response_type="target", action_type="GAME_TARGET",
+                  message="Select nonartifact, nonland card to exile (Imprint)",
+                  choices=[card("Thassa's Oracle", id="pO", target_type="card"),
+                           card("Brainstorm", id="pB", target_type="card")])
+    assert decide(a, req).params == {"choice": "pB"}
+    # with only the Oracle as blue fodder, Force of Will is not counted as castable for free
+    from commander_lab.agents.generalist.core import Context
+    from commander_lab.agents.generalist.view import build_view
+    hand2 = [card("Thassa's Oracle", id="pO"), card("Demonic Consultation", id="pC"), card("Force of Will", id="pF")]
+    a2 = agent("bluefarm")
+    req2 = request(me=_bf_me(hand2, lands=()), opps=OPPS)
+    view = build_view(req2, a2.catalogue)
+    ctx = Context(req=req2, view=view, kind="priority", catalogue=a2.catalogue, valuer=a2.valuer, profile=a2.profile,
+                  config=a2.config, memory=a2.memory, seat_name="Me")
+    ok, how = counter_castable(ctx, a2._cedh_state(view), "Force of Will")
+    assert not ok, how
+
+
+def test_chrome_mox_and_culling_count_only_with_a_spare_card_or_a_creature():
+    from commander_lab.agents.competitive.mana import build_plan, hand_fast_mana_units
+    from commander_lab.agents.generalist.view import build_view
+    a = agent("bluefarm")
+    hand = [card("Thassa's Oracle", id="pO"), card("Chrome Mox", id="pM"), card("Culling the Weak", id="pW")]
+    req = request(me=_bf_me(hand, lands=("Swamp",)), opps=OPPS)
+    view = build_view(req, a.catalogue)
+    plan = build_plan(view, a.catalogue, "WUBR")
+    # the only imprint candidates are the Oracle (protected) and Culling; with Culling protected too, no Mox
+    _units, used = hand_fast_mana_units(view, plan, {"Thassa's Oracle", "Culling the Weak"})
+    assert "Chrome Mox" not in used, used
+    assert "Culling the Weak" not in used, "no creature to sacrifice"
+    _units, used = hand_fast_mana_units(view, plan, {"Thassa's Oracle"})
+    assert "Chrome Mox" in used, used
+
+
+def test_sisay_fetches_by_power_and_tier():
+    # iteration 01 (Sisay goldfish g01-daf6) and 02 (g01-afaf): Sisay took Boseiju at 2/2 (no power gained),
+    # Ertai with nothing to protect, and Gemstone Caverns over Mount Doom with the engine running
+    rows = json.loads((ROOT / "tests/fixtures/iter01-sisay-fetches.json").read_text(encoding="utf-8"))
+
+    def picked(tag):
+        r = rows[tag]
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = decide(agent("sisay", name="Sisay"), req)
+        return next(c["name"] for c in r["legal"]["choices"] if str(c.get("id", c.get("index"))) == d.params["choice"])
+
+    assert picked("r1-189") in ("Ragavan, Nimble Pilferer", "Gran-Gran")   # a colour: 2/2 to 3/3
+    assert picked("r1-271") == "Lotho, Corrupt Shirriff"                    # two colours
+    assert picked("r1-541") not in ("Ertai Resurrected", "Deadpool, Trading Card")
+    assert picked("r2-643") == "Mount Doom"                                 # the engine runs: its finisher
+    # with the engine and Mount Doom out, Sisay's activation is not worth five mana
+    a = agent("sisay")
+    me = _sisay_me(pool={"W": 1, "U": 1, "B": 1, "R": 1, "G": 1}, extra=[creature("Sisay, Weatherlight Captain", 4, 4)])
+    req = request(me=me, opps=OPPS, choices=[_act("Sisay, Weatherlight Captain", "aS")])
+    d = decide(a, req)
+    assert d.params != {"choice": "aS"}, d.rationale
+
+
+def test_kinnan_engine_without_an_outlet_tutors_for_one():
+    # card analysis (docs/cedh/cards/kinnan.md): Kinnan + Basalt Monolith on the battlefield with no Thrasios or
+    # Finale reported nothing missing, so no tutor ever fetched an outlet and the engine could not win
+    from commander_lab.agents.generalist.view import build_view
+    a = agent("kinnan")
+    gsz = card("Green Sun's Zenith", id="pG", mana_cost="{X}{G}")
+    req = request(me=_kinnan_me(hand=[gsz]), opps=OPPS)
+    st = a._cedh_state(build_view(req, a.catalogue))
+    kb = next(s for s in st.statuses if s.line.id == "kinnan_basalt")
+    assert kb.missing == ["Thrasios, Triton Hero"] and kb.stage == "tutor", (kb.missing, kb.stage, kb.reasons)
+    # the search itself takes the outlet over a mana creature
+    stack = [{"owner": "Me", "name": "Green Sun's Zenith"}]
+    req = request(me=_kinnan_me(hand=[]), opps=OPPS, stack=stack, response_type="target", action_type="GAME_TARGET",
+                  message="Select up to one green creature card with mana value 2 or less",
+                  choices=[card("Elvish Spirit Guide", id="pE", target_type="card"),
+                           card("Thrasios, Triton Hero", id="pT", target_type="card")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pT"}, d.rationale
+
+
+def test_deadpool_is_sacrificed_before_its_upkeep_trigger_when_it_hurts():
+    # iteration 03 (Sisay goldfish g01-7382): Deadpool's upkeep trigger cost Sisay 6 life
+    dp = creature("Deadpool, Trading Card", 2, 2)
+    sac = {"name": "Deadpool, Trading Card", "id": dp["id"], "action": "activate", "index": 0,
+           "playable_abilities": ["{3}, Sacrifice this creature: Each other player draws a card."]}
+
+    def ask(life, step, active):
+        me = player("Me", me=True, life=life, battlefield=[dp, land("Forest"), land("Plains"), land("Swamp")],
+                    commanders=SISAY_CMD, active=active == "Me")
+        return decide(agent("sisay"), request(me=me, opps=OPPS, choices=[sac], step=step, active=active)).params
+
+    assert ask(12, "END_TURN", "Kinnan") == {"choice": dp["id"]}       # last chance before our upkeep
+    assert ask(30, "END_TURN", "Kinnan") == {"choice": "no"}           # healthy: keep the value piece
+    assert ask(5, "PRECOMBAT_MAIN", "Me") == {"choice": dp["id"]}      # low life: now

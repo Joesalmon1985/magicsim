@@ -221,8 +221,10 @@ def counter_castable(ctx: Context, st: CedhState, counter: str) -> tuple[bool, s
     cost = role.get("cost") or e.get("mana_cost") or ""
     if st.mana.can_pay(parse_cost(cost)):
         return True, "mana"
+    # never pitch a piece of a live line (Thassa's Oracle to Force of Will)
+    live = {p for s in st.statuses if s.stage != "dormant" for p in s.line.pieces}
     blue_cards = [h for h in ctx.view.hand if h.name != counter and "U" in ((h.card or {}).get("color_identity") or [])
-                  and not h.is_land]
+                  and not h.is_land and h.name not in live]
     if free == "pitch" and blue_cards and ctx.view.me.life > 1:
         return True, "pitch"
     if free == "pitch_off_turn" and blue_cards and not ctx.view.my_turn:
@@ -502,10 +504,31 @@ class CardAdviserSpecialist(Specialist):
             elif a in ("tymna", "rograkh", "sisay", "thrasios"):
                 out.append(self.rec(key, 4.0, f"{name}: commander, deploy early", adviser=a))
             elif a == "finale":
-                pass  # handled by the loop and assembly specialists
+                out.extend(self._finale(ctx, st, key))
             elif a == "deadpool":
                 out.append(self.rec(key, -2.0, "Deadpool: upkeep life loss; a legendary body for Sisay only", adviser=a))
         return out
+
+    def _finale(self, ctx: Context, st: CedhState | None, key: dict[str, Any]) -> list[Recommendation]:
+        """Finale of Devastation is Kinnan's finisher (X >= 10: creatures get +X/+X and haste). Cast it when X is
+        lethal: X at least the highest opposing life and enough attackers for every opponent left (Finale's own
+        creature counts). Otherwise hold it, unless the assembly specialist wants it as a tutor for a missing
+        piece. Iteration 01 (Kinnan goldfish g01-2dc4) spent it at X=5 on Elvish Spirit Guide."""
+        if st is None:
+            return []
+        view = ctx.view
+        x = st.mana.total + pool_total(ctx) - 2
+        lives = [o.life for o in view.opponents if o.alive and o.life > 0]
+        attackers = sum(1 for p in view.me.battlefield if p.is_creature) + 1
+        if view.my_turn and view.is_main_phase and lives and x >= max(10, max(lives)) and attackers >= len(lives):
+            return [self.rec(key, 60.0, f"Finale as the finisher: X={x}, {attackers} hasty attackers at +{x}/+{x}",
+                             adviser="finale", finisher=1)]
+        best = st.best
+        finds = best is not None and any(tutor_can_find("Finale of Devastation", p, ctx.catalogue)
+                                         for p in best.in_library)
+        if finds:
+            return []
+        return [self.rec(key, -15.0, f"hold Finale for the finish (X would be {x})", adviser="finale")]
 
     def _activation(self, ctx: Context, st: CedhState | None, c: dict[str, Any], role) -> list[Recommendation]:
         name = _name(c)
@@ -520,6 +543,17 @@ class CardAdviserSpecialist(Specialist):
                 # stacking ten activations doubled 20 Squirrels past 500 before the cap could see them
                 return [self.rec(key, -40.0, f"{name}: let the token ability already on the stack resolve first",
                                  adviser="token_cap")]
+        if name == "Deadpool, Trading Card" and "sacrifice" in texts:
+            # a value piece (B and R for Sisay's power) until its upkeep loss hurts: iteration 03 (Sisay goldfish
+            # g01-7382) lost 6 life to it. Sacrifice it before our upkeep (an opponent's end step) at or below the
+            # floor, or at once when 3 more life would be most of what is left.
+            view = ctx.view
+            life = view.me.life
+            before_upkeep = not view.my_turn and (view.step or "").startswith("END")
+            if life <= 6 or (before_upkeep and life <= ctx.p("deadpool_life_floor", 15)):
+                return [self.rec(key, 8.0, f"Deadpool: sacrifice it before its upkeep trigger ({life} life)",
+                                 adviser="deadpool")]
+            return [self.rec(key, -4.0, f"Deadpool: keep it at {life} life", adviser="deadpool")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
         if name == "Necropotence" and "pay 1 life" in texts:
@@ -529,14 +563,51 @@ class CardAdviserSpecialist(Specialist):
             return [self.rec(key, 3.0 if ok else -10.0, f"Necropotence at {life} life, {n} this turn", adviser="necropotence")]
         if name == "Sisay, Weatherlight Captain" and "search your library for a legendary" in texts:
             ok = st is not None and st.mana.can_pay(parse_cost("{W}{U}{B}{R}{G}"))
-            return [self.rec(key, 7.0 if ok else -5.0, "Sisay: tutor the next legendary of the chain", adviser="sisay")]
+            # iteration 01 (Sisay goldfish g01-daf6): activations on opponents' turns and in her upkeep were rolled
+            # back for want of colours (about 9 decisions each), and the last one, at 4 life in her upkeep, was paid
+            # with Tarnished Citadel and Mana Confluence and killed her. Her own main phase only, never at low life.
+            view = ctx.view
+            if not (view.my_turn and view.is_main_phase):
+                return [self.rec(key, -6.0, "Sisay: tutor in our own main phase only", adviser="sisay")]
+            if view.me.life <= ctx.p("sisay_life_floor", 8):
+                return [self.rec(key, -6.0, f"Sisay: not at {view.me.life} life (pain lands may pay)", adviser="sisay")]
+            if engine_live(ctx) and perm_named(ctx, "Mount Doom") is not None:
+                return [self.rec(key, -6.0, "Sisay: engine and Mount Doom are out, nothing left to fetch",
+                                 adviser="sisay")]
+            pick, value = sisay_best_fetch(ctx, st) if st is not None else (None, 0.0)
+            if pick is None or value < 5.0:
+                return [self.rec(key, -6.0, f"Sisay: nothing worth fetching at power {sisay_power(ctx)}",
+                                 adviser="sisay")]
+            return [self.rec(key, 7.0 if ok else -5.0, f"Sisay: tutor {pick} (power {sisay_power(ctx)})",
+                             adviser="sisay", sisay_pick=pick)]
         if name == "Thrasios, Triton Hero" and "scry 1" in texts:
-            # spend spare mana at the end of an opponent's turn, or in our main phase with nothing else to do
-            ok = (not ctx.view.my_turn and (ctx.view.step or "").startswith("END")) or ctx.view.my_turn
-            return [self.rec(key, 2.0 if ok else -1.0, "Thrasios: turn spare mana into cards", adviser="thrasios")]
+            return self._thrasios(ctx, key)
         if name in ("Gaea's Cradle",):
             return []
         return []
+
+    def _thrasios(self, ctx: Context, key: dict[str, Any]) -> list[Recommendation]:
+        """Spare mana into cards, within bounds. Iteration 02 (RogThras goldfish g01-0391): about 77 activations over
+        three turns, 30 of them stacked above an unresolved Shang-Chi, decked the pilot at 24 life (the generalist's
+        per-turn cap keys on the truncated ability text, so it never tripped). A loop's outlet is driven by
+        LoopExecutionSpecialist; outside it: an empty stack, a library floor, a per-turn cap, no draws into discard."""
+        view = ctx.view
+        loops = ctx.memory.__dict__.get("cedh_loops", {})
+        if any(turn == view.turn and r.get("done", 0) > 0 for (turn, _lid), r in loops.items()):
+            return []
+        n = sum(v for (t, _cid, tx), v in ctx.memory.activations.items() if t == view.turn and "scry 1" in tx)
+        lib, hand = view.me.library_size, view.me.hand_size
+        if view.stack:
+            return [self.rec(key, -20.0, "Thrasios: let the stack resolve first", adviser="thrasios")]
+        if lib < ctx.p("thrasios_library_floor", 20):
+            return [self.rec(key, -20.0, f"Thrasios: keep the library ({lib} cards)", adviser="thrasios")]
+        if n >= ctx.p("thrasios_per_turn", 3):
+            return [self.rec(key, -20.0, f"Thrasios: {n} activations this turn already", adviser="thrasios")]
+        if view.my_turn and hand >= 8:
+            return [self.rec(key, -8.0, f"Thrasios: {hand} cards in hand, more would be discarded", adviser="thrasios")]
+        # spend spare mana at the end of an opponent's turn, or in our main phase with nothing else to do
+        ok = (not view.my_turn and (view.step or "").startswith("END")) or (view.my_turn and view.is_main_phase)
+        return [self.rec(key, 2.0 if ok else -1.0, "Thrasios: turn spare mana into cards", adviser="thrasios")]
 
     @staticmethod
     def _good_removal_target(ctx: Context) -> bool:
@@ -690,6 +761,8 @@ class CedhTargetSpecialist(Specialist):
                 max_mv = x_announced(ctx, _name(it))
                 break
         out = []
+        need = colour_need(ctx, st)
+        sisay_search = SISAY_SEARCH in msg.lower()
         for i, c in enumerate(choices):
             nm = _name(c)
             if not search_allows(ctx, nm, msg, max_mv):
@@ -705,7 +778,14 @@ class CedhTargetSpecialist(Specialist):
                 score, why = 25.0 - want_pieces.index(nm) * 0.5, "combination piece"
             elif a in ("counterspell", "silence") or (a == "stax" and role.get("protects")):
                 score, why = (18.0 if ready_soon else 9.0), "protection"
-            elif a in ("fast_mana", "mana_rock", "mana_dork", "basalt_monolith", "kinnan") or "Land" in card_types(ctx, nm):
+            elif "Land" in card_types(ctx, nm):
+                # a land is fetched for the colours we lack (iteration 01: Windswept Heath took Plateau over Tundra
+                # and Scrubland while Blue Farm had one blue source and no black for ~15 rounds)
+                gives = colours_produced(ctx, nm)
+                bonus = sum(need.get(col, 0.0) for col in gives)
+                score = (12.0 if ctx.view.turn <= 8 else 6.0) + bonus
+                why = "mana development, adds " + ("".join(sorted(gives & set(need))) or "no needed colour")
+            elif a in ("fast_mana", "mana_rock", "mana_dork", "basalt_monolith", "kinnan"):
                 score, why = 12.0 if ctx.view.turn <= 8 else 6.0, "mana development"
             elif a in ("draw_engine", "necropotence", "ad_nauseam", "commander_engine"):
                 score, why = 10.0 + 0.3 * float(role.get("priority", 5)), "card advantage"
@@ -713,6 +793,8 @@ class CedhTargetSpecialist(Specialist):
                 score, why = 7.0, "answer"
             elif a in ("tutor", "finale"):
                 score, why = 5.0, "another tutor"
+            if sisay_search:
+                score, why = sisay_pick(ctx, nm, score, why)
             out.append(self.rec({"choice": choice_key(c)}, score, f"tutor target {nm}: {why}"))
         if choices and all(r.score < 0 for r in out) and ctx.req.legal.required is not True:
             out.append(self.rec({"choice": "no"}, 20.0, "no card in the library fits this search: find nothing"))
@@ -815,13 +897,18 @@ class CedhAskSpecialist(Specialist):
         src = m.group(1) if m else ""
         if src == "Finale of Devastation" and st is not None:
             hi = min(legal.max if legal.max is not None else 999, 999)
-            avail = st.mana.total - 2
+            avail = st.mana.total + pool_total(ctx) - 2     # floating mana from a loop counts
             x = max(legal.min or 0, min(hi, avail))
             return [self.rec({"amount": int(x)}, 6.0, f"Finale X={x} from exact mana ({st.mana.total} available)")]
         return []
 
 
 # ---- 8. productive loops (Basalt Monolith + Kinnan / Nyxbloom) -------------------------------------------------------
+
+def view_main(ctx: Context) -> bool:
+    """Our own main phase with nothing on the stack."""
+    return bool(ctx.view.my_turn and ctx.view.is_main_phase and not ctx.view.stack)
+
 
 class LoopExecutionSpecialist(Specialist):
     """Runs a recognised productive loop a bounded number of times for a defined outlet, never an open-ended loop.
@@ -854,6 +941,8 @@ class LoopExecutionSpecialist(Specialist):
             mem = ctx.memory.__dict__.setdefault("cedh_loops", {})
             rec = mem.setdefault((ctx.view.turn, lid), {"done": 0, "target": None})
             cap = int(ctx.p("loop_iteration_cap", 60))
+            if "Finale of Devastation" in st.zones.hand:
+                cap = max(cap, int(ctx.p("loop_finisher_cap", 100)))   # a lethal Finale against 40 life
             if rec["target"] is None:
                 rec["target"] = self._target(ctx, st, outlets)
             if rec["done"] >= min(cap, rec["target"]):
@@ -873,6 +962,16 @@ class LoopExecutionSpecialist(Specialist):
                                     loop=rec["done"]))
                 break
             if pool_total(ctx) < 3:
+                # Basalt never untaps in the untap step: a rock left tapped strands the line for the rest of the
+                # game (iteration 01, Kinnan goldfish g01-2dc4: tapped from round 5 to 17). Once per turn, with
+                # the mana in untapped sources and nothing of ours pending, the first untap is paid from lands.
+                # Never more than once (stacked untaps paid from painlands killed a goldfish Kinnan in cedh2).
+                if rec["done"] == 0 and not rec.get("boot") and st.mana.total >= 3 and view_main(ctx):
+                    rec["boot"] = 1
+                    rec["done"] += 1
+                    out.append(self.rec({"choice": choice_key(c)}, 35.0,
+                                        f"{lid}: untap {rock} from lands to restart the loop", line=lid, loop=1))
+                    break
                 continue    # the untap would be paid from lands (painlands killed a goldfish Kinnan this way)
             rec["done"] += 1
             out.append(self.rec({"choice": choice_key(c)}, 35.0,
@@ -881,6 +980,26 @@ class LoopExecutionSpecialist(Specialist):
             break
         if not out:
             out.extend(self._spend_on_outlet(ctx, st))
+        out.extend(self._hold_mid_loop(ctx, st))
+        return out
+
+    @staticmethod
+    def _hold_mid_loop(ctx: Context, st: CedhState) -> list[Recommendation]:
+        """While a loop is short of its target this turn, other spells wait: iteration 01 (Kinnan goldfish
+        g01-2dc4) cast Phyrexian Metamorph with the loop's floating mana at 8 of 12 and left Basalt tapped."""
+        mem = ctx.memory.__dict__.get("cedh_loops", {})
+        live = [(lid, r) for (turn, lid), r in mem.items()
+                if turn == ctx.view.turn and 0 < r["done"] < (r["target"] or 0)]
+        if not live:
+            return []
+        lid = live[0][0]
+        s = st.status(lid)
+        keep = set(s.line.pieces) | set(s.line.outlets) if s is not None else set()
+        out = []
+        for c in ctx.choices:
+            if is_cast(c) and _name(c) not in keep:
+                out.append(LoopExecutionSpecialist().rec({"choice": choice_key(c)}, -40.0,
+                                                         f"{lid}: finish the loop before casting {_name(c)}"))
         return out
 
     def _spend_on_outlet(self, ctx: Context, st: CedhState) -> list[Recommendation]:
@@ -910,7 +1029,10 @@ class LoopExecutionSpecialist(Specialist):
             draws = max(0, min(lib - int(ctx.p("thrasios_keep_library", 5)), int(ctx.p("thrasios_draw_target", 12))))
             return 4 * draws
         if "Finale of Devastation" in st.zones.hand:
-            return 12
+            # enough for a lethal X: the highest opposing life (at least 10), plus {G}{G} from lands
+            lives = [o.life for o in ctx.view.opponents if o.alive and o.life > 0]
+            # each cycle is two loop actions (tap, untap) and nets one mana with Kinnan
+            return max(12, 2 * (max(lives, default=0) + 2 - st.mana.total))
         return 8
 
 
@@ -949,11 +1071,13 @@ class ReservationSpecialist(Specialist):
         return out
 
 
-from .combo import IntentSpecialist, KeepSpecialist  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
-from .sisay import SisayEngineSpecialist  # noqa: E402
+from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .combo import perm_named
+from .sisay import (SISAY_SEARCH, SisayEngineSpecialist, engine_live, sisay_best_fetch, sisay_pick,
+                    sisay_power)  # noqa: E402
 
 ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
-    ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), SisayEngineSpecialist(),
+    ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), PaymentSpecialist(), PlayManaSpecialist(), SisayEngineSpecialist(),
 ]

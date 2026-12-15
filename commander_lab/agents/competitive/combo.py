@@ -165,8 +165,23 @@ def activate_choice(ctx: Context, name: str) -> dict[str, Any] | None:
 
 # ---- card priority: what never to discard or bottom -----------------------------------------------------------------
 
+# cards whose cost or trigger takes a card from our hand (pitch, evoke, imprint); the prompt names a card filter
+HAND_COST_SOURCES = {"Force of Will", "Force of Negation", "Snapback", "Misdirection", "Commandeer", "Subtlety",
+                     "Endurance", "Chrome Mox", "Gemstone Caverns"}
+
+
+def hand_cost_prompt(ctx: Context, hand_ids: set[str]) -> bool:
+    """A prompt choosing a card from our hand to exile or imprint as a cost (Force of Will's pitch, Chrome Mox)."""
+    from ..generalist.specialists import pending_source
+    keys = [choice_key(c) for c in ctx.choices]
+    if not keys or not all(k in hand_ids for k in keys):
+        return False
+    msg = (ctx.req.message or "").lower()
+    return "exile" in msg or "imprint" in msg or pending_source(ctx) in HAND_COST_SOURCES
+
+
 class KeepSpecialist(Specialist):
-    """Discard, bottom and similar 'lose a card from hand' prompts. The generalist throws away the cheapest card,
+    """Discard, bottom, pitch and imprint: the 'lose a card from hand' prompts. The generalist throws away the cheapest card,
     which in cEDH is the combination: iteration 01 (Blue Farm goldfish) discarded Demonic Consultation, Tainted Pact
     and Thassa's Oracle at cleanup and bottomed Lotus Petal on two mulligans. This keeps, in order: pieces of a line
     that is not dormant, tutors that find a missing piece of the best line, mana while we are short of it (lands and
@@ -182,13 +197,13 @@ class KeepSpecialist(Specialist):
         from .roles import role_of
 
         what, _ = target_intent(ctx)
-        if what not in ("discard", "bottom"):
-            return []
         st = getattr(ctx, "cedh", None)
         if st is None:
             return []
         hand_ids = {str(h.id) for h in ctx.view.hand}
-        live = {p for s in st.statuses if s.stage != "dormant" for p in s.line.pieces}
+        if what not in ("discard", "bottom") and not hand_cost_prompt(ctx, hand_ids):
+            return []
+        live = {p for s in st.statuses if s.stage != "dormant" for p in list(s.line.pieces) + list(s.line.outlets)}
         every = {p for s in st.statuses for p in s.line.pieces}
         best = st.best
         missing = list(best.in_library) if best is not None else []
@@ -213,3 +228,188 @@ class KeepSpecialist(Specialist):
             elif name in every:
                 out.append(self.rec({"choice": key}, -6.0, f"keep {name}: a combination piece", keep="piece"))
         return out
+
+
+# ---- colour needs (tutor priority for lands) --------------------------------------------------------------------------
+
+def colours_produced(ctx: Context, name: str, rules: list[str] | None = None) -> set[str]:
+    from .mana import source_options
+    e = ctx.catalogue.get(name) or {}
+    out: set[str] = set()
+    for opt in source_options(name, rules if rules is not None else list(e.get("rules") or [])):
+        for u in opt:
+            out |= set(u.colors) & set("WUBRG")
+    return out
+
+
+# Colours that depend on opposing lands (Exotic Orchard makes nothing against the goldfish seats)
+UNRELIABLE_COLOUR_SOURCES = {"Exotic Orchard"}
+
+
+def colour_need(ctx: Context, st) -> dict[str, float]:
+    """How much each colour of our identity is wanted from one more source: 4 plus its pips for a colour the best
+    line needs and no permanent of ours makes, 2 for any other colour we cannot make, 2 for one made fewer times
+    than the line needs it, otherwise a little.
+    Counts tapped permanents too: they untap next turn."""
+    import re
+    ident = set(getattr(ctx.profile, "colors", "") or "") or set("WUBRG")
+    have = {c: 0 for c in "WUBRG"}
+    for p in ctx.view.me.battlefield:
+        if p.name in UNRELIABLE_COLOUR_SOURCES:
+            continue
+        for c in colours_produced(ctx, p.name, list(p.rules) or None):
+            have[c] += 1
+    pips = {c: 0 for c in "WUBRG"}
+    best = st.best if st is not None else None
+    cost = ""
+    if best is not None:     # the whole line: its own mana plus every piece still to be cast, wherever it is now
+        cost = best.line.mana + "".join((ctx.catalogue.get(pc) or {}).get("mana_cost") or "" for pc in best.line.pieces
+                                        if best.line.zone_of(pc) != "battlefield")
+    for sym in re.findall(r"\{([WUBRG])\}", cost):
+        pips[sym] += 1
+    need = {}
+    for c in ident & set("WUBRG"):
+        if have[c] == 0:
+            need[c] = 4.0 + pips[c] if pips[c] else 2.0
+        elif have[c] < pips[c]:
+            need[c] = 2.0
+        else:
+            need[c] = 0.3
+    return need
+
+
+# ---- mana payment: answer colour prompts with what the cost still needs -------------------------------------------
+
+PAYING = "cedh_paying"
+COLOUR_WORDS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G", "colorless": "C"}
+PAIN_WORDS = ("damage to you", "deals 1 damage", "deals 3 damage", "pay 1 life", "lose 1 life", "loses 1 life")
+
+
+def cost_of_text(text: str) -> str:
+    """Mana symbols in an ability's cost (the part before ':'), e.g. '{W}{U}{B}{R}{G}: Search ...' -> '{W}{U}{B}{R}{G}'."""
+    import re
+    head = text.split(":", 1)[0] if ":" in text else ""
+    return "".join(re.findall(r"\{(?:[WUBRGC]|\d+)\}", head))
+
+
+def start_payment(ctx: Context, cost: str) -> None:
+    import re
+    pips = re.findall(r"\{([WUBRG])\}", cost or "")
+    generic = sum(int(n) for n in re.findall(r"\{(\d+)\}", cost or "")) + len(re.findall(r"\{C\}", cost or ""))
+    if pips or generic:
+        ctx.memory.__dict__[PAYING] = {"turn": ctx.view.turn, "pips": pips, "generic": generic, "left": 16}
+
+
+def paying(ctx: Context) -> dict[str, Any] | None:
+    p = ctx.memory.__dict__.get(PAYING)
+    if not p or p["turn"] != ctx.view.turn or p["left"] <= 0 or not (p["pips"] or p["generic"]):
+        return None
+    return p
+
+
+def paid(ctx: Context, colour: str) -> None:
+    p = paying(ctx)
+    if p is None or not colour:
+        return
+    p["left"] -= 1
+    if colour in p["pips"]:
+        p["pips"].remove(colour)
+    elif p["generic"]:
+        p["generic"] -= 1
+
+
+def _produces(desc: str) -> set[str]:
+    import re
+    d = desc.split(":", 1)[1] if ":" in desc else desc
+    out = set(re.findall(r"\{([WUBRGC])\}", d))
+    if "any color" in d.lower() or "any colour" in d.lower():
+        out |= set("WUBRG")
+    return out
+
+
+class PaymentSpecialist(Specialist):
+    """While a cost is being paid, colour prompts ('Select a color of mana', 'Choose which mana to produce from X')
+    get a colour the cost still needs, from a painless ability where there is one. Iteration 01 (Sisay goldfish):
+    every colour prompt for Sisay's {W}{U}{B}{R}{G} answered Blue, the payment could not complete and was rolled
+    back (23 of 30 activations), and the successful ones were paid with Tarnished Citadel's 3 damage."""
+
+    id = "mana_pay"
+    kinds = ("choose_choice", "choose_ability")
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        p = paying(ctx)
+        if p is None:
+            return []
+        msg = (ctx.req.message or "").lower()
+        need = list(p["pips"])
+        if ctx.kind == "choose_choice" and "color of mana" in msg:
+            for c in ctx.choices:
+                col = COLOUR_WORDS.get(str(c.get("name") or c.get("description") or c.get("text") or "").strip().lower())
+                if col and col in need:
+                    return [self.rec({"choice": choice_key(c)}, 30.0, f"pay: the cost still needs {col}", colour=col)]
+            return []
+        if ctx.kind == "choose_ability" and ("which mana" in msg or "to play:" in msg):
+            descs = [(c, str(c.get("description") or "")) for c in ctx.choices]
+            if not descs or not all("add" in d.lower() for _, d in descs):
+                return []       # not a pure mana-ability choice
+            best, best_score, best_col = None, -1.0, ""
+            for c, d in descs:
+                gives = _produces(d)
+                pain = any(w in d.lower() for w in PAIN_WORDS)
+                hit = [col for col in need if col in gives]
+                if hit:
+                    score, col = 30.0, hit[0]
+                elif p["generic"] and gives:
+                    score, col = 20.0, ("C" if "C" in gives else sorted(gives)[0])
+                else:
+                    continue
+                if pain:
+                    score -= 8.0
+                if score > best_score:
+                    best, best_score, best_col = c, score, col
+            if best is not None:
+                # an 'any colour' ability is followed by its own colour prompt, which is what gets counted
+                anycol = _produces(str(best.get("description") or "")) >= set("WUBRG")
+                return [self.rec({"choice": choice_key(best)}, best_score, f"pay: {best_col} for the cost",
+                                 colour="" if anycol else best_col)]
+        return []
+
+
+class PlayManaSpecialist(Specialist):
+    """GAME_PLAY_MANA ('Pay {3}Emiel the Blessed'): the engine wants us to pick which floating mana (or which source)
+    pays the rest of a cost. Cancelling ('no') undoes the activation: iteration 02 (Sisay goldfish g01-afaf) cancelled
+    every one, breaking the Emiel loop with 150 mana floating. Coloured symbols take their colour; generic takes
+    colourless first, then the colour we float most of (scarce colours are kept for Mount Doom's {B}{R} and Sisay's
+    {W}{U}{B}{R}{G}); a source is tapped only when the pool cannot pay, painless and on the battlefield first."""
+
+    id = "play_mana"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        import re
+        if ctx.req.action_type != "GAME_PLAY_MANA":
+            return []
+        msg = ctx.req.message or ""
+        m = re.match(r"\s*Pay\s+((?:\{[^}]+\})+)", msg)
+        syms = re.findall(r"\{([^}]+)\}", m.group(1)) if m else []
+        coloured = [s for s in syms if s in "WUBRG" and len(s) == 1]
+        pool_choices = [c for c in ctx.choices if c.get("choice_type") == "pool_mana"]
+        word = {v: k for k, v in COLOUR_WORDS.items()}
+        for col in coloured:
+            c = next((c for c in pool_choices if str(c.get("name", "")).lower() == word.get(col, "?")), None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 50.0, f"pay {{{col}}} from the pool")]
+        if pool_choices and (not coloured or not syms):
+            def rank(c: dict[str, Any]) -> tuple[int, int]:
+                name = str(c.get("name", "")).lower()
+                return (1 if name == "colorless" else 0, int(c.get("count") or 0))
+            c = max(pool_choices, key=rank)
+            return [self.rec({"choice": choice_key(c)}, 50.0, f"pay generic from the pool ({c.get('name')} x{c.get('count')})")]
+        sources = [c for c in ctx.choices if c.get("choice_type") in ("tap_source", "mana_source")]
+        if sources:
+            def srank(c: dict[str, Any]) -> tuple[int, int]:
+                ab = str(c.get("ability", "")).lower()
+                return (0 if any(w in ab for w in PAIN_WORDS) else 1, 1 if c.get("choice_type") == "tap_source" else 0)
+            c = max(sources, key=srank)
+            return [self.rec({"choice": choice_key(c)}, 40.0, f"pay with {c.get('name')}")]
+        return []
