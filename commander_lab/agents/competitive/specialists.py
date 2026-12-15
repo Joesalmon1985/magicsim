@@ -497,6 +497,14 @@ class AssemblySpecialist(Specialist):
                         # usually goes to the graveyard (iteration 05, Blue Farm goldfish g01-b136: Thassa's Oracle
                         # and Tainted Pact milled, Lion's Eye Diamond given; Diabolic Intent was the better tutor)
                         after = 3.0
+                    others = sum(1 for h in ctx.view.hand if h.name != name)
+                    if "at random" in rules and others < 3:
+                        # Gamble discards at random after the search: with fewer than three other cards in hand
+                        # the found piece goes at odds of 1 in (others + 1). Gate run g9 (RogThras g05-cf39,
+                        # round 6) fetched The Unbeatable Squirrel Girl beside one Force of Will and binned her
+                        out.append(self.rec({"choice": choice_key(c)}, -8.0,
+                                            f"{name}: the random discard would bin {finds[0]} at 1 in {others + 1}"))
+                        continue
                     cost = tutor_cost(name)
                     guide = self._guide_first(ctx, st, cost) \
                         if cost.total and not payable_tutor and not st.mana.can_pay(cost) else None

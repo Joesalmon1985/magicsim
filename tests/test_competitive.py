@@ -1932,3 +1932,13 @@ def test_goldfish_gate_counts_a_first_turn_missing_from_the_game_log(tmp_path):
     (tmp_path / "decisions" / "seat3.jsonl").write_text("\n".join(json.dumps(r) for r in dec), encoding="utf-8")
     assert gate.own_turns(tmp_path, "RogThras") == 1
     assert gate.own_turns(tmp_path, "RogThras", 3) == 2
+
+
+def test_gamble_is_not_cast_for_a_piece_beside_fewer_than_three_cards():
+    # gate run g9 (RogThras g05-cf39, round 6): Gamble fetched The Unbeatable Squirrel Girl with only Force of Will
+    # beside it, and the random discard binned her; Thrasios digs with the spare mana instead
+    row = json.loads((ROOT / "tests/fixtures/gate-g9-rogthras-gamble.json").read_text(encoding="utf-8"))["130"]
+    req = _replay(row)
+    req.player_name = "RogThras"
+    d = decide(agent("rogthras", name="RogThras"), req)
+    assert d.params.get("choice") != "p111", d.rationale
