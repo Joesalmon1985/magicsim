@@ -783,6 +783,7 @@ def test_finale_is_held_until_its_x_is_lethal():
     # iteration 01 (Kinnan goldfish g01-2dc4): Finale of Devastation cast at X=5 for Elvish Spirit Guide, leaving no
     # finisher for the Basalt loop's mana
     a = agent("kinnan")
+    fin = cast("Finale of Devastation", "pF", "{X}{G}{G}")
     me = _kinnan_me([creature("Llanowar Elves", 1, 1), land("Island"), land("Breeding Pool")],
                     hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")])
     me["is_active"] = True
