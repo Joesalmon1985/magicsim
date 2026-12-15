@@ -600,6 +600,16 @@ class CardAdviserSpecialist(Specialist):
                 # stacking ten activations doubled 20 Squirrels past 500 before the cap could see them
                 return [self.rec(key, -40.0, f"{name}: let the token ability already on the stack resolve first",
                                  adviser="token_cap")]
+        if name == "The One Ring" and "burden" in texts:
+            # each activation adds a burden counter and every upkeep costs a life per counter: gate run g2 (Kinnan
+            # g04-cfe2) activated it every turn, burden 1 to 6, 21 life lost to it, and died in round 9. Stop at four
+            # counters, or when two more upkeeps at the new count would leave us at 12 or less
+            ring = next((p for p in ctx.view.me.battlefield if str(p.id) == str(key["choice"])), None)
+            burden = (ring.counters.get("burden", 0) if ring is not None else 0) + 1
+            life = ctx.view.me.life
+            if burden > int(ctx.p("one_ring_burden_cap", 4)) or life - 2 * burden <= 12:
+                return [self.rec(key, -25.0, f"The One Ring: burden {burden} at {life} life costs too much",
+                                 adviser="one_ring")]
         if name == "Deadpool, Trading Card" and "sacrifice" in texts:
             # a value piece (B and R for Sisay's power) until its upkeep loss hurts: iteration 03 (Sisay goldfish
             # g01-7382) lost 6 life to it. Sacrifice it before our upkeep (an opponent's end step) at or below the

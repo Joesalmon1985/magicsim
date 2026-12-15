@@ -1550,3 +1550,17 @@ def test_the_hunt_keeps_basalts_untap_cost_floating():
         me["mana_pool"] = {"C": pool}
         picks.append(decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT])).params.get("choice"))
     assert picks == ["pB", "pB", "pB", "pT"], picks
+
+
+def test_the_one_ring_stops_before_its_burden_kills_us():
+    # gate run g2 (Kinnan g04-cfe2): The One Ring was activated every turn (burden 1 to 6): 21 life lost to it, dead
+    # in round 9. Rounds 3-6 (burden after 1-4, life 37-27) activate; round 7 (burden 5 at 21) and 8 do not
+    rows = json.loads((ROOT / "tests/fixtures/gate-g2-kinnan-one-ring.json").read_text(encoding="utf-8"))
+    ring = []
+    for i in ("54", "90", "126", "160", "224", "363"):
+        req = _replay(rows[i])
+        req.player_name = "Kinnan"
+        d = decide(agent("kinnan", name="Kinnan"), req)
+        names = {str(c.get("id")): c.get("name") for c in rows[i]["legal"]["choices"]}
+        ring.append(names.get(str(d.params.get("choice"))) == "The One Ring")
+    assert ring == [True, True, True, True, False, False], ring
