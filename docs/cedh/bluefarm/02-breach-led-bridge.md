@@ -1,5 +1,10 @@
 # Breach + Lion's Eye Diamond + Brain Freeze through the bridge
 
+**Resolved (15 Dec 2026) by engine patch 0010** (`patches/mage-bench/0010-bridge-priority-only-mana-abilities.patch`):
+the bridge now lists a mana ability that refuses activation during a payment, such as LED's, as an `activate`
+choice at priority. The pilot cracks LED there (`led_activation` defaults to 1; commit 2ade8a3). The finding below
+describes the bridge before the patch.
+
 **Finding:** the loop cannot be executed through the current XMage bridge, however the pilot plays. Lion's Eye
 Diamond's mana is unreachable.
 
