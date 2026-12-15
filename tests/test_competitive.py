@@ -1490,3 +1490,27 @@ def test_a_discard_to_tutor_trigger_is_taken_with_a_spare_card():
         req.player_name = "RogThras"
         d = decide(agent("rogthras", name="RogThras"), req)
         assert d.params == {"choice": "yes"}, (key, d.rationale)
+
+
+def test_tutors_are_cast_for_a_line_two_pieces_short():
+    # gate run g1: BlueFarm g05 cast Gleaming Splendor and Kraum over Gifts Ungiven in rounds 4-5; g01 never cast
+    # Beseech the Mirror with 7 mana in rounds 10-11 (the Oracle line two pieces short, 'dormant')
+    rows = json.loads((ROOT / "tests/fixtures/gate-g1-bluefarm-tutors.json").read_text(encoding="utf-8"))
+    # (Gifts Ungiven, an instant, waits for an opponent's turn)
+    for key, tutor in (("g01-262", "Beseech the Mirror"),):
+        req = _replay(rows[key])
+        req.player_name = "BlueFarm"
+        d = decide(agent("bluefarm", name="BlueFarm"), req)
+        names = {str(c.get("id")): c.get("name") for c in rows[key]["legal"]["choices"]}
+        assert names.get(str(d.params.get("choice"))) == tutor, (key, d.rationale)
+
+
+def test_an_instant_tutor_for_a_dormant_line_is_cast_on_an_opponents_turn():
+    # Gifts Ungiven (gate run g1, BlueFarm g05-cb7c, held all game) at an opponent's end step, the Oracle line two
+    # pieces short
+    a = agent("bluefarm")
+    hand = [card("Gifts Ungiven", id="pG", mana_cost="{3}{U}"), card("Island", id="pI")]
+    me = _bf_me(hand, lands=("Underground Sea", "Underground Sea", "Volcanic Island", "Tundra"))
+    req = request(me=me, opps=OPPS, choices=[cast("Gifts Ungiven", "pG", "{3}{U}")], active="Sisay", step="END_TURN")
+    d = decide(a, req)
+    assert d.params.get("choice") == "pG", d.rationale

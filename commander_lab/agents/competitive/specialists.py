@@ -443,8 +443,18 @@ class AssemblySpecialist(Specialist):
                     continue
             if role.adviser in ("tutor", "finale") and best is not None:
                 finds = [p for p in best.in_library if tutor_can_find(name, p, ctx.catalogue)]
-                if finds and best.stage in (TUTOR, "develop"):
-                    after = 12.0 if len(best.missing) == 1 else 6.0
+                instant = "Instant" in ((ctx.catalogue.get(name) or {}).get("types") or [])
+                # sorcery-speed tutors in our turn; instant tutors on an opponent's turn, with nothing on the stack
+                sorcery_ok = ctx.view.turn >= 2 and (not instant or (not ctx.view.my_turn and not ctx.view.stack))
+                rules = " ".join((ctx.catalogue.get(name) or {}).get("rules") or []).lower()
+                if "you lose" in rules and "life" in rules and ctx.view.me.life <= int(ctx.p("tutor_life_floor", 10)):
+                    sorcery_ok = False      # Vampiric Tutor at low life (the staple specialist refuses it)
+                if finds and (best.stage in (TUTOR, "develop") or (best.stage == "dormant" and sorcery_ok)):
+                    # a sorcery-speed tutor fetches a win piece before value engines are cast, even for a dormant
+                    # line two pieces short: gate run g1 (BlueFarm g05-cb7c) held Gifts Ungiven in rounds 4-5 for
+                    # Gleaming Splendor and Kraum, and g01-6854 never cast Beseech the Mirror with 7 mana in rounds
+                    # 10-11. Instant tutors keep their timing (the staple specialist's end-step Vampiric Tutor)
+                    after = 12.0 if len(best.missing) == 1 or (sorcery_ok and len(best.missing) == 2) else 6.0
                     if role.get("dest") == "pile3":
                         # Intuition: an opponent hands us the pile card they like least, so the missing piece
                         # usually goes to the graveyard (iteration 05, Blue Farm goldfish g01-b136: Thassa's Oracle
@@ -453,7 +463,8 @@ class AssemblySpecialist(Specialist):
                     out.append(self.rec({"choice": choice_key(c)}, after,
                                         f"tutor for {finds[0]} ({best.line.id} missing {len(best.missing)})",
                                         line=best.line.id, target=finds[0]))
-                elif ctx.view.turn >= 2 and role.get("dest") in ("hand", "top", "battlefield"):
+                elif ctx.view.turn >= 2 and role.get("dest") in ("hand", "top", "battlefield", "exile_cast", "pile3",
+                                                                  "pile4"):
                     out.append(self.rec({"choice": choice_key(c)}, 2.5, "tutor for the best available engine or answer"))
             # deploy non-held engine pieces of the best line
             lines = role.get("lines") or []
