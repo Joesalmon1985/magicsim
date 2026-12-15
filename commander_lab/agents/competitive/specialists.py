@@ -135,7 +135,14 @@ def _board_full(ctx: Context) -> bool:
     """Sanity bound on unbounded token engines (Squirrel Girl doubling, Chatterstorm copies): past
     `token_board_cap` creatures the board already wins, and every extra token multiplies the engine's work for
     each game view (a 500-token board stalled benchmark game cedh2-cca g11)."""
-    return sum(1 for p in ctx.view.me.battlefield if p.is_creature) >= int(ctx.p("token_board_cap", 40))
+    # enough power to kill every opponent this coming combat, between the floor and the hard bound: gate run g2
+    # (RogThras g03-3fe4) stopped at 40 creatures against 120 opposing life, killed one opponent a turn with 1/1
+    # Squirrels and ran past own turn 10
+    creatures = [p for p in ctx.view.me.battlefield if p.is_creature]
+    power = sum(max(0, int(p.power or 0)) for p in creatures)
+    life = sum(max(0, o.life) for o in ctx.view.opponents if o.alive)
+    floor, bound = int(ctx.p("token_board_cap", 40)), int(ctx.p("token_board_bound", 140))
+    return len(creatures) >= bound or (len(creatures) >= floor and power >= life + 5)
 
 
 def _makes_tokens(ctx: Context, name: str) -> bool:

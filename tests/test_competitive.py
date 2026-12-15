@@ -535,12 +535,19 @@ def test_token_engine_stops_when_the_board_is_already_winning():
     act = {"name": "The Unbeatable Squirrel Girl", "id": "pS", "action": "activate", "index": 0,
            "playable_abilities": ["{1}{G}{G}{G}: Create X 1/1 green Squirrel creature tokens, where X is the number "
                                   "of Squirrels you control."]}
-    few = [creature("Squirrel Token") for _ in range(5)]
-    many = [creature("Squirrel Token") for _ in range(40)]
+    few = [creature("Squirrel Token", 1, 1) for _ in range(5)]
+    many = [creature("Squirrel Token", 1, 1) for _ in range(140)]
     me_few = player("Me", me=True, battlefield=[land("Forest")] * 4 + few, commanders=["Kinnan, Bonder Prodigy"])
     me_many = player("Me", me=True, battlefield=[land("Forest")] * 4 + many, commanders=["Kinnan, Bonder Prodigy"])
     d_many = decide(a, request(me=me_many, opps=OPPS, choices=[act]))
-    assert d_many.params == {"choice": "no"}
+    assert d_many.params == {"choice": "no"}         # the hard bound
+    # 40 Squirrels: enough against three opponents on 10, not against three on 40 (gate run g2, RogThras g03-3fe4:
+    # one opponent killed a turn, past own turn 10)
+    forty = player("Me", me=True, battlefield=[land("Forest")] * 4 + many[:40], commanders=["Kinnan, Bonder Prodigy"])
+    low = [player(n, life=10) for n in ("BlueFarm", "Sisay", "RogThras")]
+    high = [player(n, life=40) for n in ("BlueFarm", "Sisay", "RogThras")]
+    assert decide(agent("kinnan"), request(me=forty, opps=low, choices=[act])).params == {"choice": "no"}
+    assert decide(agent("kinnan"), request(me=forty, opps=high, choices=[act])).params == {"choice": "pS"}
     d_few = decide(a, request(me=me_few, opps=OPPS, choices=[act]))
     assert d_few.params == {"choice": "pS"}          # a small board still uses the engine
     # never stack a second activation: each resolves as "double the Squirrels"
