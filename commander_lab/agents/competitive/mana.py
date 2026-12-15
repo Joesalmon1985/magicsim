@@ -416,3 +416,44 @@ def can_pay_with_hand(plan: ManaPlan, cost: Cost | str, cards: list[str]) -> boo
         if _pay_from(units, cost) is not None:
             return True
     return False
+
+
+_FILTER_RE = re.compile(r"^\s*\{\d+\}\s*,\s*\{t\}\s*:\s*add", re.I)
+
+
+def is_filter_source(rules: Iterable[str]) -> bool:
+    """A mana ability that costs mana besides {T} ('{1}, {T}: Add {G}{U}', Simic Signet and the other Signets)."""
+    return any(_FILTER_RE.match(str(r)) for r in rules)
+
+
+def filter_mana_plan(view, plan: ManaPlan, cost: Cost | str, *, legendary: bool = False) -> str | None:
+    """The bridge's mana_plan for a spell whose cost needs a filter source (a Signet), else None.
+
+    The bridge's auto-tap never activates a mana ability that costs mana (BridgeDecisionFlowService
+    handleGamePlayManaAuto skips '{1}, {T}: Add ...'), and cancels the spell once its other sources run out: gate
+    run g1 (Kinnan g04-5c73) failed Kinnan, Wan Shi Tong, Mirrormade, Reshape and Finale of Devastation every turn
+    for rounds 6-8 because their blue or their last mana could only come from Simic Signet. The plan taps each
+    untapped filter first, paying its {1} from a colourless-only source where there is one; auto-tap pays the
+    rest. X costs always get the plan (the X we announce counts the filter's mana)."""
+    if isinstance(cost, str):
+        has_x = "{X}" in cost.upper()
+        cost = parse_cost(cost)
+    else:
+        has_x = False
+    perms = {p.id: p for p in view.me.battlefield}
+    filters = [s for s in plan.sources
+               if s.id in perms and is_filter_source(list(perms[s.id].rules) or (perms[s.id].card or {}).get("rules", []))]
+    if not filters:
+        return None
+    if not has_x and plan.can_pay(cost, legendary=legendary, exclude={s.id for s in filters}):
+        return None     # the other sources pay it: auto-tap manages alone
+    if not has_x and not plan.can_pay(cost, legendary=legendary):
+        return None     # not payable at all: nothing a plan can fix
+    colourless = [s for s in plan.sources if s not in filters and s.options
+                  and all(u.colors <= frozenset("C") for o in s.options for u in o) and not s.one_shot]
+    entries: list[str] = []
+    for f in filters:
+        entries.append(f.id)
+        if colourless:
+            entries.append(colourless.pop(0).id)
+    return ",".join(entries)

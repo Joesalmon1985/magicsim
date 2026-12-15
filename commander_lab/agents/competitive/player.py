@@ -23,7 +23,7 @@ from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, 
 from ..generalist.player import GeneralistPlayer, _compact, _key, _pattern
 from ..generalist.specialists import ALL_SPECIALISTS
 from ..generalist.view import build_view
-from .mana import build_plan, hand_fast_mana_units
+from .mana import build_plan, filter_mana_plan, hand_fast_mana_units
 from .plans import READY, RISKY, Plan, deck_of, evaluate_line, lines_for_deck, load_lines, read_zones
 from .combo import cost_of_text, paid, start_payment, store_intent
 from .roles import role_of
@@ -193,8 +193,29 @@ class CompetitivePlayer(GeneralistPlayer):
             if eng and eng.get("turn") == ctx.view.turn:
                 details["plan"]["engine"] = eng
         source = "fallback" if verdict.fallback else SOURCE
+        if kind == "priority" and st is not None:
+            mp = self._mana_plan(ctx, st, verdict.action)
+            if mp:
+                verdict.action = dict(verdict.action, mana_plan=mp)
+                details["mana_plan"] = mp
         return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000, plan=_compact(details))
+
+    def _mana_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
+        """A mana_plan for a chosen spell whose cost needs a filter source (mana.filter_mana_plan)."""
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None:
+            return None
+        texts = [str(t) for t in (c.get("playable_abilities") or [])]
+        commander_cast = c.get("action") == "activate" and len(texts) == 1 and texts[0].lower().startswith("cast ")
+        if c.get("action") not in ("cast", "commander") and not commander_cast:
+            return None
+        e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
+        cost = (e or {}).get("mana_cost") or str(c.get("mana_cost") or "")
+        if not cost:
+            return None
+        return filter_mana_plan(ctx.view, st.mana, cost)
 
     def _record(self, ctx: Context, verdict) -> None:
         lead = verdict.lead

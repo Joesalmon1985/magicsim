@@ -1120,7 +1120,7 @@ def test_finale_is_cast_when_the_board_makes_it_lethal():
     # iteration 05 (Kinnan goldfish g01-1ec1): X=15 with 13 creatures against 30 and 10 life was held because X was
     # below the highest life total; Kinnan decked the next turn
     d = _iter05_kinnan("566")
-    assert d.params == {"choice": "p124"} and "finisher" in d.rationale, d.rationale
+    assert d.params["choice"] == "p124" and "finisher" in d.rationale, d.rationale
 
 
 def test_optional_draws_stop_near_the_end_of_the_library():
@@ -1323,3 +1323,37 @@ def test_goldfish_gate_config_limits_turns_and_decisions(tmp_path):
     cfg = load_config(gate.gate_config("sisay", tmp_path / "sisay.toml", 10, 4000, 5))
     assert cfg.game.max_turns == 40 and cfg.game.max_decisions_per_seat == 4000
     assert cfg.perf.recording == "full" and cfg.perf.stop_on_seat_limit and cfg.sim.games == 5
+
+
+def _gate_g1_kinnan():
+    return json.loads((ROOT / "tests/fixtures/gate-g1-kinnan-signet.json").read_text(encoding="utf-8"))
+
+
+def test_a_spell_that_needs_simic_signet_gets_a_mana_plan():
+    # gate run g1 (Kinnan g04-5c73): the bridge's auto-tap never uses a filter ({1}, {T}: Add {G}{U}), so Finale of
+    # Devastation (X counted with Signet's mana) was cancelled every turn
+    req = _replay(_gate_g1_kinnan()["109"])
+    req.player_name = "Kinnan"
+    d = decide(agent("kinnan", name="Kinnan"), req)
+    assert d.params["choice"] == "p41"
+    plan = d.params["mana_plan"].split(",")
+    assert plan[0] == "p48" and len(plan) == 2      # Simic Signet, then a colourless source for its {1}
+
+
+def test_no_mana_plan_when_the_other_sources_pay():
+    req = _replay(_gate_g1_kinnan()["114"])     # Kinnan's {G}{U}: Forest and Breeding Pool pay it
+    req.player_name = "Kinnan"
+    d = decide(agent("kinnan", name="Kinnan"), req)
+    assert d.params == {"choice": "p7"}
+
+
+def test_a_dual_land_pays_the_colour_the_other_sources_lack():
+    # gate run g1 (Kinnan g04-5c73): Breeding Pool made {G} for Kinnan's {G}{U}, with Forest and Llanowar Elves left
+    # for green and no other blue: the cast failed five turns running
+    rows = _gate_g1_kinnan()
+    a = agent("kinnan", name="Kinnan")
+    for i in ("114", "115"):
+        req = _replay(rows[i])
+        req.player_name = "Kinnan"
+        d = decide(a, req)
+    assert d.params == {"choice": "1"}, d.rationale      # '{T}: Add {U}.'

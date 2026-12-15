@@ -17,6 +17,7 @@ Everything here reads seat-visible information only.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
@@ -338,6 +339,26 @@ def _produces(desc: str) -> set[str]:
     return out
 
 
+def _supply(ctx: Context, exclude: str = "") -> dict[str, int]:
+    """How many of our other untapped sources make each colour (the auto-payment's options): filter sources, whose
+    ability costs mana (Simic Signet), are left out since the bridge's auto-tap never activates them."""
+    from .mana import is_filter_source
+    supply = {col: 0 for col in "WUBRG"}
+    skipped = False
+    for perm in ctx.view.me.battlefield:
+        if perm.tapped:
+            continue
+        if exclude and perm.name == exclude and not skipped:
+            skipped = True
+            continue
+        rules = list(perm.rules or [])
+        if rules and is_filter_source(rules):
+            continue
+        for col in colours_produced(ctx, perm.name, rules or None):
+            supply[col] += 1
+    return supply
+
+
 class PaymentSpecialist(Specialist):
     """While a cost is being paid, colour prompts ('Select a color of mana', 'Choose which mana to produce from X')
     get a colour the cost still needs, from a painless ability where there is one. Iteration 01 (Sisay goldfish):
@@ -360,12 +381,7 @@ class PaymentSpecialist(Specialist):
             # the common colours from lands.
             floating = pool(ctx)
             rest = [col for col in need if floating.get(col, 0) <= 0] or need
-            supply = {col: 0 for col in "WUBRG"}
-            for perm in ctx.view.me.battlefield:
-                if perm.tapped:
-                    continue
-                for col in colours_produced(ctx, perm.name, list(perm.rules or []) or None):
-                    supply[col] += 1
+            supply = _supply(ctx)
             rest.sort(key=lambda col: supply.get(col, 0))
             for want in rest:
                 for c in ctx.choices:
@@ -380,12 +396,17 @@ class PaymentSpecialist(Specialist):
             if not descs or not all("add" in d.lower() for _, d in descs):
                 return []       # not a pure mana-ability choice
             best, best_score, best_col = None, -1.0, ""
+            m = re.search(r"produce from (.+?) \(", ctx.req.message or "")
+            supply = _supply(ctx, exclude=m.group(1).strip() if m else "")
             for c, d in descs:
                 gives = _produces(d)
                 pain = any(w in d.lower() for w in PAIN_WORDS)
-                hit = [col for col in need if col in gives]
+                # the needed colour our other sources make least: gate run g1 (Kinnan g04-5c73) took {G} from
+                # Breeding Pool for Kinnan's {G}{U} with Forest and Llanowar Elves left for green and no other blue
+                # (Simic Signet does not count: the auto-payment never uses a filter), every turn for five turns
+                hit = sorted((col for col in need if col in gives), key=lambda col: supply.get(col, 0))
                 if hit:
-                    score, col = 30.0, hit[0]
+                    score, col = 30.0 - 0.5 * min(supply.get(hit[0], 0), 10), hit[0]
                 elif p["generic"] and gives:
                     score, col = 20.0, ("C" if "C" in gives else sorted(gives)[0])
                 else:
