@@ -2152,3 +2152,11 @@ def test_blue_farm_opening_hands(game, keep):
         req.player_name = "BlueFarm"
         d = decide(a, req)
         assert (d.params.get("choice") == "no") == keep, d.rationale
+
+
+def test_an_assembled_line_short_of_mana_is_not_abandoned_for_a_tutor():
+    # gate run bf-v3 (BlueFarm g03-9837, round 3): Oracle and Consultation in hand, one mana short; the planner
+    # preferred oracle_pact (a tutor away) and Gamble's random discard binned Thassa's Oracle
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-v3-g03-gamble.json").read_text(encoding="utf-8"))["42"]
+    name, d = _bf_pick(r)
+    assert name != "Gamble", d.rationale

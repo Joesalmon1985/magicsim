@@ -158,6 +158,11 @@ class PlanStatus:
     def score(self) -> float:
         """Progress score used to pick the persistent objective (higher is closer to winning)."""
         base = {READY: 100.0, RISKY: 80.0, TUTOR: 60.0, DEVELOP: 30.0, BLOCKED: 5.0, DORMANT: 0.0}[self.stage]
+        if self.stage == DEVELOP and not self.missing:
+            # every piece in place, only mana short: closer than a line still to tutor. Gate run bf-v3 (BlueFarm
+            # g03-9837, round 3) held Oracle + Consultation one mana short, chose oracle_pact (tutor, 66) and cast
+            # Gamble for Tainted Pact; the random discard binned Thassa's Oracle (won round 4 at bf-base, 8 at bf-v3)
+            base = 70.0
         base -= 8.0 * len(self.missing)
         base += float(self.line.priority)
         if self.line.outcome == "win":
