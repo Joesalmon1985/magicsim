@@ -43,6 +43,10 @@ def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games:
                   f"max_decisions_per_seat = {max_decisions}\n"
                   f"bridge_max_interactions_per_turn = {max_decisions // 2}   # one engine turn may run a long loop\n",
                   text, count=1, flags=re.M)
+    # a loop turn of 1300 decisions takes over 5 minutes (gate run g3, Kinnan g01-e839 stopped by the watchdog
+    # mid-loop); the turn and decision caps bound the game, so the watchdog only catches a real hang
+    text = re.sub(r"^stall_minutes = .*$", "", text, flags=re.M)
+    text = re.sub(r"^\[game\]\n", "[game]\nstall_minutes = 30\n", text, count=1, flags=re.M)
     text = re.sub(r"^games = \d+", f"games = {games}", text, count=1, flags=re.M)
     text = re.sub(r"^concurrency = \d+", "concurrency = 1", text, count=1, flags=re.M)
     assert "stop_on_seat_limit = true" in text, "the gate needs stop_on_seat_limit"

@@ -1330,7 +1330,7 @@ def test_goldfish_gate_config_limits_turns_and_decisions(tmp_path):
     from commander_lab.config import load_config
     cfg = load_config(gate.gate_config("sisay", tmp_path / "sisay.toml", 10, 6000, 5))
     assert cfg.game.max_turns == 40 and cfg.game.max_decisions_per_seat == 6000
-    assert cfg.game.bridge_max_interactions_per_turn == 3000
+    assert cfg.game.bridge_max_interactions_per_turn == 3000 and cfg.game.stall_minutes == 30
     assert cfg.perf.recording == "full" and cfg.perf.stop_on_seat_limit and cfg.sim.games == 5
 
 
