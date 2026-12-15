@@ -430,6 +430,7 @@ def test_glacial_chasm_is_not_played_by_default_or_when_we_must_attack():
     from commander_lab.agents.staple.state import StapleState
     req = request(me=me, opps=opps(), choices=[cast("Glacial Chasm", "h0")])
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does
     ctx = Context(req=req, view=view, kind=classify_request(req), catalogue=a.catalogue, valuer=a.valuer,
                   profile=a.profile, config=a.config, memory=a.memory, seat_name="Me")
     ctx.cedh = None

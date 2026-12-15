@@ -70,6 +70,7 @@ def _ctx(a, req):
     from commander_lab.agents.generalist.core import Context, classify_request
     from commander_lab.agents.generalist.view import build_view
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does (the engine sends the top first)
     ctx = Context(req=req, view=view, kind=classify_request(req), catalogue=a.catalogue, valuer=a.valuer,
                   profile=a.profile, config=a.config, memory=a.memory, seat_name=req.player_name)
     try:

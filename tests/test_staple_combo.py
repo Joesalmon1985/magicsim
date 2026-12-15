@@ -224,6 +224,7 @@ def test_oracle_threat_on_the_opposing_stack():
     from commander_lab.agents.generalist.view import build_view
     from commander_lab.agents.staple.state import StapleState
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does
     ctx = Context(req=req, view=view, kind=classify_request(req), catalogue=a.catalogue, valuer=a.valuer,
                   profile=a.profile, config=a.config, memory=a.memory, seat_name=req.player_name)
     t = build_registry().get("Thassa's Oracle").threat(StapleState(ctx=ctx, registry=build_registry(), book=None), "Opp1", "opp_stack")
@@ -387,6 +388,7 @@ def make_state(a, req):
     from commander_lab.agents.staple.reservations import ReservationBook
     from commander_lab.agents.staple.state import StapleState
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does
     ctx = Context(req=req, view=view, kind=classify_request(req), catalogue=a.catalogue, valuer=a.valuer,
                   profile=a.profile, config=a.config, memory=a.memory, seat_name=req.player_name)
     try:

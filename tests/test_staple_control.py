@@ -391,6 +391,7 @@ def test_opposing_ouphe_threat_restricts_artifact_mana():
     from commander_lab.agents.staple.specialist import StapleState
     from commander_lab.agents.staple.reservations import book_of
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does
     ctx = Context(req=req, view=view, kind=classify_request(req), catalogue=a.catalogue, valuer=a.valuer,
                   profile=a.profile, config=a.config, memory=a.memory, seat_name=req.player_name)
     s = StapleState(ctx=ctx, registry=build_registry(), book=book_of(a.memory), deck_cards=[])
@@ -588,6 +589,7 @@ def test_opposing_hate_pieces_declare_what_they_restrict(name, restricts):
                                                                             creature("Llanowar Elves", 1, 1)])
     req = request(me=me, opps=opp_with(card(name)), choices=[])
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does
     ctx = Context(req=req, view=view, kind="priority", catalogue=a.catalogue, valuer=a.valuer, profile=a.profile,
                   config=a.config, memory=a.memory, seat_name="Me")
     s = StapleState(ctx=ctx, registry=build_registry(), book=book_of(a.memory), deck_cards=[])
@@ -603,6 +605,7 @@ def test_opposing_tergrid_with_braids_is_remove_now():
     a = agent()
     req = request(me=me_player([]), opps=opp_with(card("Tergrid, God of Fright"), card("Braids, Cabal Minion")), choices=[])
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does
     ctx = Context(req=req, view=view, kind="priority", catalogue=a.catalogue, valuer=a.valuer, profile=a.profile,
                   config=a.config, memory=a.memory, seat_name="Me")
     s = StapleState(ctx=ctx, registry=build_registry(), book=book_of(a.memory), deck_cards=[])

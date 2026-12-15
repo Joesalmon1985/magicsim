@@ -17,6 +17,13 @@ exists (see "Historical comparison"), and four games support no claims about win
 | Decks | `decks/benchmark/cedh-pod-v1/{bluefarm,kinnan,sisay,rogthras}.txt` (unchanged) |
 | Analysis | `scripts/staple_round_report.py`, run in a detached worktree at ba6f032, so every decision is replayed with the code that played it |
 
+> **Stack-order caveat (found by the cEDH lead after the round, e1d35a7):** the engine lists the stack top first,
+> but every specialist, SCS included, read the last item as the top. In round 1, SCS's stack-dependent advice
+> (counters, redirects, responses) therefore weighed the bottom object whenever more than one object was on the
+> stack. Example: g01 BlueFarm's Pact had Rhystic Study on top, not Earthcraft. Single-object stacks, including
+> g03 Kinnan's Pact, were unaffected. CCA now flips the view once when it builds it, and SCS reads that view, so
+> the merged code is correct. The SCS test helpers send stacks top first, as the engine does.
+
 ## Results (brief section 17)
 
 | Game | Seats (0-3) | Winner | Turns | Mechanism | Eliminations | Duration |

@@ -83,7 +83,7 @@ def request(*, me: dict[str, Any], opps: list[dict[str, Any]], choices=(), respo
     obs = {"board": [me] + list(opps),
            "untapped_lands": sum(1 for p in me["battlefield"] if p.get("is_land") and not p.get("tapped"))}
     if stack:
-        obs["stack"] = stack
+        obs["stack"] = list(reversed(stack))   # tests list the stack bottom to top; the engine sends it top first
     legal = LegalSpec(response_type=response_type, choices=list(choices), **legal_kw)
     return DecisionRequest(game_id="t", seat=0, player_name=me["name"], seq=1, action_type=action_type,
                            message=message, context=f"T{turn}", turn=turn, step=step,
@@ -147,6 +147,7 @@ def staple_recs(a: CompetitivePlayer, req: DecisionRequest) -> list[Any]:
     from commander_lab.agents.generalist.core import Context, classify_request
     from commander_lab.agents.generalist.view import build_view
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does (the engine sends the top first)
     ctx = Context(req=req, view=view, kind=classify_request(req), catalogue=a.catalogue, valuer=a.valuer,
                   profile=a.profile, config=a.config, memory=a.memory, seat_name=req.player_name)
     try:

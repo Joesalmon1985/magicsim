@@ -27,6 +27,7 @@ MINE = ("Sol Ring|Mana Vault|Dark Ritual|Ancient Tomb|Arcane Signet|Arid Mesa|Ba
 
 def S(a, req, cedh=True):
     view = build_view(req, a.catalogue)
+    view.stack = list(reversed(view.stack or []))   # as CompetitivePlayer.decide does
     ctx = Context(req=req, view=view, kind=classify_request(req), catalogue=a.catalogue, valuer=a.valuer,
                   profile=a.profile, config=a.config, memory=a.memory, seat_name=req.player_name)
     ctx.cedh = a._cedh_state(view) if cedh else None
