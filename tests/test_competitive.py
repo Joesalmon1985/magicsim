@@ -920,3 +920,21 @@ def test_huge_card_name_prompt_is_decided_without_scoring_every_name():
                 if str(c.get("id", c.get("index"))) == d.params["choice"])
     assert "Kraum" in str(name) or "Tymna" in str(name), (name, d.rationale)
     assert d.latency_ms < 250, d.latency_ms
+
+
+def test_iteration_04_sisay_vault_and_gemstone_caverns():
+    # iteration 04 (Sisay goldfish g01-25eb): Gemstone Caverns exiled Selvala (a combination piece) before the
+    # game; Mana Vault's upkeep untap was paid when the Vault was already untapped, and for a net -1 mana otherwise
+    rows = json.loads((ROOT / "tests/fixtures/iter04-sisay.json").read_text(encoding="utf-8"))
+
+    def run(i):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        d = decide(agent("sisay", name="Sisay"), req)
+        names = {str(c.get("id", c.get("index"))): c.get("name") for c in rows[i]["legal"].get("choices", [])}
+        return names.get(d.params.get("choice"), d.params.get("choice")), d.rationale
+
+    picked, why = run("2")
+    assert picked == "Gran-Gran", why
+    assert run("247")[0] == "no"      # ICON_GOOD: already untapped
+    assert run("203")[0] == "no"      # 6 mana, 37 life: take the 1 damage

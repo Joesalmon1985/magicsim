@@ -859,8 +859,16 @@ class CedhAskSpecialist(Specialist):
             ok = ctx.view.me.life > ctx.p("ad_nauseam_life_floor", 8)
             return [self.rec({"choice": "yes" if ok else "no"}, 20.0, f"Ad Nauseam: continue at {ctx.view.me.life} life")]
         if "mana vault" in low and "pay" in low:
-            ok = st is not None and st.mana.total >= 6
-            return [self.rec({"choice": "yes" if ok else "no"}, 10.0, "untap Mana Vault only with mana to spare")]
+            # the engine's hint: ICON_GOOD 'Mana Vault is untapped' when it already is (iteration 04, Sisay goldfish
+            # g01-25eb, paid {4} for nothing twice); ICON_BAD when it is tapped. Paying taps four of our upkeep
+            # sources for a net -1 mana and our colours, to save 1 life: only with plenty to spare or at low life.
+            if "icon_good" in low:
+                return [self.rec({"choice": "no"}, 15.0, "Mana Vault is already untapped")]
+            total = st.mana.total if st is not None else 0
+            life = ctx.view.me.life
+            ok = total >= 9 or (life <= 12 and total >= 6)
+            return [self.rec({"choice": "yes" if ok else "no"}, 10.0,
+                             f"untap Mana Vault: {total} mana, {life} life")]
         if "you may pay x life" in low or "postcombat main" in low and "pay x" in low:
             ok = ctx.view.me.life >= ctx.p("tymna_life_floor", 20)
             return [self.rec({"choice": "yes" if ok else "no"}, 8.0, f"Tymna: draw for life at {ctx.view.me.life}")]

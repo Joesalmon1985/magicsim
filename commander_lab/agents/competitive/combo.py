@@ -177,6 +177,8 @@ def hand_cost_prompt(ctx: Context, hand_ids: set[str]) -> bool:
     if not keys or not all(k in hand_ids for k in keys):
         return False
     msg = (ctx.req.message or "").lower()
+    if ctx.view.turn <= 1 and not ctx.req.step and msg.startswith("select a card"):
+        return True     # before the first turn: Gemstone Caverns's 'exile a card from your hand' (iteration 04)
     return "exile" in msg or "imprint" in msg or pending_source(ctx) in HAND_COST_SOURCES
 
 
@@ -201,7 +203,8 @@ class KeepSpecialist(Specialist):
         if st is None:
             return []
         hand_ids = {str(h.id) for h in ctx.view.hand}
-        if what not in ("discard", "bottom") and not hand_cost_prompt(ctx, hand_ids):
+        cost = what not in ("discard", "bottom")
+        if cost and not hand_cost_prompt(ctx, hand_ids):
             return []
         live = {p for s in st.statuses if s.stage != "dormant" for p in list(s.line.pieces) + list(s.line.outlets)}
         every = {p for s in st.statuses for p in s.line.pieces}
@@ -226,7 +229,15 @@ class KeepSpecialist(Specialist):
                 out.append(self.rec({"choice": key}, -10.0, f"keep {name}: mana while we have {lands_out} lands",
                                     keep="mana"))
             elif name in every:
-                out.append(self.rec({"choice": key}, -6.0, f"keep {name}: a combination piece", keep="piece"))
+                out.append(self.rec({"choice": key}, -30.0 if cost else -6.0, f"keep {name}: a combination piece",
+                                    keep="piece"))
+            elif cost:
+                # the generalist's card-target rule picks the best card, which for a cost is the wrong way round
+                # (iteration 04, Sisay goldfish g01-25eb: Gemstone Caverns exiled Selvala)
+                useful = role.adviser in ("haste_enabler", "untap", "protection_spell", "counterspell", "silence",
+                                          "removal", "stax")
+                out.append(self.rec({"choice": key}, 4.0 if useful else 8.0, f"pay the cost with {name}, a spare card",
+                                    keep="spare"))
         return out
 
 
