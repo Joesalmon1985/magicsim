@@ -2034,7 +2034,9 @@ def test_breach_loop_starts_with_led_in_the_graveyard_and_brain_freeze_in_hand()
 
 def test_breach_loop_escapes_lions_eye_diamond_cracks_it_and_escapes_brain_freeze():
     import copy
-    row = _breach_loop_rows()["147"]          # Breach out, no blue floating, LED in the graveyard
+    row = copy.deepcopy(_breach_loop_rows()["147"])   # Breach out, no blue floating, LED in the graveyard
+    # Thassa's Oracle was exiled in that game (no finish, so no loop): the copy moves it back to the library
+    next(p for p in row["observation"]["board"] if p.get("is_you"))["exile"] = []
     name, d = _bf_pick(row, led_activation=1.0)
     assert name == "Lion's Eye Diamond" and "breach loop" in d.rationale, d.rationale
     # LED on the battlefield, offered at priority as engine patch 0010 lists it: it is cracked for blue (its
@@ -2323,3 +2325,17 @@ def test_an_exiled_library_is_finished_by_thassas_oracle_with_the_hands_fast_man
         req.player_name = "BlueFarm"
         d = decide(a, req)
         assert names.get(str(d.params.get("choice"))) == "Lotus Petal" and "Thassa's Oracle" in d.rationale, d
+
+
+def test_breach_loop_never_mills_us_without_lions_eye_diamond():
+    # gate run bf-v7 (BlueFarm g05-e376, round 8): Underworld Breach was cast to escape Demonic Tutor; with no Lion's
+    # Eye Diamond in hand, graveyard or play, the loop step cast Brain Freeze on ourselves twice. No self-mill now
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-v7-g05-freeze.json").read_text(encoding="utf-8"))["180"]
+    names = {str(c.get("id")): c.get("name") for c in r["legal"]["choices"]}
+    from tests.staple_fixtures import agent as scs_agent
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert "breach loop" not in d.rationale, d.rationale
+        assert names.get(str(d.params.get("choice"))) != "Brain Freeze", d

@@ -91,7 +91,22 @@ class BreachLoopSpecialist(Specialist):
             return self._guard(ctx) if perm_named(ctx, BREACH) is not None else []
         if perm_named(ctx, BREACH) is None:
             return self._start(ctx, mem)
+        if not self._viable(ctx):
+            return self._guard(ctx)
         return self._step(ctx, mem)
+
+    @staticmethod
+    def _viable(ctx: Context) -> bool:
+        """The loop runs only with Lion's Eye Diamond reachable (battlefield, hand or graveyard) and Thassa's Oracle
+        not exiled: without LED a self-targeted Brain Freeze only mills our own pieces. Gate run bf-v7 (BlueFarm
+        g05-e376, round 8): Breach was cast to escape Demonic Tutor, and with no LED anywhere the loop step milled us
+        twice with Brain Freeze (70, then 61 cards left); a round-9 win became a timeout."""
+        hand = {h.name for h in ctx.view.hand}
+        gy = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)}
+        exile = {str(c.get("name")) for c in (getattr(ctx.view, "my_exile", None) or []) if isinstance(c, dict)}
+        if ORACLE in exile:
+            return False
+        return perm_named(ctx, LED) is not None or LED in hand or LED in gy
 
     # ---- the loop ------------------------------------------------------------------------------------------------
 
