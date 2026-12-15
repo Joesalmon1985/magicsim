@@ -333,8 +333,11 @@ def test_lab_kinnan_basalt_blocked_by_collector_ouphe():
 
 
 def test_lab_kinnan_without_outlet_does_not_loop():
+    # no Thrasios, no Finale, and no blue for Kinnan's own dig: nothing to loop for
     a = agent("kinnan")
-    req = request(me=_kinnan_me(), opps=OPPS, choices=[BASALT_UNTAP])
+    me = _kinnan_me()
+    me["battlefield"] = [dict(p, tapped=True) if p["name"] == "Tropical Island" else p for p in me["battlefield"]]
+    req = request(me=me, opps=OPPS, choices=[BASALT_UNTAP])
     assert "kinnan_basalt" not in decide(a, req).rationale
 
 
@@ -345,7 +348,7 @@ def test_loop_is_bounded():
     for i in range(80):
         me = _kinnan_me([thr], library=10)
         me["mana_pool"] = {"C": i}            # each step adds to the pool, as the real loop does
-        d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
+        d = decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
         if d.params == {"choice": "pB"}:
             n += 1
     # library 10, keep 5 -> 5 Thrasios activations -> a pool of 20: the loop stops when it holds that
@@ -495,19 +498,19 @@ def test_loop_outlet_thrasios_is_used_beyond_the_generic_activation_cap():
     thr = creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card of your library..."])
     me = _kinnan_me([thr], library=20)
     for _ in range(8):     # run the loop: draws = min(20-5, 12, 10 - hand 0) = 10, paid from the pool
-        decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
+        decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
     rec = next(iter(a.memory.__dict__["cedh_loops"].values()))
     rec["met"] = True                        # loop finished
     me["mana_pool"] = {"C": 40}
     thr_act = {"name": "Thrasios, Triton Hero", "id": thr["id"], "action": "activate", "index": 1,
                "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
-    ds = [decide(a, request(me=me, opps=OPPS, choices=[thr_act])) for _ in range(11)]
+    ds = [decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[thr_act])) for _ in range(11)]
     assert [d.params for d in ds[:10]] == [{"choice": thr["id"]}] * 10   # past the generalist's cap of 3 per turn
     assert all("loop outlet" in d.rationale for d in ds[:10])
     assert "loop outlet" not in ds[10].rationale        # the loop's outlet stops at the planned number of draws
     me["mana_pool"] = {"C": 2}
     rec["outlet"] = 0
-    d = decide(a, request(me=me, opps=OPPS, choices=[thr_act]))
+    d = decide(a, request(me=me, opps=OPPS, step="POSTCOMBAT_MAIN", choices=[thr_act]))
     assert "loop outlet" not in d.rationale             # never paid from lands
 
 
@@ -574,10 +577,10 @@ def test_basalt_loop_untaps_only_with_floating_mana_and_nothing_pending():
             m["mana_pool"] = {"C": pool}
         return m
 
-    assert "kinnan_basalt" not in decide(a, request(me=me(0), opps=OPPS, choices=[BASALT_UNTAP])).rationale
-    d = decide(a, request(me=me(4), opps=OPPS, choices=[BASALT_UNTAP]))
+    assert "kinnan_basalt" not in decide(a, request(me=me(0), opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP])).rationale
+    d = decide(a, request(me=me(4), opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP]))
     assert d.params == {"choice": "pB"} and "untap" in d.rationale
-    pending = decide(a, request(me=me(4), opps=OPPS, choices=[BASALT_UNTAP],
+    pending = decide(a, request(me=me(4), opps=OPPS, step="POSTCOMBAT_MAIN", choices=[BASALT_UNTAP],
                                 stack=[{"owner": "Me", "name": "Basalt Monolith"}]))
     assert "kinnan_basalt" not in pending.rationale
 
@@ -1287,8 +1290,12 @@ def test_kinnan_dig_is_capped_per_turn():
     rows = json.loads((ROOT / "tests/fixtures/iter07-kinnan.json").read_text(encoding="utf-8"))
     a = agent("kinnan", name="Kinnan")
     picks = []
+    row = json.loads(json.dumps(rows["229"]))
+    for pl in row["observation"]["board"]:
+        if pl.get("is_you"):     # without Basalt Monolith, so the loop does not pay for the dig first
+            pl["battlefield"] = [c for c in pl["battlefield"] if c["name"] != "Basalt Monolith"]
     for _ in range(6):
-        req = _replay(rows["229"])
+        req = _replay(row)
         req.player_name = "Kinnan"
         picks.append(decide(a, req).params == {"choice": "p7"})
     assert picks.count(True) == 3, picks
@@ -1357,3 +1364,59 @@ def test_a_dual_land_pays_the_colour_the_other_sources_lack():
         req.player_name = "Kinnan"
         d = decide(a, req)
     assert d.params == {"choice": "1"}, d.rationale      # '{T}: Add {U}.'
+
+
+THRASIOS_ACT = {"name": "Thrasios, Triton Hero", "id": "pT", "action": "activate", "index": 1,
+                "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
+
+
+def test_the_kinnan_loop_hunts_for_finale_one_thrasios_draw_at_a_time():
+    # gate run g1 (Kinnan g02-246a): 12 draws a turn for three turns with the loop live from round 8, and no win.
+    # Precombat, with Finale of Devastation in the library, Thrasios draws until Finale is found, past 12 cards
+    a = agent("kinnan")
+    thr = dict(creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card..."]), id="pT")
+    draws = untaps = 0
+    pool = 0
+    for _ in range(200):
+        me = _kinnan_me([thr], library=40)
+        me["mana_pool"] = {"C": pool}
+        d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT]))
+        if d.params == {"choice": "pT"}:
+            draws += 1
+            pool -= 4
+        elif d.params == {"choice": "pB"}:
+            untaps += 1
+            pool += 1
+        else:
+            break
+    assert draws == 35, (draws, untaps)        # 40 cards, 5 kept
+
+
+def test_the_hunt_stops_when_finale_is_drawn_and_the_loop_runs_on_for_its_x():
+    a = agent("kinnan")
+    thr = dict(creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card..."]), id="pT")
+    me = _kinnan_me([thr], library=40)
+    me["mana_pool"] = {"C": 4}
+    assert decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT])).params == {"choice": "pT"}
+    me = _kinnan_me([thr], hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")], library=39)
+    me["mana_pool"] = {"C": 4}
+    d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT]))
+    assert d.params == {"choice": "pB"} and "Finale of Devastation" in d.rationale, d.rationale
+
+
+def test_without_thrasios_or_finale_the_kinnan_loop_pays_kinnans_dig():
+    # gate run g1 (Kinnan g01-6665): Kinnan and Basalt Monolith from round 4, no outlet in hand, and the line stayed
+    # dormant all game. The loop makes the dig's {5}; the lands pay {G}{U}
+    a = agent("kinnan")
+    me0 = _kinnan_me()
+    kin = next(p for p in me0["battlefield"] if p["name"] == "Kinnan, Bonder Prodigy")
+    dig = {"name": "Kinnan, Bonder Prodigy", "id": kin["id"], "action": "activate", "index": 1,
+           "playable_abilities": ["{5}{G}{U}: Look at the top five cards of your library..."]}
+    seen = []
+    for pool in (0, 1, 2, 3, 4, 5):
+        me = _kinnan_me()
+        me["battlefield"] = [dict(p, id=kin["id"]) if p["name"] == kin["name"] else p for p in me["battlefield"]]
+        me["mana_pool"] = {"C": pool}
+        seen.append(decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, dig])).params["choice"])
+    assert seen[1:5] == ["pB"] * 4, seen
+    assert seen[5] == kin["id"], seen

@@ -603,9 +603,15 @@ class CardAdviserSpecialist(Specialist):
             cap = int(ctx.p("kinnan_dig_per_turn", 3))
             # capped per turn: with a copied Kinnan and a big board, iteration 09 (pod 3, g01-907b) dug 51 times a
             # turn (RogThras, 2493 decisions in the game)
-            ok = view.my_turn and view.is_main_phase and not view.stack and st is not None and st.mana.total >= 7 \
-                and n < cap
-            return [self.rec(key, 6.0 if ok else -2.0, f"Kinnan: dig the top five for a non-Human creature ({n} this turn)",
+            # the Basalt loop's floating colourless pays the {5} (gate run g1, Kinnan g01-6665: Kinnan and Basalt
+            # from round 4, no other outlet, and the line stayed dormant to the end)
+            floating = pool_total(ctx)
+            ok = view.my_turn and view.is_main_phase and not view.stack and st is not None \
+                and st.mana.total + floating >= 7 and st.mana.can_pay("{G}{U}") and n < cap
+            dig_loop = any(r.get("dig") for (t, _l), r in ctx.memory.__dict__.get("cedh_loops", {}).items()
+                           if t == view.turn)
+            score = (32.0 if dig_loop and floating >= 5 else 6.0) if ok else -2.0
+            return [self.rec(key, score, f"Kinnan: dig the top five for a non-Human creature ({n} this turn)",
                              adviser="kinnan")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
@@ -1157,12 +1163,28 @@ class LoopExecutionSpecialist(Specialist):
             if not have:
                 continue
             outlets = [o for o in s.line.outlets if o in st.zones.battlefield or o in st.zones.hand]
+            if not outlets and lid == "kinnan_basalt" and st.mana.can_pay("{G}{U}") \
+                    and not st.mana.can_pay("{5}{G}{U}"):
+                # no Thrasios or Finale: Kinnan's own dig ({5}{G}{U}) is the outlet, the loop paying the {5}; it digs
+                # for a non-Human creature (Thrasios) three times a turn (gate run g1, Kinnan g01-6665: Kinnan and
+                # Basalt from round 4, no outlet, dormant for the rest of the game)
+                outlets = ["Kinnan, Bonder Prodigy"]
             if not outlets:
                 continue
             mem = ctx.memory.__dict__.setdefault("cedh_loops", {})
             rec = mem.setdefault((ctx.view.turn, lid), {"done": 0, "target": None})
             if rec["target"] is None:
                 rec.update(self._goal(ctx, st, outlets))
+            elif rec.get("hunt") and "Finale of Devastation" in st.zones.hand:
+                # the hunt found Finale: run the loop on for its X
+                rec.update(self._goal(ctx, st, outlets), met=False, hunt=False, pools=[])
+            elif rec.get("dig") and outlets != ["Kinnan, Bonder Prodigy"]:
+                # the dig found Thrasios (or Finale was drawn): switch to the real outlet
+                rec.update(self._goal(ctx, st, outlets), met=False, dig=False, pools=[])
+            elif rec.get("dig") and rec.get("met") and pool_total(ctx) < 5:
+                digs = self._digs(ctx)
+                if digs > rec.get("digs", 0) and digs < int(ctx.p("kinnan_dig_per_turn", 3)):
+                    rec.update(met=False, digs=digs, pools=[])      # the dig was made: loop for the next one
             pool = pool_total(ctx)
             if rec.get("met") or rec["done"] >= rec["target"]:
                 continue
@@ -1243,18 +1265,36 @@ class LoopExecutionSpecialist(Specialist):
         drawn = rec.setdefault("outlet", 0)
         if drawn >= planned or pool_total(ctx) < 4:
             return []
+        if rec.get("hunt") and (ctx.view.me.library_size <= int(ctx.p("thrasios_keep_library", 5))
+                                or "Finale of Devastation" in st.zones.hand):
+            return []
         c = next((c for c in ctx.choices if _name(c) == "Thrasios, Triton Hero" and c.get("action") == "activate"),
                  None)
         if c is None:
             return []
         rec["outlet"] = drawn + 1
+        if rec.get("hunt"):
+            rec["met"] = False      # one draw at a time: make the next 4 after this one
+            rec["pools"] = []
         return [self.rec({"choice": choice_key(c)}, 30.0, f"loop outlet: Thrasios activation {drawn + 1}/{planned}",
                          loop_outlet=drawn + 1)]
+
+    @staticmethod
+    def _digs(ctx: Context) -> int:
+        """Kinnan dig activations this turn."""
+        kin = next((p for p in ctx.view.me.battlefield if p.name == "Kinnan, Bonder Prodigy"), None)
+        if kin is None:
+            return 0
+        return sum(v for (t, c, _tx), v in ctx.memory.activations.items()
+                   if t == ctx.view.turn and str(c) == str(kin.id))
 
     @staticmethod
     def _goal(ctx: Context, st: CedhState, outlets: list[str]) -> dict[str, Any]:
         """The outlet, the pool to reach for it, and an action cap. Finale first: it wins."""
         cap = int(ctx.p("loop_iteration_cap", 60))
+        if outlets == ["Kinnan, Bonder Prodigy"]:
+            return {"for": "Kinnan's dig", "goal": 5, "target": cap, "dig": True,
+                    "digs": LoopExecutionSpecialist._digs(ctx)}
         if "Finale of Devastation" in st.zones.hand:
             lives = [o.life for o in ctx.view.opponents if o.alive and o.life > 0]
             x = next((x for x in range(10, max(10, max(lives, default=0)) + 1) if finale_lethal(ctx, x)),
@@ -1263,8 +1303,15 @@ class LoopExecutionSpecialist(Specialist):
             return {"for": "Finale of Devastation", "goal": x, "target": max(cap, int(ctx.p("loop_finisher_cap", 100)),
                                                                               2 * x + 8)}
         lib, hand = ctx.view.me.library_size, ctx.view.me.hand_size
-        draws = max(0, min(lib - int(ctx.p("thrasios_keep_library", 5)), int(ctx.p("thrasios_draw_target", 12)),
-                           max(2, 10 - hand)))
+        keep = int(ctx.p("thrasios_keep_library", 5))
+        if ctx.view.precombat and st.zones.where("Finale of Devastation") == "library":
+            # the hunt: Thrasios draws one at a time until Finale is in hand (then the loop runs on for its X), down
+            # to the library floor. Gate run g1 (Kinnan g02-246a): 12 draws a turn for three turns, 16 cards drawn
+            # in all, and no win in 10 turns with the loop live from round 8
+            draws = max(0, lib - keep)
+            return {"for": "Thrasios, Triton Hero", "goal": 4, "draws": draws, "hunt": True,
+                    "target": max(cap, 10 * draws + 8)}
+        draws = max(0, min(lib - keep, int(ctx.p("thrasios_draw_target", 12)), max(2, 10 - hand)))
         return {"for": "Thrasios, Triton Hero", "goal": 4 * draws, "draws": draws, "target": max(cap, 8 * draws + 4)}
 
 
