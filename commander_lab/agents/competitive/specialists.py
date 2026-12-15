@@ -867,6 +867,8 @@ class CedhAskSpecialist(Specialist):
         if ctx.kind == "amount":
             return self._amount(ctx, st, low)
         if ctx.kind == "choose_ability":
+            if "to play:" in low:
+                return self._ability_choice(ctx, st, low)
             return self._modes(ctx, low, n_asked)
         m = re.search(r"pay (\d+) times? multikicker", low)
         if m:
@@ -921,6 +923,30 @@ class CedhAskSpecialist(Specialist):
         if "exchange his text box" in low or "exchange" in low and "text box" in low:
             return [self.rec({"choice": "no"}, 8.0, "Deadpool: keep our own text box")]
         return []
+
+    def _ability_choice(self, ctx: Context, st: CedhState | None, low: str) -> list[Recommendation]:
+        """'Choose spell or ability to play: X' (while a cost is being paid, PaymentSpecialist's colour pick, at 30, leads).
+        - A mana ability that costs life floats mana nothing uses: Waterlogged Grove, chosen to 'draw with spare
+          mana', took its '{T}, pay 1 life: add {G}' every round (iteration 07, Kinnan goldfish g01-970b: 12 life);
+          its draw option is preferred.
+        - Transmute over casting when it finds a missing piece of our best line (same game: Drift of Phantasms was
+          cast as a 0/5 in round 3 while its transmute finds Basalt Monolith)."""
+        out: list[Recommendation] = []
+        name = (ctx.req.message or "").split(":", 1)[1].strip() if ":" in (ctx.req.message or "") else ""
+        mv = int((ctx.catalogue.get(name) or {}).get("mana_value") or 0)
+        best = st.best if st is not None else None
+        transmute_finds = [p for p in (best.missing if best is not None else [])
+                           if p in (st.zones.library_assumed if st else set())
+                           and int((ctx.catalogue.get(p) or {}).get("mana_value") or -1) == mv]
+        for c in ctx.req.legal.choices or []:
+            desc = str(c.get("description") or c.get("name") or "").strip().lower()
+            key = {"choice": choice_key(c)}
+            head, _, tail = desc.partition(":")
+            if "pay 1 life" in head and tail.strip().startswith("add"):
+                out.append(self.rec(key, -8.0, "a mana ability that costs life, with nothing to pay"))
+            elif "draw a card" in tail:
+                out.append(self.rec(key, 4.0, "the draw, not floating mana"))
+        return out
 
     def _modes(self, ctx: Context, low: str, n_asked: int) -> list[Recommendation]:
         """'Choose mode (selected k of n, min m)': Cancel on a trigger's mode prompt makes the engine ask again (a

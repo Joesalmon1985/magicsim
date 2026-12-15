@@ -1184,3 +1184,10 @@ def test_kinnan_digs_with_spare_mana():
     # and never used
     d = _iter07_kinnan(["229"])
     assert d.params == {"choice": "p7"} and "Kinnan: dig" in d.rationale, d.rationale
+
+
+def test_a_painful_mana_ability_is_not_chosen_for_nothing():
+    # iteration 07 (Kinnan goldfish g01-970b): Waterlogged Grove, chosen to 'draw with spare mana', took
+    # '{T}, Pay 1 life: Add {G}' every round (12 life over the game)
+    d = _iter07_kinnan(["216", "217"])
+    assert d.params == {"choice": "2"}, d.rationale
