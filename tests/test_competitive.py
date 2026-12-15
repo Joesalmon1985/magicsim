@@ -907,3 +907,16 @@ def test_deadpool_is_sacrificed_before_its_upkeep_trigger_when_it_hurts():
     assert ask(12, "END_TURN", "Kinnan") == {"choice": dp["id"]}       # last chance before our upkeep
     assert ask(30, "END_TURN", "Kinnan") == {"choice": "no"}           # healthy: keep the value piece
     assert ask(5, "PRECOMBAT_MAIN", "Me") == {"choice": dp["id"]}      # low life: now
+
+
+def test_huge_card_name_prompt_is_decided_without_scoring_every_name():
+    # iteration 04 (Blue Farm goldfish g01-587a): Demonic Consultation's 'Choose a card name' lists ~33,000 names;
+    # one 'first listed' opinion per name made the decision take 496 ms
+    import gzip
+    r = json.loads(gzip.decompress((ROOT / "tests/fixtures/iter04-bluefarm-name.json.gz").read_bytes()))["84"]
+    req = _replay(r)
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    name = next(c.get("name") or c.get("description") for c in r["legal"]["choices"]
+                if str(c.get("id", c.get("index"))) == d.params["choice"])
+    assert "Kraum" in str(name) or "Tymna" in str(name), (name, d.rationale)
+    assert d.latency_ms < 250, d.latency_ms
