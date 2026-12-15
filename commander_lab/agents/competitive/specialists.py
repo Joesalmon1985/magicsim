@@ -432,6 +432,9 @@ class WinPlannerSpecialist(Specialist):
                                 out.append(self.rec({"choice": choice_key(c)}, -60.0,
                                                     f"{s.line.id}: hold the mana for {payoff}", line=s.line.id))
                         return out
+        finish = self._oracle_finish(ctx, st)
+        if finish:
+            return out + finish
         best = st.best
         if not best or best.stage not in (READY, RISKY) or not best.line.executable:
             return out
@@ -483,6 +486,29 @@ class WinPlannerSpecialist(Specialist):
                     st.plan.attempts += 1
                     st.plan.log(f"T{view.turn} start: cast {piece}")
         return out
+
+    def _oracle_finish(self, ctx: Context, st: CedhState) -> list[Recommendation]:
+        """The library is already no bigger than Thassa's Oracle's devotion: cast Oracle, and when its {U}{U} is not
+        there yet, the hand's fast mana first. Gate run bf-val50 (BlueFarm g28-145a, round 8): Beseech the Mirror
+        cast Demonic Consultation for free and it exiled the library, then the pilot passed holding Oracle, {U}
+        floating and Lotus Petal, and lost drawing from the empty library (no line lists Oracle alone)."""
+        from .breach import blue_devotion
+        view = ctx.view
+        if not (view.my_turn and view.is_main_phase and not view.stack) or "Thassa's Oracle" not in st.zones.hand:
+            return []
+        if view.me.library_size > blue_devotion(ctx) + 2:
+            return []
+        c = _choice_for(ctx, "Thassa's Oracle", "cast")
+        if c is not None:
+            return [self.rec({"choice": choice_key(c)}, 175.0,
+                             f"Thassa's Oracle wins: {view.me.library_size} card(s) left in the library", line="oracle")]
+        for nm in st.hand_mana_cards:
+            m = _choice_for(ctx, nm, "cast") or _choice_for(ctx, nm)
+            if m is not None:
+                return [self.rec({"choice": choice_key(m)}, 170.0,
+                                 f"{nm} for Thassa's Oracle's {{U}}{{U}}: the library is down to "
+                                 f"{view.me.library_size}", line="oracle")]
+        return []
 
     @staticmethod
     def _time_pressure(ctx: Context) -> bool:

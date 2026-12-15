@@ -2310,3 +2310,16 @@ def test_a_line_spell_is_paid_by_a_plan_that_keeps_the_partners_colour():
         plan = [e.split(":")[0] for e in str(d.params.get("mana_plan") or "").split(",") if e]
         assert plan and "p72" not in plan and "p95" not in plan, d.params
 
+
+def test_an_exiled_library_is_finished_by_thassas_oracle_with_the_hands_fast_mana():
+    # gate run bf-val50 (BlueFarm g28-145a, round 8): Beseech the Mirror cast Demonic Consultation for free and it
+    # exiled the library; holding Thassa's Oracle, {U} floating and Lotus Petal, the pilot passed and lost drawing
+    # from the empty library. Lotus Petal is cast for Oracle's second {U}
+    from tests.staple_fixtures import agent as scs_agent
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-val50-g28-oracle.json").read_text(encoding="utf-8"))["after-consultation"]
+    names = {str(c.get("id")): c.get("name") for c in r["legal"]["choices"]}
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert names.get(str(d.params.get("choice"))) == "Lotus Petal" and "Thassa's Oracle" in d.rationale, d
