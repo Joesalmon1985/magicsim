@@ -1942,3 +1942,13 @@ def test_gamble_is_not_cast_for_a_piece_beside_fewer_than_three_cards():
     req.player_name = "RogThras"
     d = decide(agent("rogthras", name="RogThras"), req)
     assert d.params.get("choice") != "p111", d.rationale
+
+
+def test_demonic_consultation_is_not_escaped_outside_a_combo_step():
+    # gate run g10 (BlueFarm g05-3d9f, round 7): Breach escaped Demonic Consultation on the generic 'cast from an
+    # alternative zone' score with Thassa's Oracle uncastable (no {U}{U}); the library was exiled and the game lost
+    row = json.loads((ROOT / "tests/fixtures/gate-g10-bluefarm-consultation.json").read_text(encoding="utf-8"))["143"]
+    req = _replay(row)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params.get("choice") != "p88", d.rationale

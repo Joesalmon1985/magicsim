@@ -555,7 +555,14 @@ class AssemblySpecialist(Specialist):
             if not self._is_escape(c):
                 continue
             nm = _name(c)
-            if nm in pieces or role_of(nm, ctx.catalogue).adviser in ("tutor", "finale"):
+            adviser = role_of(nm, ctx.catalogue).adviser
+            if adviser in ("thassas_oracle", "combo_payoff"):
+                # the card adviser's -100 hold covers casts only: gate run g10 (BlueFarm g05-3d9f, round 7) escaped
+                # Demonic Consultation on the generic score with Thassa's Oracle in the graveyard and no {U}{U}
+                # left, exiled the library and lost to a draw. The win planner's own steps outbid this
+                out.append(self.rec({"choice": choice_key(c)}, -100.0, f"escape {nm}: held for its line (combo step only)"))
+                continue
+            if nm in pieces or adviser in ("tutor", "finale"):
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -12.0, f"escape {nm}: no line or tutor needs it"))
         return out
