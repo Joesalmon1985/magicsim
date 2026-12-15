@@ -2056,3 +2056,11 @@ def test_an_imprinted_chrome_mox_is_a_mana_source_of_the_imprinted_cards_colours
     req = _replay(r)
     req.player_name = "BlueFarm"
     assert not [s for s in build_plan(build_view(req, cat), cat).sources if s.name == "Chrome Mox"]
+
+
+def test_breach_is_cast_so_a_binned_tutor_escapes_for_the_missing_piece():
+    # gate run bf-base (BlueFarm g02-1049, round 5): Oracle and Breach in hand, Vampiric Tutor binned with three
+    # other cards, Consultation the one piece missing and {1}{R}{B} available; Voice of Victory was cast instead
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-base-chrome-mox.json").read_text(encoding="utf-8"))["88"]
+    name, d = _bf_pick(r)
+    assert name == "Underworld Breach" and "escapes for" in d.rationale, d.rationale

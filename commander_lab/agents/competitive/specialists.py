@@ -625,7 +625,11 @@ class AssemblySpecialist(Specialist):
             breach_cost = (ctx.catalogue.get(BREACH) or {}).get("mana_cost") or "{1}{R}"
             for nm, piece, cost in tutors:
                 if c is not None and st.mana.can_pay(parse_cost(breach_cost + cost)):
-                    out.append(self.rec({"choice": choice_key(c)}, 11.0,
+                    # 22: above the card adviser's -12 hold on Breach (this is Breach played for its line) and a
+                    # commander or creature to develop. Gate run bf-base (BlueFarm g02-1049, round 5) cast Voice of
+                    # Victory at 8.1 over Breach at 3.3, with Vampiric Tutor binned and Consultation the one piece
+                    # missing; the game timed out holding Oracle and Breach
+                    out.append(self.rec({"choice": choice_key(c)}, 22.0,
                                         f"cast {BREACH} so {nm} escapes for {piece}", line=best.line.id))
                     break
         return out
