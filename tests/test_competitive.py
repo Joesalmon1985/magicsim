@@ -2109,3 +2109,21 @@ def test_breach_holds_spare_escapes_while_thassas_oracle_is_in_the_graveyard():
                              if c["name"] in ("Grinding Station", "Intuition", "Lotus Petal", "Thassa's Oracle")]
     name, d = _bf_pick(r)
     assert name not in ("Grinding Station", "Intuition", "Lotus Petal", "Thassa's Oracle"), d.rationale
+
+
+def test_tymna_sends_one_attacker_at_each_unblocked_opponent():
+    # gate run bf-v2 (BlueFarm g01-0c84, round 8): Tymna, Kraum, Delney and Voice of Victory against three inert
+    # opponents, all sent at RogThras: Tymna drew one card, not three
+    rows = json.loads((ROOT / "tests/fixtures/gate-bf-v2-tymna-attack.json").read_text(encoding="utf-8"))
+    a = agent("bluefarm", name="BlueFarm")
+    req = _replay(rows["204"])
+    req.player_name = "BlueFarm"
+    d = decide(a, req)
+    assert set(d.params["attackers"].split(",")) == {"p5", "p6", "p81", "p147"}, d
+    plan = a.memory.attack_plan["defender_by_attacker"]
+    assert len({plan[x] for x in ("p5", "p6", "p81")}) == 3, plan
+    req = _replay(rows["205"])          # the defender prompt for the first attacker follows the plan
+    req.player_name = "BlueFarm"
+    d = decide(a, req)
+    names = {str(c.get("id")): c.get("name") for c in rows["205"]["legal"]["choices"]}
+    assert names.get(str(d.params.get("choice"))) == plan["p6"], d.rationale    # Kraum, the first declared

@@ -585,6 +585,50 @@ class SplitAttackSpecialist(Specialist):
                          f"split the attack: {kills} lethal ({', '.join(names)})", kills=kills)]
 
 
+class TymnaSpreadSpecialist(Specialist):
+    """Tymna the Weaver draws one card for each opponent dealt combat damage this turn. The attack planner sends the
+    whole attack at one defender: gate run bf-v1 (BlueFarm g01-ba74) attacked one opponent with Tymna and Kraum
+    every turn and drew one card instead of two. With Tymna on our battlefield, this sends one attacker at each
+    opponent that has no untapped creature to block (the largest at the lowest life), and the rest at the first."""
+
+    id = "tymna_spread"
+    kinds = ("attackers",)
+    TYMNA = "Tymna the Weaver"
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        view = ctx.view
+        if ctx.req.legal.response_type == "boolean" or not ctx.choices or perm_named(ctx, self.TYMNA) is None:
+            return []
+        mem = ctx.memory.attack_plan
+        if mem.get("turn") == view.turn and mem.get("split"):
+            return []
+        open_opps = sorted((o for o in view.opponents if o.alive and o.life > 0
+                            and not any(not p.tapped for p in o.creatures)), key=lambda o: o.life)
+        if len(open_opps) < 2:
+            return []
+        pool = []
+        for c in ctx.choices:
+            if c.get("choice_type") == "special" or choice_key(c) == "all":
+                continue
+            p = view.perms_by_id.get(choice_key(c))
+            if p is None or p.has("defender") or (p.power or 0) <= 0:
+                continue
+            pool.append(((p.power or 0), choice_key(c)))
+        if len(pool) < 2:
+            return []
+        pool.sort(key=lambda t: -t[0])
+        assign = {cid: open_opps[i].name for i, (_, cid) in enumerate(pool[:len(open_opps)])}
+        for _, cid in pool[len(open_opps):]:
+            assign[cid] = open_opps[0].name
+        order = [cid for _, cid in pool]
+        ctx.memory.attack_plan = {"turn": view.turn, "order": order, "declared": [], "defender_by_attacker": assign,
+                                  "primary": open_opps[0].name, "split": True}
+        ctx.memory.attack_turns.add(view.turn)
+        hit = len(set(assign.values()))
+        return [self.rec({"attackers": ",".join(order)}, 25.0,
+                         f"Tymna: one attacker at each of {hit} unblocked opponents, {hit} cards", draws=hit)]
+
+
 # ---- Derevi's triggers outside the engine: untap our mana ----------------------------------------------------------
 
 DEREVI_NAME = "Derevi, Empyrial Tactician"
