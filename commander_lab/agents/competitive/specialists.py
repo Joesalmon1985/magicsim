@@ -519,6 +519,28 @@ class AssemblySpecialist(Specialist):
                 out.append(self.rec({"choice": choice_key(c)}, 7.0, f"deploy {name} for {best.line.id}",
                                     line=best.line.id))
         out.extend(self._escape_tutor(ctx, st))
+        out.extend(self._escape_guard(ctx, st))
+        return out
+
+    @staticmethod
+    def _is_escape(c: dict[str, Any]) -> bool:
+        return c.get("action") == "activate" and any("with escape" in str(t).lower()
+                                                     for t in (c.get("playable_abilities") or []))
+
+    def _escape_guard(self, ctx: Context, st: CedhState) -> list[Recommendation]:
+        """Underworld Breach's escapes only for a line piece or a tutor: each exiles three graveyard cards the line
+        may need for its own escapes. Gate run g7 (BlueFarm g02-4565, round 9) escaped Ad Nauseam with Vampiric
+        Tutor still on the stack (16 to 8 life), Mental Misstep three times with no target, and Mox Diamond, on
+        the generic 'cast from an alternative zone' score."""
+        pieces = {p for s_ in st.statuses for p in list(s_.line.pieces) + list(s_.line.outlets)}
+        out = []
+        for c in ctx.choices:
+            if not self._is_escape(c):
+                continue
+            nm = _name(c)
+            if nm in pieces or role_of(nm, ctx.catalogue).adviser in ("tutor", "finale"):
+                continue
+            out.append(self.rec({"choice": choice_key(c)}, -12.0, f"escape {nm}: no line or tutor needs it"))
         return out
 
     @staticmethod

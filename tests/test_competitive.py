@@ -1860,3 +1860,16 @@ def test_floating_mana_counts_toward_a_ready_line():
     req.player_name = "BlueFarm"
     d = decide(agent("bluefarm", name="BlueFarm"), req)
     assert d.params.get("choice") == "p140" and "start the line" in d.rationale, d.rationale
+
+
+def test_breach_escapes_only_line_pieces_and_tutors():
+    # gate run g7 (BlueFarm g02-4565, round 9): with Vampiric Tutor on the stack, Ad Nauseam was escaped (16 to 8
+    # life), then Mental Misstep three times with no target and Mox Diamond, each exiling three graveyard cards
+    rows = json.loads((ROOT / "tests/fixtures/gate-g7-bluefarm-escape.json").read_text(encoding="utf-8"))
+    for i, bad in (("241", "Ad Nauseam"), ("256", "Mental Misstep")):
+        row = rows[i]
+        names = {str(c.get("id")): c.get("name") for c in row["legal"]["choices"]}
+        req = _replay(row)
+        req.player_name = "BlueFarm"
+        d = decide(agent("bluefarm", name="BlueFarm"), req)
+        assert names.get(str(d.params.get("choice"))) != bad, d.rationale
