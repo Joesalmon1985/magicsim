@@ -246,7 +246,12 @@ class CompetitivePlayer(GeneralistPlayer):
                 start_payment(ctx, (e or {}).get("mana_cost") or str(c.get("mana_cost") or ""))
             elif c.get("action") == "activate":
                 texts = [str(t) for t in (c.get("playable_abilities") or [])]
-                if len(texts) == 1:
+                if len(texts) == 1 and texts[0].lower().startswith("cast "):
+                    # a commander cast from the command zone comes as an 'activate' ('Cast Kinnan, Bonder Prodigy');
+                    # iteration 04 (Kinnan goldfish g01-5696) failed it twice for want of the cost's colours
+                    e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
+                    start_payment(ctx, (e or {}).get("mana_cost") or "")
+                elif len(texts) == 1:
                     start_payment(ctx, cost_of_text(texts[0]))
 
     def game_stats(self) -> dict[str, Any]:

@@ -353,11 +353,27 @@ class PaymentSpecialist(Specialist):
             return []
         msg = (ctx.req.message or "").lower()
         need = list(p["pips"])
-        if ctx.kind == "choose_choice" and "color of mana" in msg:
-            for c in ctx.choices:
-                col = COLOUR_WORDS.get(str(c.get("name") or c.get("description") or c.get("text") or "").strip().lower())
-                if col and col in need:
-                    return [self.rec({"choice": choice_key(c)}, 30.0, f"pay: the cost still needs {col}", colour=col)]
+        if ctx.kind == "choose_choice" and ("color of mana" in msg or "mana color" in msg):
+            # 'Pick a mana color' too (iteration 04, Kinnan goldfish g01-5696: Kinnan's {1}{G}{U} was cast twice
+            # with Green picked, the payment failed and two turns went by). Colours already floating are paid;
+            # of the rest, the one our other untapped sources make least, since the engine's auto-payment takes
+            # the common colours from lands.
+            floating = pool(ctx)
+            rest = [col for col in need if floating.get(col, 0) <= 0] or need
+            supply = {col: 0 for col in "WUBRG"}
+            for perm in ctx.view.me.battlefield:
+                if perm.tapped:
+                    continue
+                for col in colours_produced(ctx, perm.name, list(perm.rules or []) or None):
+                    supply[col] += 1
+            rest.sort(key=lambda col: supply.get(col, 0))
+            for want in rest:
+                for c in ctx.choices:
+                    col = COLOUR_WORDS.get(str(c.get("name") or c.get("description") or c.get("text") or "")
+                                           .strip().lower())
+                    if col == want:
+                        return [self.rec({"choice": choice_key(c)}, 30.0, f"pay: the cost still needs {col}",
+                                         colour=col)]
             return []
         if ctx.kind == "choose_ability" and ("which mana" in msg or "to play:" in msg):
             descs = [(c, str(c.get("description") or "")) for c in ctx.choices]

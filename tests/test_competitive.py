@@ -997,3 +997,15 @@ def test_a_lethal_army_is_split_across_opponents():
         for who in must_die:
             assert dealt[who] >= life[who], (who, dealt, life)
 
+
+def test_commander_cast_colour_prompt_pays_the_scarce_colour():
+    # iteration 04 (Kinnan goldfish g01-5696): 'Pick a mana color' for Command Tower while casting Kinnan
+    # ({1}{G}{U}) from the command zone answered Green twice; the cast failed and two turns went by. Blue is the
+    # colour only the Simic Signet could otherwise make.
+    rows = json.loads((ROOT / "tests/fixtures/iter04-kinnan-colour.json").read_text(encoding="utf-8"))
+    a = agent("kinnan", name="Kinnan")
+    for i in ("90", "91"):
+        req = _replay(rows[i])
+        req.player_name = "Kinnan"
+        d = decide(a, req)
+    assert d.params == {"choice": "0"} and "needs U" in d.rationale, d.rationale
