@@ -566,6 +566,14 @@ class CardAdviserSpecialist(Specialist):
                 return [self.rec(key, 8.0, f"Deadpool: sacrifice it before its upkeep trigger ({life} life)",
                                  adviser="deadpool")]
             return [self.rec(key, -4.0, f"Deadpool: keep it at {life} life", adviser="deadpool")]
+        if name == "Kinnan, Bonder Prodigy" and "look at the top" in texts:
+            # Kinnan's dig ({5}{G}{U}: a non-Human creature from the top five onto the battlefield) fell to the
+            # generic 'ability' score below passing: never used in rounds 10-21 with 14-28 mana and an empty hand
+            # (iteration 07, Kinnan goldfish g01-970b)
+            view = ctx.view
+            ok = view.my_turn and view.is_main_phase and not view.stack and st is not None and st.mana.total >= 7
+            return [self.rec(key, 6.0 if ok else -2.0, "Kinnan: dig the top five for a non-Human creature",
+                             adviser="kinnan")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
         if name == "Necropotence" and "pay 1 life" in texts:

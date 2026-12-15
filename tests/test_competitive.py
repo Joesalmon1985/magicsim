@@ -1167,3 +1167,20 @@ def test_sisay_engine_pays_emiel_instead_of_holding_at_the_payment_prompt():
         req.player_name = "Sisay"
         d = decide(a, req)
     assert d.params != {"choice": "no"} and "play_mana" in d.rationale, d.rationale
+
+
+def _iter07_kinnan(keys):
+    rows = json.loads((ROOT / "tests/fixtures/iter07-kinnan.json").read_text(encoding="utf-8"))
+    a = agent("kinnan", name="Kinnan")
+    for k in keys:
+        req = _replay(rows[k])
+        req.player_name = "Kinnan"
+        d = decide(a, req)
+    return d
+
+
+def test_kinnan_digs_with_spare_mana():
+    # iteration 07 (Kinnan goldfish g01-970b): Kinnan's {5}{G}{U} dig was offered every main phase in rounds 10-21
+    # and never used
+    d = _iter07_kinnan(["229"])
+    assert d.params == {"choice": "p7"} and "Kinnan: dig" in d.rationale, d.rationale
