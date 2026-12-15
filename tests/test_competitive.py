@@ -2280,3 +2280,17 @@ def test_a_tutor_does_not_fetch_a_spare_piece_while_the_line_is_complete_and_sho
         names = {str(c.get("id")): c.get("name") for c in rows["54"]["legal"]["choices"]}
         assert names.get(str(d.params.get("choice"))) not in ("Tainted Pact", "Demonic Consultation",
                                                               "Thassa's Oracle"), d.rationale
+
+
+def test_a_mana_plan_spends_sacrificed_sources_after_metalcraft_ones():
+    # gate run bf-v6 (BlueFarm g09-3e1b, round 9): Thassa's Oracle planned as 'Lotus Petal, Mox Opal' with Chrome Mox,
+    # Opal and Petal the three artifacts; sacrificing the Petal first switched off metalcraft and the bridge
+    # cancelled the Oracle ('tap target p80 not available'); the win came a round later
+    from tests.staple_fixtures import agent as scs_agent
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-v6-g09-opal.json").read_text(encoding="utf-8"))["166"]
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        plan = str(d.params.get("mana_plan") or "").split(",")
+        assert "p80" in plan and "p128" in plan and plan.index("p80") < plan.index("p128"), d.params

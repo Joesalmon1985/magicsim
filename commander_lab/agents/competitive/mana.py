@@ -602,7 +602,18 @@ def explicit_mana_plan(view, plan: ManaPlan, cost: Cost | str, reserve: Cost | N
         rest_plan = ManaPlan(sources=[s for s in plan.sources if s.id not in used], life=plan.life, kinnan=plan.kinnan)
         if not rest_plan.can_pay(reserve):
             return None
-    return ",".join(f"{t.source_id}:{t.index}" if t.n_abilities > 1 else t.source_id for t in used.values())
+    # sources the payment sacrifices go last: an artifact leaving first can switch off metalcraft. Gate run bf-v6
+    # (BlueFarm g09-3e1b, round 9) planned 'Lotus Petal, Mox Opal' for Thassa's Oracle with Chrome Mox, Opal and
+    # Petal as the three artifacts; the Petal went, Opal could no longer tap and the bridge cancelled the Oracle
+    perms = {p.id: p for p in view.me.battlefield}
+
+    def sacrificed(t: _Tap) -> bool:
+        p = perms.get(t.source_id)
+        rules = (list(p.rules) or list((p.card or {}).get("rules", []))) if p is not None else []
+        return any("sacrifice" in str(r).lower().split(":", 1)[0] for r in rules if "add" in str(r).lower())
+
+    order = sorted(used.values(), key=sacrificed)
+    return ",".join(f"{t.source_id}:{t.index}" if t.n_abilities > 1 else t.source_id for t in order)
 
 
 def cost_minus(total: Cost, part: Cost) -> Cost:
