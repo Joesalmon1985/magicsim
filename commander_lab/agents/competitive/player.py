@@ -172,6 +172,11 @@ class CompetitivePlayer(GeneralistPlayer):
         # flips it here: the stack specialist had been weighing the bottom object and never saw a counter aimed at
         # our spell. (GCA-001 is frozen and keeps the engine order.)
         view.stack = list(reversed(view.stack or []))
+        # our exile zone (public), which the frozen GCA view leaves out. The planner, the Breach specialist and the
+        # SCS read ``view.my_exile``, which nothing had set: gate run bf-v6 (BlueFarm g01-0d2d, round 10) named
+        # Demonic Tutor for Demonic Consultation just after Tainted Pact exiled it, and lost the whole library
+        me = next((pl for pl in (req.observation or {}).get("board") or [] if pl.get("is_you")), None)
+        view.my_exile = [c for c in ((me or {}).get("exile") or []) if isinstance(c, dict)]  # type: ignore[attr-defined]
         kind = classify_request(req)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)

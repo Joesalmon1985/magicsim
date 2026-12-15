@@ -512,6 +512,10 @@ class OraclePartner(CardAdviser):
             return None
         if s.early or s.library_size < int(s.p("scs_consultation_min_library", 25)):
             return None
+        if any(my_stack(s, n) for n in ("Demonic Consultation", "Tainted Pact")):
+            # our other tutor for it is already on the stack: gate run bf-v6 (BlueFarm g01-0d2d, round 10) cast Pact
+            # for Underworld Breach on top of Consultation for Breach, in our upkeep
+            return None
         return best.missing[0]
 
     def cast(self, s: "StapleState", choice: dict[str, Any]) -> list[Advice]:

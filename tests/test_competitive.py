@@ -2017,11 +2017,18 @@ def _bf_pick(row, **params):
 
 def test_breach_loop_starts_with_led_in_the_graveyard_and_brain_freeze_in_hand():
     # gate run g8 (BlueFarm g05-cb2d, round 7): Breach and Brain Freeze in hand, LED and three spare cards in the
-    # graveyard: Underworld Breach starts the LED + Brain Freeze loop
-    name, d = _bf_pick(_breach_loop_rows()["140"], led_activation=1.0)
+    # graveyard: Underworld Breach starts the LED + Brain Freeze loop. Thassa's Oracle was in exile in that game (the
+    # loop's finish), which nothing read until bf-v6: the copy moves Oracle to the library
+    import copy
+    row = copy.deepcopy(_breach_loop_rows()["140"])
+    next(p for p in row["observation"]["board"] if p.get("is_you"))["exile"] = []
+    name, d = _bf_pick(row, led_activation=1.0)
     assert name == "Underworld Breach" and "breach loop" in d.rationale, d.rationale
     # this bridge cannot activate LED at priority: no loop is started
-    name, d = _bf_pick(_breach_loop_rows()["140"])
+    name, d = _bf_pick(row)
+    assert "breach loop" not in d.rationale, d.rationale
+    # Oracle exiled (the real row): the loop has no finish and is not started
+    name, d = _bf_pick(_breach_loop_rows()["140"], led_activation=1.0)
     assert "breach loop" not in d.rationale, d.rationale
 
 
@@ -2238,3 +2245,23 @@ def test_consultation_in_our_upkeep_names_a_card_still_in_the_library():
         d = decide(a, req)
         assert names.get(str(d.params.get("choice"))) not in ("Ancient Tomb", "Kraum, Ludevic's Opus",
                                                               "Tymna the Weaver"), d.rationale
+
+
+def test_our_exile_counts_as_not_in_the_library_and_tutors_are_not_doubled():
+    # gate run bf-v6 (BlueFarm g01-0d2d, round 10): our exile was never read (view.my_exile unset), so after Tainted
+    # Pact exiled Demonic Tutor, Consultation named it and lost the library (row 347, choices trimmed); and the SCS
+    # had cast that Pact for Underworld Breach on top of its own Consultation for Breach (row 314)
+    from tests.staple_fixtures import agent as scs_agent
+    rows = json.loads((ROOT / "tests/fixtures/gate-bf-v6-exiled-name.json").read_text(encoding="utf-8"))
+    names = {str(c["index"]): c["description"] for c in rows["347"]["legal"]["choices"]}
+    exiled = {c["name"] for pl in rows["347"]["observation"]["board"] if pl.get("is_you") for c in pl["exile"]}
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(rows["347"])
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert names.get(str(d.params.get("choice"))) not in exiled | {"Ancient Tomb"}, d.rationale
+    req = _replay(rows["314"])
+    req.player_name = "BlueFarm"
+    d = decide(scs_agent("bluefarm", name="BlueFarm"), req)
+    names = {str(c.get("id")): c.get("name") for c in rows["314"]["legal"]["choices"]}
+    assert names.get(str(d.params.get("choice"))) != "Tainted Pact", d.rationale
