@@ -2137,7 +2137,8 @@ def test_tymna_is_deployed_over_engines_that_need_opponents_to_act():
     assert name == "Tymna the Weaver", d.rationale
 
 
-@pytest.mark.parametrize("game,keep", [("g01", True), ("g02", True), ("g05", True), ("g08", False), ("g09", False)])
+@pytest.mark.parametrize("game,keep", [("g01", True), ("g02", True), ("g05", True), ("g08", False), ("g09", False),
+                                       ("g10", False)])
 def test_blue_farm_opening_hands(game, keep):
     # the five first-seven decisions of gate run bf-base that need judgement (seed 7100; the other five are clear):
     # g01  Joe's demonstration hand: Ancient Tomb, Signet, Confluence, Delta, Starting Town, Brain Freeze, Silence
@@ -2145,6 +2146,8 @@ def test_blue_farm_opening_hands(game, keep):
     # g05  Arid Mesa, City of Traitors, Demonic Tutor, Fierce Guardianship: shipped as "2 lands", kept five cards
     # g08  Starting Town + Lotus Petal and Demonic Tutor: one land, a mulligan
     # g09  two fetches, no tutor, no fast mana: a mulligan
+    # g10  (the same hand in every run; this row from bf-v4) Cavern of Souls and City of Traitors, Necropotence,
+    #      Rain of Filth, no tutor: nothing makes a colour, so a (free) mulligan
     from tests.staple_fixtures import agent as scs_agent
     r = json.loads((ROOT / "tests/fixtures/gate-bf-base-opening-hands.json").read_text(encoding="utf-8"))[game]
     for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):

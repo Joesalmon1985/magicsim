@@ -270,6 +270,22 @@ def counter_castable(ctx: Context, st: CedhState, counter: str) -> tuple[bool, s
 
 # ---- 1. mulligan ------------------------------------------------------------------------------------------------
 
+def _makes_colour(entry: dict[str, Any]) -> bool:
+    """A land or mana source that can make coloured mana for any spell: a coloured or any-colour mana ability without
+    a spending restriction or a dependence on opponents' lands, or a fetch land that finds a basic type."""
+    for r in entry.get("rules") or []:
+        low = str(r).lower()
+        if "search your library for" in low and any(t in low for t in ("plains", "island", "swamp", "mountain",
+                                                                       "forest")):
+            return True
+        if "add" not in low or "spend this mana only" in low or "an opponent controls could produce" in low:
+            continue
+        effect = low.split(":", 1)[1] if ":" in low else low
+        if re.search(r"\{[wubrg]\}", effect) or "any color" in effect or "any one color" in effect:
+            return True
+    return False
+
+
 class CedhMulliganSpecialist(Specialist):
     """cEDH mulligans: keep fast, interactive or combo-relevant hands; mulligan slow or land-light hands."""
 
@@ -315,6 +331,16 @@ class CedhMulliganSpecialist(Specialist):
             why.append("enough mana")   # BlueFarm games went to 4-5 cards, shipping 4-land sevens)
         if 2 <= lands <= 4:
             score += 1.0
+        # a non-land source counts only if its own cost needs no colour (Rain of Filth's {B} does not bootstrap)
+        coloured = sum(1 for h in hand if (h.is_land or role_of(h.name, ctx.catalogue).adviser in (
+            "fast_mana", "mana_rock", "mana_dork") and not re.search(
+                r"\{[^}0-9xc]*[wubrg]", str((ctx.catalogue.get(h.name) or {}).get("mana_cost") or "").lower()))
+            and _makes_colour(ctx.catalogue.get(h.name) or {}))
+        if not coloured and n >= 6:
+            # every source makes only {C}: gate run bf-v4 (BlueFarm g10-0ca0) kept Cavern of Souls and City of
+            # Traitors with Necropotence, Rain of Filth and no tutor, cast nothing for four turns and never won
+            score -= 6.0
+            why.append("no coloured source")
         if lands >= 5 and n >= 7:
             score -= 4
             why.append("too many lands")
