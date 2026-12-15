@@ -1623,3 +1623,36 @@ def test_no_draw_activation_from_a_library_about_to_run_out():
     d = decide(agent("kinnan", name="Kinnan"), req)
     names = {str(c.get("id")): c.get("name") for c in r["legal"]["choices"]}
     assert names.get(str(d.params.get("choice"))) != "The One Ring", d.rationale
+
+
+def test_thassas_oracle_escapes_with_underworld_breach_when_it_was_binned():
+    # gate run g3 (BlueFarm g01-44da): Gifts Ungiven binned Thassa's Oracle in round 7; Underworld Breach, Demonic
+    # Consultation and 8 mana sat in hand for rounds 8-11. Breach lets the Oracle escape from the graveyard
+    import copy
+    r = json.loads((ROOT / "tests/fixtures/gate-g3-bluefarm-breach.json").read_text(encoding="utf-8"))["158"]
+    a = agent("bluefarm", name="BlueFarm")
+
+    def pick(row):
+        req = _replay(row)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        return {str(c.get("id")): c.get("name") for c in row["legal"]["choices"]}.get(str(d.params.get("choice"))), d
+
+    assert pick(r)[0] == "Silence"          # protection first, the mana covers the whole line
+    r2 = copy.deepcopy(r)
+    me = next(p for p in r2["observation"]["board"] if p.get("is_you"))
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Silence"]
+    me["graveyard"].append({"name": "Silence"})
+    r2["legal"]["choices"] = [c for c in r2["legal"]["choices"] if c.get("name") != "Silence"]
+    name, d = pick(r2)
+    assert name == "Underworld Breach" and "from the graveyard" in d.rationale, d.rationale
+    r3 = copy.deepcopy(r2)
+    me = next(p for p in r3["observation"]["board"] if p.get("is_you"))
+    br = next(c for c in me["hand"] if c["name"] == "Underworld Breach")
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Underworld Breach"]
+    me["battlefield"].append({"name": "Underworld Breach", "id": br["id"], "tapped": False, "rules": []})
+    r3["legal"]["choices"] = [c for c in r3["legal"]["choices"] if c.get("name") != "Underworld Breach"] + [
+        {"name": "Thassa's Oracle", "id": "pOr", "action": "activate",
+         "playable_abilities": ["Cast Thassa's Oracle with Escape"]}]
+    name, d = pick(r3)
+    assert name == "Thassa's Oracle" and "start the line" in d.rationale, d.rationale

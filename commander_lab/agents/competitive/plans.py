@@ -149,6 +149,7 @@ class PlanStatus:
     blocked_by: list[str]
     risk: float = 0.0
     reasons: list[str] = field(default_factory=list)
+    prelude: list[str] = field(default_factory=list)   # cast first (Underworld Breach, so a piece escapes)
 
     @property
     def ready(self) -> bool:
@@ -212,10 +213,27 @@ def evaluate_line(line: Line, zones: Zones, mana: ManaPlan, view, catalogue: Cat
                   opposing_names: set[str], extra_units: int = 0, hand_cards: list[str] | None = None) -> PlanStatus:
     missing, in_lib, reasons = [], [], []
     to_cast: list[str] = []
+    prelude: list[str] = []
+    escapes = 0
     for piece in line.pieces:
         need = line.zone_of(piece)
         where = zones.where(piece)
         ok = False
+        if need == "hand" and where == "graveyard" and BREACH in (catalogue_deck(zones) or ()) \
+                and len(zones.graveyard) >= 4 * (escapes + 1):
+            # Underworld Breach casts it from the graveyard (escape: exile three other cards). Gate run g3
+            # (BlueFarm g01-44da): Gifts Ungiven binned Thassa's Oracle in round 7, and Breach, Demonic
+            # Consultation and 8 mana sat in hand for rounds 8-11
+            escapes += 1
+            bw = zones.where(BREACH)
+            if bw in ("battlefield", "hand"):
+                to_cast.append(piece)
+                if bw == "hand" and BREACH not in prelude:
+                    prelude.append(BREACH)
+                    to_cast.append(BREACH)
+                continue
+            piece = BREACH          # the missing piece is Breach itself (a tutor can find it)
+            where = bw
         if need == "battlefield":
             ok = where == "battlefield"
             if ok and piece in line.untapped:
@@ -280,7 +298,15 @@ def evaluate_line(line: Line, zones: Zones, mana: ManaPlan, view, catalogue: Cat
     else:
         stage = DORMANT
     return PlanStatus(line=line, stage=stage, missing=missing, in_library=in_lib, tutors=tutors, mana_ok=mana_ok,
-                      mana_needed=total, blocked_by=blocked, reasons=reasons)
+                      mana_needed=total, blocked_by=blocked, reasons=reasons, prelude=prelude)
+
+
+BREACH = "Underworld Breach"
+
+
+def catalogue_deck(zones: Zones) -> set[str]:
+    """Every card name the deck holds as far as the zones know (Breach anywhere, library included)."""
+    return set(zones.hand) | set(zones.battlefield) | zones.graveyard | zones.exile | zones.library_assumed
 
 
 def _colored_only(cost: str) -> str:

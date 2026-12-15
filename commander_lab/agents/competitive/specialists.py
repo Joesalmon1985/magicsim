@@ -61,6 +61,13 @@ def _choice_for(ctx: Context, name: str, action: str | None = None) -> dict[str,
         if _name(c) == name and (action is None or c.get("action") == action
                                  or (action == "cast" and c.get("action") == "commander")):
             return c
+    if action == "cast":
+        # cast from the graveyard: XMage lists 'Cast <card> with Escape' (Underworld Breach) as an activation
+        for c in ctx.choices:
+            if _name(c) == name and c.get("action") == "activate" and any(
+                    str(t).lower().startswith("cast ") and "escape" in str(t).lower()
+                    for t in (c.get("playable_abilities") or [])):
+                return c
     return None
 
 
@@ -382,7 +389,7 @@ class WinPlannerSpecialist(Specialist):
             if line.protection:
                 for prot in ("Silence", "Grand Abolisher"):
                     c = _choice_for(ctx, prot, "cast")
-                    if c is not None and prot not in st.zones.battlefield:
+                    if c is not None and prot not in st.zones.battlefield and prot in st.zones.hand:
                         need = parse_cost(best.mana_needed + ((ctx.catalogue.get(prot) or {}).get("mana_cost") or ""))
                         if st.mana.can_pay(need):
                             out.append(self.rec({"choice": choice_key(c)}, 55.0,
@@ -396,6 +403,15 @@ class WinPlannerSpecialist(Specialist):
                         out.append(self.rec({"choice": choice_key(c)}, 45.0, f"{line.id}: {nm} for the line's mana",
                                             line=line.id))
                         return out
+            for pre in best.prelude:
+                # Underworld Breach first, so the piece escapes from the graveyard
+                if pre not in st.zones.battlefield:
+                    c = _choice_for(ctx, pre, "cast")
+                    if c is not None and main_ok:
+                        out.append(self.rec({"choice": choice_key(c)}, 150.0,
+                                            f"{line.id}: cast {pre} so {piece} can be cast from the graveyard",
+                                            line=line.id, step="prelude", mana=best.mana_needed))
+                    return out
             c = _choice_for(ctx, piece, "cast")
             if c is not None:
                 out.append(self.rec({"choice": choice_key(c)}, 150.0, f"{line.id}: start the line, cast {piece}",
