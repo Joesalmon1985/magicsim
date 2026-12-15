@@ -35,8 +35,14 @@ SEEDS = {"bluefarm": 7100, "kinnan": 7200, "sisay": 7300, "rogthras": 7400}
 PORT_BASE = 17600            # 17600, 17640, ...: clear of the lab default (17171) and cedh_iterate (17400+)
 
 
-def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games: int) -> Path:
+def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games: int,
+                agent_config: str | None = None) -> Path:
     text = (ROOT / "configs" / "cedh" / f"goldfish-{deck}.toml").read_text(encoding="utf-8")
+    if agent_config:
+        # the pilot's agent (e.g. configs/agents/cca-001-scs.toml, the Staple Card Specialist on)
+        text = re.sub(r'^agent_config = "configs/agents/cca-001\.toml"', f'agent_config = "{agent_config}"', text,
+                      count=1, flags=re.M)
+        assert agent_config in text, "the gate could not set the pilot's agent config"
     text = text.replace('recording = "benchmark"', 'recording = "full"')
     text = re.sub(r"^\[game\]\n", "[game]\n"
                   f"max_turns = {4 * own_turns}              # goldfish gate: {own_turns} own turns of the pilot\n"
@@ -55,17 +61,18 @@ def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games:
     return out
 
 
-def run(label: str, decks: list[str], games: int, own_turns: int, max_decisions: int) -> None:
+def run(label: str, decks: list[str], games: int, own_turns: int, max_decisions: int,
+        agent_config: str | None = None, seed: int | None = None) -> None:
     procs = []
     for i, deck in enumerate(decks):
         cfg = gate_config(deck, ROOT / "runs" / f"gate-{label}-configs" / f"{deck}.toml", own_turns, max_decisions,
-                          games)
+                          games, agent_config)
         env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(PORT_BASE + 40 * i))
         log = open(ROOT / "runs" / f"gate-{label}-{deck}.log", "w", encoding="utf-8")
         cmd = [PY, "-m", "commander_lab", "sim", "--config", str(cfg), "--games", str(games),
-               "--run-id", f"gate-{label}-{deck}", "--seed", str(SEEDS[deck])]
+               "--run-id", f"gate-{label}-{deck}", "--seed", str(seed if seed is not None else SEEDS[deck])]
         procs.append((deck, subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT), log))
-        print(f"{time.strftime('%H:%M:%S')} started {deck} (seed {SEEDS[deck]}, ports from {PORT_BASE + 40 * i})",
+        print(f"{time.strftime('%H:%M:%S')} started {deck} (seed {seed if seed is not None else SEEDS[deck]}, ports from {PORT_BASE + 40 * i})",
               flush=True)
         time.sleep(20)       # stagger the deck checks and server starts
     for deck, p, log in procs:
@@ -223,13 +230,15 @@ def main() -> None:
     ap.add_argument("--own-turns", type=int, default=10)
     ap.add_argument("--max-decisions", type=int, default=6000)
     ap.add_argument("--label", default=time.strftime("%Y%m%d-%H%M"))
+    ap.add_argument("--agent-config", help="the pilot's agent config (default: the goldfish config's cca-001.toml)")
+    ap.add_argument("--seed", type=int, help="run seed for every deck (default: the deck's fixed gate seed)")
     ap.add_argument("--summary-only", metavar="RUN", help="gate-<label>: re-read a finished run")
     ap.add_argument("--doc", action="store_true", help="write the result table into docs/cedh/goldfish-gate.md")
     args = ap.parse_args()
     decks = [d.strip() for d in args.decks.split(",") if d.strip()]
     label = args.summary_only[len("gate-"):] if args.summary_only else args.label
     if not args.summary_only:
-        run(label, decks, args.games, args.own_turns, args.max_decisions)
+        run(label, decks, args.games, args.own_turns, args.max_decisions, args.agent_config, args.seed)
     res = summarise(label, decks, args.own_turns)
     md = table(res, args.own_turns)
     print(f"\n## Goldfish gate gate-{label} (limit: own turn {args.own_turns})\n")

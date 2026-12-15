@@ -1970,3 +1970,15 @@ def test_sisay_deploys_derevi_rather_than_resting_on_a_line_with_no_executor():
     req.player_name = "Sisay"
     d = decide(agent("sisay", name="Sisay"), req)
     assert d.params.get("choice") == "p74", d.rationale
+
+
+def test_goldfish_gate_can_pilot_with_the_staple_card_specialist(tmp_path):
+    # Blue Farm sprint (docs/briefs/sequential-cedh-pilots-v1.md): the baseline runs with the SCS enabled
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("goldfish_gate", ROOT / "scripts" / "goldfish_gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    from commander_lab.config import load_config
+    cfg = load_config(gate.gate_config("bluefarm", tmp_path / "b.toml", 10, 6000, 10, "configs/agents/cca-001-scs.toml"))
+    pilot = next(s for s in cfg.seats if s.name == "BlueFarm")
+    assert pilot.agent_config.name == "cca-001-scs.toml" and cfg.sim.games == 10
