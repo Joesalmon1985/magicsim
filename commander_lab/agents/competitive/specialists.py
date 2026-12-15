@@ -1280,7 +1280,21 @@ class CedhAskSpecialist(Specialist):
             return [self.rec({"choice": "no"}, 25.0, f"same optional question {n_asked} times this step: decline")]
         # Tainted Pact first: its "Put <card> into your hand?" names any card, Pact of Negation included
         if "tainted pact" in low or ("put" in low and "into your hand" in low and st and self._pact_active(ctx, st)):
-            return [self.rec({"choice": "no"}, 40.0, "Tainted Pact: keep exiling (library has no duplicate names)")]
+            oracle = any(mine(ctx, it) and _name(it) == "Thassa's Oracle" for it in stack_items(ctx)) \
+                or any(h.name == "Thassa's Oracle" for h in ctx.view.hand)
+            if oracle:
+                return [self.rec({"choice": "no"}, 40.0, "Tainted Pact: keep exiling (library has no duplicate names)")]
+            # tutor mode, no Oracle to win with: an empty library loses at the next draw. Gate run bf-v4 (BlueFarm
+            # g01-b575, round 10) cast Pact as a tutor for Underworld Breach (Oracle in the graveyard), declined
+            # Breach when it came, exiled all 64 cards and lost drawing from the empty library
+            want = set(st.best.missing) if st is not None and st.best is not None else set()
+            m = re.match(r"put (.+) into your hand\?", low.strip())
+            seen = m.group(1) if m else ""
+            if any(w.lower() == seen for w in want):
+                return [self.rec({"choice": "yes"}, 45.0, f"Tainted Pact: take {seen}, the missing piece")]
+            if ctx.view.me.library_size <= int(ctx.p("pact_library_floor", 5)):
+                return [self.rec({"choice": "yes"}, 45.0, "Tainted Pact: no Oracle to win with, keep the library")]
+            return [self.rec({"choice": "no"}, 20.0, "Tainted Pact: keep looking for the missing piece")]
         if "pay" in low and ("pact of negation" in low or "{3}{u}{u}" in low):
             return [self.rec({"choice": "yes"}, 50.0, "pay for Pact of Negation (otherwise we lose the game)")]
         if "ad nauseam" in low or ("reveal" in low and "lose life" in low):

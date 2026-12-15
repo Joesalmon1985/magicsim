@@ -582,8 +582,15 @@ class OraclePartner(CardAdviser):
         if not oracle_mode and not pact_empties_library(s):
             return [self.advise({"choice": "yes"}, 20.0, "the library holds basics: this Pact stops soon, take the card",
                                 band="combo")]
+        if not oracle_mode:
+            # no Oracle to win with: an empty library loses at the next draw (gate run bf-v4, BlueFarm g01-b575)
+            if s.library_size <= int(s.p("pact_library_floor", 5)):
+                return [self.advise({"choice": "yes"}, 45.0, "no Oracle to win with: stop before the library is gone",
+                                    band="combo")]
+            return [self.advise({"choice": "no"}, 20.0, f"keep looking for {wanted or 'the card we came for'}",
+                                band="combo")]
         return [self.advise({"choice": "no"}, 45.0, "decline: keep exiling until the library is empty",
-                            band="victory" if oracle_mode else "combo")]
+                            band="victory")]
 
     def mulligan(self, s: "StapleState", hand: list[str]) -> float:
         return 0.8 if "Thassa's Oracle" in hand else 0.2

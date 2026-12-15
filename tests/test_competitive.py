@@ -2160,3 +2160,16 @@ def test_an_assembled_line_short_of_mana_is_not_abandoned_for_a_tutor():
     r = json.loads((ROOT / "tests/fixtures/gate-bf-v3-g03-gamble.json").read_text(encoding="utf-8"))["42"]
     name, d = _bf_pick(r)
     assert name != "Gamble", d.rationale
+
+
+def test_tainted_pact_as_a_tutor_takes_the_missing_piece_and_never_empties_the_library():
+    # gate run bf-v4 (BlueFarm g01-b575, round 10): Thassa's Oracle in the graveyard, Tainted Pact cast as a tutor for
+    # Underworld Breach; Breach was declined when revealed, all 64 cards were exiled, and the next draw lost the game
+    from tests.staple_fixtures import agent as scs_agent
+    rows = json.loads((ROOT / "tests/fixtures/gate-bf-v4-pact-tutor.json").read_text(encoding="utf-8"))
+    for key, want in (("320", "no"), ("345", "yes"), ("378", "yes")):
+        for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+            req = _replay(rows[key])
+            req.player_name = "BlueFarm"
+            d = decide(a, req)
+            assert d.params.get("choice") == want, (key, d.rationale)
