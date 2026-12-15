@@ -878,6 +878,12 @@ class CedhAskSpecialist(Specialist):
             if lib < floor or hand >= int(ctx.p("draw_hand_cap", 10)):
                 return [self.rec({"choice": "no"}, 25.0, f"optional draw declined: library {lib}, hand {hand}")]
             return []
+        if "pay {x} to put it onto the battlefield" in low:
+            # Transmute Artifact: decline and the card goes to the graveyard (iteration 05, Kinnan goldfish
+            # g01-1ec1: Basalt Monolith lost this way with about 9 mana open)
+            ok = st is not None and st.mana.total >= 3
+            return [self.rec({"choice": "yes" if ok else "no"}, 25.0,
+                             f"Transmute Artifact: pay the difference ({'affordable' if ok else 'too little mana'})")]
         if "multikicker" in low or "kicker" in low and n_asked > 2:
             return [self.rec({"choice": "no"}, 30.0, "repeated kicker question: stop paying")]
         if n_asked > int(ctx.p("ask_repeat_cap", 8)):

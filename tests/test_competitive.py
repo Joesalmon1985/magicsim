@@ -1129,3 +1129,8 @@ def test_optional_draws_stop_near_the_end_of_the_library():
     assert _iter05_kinnan("593").params == {"choice": "no"}
     assert _iter05_kinnan("202").params == {"choice": "yes"}
 
+
+def test_transmute_artifact_pays_the_difference():
+    # iteration 05 (Kinnan goldfish g01-1ec1): 'pay {X} to put it onto the battlefield' was declined with about 9
+    # mana open and Basalt Monolith went to the graveyard
+    assert _iter05_kinnan("125").params == {"choice": "yes"}
