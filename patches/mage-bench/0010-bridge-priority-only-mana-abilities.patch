@@ -1,0 +1,325 @@
+diff --git a/Mage/src/main/java/mage/players/PlayableObjectStats.java b/Mage/src/main/java/mage/players/PlayableObjectStats.java
+--- a/Mage/src/main/java/mage/players/PlayableObjectStats.java
++++ b/Mage/src/main/java/mage/players/PlayableObjectStats.java
+@@ -10,6 +10,7 @@
+ import java.io.Serializable;
+ import java.util.ArrayList;
+ import java.util.List;
++import java.util.Set;
+ import java.util.UUID;
+ import java.util.stream.Collectors;
+ 
+@@ -30,14 +31,28 @@
+     // BasicManaAbility, SimpleManaAbility, DynamicManaAbility, ConditionalManaAbility, etc.
+     List<PlayableObjectRecord> allManaAbilities = new ArrayList<>();
+ 
++    // commander-lab: mana abilities that can be activated now but not while a cost is being paid (Lion's Eye
++    // Diamond: "Activate only as an instant", which refuses in pay-mana mode). A headless client lists these at
++    // priority, since the payment flow can never use them.
++    List<PlayableObjectRecord> priorityOnlyManaAbilities = new ArrayList<>();
++
+     public PlayableObjectStats() {
+     }
+ 
+     public PlayableObjectStats(List<ActivatedAbility> activatedAbilities) {
+-        load(activatedAbilities);
++        load(activatedAbilities, Set.of());
++    }
++
++    public PlayableObjectStats(List<ActivatedAbility> activatedAbilities, Set<UUID> priorityOnlyManaAbilityIds) {
++        load(activatedAbilities, priorityOnlyManaAbilityIds);
+     }
+ 
+     public void load(List<ActivatedAbility> activatedAbilities) {
++        load(activatedAbilities, Set.of());
++    }
++
++    public void load(List<ActivatedAbility> activatedAbilities, Set<UUID> priorityOnlyManaAbilityIds) {
++        this.priorityOnlyManaAbilities.clear();
+         this.basicManaAbilities.clear();
+         this.basicPlayAbilities.clear();
+         this.basicCastAbilities.clear();
+@@ -70,6 +85,9 @@
+             // Track all mana abilities (tap and non-tap) for headless client mana selection
+             if (ability.isManaAbility()) {
+                 this.allManaAbilities.add(new PlayableObjectRecord(ability.getId(), shortInfo));
++                if (priorityOnlyManaAbilityIds.contains(ability.getId())) {
++                    this.priorityOnlyManaAbilities.add(new PlayableObjectRecord(ability.getId(), shortInfo));
++                }
+             }
+         }
+     }
+@@ -90,6 +108,9 @@
+         for (PlayableObjectRecord rec : source.allManaAbilities) {
+             this.allManaAbilities.add(rec.copy());
+         }
++        for (PlayableObjectRecord rec : source.priorityOnlyManaAbilities) {
++            this.priorityOnlyManaAbilities.add(rec.copy());
++        }
+     }
+ 
+     @Override
+@@ -127,6 +148,13 @@
+         return this.other.size();
+     }
+ 
++    public List<String> getPriorityOnlyManaAbilityNames() {
++        return this.priorityOnlyManaAbilities.stream()
++                .map(PlayableObjectRecord::getValue)
++                .sorted()
++                .collect(Collectors.toList());
++    }
++
+     public List<String> getAllManaAbilityNames() {
+         return this.allManaAbilities.stream()
+                 .map(PlayableObjectRecord::getValue)
+diff --git a/Mage/src/main/java/mage/players/PlayableObjectsList.java b/Mage/src/main/java/mage/players/PlayableObjectsList.java
+--- a/Mage/src/main/java/mage/players/PlayableObjectsList.java
++++ b/Mage/src/main/java/mage/players/PlayableObjectsList.java
+@@ -22,6 +22,13 @@
+         load(playableObjects);
+     }
+ 
++    public PlayableObjectsList(Map<UUID, List<ActivatedAbility>> playableObjects, Set<UUID> priorityOnlyManaAbilityIds) {
++        objects.clear();
++        playableObjects.forEach((objectId, list) -> {
++            objects.put(objectId, new PlayableObjectStats(list, priorityOnlyManaAbilityIds));
++        });
++    }
++
+     protected PlayableObjectsList(final PlayableObjectsList source) {
+         source.objects.entrySet().forEach(entry -> {
+             this.objects.put(entry.getKey(), entry.getValue().copy());
+diff --git a/Mage/src/main/java/mage/players/PlayerImpl.java b/Mage/src/main/java/mage/players/PlayerImpl.java
+--- a/Mage/src/main/java/mage/players/PlayerImpl.java
++++ b/Mage/src/main/java/mage/players/PlayerImpl.java
+@@ -4533,7 +4533,30 @@
+                 throw new IllegalStateException("Wrong code usage: ability without source id");
+             }
+         }
+-        return new PlayableObjectsList(playableObjects);
++        return new PlayableObjectsList(playableObjects, priorityOnlyManaAbilityIds(game, playableAbilities));
++    }
++
++    /**
++     * commander-lab: the playable mana abilities that refuse activation while a cost is being paid (Lion's Eye
++     * Diamond overrides canActivate to return false in pay-mana mode). Checked by asking each one again with
++     * pay-mana mode on; the flag is restored afterwards.
++     */
++    private Set<UUID> priorityOnlyManaAbilityIds(Game game, List<ActivatedAbility> playableAbilities) {
++        Set<UUID> ids = new HashSet<>();
++        if (payManaMode) {
++            return ids;
++        }
++        payManaMode = true;
++        try {
++            for (ActivatedAbility ability : playableAbilities) {
++                if (ability.isManaAbility() && !ability.canActivate(playerId, game).canActivate()) {
++                    ids.add(ability.getId());
++                }
++            }
++        } finally {
++            payManaMode = false;
++        }
++        return ids;
+     }
+ 
+     private void putToPlayableObjects(Map<UUID, List<ActivatedAbility>> playableObjects, UUID objectId, ActivatedAbility ability) {
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePassPriorityFlow.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePassPriorityFlow.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePassPriorityFlow.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePassPriorityFlow.java
+@@ -308,10 +308,24 @@
+             if (!allMana) {
+                 return true;
+             }
++            // commander-lab: a mana ability the payment flow cannot use (Lion's Eye Diamond) is a reason to stop,
++            // but only where cracking it can matter: our own main phase, or with something on the stack
++            if (!stats.getPriorityOnlyManaAbilityNames().isEmpty() && priorityManaWindow(gameView)) {
++                return true;
++            }
+         }
+         return false;
+     }
+ 
++    private boolean priorityManaWindow(GameView gameView) {
++        if (!gameView.getStack().isEmpty()) {
++            return true;
++        }
++        PhaseStep step = gameView.getStep();
++        return context.username().equals(gameView.getActivePlayerName())
++            && (step == PhaseStep.PRECOMBAT_MAIN || step == PhaseStep.POSTCOMBAT_MAIN);
++    }
++
+     private GameView extractGameView(PendingAction action) {
+         if (action.data() instanceof GameClientMessage gameClientMessage) {
+             GameView gameView = gameClientMessage.getGameView();
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+@@ -370,7 +370,10 @@
+ 
+                 List<String> abilityNames = stats.getPlayableAbilityNames();
+                 List<String> manaNames = stats.getAllManaAbilityNames();
+-                if (!abilityNames.isEmpty() && manaNames.size() == abilityNames.size()) {
++                // commander-lab: mana-only objects stay out of the list (the payment flow taps them), except those
++                // whose mana ability the payment flow cannot use (Lion's Eye Diamond: activate only as an instant)
++                List<String> priorityOnlyMana = stats.getPriorityOnlyManaAbilityNames();
++                if (!abilityNames.isEmpty() && manaNames.size() == abilityNames.size() && priorityOnlyMana.isEmpty()) {
+                     continue;
+                 }
+ 
+@@ -393,6 +396,7 @@
+                                 nonManaAbilities.add(name);
+                             }
+                         }
++                        nonManaAbilities.addAll(priorityOnlyMana);
+                         if (!nonManaAbilities.isEmpty()) {
+                             choiceEntry.put("playable_abilities", nonManaAbilities);
+                         }
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -2702,6 +2702,73 @@
+     }
+ 
+     @Test
++    void priorityChoicesListLionsEyeDiamondButNotOrdinaryManaSources() throws Exception {
++        // commander-lab: a mana ability the payment flow cannot use (Lion's Eye Diamond, activate only as an
++        // instant) is offered at priority; Sol Ring and lands stay out, the payment flow taps them
++        BridgeMageClient client = new BridgeMageClient("TestPlayer");
++        BridgeCallbackHandler handler = client.getCallbackHandler();
++        BridgeProcessor processor = (BridgeProcessor) getDirectField(handler, "processor");
++        BridgeDecisionState decisionState = (BridgeDecisionState) getProcessorStateField(handler, "decisionState");
++        BridgeGameState gameState = (BridgeGameState) getProcessorStateField(handler, "gameState");
++        BridgePublishedQueryState publishedQueryState =
++            (BridgePublishedQueryState) getDirectField(handler, "publishedQueryState");
++
++        UUID gameId = UUID.randomUUID();
++        UUID playerId = UUID.randomUUID();
++        UUID ledId = UUID.randomUUID();
++        UUID solRingId = UUID.randomUUID();
++        UUID forestId = UUID.randomUUID();
++        UUID spellId = UUID.randomUUID();
++
++        PlayerView player = playerView(playerId, "TestPlayer", "p2");
++        @SuppressWarnings("unchecked")
++        Map<UUID, Object> battlefield = (Map<UUID, Object>) getField(player, "battlefield");
++        battlefield.put(ledId, permanentView(ledId, "p10", "Lion's Eye Diamond", false));
++        battlefield.put(solRingId, permanentView(solRingId, "p11", "Sol Ring", false));
++        battlefield.put(forestId, permanentView(forestId, "p12", "Forest", false));
++        CardsView hand = new CardsView();
++        hand.put(spellId, cardView(spellId, "p13", "Brain Freeze"));
++        GameView view = gameView(12, List.of(player), new CardsView());
++        setField(view, "myPlayerId", playerId);
++        setField(view, "myHand", hand);
++        String ledAbility = "Sacrifice {this}, Discard your hand: Add three mana...";
++        PlayableObjectStats ledStats = manaStats(ledAbility);
++        setField(ledStats, "priorityOnlyManaAbilities", getField(ledStats, "allManaAbilities"));
++        Map<UUID, PlayableObjectStats> playable = new LinkedHashMap<>();
++        playable.put(ledId, ledStats);
++        playable.put(solRingId, manaStats("{T}: Add {C}{C}."));
++        playable.put(forestId, manaStats("{T}: Add {G}."));
++        playable.put(spellId, playStats("Cast Brain Freeze"));
++        setField(view, "canPlayObjects", playableObjects(playable));
++
++        PendingAction pendingAction = new PendingAction(
++            gameId,
++            ClientCallbackMethod.GAME_SELECT,
++            new GameClientMessage((GameView) null, Collections.<String, Serializable>emptyMap(), "Play spells and abilities"),
++            "Play spells and abilities",
++            12
++        );
++
++        processor.submit(BridgeCommand.of(() -> {
++            gameState.activateGame(gameId, playerId);
++            publishedQueryState.projectGameState(view, 1, "test_init");
++            decisionState.replacePendingAction(pendingAction);
++            return null;
++        }));
++
++        ActionResult choices = handler.getActionChoices(null);
++        assertThat(choices.choices).hasSize(2);
++        assertThat(choices.choices).anySatisfy(choice -> assertThat(choice)
++            .containsEntry("name", "Lion's Eye Diamond")
++            .containsEntry("action", "activate")
++            .containsEntry("playable_abilities", List.of(ledAbility)));
++        assertThat(choices.choices).anySatisfy(choice -> assertThat(choice)
++            .containsEntry("name", "Brain Freeze"));
++        assertThat(choices.choices).noneSatisfy(choice -> assertThat(choice).containsEntry("name", "Sol Ring"));
++        assertThat(choices.choices).noneSatisfy(choice -> assertThat(choice).containsEntry("name", "Forest"));
++    }
++
++    @Test
+     void getOracleTextTreatsCurrentActionChoiceIdsAsKnownImmediately() throws Exception {
+         BridgeMageClient client = new BridgeMageClient("TestPlayer");
+         BridgeCallbackHandler handler = client.getCallbackHandler();
+diff --git a/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LionsEyeDiamondPriorityTest.java b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LionsEyeDiamondPriorityTest.java
+new file mode 100644
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LionsEyeDiamondPriorityTest.java
+@@ -0,0 +1,65 @@
++package org.mage.test.cards.single.cedh;
++
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import mage.game.permanent.Permanent;
++import mage.players.PlayableObjectStats;
++import mage.players.PlayableObjectsList;
++import org.junit.Assert;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++/**
++ * commander-lab: Lion's Eye Diamond's mana ability ("Activate only as an instant") refuses activation while a cost is
++ * being paid, so a headless client must be offered it at priority. The playable-objects view flags it as a
++ * priority-only mana ability; Sol Ring and lands are ordinary mana abilities. The Blue Farm line
++ * (decks/benchmark/cedh-pod-v1/bluefarm.txt) cracks it holding Brain Freeze and escapes Brain Freeze with
++ * Underworld Breach, paying from the floating mana.
++ */
++public class LionsEyeDiamondPriorityTest extends CardTestPlayerBase {
++
++    private PlayableObjectStats statsOf(PlayableObjectsList playable, String name) {
++        Permanent permanent = getPermanent(name, playerA);
++        return playable.getStats(permanent.getId());
++    }
++
++    @Test
++    public void onlyLionsEyeDiamondIsAPriorityOnlyManaAbility() {
++        addCard(Zone.BATTLEFIELD, playerA, "Lion's Eye Diamond");
++        addCard(Zone.BATTLEFIELD, playerA, "Sol Ring");
++        addCard(Zone.BATTLEFIELD, playerA, "Island");
++        addCard(Zone.HAND, playerA, "Brain Freeze");
++
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        PlayableObjectsList playable = playerA.getPlayableObjects(currentGame, Zone.ALL);
++        Assert.assertEquals(1, statsOf(playable, "Lion's Eye Diamond").getPriorityOnlyManaAbilityNames().size());
++        Assert.assertEquals(0, statsOf(playable, "Sol Ring").getPriorityOnlyManaAbilityNames().size());
++        Assert.assertEquals(0, statsOf(playable, "Island").getPriorityOnlyManaAbilityNames().size());
++        Assert.assertFalse("the probe restores pay-mana mode", playerA.isInPayManaMode());
++    }
++
++    @Test
++    public void crackedHoldingBrainFreezeTheManaPaysForItsEscape() {
++        addCard(Zone.BATTLEFIELD, playerA, "Lion's Eye Diamond");
++        addCard(Zone.BATTLEFIELD, playerA, "Underworld Breach");
++        addCard(Zone.HAND, playerA, "Brain Freeze");
++        addCard(Zone.GRAVEYARD, playerA, "Memnite", 3); // escape exiles three other cards
++
++        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Discard your hand");
++        setChoice(playerA, "Blue");
++        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Brain Freeze with Escape", playerB);
++        setChoice(playerA, "Memnite^Memnite^Memnite"); // the three cards the escape exiles
++
++        setStopAt(1, PhaseStep.BEGIN_COMBAT);
++        setStrictChooseMode(true);
++        execute();
++
++        assertGraveyardCount(playerA, "Lion's Eye Diamond", 1);
++        assertExileCount(playerA, "Memnite", 3);
++        assertGraveyardCount(playerB, 3); // Brain Freeze resolved: three cards milled
++        assertGraveyardCount(playerA, "Brain Freeze", 1);
++        assertHandCount(playerA, 0);
++    }
++}

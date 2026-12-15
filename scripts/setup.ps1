@@ -97,8 +97,8 @@ if (-not (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-client-br
     Pop-Location
 }
 if ($patched -and (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-client-bridge.jar"))) {
-    # Patches touch the engine and server (0004, 0005, 0006), Mage.Common (0003), Mage.Client (0002, 0004), the
-    # observer (0004) and the bridge (0001); rebuild those modules (not the card sets).
+    # Patches touch the engine and server (0004, 0005, 0006, 0008, 0010), Mage.Common (0003), Mage.Client (0002, 0004), the
+    # observer (0004) and the bridge (0001, 0010); rebuild those modules (not the card sets).
     Step "Rebuilding the patched modules (a few minutes)"
     $env:MAVEN_OPTS = "-Xmx3g"
     Push-Location $Engine
