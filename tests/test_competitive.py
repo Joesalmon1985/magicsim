@@ -1057,3 +1057,28 @@ def test_pact_of_negation_is_not_cast_without_its_upkeep_unless_we_win():
     req = request(me=me, opps=OPPS, stack=stack, active="Kinnan", choices=[cast("Pact of Negation", "pP", "{0}")])
     d = decide(a, req)
     assert d.params != {"choice": "pP"} or "pact" in d.rationale and "danger 10" in d.rationale, d.rationale
+
+
+def test_a_lethal_summoning_sick_army_gets_haste_before_combat():
+    # iteration 05 (RogThras goldfish g01-17d3): 64 Squirrels made in round 7's first main phase; Samut, Hazoret's
+    # Champion was cast after combat and the win came in round 10
+    sq = [creature("Squirrel Token", 1, 1, sick=True) for _ in range(45)]
+    me = player("RogThras", me=True, active=True,
+                battlefield=[creature("The Unbeatable Squirrel Girl", 4, 4)] + sq + [land("Forest")] * 3)
+    opps = [player("BlueFarm", life=40), player("Kinnan", life=40), player("Sisay", life=40)]
+    samut = cast("Samut, Hazoret's Champion", "pS", "{1}{R}")
+    thr = {"name": "Thrasios, Triton Hero", "id": "pT", "action": "activate", "index": 1,
+           "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
+    d = decide(agent("rogthras", name="RogThras"), request(me=me, opps=opps, choices=[thr, samut]))
+    assert d.params == {"choice": "pS"} and "haste" in d.rationale, d.rationale
+    # with Chord of Calling instead, the tutor is cast and picks Samut
+    a = agent("rogthras", name="RogThras")
+    chord = cast("Chord of Calling", "pC", "{X}{G}{G}{G}")
+    d = decide(a, request(me=me, opps=opps, choices=[thr, chord]))
+    assert d.params == {"choice": "pC"}, d.rationale
+    pick = request(me=me, opps=opps, response_type="target", action_type="GAME_TARGET",
+                   message="Select a creature card", stack=[{"owner": "RogThras", "name": "Chord of Calling"}],
+                   choices=[card("Oboro Breezecaller", id="pO", target_type="card"),
+                            card("Samut, Hazoret's Champion", id="pH", target_type="card")])
+    d = decide(a, pick)
+    assert d.params == {"choice": "pH"}, d.rationale

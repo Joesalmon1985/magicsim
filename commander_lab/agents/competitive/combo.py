@@ -577,3 +577,80 @@ class DereviSpecialist(Specialist):
             return []
         mem["used"].add(best)
         return [self.rec({"choice": best}, 20.0, f"Derevi: untap our tapped mana source ({best_score:g})")]
+
+
+# ---- haste for a lethal army that is summoning sick ----------------------------------------------------------------
+
+HASTE_HUNT = "cedh_haste_hunt"
+
+
+def haste_hunt(ctx: Context) -> bool:
+    """Set this turn by HasteFinishSpecialist: the tutor we cast is for a haste enabler."""
+    return ctx.memory.__dict__.get(HASTE_HUNT) == ctx.view.turn
+
+
+def army_power(ctx: Context) -> tuple[int, int]:
+    """(power of our untapped creatures that can attack now, power of our untapped summoning-sick ones)."""
+    ready = sick = 0
+    for p in ctx.view.me.creatures:
+        if p.tapped:
+            continue
+        if p.summoning_sick:
+            sick += max(0, p.power)
+        else:
+            ready += max(0, p.power)
+    return ready, sick
+
+
+class HasteFinishSpecialist(Specialist):
+    """Before combat in our main phase, when our untapped creatures would kill an opponent if the summoning-sick
+    ones could attack, cast a haste enabler (Samut, Hazoret's Champion) from hand, or else a tutor that can find
+    one, which then picks it. Iteration 05 (RogThras goldfish g01-17d3): Squirrel Girl made 64 Squirrels in round
+    7's first main phase, Samut was cast after combat, and the win came in round 10."""
+
+    id = "haste_finish"
+    kinds = ("priority",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        from ..generalist.specialists import is_cast
+        from .plans import tutor_can_find
+        from .roles import role_of
+        from .specialists import cedh
+        v = ctx.view
+        if not (v.my_turn and v.is_main_phase and v.precombat and not v.stack):
+            return []
+        opp_life = [o.life for o in v.opponents if o.life > 0]
+        if not opp_life:
+            return []
+        ready, sick = army_power(ctx)
+        if sick <= 0 or ready >= min(opp_life) or ready + sick < min(opp_life):
+            return []
+        if any(role_of(p.name, ctx.catalogue).adviser == "haste_enabler" for p in v.me.battlefield):
+            return []
+        out = []
+        for c in ctx.choices:
+            if not is_cast(c):
+                continue
+            nm = str(c.get("name") or "")
+            if role_of(nm, ctx.catalogue).adviser == "haste_enabler":
+                out.append(self.rec({"choice": choice_key(c)}, 45.0,
+                                    f"haste: {nm} lets {sick} summoning-sick power attack now"))
+        if out:
+            return out
+        st = cedh(ctx)
+        library = sorted(st.zones.library_assumed) if st else []
+        enablers = [n for n in library if role_of(n, ctx.catalogue).adviser == "haste_enabler"]
+        if not enablers:
+            return []
+        for c in ctx.choices:
+            if not is_cast(c):
+                continue
+            nm = str(c.get("name") or "")
+            if role_of(nm, ctx.catalogue).adviser != "tutor":
+                continue
+            found = next((e for e in enablers if tutor_can_find(nm, e, ctx.catalogue)), None)
+            if found:
+                ctx.memory.__dict__[HASTE_HUNT] = v.turn
+                out.append(self.rec({"choice": choice_key(c)}, 40.0,
+                                    f"haste: {nm} for {found}; {sick} summoning-sick power could attack now"))
+        return out

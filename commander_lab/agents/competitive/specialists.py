@@ -781,7 +781,9 @@ class CedhTargetSpecialist(Specialist):
             a = role.adviser
             score = 1.0 - i * 0.001
             why = "other"
-            if best is not None and nm in best.missing and len(best.missing) == 1:
+            if a == "haste_enabler" and haste_hunt(ctx):
+                score, why = 45.0, "haste for an army that is lethal this turn"
+            elif best is not None and nm in best.missing and len(best.missing) == 1:
                 score, why = 40.0, f"completes {best.line.id}"
             elif nm in want_pieces:
                 score, why = 25.0 - want_pieces.index(nm) * 0.5, "combination piece"
@@ -1134,8 +1136,8 @@ class ReservationSpecialist(Specialist):
         return out
 
 
-from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, SplitAttackSpecialist, DereviSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
-from .combo import perm_named
+from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, SplitAttackSpecialist, DereviSpecialist, HasteFinishSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .combo import haste_hunt, perm_named
 from .sisay import (SISAY_SEARCH, SisayEngineSpecialist, engine_live, sisay_best_fetch, sisay_pick,
                     sisay_power)  # noqa: E402
 
@@ -1143,5 +1145,5 @@ ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
     ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), PaymentSpecialist(), PlayManaSpecialist(), SisayEngineSpecialist(),
-    SplitAttackSpecialist(), DereviSpecialist(),
+    SplitAttackSpecialist(), DereviSpecialist(), HasteFinishSpecialist(),
 ]
