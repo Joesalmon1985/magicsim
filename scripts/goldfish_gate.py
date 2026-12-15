@@ -116,6 +116,16 @@ def win_method(game_dir: Path, pilot_seat: int) -> str:
     return "other"
 
 
+def _loss(game_dir: Path, pilot: str) -> str:
+    """How the pilot lost, from the engine's game log: life, an empty library, or other."""
+    path = game_dir / "privileged" / "game_events.jsonl"
+    text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+    m = re.search(re.escape(pilot) + r"</font> lost the game due ([^\"<]+)", text)
+    if m:
+        return m.group(1).strip()
+    return "eliminated"
+
+
 def summarise(label: str, decks: list[str], own_limit: int) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for deck in decks:
@@ -151,8 +161,8 @@ def summarise(label: str, decks: list[str], own_limit: int) -> dict[str, list[di
                 row.update(result="PASS", method=win_method(gdir, seat), why=f"won on own turn {n}")
             elif winner == pilot:
                 row.update(result="FAIL", method=win_method(gdir, seat), why=f"won late, own turn {n}")
-            elif status == "completed":
-                row.update(result="FAIL", method="-", why=f"lost to the inert seats (winner {winner})")
+            elif pilot in (g.get("elimination_order") or []) or status == "completed":
+                row.update(result="FAIL", method="-", why=f"pilot lost the game at own turn {n} ({_loss(gdir, pilot)})")
             else:
                 row.update(result="FAIL", method="-", why=f"cut off: {reason} at own turn {n}")
             rows.append(row)
