@@ -98,8 +98,10 @@ class StapleCardSpecialist(Specialist):
     def _restore(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """Supersession must not shrink a card SCS agrees with (round 1: a turn-one Sol Ring lost to Ignoble
         Hierarch because the displaced ramp/card_adviser scores outweighed SCS's capped card band). Per action:
-        SCS against it (net < 0): the veto stands; SCS silent: the displaced value is restored; SCS for it: the
-        larger of the two magnitudes counts, once."""
+        SCS against it (net < 0): the veto stands; SCS silent: the displaced value is restored; SCS clearly for it
+        (net >= scs_restore_min, default 3): the larger of the two magnitudes counts, once; SCS lukewarm (0 < net <
+        scs_restore_min, e.g. Mox Opal "deploy after the other artifacts") keeps its own low value, a sequencing
+        signal the displaced specialists would otherwise drown."""
         dropped = ctx.__dict__.pop("scs_dropped", None)
         if not dropped:
             return recs
@@ -110,7 +112,7 @@ class StapleCardSpecialist(Specialist):
         out = list(recs)
         for key, d in dropped.items():
             s = mine.get(key, 0.0)
-            if s < 0:
+            if s < 0 or 0 < s < float(ctx.config.params.get("scs_restore_min", 3.0)):
                 continue
             extra = d if s == 0 else max(0.0, d - s)
             if abs(extra) > 1e-9:

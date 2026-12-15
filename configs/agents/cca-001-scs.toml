@@ -58,6 +58,7 @@ scs_weight_card = 1.0
 scs_weight_reservation = 1.0
 scs_weight_victory = 1.0
 scs_supersede = 1.0                # 1: SCS owns the value of its cards (no double-counting); 0: additive
+scs_restore_min = 3.0              # SCS net score from which a superseded card keeps the displaced specialists' larger value
 scs_early_turns = 3                # our first N turns count as "early"
 # mana
 scs_rock_early = 8.0
