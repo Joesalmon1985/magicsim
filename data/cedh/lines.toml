@@ -264,7 +264,7 @@ pieces = ["Selvala, Heart of the Wilds", "Tyvar, Jubilant Brawler", "Emiel the B
 zones = ["battlefield", "battlefield", "battlefield"]
 mana = "{G}"
 steps = []
-implemented = "assembly"
+implemented = "documented"
 
 [[lines]]
 id = "marvin_ioreth"
@@ -275,7 +275,7 @@ pieces = ["Marvin, Murderous Mimic", "Ioreth of the Healing House"]
 zones = ["battlefield", "battlefield"]
 mana = ""
 steps = []
-implemented = "assembly"
+implemented = "documented"
 notes = """Infinite untaps of legendary creatures, so infinite mana from legendary mana creatures (Selvala, Kinnan
 with mana rocks, Delighted Halfling is not in this list). Outlets in the list: Sisay's tutor ability, Mount Doom
 ({1}{B}{R}, {T}: 1 damage to each opponent) once it can be untapped repeatedly."""

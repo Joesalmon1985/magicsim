@@ -1960,3 +1960,13 @@ def test_an_optional_draw_from_an_empty_library_is_declined():
     req = _replay(row)
     req.player_name = "BlueFarm"
     assert decide(agent("bluefarm", name="BlueFarm"), req).params == {"choice": "no"}
+
+
+def test_sisay_deploys_derevi_rather_than_resting_on_a_line_with_no_executor():
+    # gate run g11 (Sisay g03-b66a, round 7): selvala_tyvar_emiel read 'ready' and was the best line, though nothing
+    # executes it; Sisay's activation spent the lands each round and Derevi (the engine's piece) was never cast
+    row = json.loads((ROOT / "tests/fixtures/gate-g11-sisay-derevi.json").read_text(encoding="utf-8"))["139"]
+    req = _replay(row)
+    req.player_name = "Sisay"
+    d = decide(agent("sisay", name="Sisay"), req)
+    assert d.params.get("choice") == "p74", d.rationale
