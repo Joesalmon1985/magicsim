@@ -13,6 +13,13 @@ Latency is per decision, mean / p95 in milliseconds.
 | 04 | 3300 | won, round 5 (Oracle) | lost (Thrasios paid from pain lands) | won, round 10 (combat) | won, round 11 (combat) |
 | 05 | 3400 | won, round 14 (combat; Oracle milled by Intuition) | lost (decked by its own Sphinx) | lost (Mount Doom's own mana) | won, round 9 (Squirrels) |
 | 06 | 3500 | won, round 12 | won, round 14 (Finale) | won, round 10 (combat, after Doom) | won, round 10 (Squirrels) |
+| 07 | 3600 | won, round 10 (Oracle) | won, round 20 (combat) | won, round 12 (combat) | won, round 9 (Squirrels) |
+
+Pods (all four pilots at one table; seat order BlueFarm, Kinnan, Sisay, RogThras). Round = player-turns / 4:
+
+| Round | Seed | Pod 1 | Pod 2 | Pod 3 | Pod 4 | Failures |
+|---|---|---|---|---|---|---|
+| 08 | 3700 | Kinnan, round 9 | RogThras, round 8 | Sisay, round 10 | BlueFarm, round 11 | 0 |
 
 Latency stayed in the low milliseconds throughout:
 - mean 1.1-3.2 ms per pilot;
@@ -36,3 +43,8 @@ Latency stayed in the low milliseconds throughout:
   - optional draws stop near the end of the library (ac39032);
   - Transmute Artifact pays (7819fcb);
   - Sisay engine holds its pool, stops at 8 life, untaps Doom only to ping (1d5929c, also from round 06).
+- **Round 07** (notes `07-*`):
+  - Sisay engine's hold no longer answers Emiel's own payment (afd7885);
+  - Kinnan digs with spare mana (6bbdcd6);
+  - no painful mana ability for nothing (22b3f40);
+  - transmute for a missing piece (49b454a).
