@@ -1982,3 +1982,54 @@ def test_goldfish_gate_can_pilot_with_the_staple_card_specialist(tmp_path):
     cfg = load_config(gate.gate_config("bluefarm", tmp_path / "b.toml", 10, 6000, 10, "configs/agents/cca-001-scs.toml"))
     pilot = next(s for s in cfg.seats if s.name == "BlueFarm")
     assert pilot.agent_config.name == "cca-001-scs.toml" and cfg.sim.games == 10
+
+
+def _breach_loop_rows():
+    return json.loads((ROOT / "tests/fixtures/gate-g8-bluefarm-breach-loop.json").read_text(encoding="utf-8"))
+
+
+def _bf_pick(row):
+    req = _replay(row)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    names = {str(c.get("id")): c.get("name") for c in row["legal"]["choices"]}
+    return names.get(str(d.params.get("choice"))), d
+
+
+def test_breach_loop_starts_with_led_in_the_graveyard_and_brain_freeze_in_hand():
+    # gate run g8 (BlueFarm g05-cb2d, round 7): Breach and Brain Freeze in hand, LED and three spare cards in the
+    # graveyard: Underworld Breach starts the LED + Brain Freeze loop
+    name, d = _bf_pick(_breach_loop_rows()["140"])
+    assert name == "Underworld Breach" and "breach loop" in d.rationale, d.rationale
+
+
+def test_breach_loop_escapes_lions_eye_diamond_then_cracks_it_for_blue():
+    import copy
+    row = _breach_loop_rows()["147"]          # Breach out, no blue floating, LED in the graveyard
+    name, d = _bf_pick(row)
+    assert name == "Lion's Eye Diamond" and "breach loop" in d.rationale, d.rationale
+    # LED on the battlefield: sacrifice it (the colour prompt that follows is answered blue)
+    r2 = copy.deepcopy(row)
+    me = next(p for p in r2["observation"]["board"] if p.get("is_you"))
+    me["graveyard"] = [c for c in me["graveyard"] if c.get("name") != "Lion's Eye Diamond"]
+    me["battlefield"].append({"name": "Lion's Eye Diamond", "id": "pLED", "tapped": False, "rules": []})
+    r2["legal"]["choices"] = [c for c in r2["legal"]["choices"] if c.get("name") != "Lion's Eye Diamond"] + [
+        {"name": "Lion's Eye Diamond", "id": "pLED", "action": "activate",
+         "playable_abilities": ["{T}, Discard your hand, Sacrifice {this}: Add three mana of any one color."]}]
+    name, d = _bf_pick(r2)
+    assert name == "Lion's Eye Diamond" and "blue" in d.rationale, d.rationale
+    # three blue floating: Brain Freeze on ourselves
+    r3 = copy.deepcopy(row)
+    me = next(p for p in r3["observation"]["board"] if p.get("is_you"))
+    me["mana_pool"] = {"U": 3}
+    name, d = _bf_pick(r3)
+    assert name == "Brain Freeze" and "on ourselves" in d.rationale, d.rationale
+    # library gone: Thassa's Oracle by escape
+    r4 = copy.deepcopy(r3)
+    me = next(p for p in r4["observation"]["board"] if p.get("is_you"))
+    me["library_size"] = 0
+    me["graveyard"].append({"name": "Thassa's Oracle"})
+    r4["legal"]["choices"].append({"name": "Thassa's Oracle", "id": "pTO", "action": "activate",
+                                   "playable_abilities": ["Cast Thassa's Oracle with Escape"]})
+    name, d = _bf_pick(r4)
+    assert name == "Thassa's Oracle" and "wins" in d.rationale, d.rationale

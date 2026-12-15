@@ -1677,10 +1677,11 @@ from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayMana
 from .combo import haste_hunt, perm_named
 from .sisay import (SISAY_SEARCH, SisayEngineSpecialist, engine_live, sisay_best_fetch, sisay_pick,
                     sisay_power)  # noqa: E402
+from .breach import BreachLoopSpecialist  # noqa: E402
 
 ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
     ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), PaymentSpecialist(), PlayManaSpecialist(), SisayEngineSpecialist(),
-    SplitAttackSpecialist(), DereviSpecialist(), HasteFinishSpecialist(),
+    SplitAttackSpecialist(), DereviSpecialist(), HasteFinishSpecialist(), BreachLoopSpecialist(),
 ]
