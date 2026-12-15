@@ -1800,3 +1800,18 @@ def test_escape_exiles_lands_before_tutors_and_combination_pieces():
     req.player_name = "Me"
     d = decide(a, req)
     assert d.params.get("choice") == "g1", d.rationale         # the land first, never Tainted Pact or Gifts
+
+
+def test_an_enchantment_that_grants_a_mana_ability_is_not_itself_a_mana_source():
+    # gate run g6 (Sisay g01-d609, rounds 8-10): Cryptolith Rite ('Creatures you control have "{T}: Add one mana of
+    # any color."') was put in each mana_plan as a source; the bridge cancelled every spell (tap target p83 not
+    # available) and Derevi, Sisay and Gran-Gran failed for three turns
+    from commander_lab.agents.competitive.mana import source_options
+    assert source_options("Cryptolith Rite", ['Creatures you control have "{T}: Add one mana of any color."']) == []
+    rows = json.loads((ROOT / "tests/fixtures/gate-g6-sisay-rite.json").read_text(encoding="utf-8"))
+    for i, want in (("201", "p104"), ("203", "p70")):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        d = decide(agent("sisay", name="Sisay"), req)
+        assert d.params.get("choice") == want, d.rationale
+        assert "p83" not in str(d.params.get("mana_plan") or "").split(","), d.params

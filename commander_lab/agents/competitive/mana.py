@@ -101,6 +101,11 @@ def source_options(name: str, rules: Iterable[str], *, creatures: int = 1, great
         low = line.lower()
         if "add" not in low or ":" not in line:
             continue
+        if '"' in line and line.index('"') < line.index(":"):
+            # an ability granted to others ('Creatures you control have "{T}: Add one mana of any color."'): gate run
+            # g6 (Sisay g01-d609) put Cryptolith Rite in every mana_plan as a source, the bridge cancelled each
+            # spell ('tap target not available'), and Derevi, Sisay and Gran-Gran failed for three turns
+            continue
         cost_part, _, effect = line.partition(":")
         cost_low = cost_part.lower()
         if "{t}" not in cost_low and not cost_low.strip().startswith("tap an untapped"):
