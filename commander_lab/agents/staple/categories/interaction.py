@@ -200,11 +200,34 @@ def _wins_on_resolution(s: "StapleState", item: dict[str, Any]) -> bool:
 
 
 def _unpayable_next_upkeep(s: "StapleState") -> bool:
-    """Pact: {3}{U}{U} next upkeep. Count our mana sources (they untap) and the blue ones."""
-    sources = [p for p in s.view.me.battlefield if p.is_land or "mana_production" in p.classes]
-    blue = sum(1 for p in sources if "{U}" in " ".join(p.rules)
-               or "U" in ((p.card or {}).get("color_identity") or []))
-    return not (len(sources) >= 5 and blue >= 2)
+    """Pact: {3}{U}{U} at our next upkeep. Every mana permanent untaps (except "doesn't untap" ones already tapped):
+    count the mana each produces from its rules text ({C}{C}{C} = 3, "for each creature" = our creatures), the
+    blue-capable ones, and Kinnan's +1 per nonland mana ability. Conservative: a source we cannot read counts 0.
+    (Round 1 g02: the previous land-and-class count missed moxen and Basalt Monolith and vetoed a payable Pact.)"""
+    total, blue = 0, 0
+    me = s.view.me.battlefield
+    creatures = sum(1 for p in me if p.is_creature)
+    kinnan = any(p.name == "Kinnan, Bonder Prodigy" for p in me)
+    for p in me:
+        text = " ".join(str(r) for r in (p.rules or []))
+        low = text.lower()
+        if "add {" not in low and "add one mana" not in low:
+            continue
+        if p.tapped and "doesn't untap" in low:
+            continue
+        m = re.search(r"add ((?:\{[^}]+\})+)", low)
+        n = len(re.findall(r"\{[^}]+\}", m.group(1))) if m else 1
+        if "for each creature" in low:
+            n = max(n, creatures)
+        if "metalcraft" in low and sum(1 for q in me if "Artifact" in ((q.card or {}).get("types") or [])) < 3:
+            continue
+        if kinnan and not p.is_land:
+            n += 1
+        total += n
+        if "{u}" in low or "any color" in low or "one mana of any" in low \
+                or "U" in ((p.card or {}).get("color_identity") or []) and p.is_land:
+            blue += 1
+    return not (total >= 5 and blue >= 2)
 
 
 # ---- counterspells -----------------------------------------------------------------------------------------------

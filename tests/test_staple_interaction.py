@@ -486,3 +486,26 @@ def test_pact_that_cannot_be_paid_is_vetoed_at_the_victory_band_through_the_full
     recs = staple_recs(a, req)
     assert score_for(recs, "h0") <= -100
     assert decide(a, req).params != {"choice": "h0"}
+
+
+def test_pact_payability_counts_rocks_moxen_and_kinnan():
+    """Round 1 g02 Kinnan: four lands plus Basalt Monolith, Mox Amber and Mox Opal paid {3}{U}{U}; the land-only
+    count wrongly called it unpayable."""
+    from commander_lab.agents.staple.categories.interaction import _unpayable_next_upkeep
+    from commander_lab.agents.staple.state import StapleState
+    from tests.staple_fixtures import catalogue
+    a = agent("kinnan")
+    rocks = [card("Basalt Monolith", id="b1", rules=["{T}: Add {C}{C}{C}."]),
+             card("Mox Amber", id="b2", rules=["{T}: Add one mana of any color among legendary creatures and planeswalkers you control."]),
+             creature("Thrasios, Triton Hero", 1, 3, id="b3")]
+    lands = ("Otawara, Soaring City", "Boseiju, Who Endures", "Gaea's Cradle", "Forest")
+    req = opp_turn(hand_cards("Pact of Negation"), [{"owner": "Opp1", "name": "Esper Sentinel"}], lands=lands,
+                   extra=rocks)
+    from tests.test_staple_lab import _ctx
+    sp = next(x for x in a.specialists if x.id == "staple")
+    st = StapleState(ctx=_ctx(a, req), registry=sp.registry, book=None, deck_cards=[])
+    assert not _unpayable_next_upkeep(st)
+    poor = opp_turn(hand_cards("Pact of Negation"), [{"owner": "Opp1", "name": "Earthcraft"}], lands=("Plateau",))
+    st2 = StapleState(ctx=_ctx(a, poor), registry=sp.registry, book=None, deck_cards=[])
+    assert _unpayable_next_upkeep(st2)
+    _ = catalogue
