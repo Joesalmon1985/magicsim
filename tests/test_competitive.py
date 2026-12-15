@@ -1480,3 +1480,13 @@ def test_finale_x_comes_down_after_a_cancelled_attempt():
                       action_type="GAME_GET_AMOUNT", response_type="amount", min=0, max=100)
         xs.append(decide(a, req).params["amount"])
     assert xs[1] == xs[0] - 1, xs
+
+
+def test_a_discard_to_tutor_trigger_is_taken_with_a_spare_card():
+    # gate run g1: Pia Nalaar and Formidable Speaker's 'Discard a card and search your library...' declined 5 of 5
+    rows = json.loads((ROOT / "tests/fixtures/gate-g1-rogthras-discard-search.json").read_text(encoding="utf-8"))
+    for key in ("g01-78", "g04-56", "g05-46"):
+        req = _replay(rows[key])
+        req.player_name = "RogThras"
+        d = decide(agent("rogthras", name="RogThras"), req)
+        assert d.params == {"choice": "yes"}, (key, d.rationale)

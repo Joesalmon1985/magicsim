@@ -934,6 +934,16 @@ class CedhAskSpecialist(Specialist):
             ok = times <= cap and afford
             return [self.rec({"choice": "yes" if ok else "no"}, 30.0,
                              f"multikicker: kick {times} time(s)? cap {cap}, affordable {afford}")]
+        if low.startswith("discard a card") and "search your library" in low:
+            # a rummage-tutor (Pia Nalaar, Consummate Artist; Formidable Speaker) is a tutor: worth any card that is
+            # not a line piece. The generic 'decline costs that hurt us' refused all five in gate run g1 (RogThras
+            # g01 Force of Will, g04 Mental Misstep / Snap, g05 Louisoix's Sacrifice): Pia is RogThras's route to
+            # Earthcraft and Cryptolith Rite
+            pieces = {p for s_ in (st.statuses if st else []) for p in s_.line.pieces}
+            spare = [h.name for h in ctx.view.hand if h.name not in pieces]
+            if spare:
+                return [self.rec({"choice": "yes"}, 20.0, f"discard to tutor: spare cards {', '.join(spare[:3])}")]
+            return [self.rec({"choice": "no"}, 20.0, "discard to tutor: only line pieces in hand")]
         if "you may draw" in low or low.startswith("draw a card") or "draw two cards" in low:
             # an optional draw near the end of the library decks us (iteration 05, Kinnan goldfish g01-1ec1:
             # Consecrated Sphinx and its Metamorph copy were answered yes 25 times; library 71 -> 1 in two rounds,
