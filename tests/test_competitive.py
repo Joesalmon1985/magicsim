@@ -1210,3 +1210,13 @@ def test_oracle_on_the_stack_holds_the_mana_for_consultation():
         req.player_name = "BlueFarm"
         d = decide(a, req)
     assert d.params == {"choice": "no"} and "mana held" in d.rationale, d.rationale
+
+
+def test_optional_draws_stop_against_bowmasters_at_low_life():
+    # iteration 08 (pod 4, g01-0b99): RogThras took Rhystic Study draws at 9, 8 and 6 life with an opposing
+    # Orcish Bowmasters out
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod4-rogthras.json").read_text(encoding="utf-8"))["760"]
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = decide(agent("rogthras", name="RogThras"), req)
+    assert d.params == {"choice": "no"} and "Bowmasters" in d.rationale, d.rationale

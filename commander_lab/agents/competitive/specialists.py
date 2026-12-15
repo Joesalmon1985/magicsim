@@ -900,7 +900,7 @@ class CedhAskSpecialist(Specialist):
             ok = times <= cap and afford
             return [self.rec({"choice": "yes" if ok else "no"}, 30.0,
                              f"multikicker: kick {times} time(s)? cap {cap}, affordable {afford}")]
-        if "you may draw" in low or low.startswith("draw a card?") or "draw two cards" in low:
+        if "you may draw" in low or low.startswith("draw a card") or "draw two cards" in low:
             # an optional draw near the end of the library decks us (iteration 05, Kinnan goldfish g01-1ec1:
             # Consecrated Sphinx and its Metamorph copy were answered yes 25 times; library 71 -> 1 in two rounds,
             # 27 cards discarded at cleanup, then decked by a Sphinx draw)
@@ -908,6 +908,12 @@ class CedhAskSpecialist(Specialist):
             floor = int(ctx.p("draw_library_floor", 15))
             if lib < floor or hand >= int(ctx.p("draw_hand_cap", 10)):
                 return [self.rec({"choice": "no"}, 25.0, f"optional draw declined: library {lib}, hand {hand}")]
+            # Orcish Bowmasters pings us for each such draw (iteration 08, pod 4 g01-0b99: RogThras took Rhystic
+            # Study draws at 9, 8 and 6 life against Bowmasters and died)
+            bow = any(p.name == "Orcish Bowmasters" for o in ctx.view.opponents if o.alive for p in o.battlefield)
+            if bow and ctx.view.me.life <= int(ctx.p("bowmasters_draw_life", 12)):
+                return [self.rec({"choice": "no"}, 25.0,
+                                 f"optional draw declined: Orcish Bowmasters out, {ctx.view.me.life} life")]
             return []
         if "pay {x} to put it onto the battlefield" in low:
             # Transmute Artifact: decline and the card goes to the graveyard (iteration 05, Kinnan goldfish
