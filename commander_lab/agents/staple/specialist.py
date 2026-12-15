@@ -17,6 +17,7 @@ recommendations for every other card, and for every other decision kind, pass th
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any
 
@@ -53,7 +54,7 @@ class StapleCardSpecialist(Specialist):
         stats = stats_of(ctx.memory)
         stats["decisions"] += 1
         try:
-            return self._evaluate(ctx, stats)
+            return self._restore(ctx, self._evaluate(ctx, stats))
         finally:
             ms = (time.perf_counter() - t0) * 1000
             stats["time_ms"] += ms
@@ -92,6 +93,31 @@ class StapleCardSpecialist(Specialist):
         recs = [self._to_rec(s, a) for a in advice]
         stats["recommendations"] += len(recs)
         return recs
+
+    # ---- supersession without loss ------------------------------------------------------------------------------
+    def _restore(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """Supersession must not shrink a card SCS agrees with (round 1: a turn-one Sol Ring lost to Ignoble
+        Hierarch because the displaced ramp/card_adviser scores outweighed SCS's capped card band). Per action:
+        SCS against it (net < 0): the veto stands; SCS silent: the displaced value is restored; SCS for it: the
+        larger of the two magnitudes counts, once."""
+        dropped = ctx.__dict__.pop("scs_dropped", None)
+        if not dropped:
+            return recs
+        w = _weight(ctx, self.id) or 1.0
+        mine: dict[str, float] = {}
+        for r in recs:
+            mine[r.key] = mine.get(r.key, 0.0) + r.score * w
+        out = list(recs)
+        for key, d in dropped.items():
+            s = mine.get(key, 0.0)
+            if s < 0:
+                continue
+            extra = d if s == 0 else max(0.0, d - s)
+            if abs(extra) > 1e-9:
+                out.append(Recommendation(action=json.loads(key), score=round(extra / w, 3), specialist=self.id,
+                                          reason="value of the specialists SCS supersedes on this card (SCS agrees)",
+                                          features={"adviser": "restore", "band": "card", "displaced": round(d, 3)}))
+        return out
 
     # ---- priority ----------------------------------------------------------------------------------------------
     def _priority(self, s: StapleState, stats: dict[str, Any]) -> list[Advice]:
@@ -240,6 +266,13 @@ class StapleCardSpecialist(Specialist):
                               specialist=self.id, features=feats)
 
 
+def _weight(ctx: Context, sid: str) -> float:
+    """The arbiter's weight for a specialist (config weight times profile weight), as the player computes it."""
+    w = float((getattr(ctx.config, "weights", {}) or {}).get(sid, 1.0))
+    prof = getattr(getattr(ctx, "profile", None), "weights", {}) or {}
+    return w * float(prof.get(sid, 1.0))
+
+
 class SupersededProxy(Specialist):
     """Wraps an existing specialist; on priority decisions drops its recommendations for SCS-owned cards."""
 
@@ -261,6 +294,8 @@ class SupersededProxy(Specialist):
             owned = nm in self.registry and self.registry.registration(nm).adviser.p("owns_value", True)
             if owned and (r.features or {}).get("adviser") not in NEVER_DROP:
                 dropped += 1
+                bucket = ctx.__dict__.setdefault("scs_dropped", {})
+                bucket[r.key] = bucket.get(r.key, 0.0) + r.score * _weight(ctx, self.id)
                 continue
             out.append(r)
         if dropped:

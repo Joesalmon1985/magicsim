@@ -84,7 +84,7 @@ def analyse_game(gdir: Path, config: Path, cat: Catalogue) -> dict[str, Any]:
     game = json.loads((gdir / "game.json").read_text(encoding="utf-8"))
     res: dict[str, Any] = {"game": gdir.name, "winner": game.get("winner"), "turns": game.get("turns"),
                            "duration_s": game.get("duration_s"), "status": game.get("status"),
-                           "termination": game.get("termination_reason"), "seats": {}, "examples": []}
+                           "termination": game.get("termination_reason"), "seats": {}, "examples": [], "changed": []}
     for i, seat in enumerate(game["seats"]):
         f = gdir / "decisions" / f"seat{i}.jsonl"
         if seat.get("type") != "competitive" or not f.exists():
@@ -135,6 +135,23 @@ def analyse_game(gdir: Path, config: Path, cat: Catalogue) -> dict[str, Any]:
                 st[f"band_{band}"] += 1
                 if (r.features or {}).get("adviser") == "reservation":
                     st["reservation_holds"] += 1
+            if changed:
+                off_key = json.dumps(d_off.params, sort_keys=True)
+
+                def why(key):
+                    rs = [r for r in staple if r.key == key]
+                    rs.sort(key=lambda r: -abs(r.score))
+                    return [{"card": (r.features or {}).get("card"), "adviser": (r.features or {}).get("adviser"),
+                             "band": (r.features or {}).get("band"), "score": round(r.score, 2),
+                             "reason": r.reason[:160]} for r in rs[:3]]
+                res["changed"].append({
+                    "seat": seat["name"], "turn": row.get("turn"), "step": row.get("step"),
+                    "kind": req.action_type, "message": (row.get("message") or "")[:100],
+                    "on": choice_name(req, d_on.params), "off": choice_name(req, d_off.params),
+                    "scs_on": round(scs_scores.get(chosen, 0.0), 2), "scs_off": round(scs_scores.get(off_key, 0.0), 2),
+                    "total_on": round(sum(table.get(chosen, {}).values()), 2),
+                    "total_off": round(sum(table.get(off_key, {}).values()), 2),
+                    "why_on": why(chosen), "why_off": why(off_key)})
             significant = changed or disagreements or (abs(scs_scores[best_scs]) >= 8)
             if significant and len(res["examples"]) < 60:
                 view = build_view(req, cat)
