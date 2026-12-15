@@ -103,8 +103,7 @@ class BreachLoopSpecialist(Specialist):
         twice with Brain Freeze (70, then 61 cards left); a round-9 win became a timeout."""
         hand = {h.name for h in ctx.view.hand}
         gy = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)}
-        exile = {str(c.get("name")) for c in (getattr(ctx.view, "my_exile", None) or []) if isinstance(c, dict)}
-        if ORACLE in exile:
+        if not oracle_available(ctx):
             return False
         return perm_named(ctx, LED) is not None or LED in hand or LED in gy
 
@@ -204,8 +203,7 @@ class BreachLoopSpecialist(Specialist):
         gy = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)}
         if not ({LED, FREEZE} <= (hand | gy)):
             return []
-        exile = {str(c.get("name")) for c in (getattr(ctx.view, "my_exile", None) or []) if isinstance(c, dict)}
-        if ORACLE in exile:
+        if not oracle_available(ctx):
             return []
         if not ctx_can_pay(ctx, "{1}{R}"):
             return []
@@ -234,6 +232,14 @@ class BreachLoopSpecialist(Specialist):
             if str(c.get("description") or c.get("name") or "").lower() == want:
                 return [self.rec({"choice": choice_key(c)}, 95.0, f"breach loop: {want} from Lion's Eye Diamond")]
         return []
+
+
+def oracle_available(ctx: Context) -> bool:
+    """Thassa's Oracle can still enter for the finish: not exiled, and not already on our battlefield with its
+    trigger spent. Gate run bf-final50 (BlueFarm g48-068c, round 8) started the loop with Oracle in play, milled the
+    library to 0 and lost at the draw."""
+    exile = {str(c.get("name")) for c in (getattr(ctx.view, "my_exile", None) or []) if isinstance(c, dict)}
+    return ORACLE not in exile and perm_named(ctx, ORACLE) is None
 
 
 def ctx_total(ctx: Context) -> int:

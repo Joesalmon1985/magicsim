@@ -2339,3 +2339,15 @@ def test_breach_loop_never_mills_us_without_lions_eye_diamond():
         d = decide(a, req)
         assert "breach loop" not in d.rationale, d.rationale
         assert names.get(str(d.params.get("choice"))) != "Brain Freeze", d
+
+
+def test_breach_loop_is_not_run_with_thassas_oracle_already_in_play():
+    # gate run bf-final50 (BlueFarm g48-068c, round 8): Thassa's Oracle was on the battlefield, its trigger spent,
+    # and the loop milled the library to 0 with no finish. No loop step now
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-final50-g48-empty.json").read_text(encoding="utf-8"))["293"]
+    from tests.staple_fixtures import agent as scs_agent
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert "breach loop" not in d.rationale, d.rationale
