@@ -219,6 +219,10 @@ def counter_castable(ctx: Context, st: CedhState, counter: str) -> tuple[bool, s
     free = role.get("free", "none")
     e = ctx.catalogue.get(counter) or {}
     cost = role.get("cost") or e.get("mana_cost") or ""
+    if free == "pact":
+        # Pact of Negation costs {0}: 'payable with mana' always held, so the rule that a Pact needs its upkeep or
+        # a win this turn was never applied
+        return True, "pact"
     if st.mana.can_pay(parse_cost(cost)):
         return True, "mana"
     # never pitch a piece of a live line (Thassa's Oracle to Force of Will)
@@ -331,6 +335,27 @@ class WinPlannerSpecialist(Specialist):
                             st.plan.log(f"T{view.turn} respond with {payoff}")
         if out:
             return out
+        # 2. our line's trigger card is still a spell on the stack: pass so it resolves, holding the payoff's mana
+        # (iteration 08, pod 4 g01-0b99: with Thassa's Oracle on the stack, Snapback on Magda tapped the Badlands
+        # that would have paid Demonic Consultation; a round-6 win became a round-13 combat win)
+        if st.plan is not None and st.plan.status == "executing":
+            for s in st.statuses:
+                if s.line.id != st.plan.line_id:
+                    continue
+                for step in s.line.steps:
+                    if not step.startswith("respond:"):
+                        continue
+                    _, trig, payoff = step.split(":", 2)
+                    spell = [it for it in stack_items(ctx) if mine(ctx, it) and _name(it) == trig
+                             and not it.get("ability_text")]
+                    if spell and stack_items(ctx)[-1] is spell[-1]:
+                        out.append(self.rec(PASS, 140.0, f"{s.line.id}: let {trig} resolve, mana held for {payoff}",
+                                            line=s.line.id))
+                        for c in ctx.choices:
+                            if is_cast(c) and _name(c) != payoff:
+                                out.append(self.rec({"choice": choice_key(c)}, -60.0,
+                                                    f"{s.line.id}: hold the mana for {payoff}", line=s.line.id))
+                        return out
         best = st.best
         if not best or best.stage not in (READY, RISKY) or not best.line.executable:
             return out
@@ -413,6 +438,11 @@ class AssemblySpecialist(Specialist):
                 finds = [p for p in best.in_library if tutor_can_find(name, p, ctx.catalogue)]
                 if finds and best.stage in (TUTOR, "develop"):
                     after = 12.0 if len(best.missing) == 1 else 6.0
+                    if role.get("dest") == "pile3":
+                        # Intuition: an opponent hands us the pile card they like least, so the missing piece
+                        # usually goes to the graveyard (iteration 05, Blue Farm goldfish g01-b136: Thassa's Oracle
+                        # and Tainted Pact milled, Lion's Eye Diamond given; Diabolic Intent was the better tutor)
+                        after = 3.0
                     out.append(self.rec({"choice": choice_key(c)}, after,
                                         f"tutor for {finds[0]} ({best.line.id} missing {len(best.missing)})",
                                         line=best.line.id, target=finds[0]))
@@ -519,8 +549,11 @@ class CardAdviserSpecialist(Specialist):
         view = ctx.view
         x = st.mana.total + pool_total(ctx) - 2
         lives = [o.life for o in view.opponents if o.alive and o.life > 0]
-        attackers = sum(1 for p in view.me.battlefield if p.is_creature) + 1
-        if view.my_turn and view.is_main_phase and lives and x >= max(10, max(lives)) and attackers >= len(lives):
+        attackers = sum(1 for p in view.me.battlefield if p.is_creature and not p.tapped) + 1
+        # lethal by the board, not by X alone (iteration 05, Kinnan goldfish g01-1ec1: X=11 with 11 creatures
+        # against 30 and 10 life was held because X < 30; Kinnan decked the next turn)
+        if view.my_turn and view.is_main_phase and view.precombat and lives and x >= 10 \
+                and finale_lethal(ctx, x):
             return [self.rec(key, 60.0, f"Finale as the finisher: X={x}, {attackers} hasty attackers at +{x}/+{x}",
                              adviser="finale", finisher=1)]
         best = st.best
@@ -534,6 +567,12 @@ class CardAdviserSpecialist(Specialist):
         name = _name(c)
         texts = " ".join(ability_texts(c, ctx)).lower()
         key = {"choice": choice_key(c)}
+        m = re.search(r"pay (\d+) life", texts)
+        if m and all(f"pay {m.group(1)} life" in t.lower() for t in ability_texts(c, ctx)) \
+                and ctx.view.me.life <= int(m.group(1)):
+            # every ability offered costs at least our life (iteration 08, pod 1 g01-e2d0: Blue Farm cracked Marsh
+            # Flats at 1 life and died)
+            return [self.rec(key, -60.0, f"{name}: paying {m.group(1)} life at {ctx.view.me.life} life loses the game")]
         if "create" in texts and "token" in texts:
             if _board_full(ctx):
                 return [self.rec(key, -40.0, f"{name}: we already control enough creatures to win; more tokens only "
@@ -554,12 +593,33 @@ class CardAdviserSpecialist(Specialist):
                 return [self.rec(key, 8.0, f"Deadpool: sacrifice it before its upkeep trigger ({life} life)",
                                  adviser="deadpool")]
             return [self.rec(key, -4.0, f"Deadpool: keep it at {life} life", adviser="deadpool")]
+        if name == "Kinnan, Bonder Prodigy" and "look at the top" in texts:
+            # Kinnan's dig ({5}{G}{U}: a non-Human creature from the top five onto the battlefield) fell to the
+            # generic 'ability' score below passing: never used in rounds 10-21 with 14-28 mana and an empty hand
+            # (iteration 07, Kinnan goldfish g01-970b)
+            view = ctx.view
+            cid = str(key.get("choice", ""))
+            n = sum(v for (t, c, _tx), v in ctx.memory.activations.items() if t == view.turn and str(c) == cid)
+            cap = int(ctx.p("kinnan_dig_per_turn", 3))
+            # capped per turn: with a copied Kinnan and a big board, iteration 09 (pod 3, g01-907b) dug 51 times a
+            # turn (RogThras, 2493 decisions in the game)
+            ok = view.my_turn and view.is_main_phase and not view.stack and st is not None and st.mana.total >= 7 \
+                and n < cap
+            return [self.rec(key, 6.0 if ok else -2.0, f"Kinnan: dig the top five for a non-Human creature ({n} this turn)",
+                             adviser="kinnan")]
         if name == "Lion's Eye Diamond":
             return [self.rec(key, -20.0, "never crack Lion's Eye Diamond outside a scripted line", adviser="lions_eye_diamond")]
         if name == "Necropotence" and "pay 1 life" in texts:
             life = ctx.view.me.life
-            n = sum(v for (t, _cid, tx), v in ctx.memory.activations.items() if t == ctx.view.turn and "necro" in tx)
-            ok = life - 1 >= ctx.p("necro_life_floor", 14) and n < ctx.p("necro_per_turn", 6)
+            # count by Necropotence's own id: the remembered text is its ability ('pay 1 life: exile the top
+            # card...'), which never contained 'necro', so the cap never applied (iteration 05, Blue Farm goldfish
+            # g01-b136: 24 activations in one turn, 37 -> 14 life, 17 cards discarded at cleanup)
+            cid = str(key.get("choice", ""))
+            n = sum(v for (t, c, _tx), v in ctx.memory.activations.items() if t == ctx.view.turn and str(c) == cid)
+            # the cards arrive at the end step and cleanup discards down to seven: no more than the hand has room
+            # for (iteration 08, pod 2 g01-eb72: 6 a turn on 4-5 cards in hand, 11 discarded incl. Mana Vault)
+            room = 7 - ctx.view.me.hand_size
+            ok = life - 1 >= ctx.p("necro_life_floor", 14) and n < min(ctx.p("necro_per_turn", 6), room)
             return [self.rec(key, 3.0 if ok else -10.0, f"Necropotence at {life} life, {n} this turn", adviser="necropotence")]
         if name == "Sisay, Weatherlight Captain" and "search your library for a legendary" in texts:
             ok = st is not None and st.mana.can_pay(parse_cost("{W}{U}{B}{R}{G}"))
@@ -642,6 +702,11 @@ class StackInteractionSpecialist(Specialist):
                             for it in items[:-1])
         if our_key_below and role_of(name, ctx.catalogue).adviser in ("counterspell", "removal", "redirect"):
             danger = max(danger, 9.0)    # counter war: protect our win attempt / engine
+            # our winning spell below: the game ends before Pact of Negation's upkeep, so Pact is free here (card
+            # analysis, Blue Farm: counter-war danger stopped at 9 and Pact needs 10, so it never protected a win)
+            wins = {p for s in st.statuses if s.line.outcome == "win" for p in s.line.pieces}
+            if any(mine(ctx, it) and _name(it) in wins for it in items[:-1]):
+                danger = 10.0
         threshold = ctx.p("counter_threshold", 5.0)
         if danger < threshold:
             return out
@@ -659,6 +724,10 @@ class StackInteractionSpecialist(Specialist):
             if not ok:
                 continue
             if how == "pact" and danger < 10:
+                continue
+            if how == "pitch" and danger < ctx.p("pitch_threshold", 7.0):
+                # a pitch counter costs two cards: only for a real threat (iteration 08, pod 1 g01-e2d0: Force of
+                # Negation pitched against a turn-one Enlightened Tutor, danger 5.5)
                 continue
             if how == "pact" and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))) and danger < 10:
                 continue
@@ -772,7 +841,9 @@ class CedhTargetSpecialist(Specialist):
             a = role.adviser
             score = 1.0 - i * 0.001
             why = "other"
-            if best is not None and nm in best.missing and len(best.missing) == 1:
+            if a == "haste_enabler" and haste_hunt(ctx):
+                score, why = 45.0, "haste for an army that is lethal this turn"
+            elif best is not None and nm in best.missing and len(best.missing) == 1:
                 score, why = 40.0, f"completes {best.line.id}"
             elif nm in want_pieces:
                 score, why = 25.0 - want_pieces.index(nm) * 0.5, "combination piece"
@@ -822,12 +893,14 @@ class CedhAskSpecialist(Specialist):
     """Questions with strategic weight in cEDH, and a bound on repeated optional payments (no multikicker loop)."""
 
     id = "cedh_ask"
-    kinds = ("ask", "amount", "choose_ability")
+    kinds = ("ask", "amount", "choose_ability", "choose_choice")
 
     def evaluate(self, ctx: Context) -> list[Recommendation]:
         msg = (ctx.req.message or "")
         low = msg.lower()
         st = cedh(ctx)
+        if ctx.kind == "choose_choice":
+            return self._alternative_cost(ctx, st) if "alternative cost" in low else []
         mem = ctx.memory
         counts = mem.__dict__.setdefault("cedh_ask_counts", {})
         key = (ctx.view.turn, ctx.view.step, re.sub(r"\d+", "N", low)[:60])
@@ -836,6 +909,8 @@ class CedhAskSpecialist(Specialist):
         if ctx.kind == "amount":
             return self._amount(ctx, st, low)
         if ctx.kind == "choose_ability":
+            if "to play:" in low:
+                return self._ability_choice(ctx, st, low)
             return self._modes(ctx, low, n_asked)
         m = re.search(r"pay (\d+) times? multikicker", low)
         if m:
@@ -846,6 +921,38 @@ class CedhAskSpecialist(Specialist):
             ok = times <= cap and afford
             return [self.rec({"choice": "yes" if ok else "no"}, 30.0,
                              f"multikicker: kick {times} time(s)? cap {cap}, affordable {afford}")]
+        if "you may draw" in low or low.startswith("draw a card") or "draw two cards" in low:
+            # an optional draw near the end of the library decks us (iteration 05, Kinnan goldfish g01-1ec1:
+            # Consecrated Sphinx and its Metamorph copy were answered yes 25 times; library 71 -> 1 in two rounds,
+            # 27 cards discarded at cleanup, then decked by a Sphinx draw)
+            lib, hand = ctx.view.me.library_size, ctx.view.me.hand_size
+            floor = int(ctx.p("draw_library_floor", 15))
+            if lib < floor or hand >= int(ctx.p("draw_hand_cap", 10)):
+                return [self.rec({"choice": "no"}, 25.0, f"optional draw declined: library {lib}, hand {hand}")]
+            # Orcish Bowmasters pings us for each such draw (iteration 08, pod 4 g01-0b99: RogThras took Rhystic
+            # Study draws at 9, 8 and 6 life against Bowmasters and died)
+            bow = any(p.name == "Orcish Bowmasters" for o in ctx.view.opponents if o.alive for p in o.battlefield)
+            if bow and ctx.view.me.life <= int(ctx.p("bowmasters_draw_life", 12)):
+                return [self.rec({"choice": "no"}, 25.0,
+                                 f"optional draw declined: Orcish Bowmasters out, {ctx.view.me.life} life")]
+            return []
+        m = re.match(r"pay \{(\d+)\}\?$", low.strip())
+        top = (stack_items(ctx) or [None])[-1]
+        if m and isinstance(top, dict) and str(top.get("ability_text") or "").lower().startswith("ward"):
+            # ward on the creature our spell targets: declining counters our spell, wasting what we paid for it
+            # (iteration 08, pod 1 g01-e2d0: Snapback's ward {2} declined by the generic 'decline costs' rule)
+            n = int(m.group(1))
+            best = st.best if st is not None else None
+            reserve = parse_cost(best.mana_needed) if best is not None and best.stage in (READY, RISKY) else None
+            ok = st is not None and st.mana.can_pay(parse_cost("{%d}" % n), reserve=reserve)
+            return [self.rec({"choice": "yes" if ok else "no"}, 20.0,
+                             f"ward {{{n}}}: {'pay it' if ok else 'cannot pay without the line mana'}")]
+        if "pay {x} to put it onto the battlefield" in low:
+            # Transmute Artifact: decline and the card goes to the graveyard (iteration 05, Kinnan goldfish
+            # g01-1ec1: Basalt Monolith lost this way with about 9 mana open)
+            ok = st is not None and st.mana.total >= 3
+            return [self.rec({"choice": "yes" if ok else "no"}, 25.0,
+                             f"Transmute Artifact: pay the difference ({'affordable' if ok else 'too little mana'})")]
         if "multikicker" in low or "kicker" in low and n_asked > 2:
             return [self.rec({"choice": "no"}, 30.0, "repeated kicker question: stop paying")]
         if n_asked > int(ctx.p("ask_repeat_cap", 8)):
@@ -875,6 +982,54 @@ class CedhAskSpecialist(Specialist):
         if "exchange his text box" in low or "exchange" in low and "text box" in low:
             return [self.rec({"choice": "no"}, 8.0, "Deadpool: keep our own text box")]
         return []
+
+    def _alternative_cost(self, ctx: Context, st: CedhState | None) -> list[Recommendation]:
+        """'You may choose an alternative cost': the generalist always paid the normal cost, so a pitch or free spell
+        cast without the mana was rolled back (iteration 08, pods 1-2: Force of Negation, Fierce Guardianship and
+        Snapback chosen 19 times, never cast). The alternative is taken when the normal cost cannot be paid now, or
+        when it costs no card (Fierce Guardianship with our commander out)."""
+        if st is None:
+            return []
+        normal = next((c for c in ctx.choices if "no alternative cost" in str(c.get("description", "")).lower()), None)
+        alts = [c for c in ctx.choices if c is not normal]
+        if normal is None or not alts:
+            return []
+        cost_text = str(normal.get("description", "")).split(":", 1)[-1]
+        payable = st.mana.can_pay(parse_cost(cost_text))
+        out = []
+        for c in alts:
+            d = str(c.get("description", "")).lower()
+            free = not any(w in d for w in ("exile", "discard", "sacrifice", "return", "pay"))
+            if not payable or free:
+                why = "normal cost not payable now" if not payable else "free alternative"
+                out.append(self.rec({"choice": choice_key(c)}, 10.0, f"alternative cost: {why}"))
+        return out
+
+    def _ability_choice(self, ctx: Context, st: CedhState | None, low: str) -> list[Recommendation]:
+        """'Choose spell or ability to play: X' (while a cost is being paid, PaymentSpecialist's colour pick, at 30, leads).
+        - A mana ability that costs life floats mana nothing uses: Waterlogged Grove, chosen to 'draw with spare
+          mana', took its '{T}, pay 1 life: add {G}' every round (iteration 07, Kinnan goldfish g01-970b: 12 life);
+          its draw option is preferred.
+        - Transmute over casting when it finds a missing piece of our best line (same game: Drift of Phantasms was
+          cast as a 0/5 in round 3 while its transmute finds Basalt Monolith)."""
+        out: list[Recommendation] = []
+        name = (ctx.req.message or "").split(":", 1)[1].strip() if ":" in (ctx.req.message or "") else ""
+        mv = int((ctx.catalogue.get(name) or {}).get("mana_value") or 0)
+        best = st.best if st is not None else None
+        transmute_finds = [p for p in (best.missing if best is not None else [])
+                           if p in (st.zones.library_assumed if st else set())
+                           and int((ctx.catalogue.get(p) or {}).get("mana_value") or -1) == mv]
+        for c in ctx.req.legal.choices or []:
+            desc = str(c.get("description") or c.get("name") or "").strip().lower()
+            key = {"choice": choice_key(c)}
+            head, _, tail = desc.partition(":")
+            if "pay 1 life" in head and tail.strip().startswith("add"):
+                out.append(self.rec(key, -8.0, "a mana ability that costs life, with nothing to pay"))
+            elif "draw a card" in tail:
+                out.append(self.rec(key, 4.0, "the draw, not floating mana"))
+            elif desc.startswith("transmute") and transmute_finds:
+                out.append(self.rec(key, 10.0, f"transmute for {transmute_finds[0]} ({best.line.id})"))
+        return out
 
     def _modes(self, ctx: Context, low: str, n_asked: int) -> list[Recommendation]:
         """'Choose mode (selected k of n, min m)': Cancel on a trigger's mode prompt makes the engine ask again (a
@@ -908,7 +1063,34 @@ class CedhAskSpecialist(Specialist):
             avail = st.mana.total + pool_total(ctx) - 2     # floating mana from a loop counts
             x = max(legal.min or 0, min(hi, avail))
             return [self.rec({"amount": int(x)}, 6.0, f"Finale X={x} from exact mana ({st.mana.total} available)")]
+        role = role_of(src, ctx.catalogue) if src else None
+        if role is not None and role.get("x") and role.adviser == "tutor" and st is not None:
+            return self._tutor_x(ctx, st, src, role)
         return []
+
+    def _tutor_x(self, ctx: Context, st: CedhState, src: str, role) -> list[Recommendation]:
+        """X for an X tutor (Green Sun's Zenith, Chord of Calling, Nature's Rhythm, Invasion of Ikoria, Reshape): the
+        mana value of the card we would fetch, not all our mana (iteration 04, RogThras goldfish g01-a038: Green
+        Sun's Zenith at X=13 fetched a 3-drop, tapping our creatures for mana before combat). The pick is the
+        tutor-target ranking over the library cards this tutor can find within our mana."""
+        legal = ctx.req.legal
+        pips = len(re.findall(r"\{[WUBRG]\}", role.get("cost") or ""))
+        avail = st.mana.total + pool_total(ctx) - pips
+        hi = min(legal.max if legal.max is not None else 999, avail)
+        cands = []
+        for name in sorted(st.zones.library_assumed):
+            e = ctx.catalogue.get(name) or {}
+            mv = int(e.get("mana_value") or 0)
+            if mv <= hi and tutor_can_find(src, name, ctx.catalogue):
+                cands.append({"name": name, "id": name})
+        if not cands:
+            return []
+        recs = CedhTargetSpecialist()._tutor_target(ctx, st, cands, "")
+        best = max(recs, key=lambda r: r.score)
+        pick = best.action.get("choice")
+        mv = int((ctx.catalogue.get(pick) or {}).get("mana_value") or 0)
+        x = max(legal.min or 0, mv)
+        return [self.rec({"amount": int(x)}, 6.0, f"{src}: X={x} for {pick} ({best.reason})", x_for=pick)]
 
 
 # ---- 8. productive loops (Basalt Monolith + Kinnan / Nyxbloom) -------------------------------------------------------
@@ -916,6 +1098,28 @@ class CedhAskSpecialist(Specialist):
 def view_main(ctx: Context) -> bool:
     """Our own main phase with nothing on the stack."""
     return bool(ctx.view.my_turn and ctx.view.is_main_phase and not ctx.view.stack)
+
+
+def finale_lethal(ctx: Context, x: int) -> bool:
+    """Finale of Devastation at X (10 or more): our untapped creatures and the one it fetches get +X/+X and haste.
+    Lethal when, after each untapped opposing creature blocks one of our biggest attackers, the rest kill every
+    opponent (greedy: lowest life first, biggest attackers first)."""
+    if x < 10:
+        return False
+    lives = sorted(o.life for o in ctx.view.opponents if o.alive and o.life > 0)
+    if not lives:
+        return False
+    hits = sorted((max(0, p.power) + x for p in ctx.view.me.creatures if not p.tapped), reverse=True) + [x]
+    hits.sort(reverse=True)
+    blockers = sum(1 for o in ctx.view.opponents if o.alive for p in o.creatures if not p.tapped)
+    hits = hits[blockers:]
+    for life in lives:
+        dealt = 0
+        while dealt < life and hits:
+            dealt += hits.pop()          # smallest first, so big hits are left for big life totals
+        if dealt < life:
+            return False
+    return True
 
 
 class LoopExecutionSpecialist(Specialist):
@@ -1053,7 +1257,8 @@ class LoopExecutionSpecialist(Specialist):
         cap = int(ctx.p("loop_iteration_cap", 60))
         if "Finale of Devastation" in st.zones.hand:
             lives = [o.life for o in ctx.view.opponents if o.alive and o.life > 0]
-            x = max(10, max(lives, default=0))
+            x = next((x for x in range(10, max(10, max(lives, default=0)) + 1) if finale_lethal(ctx, x)),
+                     max(10, max(lives, default=0)))
             # {G}{G} comes from lands; X from the pool (each cycle is two actions and nets at least one mana)
             return {"for": "Finale of Devastation", "goal": x, "target": max(cap, int(ctx.p("loop_finisher_cap", 100)),
                                                                               2 * x + 8)}
@@ -1098,8 +1303,8 @@ class ReservationSpecialist(Specialist):
         return out
 
 
-from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, SplitAttackSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
-from .combo import perm_named
+from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, SplitAttackSpecialist, DereviSpecialist, HasteFinishSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .combo import haste_hunt, perm_named
 from .sisay import (SISAY_SEARCH, SisayEngineSpecialist, engine_live, sisay_best_fetch, sisay_pick,
                     sisay_power)  # noqa: E402
 
@@ -1107,5 +1312,5 @@ ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
     ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), PaymentSpecialist(), PlayManaSpecialist(), SisayEngineSpecialist(),
-    SplitAttackSpecialist(),
+    SplitAttackSpecialist(), DereviSpecialist(), HasteFinishSpecialist(),
 ]

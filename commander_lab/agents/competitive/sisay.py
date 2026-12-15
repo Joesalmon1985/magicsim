@@ -62,10 +62,27 @@ class SisayEngineSpecialist(Specialist):
 
     def evaluate(self, ctx: Context) -> list[Recommendation]:
         view = ctx.view
-        if not (view.my_turn and view.is_main_phase) or view.stack:
+        if not (view.my_turn and view.is_main_phase):
             return []
         derevi, emiel = perm_named(ctx, DEREVI), perm_named(ctx, EMIEL)
         if derevi is None or emiel is None:
+            return []
+        mem0 = ctx.memory.__dict__.get("sisay_engine", {})
+        if view.stack:
+            # mid-loop, the blink or Derevi's trigger is resolving: hold the floating mana for the loop
+            # (iteration 06, Sisay goldfish g01-e95d: with Emiel's ability on the stack the pool was spent on
+            # Marvin copying Sisay's search and Marvin's sacrifice, ending the loop)
+            top = view.stack[-1] if isinstance(view.stack, list) else None
+            src = str((top or {}).get("source_card") or (top or {}).get("name") or "") if isinstance(top, dict) else ""
+            # a priority prompt only: 'Pay {3}Emiel the Blessed' is the blink's own payment, and 'no' there cancels
+            # it (iteration 07, Sisay goldfish g01-bb34: the loop stopped at 20 floating mana this way)
+            is_priority = (ctx.req.message or "").lower().startswith("play")
+            if is_priority and mem0.get("turn") == view.turn and src in (EMIEL, DEREVI):
+                return [self.rec({"choice": "no"}, 100.0, f"sisay engine: let {src}'s ability resolve, pool held")]
+            return []
+        if view.me.life <= int(ctx.p("sisay_engine_life_floor", 8)):
+            # Mount Doom's own mana costs 1 life a tap and auto-payment uses it (iteration 05, Sisay goldfish
+            # g01-8d21: 33 of her 40 life went to Doom's mana, 27 in one turn of loops that never pinged)
             return []
         lives = opposing_life(ctx)
         if not lives:
@@ -123,7 +140,11 @@ class SisayEngineSpecialist(Specialist):
                     return r
         # 4. blink Derevi
         if total >= BLINK:
-            target = DOOM if (doom is not None and doom.tapped and total >= BLINK + PING + BLINK) else name
+            # untap Mount Doom only to ping: {1}{B}{R} floating (iteration 05: Doom untapped with a green-only pool
+            # from Gaea's Cradle could never ping, and was tapped again for Emiel's {3} at 1 life a time)
+            can_ping = fp.get("B", 0) >= 1 and fp.get("R", 0) >= 1
+            target = DOOM if (doom is not None and doom.tapped and can_ping and total >= BLINK + PING + BLINK) \
+                else name
             return go(EMIEL, intent(EMIEL, "exile another target creature", targets=[DEREVI, target],
                                     answers=TRIGGER_ANSWERS), f"blink Derevi to untap {target} (pool {total})")
         return []

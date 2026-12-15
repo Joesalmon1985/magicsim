@@ -59,7 +59,7 @@ def request(*, me, opps, choices=(), response_type="select", action_type="GAME_S
             turn=9, step="PRECOMBAT_MAIN", active=None, stack=None, **legal_kw):
     obs = {"board": [me] + list(opps), "untapped_lands": sum(1 for p in me["battlefield"] if p.get("is_land") and not p.get("tapped"))}
     if stack:
-        obs["stack"] = stack
+        obs["stack"] = list(reversed(stack))     # tests list the stack bottom to top; the engine sends it top first
     legal = LegalSpec(response_type=response_type, choices=list(choices), **legal_kw)
     return DecisionRequest(game_id="t", seat=0, player_name=me["name"], seq=1, action_type=action_type, message=message,
                            context=f"T{turn}", turn=turn, step=step, active_player=active or me["name"],
@@ -1009,3 +1009,306 @@ def test_commander_cast_colour_prompt_pays_the_scarce_colour():
         req.player_name = "Kinnan"
         d = decide(a, req)
     assert d.params == {"choice": "0"} and "needs U" in d.rationale, d.rationale
+
+
+def test_derevi_combat_triggers_untap_different_mana_sources():
+    # iteration 04 (Sisay goldfish g01-25eb): every combat-damage trigger targeted our Gemstone Caverns and the
+    # 'Tap that permanent?' answers undid the untaps
+    rows = json.loads((ROOT / "tests/fixtures/iter04-sisay-derevi.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    picks = []
+    for i in ("214", "215", "216", "217"):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        picks.append(decide(a, req).params["choice"])
+    assert len(set(picks)) == 4, picks
+    for i, want in (("223", "yes"), ("225", "no")):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        assert decide(a, req).params == {"choice": want}
+
+
+def test_x_tutor_pays_only_the_mana_value_of_its_pick():
+    # iteration 04 (RogThras goldfish g01-a038): Green Sun's Zenith at X=13 fetched Enduring Vitality (mana value 3)
+    r = json.loads((ROOT / "tests/fixtures/iter04-rogthras-gsz.json").read_text(encoding="utf-8"))["316"]
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = decide(agent("rogthras", name="RogThras"), req)
+    assert d.params == {"amount": 3} and "Enduring Vitality" in d.rationale, d.rationale
+
+
+def test_pact_of_negation_protects_our_winning_spell():
+    # card analysis (Blue Farm): counter-war danger stopped at 9 while Pact of Negation needs 10, so Pact never
+    # protected the Oracle; the game ends before Pact's upkeep
+    a = agent("bluefarm")
+    hand = [card("Pact of Negation", id="pP", mana_cost="{0}")]
+    me = _bf_me(hand, lands=(), battlefield_extra=[creature("Thassa's Oracle", 1, 3)])
+    stack = [{"owner": "Me", "name": "Demonic Consultation"}, {"owner": "Kinnan", "name": "Swan Song"}]
+    req = request(me=me, opps=OPPS, stack=stack, active="Me", choices=[cast("Pact of Negation", "pP", "{0}")])
+    assert decide(a, req).params == {"choice": "pP"}
+
+
+def test_pact_of_negation_is_not_cast_without_its_upkeep_unless_we_win():
+    a = agent("bluefarm")
+    hand = [card("Pact of Negation", id="pP", mana_cost="{0}")]
+    me = _bf_me(hand, lands=(), battlefield_extra=[creature("Rhystic Study", 0, 0)])
+    # an opposing spell, not a win: no lands for the {3}{U}{U} upkeep, so no Pact
+    stack = [{"owner": "Kinnan", "name": "Finale of Devastation"}]
+    req = request(me=me, opps=OPPS, stack=stack, active="Kinnan", choices=[cast("Pact of Negation", "pP", "{0}")])
+    d = decide(a, req)
+    assert d.params != {"choice": "pP"} or "pact" in d.rationale and "danger 10" in d.rationale, d.rationale
+
+
+def test_a_lethal_summoning_sick_army_gets_haste_before_combat():
+    # iteration 05 (RogThras goldfish g01-17d3): 64 Squirrels made in round 7's first main phase; Samut, Hazoret's
+    # Champion was cast after combat and the win came in round 10
+    sq = [creature("Squirrel Token", 1, 1, sick=True) for _ in range(45)]
+    me = player("RogThras", me=True, active=True,
+                battlefield=[creature("The Unbeatable Squirrel Girl", 4, 4)] + sq + [land("Forest")] * 3)
+    opps = [player("BlueFarm", life=40), player("Kinnan", life=40), player("Sisay", life=40)]
+    samut = cast("Samut, Hazoret's Champion", "pS", "{1}{R}")
+    thr = {"name": "Thrasios, Triton Hero", "id": "pT", "action": "activate", "index": 1,
+           "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
+    d = decide(agent("rogthras", name="RogThras"), request(me=me, opps=opps, choices=[thr, samut]))
+    assert d.params == {"choice": "pS"} and "haste" in d.rationale, d.rationale
+    # with Chord of Calling instead, the tutor is cast and picks Samut
+    a = agent("rogthras", name="RogThras")
+    chord = cast("Chord of Calling", "pC", "{X}{G}{G}{G}")
+    d = decide(a, request(me=me, opps=opps, choices=[thr, chord]))
+    assert d.params == {"choice": "pC"}, d.rationale
+    pick = request(me=me, opps=opps, response_type="target", action_type="GAME_TARGET",
+                   message="Select a creature card", stack=[{"owner": "RogThras", "name": "Chord of Calling"}],
+                   choices=[card("Oboro Breezecaller", id="pO", target_type="card"),
+                            card("Samut, Hazoret's Champion", id="pH", target_type="card")])
+    d = decide(a, pick)
+    assert d.params == {"choice": "pH"}, d.rationale
+
+
+def test_intuition_is_the_last_choice_for_a_missing_combo_piece():
+    # iteration 05 (Blue Farm goldfish g01-b136): Intuition was cast for Thassa's Oracle; the opponent handed over
+    # Lion's Eye Diamond and Oracle went to the graveyard. Diabolic Intent finds the piece outright.
+    a = agent("bluefarm")
+    hand = [card("Demonic Consultation", id="pD", mana_cost="{B}"), card("Intuition", id="pI", mana_cost="{2}{U}"),
+            card("Diabolic Intent", id="pX", mana_cost="{1}{B}")]
+    me = _bf_me(hand, lands=("Underground Sea", "Island", "Swamp", "Island"),
+                battlefield_extra=[creature("Lotho, Corrupt Shirriff", 1, 1)])
+    req = request(me=me, opps=OPPS, choices=[cast("Intuition", "pI", "{2}{U}"), cast("Diabolic Intent", "pX", "{1}{B}")])
+    d = decide(a, req)
+    assert d.params == {"choice": "pX"}, d.rationale
+
+
+def test_necropotence_respects_its_per_turn_cap():
+    # iteration 05 (Blue Farm goldfish g01-b136): 24 activations in one turn; the cap keyed on text that never
+    # contained 'necro'
+    a = agent("bluefarm")
+    necro = {"name": "Necropotence", "id": "pN", "action": "activate", "index": 0,
+             "playable_abilities": ["Pay 1 life: Exile the top card of your library face down..."]}
+    me = _bf_me([], battlefield_extra=[card("Necropotence", id="pN", rules=["Pay 1 life: Exile the top card..."])])
+    me["life"] = 40
+    picks = [decide(a, request(me=me, opps=OPPS, choices=[necro])).params for _ in range(10)]
+    assert picks.count({"choice": "pN"}) <= 6, picks
+
+
+def _iter05_kinnan(i):
+    r = json.loads((ROOT / "tests/fixtures/iter05-kinnan.json").read_text(encoding="utf-8"))[i]
+    req = _replay(r)
+    req.player_name = "Kinnan"
+    return decide(agent("kinnan", name="Kinnan"), req)
+
+
+def test_finale_is_cast_when_the_board_makes_it_lethal():
+    # iteration 05 (Kinnan goldfish g01-1ec1): X=15 with 13 creatures against 30 and 10 life was held because X was
+    # below the highest life total; Kinnan decked the next turn
+    d = _iter05_kinnan("566")
+    assert d.params == {"choice": "p124"} and "finisher" in d.rationale, d.rationale
+
+
+def test_optional_draws_stop_near_the_end_of_the_library():
+    # iteration 05 (Kinnan goldfish g01-1ec1): Consecrated Sphinx's 'you may draw two' was answered yes 25 times,
+    # 71 cards to 1 in two rounds, then a Sphinx draw decked Kinnan
+    assert _iter05_kinnan("593").params == {"choice": "no"}
+    assert _iter05_kinnan("202").params == {"choice": "yes"}
+
+
+def test_transmute_artifact_pays_the_difference():
+    # iteration 05 (Kinnan goldfish g01-1ec1): 'pay {X} to put it onto the battlefield' was declined with about 9
+    # mana open and Basalt Monolith went to the graveyard
+    assert _iter05_kinnan("125").params == {"choice": "yes"}
+
+
+def test_sisay_engine_holds_its_pool_stops_at_low_life_and_untaps_doom_only_to_ping():
+    rows = json.loads((ROOT / "tests/fixtures/iter05-sisay-engine.json").read_text(encoding="utf-8"))
+
+    def run(a, k):
+        req = _replay(rows[k])
+        req.player_name = "Sisay"
+        return decide(a, req)
+
+    # iteration 06 (g01-e95d): Emiel's blink on the stack, the pool was spent on Marvin's abilities
+    a = agent("sisay", name="Sisay")
+    for k in ("r6-174", "r6-175"):
+        run(a, k)
+    assert run(a, "r6-176").params == {"choice": "no"}
+    # iteration 05 (g01-8d21): the loop went on at 4 life, paying with Mount Doom's 1-life mana
+    d = run(agent("sisay", name="Sisay"), "r5-low")
+    assert "sisay_engine" not in d.rationale.split(":")[0], d.rationale
+    # and untapped Mount Doom with a green-only pool, which can never ping
+    d = run(agent("sisay", name="Sisay"), "r5-doom")
+    assert "untap Mount Doom" not in d.rationale, d.rationale
+
+
+def test_sisay_engine_pays_emiel_instead_of_holding_at_the_payment_prompt():
+    # iteration 07 (Sisay goldfish g01-bb34): the hold answered 'no' to 'Pay {3}Emiel the Blessed', cancelling the
+    # blink; the loop stopped at 20 floating mana
+    rows = json.loads((ROOT / "tests/fixtures/iter07-sisay-pay.json").read_text(encoding="utf-8"))
+    a = agent("sisay", name="Sisay")
+    for k in ("223", "224", "225"):
+        req = _replay(rows[k])
+        req.player_name = "Sisay"
+        d = decide(a, req)
+    assert d.params != {"choice": "no"} and "play_mana" in d.rationale, d.rationale
+
+
+def _iter07_kinnan(keys):
+    rows = json.loads((ROOT / "tests/fixtures/iter07-kinnan.json").read_text(encoding="utf-8"))
+    a = agent("kinnan", name="Kinnan")
+    for k in keys:
+        req = _replay(rows[k])
+        req.player_name = "Kinnan"
+        d = decide(a, req)
+    return d
+
+
+def test_kinnan_digs_with_spare_mana():
+    # iteration 07 (Kinnan goldfish g01-970b): Kinnan's {5}{G}{U} dig was offered every main phase in rounds 10-21
+    # and never used
+    d = _iter07_kinnan(["229"])
+    assert d.params == {"choice": "p7"} and "Kinnan: dig" in d.rationale, d.rationale
+
+
+def test_a_painful_mana_ability_is_not_chosen_for_nothing():
+    # iteration 07 (Kinnan goldfish g01-970b): Waterlogged Grove, chosen to 'draw with spare mana', took
+    # '{T}, Pay 1 life: Add {G}' every round (12 life over the game)
+    d = _iter07_kinnan(["216", "217"])
+    assert d.params == {"choice": "2"}, d.rationale
+
+
+def test_transmute_over_casting_for_a_missing_piece():
+    # iteration 07 (Kinnan goldfish g01-970b): Drift of Phantasms was cast as a 0/5 in round 3; its transmute finds
+    # Basalt Monolith, the missing piece of kinnan_basalt
+    d = _iter07_kinnan(["47", "48"])
+    assert d.params == {"choice": "1"} and "Basalt Monolith" in d.rationale, d.rationale
+
+
+def test_oracle_on_the_stack_holds_the_mana_for_consultation():
+    # iteration 08 (pod 4, g01-0b99): Snapback on Magda, cast with Thassa's Oracle on the stack, tapped the land
+    # that would have paid Demonic Consultation
+    rows = json.loads((ROOT / "tests/fixtures/iter08-pod4-bluefarm.json").read_text(encoding="utf-8"))
+    a = agent("bluefarm", name="BlueFarm")
+    for k in ("207", "208"):
+        req = _replay(rows[k])
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+    assert d.params == {"choice": "no"} and "mana held" in d.rationale, d.rationale
+
+
+def test_optional_draws_stop_against_bowmasters_at_low_life():
+    # iteration 08 (pod 4, g01-0b99): RogThras took Rhystic Study draws at 9, 8 and 6 life with an opposing
+    # Orcish Bowmasters out
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod4-rogthras.json").read_text(encoding="utf-8"))["760"]
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = decide(agent("rogthras", name="RogThras"), req)
+    assert d.params == {"choice": "no"} and "Bowmasters" in d.rationale, d.rationale
+
+
+def test_a_ritual_counts_only_after_paying_for_it():
+    # iteration 08 (pod 3, g01-0856): with Arcane Signet, Starting Town and Underground Sea, Cabal Ritual's net B
+    # was counted toward Thassa's Oracle's {U}{U}: oracle_pact was called ready and the Ritual was burned
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod3-bluefarm.json").read_text(encoding="utf-8"))["125"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert "Cabal Ritual for the line" not in d.rationale, d.rationale
+    from commander_lab.agents.competitive.mana import ManaPlan, ManaSource, Unit, can_pay_with_hand
+    ub = frozenset("UB")
+    plan = ManaPlan(sources=[ManaSource("a", "Underground Sea", [[Unit("Underground Sea", ub)]]),
+                             ManaSource("b", "Island", [[Unit("Island", frozenset("U"))]]),
+                             ManaSource("c", "Island", [[Unit("Island", frozenset("U"))]])])
+    assert can_pay_with_hand(plan, "{U}{U}{1}{B}", ["Dark Ritual"])          # Sea pays the Ritual, BBB covers the rest
+    assert not can_pay_with_hand(plan, "{U}{U}{U}{1}{B}", ["Dark Ritual"])   # the Sea cannot be both
+
+
+def test_a_pitch_spell_takes_its_alternative_cost_when_the_mana_is_not_there():
+    # iteration 08 (pod 1, g01-e2d0): Force of Negation chosen as a pitch counter, then the alternative-cost prompt
+    # paid the normal {1}{U}{U}, which was not available: the cast was rolled back (19 such casts in pods 1-2)
+    rows = json.loads((ROOT / "tests/fixtures/iter08-pod1-kinnan.json").read_text(encoding="utf-8"))
+    req = _replay(rows["28"])
+    req.player_name = "Kinnan"
+    d = decide(agent("kinnan", name="Kinnan"), req)
+    assert d.params == {"choice": "0"}, d.rationale
+
+
+def test_a_pitch_counter_needs_a_real_threat():
+    # iteration 08 (pod 1, g01-e2d0): Force of Negation pitched against a turn-one Enlightened Tutor (danger 5.5)
+    rows = json.loads((ROOT / "tests/fixtures/iter08-pod1-kinnan.json").read_text(encoding="utf-8"))
+    req = _replay(rows["27"])
+    req.player_name = "Kinnan"
+    d = decide(agent("kinnan", name="Kinnan"), req)
+    assert d.params == {"choice": "no"}, d.rationale
+
+
+def test_the_engine_stack_is_read_top_first():
+    # iteration 08 pods: the engine lists the stack top first (Colossal Skyturtle's ward trigger before the Snapback
+    # it targets). CCA read the last item as the top, so an opposing counter aimed at our spell was never seen.
+    a = agent("bluefarm")
+    hand = [card("Pact of Negation", id="pP", mana_cost="{0}")]
+    me = _bf_me(hand, lands=(), battlefield_extra=[creature("Thassa's Oracle", 1, 3)])
+    req = request(me=me, opps=OPPS, active="Me", choices=[cast("Pact of Negation", "pP", "{0}")])
+    req.observation["stack"] = [{"owner": "Kinnan", "name": "Swan Song",                       # top: engine order
+                                 "targets": [{"name": "Demonic Consultation", "id": "pD"}]},
+                                {"owner": "Me", "name": "Demonic Consultation"}]
+    d = decide(a, req)
+    assert d.params == {"choice": "pP"}, d.rationale
+
+
+def test_ward_is_paid_when_the_mana_is_there():
+    # iteration 08 (pod 1, g01-e2d0): Snapback's ward {2} was declined by the generic 'decline costs' rule, so the
+    # Snapback was countered
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod1-bluefarm.json").read_text(encoding="utf-8"))["364"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params == {"choice": "yes"} and "ward" in d.rationale, d.rationale
+
+
+def test_kinnan_dig_is_capped_per_turn():
+    # iteration 09 (pod 3, g01-907b): RogThras with a copied Kinnan dug 51 times a turn
+    rows = json.loads((ROOT / "tests/fixtures/iter07-kinnan.json").read_text(encoding="utf-8"))
+    a = agent("kinnan", name="Kinnan")
+    picks = []
+    for _ in range(6):
+        req = _replay(rows["229"])
+        req.player_name = "Kinnan"
+        picks.append(decide(a, req).params == {"choice": "p7"})
+    assert picks.count(True) == 3, picks
+
+
+def test_no_ability_that_costs_our_last_life():
+    # iteration 08 (pod 1, g01-e2d0): Blue Farm cracked Marsh Flats at 1 life and died
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod1-bluefarm-flats.json").read_text(encoding="utf-8"))["417"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params != {"choice": "p232"}, d.rationale
+
+
+def test_necropotence_draws_only_what_the_hand_can_keep():
+    # iteration 08 (pod 2, g01-eb72): 6 activations a turn with 4-5 cards in hand; 11 cards discarded at cleanup
+    a = agent("bluefarm")
+    necro = {"name": "Necropotence", "id": "pN", "action": "activate", "index": 0,
+             "playable_abilities": ["Pay 1 life: Exile the top card of your library face down..."]}
+    hand = [card(f"Island", id=f"pH{i}") for i in range(5)]
+    me = _bf_me(hand, battlefield_extra=[card("Necropotence", id="pN", rules=["Pay 1 life: Exile the top card..."])])
+    picks = [decide(a, request(me=me, opps=OPPS, choices=[necro])).params for _ in range(6)]
+    assert picks.count({"choice": "pN"}) == 2, picks
