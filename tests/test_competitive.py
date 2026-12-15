@@ -1886,3 +1886,12 @@ def test_an_ability_with_a_target_is_not_a_mana_source():
     d = decide(agent("sisay", name="Sisay"), req)
     assert d.params.get("choice") == "p74", d.rationale                          # Derevi
     assert "p34" not in str(d.params.get("mana_plan") or "").split(","), d.params
+
+
+def test_a_kicker_with_a_colourless_pip_is_declined():
+    # gate run g8 (RogThras g03-ca9d, round 10): Sowing Mycospawn's kicker {1}{C} was paid by the auto-tap with all
+    # 90 creatures (Enduring Vitality's coloured mana cannot pay {C}); 181 white floated and the board never attacked
+    row = json.loads((ROOT / "tests/fixtures/gate-g8-rogthras-kicker.json").read_text(encoding="utf-8"))["353"]
+    req = _replay(row)
+    req.player_name = "RogThras"
+    assert decide(agent("rogthras", name="RogThras"), req).params == {"choice": "no"}

@@ -1154,6 +1154,12 @@ class CedhAskSpecialist(Specialist):
             if "to play:" in low:
                 return self._ability_choice(ctx, st, low)
             return self._modes(ctx, low, n_asked)
+        if low.startswith("pay kicker") and "{c}" in low:
+            # a kicker with a colourless pip: the mana plan was made for the spell before the kicker was offered, so
+            # the bridge's auto-tap pays the kicker and takes the creatures first, whose granted mana is coloured.
+            # Gate run g8 (RogThras g03-ca9d, round 10): Sowing Mycospawn's {1}{C} tapped all 90 creatures for 181
+            # white (Ancient Tomb untapped, a colourless floating) and the board that won g7 never attacked
+            return [self.rec({"choice": "no"}, 30.0, "kicker with {C}: the auto-payment cannot be trusted to pay it")]
         m = re.search(r"pay (\d+) times? multikicker", low)
         if m:
             times = int(m.group(1))
