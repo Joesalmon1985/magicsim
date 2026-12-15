@@ -2341,6 +2341,20 @@ def test_breach_loop_never_mills_us_without_lions_eye_diamond():
         assert names.get(str(d.params.get("choice"))) != "Brain Freeze", d
 
 
+def test_breach_loop_with_the_library_gone_escapes_lions_eye_diamond_for_oracle():
+    # gate run bf-final50 (BlueFarm g01-aaae, round 9): the loop milled the library to 0; with {U} floating and both
+    # Thassa's Oracle and Lion's Eye Diamond in the graveyard the pilot passed and lost at the draw. LED escapes, to
+    # be cracked for Oracle's {U}{U}
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-final50-g01-empty.json").read_text(encoding="utf-8"))["351"]
+    names = {str(c.get("id")): c.get("name") for c in r["legal"]["choices"]}
+    from tests.staple_fixtures import agent as scs_agent
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert names.get(str(d.params.get("choice"))) == "Lion's Eye Diamond", d
+
+
 def test_breach_loop_is_not_run_with_thassas_oracle_already_in_play():
     # gate run bf-final50 (BlueFarm g48-068c, round 8): Thassa's Oracle was on the battlefield, its trigger spent,
     # and the loop milled the library to 0 with no finish. No loop step now

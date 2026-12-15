@@ -160,8 +160,10 @@ class BreachLoopSpecialist(Specialist):
             if r is not None:
                 return r
         if led is None:
+            # with the library gone, LED's mana is what casts Oracle: gate run bf-final50 (BlueFarm g01-aaae, round
+            # 9) milled to 0 holding {U}, with Oracle and LED in the graveyard, and passed into the losing draw
             c = _choice(ctx, LED, "cast") or (_choice(ctx, LED, "escape") if fodder(ctx, LED) >= 3 else None)
-            if c is not None and (lib > 0 or _choice(ctx, ORACLE, "cast") or _choice(ctx, ORACLE, "escape")):
+            if c is not None and (lib > 0 or ORACLE in set(hand) | gy):
                 return out + [self.rec({"choice": choice_key(c)}, 160.0, "breach loop: Lion's Eye Diamond",
                                        line="breach_led_brainfreeze")]
         return out
