@@ -1849,3 +1849,14 @@ def test_a_spirit_guide_pays_for_a_tutor_with_its_mana_ability_not_as_a_creature
     req.player_name = "BlueFarm"
     d = decide(agent("bluefarm", name="BlueFarm"), req)
     assert "tutor for Demonic Consultation" in d.rationale and "Spirit Guide" not in d.rationale.split(";")[0], d.rationale
+
+
+def test_floating_mana_counts_toward_a_ready_line():
+    # gate run g7 (BlueFarm g02-4565, round 10): Grand Abolisher's payment left B, U, U and five colourless floating,
+    # exactly Demonic Consultation and Thassa's Oracle (both in hand); the line read 'develop' from the two untapped
+    # Treasures and Gamble went for Tainted Pact
+    row = json.loads((ROOT / "tests/fixtures/gate-g7-bluefarm-floating.json").read_text(encoding="utf-8"))["309"]
+    req = _replay(row)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params.get("choice") == "p140" and "start the line" in d.rationale, d.rationale

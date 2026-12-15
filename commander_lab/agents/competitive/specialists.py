@@ -36,6 +36,12 @@ class CedhState:
     risk: float = 0.0
     protection_in_hand: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    mana_now: ManaPlan | None = None    # ``mana`` plus our floating mana (lines and the win planner; loops keep
+                                        # ``mana``, which leaves the pool to them)
+
+    @property
+    def spendable(self) -> ManaPlan:
+        return self.mana_now or self.mana
 
     @property
     def best(self) -> PlanStatus | None:
@@ -398,12 +404,12 @@ class WinPlannerSpecialist(Specialist):
                     c = _choice_for(ctx, prot, "cast")
                     if c is not None and prot not in st.zones.battlefield and prot in st.zones.hand:
                         need = parse_cost(best.mana_needed + ((ctx.catalogue.get(prot) or {}).get("mana_cost") or ""))
-                        if st.mana.can_pay(need):
+                        if st.spendable.can_pay(need):
                             out.append(self.rec({"choice": choice_key(c)}, 55.0,
                                                 f"{line.id}: cast {prot} before going off", line=line.id, protect=prot))
                             return out
             # fast mana needed to afford the line is cast first
-            if not st.mana.can_pay(parse_cost(best.mana_needed)) and st.hand_mana_cards:
+            if not st.spendable.can_pay(parse_cost(best.mana_needed)) and st.hand_mana_cards:
                 for nm in st.hand_mana_cards:
                     c = _choice_for(ctx, nm, "cast") or _choice_for(ctx, nm)
                     if c is not None:

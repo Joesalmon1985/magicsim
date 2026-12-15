@@ -23,7 +23,7 @@ from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, 
 from ..generalist.player import GeneralistPlayer, _compact, _key, _pattern
 from ..generalist.specialists import ALL_SPECIALISTS
 from ..generalist.view import build_view
-from .mana import build_plan, cost_minus, filter_mana_plan, hand_fast_mana_units, parse_cost, plan_if_needed
+from .mana import ManaPlan, ManaSource, Unit, build_plan, cost_minus, filter_mana_plan, hand_fast_mana_units, parse_cost, plan_if_needed
 from .plans import READY, RISKY, Plan, deck_of, evaluate_line, lines_for_deck, load_lines, read_zones
 from .combo import cost_of_text, paid, pool, pool_mana_plan, start_payment, store_intent
 from .roles import role_of
@@ -93,14 +93,26 @@ class CompetitivePlayer(GeneralistPlayer):
         return d
 
     # -- state ---------------------------------------------------------------------------------------------------------
-    def _cedh_state(self, view) -> CedhState:
+    def _cedh_state(self, view, floating: dict[str, int] | None = None) -> CedhState:
         zones = read_zones(view, self.deck_cards, self.commander_names)
         identity = self.profile.colors or ""
         mana = build_plan(view, self.catalogue, identity)
+        # floating mana counts for the lines: gate run g7 (BlueFarm g02-4565, round 10) paid Grand Abolisher with
+        # Mana Vault and Sol Ring, floated B, U, U and five colourless, exactly Demonic Consultation and Thassa's
+        # Oracle, and the line read 'develop' (2 mana from untapped sources) and Gamble went for Tainted Pact
+        # instead. Pool units are not permanents, so explicit mana plans skip them and the auto-payment spends them.
+        # The loops keep ``mana`` without the pool, which they count themselves
+        now = ManaPlan(sources=list(mana.sources), life=mana.life, kinnan=mana.kinnan)
+        for k, n in sorted((floating or {}).items()):
+            if k in "WUBRGC" and n > 0:
+                for i in range(int(n)):
+                    now.sources.append(ManaSource(id=f"pool:{k}:{i}", name="floating mana",
+                                                  options=[[Unit("floating mana", frozenset(k))]], nonland=False,
+                                                  one_shot=True))
         deck_lines = lines_for_deck(self.lines, self.deck)
         units, cards = hand_fast_mana_units(view, mana, {p for ln in deck_lines for p in ln.pieces})
         opposing = {p.name for o in view.opponents for p in o.battlefield}
-        statuses = [evaluate_line(ln, zones, mana, view, self.catalogue, opposing, extra_units=len(units),
+        statuses = [evaluate_line(ln, zones, now, view, self.catalogue, opposing, extra_units=len(units),
                                   hand_cards=cards)
                     for ln in deck_lines]
         risk = self._risk(view)
@@ -112,7 +124,7 @@ class CompetitivePlayer(GeneralistPlayer):
                 s.risk = risk
         st = CedhState(deck=self.deck, zones=zones, mana=mana, hand_units=units, hand_mana_cards=cards,
                        statuses=statuses, plan=self.plan, opposing_names=opposing, risk=risk,
-                       protection_in_hand=protection)
+                       protection_in_hand=protection, mana_now=now)
         self._update_plan(st, view)
         st.plan = self.plan
         return st
@@ -164,7 +176,7 @@ class CompetitivePlayer(GeneralistPlayer):
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)
         try:
-            ctx.cedh = self._cedh_state(view)  # type: ignore[attr-defined]
+            ctx.cedh = self._cedh_state(view, pool(ctx))  # type: ignore[attr-defined]
         except Exception as e:  # noqa: BLE001 - the generalist layer still plays if the planner breaks
             ctx.cedh = None  # type: ignore[attr-defined]
             self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
