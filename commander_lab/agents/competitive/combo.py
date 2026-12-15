@@ -397,6 +397,16 @@ def _supply(ctx: Context, exclude: str = "") -> dict[str, int]:
     return supply
 
 
+def _restriction_met(desc: str, entry: dict[str, Any]) -> bool:
+    """Whether a 'Spend this mana only to ...' ability can pay for the spell whose catalogue entry is given."""
+    types = entry.get("types") or []
+    if "creature spell" in desc:
+        return "Creature" in types
+    if "legendary" in desc:
+        return "Legendary" in (entry.get("supertypes") or []) or "legendary" in str(entry.get("type_line", "")).lower()
+    return False
+
+
 class PaymentSpecialist(Specialist):
     """While a cost is being paid, colour prompts ('Select a color of mana', 'Choose which mana to produce from X')
     get a colour the cost still needs, from a painless ability where there is one. Iteration 01 (Sisay goldfish):
@@ -442,9 +452,17 @@ class PaymentSpecialist(Specialist):
             best, best_score, best_col = None, -1.0, ""
             m = re.search(r"produce from (.+?) \(", ctx.req.message or "")
             supply = _supply(ctx, exclude=m.group(1).strip() if m else "")
+            from .specialists import _name, mine, stack_items     # specialists imports this module
+            spell = next((it for it in reversed(stack_items(ctx)) if mine(ctx, it)), None)
+            entry = (ctx.catalogue.get(_name(spell)) or {}) if spell is not None else {}
             for c, d in descs:
                 gives = _produces(d)
                 pain = any(w in d.lower() for w in PAIN_WORDS)
+                if "spend this mana only" in d.lower() and not _restriction_met(d.lower(), entry):
+                    # Cavern of Souls' coloured mana pays only for a creature spell of the chosen type: gate run
+                    # bf-v4 (BlueFarm g06-eab0, round 4) took it for Gifts Ungiven, Gamble and Dark Ritual, every
+                    # payment failed and the turn was lost
+                    continue
                 # the needed colour our other sources make least: gate run g1 (Kinnan g04-5c73) took {G} from
                 # Breeding Pool for Kinnan's {G}{U} with Forest and Llanowar Elves left for green and no other blue
                 # (Simic Signet does not count: the auto-payment never uses a filter), every turn for five turns

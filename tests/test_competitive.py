@@ -2187,3 +2187,20 @@ def test_demonic_consultation_as_a_tutor_names_the_missing_piece():
         req.player_name = "BlueFarm"
         d = decide(a, req)
         assert names.get(str(d.params.get("choice"))) == "Underworld Breach", d.rationale
+
+
+def test_cavern_of_souls_coloured_mana_is_not_chosen_for_a_noncreature_spell():
+    # gate run bf-v4 (BlueFarm g06-eab0, round 4): paying for Gifts Ungiven, the payment specialist picked Cavern of
+    # Souls' 'any colour, creature spells of the chosen type only' ability; the payment failed, as it did for Gamble
+    # and Dark Ritual, and the turn was lost. Rows 51-53: cast Gifts, its target, Cavern's ability prompt
+    from tests.staple_fixtures import agent as scs_agent
+    rows = json.loads((ROOT / "tests/fixtures/gate-bf-v4-cavern-pay.json").read_text(encoding="utf-8"))
+    a = scs_agent("bluefarm", name="BlueFarm")
+    for key in ("51", "52"):
+        req = _replay(rows[key])
+        req.player_name = "BlueFarm"
+        decide(a, req)
+    req = _replay(rows["53"])
+    req.player_name = "BlueFarm"
+    d = decide(a, req)
+    assert d.params.get("choice") == "0", d.rationale      # '{T}: Add {C}.'
