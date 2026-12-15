@@ -156,11 +156,15 @@ class CompetitivePlayer(GeneralistPlayer):
         if kind == "attackers":
             self._sync_declared(req)
         recs: list[Recommendation] = []
+        bulk = len(ctx.choices) > BULK
         for sp in self.specialists:
+            if bulk and sp.id == "sequencing":
+                continue    # 'first listed' for each of ~33,000 card names; the conservative fallback says the same
             try:
                 recs.extend(sp.recommend(ctx))
             except Exception as e:  # noqa: BLE001 - one broken specialist must not lose the game
                 self.memory.unsupported[f"specialist_error:{sp.id}:{type(e).__name__}"] += 1
+        recs = _prune_bulk(recs)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
@@ -245,7 +249,12 @@ class CompetitivePlayer(GeneralistPlayer):
                 start_payment(ctx, (e or {}).get("mana_cost") or str(c.get("mana_cost") or ""))
             elif c.get("action") == "activate":
                 texts = [str(t) for t in (c.get("playable_abilities") or [])]
-                if len(texts) == 1:
+                if len(texts) == 1 and texts[0].lower().startswith("cast "):
+                    # a commander cast from the command zone comes as an 'activate' ('Cast Kinnan, Bonder Prodigy');
+                    # iteration 04 (Kinnan goldfish g01-5696) failed it twice for want of the cost's colours
+                    e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
+                    start_payment(ctx, (e or {}).get("mana_cost") or "")
+                elif len(texts) == 1:
                     start_payment(ctx, cost_of_text(texts[0]))
 
     def game_stats(self) -> dict[str, Any]:
@@ -255,3 +264,26 @@ class CompetitivePlayer(GeneralistPlayer):
             "line": self.plan.line_id, "stage": self.plan.stage, "status": self.plan.status,
             "attempts": self.plan.attempts, "history": self.plan.history[-10:]}
         return d
+
+
+BULK = 400
+
+
+def _prune_bulk(recs: list[Recommendation]) -> list[Recommendation]:
+    """A huge choice list (Demonic Consultation's 'Choose a card name': ~33,000 names) gets one low 'first listed'
+    opinion per name from the sequencing specialist; the arbiter then serialises every one (iteration 04 Blue Farm
+    g01-587a: 496 ms for that decision). Opinions on choices nobody else scored, beyond the first few, cannot win
+    against a real recommendation: only the 20 best of them are kept for arbitration. Small prompts are untouched."""
+    if len(recs) <= BULK:
+        return recs
+    def ch(r):
+        return str(r.action.get("choice")) if isinstance(r.action, dict) and len(r.action) == 1 else None
+    counts: dict[str, int] = {}
+    for r in recs:
+        counts[r.specialist] = counts.get(r.specialist, 0) + 1
+    bulk = {sp for sp, n in counts.items() if n > BULK}
+    named = {ch(r) for r in recs if r.specialist not in bulk}
+    keep_bulk = {id(r) for r in sorted((r for r in recs if r.specialist in bulk and ch(r) not in named),
+                                       key=lambda r: -r.score)[:20]}
+    out = [r for r in recs if r.specialist not in bulk or ch(r) is None or ch(r) in named or id(r) in keep_bulk]
+    return out

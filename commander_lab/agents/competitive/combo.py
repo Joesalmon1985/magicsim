@@ -177,6 +177,8 @@ def hand_cost_prompt(ctx: Context, hand_ids: set[str]) -> bool:
     if not keys or not all(k in hand_ids for k in keys):
         return False
     msg = (ctx.req.message or "").lower()
+    if ctx.view.turn <= 1 and not ctx.req.step and msg.startswith("select a card"):
+        return True     # before the first turn: Gemstone Caverns's 'exile a card from your hand' (iteration 04)
     return "exile" in msg or "imprint" in msg or pending_source(ctx) in HAND_COST_SOURCES
 
 
@@ -201,7 +203,8 @@ class KeepSpecialist(Specialist):
         if st is None:
             return []
         hand_ids = {str(h.id) for h in ctx.view.hand}
-        if what not in ("discard", "bottom") and not hand_cost_prompt(ctx, hand_ids):
+        cost = what not in ("discard", "bottom")
+        if cost and not hand_cost_prompt(ctx, hand_ids):
             return []
         live = {p for s in st.statuses if s.stage != "dormant" for p in list(s.line.pieces) + list(s.line.outlets)}
         every = {p for s in st.statuses for p in s.line.pieces}
@@ -226,7 +229,15 @@ class KeepSpecialist(Specialist):
                 out.append(self.rec({"choice": key}, -10.0, f"keep {name}: mana while we have {lands_out} lands",
                                     keep="mana"))
             elif name in every:
-                out.append(self.rec({"choice": key}, -6.0, f"keep {name}: a combination piece", keep="piece"))
+                out.append(self.rec({"choice": key}, -30.0 if cost else -6.0, f"keep {name}: a combination piece",
+                                    keep="piece"))
+            elif cost:
+                # the generalist's card-target rule picks the best card, which for a cost is the wrong way round
+                # (iteration 04, Sisay goldfish g01-25eb: Gemstone Caverns exiled Selvala)
+                useful = role.adviser in ("haste_enabler", "untap", "protection_spell", "counterspell", "silence",
+                                          "removal", "stax")
+                out.append(self.rec({"choice": key}, 4.0 if useful else 8.0, f"pay the cost with {name}, a spare card",
+                                    keep="spare"))
         return out
 
 
@@ -342,11 +353,27 @@ class PaymentSpecialist(Specialist):
             return []
         msg = (ctx.req.message or "").lower()
         need = list(p["pips"])
-        if ctx.kind == "choose_choice" and "color of mana" in msg:
-            for c in ctx.choices:
-                col = COLOUR_WORDS.get(str(c.get("name") or c.get("description") or c.get("text") or "").strip().lower())
-                if col and col in need:
-                    return [self.rec({"choice": choice_key(c)}, 30.0, f"pay: the cost still needs {col}", colour=col)]
+        if ctx.kind == "choose_choice" and ("color of mana" in msg or "mana color" in msg):
+            # 'Pick a mana color' too (iteration 04, Kinnan goldfish g01-5696: Kinnan's {1}{G}{U} was cast twice
+            # with Green picked, the payment failed and two turns went by). Colours already floating are paid;
+            # of the rest, the one our other untapped sources make least, since the engine's auto-payment takes
+            # the common colours from lands.
+            floating = pool(ctx)
+            rest = [col for col in need if floating.get(col, 0) <= 0] or need
+            supply = {col: 0 for col in "WUBRG"}
+            for perm in ctx.view.me.battlefield:
+                if perm.tapped:
+                    continue
+                for col in colours_produced(ctx, perm.name, list(perm.rules or []) or None):
+                    supply[col] += 1
+            rest.sort(key=lambda col: supply.get(col, 0))
+            for want in rest:
+                for c in ctx.choices:
+                    col = COLOUR_WORDS.get(str(c.get("name") or c.get("description") or c.get("text") or "")
+                                           .strip().lower())
+                    if col == want:
+                        return [self.rec({"choice": choice_key(c)}, 30.0, f"pay: the cost still needs {col}",
+                                         colour=col)]
             return []
         if ctx.kind == "choose_ability" and ("which mana" in msg or "to play:" in msg):
             descs = [(c, str(c.get("description") or "")) for c in ctx.choices]
@@ -413,3 +440,81 @@ class PlayManaSpecialist(Specialist):
             c = max(sources, key=srank)
             return [self.rec({"choice": choice_key(c)}, 40.0, f"pay with {c.get('name')}")]
         return []
+
+
+# ---- combat: split a lethal army across opponents -------------------------------------------------------------------
+
+class SplitAttackSpecialist(Specialist):
+    """GCA-001's attack planner scores one defender with the whole attacking set, so an army big enough to kill two
+    or three opponents is sent at one of them (iteration 04, RogThras goldfish g01-a038: 71 attackers into Kinnan at
+    29 life while Sisay sat at 6; three rounds to finish what one swing could). When the attack can kill at least
+    two opponents, this assigns attackers greedily, lowest life first: enough damage for each kill, assuming each of
+    that opponent's untapped creatures blocks one of our biggest attackers, and the rest at the next opponent.
+    Otherwise it leaves the decision to the generalist."""
+
+    id = "split_attack"
+    kinds = ("attackers",)
+
+    def evaluate(self, ctx: Context) -> list[Recommendation]:
+        view = ctx.view
+        if ctx.req.legal.response_type == "boolean" or not ctx.choices:
+            return []
+        mem = ctx.memory.attack_plan
+        if mem.get("turn") == view.turn and mem.get("split"):
+            return []       # already planned this turn; the generalist continues declaring from memory
+        pool = []
+        for c in ctx.choices:
+            if c.get("choice_type") == "special" or choice_key(c) == "all":
+                continue
+            p = view.perms_by_id.get(choice_key(c))
+            if p is None or p.has("defender"):
+                continue
+            dmg = (p.power or 0) * (2 if p.has("double strike") else 1)
+            if dmg > 0:
+                pool.append((dmg, choice_key(c)))
+        pool.sort(key=lambda t: -t[0])
+        opps = sorted((o for o in view.opponents if o.alive and o.life > 0), key=lambda o: o.life)
+        if len(opps) < 2 or not pool:
+            return []
+        assign: dict[str, str] = {}
+        left = list(pool)
+        kills = 0
+        for o in opps:
+            blockers = sum(1 for p in o.creatures if not p.tapped)
+            need = o.life
+            chosen: list[tuple[int, str]] = []
+            # blockers stop our biggest attackers first: send those as the sacrifice, then enough to get through
+            for _ in range(min(blockers, len(left))):
+                chosen.append(left.pop(0))
+            through = 0
+            # take the smallest attackers that still cover the need, keeping the big ones for the next opponent
+            for a in sorted(left, key=lambda t: t[0]):
+                if through >= need:
+                    break
+                chosen.append(a)
+                through += a[0]
+            if through < need:
+                for a in chosen:
+                    if a not in left:
+                        left.append(a)
+                left.sort(key=lambda t: -t[0])
+                break
+            for a in chosen:
+                if a in left:
+                    left.remove(a)
+                assign[a[1]] = o.name
+            kills += 1
+        if kills < 2:
+            return []
+        survivors = [o for o in opps if o.name not in set(assign.values())]
+        killed = [o.name for o in opps if o.name in set(assign.values())]
+        for i, (_, cid) in enumerate(left):
+            # the rest go at the next opponent, or (everyone lethal already) spread as a margin over the kills
+            assign[cid] = survivors[0].name if survivors else killed[i % len(killed)]
+        order = [cid for _, cid in pool if cid in assign]
+        ctx.memory.attack_plan = {"turn": view.turn, "order": order, "declared": [], "defender_by_attacker": assign,
+                                  "primary": opps[0].name, "split": True}
+        ctx.memory.attack_turns.add(view.turn)
+        names = sorted(set(assign.values()))
+        return [self.rec({"attackers": ",".join(order)}, 30.0,
+                         f"split the attack: {kills} lethal ({', '.join(names)})", kills=kills)]

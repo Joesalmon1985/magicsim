@@ -859,8 +859,16 @@ class CedhAskSpecialist(Specialist):
             ok = ctx.view.me.life > ctx.p("ad_nauseam_life_floor", 8)
             return [self.rec({"choice": "yes" if ok else "no"}, 20.0, f"Ad Nauseam: continue at {ctx.view.me.life} life")]
         if "mana vault" in low and "pay" in low:
-            ok = st is not None and st.mana.total >= 6
-            return [self.rec({"choice": "yes" if ok else "no"}, 10.0, "untap Mana Vault only with mana to spare")]
+            # the engine's hint: ICON_GOOD 'Mana Vault is untapped' when it already is (iteration 04, Sisay goldfish
+            # g01-25eb, paid {4} for nothing twice); ICON_BAD when it is tapped. Paying taps four of our upkeep
+            # sources for a net -1 mana and our colours, to save 1 life: only with plenty to spare or at low life.
+            if "icon_good" in low:
+                return [self.rec({"choice": "no"}, 15.0, "Mana Vault is already untapped")]
+            total = st.mana.total if st is not None else 0
+            life = ctx.view.me.life
+            ok = total >= 9 or (life <= 12 and total >= 6)
+            return [self.rec({"choice": "yes" if ok else "no"}, 10.0,
+                             f"untap Mana Vault: {total} mana, {life} life")]
         if "you may pay x life" in low or "postcombat main" in low and "pay x" in low:
             ok = ctx.view.me.life >= ctx.p("tymna_life_floor", 20)
             return [self.rec({"choice": "yes" if ok else "no"}, 8.0, f"Tymna: draw for life at {ctx.view.me.life}")]
@@ -913,11 +921,17 @@ def view_main(ctx: Context) -> bool:
 class LoopExecutionSpecialist(Specialist):
     """Runs a recognised productive loop a bounded number of times for a defined outlet, never an open-ended loop.
 
-    kinnan_basalt: each 'untap Basalt Monolith' activation nets one colourless mana. The target is the mana the
-    outlet needs (Thrasios: 4 per activation, a bounded number of draws keeping cards in the library; Finale of
-    Devastation: X >= 10 plus {G}{G} from coloured sources). The loop stops at the target, at the iteration cap,
-    when the line's prerequisites stop holding (Basalt or Kinnan gone, an opposing Collector Ouphe), or when an
-    activation fails to change the state twice."""
+    kinnan_basalt: tapping Basalt Monolith with Kinnan out makes 4, untapping it costs 3: +1 colourless per cycle
+    (Nyxbloom lines net more). The loop runs in our own main phase only and stops when the pool holds what the
+    outlet needs, the goal:
+    - Finale of Devastation in hand (the win): X at least the highest opposing life (10 or more), {G}{G} from lands;
+    - otherwise Thrasios: 4 per draw, a bounded number of draws keeping the hand small and cards in the library.
+    It also stops at the action cap, when the line's prerequisites stop holding (Basalt or Kinnan gone, an opposing
+    Collector Ouphe), or when three untaps in a row add nothing to the pool.
+
+    Iteration 04 (Kinnan goldfish g01-5696): the loop ran for Thrasios even with Finale in hand, often on opponents'
+    turns, and its goal counted loop actions as mana (48 actions for 48 mana of draws, netting about 24). Thrasios
+    was then paid from Ancient Tomb and pain lands: 33 of the 41 life Kinnan lost to its own lands."""
 
     id = "loop"
     kinds = ("priority",)
@@ -927,8 +941,11 @@ class LoopExecutionSpecialist(Specialist):
         if not st:
             return []
         out: list[Recommendation] = []
+        own_main = bool(ctx.view.my_turn and ctx.view.is_main_phase)
         for lid, rock in (("kinnan_basalt", "Basalt Monolith"), ("nyxbloom_basalt", "Basalt Monolith"),
                           ("nyxbloom_grim", "Grim Monolith")):
+            if not own_main:
+                break
             s = st.status(lid)
             if s is None or s.stage == BLOCKED:
                 continue
@@ -940,12 +957,13 @@ class LoopExecutionSpecialist(Specialist):
                 continue
             mem = ctx.memory.__dict__.setdefault("cedh_loops", {})
             rec = mem.setdefault((ctx.view.turn, lid), {"done": 0, "target": None})
-            cap = int(ctx.p("loop_iteration_cap", 60))
-            if "Finale of Devastation" in st.zones.hand:
-                cap = max(cap, int(ctx.p("loop_finisher_cap", 100)))   # a lethal Finale against 40 life
             if rec["target"] is None:
-                rec["target"] = self._target(ctx, st, outlets)
-            if rec["done"] >= min(cap, rec["target"]):
+                rec.update(self._goal(ctx, st, outlets))
+            pool = pool_total(ctx)
+            if rec.get("met") or rec["done"] >= rec["target"]:
+                continue
+            if pool >= rec["goal"]:
+                rec["met"] = True
                 continue
             c = next((c for c in ctx.choices if _name(c) == rock and c.get("action") == "activate"
                       and any("untap" in t.lower() for t in ability_texts(c, ctx))), None)
@@ -958,10 +976,10 @@ class LoopExecutionSpecialist(Specialist):
                 # tap the rock for mana first (selecting it asks which ability; the first is the mana ability)
                 rec["done"] += 1
                 out.append(self.rec({"choice": choice_key(c)}, 35.0,
-                                    f"{lid}: tap {rock} for mana ({rec['done']}/{rec['target']})", line=lid,
-                                    loop=rec["done"]))
+                                    f"{lid}: tap {rock} for mana (pool {pool}/{rec['goal']} for {rec['for']})",
+                                    line=lid, loop=rec["done"]))
                 break
-            if pool_total(ctx) < 3:
+            if pool < 3:
                 # Basalt never untaps in the untap step: a rock left tapped strands the line for the rest of the
                 # game (iteration 01, Kinnan goldfish g01-2dc4: tapped from round 5 to 17). Once per turn, with
                 # the mana in untapped sources and nothing of ours pending, the first untap is paid from lands.
@@ -973,9 +991,15 @@ class LoopExecutionSpecialist(Specialist):
                                         f"{lid}: untap {rock} from lands to restart the loop", line=lid, loop=1))
                     break
                 continue    # the untap would be paid from lands (painlands killed a goldfish Kinnan this way)
+            # no progress: three untaps in a row without the pool growing ends the loop
+            hist = rec.setdefault("pools", [])
+            hist.append(pool)
+            if len(hist) >= 4 and max(hist[-3:]) <= hist[-4]:
+                rec["met"] = True
+                continue
             rec["done"] += 1
             out.append(self.rec({"choice": choice_key(c)}, 35.0,
-                                f"{lid}: untap {rock} ({rec['done']}/{rec['target']}) for {outlets[0]}",
+                                f"{lid}: untap {rock} (pool {pool}/{rec['goal']} for {rec['for']})",
                                 line=lid, loop=rec["done"]))
             break
         if not out:
@@ -985,11 +1009,11 @@ class LoopExecutionSpecialist(Specialist):
 
     @staticmethod
     def _hold_mid_loop(ctx: Context, st: CedhState) -> list[Recommendation]:
-        """While a loop is short of its target this turn, other spells wait: iteration 01 (Kinnan goldfish
+        """While a loop is short of its goal this turn, other spells wait: iteration 01 (Kinnan goldfish
         g01-2dc4) cast Phyrexian Metamorph with the loop's floating mana at 8 of 12 and left Basalt tapped."""
         mem = ctx.memory.__dict__.get("cedh_loops", {})
         live = [(lid, r) for (turn, lid), r in mem.items()
-                if turn == ctx.view.turn and 0 < r["done"] < (r["target"] or 0)]
+                if turn == ctx.view.turn and 0 < r["done"] < (r["target"] or 0) and not r.get("met")]
         if not live:
             return []
         lid = live[0][0]
@@ -1003,16 +1027,17 @@ class LoopExecutionSpecialist(Specialist):
         return out
 
     def _spend_on_outlet(self, ctx: Context, st: CedhState) -> list[Recommendation]:
-        """After a loop this turn, spend the mana on the outlet the loop was run for: Thrasios draws up to the
-        planned number (the generalist's per-turn activation cap is for ordinary abilities, not a loop's outlet)."""
+        """After a loop this turn, spend the mana on the outlet the loop was run for. Finale is cast by its adviser
+        (CardAdviserSpecialist._finale, X from the pool). Thrasios draws up to the planned number, each paid from
+        the pool: never from lands (iteration 04: 44 of 74 activations were paid from Ancient Tomb and pain lands)."""
         mem = ctx.memory.__dict__.get("cedh_loops", {})
         recs = [r for (turn, _lid), r in mem.items() if turn == ctx.view.turn and r["done"] > 0]
-        if not recs:
+        if not recs or recs[0].get("for") != "Thrasios, Triton Hero":
             return []
         rec = recs[0]
-        planned = (rec["target"] or 0) // 4
+        planned = rec.get("draws", 0)
         drawn = rec.setdefault("outlet", 0)
-        if drawn >= planned:
+        if drawn >= planned or pool_total(ctx) < 4:
             return []
         c = next((c for c in ctx.choices if _name(c) == "Thrasios, Triton Hero" and c.get("action") == "activate"),
                  None)
@@ -1023,17 +1048,19 @@ class LoopExecutionSpecialist(Specialist):
                          loop_outlet=drawn + 1)]
 
     @staticmethod
-    def _target(ctx: Context, st: CedhState, outlets: list[str]) -> int:
-        lib = ctx.view.me.library_size
-        if "Thrasios, Triton Hero" in st.zones.battlefield:
-            draws = max(0, min(lib - int(ctx.p("thrasios_keep_library", 5)), int(ctx.p("thrasios_draw_target", 12))))
-            return 4 * draws
+    def _goal(ctx: Context, st: CedhState, outlets: list[str]) -> dict[str, Any]:
+        """The outlet, the pool to reach for it, and an action cap. Finale first: it wins."""
+        cap = int(ctx.p("loop_iteration_cap", 60))
         if "Finale of Devastation" in st.zones.hand:
-            # enough for a lethal X: the highest opposing life (at least 10), plus {G}{G} from lands
             lives = [o.life for o in ctx.view.opponents if o.alive and o.life > 0]
-            # each cycle is two loop actions (tap, untap) and nets one mana with Kinnan
-            return max(12, 2 * (max(lives, default=0) + 2 - st.mana.total))
-        return 8
+            x = max(10, max(lives, default=0))
+            # {G}{G} comes from lands; X from the pool (each cycle is two actions and nets at least one mana)
+            return {"for": "Finale of Devastation", "goal": x, "target": max(cap, int(ctx.p("loop_finisher_cap", 100)),
+                                                                              2 * x + 8)}
+        lib, hand = ctx.view.me.library_size, ctx.view.me.hand_size
+        draws = max(0, min(lib - int(ctx.p("thrasios_keep_library", 5)), int(ctx.p("thrasios_draw_target", 12)),
+                           max(2, 10 - hand)))
+        return {"for": "Thrasios, Triton Hero", "goal": 4 * draws, "draws": draws, "target": max(cap, 8 * draws + 4)}
 
 
 # ---- 9. reservation and recovery ------------------------------------------------------------------------------------
@@ -1071,7 +1098,7 @@ class ReservationSpecialist(Specialist):
         return out
 
 
-from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
+from .combo import IntentSpecialist, KeepSpecialist, PaymentSpecialist, PlayManaSpecialist, SplitAttackSpecialist, colour_need, colours_produced  # noqa: E402 - shared combo machinery (imports this module's helpers' peers)
 from .combo import perm_named
 from .sisay import (SISAY_SEARCH, SisayEngineSpecialist, engine_live, sisay_best_fetch, sisay_pick,
                     sisay_power)  # noqa: E402
@@ -1080,4 +1107,5 @@ ALL_CEDH_SPECIALISTS: list[Specialist] = [
     CedhMulliganSpecialist(), WinPlannerSpecialist(), AssemblySpecialist(), CardAdviserSpecialist(),
     StackInteractionSpecialist(), CedhTargetSpecialist(), CedhAskSpecialist(), LoopExecutionSpecialist(),
     ReservationSpecialist(), IntentSpecialist(), KeepSpecialist(), PaymentSpecialist(), PlayManaSpecialist(), SisayEngineSpecialist(),
+    SplitAttackSpecialist(),
 ]

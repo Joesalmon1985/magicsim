@@ -342,12 +342,43 @@ def test_loop_is_bounded():
     a = agent("kinnan")
     thr = creature("Thrasios, Triton Hero", 1, 3)
     n = 0
-    for _ in range(80):
-        d = decide(a, request(me=_kinnan_me([thr], library=10), opps=OPPS, choices=[BASALT_UNTAP]))
+    for i in range(80):
+        me = _kinnan_me([thr], library=10)
+        me["mana_pool"] = {"C": i}            # each step adds to the pool, as the real loop does
+        d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
         if d.params == {"choice": "pB"}:
             n += 1
-    # library 10, keep 5 -> 5 Thrasios activations -> 20 mana target
+    # library 10, keep 5 -> 5 Thrasios activations -> a pool of 20: the loop stops when it holds that
     assert n == 20
+
+
+def test_loop_stops_when_the_pool_stops_growing_and_runs_in_our_main_phase_only():
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+    n = 0
+    for _ in range(40):
+        me = _kinnan_me([thr], library=60)
+        me["battlefield"][-2]["tapped"] = True    # Basalt tapped: only untaps are offered
+        me["mana_pool"] = {"C": 5}               # and the pool never grows
+        if decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP])).params == {"choice": "pB"}:
+            n += 1
+    assert n <= 4, n
+    # an opponent's turn: no loop (iteration 04 ran it there, for Thrasios, paying from pain lands)
+    me = _kinnan_me([thr], library=60)
+    d = decide(agent("kinnan"), request(me=me, opps=OPPS, choices=[BASALT_UNTAP], active="Sisay"))
+    assert d.params != {"choice": "pB"}, d.rationale
+
+
+def test_the_loop_runs_for_finale_when_it_is_in_hand():
+    # iteration 04 (Kinnan goldfish g01-5696): with Thrasios out the loop always ran for 12 Thrasios draws; Finale
+    # of Devastation, the win, was held at X=12 against 26 life for three turns
+    a = agent("kinnan")
+    thr = creature("Thrasios, Triton Hero", 1, 3)
+    fin = card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")
+    me = _kinnan_me([thr], hand=[fin])
+    me["mana_pool"] = {"C": 4}
+    d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
+    assert d.params == {"choice": "pB"} and "Finale of Devastation" in d.rationale, d.rationale
 
 
 # ---- asks: multikicker cap, Pact of Negation ----------------------------------------------------------------------
@@ -463,16 +494,21 @@ def test_loop_outlet_thrasios_is_used_beyond_the_generic_activation_cap():
     a = agent("kinnan")
     thr = creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card of your library..."])
     me = _kinnan_me([thr], library=20)
-    for _ in range(8):                       # run the loop to its target with 20 cards: draws = min(20-5, 12) = 12
+    for _ in range(8):     # run the loop: draws = min(20-5, 12, 10 - hand 0) = 10, paid from the pool
         decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP]))
     rec = next(iter(a.memory.__dict__["cedh_loops"].values()))
-    rec["done"] = rec["target"]              # loop finished
+    rec["met"] = True                        # loop finished
+    me["mana_pool"] = {"C": 40}
     thr_act = {"name": "Thrasios, Triton Hero", "id": thr["id"], "action": "activate", "index": 1,
                "playable_abilities": ["{4}: Scry 1, then reveal the top card of your library..."]}
-    ds = [decide(a, request(me=me, opps=OPPS, choices=[thr_act])) for _ in range(13)]
-    assert [d.params for d in ds[:12]] == [{"choice": thr["id"]}] * 12   # past the generalist's cap of 3 per turn
-    assert all("loop outlet" in d.rationale for d in ds[:12])
-    assert "loop outlet" not in ds[12].rationale        # the loop's outlet stops at the planned number of draws
+    ds = [decide(a, request(me=me, opps=OPPS, choices=[thr_act])) for _ in range(11)]
+    assert [d.params for d in ds[:10]] == [{"choice": thr["id"]}] * 10   # past the generalist's cap of 3 per turn
+    assert all("loop outlet" in d.rationale for d in ds[:10])
+    assert "loop outlet" not in ds[10].rationale        # the loop's outlet stops at the planned number of draws
+    me["mana_pool"] = {"C": 2}
+    rec["outlet"] = 0
+    d = decide(a, request(me=me, opps=OPPS, choices=[thr_act]))
+    assert "loop outlet" not in d.rationale             # never paid from lands
 
 
 def test_cedh_configs_load_and_name_existing_decks_and_agents():
@@ -907,3 +943,69 @@ def test_deadpool_is_sacrificed_before_its_upkeep_trigger_when_it_hurts():
     assert ask(12, "END_TURN", "Kinnan") == {"choice": dp["id"]}       # last chance before our upkeep
     assert ask(30, "END_TURN", "Kinnan") == {"choice": "no"}           # healthy: keep the value piece
     assert ask(5, "PRECOMBAT_MAIN", "Me") == {"choice": dp["id"]}      # low life: now
+
+
+def test_huge_card_name_prompt_is_decided_without_scoring_every_name():
+    # iteration 04 (Blue Farm goldfish g01-587a): Demonic Consultation's 'Choose a card name' lists ~33,000 names;
+    # one 'first listed' opinion per name made the decision take 496 ms
+    import gzip
+    r = json.loads(gzip.decompress((ROOT / "tests/fixtures/iter04-bluefarm-name.json.gz").read_bytes()))["84"]
+    req = _replay(r)
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    name = next(c.get("name") or c.get("description") for c in r["legal"]["choices"]
+                if str(c.get("id", c.get("index"))) == d.params["choice"])
+    assert "Kraum" in str(name) or "Tymna" in str(name), (name, d.rationale)
+    assert d.latency_ms < 250, d.latency_ms
+
+
+def test_iteration_04_sisay_vault_and_gemstone_caverns():
+    # iteration 04 (Sisay goldfish g01-25eb): Gemstone Caverns exiled Selvala (a combination piece) before the
+    # game; Mana Vault's upkeep untap was paid when the Vault was already untapped, and for a net -1 mana otherwise
+    rows = json.loads((ROOT / "tests/fixtures/iter04-sisay.json").read_text(encoding="utf-8"))
+
+    def run(i):
+        req = _replay(rows[i])
+        req.player_name = "Sisay"
+        d = decide(agent("sisay", name="Sisay"), req)
+        names = {str(c.get("id", c.get("index"))): c.get("name") for c in rows[i]["legal"].get("choices", [])}
+        return names.get(d.params.get("choice"), d.params.get("choice")), d.rationale
+
+    picked, why = run("2")
+    assert picked == "Gran-Gran", why
+    assert run("247")[0] == "no"      # ICON_GOOD: already untapped
+    assert run("203")[0] == "no"      # 6 mana, 37 life: take the 1 damage
+
+
+def test_a_lethal_army_is_split_across_opponents():
+    # iteration 04 (RogThras goldfish g01-a038): 71 Squirrel-heavy attackers all went at Kinnan (29 life) while
+    # Sisay sat at 6; round 10 likewise sent 57 at BlueFarm. Each swing could kill two opponents.
+    import collections
+    rows = json.loads((ROOT / "tests/fixtures/iter04-rogthras-attack.json").read_text(encoding="utf-8"))
+    for i, must_die in (("338", {"Sisay", "Kinnan"}), ("369", {"Sisay", "Kinnan"})):
+        req = _replay(rows[i])
+        req.player_name = "RogThras"
+        a = agent("rogthras", name="RogThras")
+        d = decide(a, req)
+        assert "split the attack" in d.rationale, d.rationale
+        plan = a.memory.attack_plan
+        power = {p["id"]: int(p.get("power") or 0) for b in rows[i]["observation"]["board"] if b.get("is_you")
+                 for p in b["battlefield"]}
+        dealt = collections.Counter()
+        for cid, who in plan["defender_by_attacker"].items():
+            dealt[who] += power.get(cid, 0)
+        life = {b["name"]: b["life"] for b in rows[i]["observation"]["board"]}
+        for who in must_die:
+            assert dealt[who] >= life[who], (who, dealt, life)
+
+
+def test_commander_cast_colour_prompt_pays_the_scarce_colour():
+    # iteration 04 (Kinnan goldfish g01-5696): 'Pick a mana color' for Command Tower while casting Kinnan
+    # ({1}{G}{U}) from the command zone answered Green twice; the cast failed and two turns went by. Blue is the
+    # colour only the Simic Signet could otherwise make.
+    rows = json.loads((ROOT / "tests/fixtures/iter04-kinnan-colour.json").read_text(encoding="utf-8"))
+    a = agent("kinnan", name="Kinnan")
+    for i in ("90", "91"):
+        req = _replay(rows[i])
+        req.player_name = "Kinnan"
+        d = decide(a, req)
+    assert d.params == {"choice": "0"} and "needs U" in d.rationale, d.rationale
