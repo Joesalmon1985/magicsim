@@ -607,6 +607,16 @@ class CardAdviserSpecialist(Specialist):
                 # stacking ten activations doubled 20 Squirrels past 500 before the cap could see them
                 return [self.rec(key, -40.0, f"{name}: let the token ability already on the stack resolve first",
                                  adviser="token_cap")]
+        if "draw" in texts and "opponent" not in texts.split("draw")[0][-40:]:
+            # never draw ourselves out: gate run g3 (Kinnan g02-4c3d) hunted with Thrasios to the library floor and
+            # then lost to The One Ring drawing from an empty library
+            draws = 1
+            if name == "The One Ring":
+                ring = next((p for p in ctx.view.me.battlefield if str(p.id) == str(key["choice"])), None)
+                draws = (ring.counters.get("burden", 0) if ring is not None else 0) + 1
+            if ctx.view.me.library_size - draws < 2:
+                return [self.rec(key, -40.0, f"{name}: drawing {draws} from a library of {ctx.view.me.library_size} "
+                                             f"risks decking", adviser="library")]
         if name == "The One Ring" and "burden" in texts:
             # each activation adds a burden counter and every upkeep costs a life per counter: gate run g2 (Kinnan
             # g04-cfe2) activated it every turn, burden 1 to 6, 21 life lost to it, and died in round 9. Stop at four

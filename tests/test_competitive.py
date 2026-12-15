@@ -1611,3 +1611,15 @@ def test_mount_doom_pings_take_black_and_red_from_untapped_lands():
     d = decide(a, req)
     plan = d.params.get("mana_plan", "").split(",")
     assert d.params.get("choice") == "p108" and plan[0] == "GREEN" and "p61:0" in plan, d.params    # Bayou's {B}
+
+
+def test_no_draw_activation_from_a_library_about_to_run_out():
+    # gate run g3 (Kinnan g02-4c3d): Thrasios hunted down to the library floor, then The One Ring (burden 1, a library
+    # of 1) drew from an empty library and Kinnan lost the goldfish
+    rows = json.loads((ROOT / "tests/fixtures/gate-g3-kinnan-decking.json").read_text(encoding="utf-8"))
+    r = rows["1384"]
+    req = _replay(r)
+    req.player_name = "Kinnan"
+    d = decide(agent("kinnan", name="Kinnan"), req)
+    names = {str(c.get("id")): c.get("name") for c in r["legal"]["choices"]}
+    assert names.get(str(d.params.get("choice"))) != "The One Ring", d.rationale
