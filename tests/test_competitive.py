@@ -1744,3 +1744,18 @@ def test_a_mount_doom_ping_goes_without_a_mana_plan():
     # auto_tap clears a plan the bridge still holds from the last blink (gate run g5, Sisay g02-8381)
     assert d.params == {"choice": "p117", "auto_tap": True}, (d.params, d.rationale)
     # the prompt that follows is answered with the ping: test_sisay_engine_pings_with_mount_doom_and_keeps_a_blink
+
+
+def test_a_hybrid_cost_is_paid_with_one_of_its_colours():
+    # gate run g5 (RogThras g03-8144, round 10): Vibrance was cast for its evoke {R/G}{R/G} with 79 green floating.
+    # The hybrid pips were not tracked, so each colour prompt of the 87 Squirrels the payment tapped (Enduring
+    # Vitality) was answered Blue: the board was tapped out and never attacked 78 opposing life with 87 power
+    rows = json.loads((ROOT / "tests/fixtures/gate-g5-rogthras-vibrance.json").read_text(encoding="utf-8"))
+    a = agent("rogthras", name="RogThras")
+    picks = []
+    for i in ("361", "362", "363"):
+        req = _replay(rows[i])
+        req.player_name = "RogThras"
+        picks.append(decide(a, req).params.get("choice"))
+    assert picks[0] == "p146", picks                    # Vibrance, as recorded
+    assert str(picks[2]) in ("3", "4"), picks           # Red or Green, not Blue

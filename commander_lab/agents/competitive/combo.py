@@ -338,8 +338,12 @@ def pool_mana_plan(ctx: Context, cost: str) -> str | None:
 
 
 def start_payment(ctx: Context, cost: str) -> None:
+    """Remember the coloured pips a cost still needs. A hybrid pip ({R/G}) is kept as 'RG', paid by either colour:
+    gate run g5 (RogThras g03-8144) cast Vibrance for its evoke {R/G}{R/G}, the payment was not tracked, and every
+    colour prompt of the 87 Squirrels tapped through Enduring Vitality was answered Blue: the board was tapped out
+    and never attacked, with 78 opposing life against 87 power."""
     import re
-    pips = re.findall(r"\{([WUBRG])\}", cost or "")
+    pips = [p.replace("/", "") for p in re.findall(r"\{([WUBRG](?:/[WUBRG])?)\}", cost or "")]
     generic = sum(int(n) for n in re.findall(r"\{(\d+)\}", cost or "")) + len(re.findall(r"\{C\}", cost or ""))
     if pips or generic:
         ctx.memory.__dict__[PAYING] = {"turn": ctx.view.turn, "pips": pips, "generic": generic, "left": 16}
@@ -357,8 +361,9 @@ def paid(ctx: Context, colour: str) -> None:
     if p is None or not colour:
         return
     p["left"] -= 1
-    if colour in p["pips"]:
-        p["pips"].remove(colour)
+    pip = next((x for x in p["pips"] if x == colour), None) or next((x for x in p["pips"] if colour in x), None)
+    if pip is not None:
+        p["pips"].remove(pip)
     elif p["generic"]:
         p["generic"] -= 1
 
@@ -413,10 +418,12 @@ class PaymentSpecialist(Specialist):
             # of the rest, the one our other untapped sources make least, since the engine's auto-payment takes
             # the common colours from lands.
             floating = pool(ctx)
-            rest = [col for col in need if floating.get(col, 0) <= 0] or need
+            rest = [pip for pip in need if not any(floating.get(col, 0) > 0 for col in pip)] or need
             supply = _supply(ctx)
-            rest.sort(key=lambda col: supply.get(col, 0))
-            for want in rest:
+            # each pip's colours (a hybrid has two), the one our other sources make least first
+            wants = sorted({col for pip in rest for col in pip}, key=lambda col: (min(len(pip) for pip in rest
+                                                                                       if col in pip), supply.get(col, 0)))
+            for want in wants:
                 for c in ctx.choices:
                     col = COLOUR_WORDS.get(str(c.get("name") or c.get("description") or c.get("text") or "")
                                            .strip().lower())
@@ -437,7 +444,7 @@ class PaymentSpecialist(Specialist):
                 # the needed colour our other sources make least: gate run g1 (Kinnan g04-5c73) took {G} from
                 # Breeding Pool for Kinnan's {G}{U} with Forest and Llanowar Elves left for green and no other blue
                 # (Simic Signet does not count: the auto-payment never uses a filter), every turn for five turns
-                hit = sorted((col for col in need if col in gives), key=lambda col: supply.get(col, 0))
+                hit = sorted({col for pip in need for col in pip if col in gives}, key=lambda col: supply.get(col, 0))
                 if hit:
                     score, col = 30.0 - 0.5 * min(supply.get(hit[0], 0), 10), hit[0]
                 elif p["generic"] and gives:
