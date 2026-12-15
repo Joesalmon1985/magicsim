@@ -1270,3 +1270,13 @@ def test_the_engine_stack_is_read_top_first():
                                 {"owner": "Me", "name": "Demonic Consultation"}]
     d = decide(a, req)
     assert d.params == {"choice": "pP"}, d.rationale
+
+
+def test_ward_is_paid_when_the_mana_is_there():
+    # iteration 08 (pod 1, g01-e2d0): Snapback's ward {2} was declined by the generic 'decline costs' rule, so the
+    # Snapback was countered
+    r = json.loads((ROOT / "tests/fixtures/iter08-pod1-bluefarm.json").read_text(encoding="utf-8"))["364"]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    d = decide(agent("bluefarm", name="BlueFarm"), req)
+    assert d.params == {"choice": "yes"} and "ward" in d.rationale, d.rationale

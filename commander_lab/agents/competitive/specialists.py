@@ -921,6 +921,17 @@ class CedhAskSpecialist(Specialist):
                 return [self.rec({"choice": "no"}, 25.0,
                                  f"optional draw declined: Orcish Bowmasters out, {ctx.view.me.life} life")]
             return []
+        m = re.match(r"pay \{(\d+)\}\?$", low.strip())
+        top = (stack_items(ctx) or [None])[-1]
+        if m and isinstance(top, dict) and str(top.get("ability_text") or "").lower().startswith("ward"):
+            # ward on the creature our spell targets: declining counters our spell, wasting what we paid for it
+            # (iteration 08, pod 1 g01-e2d0: Snapback's ward {2} declined by the generic 'decline costs' rule)
+            n = int(m.group(1))
+            best = st.best if st is not None else None
+            reserve = parse_cost(best.mana_needed) if best is not None and best.stage in (READY, RISKY) else None
+            ok = st is not None and st.mana.can_pay(parse_cost("{%d}" % n), reserve=reserve)
+            return [self.rec({"choice": "yes" if ok else "no"}, 20.0,
+                             f"ward {{{n}}}: {'pay it' if ok else 'cannot pay without the line mana'}")]
         if "pay {x} to put it onto the battlefield" in low:
             # Transmute Artifact: decline and the card goes to the graveyard (iteration 05, Kinnan goldfish
             # g01-1ec1: Basalt Monolith lost this way with about 9 mana open)
