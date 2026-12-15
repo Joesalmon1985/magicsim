@@ -664,7 +664,7 @@ def test_sisay_engine_pings_with_mount_doom_and_keeps_a_blink():
     d = decide(a, request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, choices=SISAY_CHOICES))
     assert d.params.get("choice") == "aD" and "Mount Doom ping" in d.rationale, d.rationale
     # no mana_plan: with one the bridge picks Doom's first ability, '{T}, Pay 1 life: Add {B}' (gate run g4)
-    assert "mana_plan" not in d.params, d.params
+    assert "mana_plan" not in d.params and d.params.get("auto_tap") is True, d.params
     ab = request(me=_sisay_me(pool=rich, bloom_tapped=True), opps=OPPS, response_type="index",
                  action_type="GAME_CHOOSE_ABILITY", message="Choose spell or ability to play: Mount Doom",
                  choices=[{"index": 0, "description": "{T}, Pay 1 life: Add {B}."},
@@ -1619,7 +1619,7 @@ def test_mount_doom_pings_take_black_and_red_from_untapped_lands():
     d = decide(a, req)
     # the ping goes when Bayou can pay its {B}; it carries no mana_plan (gate run g4: with one the bridge picks Doom's
     # mana ability), so the engine asks which ability and the payment is auto-tapped
-    assert d.params == {"choice": "p108"}, d.params
+    assert d.params == {"choice": "p108", "auto_tap": True}, d.params
 
 
 def test_no_draw_activation_from_a_library_about_to_run_out():
@@ -1741,5 +1741,6 @@ def test_a_mount_doom_ping_goes_without_a_mana_plan():
     req = _replay(r)
     req.player_name = "Sisay"
     d = decide(agent("sisay", name="Sisay"), req)
-    assert d.params == {"choice": "p117"}, (d.params, d.rationale)
+    # auto_tap clears a plan the bridge still holds from the last blink (gate run g5, Sisay g02-8381)
+    assert d.params == {"choice": "p117", "auto_tap": True}, (d.params, d.rationale)
     # the prompt that follows is answered with the ping: test_sisay_engine_pings_with_mount_doom_and_keeps_a_blink

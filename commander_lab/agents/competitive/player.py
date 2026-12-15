@@ -209,6 +209,11 @@ class CompetitivePlayer(GeneralistPlayer):
                 details["mana_plan"] = mp
             elif "mana_plan" in verdict.action:
                 verdict.action = {k: v for k, v in verdict.action.items() if k != "mana_plan"}
+            if not mp and self._picker_takes_mana_ability(ctx, verdict.action):
+                # the bridge keeps a mana_plan that a payment used up exactly (Gaea's Cradle paying all of Emiel's
+                # {3}) and answers the next 'choose ability' prompt with the first ability: gate run g5 (Sisay
+                # g02-8381) still tapped Mount Doom for mana on every ping. auto_tap with no plan clears it
+                verdict.action = dict(verdict.action, auto_tap=True)
         return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000, plan=_compact(details))
 
@@ -223,7 +228,8 @@ class CompetitivePlayer(GeneralistPlayer):
         """With a mana_plan the bridge answers 'Choose spell or ability to play' itself, with the permanent's first
         ability; without one the prompt comes to us. Gate run g4 (Sisay, all five games): every Mount Doom ping
         carried a plan and the bridge chose '{T}, Pay 1 life: Add {B}' - 52 activations, 52 life lost, no damage. A
-        land whose first ability makes mana, activated for another ability, goes without a plan."""
+        land whose first ability makes mana, activated for another ability, goes without a plan (and with auto_tap,
+        which clears a plan the bridge still holds)."""
         chosen = str(action.get("choice", ""))
         c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
         if c is None or c.get("action") != "activate":
