@@ -80,7 +80,11 @@ class Server:
 
     def start(self) -> Server:
         t0 = time.monotonic()
-        self.port = free_port(17171, span=9)  # main port and secondaryBindPort (+8)
+        # main port and secondaryBindPort (+8). COMMANDER_LAB_PORT_BASE moves a run's servers off the default
+        # range, so labs started by separate processes at the same moment do not both pick 17171 before either
+        # server has bound it (free_port only sees ports already bound, and a server binds ~10 s after start)
+        base = int(os.environ.get("COMMANDER_LAB_PORT_BASE") or 17171)
+        self.port = free_port(base, span=9)
         self.dir = self.run_dir / f"server-{self.port}"
         start_server(self.engine, self.group, self.port, self.dir, heap_mb=self.perf.server_heap_mb,
                      extra_jvm=perf_jvm_flags(self.perf), bind="127.0.0.1" if self.perf.loopback else None,
