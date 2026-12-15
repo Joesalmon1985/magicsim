@@ -1397,10 +1397,10 @@ def test_the_hunt_stops_when_finale_is_drawn_and_the_loop_runs_on_for_its_x():
     a = agent("kinnan")
     thr = dict(creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card..."]), id="pT")
     me = _kinnan_me([thr], library=40)
-    me["mana_pool"] = {"C": 4}
+    me["mana_pool"] = {"C": 7}
     assert decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT])).params.get("choice") == "pT"
     me = _kinnan_me([thr], hand=[card("Finale of Devastation", id="pF", mana_cost="{X}{G}{G}")], library=39)
-    me["mana_pool"] = {"C": 4}
+    me["mana_pool"] = {"C": 3}
     d = decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT]))
     assert d.params.get("choice") == "pB" and "Finale of Devastation" in d.rationale, d.rationale
 
@@ -1414,13 +1414,13 @@ def test_without_thrasios_or_finale_the_kinnan_loop_pays_kinnans_dig():
     dig = {"name": "Kinnan, Bonder Prodigy", "id": kin["id"], "action": "activate", "index": 1,
            "playable_abilities": ["{5}{G}{U}: Look at the top five cards of your library..."]}
     seen = []
-    for pool in (0, 1, 2, 3, 4, 5):
+    for pool in range(9):
         me = _kinnan_me()
         me["battlefield"] = [dict(p, id=kin["id"]) if p["name"] == kin["name"] else p for p in me["battlefield"]]
         me["mana_pool"] = {"C": pool}
         seen.append(decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, dig])).params["choice"])
-    assert seen[1:5] == ["pB"] * 4, seen
-    assert seen[5] == kin["id"], seen
+    assert seen[1:8] == ["pB"] * 7, seen
+    assert seen[8] == kin["id"], seen       # 8 floating: the dig's {5}, and 3 left to untap Basalt
 
 
 def test_mulligans_keep_working_mana_and_ship_landless_hands():
@@ -1537,3 +1537,16 @@ def test_sisays_activation_is_not_paid_with_tarnished_citadel():
     d = _gate_payment("sisay-g05-133", "Sisay", "sisay")
     plan = d.params.get("mana_plan", "")
     assert plan and "p68" not in plan.split(","), d.params
+
+
+def test_the_hunt_keeps_basalts_untap_cost_floating():
+    # gate run g2 (Kinnan g02-9361, rounds 8-10): Basalt tapped for 4 and all 4 went on one Thrasios draw, leaving
+    # Basalt tapped with nothing to untap it: one draw a turn with the loop live. The hunt draws at 7 and keeps 3
+    a = agent("kinnan")
+    thr = dict(creature("Thrasios, Triton Hero", 1, 3, rules=["{4}: Scry 1, then reveal the top card..."]), id="pT")
+    picks = []
+    for pool in (4, 5, 6, 7):
+        me = _kinnan_me([thr], library=40)
+        me["mana_pool"] = {"C": pool}
+        picks.append(decide(a, request(me=me, opps=OPPS, choices=[BASALT_UNTAP, THRASIOS_ACT])).params.get("choice"))
+    assert picks == ["pB", "pB", "pB", "pT"], picks

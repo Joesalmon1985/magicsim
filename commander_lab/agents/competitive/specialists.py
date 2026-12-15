@@ -626,9 +626,11 @@ class CardAdviserSpecialist(Specialist):
             floating = pool_total(ctx)
             ok = view.my_turn and view.is_main_phase and not view.stack and st is not None \
                 and st.mana.total + floating >= 7 and st.mana.can_pay("{G}{U}") and n < cap
-            dig_loop = any(r.get("dig") for (t, _l), r in ctx.memory.__dict__.get("cedh_loops", {}).items()
-                           if t == view.turn)
-            score = (32.0 if dig_loop and floating >= 5 else 6.0) if ok else -2.0
+            dig_goals = [r.get("goal", 5) for (t, _l), r in ctx.memory.__dict__.get("cedh_loops", {}).items()
+                         if t == view.turn and r.get("dig")]
+            # a live dig loop digs at its goal, which keeps Basalt's untap floating
+            score = (32.0 if dig_goals and floating >= min(dig_goals) else 6.0 if not dig_goals else -2.0) \
+                if ok else -2.0
             return [self.rec(key, score, f"Kinnan: dig the top five for a non-Human creature ({n} this turn)",
                              adviser="kinnan")]
         if name == "Lion's Eye Diamond":
@@ -1214,7 +1216,7 @@ class LoopExecutionSpecialist(Specialist):
             elif rec.get("dig") and outlets != ["Kinnan, Bonder Prodigy"]:
                 # the dig found Thrasios (or Finale was drawn): switch to the real outlet
                 rec.update(self._goal(ctx, st, outlets), met=False, dig=False, pools=[])
-            elif rec.get("dig") and rec.get("met") and pool_total(ctx) < 5:
+            elif rec.get("dig") and rec.get("met") and pool_total(ctx) < rec["goal"]:
                 digs = self._digs(ctx)
                 if digs > rec.get("digs", 0) and digs < int(ctx.p("kinnan_dig_per_turn", 3)):
                     rec.update(met=False, digs=digs, pools=[])      # the dig was made: loop for the next one
@@ -1296,7 +1298,7 @@ class LoopExecutionSpecialist(Specialist):
         rec = recs[0]
         planned = rec.get("draws", 0)
         drawn = rec.setdefault("outlet", 0)
-        if drawn >= planned or pool_total(ctx) < 4:
+        if drawn >= planned or pool_total(ctx) < (rec["goal"] if rec.get("hunt") else 4):
             return []
         if rec.get("hunt") and (ctx.view.me.library_size <= int(ctx.p("thrasios_keep_library", 5))
                                 or "Finale of Devastation" in st.zones.hand):
@@ -1325,8 +1327,13 @@ class LoopExecutionSpecialist(Specialist):
     def _goal(ctx: Context, st: CedhState, outlets: list[str]) -> dict[str, Any]:
         """The outlet, the pool to reach for it, and an action cap. Finale first: it wins."""
         cap = int(ctx.p("loop_iteration_cap", 60))
+        # a goal that is spent mid-loop keeps the rock's untap cost floating: gate run g2 (Kinnan g02-9361) spent
+        # all 4 of Basalt's mana on one Thrasios draw, left Basalt tapped with an empty pool, and drew one card a
+        # turn in rounds 8-10 with the loop live
+        rock_untap = 4 if "Grim Monolith" in st.zones.battlefield and "Basalt Monolith" not in st.zones.battlefield \
+            else 3
         if outlets == ["Kinnan, Bonder Prodigy"]:
-            return {"for": "Kinnan's dig", "goal": 5, "target": cap, "dig": True,
+            return {"for": "Kinnan's dig", "goal": 5 + rock_untap, "target": cap, "dig": True,
                     "digs": LoopExecutionSpecialist._digs(ctx)}
         if "Finale of Devastation" in st.zones.hand:
             lives = [o.life for o in ctx.view.opponents if o.alive and o.life > 0]
@@ -1342,7 +1349,7 @@ class LoopExecutionSpecialist(Specialist):
             # to the library floor. Gate run g1 (Kinnan g02-246a): 12 draws a turn for three turns, 16 cards drawn
             # in all, and no win in 10 turns with the loop live from round 8
             draws = max(0, lib - keep)
-            return {"for": "Thrasios, Triton Hero", "goal": 4, "draws": draws, "hunt": True,
+            return {"for": "Thrasios, Triton Hero", "goal": 4 + rock_untap, "draws": draws, "hunt": True,
                     "target": max(cap, 10 * draws + 8)}
         draws = max(0, min(lib - keep, int(ctx.p("thrasios_draw_target", 12)), max(2, 10 - hand)))
         return {"for": "Thrasios, Triton Hero", "goal": 4 * draws, "draws": draws, "target": max(cap, 8 * draws + 4)}
