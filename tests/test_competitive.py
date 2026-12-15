@@ -2135,3 +2135,20 @@ def test_tymna_is_deployed_over_engines_that_need_opponents_to_act():
     r = json.loads((ROOT / "tests/fixtures/gate-bf-base-g08-tymna.json").read_text(encoding="utf-8"))["42"]
     name, d = _bf_pick(r)
     assert name == "Tymna the Weaver", d.rationale
+
+
+@pytest.mark.parametrize("game,keep", [("g01", True), ("g02", True), ("g05", True), ("g08", False), ("g09", False)])
+def test_blue_farm_opening_hands(game, keep):
+    # the five first-seven decisions of gate run bf-base that need judgement (seed 7100; the other five are clear):
+    # g01  Joe's demonstration hand: Ancient Tomb, Signet, Confluence, Delta, Starting Town, Brain Freeze, Silence
+    # g02  City of Traitors, Chrome Mox, Misty, Vampiric Tutor, Tithe, Floodcaller, Voice: two lands making three
+    # g05  Arid Mesa, City of Traitors, Demonic Tutor, Fierce Guardianship: shipped as "2 lands", kept five cards
+    # g08  Starting Town + Lotus Petal and Demonic Tutor: one land, a mulligan
+    # g09  two fetches, no tutor, no fast mana: a mulligan
+    from tests.staple_fixtures import agent as scs_agent
+    r = json.loads((ROOT / "tests/fixtures/gate-bf-base-opening-hands.json").read_text(encoding="utf-8"))[game]
+    for a in (agent("bluefarm", name="BlueFarm"), scs_agent("bluefarm", name="BlueFarm")):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = decide(a, req)
+        assert (d.params.get("choice") == "no") == keep, d.rationale

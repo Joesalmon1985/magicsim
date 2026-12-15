@@ -293,9 +293,13 @@ class CedhMulliganSpecialist(Specialist):
             names = {h.name for h in hand}
             for s in st.statuses:
                 pieces = max(pieces, sum(1 for p in s.line.pieces if p in names))
-        sources = lands + fast
+        # a land that adds {C}{C} (Ancient Tomb, City of Traitors) is two mana: gate run bf-base (BlueFarm g05-5f18)
+        # shipped Arid Mesa + City of Traitors + Demonic Tutor + Fierce Guardianship as "2 lands" and kept five cards
+        double = sum(1 for h in hand if h.is_land and any("add {c}{c}" in str(r).lower()
+                                                          for r in ((ctx.catalogue.get(h.name) or {}).get("rules") or [])))
+        sources = lands + fast + double
         score = 0.0
-        why = [f"{lands} lands", f"{fast} fast mana/dorks", f"{tutors} tutors", f"{interaction} interaction",
+        why = [f"{lands} lands" + (f" ({double} making two)" if double else ""), f"{fast} fast mana/dorks", f"{tutors} tutors", f"{interaction} interaction",
                f"{engines} engines", f"{pieces} pieces of one line"]
         lo = ctx.p("cedh_mull_min_sources", 3)
         if sources < lo - (1 if n <= 6 else 0):
