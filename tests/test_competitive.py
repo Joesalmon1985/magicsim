@@ -2003,27 +2003,41 @@ def test_breach_loop_starts_with_led_in_the_graveyard_and_brain_freeze_in_hand()
     assert name == "Underworld Breach" and "breach loop" in d.rationale, d.rationale
 
 
-def test_breach_loop_escapes_lions_eye_diamond_then_cracks_it_for_blue():
+def test_breach_loop_escapes_lions_eye_diamond_and_pays_brain_freeze_with_it():
     import copy
     row = _breach_loop_rows()["147"]          # Breach out, no blue floating, LED in the graveyard
     name, d = _bf_pick(row)
     assert name == "Lion's Eye Diamond" and "breach loop" in d.rationale, d.rationale
-    # LED on the battlefield: sacrifice it (the colour prompt that follows is answered blue)
+    # LED on the battlefield: the bridge never lists its mana ability, so Brain Freeze is cast with a mana_plan that
+    # taps LED (gate run bf-v1, BlueFarm g05-e5ac: LED escaped and never cracked)
     r2 = copy.deepcopy(row)
     me = next(p for p in r2["observation"]["board"] if p.get("is_you"))
     me["graveyard"] = [c for c in me["graveyard"] if c.get("name") != "Lion's Eye Diamond"]
-    me["battlefield"].append({"name": "Lion's Eye Diamond", "id": "pLED", "tapped": False, "rules": []})
-    r2["legal"]["choices"] = [c for c in r2["legal"]["choices"] if c.get("name") != "Lion's Eye Diamond"] + [
-        {"name": "Lion's Eye Diamond", "id": "pLED", "action": "activate",
-         "playable_abilities": ["{T}, Discard your hand, Sacrifice {this}: Add three mana of any one color."]}]
-    name, d = _bf_pick(r2)
-    assert name == "Lion's Eye Diamond" and "blue" in d.rationale, d.rationale
-    # three blue floating: Brain Freeze on ourselves
+    me["battlefield"].append({"name": "Lion's Eye Diamond", "id": "pLED", "tapped": False, "rules": [
+        "{T}, Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."]})
+    r2["legal"]["choices"] = [c for c in r2["legal"]["choices"] if c.get("name") != "Lion's Eye Diamond"]
+    a = agent("bluefarm", name="BlueFarm")
+    req = _replay(r2)
+    req.player_name = "BlueFarm"
+    d = decide(a, req)
+    names = {str(c.get("id")): c.get("name") for c in r2["legal"]["choices"]}
+    assert names.get(str(d.params.get("choice"))) == "Brain Freeze" and d.params.get("mana_plan") == "pLED", d
+    # the colour prompt that follows is answered blue
+    col = copy.deepcopy(r2)
+    col["action_type"] = col["decision_type"] = "GAME_CHOOSE_CHOICE"
+    col["message"] = "Choose color"
+    col["legal"] = {"response_type": "index", "choices": [{"index": i, "description": c} for i, c in
+                                enumerate(["White", "Blue", "Black", "Red", "Green"])]}
+    req = _replay(col)
+    req.player_name = "BlueFarm"
+    d = decide(a, req)
+    assert str(d.params.get("choice")) == "1", d
+    # three blue floating: Brain Freeze on ourselves, paid from the pool
     r3 = copy.deepcopy(row)
     me = next(p for p in r3["observation"]["board"] if p.get("is_you"))
     me["mana_pool"] = {"U": 3}
     name, d = _bf_pick(r3)
-    assert name == "Brain Freeze" and "on ourselves" in d.rationale, d.rationale
+    assert name == "Brain Freeze" and "on ourselves" in d.rationale and not d.params.get("mana_plan"), d.rationale
     # library gone: Thassa's Oracle by escape
     r4 = copy.deepcopy(r3)
     me = next(p for p in r4["observation"]["board"] if p.get("is_you"))
@@ -2033,6 +2047,21 @@ def test_breach_loop_escapes_lions_eye_diamond_then_cracks_it_for_blue():
                                    "playable_abilities": ["Cast Thassa's Oracle with Escape"]})
     name, d = _bf_pick(r4)
     assert name == "Thassa's Oracle", d.rationale       # by the loop, or by the win planner's ready line
+
+
+def test_breach_loop_holds_an_escape_that_would_exile_a_line_piece():
+    # gate run bf-v1 (BlueFarm g01-ba74, round 7): with Breach out, Lotus Petal escaped and its exile took Thassa's
+    # Oracle. With fewer than three spare cards in the graveyard no outside escape is made
+    import copy
+    row = copy.deepcopy(_breach_loop_rows()["147"])
+    me = next(p for p in row["observation"]["board"] if p.get("is_you"))
+    me["graveyard"] = [{"name": n} for n in ("Lotus Petal", "Arid Mesa", "Thassa's Oracle", "Demonic Consultation",
+                                             "Brain Freeze", "Gifts Ungiven")]
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Brain Freeze"]
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"]
+                               if c.get("name") in ("Lotus Petal", "Gifts Ungiven", "Red Elemental Blast")]
+    name, d = _bf_pick(row)
+    assert name not in ("Lotus Petal", "Gifts Ungiven"), d.rationale
 
 
 def test_an_imprinted_chrome_mox_is_a_mana_source_of_the_imprinted_cards_colours():

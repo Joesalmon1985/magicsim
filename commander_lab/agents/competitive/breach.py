@@ -92,10 +92,15 @@ class BreachLoopSpecialist(Specialist):
     # ---- the loop ------------------------------------------------------------------------------------------------
 
     def _step(self, ctx: Context, mem: dict[str, Any]) -> list[Recommendation]:
+        """One step of the loop. The bridge never lists a mana ability as a choice, so Lion's Eye Diamond's mana is
+        spent through a payment: Brain Freeze (or Oracle) is cast with a mana_plan that taps LED, and the colour
+        prompt that follows is answered blue (gate run bf-v1, BlueFarm g05-e5ac: LED escaped, never cracked)."""
         view = ctx.view
         fp = pool(ctx)
         blue, total = fp.get("U", 0), sum(fp.values())
         lib = view.me.library_size
+        led = perm_named(ctx, LED)
+        out = self._guard(ctx)
         # the finish: Oracle enters with its own {U}{U} of devotion
         if lib <= blue_devotion(ctx) + 2:
             for how in ("cast", "escape"):
@@ -103,30 +108,57 @@ class BreachLoopSpecialist(Specialist):
                 if c is None or (how == "escape" and fodder(ctx, ORACLE) < 3):
                     continue
                 if blue >= 2 or ctx_can_pay(ctx, "{U}{U}"):
-                    return [self.rec({"choice": choice_key(c)}, 170.0,
-                                     f"breach loop: Thassa's Oracle with {lib} card(s) in the library, wins")]
-        led_mana = _choice(ctx, LED, "mana")
+                    return out + [self.rec({"choice": choice_key(c)}, 170.0,
+                                           f"breach loop: Thassa's Oracle with {lib} card(s) in the library, wins")]
+                if led is not None:
+                    mem.update(turn=view.turn, colour="U", colour_once=True)
+                    return out + [self.rec({"choice": choice_key(c), "mana_plan": str(led.id)}, 170.0,
+                                           f"breach loop: Thassa's Oracle paid by Lion's Eye Diamond ({lib} cards left), wins")]
         if lib > 0:
             freeze = _choice(ctx, FREEZE, "cast") or (
                 _choice(ctx, FREEZE, "escape") if fodder(ctx, FREEZE) >= 3 else None)
-            if freeze is not None and ((blue >= 1 and total >= 2) or (total == 0 and led_mana is None
-                                                                       and ctx_can_pay(ctx, "{1}{U}"))):
-                mem.update(turn=view.turn, freezes=mem.get("freezes", 0) + 1)
+            if freeze is not None:
                 it = intent(FREEZE, targets=[view.me.name],
-                            answers={"change this": "no", "choose the order": "no"}, decisions=80)
-                return [self.rec({"choice": choice_key(freeze)}, 160.0,
-                                 f"breach loop: Brain Freeze on ourselves ({lib} cards left)",
-                                 line="breach_led_brainfreeze", combo_intent=it)]
-        if led_mana is not None:
-            mem.update(turn=view.turn, colour="U", colour_once=True)
-            return [self.rec({"choice": choice_key(led_mana)}, 160.0,
-                             "breach loop: sacrifice Lion's Eye Diamond for blue", line="breach_led_brainfreeze",
-                             combo_intent=intent(LED, ability="add"))]
-        led = _choice(ctx, LED, "cast") or (_choice(ctx, LED, "escape") if fodder(ctx, LED) >= 3 else None)
-        if led is not None and (lib > 0 or _choice(ctx, ORACLE, "cast") or _choice(ctx, ORACLE, "escape")):
-            return [self.rec({"choice": choice_key(led)}, 160.0, "breach loop: Lion's Eye Diamond",
-                             line="breach_led_brainfreeze")]
-        return []
+                            answers={"change this": "no", "choose the order": "no", "already selected": "no"},
+                            decisions=80)
+                action = {"choice": choice_key(freeze)}
+                why = f"breach loop: Brain Freeze on ourselves ({lib} cards left)"
+                if (blue >= 1 and total >= 2) or (total < 2 and ctx_can_pay(ctx, "{1}{U}")):
+                    pass
+                elif led is not None:
+                    action["mana_plan"] = str(led.id)
+                    mem.update(colour="U", colour_once=True)
+                    why += ", paid by Lion's Eye Diamond"
+                else:
+                    freeze = None
+                if freeze is not None:
+                    mem.update(turn=view.turn, freezes=mem.get("freezes", 0) + 1)
+                    return out + [self.rec(action, 160.0, why, line="breach_led_brainfreeze", combo_intent=it)]
+        if led is None:
+            c = _choice(ctx, LED, "cast") or (_choice(ctx, LED, "escape") if fodder(ctx, LED) >= 3 else None)
+            if c is not None and (lib > 0 or _choice(ctx, ORACLE, "cast") or _choice(ctx, ORACLE, "escape")):
+                return out + [self.rec({"choice": choice_key(c)}, 160.0, "breach loop: Lion's Eye Diamond",
+                                       line="breach_led_brainfreeze")]
+        return out
+
+    def _guard(self, ctx: Context) -> list[Recommendation]:
+        """With Breach out, an escape outside the loop spends three graveyard cards the loop needs, and once the spare
+        cards run out the exile takes line pieces: gate run bf-v1 (BlueFarm g01-ba74, round 7) escaped Grinding
+        Station, Intuition and Lotus Petal, and the Petal's escape exiled Thassa's Oracle."""
+        out = []
+        live = (_choice(ctx, FREEZE, "cast") or _choice(ctx, FREEZE, "escape")
+                or any(str(c.get("name")) == FREEZE for c in ctx.view.me.graveyard if isinstance(c, dict)))
+        for c in ctx.choices:
+            name = str(c.get("name") or "")
+            if not _escape(c) or name in (LED, FREEZE, ORACLE):
+                continue
+            if fodder(ctx, name) < 3:
+                out.append(self.rec({"choice": choice_key(c)}, -80.0,
+                                    f"breach loop: escaping {name} would exile a line piece"))
+            elif live:
+                out.append(self.rec({"choice": choice_key(c)}, -25.0,
+                                    f"breach loop: {name}'s escape spends fuel the loop needs"))
+        return out
 
     def _start(self, ctx: Context, mem: dict[str, Any]) -> list[Recommendation]:
         """Cast Breach when the loop can run this turn: LED and Brain Freeze in hand or graveyard, Oracle not lost,
@@ -160,7 +192,7 @@ class BreachLoopSpecialist(Specialist):
 
     def _colour(self, ctx: Context, mem: dict[str, Any]) -> list[Recommendation]:
         msg = (ctx.req.message or "").lower()
-        if mem.get("turn") != ctx.view.turn or not mem.get("colour_once") or ("color" not in msg and "colour" not in msg):
+        if not mem.get("colour_once") or ("color" not in msg and "colour" not in msg):
             return []
         mem["colour_once"] = False
         want = {"U": "blue", "B": "black", "R": "red", "W": "white", "G": "green"}[mem["colour"]]
