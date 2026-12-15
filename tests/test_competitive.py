@@ -2032,4 +2032,4 @@ def test_breach_loop_escapes_lions_eye_diamond_then_cracks_it_for_blue():
     r4["legal"]["choices"].append({"name": "Thassa's Oracle", "id": "pTO", "action": "activate",
                                    "playable_abilities": ["Cast Thassa's Oracle with Escape"]})
     name, d = _bf_pick(r4)
-    assert name == "Thassa's Oracle" and "wins" in d.rationale, d.rationale
+    assert name == "Thassa's Oracle", d.rationale       # by the loop, or by the win planner's ready line

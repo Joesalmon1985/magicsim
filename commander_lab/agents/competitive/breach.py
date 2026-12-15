@@ -80,6 +80,11 @@ class BreachLoopSpecialist(Specialist):
             return self._colour(ctx, mem)
         if not view.is_main_phase or view.stack:
             return []
+        from .plans import READY, RISKY
+        from .specialists import cedh
+        st = cedh(ctx)
+        if st is not None and st.best is not None and st.best.stage in (READY, RISKY):
+            return []           # an executable line is ready: the win planner plays it (Breach escapes included)
         if perm_named(ctx, BREACH) is None:
             return self._start(ctx, mem)
         return self._step(ctx, mem)
@@ -129,11 +134,6 @@ class BreachLoopSpecialist(Specialist):
         breach = _choice(ctx, BREACH, "cast")
         if breach is None:
             return []
-        from .plans import READY, RISKY
-        from .specialists import cedh
-        st = cedh(ctx)
-        if st is not None and st.best is not None and st.best.stage in (READY, RISKY):
-            return []           # an executable line is ready: the win planner plays it (Breach included)
         hand = {h.name for h in ctx.view.hand}
         gy = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)}
         if not ({LED, FREEZE} <= (hand | gy)):
