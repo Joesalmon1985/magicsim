@@ -1237,3 +1237,13 @@ def test_a_ritual_counts_only_after_paying_for_it():
                              ManaSource("c", "Island", [[Unit("Island", frozenset("U"))]])])
     assert can_pay_with_hand(plan, "{U}{U}{1}{B}", ["Dark Ritual"])          # Sea pays the Ritual, BBB covers the rest
     assert not can_pay_with_hand(plan, "{U}{U}{U}{1}{B}", ["Dark Ritual"])   # the Sea cannot be both
+
+
+def test_a_pitch_spell_takes_its_alternative_cost_when_the_mana_is_not_there():
+    # iteration 08 (pod 1, g01-e2d0): Force of Negation chosen as a pitch counter, then the alternative-cost prompt
+    # paid the normal {1}{U}{U}, which was not available: the cast was rolled back (19 such casts in pods 1-2)
+    rows = json.loads((ROOT / "tests/fixtures/iter08-pod1-kinnan.json").read_text(encoding="utf-8"))
+    req = _replay(rows["28"])
+    req.player_name = "Kinnan"
+    d = decide(agent("kinnan", name="Kinnan"), req)
+    assert d.params == {"choice": "0"}, d.rationale

@@ -874,12 +874,14 @@ class CedhAskSpecialist(Specialist):
     """Questions with strategic weight in cEDH, and a bound on repeated optional payments (no multikicker loop)."""
 
     id = "cedh_ask"
-    kinds = ("ask", "amount", "choose_ability")
+    kinds = ("ask", "amount", "choose_ability", "choose_choice")
 
     def evaluate(self, ctx: Context) -> list[Recommendation]:
         msg = (ctx.req.message or "")
         low = msg.lower()
         st = cedh(ctx)
+        if ctx.kind == "choose_choice":
+            return self._alternative_cost(ctx, st) if "alternative cost" in low else []
         mem = ctx.memory
         counts = mem.__dict__.setdefault("cedh_ask_counts", {})
         key = (ctx.view.turn, ctx.view.step, re.sub(r"\d+", "N", low)[:60])
@@ -950,6 +952,28 @@ class CedhAskSpecialist(Specialist):
         if "exchange his text box" in low or "exchange" in low and "text box" in low:
             return [self.rec({"choice": "no"}, 8.0, "Deadpool: keep our own text box")]
         return []
+
+    def _alternative_cost(self, ctx: Context, st: CedhState | None) -> list[Recommendation]:
+        """'You may choose an alternative cost': the generalist always paid the normal cost, so a pitch or free spell
+        cast without the mana was rolled back (iteration 08, pods 1-2: Force of Negation, Fierce Guardianship and
+        Snapback chosen 19 times, never cast). The alternative is taken when the normal cost cannot be paid now, or
+        when it costs no card (Fierce Guardianship with our commander out)."""
+        if st is None:
+            return []
+        normal = next((c for c in ctx.choices if "no alternative cost" in str(c.get("description", "")).lower()), None)
+        alts = [c for c in ctx.choices if c is not normal]
+        if normal is None or not alts:
+            return []
+        cost_text = str(normal.get("description", "")).split(":", 1)[-1]
+        payable = st.mana.can_pay(parse_cost(cost_text))
+        out = []
+        for c in alts:
+            d = str(c.get("description", "")).lower()
+            free = not any(w in d for w in ("exile", "discard", "sacrifice", "return", "pay"))
+            if not payable or free:
+                why = "normal cost not payable now" if not payable else "free alternative"
+                out.append(self.rec({"choice": choice_key(c)}, 10.0, f"alternative cost: {why}"))
+        return out
 
     def _ability_choice(self, ctx: Context, st: CedhState | None, low: str) -> list[Recommendation]:
         """'Choose spell or ability to play: X' (while a cost is being paid, PaymentSpecialist's colour pick, at 30, leads).
