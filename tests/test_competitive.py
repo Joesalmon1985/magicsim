@@ -1913,3 +1913,22 @@ def test_chrome_mox_imprints_a_spare_card_not_a_combination_piece():
     req = _replay(row)
     req.player_name = "BlueFarm"
     assert decide(agent("bluefarm", name="BlueFarm"), req).params == {"choice": "p123"}
+
+
+def test_goldfish_gate_counts_a_first_turn_missing_from_the_game_log(tmp_path):
+    # gate run g9 (RogThras g05-cf39): the pilot moved first, its round-1 turn left no state in game_events.jsonl,
+    # and the gate reported 'own turn 9' for a pilot that had played all 10
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("goldfish_gate", ROOT / "scripts" / "goldfish_gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    (tmp_path / "privileged").mkdir()
+    (tmp_path / "decisions").mkdir()
+    log = [{"turn": 1, "active_player": "Sisay"}, {"turn": 2, "active_player": "RogThras"},
+           {"turn": 2, "active_player": "Sisay"}]
+    (tmp_path / "privileged" / "game_events.jsonl").write_text("\n".join(json.dumps(e) for e in log), encoding="utf-8")
+    dec = [{"turn": 1, "active_player": "RogThras"}, {"turn": 1, "active_player": "Sisay"},
+           {"turn": 2, "active_player": "RogThras"}]
+    (tmp_path / "decisions" / "seat3.jsonl").write_text("\n".join(json.dumps(r) for r in dec), encoding="utf-8")
+    assert gate.own_turns(tmp_path, "RogThras") == 1
+    assert gate.own_turns(tmp_path, "RogThras", 3) == 2

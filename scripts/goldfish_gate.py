@@ -76,8 +76,25 @@ def run(label: str, decks: list[str], games: int, own_turns: int, max_decisions:
 
 # ---- reading a finished game ----------------------------------------------------------------------------------------
 
-def own_turns(game_dir: Path, pilot: str) -> int:
-    """How many turns the pilot started (each change of active player to the pilot counts once)."""
+def own_turns(game_dir: Path, pilot: str, seat: int | None = None) -> int:
+    """How many turns the pilot started: each change of active player to the pilot in the game log counts once, or
+    the rounds in which the pilot's own decisions show it active, whichever is more. Gate run g9 (RogThras
+    g05-cf39): the pilot moved first and its first turn left no state in the game log, so the log alone said 9."""
+    rounds: set[int] = set()
+    dec = game_dir / "decisions" / f"seat{seat}.jsonl"
+    if seat is not None and dec.exists():
+        with dec.open(encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if r.get("active_player") == pilot and isinstance(r.get("turn"), int):
+                    rounds.add(r["turn"])
+    return max(len(rounds), _log_turns(game_dir, pilot))
+
+
+def _log_turns(game_dir: Path, pilot: str) -> int:
     n, last = 0, None
     path = game_dir / "privileged" / "game_events.jsonl"
     if not path.exists():
@@ -152,7 +169,7 @@ def summarise(label: str, decks: list[str], own_limit: int) -> dict[str, list[di
             if seat is None:
                 seat = next((int(k) for k, v in json.loads((gdir / "agents.json").read_text(encoding="utf-8")).items()
                              if (v.get("agent") or {}).get("kind") == "competitive"), 0)
-            n = own_turns(gdir, pilot)
+            n = own_turns(gdir, pilot, seat)
             winner, status, reason = g.get("winner"), g.get("status"), g.get("termination_reason")
             tele = g.get("telemetry") or {}
             if isinstance(tele, str):
