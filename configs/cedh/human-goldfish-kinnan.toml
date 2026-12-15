@@ -1,0 +1,38 @@
+# Goldfish demonstration: YOU play Kinnan against three seats that never cast, attack or block.
+# Same engine seed and seating as game 1 of the goldfish gate (scripts/goldfish_gate.py, seed 1282228891),
+# so the library starts in the same order the CCA-001 pilot saw. Aim: win within 10 of your own turns.
+#
+#   .\lab.cmd play --config configs\cedh\human-goldfish-kinnan.toml
+
+[game]
+max_runtime_minutes = 240
+engine_seed = true
+
+[sim]
+games = 1
+concurrency = 1
+seed = 1282228891
+rotate_seats = false
+
+[perf]
+recording = "full"
+
+[[seats]]
+name = "BlueFarm"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+
+[[seats]]
+name = "Kinnan"
+type = "human"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+
+[[seats]]
+name = "Sisay"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/sisay.txt"
+
+[[seats]]
+name = "RogThras"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/rogthras.txt"
