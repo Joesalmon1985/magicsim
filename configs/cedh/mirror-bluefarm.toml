@@ -1,0 +1,61 @@
+# Blue Farm mirror: two CSI-001 seats and two reference seats (BlueFarm-Reference-v1, CCA-001 with SCS-001), all
+# on the same Blue Farm list, in a real four-player game. Seats rotate every game, so each pilot sits in each
+# position equally often over a multiple of four games. Simulation mode, no LLM.
+#
+#   .\lab.cmd sim --config configs\cedh\mirror-bluefarm.toml --games 24
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 5
+engine_seed = true
+max_turns = 60                     # 15 rounds of four turns: the rest is a draw
+
+[sim]
+games = 24
+concurrency = 4
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "CSI_A"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/csi-001.toml"
+
+[[seats]]
+name = "REF_A"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/cca-001-scs.toml"
+
+[[seats]]
+name = "CSI_B"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/csi-001.toml"
+
+[[seats]]
+name = "REF_B"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/cca-001-scs.toml"
