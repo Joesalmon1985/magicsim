@@ -672,7 +672,7 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
     if kind == "beseech":
         s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
         if "free" in a.extra and can_bargain(s) and card_cost(a.target, catalogue).total <= 4:
-            return beseech_free(s2, a.target, catalogue)
+            return beseech_free(bargained(s2), a.target, catalogue)
         return s2
     s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
     if kind == "random":
@@ -686,9 +686,46 @@ BARGAIN = ("Lotus Petal", "Lion's Eye Diamond", "Chrome Mox", "Mox Diamond", "Mo
            "Arcane Signet", "Fellwar Stone", "Mox Amber", "Jeweled Lotus")
 
 
+BARGAIN_ENCHANTMENTS = ("Smothering Tithe",)
+
+
+def bargain_victim(s: AState, allowed: frozenset[str] | None = None) -> str | None:
+    """The permanent Beseech the Mirror's bargain sacrifices: a token, else a tapped mana artifact (spent this turn),
+    else an expendable enchantment, else an untapped mana artifact. Never a piece of a route (Underworld Breach)."""
+    names = [n for n in sorted(s.battlefield) if allowed is None or n in allowed]
+    tapped = {x.name for x in s.tapped}
+    tiers = (
+        [n for n in names if n.endswith("Token")],
+        [n for n in names if n in BARGAIN and n in tapped],
+        [n for n in names if n in BARGAIN_ENCHANTMENTS],
+        [n for n in names if n in BARGAIN],
+    )
+    return next((t[0] for t in tiers if t), None)
+
+
 def can_bargain(s: AState) -> bool:
     """Beseech the Mirror's bargain: an artifact, enchantment or token to sacrifice."""
-    return any(n in BARGAIN or n.endswith("Token") for n in s.battlefield)
+    return bargain_victim(s) is not None
+
+
+def bargained(s: AState) -> AState:
+    """`s` with the bargain's sacrifice made (its mana source gone)."""
+    v = bargain_victim(s)
+    if v is None:
+        return s
+
+    def drop(srcs):
+        out, gone = [], False
+        for x in srcs:
+            if not gone and x.name == v:
+                gone = True
+                continue
+            out.append(x)
+        return tuple(out)
+    return replace(s, battlefield=s.battlefield - {v}, tapped=drop(s.tapped) if v in {x.name for x in s.tapped}
+                   else s.tapped, sources=s.sources if v in {x.name for x in s.tapped} else drop(s.sources),
+                   artifacts=max(0, s.artifacts - (1 if v in BARGAIN else 0)),
+                   graveyard=s.graveyard if v.endswith("Token") else s.graveyard | {v})
 
 
 def beseech_free(s: AState, card: str, catalogue: Any) -> AState | None:

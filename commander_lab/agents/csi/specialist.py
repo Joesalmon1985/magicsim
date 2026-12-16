@@ -20,7 +20,8 @@ from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .knowledge import knowledge
-from .model import (LED, ORACLE, PARTNERS, Act, AState, actions, apply, beseech_free, card_cost, card_types,
+from .model import (LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+                    card_cost, card_types,
                     fetch_targets, land_source)
 
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -49,6 +50,8 @@ class CsiSpecialist(Specialist):
             return self._priority(ctx, csi)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
             return self._free_cast(ctx, csi)
+        if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("bargain"):
+            return self._bargain(ctx, csi)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             names = [_name(c) for c in ctx.choices if c.get("name")]
             if not names:
@@ -61,6 +64,12 @@ class CsiSpecialist(Specialist):
                 return self._lose_from(ctx, csi, "hand")
             if all(n in s.graveyard for n in names) and "exile" in msg:
                 return self._lose_from(ctx, csi, "graveyard")
+            if all(n in s.battlefield for n in names) and "sacrifice" in msg and \
+                    _resolving_source(ctx) == "Beseech the Mirror":
+                v = bargain_victim(s, frozenset(names))
+                c = next((c for c in ctx.choices if _name(c) == v), None)
+                if c is not None:
+                    return [self.rec({"choice": choice_key(c)}, 150.0, f"bargain: sacrifice {v}", csi_level=4)]
         return []
 
     # -- priority --------------------------------------------------------------------------------------------
@@ -148,6 +157,51 @@ class CsiSpecialist(Specialist):
         if vf.value > vh.value + self.p("csi_progress_margin", 1.0):
             return [self.rec({"choice": "yes"}, 60.0, f"cast {card} free: {vf.value:.1f} vs to hand {vh.value:.1f}",
                              csi_level=5)]
+        return []
+
+    def _bargain(self, ctx: Context, csi) -> list[Recommendation]:
+        """Beseech the Mirror's bargain: sacrifice a permanent so the found card (mana value 4 or less) may be cast
+        free. Compared on the route pieces and the context's tutor targets: cast free (bargained) against taken to
+        hand (csi-dev40a g07: the plan's free Oracle was declined by the staple, which kept every mana artifact)."""
+        if _resolving_source(ctx) != "Beseech the Mirror":
+            return []
+        s: AState = csi.state
+        if bargain_victim(s) is None:
+            return []
+        V = ctx.csi_valuer  # type: ignore[attr-defined]
+        from .planner import ROUTES
+        after = len(ctx.view.stack or []) <= 1 and ctx.view.my_turn and ctx.view.is_main_phase
+        names = [n for n in dict.fromkeys([p for r in ROUTES for p in r.pieces] + [n for n, _v in csi.tutor_targets])
+                 if n in s.library]
+        best_free, best_hand = None, None
+        for n in names:
+            held = replace(_to_hand(s, n), sorcery=after)
+            vh = V.value(held)
+            if best_hand is None or vh.value > best_hand[0].value:
+                best_hand = (vh, n)
+            if card_cost(n, ctx.catalogue).total <= 4:
+                free = beseech_free(bargained(_to_hand(s, n)), n, ctx.catalogue)
+                if free is not None:
+                    vf = V.value(free)
+                    if best_free is None or vf.value > best_free[0].value:
+                        best_free = (vf, n)
+        if best_free is None:
+            return []
+        vf, nf = best_free
+        vh, nh = best_hand if best_hand else (None, "")
+        ctx.csi_candidates = [(round(vf.value, 2), f"bargain, cast {nf} free")] + (  # type: ignore[attr-defined]
+            [(round(vh.value, 2), f"no bargain, {nh} to hand")] if vh else [])
+        victim = bargain_victim(s)
+        if vf.win_now.won:
+            return [self.rec({"choice": "yes"}, 320.0, f"bargain {victim}: cast {nf} free, verified win "
+                             f"({vf.win_now.won}) " + " ; ".join(vf.win_now.sequence[:4]), csi_level=3)]
+        margin = self.p("csi_progress_margin", 1.0)
+        if vh is None or vf.value > vh.value + margin:
+            return [self.rec({"choice": "yes"}, 60.0, f"bargain {victim}: cast {nf} free {vf.value:.1f} vs "
+                             f"{nh} to hand {(vh.value if vh else float('nan')):.1f}", csi_level=5)]
+        if vh.value > vf.value + margin:
+            return [self.rec({"choice": "no"}, 60.0, f"no bargain: {nh} to hand {vh.value:.1f} vs cast {nf} free "
+                             f"{vf.value:.1f}", csi_level=5)]
         return []
 
     def _hold_interaction(self, ctx: Context) -> list[Recommendation]:

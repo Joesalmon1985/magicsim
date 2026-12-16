@@ -290,3 +290,19 @@ def test_starting_town_pays_a_coloured_pip_by_explicit_plan():
     # Pact's {B}; the cast was undone and Oracle's trigger resolved for nothing
     r, d = _g09_pact()
     assert "p16:1" in str(d.params.get("mana_plan")), d.params
+
+
+def test_beseech_bargains_an_expendable_permanent_when_the_free_cast_wins():
+    # csi-dev40a g07: the plan's free Thassa's Oracle was declined by the staple (it keeps every mana permanent);
+    # Smothering Tithe is expendable and the untapped Mox Diamond still pays for Tainted Pact
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g07-bargain.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g07:137"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert d.params.get("choice") == "yes", d.rationale
+    assert "bargain Smothering Tithe" in d.rationale and "verified win" in d.rationale, d.rationale
+    from commander_lab.agents.csi.model import Src, bargain_victim
+    s = AState(hand=(), sources=(Src("Mox Diamond", "WUBRG"),), tapped=(Src("Sol Ring", "CC"),),
+               battlefield=frozenset({"Mox Diamond", "Sol Ring", "Underworld Breach", "Smothering Tithe"}))
+    assert bargain_victim(s) == "Sol Ring"     # spent this turn; never Underworld Breach
