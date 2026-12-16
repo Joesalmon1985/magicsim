@@ -25,7 +25,7 @@ from typing import Any
 
 from .knowledge import knowledge
 from .model import (replace, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
-                    card_types, dig_probability, may_win, next_turn, relevant_cards, src_colours, tymna_draws, TYMNA)
+                    card_types, dig_probability, may_win, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
     "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
@@ -305,6 +305,9 @@ class Valuer:
         mana = len(s.sources) + len(s.tapped) + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
         score += 1.5 * colour_fit(s)
+        # setup spells in hand next turn's sources could not cast: a small cost per card, so a land or fetch choice
+        # covers them, while a castable card found by a tutor changes nothing
+        score -= 0.6 * min(uncastable_next(s, self.catalogue), 3)
         return score * self.p.progress_weight
 
     def value(self, s: AState, *, horizon: bool = True) -> Valuation:
@@ -433,6 +436,27 @@ COLOUR_WORTH = {"U": (3.0, 2.0), "B": (2.5, 0.8), "R": (1.0, 0.3), "W": (0.6, 0.
 # (csi-dev40e: Tymna never reached play in 12 of 35 games, rarely castable for want of {W})
 W_FOR_TYMNA = 2.0
 FIT_MAX = sum(a + b for a, b in COLOUR_WORTH.values()) - COLOUR_WORTH["W"][0] + W_FOR_TYMNA
+
+
+# the spells cast to set up a win: the Oracle and its partners are left out, cast on the win turn with its mana
+# (counting them had Demonic Tutor find Diabolic Intent over a Thassa's Oracle not yet castable)
+KEY_FX = ("tutor", "ad_nauseam", "necro", "wheel")
+
+
+def uncastable_next(s: AState, catalogue: Any) -> int:
+    """How many setup spells in hand (tutors, Ad Nauseam, Necropotence, Wheel of Fortune) next turn's sources could not pay
+    for, each alone (csi-dev40e g37: Arid Mesa fetched Volcanic Island with Necropotence and Enlightened Tutor in
+    hand and one {B} source; Scrubland covered both)."""
+    nt = replace(s, sources=s.sources + s.tapped, tapped=(), pool=())
+    n = 0
+    for h in set(s.hand):
+        k = knowledge(h)
+        if k is None or k.fx not in KEY_FX:
+            continue
+        cost = card_cost(h, catalogue)
+        if cost.total and pay(nt, cost) is None:
+            n += 1
+    return n
 
 
 def colour_fit(s: AState) -> float:

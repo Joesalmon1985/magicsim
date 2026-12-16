@@ -664,3 +664,21 @@ def test_temporary_mana_with_nothing_to_spend_it_on_is_held():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert _pick(fx["g40e:54"], d) != "Rain of Filth", d.rationale
+
+
+def test_progress_counts_the_key_spells_next_turns_sources_could_not_cast():
+    # csi-dev40e g37: Arid Mesa fetched Volcanic Island with Enlightened Tutor in hand and no {W} source
+    from commander_lab.agents.csi.planner import uncastable_next
+    cat = _catalogue()
+    base = dict(hand=("Enlightened Tutor", "Demonic Tutor"), tapped=(), pool=(), graveyard=frozenset(),
+                exile=frozenset(), library=frozenset(), library_size=60, battlefield=frozenset())
+    sea = Src("Underground Sea", "UB", 1, land=True)
+    volcanic = AState(sources=(sea, Src("Volcanic Island", "UR", 1, land=True)), **base)
+    scrubland = AState(sources=(sea, Src("Scrubland", "WB", 1, land=True)), **base)
+    assert uncastable_next(scrubland, cat) == 0 and uncastable_next(volcanic, cat) == 1
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40e-g37-fetch.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g37e:76"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(fx["g37e:76"], d) != "Volcanic Island", d.rationale
