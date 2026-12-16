@@ -182,6 +182,11 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         if ours:
             return Move("pass", reason=f"waiting for Thassa's Oracle's trigger before {st.act.label()}")
         return Move("abandon", reason="Thassa's Oracle's trigger did not arrive")
+    if ours and not st.before.oracle_trigger:
+        # the model resolves each step before the next: a step under our own spell goes after it resolves
+        # (csi-fresh100 g55: Lion's Eye Diamond was cracked with Demonic Tutor still on the stack, so the hand it
+        # discarded did not yet hold the Demonic Consultation the plan escaped next)
+        return Move("pass", reason=f"waiting for {', '.join(sorted(on_stack))} to resolve before {st.act.label()}")
     offered = [c for c in choices if acts_for_choice(c, [st.act], s)]
     if offered and st.engine_only:
         return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")

@@ -1018,3 +1018,19 @@ def test_another_land_drop_sacrifices_city_of_traitors():
     s2 = apply(s, Act("land", "Tundra"), cat)
     assert "City of Traitors" not in s2.battlefield
     assert [x.name for x in s2.sources] == ["Tundra"]
+
+
+def test_a_plan_step_waits_for_our_own_spell_to_resolve():
+    # csi-fresh100 g55: Lion's Eye Diamond was cracked with Demonic Tutor still on the stack, so the hand it discarded
+    # did not yet hold the Demonic Consultation the plan escaped next
+    from commander_lab.agents.csi.model import AState, Act, LED
+    from commander_lab.agents.csi.specialist import _acts_for_choice
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan, next_action
+    s = AState(hand=(), sources=(), battlefield=frozenset({LED}), my_turn=True)
+    plan = TurnPlan(turn=10, objective="verified win", kind="victory", steps=[Step(Act("crack", LED), s, s)])
+    choices = [{"id": "p9", "name": LED, "action": "activate"}]
+    stack = [{"name": "Demonic Tutor", "controller": "BlueFarm"}]
+    mv = next_action(plan, s, choices, stack, "BlueFarm", csi_agent().catalogue, _acts_for_choice)
+    assert mv.kind == "pass", mv
+    mv = next_action(plan, s, choices, [], "BlueFarm", csi_agent().catalogue, _acts_for_choice)
+    assert mv.kind == "choice", mv
