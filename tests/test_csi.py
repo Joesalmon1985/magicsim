@@ -473,3 +473,16 @@ def test_a_response_to_our_own_spell_is_valued_with_that_spell_resolving():
         req.player_name = "BlueFarm"
         d = a.decide(req)
     assert _pick(fx["g01c:125"], d) != "Intuition", d.rationale
+
+
+def test_a_pile_prompt_builds_the_pile_the_cast_was_valued_with():
+    # csi-dev40c g06: Gifts Ungiven was cast for a verified Breach-loop pile; the pick, valued with the spell on the
+    # stack among ten cards taken alphabetically, built a pile of four tutors
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40c-g06-gifts.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    a = csi_agent()
+    for key in ("g06c:242", "g06c:249"):
+        req = _replay(fx[key])
+        req.player_name = "BlueFarm"
+        d = a.decide(req)
+    assert _pick(fx["g06c:249"], d) in ("Ad Nauseam", "Brain Freeze", "Lotus Petal", "Thassa's Oracle"), d.rationale

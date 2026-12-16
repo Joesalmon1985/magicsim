@@ -355,12 +355,19 @@ class CsiSpecialist(Specialist):
         return out
 
     def _pile(self, ctx: Context, csi, k, names: list[str]) -> list[Recommendation]:
-        """Intuition / Gifts Ungiven: choose the pile whose worst opponent choice is best for us."""
-        s: AState = csi.state
+        """Intuition / Gifts Ungiven: choose the pile whose worst opponent choice is best for us; the pile CSI's
+        cast was valued with when it is all here (csi-dev40c g06: Gifts Ungiven was cast for a verified Breach-loop
+        pile, and the pick, valued with the spell still on the stack among ten cards taken alphabetically, built a
+        pile of four tutors)."""
+        s: AState = _after_resolution(ctx, csi.state)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         size, get = int(k.params.get("pile", 3)), int(k.params.get("get", 1))
         mem = ctx.memory.__dict__.setdefault("csi_pile", {})
         key = (ctx.view.turn, k.name, s.library_size)
+        pend = ctx.memory.__dict__.get("csi_pending", {}).get(k.name)
+        planned = list(pend[2]) if pend and pend[0] == ctx.view.turn and pend[1] == "pile" else []
+        if mem.get("key") != key and planned and set(planned) <= set(names):
+            mem.update(key=key, pile=planned, worst=V.p.win_next)
         if mem.get("key") != key:
             cands = [n for n in sorted(set(names)) if knowledge(n) and (knowledge(n).layer == "deck" or knowledge(n).fx in
                      ("tutor", "ritual", "petal", "led", "ad_nauseam", "necro"))][:10]
@@ -503,9 +510,10 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
 
 def _after_resolution(ctx: Context, s: AState) -> AState:
     """`s` once the spell resolving now (a tutor at its search, Beseech at its free-cast offer) has left the stack:
-    with nothing under it, on our main phase, sorcery speed is back (csi-dev40a g19: Diabolic Intent's search
-    was valued with Thassa's Oracle uncastable, and took Demonic Tutor over the Consultation that won)."""
-    if len(ctx.view.stack or []) <= 1 and ctx.view.my_turn and ctx.view.is_main_phase:
+    with only our own items under it, on our main phase, sorcery speed is back (csi-dev40a g19: Diabolic Intent's
+    search was valued with Thassa's Oracle uncastable, and took Demonic Tutor over the Consultation that won)."""
+    if all(_ours_item(ctx, it) for it in (ctx.view.stack or [])) and not s.oracle_trigger and ctx.view.my_turn \
+            and ctx.view.is_main_phase:
         return replace(s, sorcery=True)
     return s
 
