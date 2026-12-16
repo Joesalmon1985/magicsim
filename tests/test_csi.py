@@ -1100,3 +1100,18 @@ def test_lands_under_rain_of_filth_are_black_sources():
     agent.decide(req)
     rain = [x for x in agent.csi_last.state.sources if x.name.endswith("(sacrifice)")]
     assert len(rain) >= 3 and all(x.colours == "B" and x.one_shot for x in rain), agent.csi_last.state.sources
+
+
+def test_a_running_plan_leaves_a_pool_payment_to_the_mana_adviser():
+    # csi-dev40n g04: 'Pay {2} Gifts Ungiven' (white and black floating) came while the plan waited for Gifts to
+    # resolve; the plan's pass cancelled the cast and the Breach line was lost
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40n-g04-paymana.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    d = None
+    for k in ("g04n:266", "g04n:267", "g04n:268"):
+        req = _replay(fx[k])
+        req.player_name = "BlueFarm"
+        d = agent.decide(req)
+    assert agent.turn_plan is not None
+    assert d.params.get("choice") != "no", d.rationale

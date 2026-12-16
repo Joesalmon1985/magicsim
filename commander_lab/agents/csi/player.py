@@ -296,6 +296,10 @@ class CsiPlayer(CompetitivePlayer):
             self.turn_plan = None
             return None, ""
         tp = self.csi_stats["turn_plans"]
+        if ctx.req.action_type == "GAME_PLAY_MANA":
+            # paying a step's cost from the pool is not a priority decision: a pass cancels the cast (csi-dev40n g04:
+            # 'Pay {2} Gifts Ungiven' with white and black floating was answered with the plan's 'waiting' pass)
+            return None, ""
         if kind == "priority":
             s = self._plan_state(ctx)
             mv = next_action(plan, s, ctx.choices, list(ctx.view.stack or []), ctx.view.me.name, self.catalogue,
