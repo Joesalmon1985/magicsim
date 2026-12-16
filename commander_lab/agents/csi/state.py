@@ -52,7 +52,9 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         if not p.is_land:
             devotion += blue_pips(p.name, ctx.catalogue)
         card = dict(p.card or {})
-        card.setdefault("rules", list(p.rules or []))
+        # the observed rules carry what the printed card does not ('[Imprinted card - X]' on Chrome Mox); csi-dev40a
+        # g36: the catalogue's rules hid a white imprint and Chrome Mox made nothing in the model
+        card["rules"] = list(p.rules or []) + list(card.get("rules") or [])
         src = source_for_permanent(p.name, card, opp, ctx.catalogue)
         if src is None:
             continue

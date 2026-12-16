@@ -343,3 +343,25 @@ def test_a_search_is_valued_once_the_tutor_has_left_the_stack():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert _pick(fx["g19:179"], d) == "Demonic Consultation", d.rationale
+
+
+def test_chrome_mox_reads_its_imprint_when_the_card_carries_printed_rules():
+    # csi-dev40a g36: the permanent's card dict held the catalogue's printed rules, which hid the observed
+    # '[Imprinted card - Delney, Streetwise Lookout]', so Chrome Mox made nothing in the model
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g36-payment.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    from commander_lab.agents.csi import specialist as SP
+    seen = {}
+    orig = SP.CsiSpecialist._priority
+
+    def spy(self, ctx, csi):
+        seen["s"] = csi.state
+        return orig(self, ctx, csi)
+    SP.CsiSpecialist._priority = spy
+    try:
+        req = _replay(fx["g36:117"])
+        req.player_name = "BlueFarm"
+        csi_agent().decide(req)
+    finally:
+        SP.CsiSpecialist._priority = orig
+    assert any(x.name == "Chrome Mox" and x.colours == "W" for x in seen["s"].sources), seen["s"].sources
