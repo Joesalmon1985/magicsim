@@ -643,3 +643,14 @@ def test_a_white_source_is_worth_more_while_tymna_waits_in_the_command_zone():
     waiting = colour_fit(AState(sources=w, battlefield=frozenset(), **base))
     in_play = colour_fit(AState(sources=w, battlefield=frozenset({"Tymna the Weaver"}), **base))
     assert waiting > in_play
+
+
+def test_parallel_shards_servers_get_their_own_bridge_and_health_port_ranges():
+    # gate run csi-dev40f: bridge ports came from 'server port % 100', the same for every shard's server (17600,
+    # 17700, ...): all took 19540-19543 and joins failed with 'Bridge processor is shut down'
+    from commander_lab.engine import bridge_port_base, health_port_base
+    servers = [17600 + 100 * k for k in range(4)]
+    bridges = [bridge_port_base(p) for p in servers]
+    assert len(set(bridges)) == 4 and min(b - a for a, b in zip(bridges, bridges[1:])) >= 100
+    health = [health_port_base(p) for p in servers]
+    assert len(set(health)) == 4 and not set(range(min(health), max(health) + 1)) & set(range(20000, 25000))

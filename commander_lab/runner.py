@@ -22,7 +22,7 @@ from . import __version__
 from .bridge import BridgeClient
 from .config import BRIDGE_TYPES, LabConfig, PerfConfig, SeatConfig
 from .decks import Deck, parse_decklist
-from .engine import (REPO_ROOT, Engine, EngineError, ProcessGroup, free_port, release_server_dir, start_bridge,
+from .engine import (REPO_ROOT, Engine, EngineError, ProcessGroup, bridge_port_base, free_port, release_server_dir, start_bridge,
                      start_server, start_spectator)
 from .engine import players_config, wait_for
 from .players.base import Player, SeatInfo
@@ -299,7 +299,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             status(f"table {table_id} created")
         # Start every bridge JVM at once (each joins the table by id), then attach a controller to each.
         for i in ([] if session is not None else bridge_seats):
-            mcp_port = free_port(19000 + server.port % 100 * 10 + i)
+            mcp_port = free_port(bridge_port_base(server.port) + i)
             start_bridge(engine, group, server.port, seats[i].name, seats[i].deck, mcp_port,
                          game_dir / "privileged" / f"seat{i}", table_id=table_id,
                          max_interactions_per_turn=cfg.game.bridge_max_interactions_per_turn,

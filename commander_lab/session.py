@@ -31,7 +31,8 @@ from typing import Any
 from .bridge import BridgeClient
 from .config import LabConfig, SeatConfig
 from .engine import (JVM_OPENS, MAIN_CLASSES, REPO_ROOT, SPECTATOR_USER, USERNAME_MAX, Engine, EngineError,
-                     ProcessGroup, free_port, start_bridge, start_multi_bridge, wait_for)
+                     ProcessGroup, bridge_port_base, free_port, health_port_base, start_bridge,
+                     start_multi_bridge, wait_for)
 from .runner import Server, make_server, perf_jvm_flags
 
 
@@ -73,7 +74,7 @@ class WorkerSession:
         errors: list[BaseException] = []
         ports: dict[str, int] = {}
         for name in seat_names:
-            mcp_port = free_port(19000 + self.server.port % 100 * 10)
+            mcp_port = free_port(bridge_port_base(self.server.port))
             ports[name] = mcp_port
             if not perf.shared_bridge_jvm:
                 start_bridge(self.engine, self.group, self.server.port, name, deck=Path(""), mcp_port=mcp_port,
@@ -111,7 +112,7 @@ class WorkerSession:
     def _start_spectator(self) -> None:
         perf = self.cfg.perf
         port = self.server.port
-        self.health_port = free_port(18500 + port % 100 * 5)
+        self.health_port = free_port(health_port_base(port))
         port_file = self.dir / "spectator-health-port.txt"
         user = f"{SPECTATOR_USER}{port % 1000}_{int(time.time()) % 10000}"[:USERNAME_MAX]
         tools = REPO_ROOT / "engine-tools" / "target" / "classes"

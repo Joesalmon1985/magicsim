@@ -184,6 +184,18 @@ _CLAIMED_PORTS: set[int] = set()
 _PORT_LOCK = threading.Lock()
 
 
+def bridge_port_base(server_port: int) -> int:
+    """Where a session's bridge MCP ports start: from the server port's last three digits, so parallel shards (each
+    server on its own hundred, 17600, 17700, ...) get their own ranges (gate run csi-dev40f: '% 100' gave every
+    shard 19540-19543; free_port saw them free before the other shard's bridge bound them, and joins failed)."""
+    return 20000 + server_port % 1000 * 5
+
+
+def health_port_base(server_port: int) -> int:
+    """Where the spectator's health port search starts (apart from the bridge ranges, per server port)."""
+    return 26000 + server_port % 1000 * 2
+
+
 def free_port(start: int, span: int = 1) -> int:
     """A port (and the `span - 1` after it) that is free now and not handed out before in this process."""
     with _PORT_LOCK:
