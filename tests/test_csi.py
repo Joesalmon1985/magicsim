@@ -324,3 +324,11 @@ def test_our_spell_on_the_stack_is_not_in_the_library():
     # csi-dev40a g09: with Underworld Breach on the stack CSI cast Beseech the Mirror for Underworld Breach
     [(r, d)] = _g09_stack("g09:377")
     assert "-> Underworld Breach" not in d.rationale, d.rationale
+
+
+def test_a_sacrifice_keeps_the_creature_the_planned_win_copies():
+    # csi-dev40a g09: Diabolic Intent was cast for Flash Photography (to copy Thassa's Oracle) and the generic
+    # sacrifice then gave up Thassa's Oracle
+    (_r1, d1), (r2, d2) = _g09_stack("g09:331", "g09:332")
+    assert "Flash Photography" in d1.rationale, d1.rationale
+    assert _pick(r2, d2) != "Thassa's Oracle", d2.rationale

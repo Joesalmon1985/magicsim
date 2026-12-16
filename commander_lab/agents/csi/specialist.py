@@ -64,12 +64,8 @@ class CsiSpecialist(Specialist):
                 return self._lose_from(ctx, csi, "hand")
             if all(n in s.graveyard for n in names) and "exile" in msg:
                 return self._lose_from(ctx, csi, "graveyard")
-            if all(n in s.battlefield for n in names) and "sacrifice" in msg and \
-                    _resolving_source(ctx) == "Beseech the Mirror":
-                v = bargain_victim(s, frozenset(names))
-                c = next((c for c in ctx.choices if _name(c) == v), None)
-                if c is not None:
-                    return [self.rec({"choice": choice_key(c)}, 150.0, f"bargain: sacrifice {v}", csi_level=4)]
+            if all(n in s.battlefield for n in names) and "sacrifice" in msg:
+                return self._sacrifice(ctx, csi, names)
         return []
 
     # -- priority --------------------------------------------------------------------------------------------
@@ -97,9 +93,13 @@ class CsiSpecialist(Specialist):
             val = V.value(nxt, horizon=horizon)
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
+        pending = ctx.memory.__dict__.setdefault("csi_pending", {})
         for i in sorted(best_of):
             v, a, val, c = best_of[i]
             scored.append((v, c, a, val))
+            k = knowledge(a.card)
+            if a.target and k is not None and k.fx == "tutor":
+                pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))   # read by a sacrifice the cast asks for
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
         out: list[Recommendation] = []
@@ -158,6 +158,33 @@ class CsiSpecialist(Specialist):
             return [self.rec({"choice": "yes"}, 60.0, f"cast {card} free: {vf.value:.1f} vs to hand {vh.value:.1f}",
                              csi_level=5)]
         return []
+
+    def _sacrifice(self, ctx: Context, csi, names: list[str]) -> list[Recommendation]:
+        """A sacrifice (Diabolic Intent's cost, Beseech's bargain): keep what the plan needs. A tutor CSI just
+        chose this turn is valued with its planned target in hand (csi-dev40a g09: the generic sacrifice gave up
+        Thassa's Oracle, the creature the Flash Photography win was to copy)."""
+        s: AState = csi.state
+        V = ctx.csi_valuer  # type: ignore[attr-defined]
+        src = _resolving_source(ctx)
+        pend = ctx.memory.__dict__.get("csi_pending", {}).get(src)
+        target = pend[1] if pend and pend[0] == ctx.view.turn else None
+        order = {n: i for i, n in enumerate(filter(None, [bargain_victim(s, frozenset([n])) for n in sorted(names)]))}
+        vals = {}
+        for n in sorted(set(names)):
+            s2 = _without(s, n, "battlefield")
+            if target and target in s2.library:
+                s2 = _to_hand(s2, target)
+            vals[n] = V.value(s2, horizon=True)
+        ranked = sorted(vals, key=lambda n: (-vals[n].value, order.get(n, 99), n))
+        ctx.csi_candidates = [(round(vals[n].value, 2), f"sacrifice {n}") for n in ranked[:5]]  # type: ignore[attr-defined]
+        out = []
+        for rank, n in enumerate(ranked[:2]):
+            c = next((c for c in ctx.choices if _name(c) == n), None)
+            if c is not None:
+                why = f" (planned {src} -> {target})" if target else ""
+                out.append(self.rec({"choice": choice_key(c)}, 150.0 - 50 * rank,
+                                    f"sacrifice {n}: plan value {vals[n].value:.1f}{why}", csi_level=4))
+        return out
 
     def _bargain(self, ctx: Context, csi) -> list[Recommendation]:
         """Beseech the Mirror's bargain: sacrifice a permanent so the found card (mana value 4 or less) may be cast
