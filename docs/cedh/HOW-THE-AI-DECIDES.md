@@ -338,8 +338,8 @@ difference is overwhelming (well under one in a thousand). The builds differ fro
 figures describe CSI-001 as it was through the day, not one build. Over the 600 games CSI won 468 and the
 reference 429.
 
-What happened between the sets: five of CSI's 20 losses on the third set were not decisions at all. A bug in
-a fix of the afternoon made the AI's seat crash when a planned card was offered by neither route. That bug was
+Between the sets: five of CSI's 20 losses on the third set were crashes, from a bug in an afternoon fix
+when a planned card was offered by neither route. That bug was
 fixed, as was the Necropotence rule behind three more losses (section 8). The fourth set proved hard for both
 pilots, and showed that one of the second set's fixes (Rain of Filth, section 8) did more harm than good, so
 it was taken out. The fifth set's one self-inflicted loss (and one on the fourth) came from our own Demonic
@@ -359,9 +359,10 @@ for up to 15 rounds a game. No game made any request to a language model.
 |---|---|---|---|---|
 | 17:25 build, seed 1 | 24 | 12 | 12 | 0 |
 | 20:15 build, seed 2 | 48 | 25 | 22 | 1 (time limit) |
+| Final build, seed 3 | 48 | 32 | 16 | 0 |
 
-CSI-001 is level with the reference when the opponents interact, perhaps slightly ahead, but 72 games
-cannot tell a 37 to 34 split from luck.
+On the final build CSI-001 won twice as many games as the reference, 32 to 16 (about a 3% chance by luck).
+The earlier builds were level, 37 to 34, so one batch is not yet proof.
 
 **Turn plans** run at a little over one victory plan per winning game. On the final set 101 were made and
 only 4 dropped: one each for a step XMage did not offer, a refused payment, and two steps the model could no
@@ -415,7 +416,7 @@ These are the known limits, roughly in order of how often they cost a game.
 - **Search budgets.** Each search stops after a fixed number of positions, so a very long line can be
   missed. A decision over `csi_decision_ms` cuts the next-turn searches short, never the win-now search.
 - **The goldfish is kind.** The headline numbers come from games where the opponents never interact. The
-  mirror (section 6) is the only test with real opposition, and there CSI's lead is too small to measure.
+  mirror (section 6) is the only test with real opposition.
 
 ## 9. Settings you can change
 
