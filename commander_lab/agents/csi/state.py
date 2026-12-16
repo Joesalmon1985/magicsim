@@ -12,7 +12,7 @@ import hashlib
 from typing import Any
 
 from .knowledge import knowledge
-from .model import ANY, AState, Src, blue_pips, source_for_permanent
+from .model import ANY, AState, Src, blue_pips, card_types, source_for_permanent
 
 
 def opponent_colours(view) -> str:
@@ -68,7 +68,17 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     gy = frozenset(str(c.get("name")) for c in me.graveyard if isinstance(c, dict))
     exile = frozenset(str(c.get("name")) for c in (getattr(view, "my_exile", None) or []) if isinstance(c, dict))
     command = {c for c in commanders if c not in bf}
-    seen = set(hand) | bf | gy | exile | command
+    # our spells on the stack are not in the library; a permanent spell is planned as resolving (csi-dev40a g09:
+    # with Underworld Breach on the stack CSI tutored for Underworld Breach twice)
+    on_stack = {str(it.get("name")) for it in (view.stack or []) if _ours(ctx, it) and not it.get("ability_text")}
+    for n in on_stack:
+        if n == "Thassa's Oracle":
+            continue          # its trigger is still to come: see oracle_trigger below
+        if n in deck_cards and card_types(n, ctx.catalogue) & {"Artifact", "Enchantment", "Creature", "Planeswalker"}:
+            bf.add(n)
+            if "Creature" in card_types(n, ctx.catalogue):
+                creatures += 1
+    seen = set(hand) | bf | gy | exile | command | on_stack
     library = frozenset(n for n in deck_cards if n not in seen and n not in commanders)
     stack = list(view.stack or [])
     # the bridge's stack item for a triggered ability carries its ability_text, not a type (csi-dev40a g09: the
@@ -76,7 +86,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     oracle_trigger = any(str(it.get("name") or "") == "Thassa's Oracle" and _ours(ctx, it) and
                          (it.get("ability_text") or "Thassa's Oracle" in bf or
                           "trigger" in str(it.get("type") or it.get("kind") or it.get("rules") or "").lower())
-                         for it in stack)
+                         for it in stack) or "Thassa's Oracle" in on_stack
     sorcery = view.my_turn and view.is_main_phase and not stack
     flash = "Valley Floodcaller" in bf
     pool_t = tuple(sorted((k, int(v)) for k, v in (pool or {}).items() if k in ANY + "C" and v))

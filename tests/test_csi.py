@@ -306,3 +306,21 @@ def test_beseech_bargains_an_expendable_permanent_when_the_free_cast_wins():
     s = AState(hand=(), sources=(Src("Mox Diamond", "WUBRG"),), tapped=(Src("Sol Ring", "CC"),),
                battlefield=frozenset({"Mox Diamond", "Sol Ring", "Underworld Breach", "Smothering Tithe"}))
     assert bargain_victim(s) == "Sol Ring"     # spent this turn; never Underworld Breach
+
+
+def _g09_stack(*keys):
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g09-stack.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    a = csi_agent()
+    out = []
+    for key in keys:
+        req = _replay(fx[key])
+        req.player_name = "BlueFarm"
+        out.append((fx[key], a.decide(req)))
+    return out
+
+
+def test_our_spell_on_the_stack_is_not_in_the_library():
+    # csi-dev40a g09: with Underworld Breach on the stack CSI cast Beseech the Mirror for Underworld Breach
+    [(r, d)] = _g09_stack("g09:377")
+    assert "-> Underworld Breach" not in d.rationale, d.rationale
