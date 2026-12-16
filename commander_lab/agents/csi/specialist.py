@@ -73,7 +73,11 @@ class CsiSpecialist(Specialist):
         s: AState = csi.state
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         cat = ctx.catalogue
-        opts = actions(s, cat, None)
+        # tutor casts branch on the search's relevant targets and the context's best what-if targets, not the whole
+        # library (csi-dev40a g36: ~70 Diabolic Intent targets spent the decision budget before the Consultation win)
+        from .planner import _tutor_relevance
+        relevant = _tutor_relevance(s, cat) | {n for n, _v in csi.tutor_targets}
+        opts = actions(s, cat, relevant)
         base = V.value(_passive(s, V), horizon=not csi.base.win_now.won)
         base_v = base.value
         win_first = csi.base.win_now.acts[0] if csi.base.win_now.won and csi.base.win_now.acts else None

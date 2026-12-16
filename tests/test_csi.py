@@ -365,3 +365,19 @@ def test_chrome_mox_reads_its_imprint_when_the_card_carries_printed_rules():
     finally:
         SP.CsiSpecialist._priority = orig
     assert any(x.name == "Chrome Mox" and x.colours == "W" for x in seen["s"].sources), seen["s"].sources
+
+
+
+def test_a_tutor_cast_branches_on_relevant_targets_not_the_whole_library():
+    # csi-dev40a g36 / g09: every library card as a Diabolic Intent or Imperial Seal target spent the decision
+    # budget (436 searches cut short on g09 row 331) before the verified lines were valued
+    (_r, d), = _g09_stack("g09:331")
+    assert "[csi] verified win" in d.rationale, d.rationale
+    from commander_lab.agents.csi.specialist import CsiSpecialist  # noqa: F401
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g09-stack.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    a = csi_agent()
+    req = _replay(fx["g09:331"])
+    req.player_name = "BlueFarm"
+    a.decide(req)
+    assert a.csi_valuer.exhausted < 300, a.csi_valuer.exhausted
