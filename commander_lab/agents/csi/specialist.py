@@ -58,6 +58,9 @@ class CsiSpecialist(Specialist):
             return self._bargain(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("discard land"):
             return self._mox_diamond(ctx)
+        if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("reveal the top card") \
+                and "lose life" in (ctx.req.message or "").lower():
+            return self._ad_nauseam(ctx, csi)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             names = [_name(c) for c in ctx.choices if c.get("name")]
             if not names:
@@ -250,6 +253,24 @@ class CsiSpecialist(Specialist):
             return []
         c = next(c for c in ctx.choices if _name(c) == p[1])
         return [self.rec({"choice": choice_key(c)}, 200.0, f"{p[0]}: {p[1]} as planned", csi_level=4)]
+
+    def _ad_nauseam(self, ctx: Context, csi) -> list[Recommendation]:
+        """Ad Nauseam's next reveal: stop once the state holds a win this turn; otherwise keep revealing while the
+        dearest card left cannot take life to the dig floor (csi-dev40e g30: the staple stopped at the first card
+        because Oracle and Consultation were in hand, with no {B} to cast Consultation that turn or the next)."""
+        s: AState = _after_resolution(ctx, csi.state)
+        V = ctx.csi_valuer  # type: ignore[attr-defined]
+        now = V.value(s)
+        if now.win_now.won:
+            return [self.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, verified win ({now.win_now.won}) "
+                             + " ; ".join(now.win_now.sequence[:4]), csi_level=3)]
+        dearest = max((card_cost(n, ctx.catalogue).total for n in s.library), default=0)
+        floor = self.p("csi_dig_life_floor", 12)
+        if s.life - dearest > floor:
+            return [self.rec({"choice": "yes"}, 60.0, f"Ad Nauseam: reveal on at {s.life} life (dearest card left "
+                             f"{dearest}, floor {floor:g}); no win this turn yet", csi_level=3)]
+        return [self.rec({"choice": "no"}, 40.0, f"Ad Nauseam: stop at {s.life} life (the next card could cost "
+                         f"{dearest}, floor {floor:g})", csi_level=4)]
 
     def _bargain(self, ctx: Context, csi) -> list[Recommendation]:
         """Beseech the Mirror's bargain: sacrifice a permanent so the found card (mana value 4 or less) may be cast

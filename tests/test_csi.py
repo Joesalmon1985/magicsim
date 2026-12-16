@@ -606,3 +606,14 @@ def test_the_gate_caps_parallel_sessions_for_memory():
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)
     assert gate.MAX_SHARDS <= 4
+
+
+def test_ad_nauseam_reveals_on_while_the_pieces_in_hand_cannot_win_this_turn():
+    # csi-dev40e g30: the staple stopped Ad Nauseam at the first card (38 life) because Oracle and Consultation were
+    # in hand, though no {B} could cast Consultation this turn or the next; the game timed out
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40e-g30-adnauseam.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g30e:109"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert d.params.get("choice") == "yes", d.rationale
