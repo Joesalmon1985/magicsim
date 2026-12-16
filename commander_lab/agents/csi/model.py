@@ -461,6 +461,22 @@ def _move(s: AState, name: str, to: str) -> AState:
     return replace(s, hand=tuple(hand))
 
 
+def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str, str] | None = None) -> AState:
+    """`s` once our spells `names` (top first) have resolved: rituals, Rain of Filth, a tutor's planned target.
+    Permanent spells are already on the battlefield in the state (state.build_state)."""
+    for n in names:
+        if card_types(n, catalogue) & {"Artifact", "Creature", "Enchantment", "Planeswalker", "Land"}:
+            continue
+        k = knowledge(n)
+        if k is None or k.fx in ("none", "oracle_partner"):
+            continue
+        tgt = (targets or {}).get(n, "")
+        nxt = _resolve_cast(replace(s, hand=s.hand + (n,)), Act("cast", n, tgt), catalogue, s.trail)
+        if nxt is not None:
+            s = nxt
+    return s
+
+
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
     k = knowledge(a.card)

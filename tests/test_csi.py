@@ -460,3 +460,16 @@ def test_a_decision_stays_within_its_search_allowances():
     req.player_name = "BlueFarm"
     a.decide(req)
     assert a.csi_valuer.nodes < 4 * a.csi_valuer.p.decision_nodes, a.csi_valuer.nodes
+
+
+def test_a_response_to_our_own_spell_is_valued_with_that_spell_resolving():
+    # csi-dev40c g01: CSI cast Rain of Filth for its Ad Nauseam line; the model left the sorcery on the stack
+    # unresolved, so its mana was missing from 'pass' and the staple's Intuition in response spent the line's mana
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40c-g01-rain.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    a = csi_agent()
+    for key in ("g01c:123", "g01c:124", "g01c:125"):
+        req = _replay(fx[key])
+        req.player_name = "BlueFarm"
+        d = a.decide(req)
+    assert _pick(fx["g01c:125"], d) != "Intuition", d.rationale

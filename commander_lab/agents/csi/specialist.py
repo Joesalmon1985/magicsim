@@ -20,7 +20,7 @@ from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .knowledge import knowledge
 from .model import (replace, LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
-                    card_cost, card_types, pay,
+                    card_cost, card_types, pay, resolve_stack,
                     fetch_targets, land_source)
 
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -88,11 +88,19 @@ class CsiSpecialist(Specialist):
         relevant = _tutor_relevance(s, cat) | {n for n, _v in csi.tutor_targets}
         opts = actions(s, cat, relevant)
         stack = ctx.view.stack or []
-        if stack and all(_ours_item(ctx, it) for it in stack) and not s.oracle_trigger and ctx.view.my_turn \
-                and ctx.view.is_main_phase:
-            # passing lets our own spells resolve and gives us the main phase back (csi-dev40a g35: with Mox Diamond
-            # on the stack, 'pass' was valued as ending the turn, and Intuition was cast with the line's mana)
-            base = V.value(replace(s, sorcery=True), horizon=not csi.base.win_now.won)
+        own_stack = bool(stack) and all(_ours_item(ctx, it) for it in stack) and not s.oracle_trigger and \
+            ctx.view.my_turn and ctx.view.is_main_phase
+        if own_stack:
+            # passing lets our own spells resolve and gives us the main phase back, and a response is followed by
+            # them too (csi-dev40a g35: with Mox Diamond on the stack 'pass' was valued as ending the turn;
+            # csi-dev40c g01: Rain of Filth's mana was missing, and Intuition was cast with the line's mana)
+            names = [str(it.get("name")) for it in stack if not it.get("ability_text")]
+            targets = {k: v[1] for k, v in ctx.memory.__dict__.get("csi_pending", {}).items()
+                       if v[0] == ctx.view.turn}
+
+            def after_stack(x: AState) -> AState:
+                return replace(resolve_stack(x, names, cat, targets), sorcery=True)
+            base = V.value(after_stack(s), horizon=not csi.base.win_now.won)
         else:
             base = V.value(_passive(s, V), horizon=not csi.base.win_now.won)
         base_v = base.value
@@ -105,6 +113,8 @@ class CsiSpecialist(Specialist):
             for a in _acts_for_choice(c, opts, s):
                 nxt = apply(s, a, cat)
                 if nxt is not None:
+                    if own_stack:
+                        nxt = after_stack(nxt)
                     pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
         # with a win verified this turn only keeping it matters: no next-turn horizon
