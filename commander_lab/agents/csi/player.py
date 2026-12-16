@@ -22,6 +22,7 @@ from ...decisions import Decision, DecisionRequest
 from ...players.base import SeatInfo
 from ..competitive.player import BULK, SOURCE, CompetitivePlayer, _prune_bulk
 from ..competitive.combo import pool
+from ..competitive.mana import _taps as mana_taps, explicit_mana_plan, parse_cost
 from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
@@ -211,6 +212,37 @@ class CsiPlayer(CompetitivePlayer):
         return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
+
+    def _mana_plan_for(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
+        """The competitive plan, and also the explicit one whenever paying takes a source's painful ability while the
+        same source has a painless one: XMage's auto-pay picks the ability itself, the painless one, without asking
+        (csi-dev40a g09: Starting Town made {C} for Tainted Pact's {B}, the cast was undone and Oracle's trigger
+        resolved for nothing). The reference keeps the shared code unchanged."""
+        plan = super()._mana_plan_for(ctx, st, action)
+        if plan:
+            return plan
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None or c.get("action") not in ("cast", "commander"):
+            return None
+        e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
+        cost = (e or {}).get("mana_cost") or str(c.get("mana_cost") or "")
+        if not cost:
+            return None
+        cost_p = parse_cost(cost)
+        if cost_p.x or cost_p.phyrexian or not cost_p.total:
+            return None
+        explicit = explicit_mana_plan(ctx.view, st.mana, cost_p, None)
+        if not explicit:
+            return None
+        taps = mana_taps(ctx.view, st.mana)
+        for entry in explicit.split(","):
+            sid, _, idx = entry.partition(":")
+            opts = taps.get(sid) or []
+            t = next((t for t in opts if str(t.index) == idx), None)
+            if t is not None and t.pain and any(not o.pain for o in opts):
+                return explicit
+        return None
 
     def game_stats(self) -> dict[str, Any]:
         d = super().game_stats()

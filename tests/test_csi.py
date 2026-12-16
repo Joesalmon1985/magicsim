@@ -284,3 +284,9 @@ def test_csi_sees_our_oracle_trigger_on_the_stack():
     assert _pick(r, d) == "Tainted Pact"
     assert "[csi] verified win" in d.rationale, d.rationale
 
+
+def test_starting_town_pays_a_coloured_pip_by_explicit_plan():
+    # csi-dev40a g09: no mana plan was sent and XMage's auto-pay took Starting Town's painless {C} for Tainted
+    # Pact's {B}; the cast was undone and Oracle's trigger resolved for nothing
+    r, d = _g09_pact()
+    assert "p16:1" in str(d.params.get("mana_plan")), d.params
