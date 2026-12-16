@@ -62,14 +62,15 @@ class Params:
     progress_weight: float = 1.0
     win_now: float = 1000.0
     win_next: float = 100.0
-    dig_life_floor: int = 12          # Ad Nauseam / Necropotence stop paying life here
+    dig_life_floor: int = 12
+    route_breadth: float = 0.5          # Ad Nauseam / Necropotence stop paying life here
 
     @classmethod
     def from_config(cls, get) -> "Params":
         p = cls()
         for f in ("depth", "budget", "draw_budget", "dig_life_floor"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
-        for f in ("progress_weight", "win_now", "win_next"):
+        for f in ("progress_weight", "win_now", "win_next", "route_breadth"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
         return p
 
@@ -237,12 +238,15 @@ class Valuer:
         hand = set(s.hand)
         reach = hand | s.battlefield
         score = 0.0
-        best_route = 0.0
-        for r in ROUTES[:3]:
+        fractions = []
+        for r in ROUTES[:4]:
             have = sum(1 for x in r.pieces if x in reach or (s.breach and x in s.graveyard))
             blocked = any(x in s.exile for x in r.pieces)
             if not blocked:
-                best_route = max(best_route, have / len(r.pieces))
+                fractions.append(have / len(r.pieces))
+        best_route = max(fractions, default=0.0)
+        # the other routes count a little: a piece shared by several routes (Thassa's Oracle) keeps more ways to win
+        score += self.p.route_breadth * (sum(fractions) - best_route)
         tutors = sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
         digs = sum(1 for h in hand if h in DIG)
         mana = len(s.sources) + len(s.tapped) + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
@@ -259,7 +263,8 @@ class Valuer:
             v = self.p.win_now * (1.0 - w.risk) + self.p.win_next * w.risk * 0.5
             return Valuation(v, w, 1.0, 0.0, {"win": w.won, "sequence": list(w.sequence), "risk": w.risk})
         pn, det = self.p_next(self._end_of_turn(s)) if horizon else (0.0, {})
-        pr = self.progress(s)
+        # a known top card is next turn's draw: count it as held (otherwise every card a top-tutor finds ties)
+        pr = self.progress(replace(s, hand=s.hand + s.top[:1], top=s.top[1:]) if s.top else s)
         return Valuation(self.p.win_next * pn + pr, w, pn, pr, det)
 
     def _end_of_turn(self, s: AState) -> AState:

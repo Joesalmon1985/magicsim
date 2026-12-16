@@ -150,3 +150,15 @@ def test_the_factory_switch_selects_csi_only_with_csi_enabled():
     from commander_lab.agents.generalist.core import AgentConfig
     assert AgentConfig.load(ROOT / "configs/agents/csi-001.toml").params.get("csi_enabled") == 1
     assert not AgentConfig.load(ROOT / "configs/agents/cca-001-scs.toml").params.get("csi_enabled")
+
+
+def test_a_top_tutor_finds_the_piece_most_routes_share_not_a_tie_break():
+    # gate run csi-dev10a g02, g05, g08: Vampiric/Demonic Tutor took Ad Nauseam (all targets tied because a card on
+    # top added nothing to the valuation), and Ad Nauseam then sat in hand; the reference took Thassa's Oracle
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev10a-tutors.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    for g, r in fx.items():
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = csi_agent().decide(req)
+        assert _pick(r, d) == "Thassa's Oracle", (g, d.rationale)
