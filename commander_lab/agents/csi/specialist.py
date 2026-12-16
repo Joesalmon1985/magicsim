@@ -139,7 +139,7 @@ class CsiSpecialist(Specialist):
             return []
         s: AState = csi.state
         V = ctx.csi_valuer  # type: ignore[attr-defined]
-        held = replace(s, hand=s.hand + (card,), library=s.library - {card},
+        held = replace(_after_resolution(ctx, s), hand=s.hand + (card,), library=s.library - {card},
                        library_size=max(0, s.library_size - (1 if card in s.library else 0)))
         free = beseech_free(held, card, ctx.catalogue)
         vh = V.value(held)
@@ -197,12 +197,11 @@ class CsiSpecialist(Specialist):
             return []
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         from .planner import ROUTES
-        after = len(ctx.view.stack or []) <= 1 and ctx.view.my_turn and ctx.view.is_main_phase
         names = [n for n in dict.fromkeys([p for r in ROUTES for p in r.pieces] + [n for n, _v in csi.tutor_targets])
                  if n in s.library]
         best_free, best_hand = None, None
         for n in names:
-            held = replace(_to_hand(s, n), sorcery=after)
+            held = _after_resolution(ctx, _to_hand(s, n))
             vh = V.value(held)
             if best_hand is None or vh.value > best_hand[0].value:
                 best_hand = (vh, n)
@@ -248,7 +247,7 @@ class CsiSpecialist(Specialist):
 
     # -- library picks: tutors, fetches, piles --------------------------------------------------------------
     def _library_pick(self, ctx: Context, csi) -> list[Recommendation]:
-        s: AState = csi.state
+        s: AState = _after_resolution(ctx, csi.state)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         source = _resolving_source(ctx)
         k = knowledge(source) if source else None
@@ -423,6 +422,15 @@ def _resolving_source(ctx: Context) -> str | None:
         if it.get("controller") in (None, ctx.view.me.name) or it.get("owner") == ctx.view.me.name:
             return str(it.get("name") or "") or None
     return None
+
+
+def _after_resolution(ctx: Context, s: AState) -> AState:
+    """`s` once the spell resolving now (a tutor at its search, Beseech at its free-cast offer) has left the stack:
+    with nothing under it, on our main phase, sorcery speed is back (csi-dev40a g19: Diabolic Intent's search
+    was valued with Thassa's Oracle uncastable, and took Demonic Tutor over the Consultation that won)."""
+    if len(ctx.view.stack or []) <= 1 and ctx.view.my_turn and ctx.view.is_main_phase:
+        return replace(s, sorcery=True)
+    return s
 
 
 def _after_pick(s: AState, card: str, kind: str) -> AState:

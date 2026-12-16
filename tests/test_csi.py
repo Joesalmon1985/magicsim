@@ -332,3 +332,14 @@ def test_a_sacrifice_keeps_the_creature_the_planned_win_copies():
     (_r1, d1), (r2, d2) = _g09_stack("g09:331", "g09:332")
     assert "Flash Photography" in d1.rationale, d1.rationale
     assert _pick(r2, d2) != "Thassa's Oracle", d2.rationale
+
+
+def test_a_search_is_valued_once_the_tutor_has_left_the_stack():
+    # csi-dev40a g19: Diabolic Intent's search was valued with the tutor still on the stack (no sorcery speed, so
+    # no Thassa's Oracle) and took Demonic Tutor over the Demonic Consultation that won this turn
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g19-pick.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g19:179"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(fx["g19:179"], d) == "Demonic Consultation", d.rationale
