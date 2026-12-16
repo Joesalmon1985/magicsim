@@ -24,6 +24,8 @@ CSI_PARAMS = [
     ("csi_win_next", 100.0, "value of a verified win next turn (times its probability)"),
     ("csi_progress_weight", 1.0, "weight of the early-turn progress term"),
     ("csi_route_breadth", 0.5, "progress credit for pieces of the routes other than the best (shared pieces keep more ways to win)"),
+    ("csi_decision_nodes", 15000, "search nodes one decision may spend on next-turn searches before they are cut short"),
+    ("csi_spent_budget", 40, "node budget of a next-turn search once the decision budget is spent"),
     ("csi_progress_margin", 1.0, "minimum value gain for a level-5 progress endorsement"),
     ("csi_veto_margin", 4.0, "value loss that vetoes an action at level 4"),
     ("csi_next_turn_execution", 0.6, "next-turn win probability treated as executing a winning sequence (level 3)"),

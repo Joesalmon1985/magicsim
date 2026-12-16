@@ -63,12 +63,14 @@ class Params:
     win_now: float = 1000.0
     win_next: float = 100.0
     dig_life_floor: int = 12
-    route_breadth: float = 0.5          # Ad Nauseam / Necropotence stop paying life here
+    route_breadth: float = 0.5
+    decision_nodes: int = 15000        # search nodes one decision may spend before searches are cut short
+    spent_budget: int = 40          # Ad Nauseam / Necropotence stop paying life here
 
     @classmethod
     def from_config(cls, get) -> "Params":
         p = cls()
-        for f in ("depth", "budget", "draw_budget", "dig_life_floor"):
+        for f in ("depth", "budget", "draw_budget", "dig_life_floor", "decision_nodes", "spent_budget"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
         for f in ("progress_weight", "win_now", "win_next", "route_breadth"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
@@ -179,12 +181,24 @@ class Valuer:
         self.cache: dict = {}
         self.next_cache: dict = {}
         self.nodes = 0
+        self.mark = 0                  # nodes at the start of the current decision
+        self.exhausted = 0             # searches cut short by the decision budget
         self.t0 = time.perf_counter()
+
+    def start_decision(self) -> None:
+        self.mark = self.nodes
 
     def win(self, s: AState, budget: int | None = None) -> SearchResult:
         k = ("w", s.key(), s.library_size // 10, budget)
         r = self.cache.get(k)
         if r is None:
+            if budget is not None and self.nodes - self.mark > self.p.decision_nodes:
+                # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
+                # search for a win this turn always gets its full budget
+                self.exhausted += 1
+                r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget))
+                self.nodes += r.nodes
+                return r
             r = search_win(s, self.catalogue, self.p, budget)
             self.nodes += r.nodes
             self.cache[k] = r
@@ -209,6 +223,10 @@ class Valuer:
         rel = sorted(relevant_cards(s, self.catalogue))
         blank = self.win(next_turn(s, None), self.p.draw_budget)
         p_blank = 1.0 - blank.risk if blank.won else 0.0
+        if not p_blank and self.nodes - self.mark > self.p.decision_nodes:
+            # the decision's budget is spent: no per-draw enumeration (a lower bound, not cached)
+            self.exhausted += 1
+            return (dig or 0.0), {"budget_spent": True}
         wins: list[str] = []
         p = p_blank * max(0, lib - len(rel)) / lib
         for c in rel:
@@ -236,7 +254,8 @@ class Valuer:
     def progress(self, s: AState) -> float:
         """A small term for early turns: route pieces held, tutors held, mana sources, cards in hand."""
         hand = set(s.hand)
-        reach = hand | s.battlefield
+        # Thassa's Oracle on the battlefield has had its trigger: it is no longer a piece of the Oracle routes
+        reach = hand | (s.battlefield - {ORACLE})
         score = 0.0
         fractions = []
         for r in ROUTES[:4]:

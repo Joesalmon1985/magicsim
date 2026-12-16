@@ -143,7 +143,10 @@ class CsiPlayer(CompetitivePlayer):
             ctx.cedh = None  # type: ignore[attr-defined]
             self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
         csi = None
-        if kind in SIGNIFICANT and kind != "mulligan" and len(ctx.choices) <= BULK:
+        if self.csi_valuer is not None:
+            self.csi_valuer.start_decision()
+        free_cast = kind == "ask" and "without paying" in (req.message or "")
+        if (kind in SIGNIFICANT or free_cast) and kind != "mulligan" and len(ctx.choices) <= BULK:
             try:
                 csi = self._csi_context(ctx)
             except Exception as e:  # noqa: BLE001 - the reference layer still plays if CSI breaks

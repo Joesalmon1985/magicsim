@@ -162,3 +162,39 @@ def test_a_top_tutor_finds_the_piece_most_routes_share_not_a_tie_break():
         req.player_name = "BlueFarm"
         d = csi_agent().decide(req)
         assert _pick(r, d) == "Thassa's Oracle", (g, d.rationale)
+
+
+def _g01(key: str):
+    return _row("csi-dev10b-g01.json", key)
+
+
+def test_nothing_at_sorcery_speed_while_the_oracle_trigger_waits():
+    # csi-dev10b g01 round 6: the 'verified win' cast Beseech the Mirror -> Thassa's Oracle (free), then Mox Diamond
+    # for the black mana, with the Oracle trigger on the stack; Demonic Consultation was never castable
+    r, req = _g01("135")
+    d = csi_agent().decide(req)
+    assert "verified win" not in d.rationale, d.rationale
+
+
+def test_beseech_keeps_the_oracle_when_casting_it_free_cannot_win():
+    # csi-dev10b g01: the reference accepted the free cast with no black mana left for Consultation, spending the
+    # Oracle; to hand it wins next turn with Consultation
+    r, req = _g01("141")
+    d = csi_agent().decide(req)
+    assert d.params == {"choice": "no"}, d.rationale
+
+
+def test_no_counterspell_on_our_own_spell():
+    # csi-dev10b g01: Pact of Negation 'progress' on our own Mox Diamond (the casts with no modelled effect shrank the
+    # hand and so the search), then paying {3}{U}{U} at upkeep
+    r, req = _g01("149")
+    d = csi_agent().decide(req)
+    assert _pick(r, d) != "Pact of Negation", d.rationale
+
+
+def test_a_restricted_search_only_finds_what_it_may():
+    # csi-dev10b g01: Ranger-Captain of Eos (a creature of mana value 1 or less) sent for Flash Photography, refused by
+    # the engine and repeated until the turn ended
+    r, req = _g01("228")
+    d = csi_agent().decide(req)
+    assert _pick(r, d) != "Flash Photography", d.rationale

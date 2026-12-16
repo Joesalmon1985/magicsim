@@ -256,14 +256,26 @@ class Act:
         return f"{self.kind} {self.card}{t}{x}"
 
 
+_CARD_INFO: dict[tuple[int, str], tuple[Cost, frozenset[str]]] = {}
+
+
+def _info(name: str, catalogue: Any) -> tuple[Cost, frozenset[str]]:
+    """A card's cost and types, memoised (the catalogue does not change during a game)."""
+    key = (id(catalogue), name)
+    hit = _CARD_INFO.get(key)
+    if hit is None:
+        e = catalogue.get(name) if catalogue is not None else None
+        hit = (parse((e or {}).get("mana_cost") or ""), frozenset((e or {}).get("types") or []))
+        _CARD_INFO[key] = hit
+    return hit
+
+
 def card_cost(name: str, catalogue: Any) -> Cost:
-    e = catalogue.get(name) if catalogue is not None else None
-    return parse((e or {}).get("mana_cost") or "")
+    return _info(name, catalogue)[0]
 
 
-def card_types(name: str, catalogue: Any) -> set[str]:
-    e = catalogue.get(name) if catalogue is not None else None
-    return set((e or {}).get("types") or [])
+def card_types(name: str, catalogue: Any) -> frozenset[str]:
+    return _info(name, catalogue)[1]
 
 
 def blue_pips(name: str, catalogue: Any) -> int:
@@ -302,6 +314,9 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             continue
         if k.fx == "guide":
             out.append(Act("guide", name))
+            continue
+        if k.fx == "none":
+            # no modelled effect: casting it can only shrink the hand, and every such branch costs search budget
             continue
         if not _timing_ok(s, name, catalogue):
             continue
@@ -349,6 +364,10 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
             cands.append(c)
         if k.params.get("kind") == "pile":
             return [Act("cast", name, "pile", tuple(p)) for p in piles(cands, int(k.params.get("pile", 3)))]
+        if k.params.get("kind") == "beseech" and can_bargain(s):
+            # bargained: cast the card free now, or decline and take it to hand
+            return [Act("cast", name, c, ("free",)) for c in cands
+                    if card_cost(c, catalogue).total <= 4] + [Act("cast", name, c) for c in cands]
         return [Act("cast", name, c) for c in cands]
     if fx == "mox_chrome":
         imprint = [h for h in sorted(set(s.hand)) if h != name and "Land" not in card_types(h, catalogue)
@@ -509,7 +528,8 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
     if fx == "oracle":
         if s.library_gone or s.library_size <= s.devotion:
             return replace(s, won="oracle (library exiled)" if s.library_gone else "oracle (devotion)")
-        return replace(s, oracle_trigger=True)
+        # its trigger is on the stack: only instant-speed responses until it resolves
+        return replace(s, oracle_trigger=True, sorcery=False)
     if fx == "oracle_partner":
         if s.oracle_trigger:
             return replace(s, won=f"oracle_{'consultation' if a.card == CONSULT else 'pact'}")
@@ -624,15 +644,9 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
     if kind == "top":
         return replace(s, top=(a.target,) + s.top, library=lib, life=life)
     if kind == "beseech":
-        bargain = any(n in s.battlefield for n in ("Lotus Petal", "Lion's Eye Diamond", "Chrome Mox", "Mox Diamond",
-                                                    "Mox Opal", "Sol Ring", "Mana Vault", "Arcane Signet",
-                                                    "Fellwar Stone"))
         s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
-        if bargain and card_cost(a.target, catalogue).total <= 4:
-            free = replace(s2, pool=s2.pool)
-            # cast it without paying its mana cost
-            res = _resolve_cast(free, Act("cast", a.target), catalogue, s2.trail)
-            return res
+        if "free" in a.extra and can_bargain(s) and card_cost(a.target, catalogue).total <= 4:
+            return beseech_free(s2, a.target, catalogue)
         return s2
     s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
     if kind == "random":
@@ -640,6 +654,21 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
         if n > 1:
             s2 = replace(s2, risk=1 - (1 - s2.risk) * (1 - 1.0 / n))
     return s2
+
+
+BARGAIN = ("Lotus Petal", "Lion's Eye Diamond", "Chrome Mox", "Mox Diamond", "Mox Opal", "Sol Ring", "Mana Vault",
+           "Arcane Signet", "Fellwar Stone", "Mox Amber", "Jeweled Lotus")
+
+
+def can_bargain(s: AState) -> bool:
+    """Beseech the Mirror's bargain: an artifact, enchantment or token to sacrifice."""
+    return any(n in BARGAIN or n.endswith("Token") for n in s.battlefield)
+
+
+def beseech_free(s: AState, card: str, catalogue: Any) -> AState | None:
+    """Beseech the Mirror cast `card` (already in hand in `s`) without paying its mana cost: the stack is not
+    empty while it resolves, so what follows is at instant speed."""
+    return _resolve_cast(replace(s, sorcery=False), Act("cast", card), catalogue, s.trail)
 
 
 def _piece_rank(card: str, s: AState) -> int:

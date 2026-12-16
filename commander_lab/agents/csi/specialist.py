@@ -11,6 +11,7 @@ Recommendations carry ``csi_level`` for the precedence arbiter and the reasons b
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from itertools import combinations
 from typing import Any
@@ -19,8 +20,10 @@ from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .knowledge import knowledge
-from .model import LED, ORACLE, PARTNERS, Act, AState, actions, apply, fetch_targets, land_source
+from .model import (LED, ORACLE, PARTNERS, Act, AState, actions, apply, beseech_free, card_cost, card_types,
+                    fetch_targets, land_source)
 
+FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
 LOSE_WORDS = ("discard", "bottom", "imprint", "exile", "sacrifice", "put")
 
 
@@ -44,6 +47,8 @@ class CsiSpecialist(Specialist):
             return []
         if ctx.kind == "priority":
             return self._priority(ctx, csi)
+        if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
+            return self._free_cast(ctx, csi)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             names = [_name(c) for c in ctx.choices if c.get("name")]
             if not names:
@@ -68,20 +73,22 @@ class CsiSpecialist(Specialist):
         base_v = base.value
         win_first = csi.base.win_now.acts[0] if csi.base.win_now.won and csi.base.win_now.acts else None
         scored: list[tuple[float, dict, Act, Any]] = []
-        for c in ctx.choices:
-            acts = _acts_for_choice(c, opts, s)
-            if not acts:
-                continue
-            best = None
-            for a in acts:
+        # every (choice, action) pair, valued without the next-turn horizon first, then fully in that order, so the
+        # decision's search budget goes to the most promising actions
+        pairs = []
+        for i, c in enumerate(ctx.choices):
+            for a in _acts_for_choice(c, opts, s):
                 nxt = apply(s, a, cat)
-                if nxt is None:
-                    continue
-                val = V.value(nxt, horizon=True)
-                if best is None or val.value > best[0]:
-                    best = (val.value, a, val)
-            if best is not None:
-                scored.append((best[0], c, best[1], best[2]))
+                if nxt is not None:
+                    pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
+        best_of: dict[int, tuple[float, Act, Any, dict]] = {}
+        for _cheap, i, c, a, nxt in sorted(pairs, key=lambda t: (-t[0], t[1])):
+            val = V.value(nxt, horizon=True)
+            if i not in best_of or val.value > best_of[i][0]:
+                best_of[i] = (val.value, a, val, c)
+        for i in sorted(best_of):
+            v, a, val, c = best_of[i]
+            scored.append((v, c, a, val))
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
         out: list[Recommendation] = []
@@ -89,6 +96,7 @@ class CsiSpecialist(Specialist):
         margin = self.p("csi_progress_margin", 1.0)
         veto_margin = self.p("csi_veto_margin", 4.0)
         top = max((v for v, *_ in scored), default=base_v)
+        out.extend(self._hold_interaction(ctx))
         for v, c, a, val in scored:
             key = {"choice": choice_key(c)}
             if v >= win_v:
@@ -111,6 +119,50 @@ class CsiSpecialist(Specialist):
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
         return out
 
+    def _free_cast(self, ctx: Context, csi) -> list[Recommendation]:
+        """Beseech the Mirror (bargained): cast the found card free now, or take it to hand. Thassa's Oracle cast
+        with no partner castable in response only spends the Oracle."""
+        m = FREE_CAST.search(ctx.req.message or "")
+        card = m.group(1).strip() if m else ""
+        if _resolving_source(ctx) != "Beseech the Mirror" or knowledge(card) is None:
+            return []
+        s: AState = csi.state
+        V = ctx.csi_valuer  # type: ignore[attr-defined]
+        held = replace(s, hand=s.hand + (card,), library=s.library - {card},
+                       library_size=max(0, s.library_size - (1 if card in s.library else 0)))
+        free = beseech_free(held, card, ctx.catalogue)
+        vh = V.value(held)
+        vf = V.value(free) if free is not None else None
+        ctx.csi_candidates = [(round(vh.value, 2), f"{card} to hand")] + (  # type: ignore[attr-defined]
+            [(round(vf.value, 2), f"cast {card} free")] if vf is not None else [])
+        if vf is not None and vf.win_now.won:
+            return [self.rec({"choice": "yes"}, 320.0, f"cast {card} free: verified win " +
+                             " ; ".join(vf.win_now.sequence[:5]), csi_level=3)]
+        if vf is None or vh.value > vf.value + self.p("csi_progress_margin", 1.0):
+            lvl = 3 if vh.p_next >= self.p("csi_next_turn_execution", 0.6) else 4
+            return [self.rec({"choice": "no"}, 200.0 if lvl == 3 else 120.0,
+                             f"keep {card}: to hand {vh.value:.1f} (next-turn win p={vh.p_next:.2f}) vs cast free now "
+                             f"{(vf.value if vf else float('nan')):.1f}", csi_level=lvl)]
+        if vf.value > vh.value + self.p("csi_progress_margin", 1.0):
+            return [self.rec({"choice": "yes"}, 60.0, f"cast {card} free: {vf.value:.1f} vs to hand {vh.value:.1f}",
+                             csi_level=5)]
+        return []
+
+    def _hold_interaction(self, ctx: Context) -> list[Recommendation]:
+        """A counterspell or redirect with no opposing spell or ability on the stack would only hit our own: keep
+        it (level 4, resource protection)."""
+        me = ctx.view.me.name
+        opposing = [it for it in (ctx.view.stack or []) if (it.get("controller") or it.get("owner")) not in (None, me)]
+        if opposing:
+            return []
+        out = []
+        for c in ctx.choices:
+            k = knowledge(_name(c))
+            if c.get("action") == "cast" and k is not None and k.adviser in ("counterspell", "redirect"):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"hold {_name(c)}: no opposing spell or "
+                                    "ability to answer", csi_level=4))
+        return out
+
     # -- library picks: tutors, fetches, piles --------------------------------------------------------------
     def _library_pick(self, ctx: Context, csi) -> list[Recommendation]:
         s: AState = csi.state
@@ -120,6 +172,15 @@ class CsiSpecialist(Specialist):
         names = [_name(c) for c in ctx.choices]
         if k is not None and k.params.get("kind") == "pile":
             return self._pile(ctx, csi, k, names)
+        # the engine may list the whole library; only cards the search's restriction allows can be found, and a pick
+        # the engine just refused for this same prompt is not offered again
+        refused = ctx.memory.__dict__.setdefault("csi_refused", set())
+        prompt = (ctx.view.turn, ctx.req.message or "")
+        names = [n for n in names if _searchable(n, k, ctx.catalogue) and (prompt, n) not in refused]
+        last = ctx.memory.__dict__.get("csi_last_pick")
+        if last is not None and last[0] == prompt and last[1] in names:
+            refused.add((prompt, last[1]))
+            names = [n for n in names if n != last[1]]
         kind = (k.params.get("kind") if k is not None else None) or ("fetch" if k is not None and k.fx == "fetch"
                                                                        else "direct")
         cheap = {}
@@ -153,6 +214,7 @@ class CsiSpecialist(Specialist):
                 lvl, score, why = 5, min(90.0, 45.0 + 4.0 * (bv.value - second)), f"best route value {bv.value:.1f}"
             out.append(self.rec({"choice": choice_key(c)}, score, f"{source or 'search'} target {n}: {why}",
                                 csi_level=lvl, csi_value=round(bv.value, 1)))
+            ctx.memory.__dict__["csi_last_pick"] = (prompt, n)
             break
         return out
 
@@ -243,6 +305,17 @@ def _acts_for_choice(c: dict[str, Any], opts: list[Act], s: AState) -> list[Act]
         if "search your li" in texts or (knowledge(name) and knowledge(name).fx == "fetch"):
             return [a for a in opts if a.kind == "fetch" and a.card == name]
     return []
+
+
+def _searchable(name: str, k, catalogue) -> bool:
+    """Whether the resolving search may find `name` (Ranger-Captain of Eos: a creature of mana value 1 or less)."""
+    if k is None or k.fx != "tutor":
+        return True
+    restrict = k.params.get("restrict")
+    if restrict and not (card_types(name, catalogue) & set(restrict)):
+        return False
+    max_mv = k.params.get("max_mv")
+    return max_mv is None or card_cost(name, catalogue).total <= max_mv
 
 
 def _resolving_source(ctx: Context) -> str | None:
