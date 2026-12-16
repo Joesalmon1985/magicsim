@@ -242,3 +242,14 @@ def test_fetches_take_blue_before_the_other_colours():
         d = csi_agent().decide(req)
         picked = _pick(fx[key], d)
         assert picked in ("Underground Sea", "Volcanic Island", "Tundra", "Watery Grave"), (key, d.rationale)
+
+
+def test_a_discard_keeps_the_tutor_when_the_planner_values_them_alike():
+    # csi-dev40a g02: with two other tutors in hand Beseech the Mirror added nothing to the progress term, tied with
+    # the counterspells at suitability 0.95, and was discarded by name
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g02-discard.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g02:188"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(fx["g02:188"], d) not in ("Beseech the Mirror", "Enlightened Tutor", "Tainted Pact"), d.rationale

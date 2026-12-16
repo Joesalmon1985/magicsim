@@ -264,7 +264,9 @@ class CsiSpecialist(Specialist):
                 continue
             ok = e.discard_ok if zone == "hand" else e.exile_ok
             cands.append((ok, -e.possession if zone == "hand" else -e.recursion_value, n, c))
-        cands.sort(key=lambda t: (-t[0], -t[1], t[2]))
+        # equal planner values (a third tutor adds nothing the progress term counts) fall back to what the card is
+        # for, so a tutor is not discarded before a counterspell by name (csi-dev40a g02: Beseech the Mirror)
+        cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
         for rank, (ok, _p, n, c) in enumerate(cands[:3]):
             out.append(self.rec({"choice": choice_key(c)}, 120.0 * ok - 10 * rank,
                                 f"most expendable ({zone}): {n} (suitability {ok:.2f})", csi_level=4))
@@ -276,6 +278,20 @@ class CsiSpecialist(Specialist):
 
 
 # ---- helpers -----------------------------------------------------------------------------------------------
+ROLE_WORTH = {"oracle": 10, "oracle_partner": 10, "breach": 9, "led": 9, "brain_freeze": 9, "tutor": 8,
+              "ad_nauseam": 7, "necro": 7, "wheel": 6, "draw": 5, "ritual": 5, "ritual_cabal": 5, "ritual_culling": 5,
+              "rain_of_filth": 4, "rock": 6, "mox_chrome": 6, "mox_diamond": 6, "mox_opal": 5, "petal": 5, "guide": 4,
+              "fetch": 4, "land": 3, "borne": 4, "flash_creature": 3, "photo": 3}
+
+
+def role_worth(name: str, catalogue) -> int:
+    """What a card is for, as a tie-break when the planner values two cards alike (higher: keep it longer)."""
+    k = knowledge(name)
+    if k is None:
+        return 0
+    return ROLE_WORTH.get(k.fx, 1 if k.adviser in ("counterspell", "redirect", "silence") else 2)
+
+
 def _passive(s: AState, V=None) -> AState:
     """The state if we take no further action this turn but the land drop and free permanent mana (the baseline
     every action is compared with, so a land or a rock is not mistaken for the gain of an unrelated spell)."""
