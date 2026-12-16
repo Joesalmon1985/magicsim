@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 from collections import Counter
@@ -53,6 +54,9 @@ def breach_method(rows: list[dict]) -> str | None:
         return "Breach loop (Lion's Eye Diamond + Brain Freeze, Oracle)"
     if "[breach_loop]" in text or "escape Thassa's Oracle" in text:
         return "Breach (escape)"
+    m = re.findall(r"\[csi\] verified win(?: this turn)? \(([^)]+)\)", text)
+    if m:
+        return f"CSI verified: {m[-1]}"
     return None
 
 

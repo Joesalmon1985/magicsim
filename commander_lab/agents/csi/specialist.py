@@ -104,7 +104,7 @@ class CsiSpecialist(Specialist):
             if v >= win_v:
                 first = win_first is not None and win_first.card == a.card and win_first.kind == a.kind
                 score = 300.0 + (20.0 if first else 0.0) - 0.5 * len(val.win_now.acts) - 50 * val.win_now.risk
-                out.append(self.rec(key, score, f"verified win: {a.label()} then " +
+                out.append(self.rec(key, score, f"verified win ({val.win_now.won}): {a.label()} then " +
                                     " ; ".join(val.win_now.sequence[:5]), csi_level=3, csi_value=round(v, 1),
                                     sequence=list(val.win_now.sequence[:6])))
             elif v - base_v >= margin and v >= top - 1e-6:
@@ -138,7 +138,7 @@ class CsiSpecialist(Specialist):
         ctx.csi_candidates = [(round(vh.value, 2), f"{card} to hand")] + (  # type: ignore[attr-defined]
             [(round(vf.value, 2), f"cast {card} free")] if vf is not None else [])
         if vf is not None and vf.win_now.won:
-            return [self.rec({"choice": "yes"}, 320.0, f"cast {card} free: verified win " +
+            return [self.rec({"choice": "yes"}, 320.0, f"cast {card} free: verified win ({vf.win_now.won}) " +
                              " ; ".join(vf.win_now.sequence[:5]), csi_level=3)]
         if vf is None or vh.value > vf.value + self.p("csi_progress_margin", 1.0):
             lvl = 3 if vh.p_next >= self.p("csi_next_turn_execution", 0.6) else 4
@@ -209,7 +209,7 @@ class CsiSpecialist(Specialist):
             if n != best:
                 continue
             if bv.win_now.won:
-                lvl, score, why = 3, 320.0, "verified win this turn: " + " ; ".join(bv.win_now.sequence[:5])
+                lvl, score, why = 3, 320.0, f"verified win this turn ({bv.win_now.won}): " + " ; ".join(bv.win_now.sequence[:5])
             elif bv.p_next >= self.p("csi_next_turn_execution", 0.6):
                 lvl, score, why = 3, 200.0, f"next-turn win p={bv.p_next:.2f}"
             else:
