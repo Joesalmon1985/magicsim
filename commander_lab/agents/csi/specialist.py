@@ -57,6 +57,8 @@ class CsiSpecialist(Specialist):
             return self._free_cast(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("bargain"):
             return self._bargain(ctx, csi)
+        if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("discard land"):
+            return self._mox_diamond(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             names = [_name(c) for c in ctx.choices if c.get("name")]
             if not names:
@@ -66,6 +68,9 @@ class CsiSpecialist(Specialist):
             if all(n in s.library or n in s.top for n in names):
                 return self._library_pick(ctx, csi)
             if all(n in s.hand for n in names) and any(w in msg for w in LOSE_WORDS):
+                planned = self._planned_card(ctx, names)
+                if planned:
+                    return planned
                 return self._lose_from(ctx, csi, "hand")
             if all(n in s.graveyard for n in names) and "exile" in msg:
                 return self._lose_from(ctx, csi, "graveyard")
@@ -107,8 +112,9 @@ class CsiSpecialist(Specialist):
             v, a, val, c = best_of[i]
             scored.append((v, c, a, val))
             k = knowledge(a.card)
-            if a.target and k is not None and k.fx == "tutor":
-                pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))   # read by a sacrifice the cast asks for
+            if a.target and k is not None and k.fx in ("tutor", "mox_diamond", "mox_chrome"):
+                # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint
+                pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
         out: list[Recommendation] = []
@@ -195,6 +201,28 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec({"choice": choice_key(c)}, 150.0 - 50 * rank,
                                     f"sacrifice {n}: plan value {vals[n].value:.1f}{why}", csi_level=4))
         return out
+
+    def _pending(self, ctx: Context) -> tuple[str, str] | None:
+        src = _resolving_source(ctx)
+        pend = ctx.memory.__dict__.get("csi_pending", {}).get(src)
+        return (src, pend[1]) if src and pend and pend[0] == ctx.view.turn else None
+
+    def _mox_diamond(self, ctx: Context) -> list[Recommendation]:
+        """Mox Diamond's 'Discard land?': yes when CSI cast it this turn for a land to discard (csi-dev40a g35: the
+        staple kept the land, Mox Diamond went to the graveyard and the verified Oracle + Pact line had one mana
+        too few)."""
+        p = self._pending(ctx)
+        if p is None or p[0] != "Mox Diamond" or p[1] not in {h.name for h in ctx.view.hand}:
+            return []
+        return [self.rec({"choice": "yes"}, 150.0, f"Mox Diamond: discard {p[1]} as planned", csi_level=4)]
+
+    def _planned_card(self, ctx: Context, names: list[str]) -> list[Recommendation]:
+        """The card CSI's own cast planned to discard or imprint (Mox Diamond, Chrome Mox)."""
+        p = self._pending(ctx)
+        if p is None or p[0] not in ("Mox Diamond", "Chrome Mox") or p[1] not in names:
+            return []
+        c = next(c for c in ctx.choices if _name(c) == p[1])
+        return [self.rec({"choice": choice_key(c)}, 200.0, f"{p[0]}: {p[1]} as planned", csi_level=4)]
 
     def _bargain(self, ctx: Context, csi) -> list[Recommendation]:
         """Beseech the Mirror's bargain: sacrifice a permanent so the found card (mana value 4 or less) may be cast
@@ -432,6 +460,10 @@ def _resolving_source(ctx: Context) -> str | None:
         if it.get("controller") in (None, ctx.view.me.name) or it.get("owner") == ctx.view.me.name:
             return str(it.get("name") or "") or None
     return None
+
+
+def _ours_item(ctx: Context, it: dict) -> bool:
+    return (it.get("controller") or it.get("owner")) in (None, ctx.view.me.name)
 
 
 def payment_prompt(ctx: Context) -> tuple:

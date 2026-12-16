@@ -405,3 +405,23 @@ def test_a_verified_win_cast_is_paid_the_way_the_model_paid_it():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert d.params.get("mana_plan") == "p14:1,p69", d.params
+
+
+def _g35(*keys):
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g35-mox.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    a = csi_agent()
+    out = []
+    for key in keys:
+        req = _replay(fx[key])
+        req.player_name = "BlueFarm"
+        out.append((fx[key], a.decide(req)))
+    return out
+
+
+def test_mox_diamond_discards_the_land_the_plan_named():
+    # csi-dev40a g35: CSI cast Mox Diamond to discard Misty Rainforest, the staple then kept the land, Mox Diamond
+    # went to the graveyard and the verified Oracle + Tainted Pact line was a mana short
+    (_r, d1), (_r2, d2) = _g35("g35:162", "g35:167")
+    assert "Mox Diamond -> Misty Rainforest" in d1.rationale, d1.rationale
+    assert d2.params.get("choice") == "yes", d2.rationale

@@ -147,7 +147,7 @@ class CsiPlayer(CompetitivePlayer):
         if self.csi_valuer is not None:
             self.csi_valuer.start_decision()
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
-                                       (req.message or "").lower().startswith("bargain"))
+                                       (req.message or "").lower().startswith(("bargain", "discard land")))
         if (kind in SIGNIFICANT or free_cast) and kind != "mulligan" and len(ctx.choices) <= BULK:
             try:
                 csi = self._csi_context(ctx)
