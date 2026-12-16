@@ -382,3 +382,14 @@ def test_a_tutor_cast_branches_on_relevant_targets_not_the_whole_library():
     a.decide(req)
     assert a.csi_valuer.exhausted < 120, a.csi_valuer.exhausted     # 436 on the whole library; 163 sharing
     # the decision budget with the card evaluations; 87 with its own
+
+
+def test_generic_mana_is_paid_with_the_colours_least_worth_keeping():
+    # csi-dev40a g36: Diabolic Intent's {1} came from Otawara (the only mono-blue source); Thassa's Oracle then
+    # took Watery Grave and Demonic Consultation had no {B}
+    s = AState(hand=(), sources=(Src("Otawara, Soaring City", "U", land=True), Src("Plateau", "RW", land=True),
+                                 Src("Scrubland", "WB", land=True), Src("Volcanic Island", "UR", land=True),
+                                 Src("Watery Grave", "UB", land=True)))
+    s1 = pay(s, parse("{1}{B}"))
+    s2 = pay(s1, parse("{U}{U}"))
+    assert s2 is not None and pay(s2, parse("{B}")) is not None, [x.name for x in s1.sources]

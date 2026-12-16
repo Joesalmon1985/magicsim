@@ -136,6 +136,14 @@ def src_colours(src: Src, opp: str) -> str:
     return opp if src.colours == "opponents" else src.colours
 
 
+# what a colour is worth keeping for later in the turn: Thassa's Oracle's {U}{U}, a partner's {B}, then Breach's {R}
+KEEP_WORTH = {"U": 3.0, "B": 2.5, "R": 1.0, "W": 0.6, "G": 0.1, "C": 0.0}
+
+
+def _keep_worth(cols: str) -> float:
+    return sum(KEEP_WORTH.get(c, 0.0) for c in cols)
+
+
 def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
     """Pay `cost` from the pool and untapped sources; None when it cannot be paid. Greedy: coloured pips with the
     fewest suitable sources first, each from the source with the fewest colours (painless before painful,
@@ -161,7 +169,7 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
             ok = any(can_make(src, c, opp) for c in colours) if colours != "C" else True
             if not ok or not cols:
                 continue
-            k = (len(cols), src.pain, src.one_shot, -src.amount, src.name)
+            k = (len(cols), src.pain, src.one_shot, -src.amount, _keep_worth(cols), src.name)
             if best is None or k < best[0]:
                 best = (k, i)
         if best is None:
@@ -192,9 +200,12 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
             continue
         if not sources:
             return None
-        # generic: the source whose colours matter least (colourless first, then the most flexible amount)
+        # generic: the source whose colours matter least (colourless first, then the most flexible amount, then the
+        # colours least worth keeping: csi-dev40a g36 paid Diabolic Intent's {1} with Otawara, the only mono-blue
+        # source, and Thassa's Oracle then took the last {B} Demonic Consultation needed)
         i = min(range(len(sources)), key=lambda j: (src_colours(sources[j], opp) != "C", sources[j].one_shot,
-                                                    -sources[j].amount, len(src_colours(sources[j], opp))))
+                                                    -sources[j].amount, _keep_worth(src_colours(sources[j], opp)),
+                                                    len(src_colours(sources[j], opp))))
         src = sources.pop(i)
         used.append(src)
         pool["C" if src_colours(src, opp) == "C" else src_colours(src, opp)[0]] += src.amount
