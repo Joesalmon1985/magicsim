@@ -1104,16 +1104,21 @@ def test_lands_under_rain_of_filth_are_black_sources():
 
 def test_a_running_plan_leaves_a_pool_payment_to_the_mana_adviser():
     # csi-dev40n g04: 'Pay {2} Gifts Ungiven' (white and black floating) came while the plan waited for Gifts to
-    # resolve; the plan's pass cancelled the cast and the Breach line was lost
+    # resolve; the plan's pass cancelled the cast and the Breach line was lost. (That plan was itself wrong:
+    # Necropotence was in play, so the loop would have exiled the Oracle; the plan is given here directly.)
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40n-g04-paymana.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
+    from commander_lab.agents.csi.model import AState, Act
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan
     agent = csi_agent()
-    d = None
-    for k in ("g04n:266", "g04n:267", "g04n:268"):
-        req = _replay(fx[k])
-        req.player_name = "BlueFarm"
-        d = agent.decide(req)
-    assert agent.turn_plan is not None
+    s = AState(hand=(), sources=(), my_turn=True)
+    agent.turn_plan = TurnPlan(turn=6, objective="verified win", kind="victory",
+                               steps=[Step(Act("cast", "Gifts Ungiven"), s, s), Step(Act("cast", "Lotus Petal"), s, s),
+                                      Step(Act("cast", "Underworld Breach"), s, s)], idx=1,
+                               issued=Act("cast", "Gifts Ungiven"))
+    req = _replay(fx["g04n:268"])
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
     assert d.params.get("choice") != "no", d.rationale
 
 
