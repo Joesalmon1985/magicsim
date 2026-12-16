@@ -947,3 +947,23 @@ def test_the_strategic_context_is_rebuilt_when_the_pool_changes():
     req.player_name = "BlueFarm"
     agent.decide(req)
     assert dict(agent.csi_last.state.pool) == {"R": 3}
+
+
+def test_the_wheel_loop_takes_red_and_escapes_wheel_of_fortune():
+    # csi-held100 g41 (found in the held-out analysis): Breach in play, Lion's Eye Diamond cracked, Wheel of Fortune
+    # and the Oracle in the graveyard, no Brain Freeze; the loop executor took blue three times and never cast the
+    # Wheel. Red is taken, and with {2}{R} floating Wheel of Fortune is escaped
+    fx = json.loads((ROOT / "tests/fixtures/csi-heldout-g41-wheel.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    req = _replay(fx["g41h:145"])
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
+    assert d.params.get("choice") == "3", d.rationale
+    raw = json.loads(json.dumps(fx["g41h:146"]))
+    me = next(b for b in raw["observation"]["board"] if b.get("is_you"))
+    me["mana_pool"] = {"R": 3}
+    req = _replay(raw)
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
+    assert _pick(raw, d) == "Wheel of Fortune", d.rationale

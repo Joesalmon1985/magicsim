@@ -51,7 +51,10 @@ class CsiSpecialist(Specialist):
             # decision's (csi-dev40a g09 row 331: the Flash Photography win was searched with 40 nodes)
             V.start_decision(whole=False)
         if ctx.kind == "priority":
-            return self._priority(ctx, csi)
+            wheel = self._wheel_escape(ctx, csi.state)
+            return wheel + self._priority(ctx, csi)
+        if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
+            return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
             return self._free_cast(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("bargain"):
@@ -81,6 +84,33 @@ class CsiSpecialist(Specialist):
             if all(n in s.battlefield for n in names) and "sacrifice" in msg:
                 return self._sacrifice(ctx, csi, names)
         return []
+
+    # -- the Wheel of Fortune Breach loop ----------------------------------------------------------------------
+    def _wheel_colour(self, ctx: Context) -> list[Recommendation]:
+        """Lion's Eye Diamond's three mana in the Wheel loop: red, for Wheel of Fortune's {2}{R} escape. The loop
+        executor always takes blue (for Brain Freeze), so a Breach + LED + Wheel line never cast its Wheel and
+        floated blue until the turn ended."""
+        red = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == "red"), None)
+        if red is None:
+            return []
+        return [self.rec({"choice": choice_key(red)}, 1000.0,
+                         "Wheel loop: red from Lion's Eye Diamond for Wheel of Fortune's escape (no Brain Freeze to loop)",
+                         csi_level=2)]
+
+    def _wheel_escape(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """Escape Wheel of Fortune in the Wheel loop once the pool pays {2}{R}: seven new cards a cycle until Brain
+        Freeze (or the Oracle's partner) turns up and the ordinary loop takes over."""
+        if not _wheel_loop(s):
+            return []
+        pool = dict(s.pool)
+        if pool.get("R", 0) < 1 or sum(pool.values()) < 3:
+            return []
+        c = next((c for c in ctx.choices if _name(c) == WHEEL and c.get("action") in ("activate", "cast")), None)
+        if c is None:
+            return []
+        return [self.rec({"choice": choice_key(c)}, 1000.0,
+                         f"Wheel loop: escape Wheel of Fortune ({s.library_size} cards left, no Brain Freeze to loop)",
+                         csi_level=1)]       # a loop step, as a turn plan's: the loop executor would escape LED again
 
     # -- priority --------------------------------------------------------------------------------------------
     def _priority(self, ctx: Context, csi) -> list[Recommendation]:
@@ -519,6 +549,18 @@ def role_worth(name: str, catalogue) -> int:
     if k is None:
         return 0
     return ROLE_WORTH.get(k.fx, 1 if k.adviser in ("counterspell", "redirect", "silence") else 2)
+
+
+WHEEL = "Wheel of Fortune"
+FREEZE_CARD = "Brain Freeze"
+
+
+def _wheel_loop(s: AState) -> bool:
+    """Underworld Breach, Lion's Eye Diamond and Wheel of Fortune with no Brain Freeze to loop: each Wheel escape
+    draws seven (csi-held100 g14, g41, g45: the Breach line cast with this loop never cast its Wheel). Only while
+    seven cards are left: Wheel with fewer would draw us out."""
+    return s.breach and WHEEL in s.graveyard and FREEZE_CARD not in s.graveyard and FREEZE_CARD not in s.hand \
+        and s.library_size >= 7 and (LED in s.battlefield or LED in s.graveyard)
 
 
 def _passive(s: AState, V=None) -> AState:
