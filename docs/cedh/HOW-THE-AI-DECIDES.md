@@ -304,7 +304,7 @@ A goldfish game is won if Blue Farm wins within 10 of its own turns, with oppone
 | Six more fixes from the second held-out set | 31/40 | 8 | 7 | 58 ms / 347 ms |
 
 **Held-out sets** are 100 games on seeds not used in development, each run once for both pilots. Each set,
-once looked at, turned up fixes, so it could no longer judge the build after them. That is why there are five.
+once looked at, turned up fixes, so it could no longer judge the build after them. That is why there are six.
 
 | Seeds, CSI build | Pilot | Won by turn 10 | By turn 5 | By turn 6 | Median turn | Latency mean / 95th |
 |---|---|---|---|---|---|---|
@@ -316,8 +316,10 @@ once looked at, turned up fixes, so it could no longer judge the build after the
 | | CSI-001 | 80/100 | 25 | 44 | 6 | 85 / 485 ms |
 | 14142, 19:20 build | Reference | 64/100 | 11 | 27 | 7 | 2 / 5 ms |
 | | CSI-001 | 70/100 | 16 | 36 | 6 | 78 / 452 ms |
-| 17320, final build | Reference | 75/100 | 13 | 27 | 7 | 2 / 5 ms |
+| 17320, 20:15 build | Reference | 75/100 | 13 | 27 | 7 | 2 / 5 ms |
 | | CSI-001 | 82/100 | 18 | 37 | 7 | 81 / 461 ms |
+| 22360, final build | Reference | 72/100 | 17 | 27 | 7 | 2 / 5 ms |
+| | CSI-001 | 79/100 | 22 | 37 | 7 | 73 / 441 ms |
 
 Compared seed by seed, CSI won more games the reference lost than the other way round on every set:
 
@@ -328,39 +330,43 @@ Compared seed by seed, CSI won more games the reference lost than the other way 
 | 16180 | 18 | 10 | 26 | 11 |
 | 14142 | 18 | 12 | 25 | 10 |
 | 17320 | 18 | 11 | 28 | 20 |
-| All five | 85 | 53 | 138 | 66 |
+| 22360 | 16 | 9 | 30 | 15 |
+| All six | 101 | 62 | 168 | 81 |
 
-No single set's win split is beyond luck, but all five together are (a sign test gives under 1%), and the
-speed difference is overwhelming (well under one in a thousand). The builds differ from set to set, so the
-pooled figures describe CSI-001 as it was through the day, not one build. Over the 500 games CSI won 389 and
-the reference 357.
+No single set's win split is beyond luck, but all six together are (a sign test gives 0.3%), and the speed
+difference is overwhelming (well under one in a thousand). The builds differ from set to set, so the pooled
+figures describe CSI-001 as it was through the day, not one build. Over the 600 games CSI won 468 and the
+reference 429.
 
 What happened between the sets: five of CSI's 20 losses on the third set were not decisions at all. A bug in
 a fix of the afternoon made the AI's seat crash when a planned card was offered by neither route. That bug was
 fixed, as was the Necropotence rule behind three more losses (section 8). The fourth set proved hard for both
-pilots, and showed that one of the second set's fixes (Rain of Filth, section 8) did more harm than good. That
-fix was taken out, and the fifth set measures the final build.
+pilots, and showed that one of the second set's fixes (Rain of Filth, section 8) did more harm than good, so
+it was taken out. The fifth set's one self-inflicted loss (and one on the fourth) came from our own Demonic
+Consultation on the stack, which the model never resolved: under a Valley Floodcaller trigger, passing looked
+like no win, and an adviser cast another spell instead of letting Consultation resolve into Flash
+Photography. That was fixed too, and the sixth set measures the final build.
 
 The targets for this work were a median winning turn of 5 and 90% of games won by turn 10. Neither is met:
-the final build wins 82% by turn 10 with a median of turn 7, and 37% by turn 6. Latency is within target, a
-mean of 81 ms and a 95th percentile of 461 ms.
+the final build wins 79% by turn 10 with a median of turn 7, 22% by turn 5 and 37% by turn 6. It took 79 of
+its 82 winning chances, with no self-inflicted losses. Latency is within target: a mean of 73 ms and a 95th
+percentile of 441 ms.
 
 **The mirror** puts four real Blue Farm pilots at one table, two CSI-001 and two reference, rotating seats,
-with no turn limit on winning. No game made any request to a language model.
+for up to 15 rounds a game. No game made any request to a language model.
 
 | Mirror | Games | CSI-001 seats won | Reference seats won | No winner |
 |---|---|---|---|---|
 | 17:25 build, seed 1 | 24 | 12 | 12 | 0 |
-| Final build, seed 2 | 48 | 25 | 22 | 1 (time limit) |
+| 20:15 build, seed 2 | 48 | 25 | 22 | 1 (time limit) |
 
 CSI-001 is level with the reference when the opponents interact, perhaps slightly ahead, but 72 games
 cannot tell a 37 to 34 split from luck.
 
-**Turn plans** run at a little over one victory plan per winning game. On the final set 109 were made and 11
-dropped: 5 because XMage did not offer the next step, 4 because the Oracle's trigger never came, 1 refused
-payment and 1 step the model could no longer pay for. On latency, the first held-out 95th percentile was
-511 ms against a 500 ms target, so the limit on next-turn searches was cut to 400 ms; it has stayed under
-500 ms since.
+**Turn plans** run at a little over one victory plan per winning game. On the final set 101 were made and
+only 4 dropped: one each for a step XMage did not offer, a refused payment, and two steps the model could no
+longer pay for. On latency, the first held-out 95th percentile was 511 ms against a 500 ms target, so the
+limit on next-turn searches was cut to 400 ms; it has stayed under 500 ms since.
 
 ## 7. The other decision types
 
@@ -406,12 +412,6 @@ These are the known limits, roughly in order of how often they cost a game.
   that mana, but the AI's payment cannot name a sacrifice and the bridge's automatic payment only taps, so the
   casts are refused. Counting that mana was tried and cost 11 plans on the fourth set, so it was taken out
   again: the AI does not count mana its payment cannot deliver.
-- **Our own triggers on the stack.** The model resolves our spells on the stack before it searches, but it
-  stops at a triggered ability. Valley Floodcaller triggers on every noncreature spell, so a Demonic
-  Consultation under its trigger is invisible: the model sees no win, and an adviser casts something else
-  instead of letting Consultation resolve and following with Flash Photography. With the library already
-  exiled, the next draw loses. This cost one game in each of the last two sets and is the first thing to fix
-  next.
 - **Search budgets.** Each search stops after a fixed number of positions, so a very long line can be
   missed. A decision over `csi_decision_ms` cuts the next-turn searches short, never the win-now search.
 - **The goldfish is kind.** The headline numbers come from games where the opponents never interact. The
