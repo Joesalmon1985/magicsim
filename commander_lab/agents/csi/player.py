@@ -222,10 +222,10 @@ class CsiPlayer(CompetitivePlayer):
         win this turn is paid the way the model paid it (csi_payment)."""
         modelled = self._modelled_plan(ctx, st, action)
         if modelled:
-            return modelled
+            return _tap_order(modelled, mana_taps(ctx.view, st.mana))
         plan = super()._mana_plan_for(ctx, st, action)
         if plan:
-            return plan
+            return _tap_order(plan, mana_taps(ctx.view, st.mana))
         chosen = str(action.get("choice", ""))
         c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
         if c is None or c.get("action") not in ("cast", "commander"):
@@ -246,7 +246,7 @@ class CsiPlayer(CompetitivePlayer):
             opts = taps.get(sid) or []
             t = next((t for t in opts if str(t.index) == idx), None)
             if t is not None and t.pain and any(not o.pain for o in opts):
-                return explicit
+                return _tap_order(explicit, taps)
         return None
 
     def _modelled_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
@@ -291,3 +291,29 @@ class CsiPlayer(CompetitivePlayer):
         d = super().game_stats()
         d["csi"] = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in self.csi_stats.items()}
         return d
+
+
+def _tap_order(plan: str, taps: dict) -> str:
+    """The plan's taps reordered so XMage applies each source's mana where the plan meant it: pool mana, then sources
+    that make only colourless (they pay generic), then fixed colours, then sources with a choice of colour, and last
+    a source whose chosen ability has a painless colourless twin. XMage pays with that twin by itself while generic
+    is still owed, ignoring the ability index (csi-dev40e g25: Underground Sea, Starting Town, Mana Vault for Ad
+    Nauseam's {3}{B}{B} - Starting Town made {C}, Mana Vault overpaid the generic, the last {B} went unpaid and the
+    cast was cancelled every turn from 4 to 9; Kraum and Tymna failed the same way)."""
+    def band(entry: str) -> int:
+        sid, _, idx = entry.partition(":")
+        opts = taps.get(sid) or []
+        if not opts:
+            return 0 if sid.isupper() else 1        # pool mana (a colour letter) first; an unknown source keeps band 1
+        t = next((o for o in opts if str(o.index) == idx), opts[0])
+        colours = set().union(*(u.colors for u in t.units)) if t.units else set()
+        if colours <= {"C"} and len(opts) == 1:
+            return 1
+        if any(o is not t and not o.pain and set().union(*(u.colors for u in o.units)) <= {"C"} for o in opts):
+            return 4
+        if len(colours - {"C"}) > 1 or len(opts) > 1:
+            return 3
+        return 2
+    entries = [e for e in plan.split(",") if e]
+    return ",".join(sorted(entries, key=lambda e: band(e)))   # stable: the plan's order within a band
+

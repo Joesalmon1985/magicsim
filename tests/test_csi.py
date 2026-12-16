@@ -406,7 +406,8 @@ def test_a_verified_win_cast_is_paid_the_way_the_model_paid_it():
     req = _replay(fx["g36:117"])
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
-    assert d.params.get("mana_plan") == "p14:1,p69", d.params
+    # the taps the model chose (in tap order: Chrome Mox pays the generic, Scrubland the {B})
+    assert sorted(d.params.get("mana_plan", "").split(",")) == ["p14:1", "p69"], d.params
 
 
 def _g35(*keys):
@@ -550,3 +551,16 @@ def test_parallel_shards_sessions_get_their_own_directories(tmp_path, monkeypatc
     monkeypatch.setenv("COMMANDER_LAB_SHARD", "4/8")
     b = WorkerSession(None, None, tmp_path, 0)
     assert a.dir != b.dir and "s3of8" in a.dir.name
+
+
+def test_colourless_sources_pay_first_and_a_source_with_a_painless_colourless_twin_last():
+    # csi-dev40e g25: Ad Nauseam's plan tapped Underground Sea, Starting Town (pay 1 life: any colour), Mana Vault;
+    # XMage made Starting Town's painless {C}, Mana Vault overpaid the generic and the last {B} went unpaid: the
+    # cast was cancelled on every turn from 4 to 9
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40e-g25-tapping.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g25e:88"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    plan = d.params.get("mana_plan", "").split(",")
+    assert plan[0] == "p43" and plan[-1] == "p45:1", plan
