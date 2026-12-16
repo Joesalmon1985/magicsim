@@ -12,7 +12,6 @@ Recommendations carry ``csi_level`` for the precedence arbiter and the reasons b
 from __future__ import annotations
 
 import re
-from dataclasses import replace
 from itertools import combinations
 from typing import Any
 
@@ -20,7 +19,7 @@ from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .knowledge import knowledge
-from .model import (LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+from .model import (replace, LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, pay,
                     fetch_targets, land_source)
 

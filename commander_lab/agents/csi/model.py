@@ -17,7 +17,8 @@ from __future__ import annotations
 import re
 from collections import Counter
 from math import comb
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields
+from dataclasses import replace as _dc_replace
 from typing import Any, Iterable
 
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
@@ -65,6 +66,22 @@ def parse(cost: str | None) -> Cost:
 
 
 # ---- sources ----------------------------------------------------------------------------------------------
+
+def replace(obj, **changes):
+    """dataclasses.replace, fast for the model's state: AState is a frozen dataclass without __post_init__ or
+    slots, so a copy of its __dict__ is the same object dataclasses.replace builds, in a fraction of the time (the
+    search makes hundreds of thousands of them; csi-dev40a g09 row 331 spent half its 9 s in replace)."""
+    if type(obj) is AState:
+        new = object.__new__(AState)
+        d = new.__dict__
+        d.update(obj.__dict__)
+        for k, v in changes.items():
+            if k not in _ASTATE_FIELDS:
+                raise TypeError(f"AState has no field {k!r}")
+            d[k] = v
+        return new
+    return _dc_replace(obj, **changes)
+
 @dataclass(frozen=True)
 class Src:
     name: str
@@ -894,3 +911,6 @@ def as_dict(s: AState) -> dict[str, Any]:
 
 __all__ = ["AState", "Act", "Cost", "Src", "actions", "apply", "next_turn", "parse", "pay", "relevant_cards",
            "source_for_permanent", "field"]
+
+
+_ASTATE_FIELDS = frozenset(f.name for f in fields(AState))

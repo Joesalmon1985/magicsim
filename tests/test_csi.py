@@ -432,3 +432,18 @@ def test_our_mox_on_the_stack_resolves_into_the_plan_before_anything_else_is_cas
     # mana in the model, so the staple's Intuition went unchallenged and spent the verified line's mana
     (_r, _d), (r2, d2) = _g35("g35:162", "g35:164")
     assert _pick(r2, d2) != "Intuition", d2.rationale
+
+
+def test_the_model_state_copy_is_dataclasses_replace():
+    # the search makes hundreds of thousands of state copies; the fast copy must equal dataclasses.replace
+    import dataclasses
+    from commander_lab.agents.csi.model import replace as fast
+    s = AState(hand=("Thassa's Oracle",), sources=(Src("Island", "U", land=True),), library=frozenset({"Island"}),
+               life=33, top=("Island",))
+    for change in ({"life": 20}, {"hand": ()}, {"sorcery": False, "storm": 2}):
+        a, b = fast(s, **change), dataclasses.replace(s, **change)
+        assert a == b and hash(a) == hash(b) and a.key() == b.key()
+    assert s.life == 33
+    import pytest
+    with pytest.raises(TypeError):
+        fast(s, colour="U")

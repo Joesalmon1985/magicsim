@@ -10,12 +10,12 @@ so they depend on the actual game, never on a static ranking.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .evaluation import CardEvaluation, Need, Provide
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, Knowledge, knowledge, table
-from .model import (ANY, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, AState, card_cost, card_types,
+from .model import (replace, ANY, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, AState, card_cost, card_types,
                     fetch_targets, src_colours)
 from .planner import ROUTES, RouteStatus, Valuation, Valuer, where_is
 
