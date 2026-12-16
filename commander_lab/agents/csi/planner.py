@@ -192,9 +192,10 @@ class Valuer:
         k = ("w", s.key(), s.library_size // 10, budget)
         r = self.cache.get(k)
         if r is None:
-            if budget is not None and self.nodes - self.mark > self.p.decision_nodes:
+            used = self.nodes - self.mark
+            if (budget is not None and used > self.p.decision_nodes) or used > 4 * self.p.decision_nodes:
                 # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
-                # search for a win this turn always gets its full budget
+                # search for a win this turn keeps its full budget up to four times the decision budget
                 self.exhausted += 1
                 r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget))
                 self.nodes += r.nodes

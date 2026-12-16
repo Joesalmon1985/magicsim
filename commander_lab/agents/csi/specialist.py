@@ -69,7 +69,7 @@ class CsiSpecialist(Specialist):
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         cat = ctx.catalogue
         opts = actions(s, cat, None)
-        base = V.value(_passive(s, V), horizon=True)
+        base = V.value(_passive(s, V), horizon=not csi.base.win_now.won)
         base_v = base.value
         win_first = csi.base.win_now.acts[0] if csi.base.win_now.won and csi.base.win_now.acts else None
         scored: list[tuple[float, dict, Act, Any]] = []
@@ -82,8 +82,10 @@ class CsiSpecialist(Specialist):
                 if nxt is not None:
                     pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
+        # with a win verified this turn only keeping it matters: no next-turn horizon
+        horizon = not csi.base.win_now.won
         for _cheap, i, c, a, nxt in sorted(pairs, key=lambda t: (-t[0], t[1])):
-            val = V.value(nxt, horizon=True)
+            val = V.value(nxt, horizon=horizon)
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
         for i in sorted(best_of):

@@ -174,6 +174,11 @@ def test_nothing_at_sorcery_speed_while_the_oracle_trigger_waits():
     r, req = _g01("135")
     d = csi_agent().decide(req)
     assert "verified win" not in d.rationale, d.rationale
+    # csi-dev10b g04 round 5: cast Oracle, then play Bloodstained Mire for Consultation's black: the land drop is
+    # not available with the trigger on the stack. The land first, then Oracle, then Consultation
+    r, req = _row("csi-dev10b-g04.json", "69")
+    d = csi_agent().decide(req)
+    assert _pick(r, d) == "Bloodstained Mire" and "verified win" in d.rationale, d.rationale
 
 
 def test_beseech_keeps_the_oracle_when_casting_it_free_cannot_win():
