@@ -176,6 +176,12 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                         if session:
                             session.stop()
                         session = None
+                        if attempts.get(idx, 0) < 2:
+                            # no game was played: try this game again on a new session
+                            attempts[idx] = attempts.get(idx, 0) + 1
+                            with lock:
+                                queue.insert(0, idx)
+                            continue
                         game_id = new_game_id(idx + 1)
                         with lock:
                             results.append(GameOutcome(game_id=game_id, status="failed",

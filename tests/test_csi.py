@@ -540,3 +540,13 @@ def test_a_game_that_never_started_is_set_aside_not_counted(tmp_path):
     set_aside(out)
     assert not d.exists() and (tmp_path / ("aborted-" + d.name)).is_dir()
     assert not list(tmp_path.glob("2026*"))
+
+
+def test_parallel_shards_sessions_get_their_own_directories(tmp_path, monkeypatch):
+    # gate run csi-dev40e: two shards' worker 0 started in the same second and shared one session directory
+    from commander_lab.session import WorkerSession
+    monkeypatch.setenv("COMMANDER_LAB_SHARD", "3/8")
+    a = WorkerSession(None, None, tmp_path, 0)
+    monkeypatch.setenv("COMMANDER_LAB_SHARD", "4/8")
+    b = WorkerSession(None, None, tmp_path, 0)
+    assert a.dir != b.dir and "s3of8" in a.dir.name

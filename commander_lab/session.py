@@ -21,6 +21,7 @@ after any failed game, after `perf.session_max_games` games, or when the server'
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import urllib.request
@@ -49,7 +50,10 @@ class WorkerSession:
         self.log = log
         self.server: Server | None = None
         self.group = ProcessGroup()
-        self.dir = run_dir / f"session-w{wid}-{int(time.time())}"
+        # the shard (sim.shard_of) and process id keep parallel shards' sessions apart (gate run csi-dev40e: two
+        # shards' worker 0 started in the same second and shared one directory)
+        shard = (os.environ.get("COMMANDER_LAB_SHARD") or "").replace("/", "of")
+        self.dir = run_dir / f"session-w{wid}{'-s' + shard if shard else ''}-{os.getpid()}-{int(time.time())}"
         self.health_port = 0
         self.spectator = None
         self.clients: dict[str, BridgeClient] = {}
