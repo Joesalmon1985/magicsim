@@ -929,3 +929,21 @@ def test_an_escaped_instant_back_in_the_graveyard_is_not_a_refused_payment():
     assert next_action(plan, s1, [], [], "BlueFarm", None, lambda c, a, s: []).kind != "abandon"
     plan.issued = Act("escape", "Brain Freeze")
     assert next_action(plan, s0, [], [], "BlueFarm", None, lambda c, a, s: []).kind == "abandon"
+
+
+
+def test_the_strategic_context_is_rebuilt_when_the_pool_changes():
+    # two decisions on the same board, the second with mana floating: the context cached by the first (no pool)
+    # was reused and the second saw nothing floating (found with csi-held100 g41's Wheel loop)
+    fx = json.loads((ROOT / "tests/fixtures/csi-heldout-g41-wheel.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    raw = json.loads(json.dumps(fx["g41h:146"]))
+    req = _replay(raw)
+    req.player_name = "BlueFarm"
+    agent.decide(req)
+    next(b for b in raw["observation"]["board"] if b.get("is_you"))["mana_pool"] = {"R": 3}
+    req = _replay(raw)
+    req.player_name = "BlueFarm"
+    agent.decide(req)
+    assert dict(agent.csi_last.state.pool) == {"R": 3}

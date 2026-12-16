@@ -80,7 +80,8 @@ class CsiPlayer(CompetitivePlayer):
 
     # -- the shared strategic context ------------------------------------------------------------------------
     def _csi_context(self, ctx: Context) -> StrategicContext | None:
-        fp = fingerprint(ctx, ",".join(self.csi_top))
+        # the floating mana is part of the state (a context cached across a change of pool saw none floating)
+        fp = fingerprint(ctx, ",".join(self.csi_top) + "|" + ",".join(f"{k}{v}" for k, v in sorted(pool(ctx).items())))
         if self.csi_last is not None and self.csi_last.fingerprint == fp:
             self.csi_stats["cached"] += 1
             return self.csi_last
