@@ -657,8 +657,9 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
         if not pile or any(p not in s.library for p in pile):
             return None
         get = int(k.params.get("get", 1))
-        # an opponent hands us the cards worst for us; the planner scores piles by that worst case
-        ranked = sorted(pile, key=lambda c: _piece_rank(c, s))
+        # an opponent hands us the cards worst for us; the planner scores piles by that worst case (csi-dev40a g04:
+        # the ranking was reversed and Gifts Ungiven 'verified' a win with Oracle and Consultation in hand)
+        ranked = sorted(pile, key=lambda c: (_piece_rank(c, s), c))
         to_hand = ranked[:get]
         to_gy = ranked[get:]
         return replace(s, hand=s.hand + tuple(to_hand), graveyard=s.graveyard | set(to_gy),
@@ -697,14 +698,15 @@ def beseech_free(s: AState, card: str, catalogue: Any) -> AState | None:
 
 
 def _piece_rank(card: str, s: AState) -> int:
+    """How much we need `card` from a pile (higher: more). An opponent hands us the lowest-ranked cards (Gifts
+    Ungiven: the two they do not bin; Intuition: the one they give)."""
     order = [ORACLE, CONSULT, PACT, "Demonic Tutor", BREACH, LED, FREEZE, "Ad Nauseam", "Necropotence"]
     have = set(s.hand) | s.battlefield
-    # an opponent gives us what we need least: a duplicate function first
     if card in PARTNERS and any(p in have for p in PARTNERS):
-        return -1
+        return 0                                  # a duplicate function
     if card == ORACLE and ORACLE in have:
-        return -1
-    return order.index(card) if card in order else 50
+        return 0
+    return 100 - order.index(card) if card in order else 1
 
 
 def _breach_loop(s: AState) -> AState:

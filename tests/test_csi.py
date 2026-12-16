@@ -253,3 +253,16 @@ def test_a_discard_keeps_the_tutor_when_the_planner_values_them_alike():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert _pick(fx["g02:188"], d) not in ("Beseech the Mirror", "Enlightened Tutor", "Tainted Pact"), d.rationale
+
+
+
+def test_gifts_ungiven_is_scored_by_the_cards_an_opponent_leaves_us():
+    # csi-dev40a g04: the pile ranking was reversed, so Gifts Ungiven 'verified' a win giving us Oracle and
+    # Consultation; an opponent bins exactly those two and hands us the least useful pair
+    from commander_lab.agents.csi.model import Act, _tutor
+    from commander_lab.agents.csi.knowledge import knowledge
+    pile = ("Ad Nauseam", "Brain Freeze", "Demonic Consultation", "Thassa's Oracle")
+    s = AState(hand=(), sources=(), library=frozenset(pile) | {"Island"}, library_size=80)
+    out = _tutor(s, Act("cast", "Gifts Ungiven", "", pile), knowledge("Gifts Ungiven"), _catalogue())
+    assert set(out.hand) == {"Ad Nauseam", "Brain Freeze"}, out.hand
+    assert {"Thassa's Oracle", "Demonic Consultation"} <= out.graveyard
