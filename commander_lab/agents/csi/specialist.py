@@ -131,12 +131,14 @@ class CsiSpecialist(Specialist):
                     # a response is valued as it stands: it resolves first, before our stack's spells
                     pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
+        nxt_of: dict[int, AState] = {}
         # with a win verified this turn only keeping it matters: no next-turn horizon
         horizon = not csi.base.win_now.won
         for _cheap, i, c, a, nxt in sorted(pairs, key=lambda t: (-t[0], t[1])):
             val = V.value(nxt, horizon=horizon)
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
+                nxt_of[i] = nxt
         pending = ctx.memory.__dict__.setdefault("csi_pending", {})
         for i in sorted(best_of):
             v, a, val, c = best_of[i]
@@ -153,7 +155,9 @@ class CsiSpecialist(Specialist):
         veto_margin = self.p("csi_veto_margin", 4.0)
         top = max((v for v, *_ in scored), default=base_v)
         out.extend(self._hold_interaction(ctx))
+        index_of = {id(c): i for i, c in enumerate(ctx.choices)}
         for v, c, a, val in scored:
+            i = index_of.get(id(c))
             key = {"choice": choice_key(c)}
             if v >= win_v:
                 _note_payment(ctx, key["choice"], s, a)
@@ -179,9 +183,11 @@ class CsiSpecialist(Specialist):
             elif base_v - v >= veto_margin and not _mana_neutral(a):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
-            elif _temporary_mana(a) and v <= base_v + 1e-6:
-                # mana that empties this turn with nothing the search can spend it on: the card is lost (csi-dev40e
-                # g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing to cast)
+            elif _temporary_mana(a) and v <= base_v + 1e-6 and not _newly_castable(s, nxt_of.get(i), cat):
+                # mana that empties this turn with no spell in hand it makes castable: the card is lost (csi-dev40e
+                # g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing to cast). A spell it enables
+                # keeps it open, valued or not (csi-dev40g g32: Dark Ritual for a turn-2 Gifts Ungiven was held,
+                # the dev40f turn-5 win lost)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
         for c in ctx.choices:
@@ -523,6 +529,15 @@ def _passive(s: AState, V=None) -> AState:
     if V is not None:
         s = V._end_of_turn(s)
     return replace(s, sorcery=False, flash=0)
+
+
+def _newly_castable(s: AState, nxt: AState | None, cat: Any) -> bool:
+    if nxt is None:
+        return False
+    # actions() lists casts by timing; apply() is where the model pays
+    before = {a.card for a in actions(s, cat) if a.kind == "cast" and apply(s, a, cat) is not None}
+    return any(a.kind == "cast" and a.card not in before and apply(nxt, a, cat) is not None
+               for a in actions(nxt, cat))
 
 
 def _temporary_mana(a: Act) -> bool:

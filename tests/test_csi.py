@@ -744,3 +744,14 @@ def test_valley_floodcaller_gives_flash_to_noncreature_spells_only():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert "verified win" not in d.rationale and _pick(fx["g40g:352"], d) != "Rain of Filth", d.rationale
+
+
+def test_a_ritual_that_makes_a_spell_castable_is_not_held():
+    # csi-dev40g g32 turn 2: Dark Ritual for Gifts Ungiven (the dev40f game won on turn 5) was vetoed as mana with
+    # nothing to spend it on; the veto now needs no spell in hand that the ritual makes castable
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40g-g32-ritual.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g32g:21"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(fx["g32g:21"], d) == "Dark Ritual", d.rationale
