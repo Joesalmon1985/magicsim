@@ -633,3 +633,13 @@ def test_tymna_from_the_command_zone_is_valued_by_her_draws():
     s = AState(hand=(), sources=(), tapped=(), pool=(), graveyard=frozenset(), exile=frozenset(),
                library=frozenset(), library_size=60, battlefield=frozenset({"Tymna the Weaver"}), creatures=4)
     assert tymna_draws(s) == 3
+
+
+def test_a_white_source_is_worth_more_while_tymna_waits_in_the_command_zone():
+    from commander_lab.agents.csi.planner import colour_fit
+    base = dict(hand=(), tapped=(), pool=(), graveyard=frozenset(), exile=frozenset(), library=frozenset(),
+                library_size=60)
+    w = (Src("Plains", "W", 1, land=True),)
+    waiting = colour_fit(AState(sources=w, battlefield=frozenset(), **base))
+    in_play = colour_fit(AState(sources=w, battlefield=frozenset({"Tymna the Weaver"}), **base))
+    assert waiting > in_play

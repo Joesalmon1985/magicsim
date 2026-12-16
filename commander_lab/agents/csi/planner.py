@@ -25,7 +25,7 @@ from typing import Any
 
 from .knowledge import knowledge
 from .model import (replace, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
-                    card_types, dig_probability, may_win, next_turn, relevant_cards, src_colours, tymna_draws)
+                    card_types, dig_probability, may_win, next_turn, relevant_cards, src_colours, tymna_draws, TYMNA)
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
     "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
@@ -429,7 +429,10 @@ def route_status(s: AState, valuer: Valuer, win: SearchResult | None = None) -> 
 # what each colour is worth to Blue Farm's routes, per source able to make it: Thassa's Oracle's {U}{U} first, a
 # partner's {B}, then Underworld Breach's {R} and the commanders' {W}
 COLOUR_WORTH = {"U": (3.0, 2.0), "B": (2.5, 0.8), "R": (1.0, 0.3), "W": (0.6, 0.2)}
-FIT_MAX = sum(a + b for a, b in COLOUR_WORTH.values())
+# a first white source while Tymna is still in the command zone: with {B} it casts her, up to three cards a turn
+# (csi-dev40e: Tymna never reached play in 12 of 35 games, rarely castable for want of {W})
+W_FOR_TYMNA = 2.0
+FIT_MAX = sum(a + b for a, b in COLOUR_WORTH.values()) - COLOUR_WORTH["W"][0] + W_FOR_TYMNA
 
 
 def colour_fit(s: AState) -> float:
@@ -439,6 +442,8 @@ def colour_fit(s: AState) -> float:
     srcs = list(s.sources) + list(s.tapped)
     score = 0.0
     for c, (first, second) in COLOUR_WORTH.items():
+        if c == "W" and TYMNA not in s.battlefield:
+            first = W_FOR_TYMNA
         n = sum(1 for x in srcs if c in src_colours(x, s.opp_colours))
         score += (first if n >= 1 else 0.0) + (second if n >= 2 else 0.0)
     return score / FIT_MAX
