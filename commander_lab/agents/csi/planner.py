@@ -182,25 +182,39 @@ class Valuer:
         self.cache: dict = {}
         self.next_cache: dict = {}
         self.nodes = 0
-        self.mark = 0                  # nodes at the start of the current decision
+        self.mark = 0                  # nodes at the start of the current allowance (evaluations, then actions)
+        self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
         self.exhausted = 0             # searches cut short by the decision budget
         self.t0 = time.perf_counter()
 
-    def start_decision(self) -> None:
+    def start_decision(self, whole: bool = True) -> None:
+        """A new allowance of decision_nodes; `whole` marks a new decision (the specialist renews only the
+        allowance, after the card evaluations)."""
         self.mark = self.nodes
+        self.strict = whole
 
     def win(self, s: AState, budget: int | None = None) -> SearchResult:
         k = ("w", s.key(), s.library_size // 10, budget)
         r = self.cache.get(k)
         if r is None:
             used = self.nodes - self.mark
-            if (budget is not None and used > self.p.decision_nodes) or used > 4 * self.p.decision_nodes:
+            # while the cards are evaluated a win-now search also stops at one allowance (csi-dev40c g04: with
+            # stacked Necropotence activations each priority took 5-9 s, evaluations searching up to four)
+            cap = self.p.decision_nodes if self.strict else 2 * self.p.decision_nodes
+            if (budget is not None and used > self.p.decision_nodes) or used > cap:
                 # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
                 # search for a win this turn keeps its full budget up to four times the decision budget
                 self.exhausted += 1
                 r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget))
                 self.nodes += r.nodes
                 return r
+            if self.strict:
+                # an evaluation's search ends with the allowance (not cached: a later search may go deeper)
+                left = max(self.p.spent_budget, cap - used)
+                if left < (budget or self.p.budget):
+                    r = search_win(s, self.catalogue, self.p, left)
+                    self.nodes += r.nodes
+                    return r
             r = search_win(s, self.catalogue, self.p, budget)
             self.nodes += r.nodes
             self.cache[k] = r

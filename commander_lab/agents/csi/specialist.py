@@ -49,7 +49,7 @@ class CsiSpecialist(Specialist):
         if V is not None:
             # the action valuation gets its own node budget: the card evaluations ran first and may have spent the
             # decision's (csi-dev40a g09 row 331: the Flash Photography win was searched with 40 nodes)
-            V.start_decision()
+            V.start_decision(whole=False)
         if ctx.kind == "priority":
             return self._priority(ctx, csi)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):

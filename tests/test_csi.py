@@ -447,3 +447,16 @@ def test_the_model_state_copy_is_dataclasses_replace():
     import pytest
     with pytest.raises(TypeError):
         fast(s, colour="U")
+
+
+def test_a_decision_stays_within_its_search_allowances():
+    # csi-dev40c g04: with stacked Necropotence activations each priority took 5-9 s (126k nodes); the card
+    # evaluations now stop at one allowance (a new valuer, made each turn, starts in that phase) and the
+    # action valuation's win-now searches at two
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40c-g04-necro.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    a = csi_agent()
+    req = _replay(fx["g04c:475"])
+    req.player_name = "BlueFarm"
+    a.decide(req)
+    assert a.csi_valuer.nodes < 4 * a.csi_valuer.p.decision_nodes, a.csi_valuer.nodes
