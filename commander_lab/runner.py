@@ -356,6 +356,15 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             outcome_now = tracker.update() if tracker else parse_privileged_outcome(game_dir, names)
             if outcome_now["turns"] != last_turns:
                 last_turns, last_progress = outcome_now["turns"], time.monotonic()
+            elif not last_turns and time.monotonic() - last_progress > START_STALL_S:
+                # no first turn: a bridge missed the game's start (gate run csi-dev40e g02/g03: two inert seats
+                # ignored GAME_ASK 'no currentGameId' and the mulligan waited for ever). The game never started
+                # (sim.never_started replays it) instead of waiting stall_minutes
+                errors.append({"ts": time.time(), "where": "engine",
+                               "message": f"no first turn within {START_STALL_S:.0f} s of the seats joining"})
+                rec.event("engine_error", seat=None, where="start_watchdog", message="no first turn")
+                status_final, reason = "failed", "start_stall"
+                break
             elif cfg.game.stall_minutes and time.monotonic() - last_progress > cfg.game.stall_minutes * 60:
                 errors.append({"ts": time.time(), "where": "engine",
                                "message": f"no new turn for {cfg.game.stall_minutes} minutes (turn {last_turns})"})
@@ -515,6 +524,9 @@ def apply_retention(game_dir: Path, mode: str, status: str) -> list[str]:
         for name in ("agents.json", "summary.md"):
             remove(game_dir / name)
     return kept
+
+
+START_STALL_S = 180.0      # a game that reaches no first turn this long after its seats joined never started
 
 
 def new_game_id(index: int) -> str:

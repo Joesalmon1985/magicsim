@@ -37,7 +37,7 @@ def shard_of(text: str | None) -> tuple[int, int] | None:
 
 def never_started(out: GameOutcome) -> bool:
     """A game the engine failed before its first turn: an infrastructure failure, not a result."""
-    return out.status == "failed" and out.termination_reason in ("engine_error", "session_start_failed") \
+    return out.status == "failed" and out.termination_reason in ("engine_error", "session_start_failed", "start_stall") \
         and not out.turns
 
 

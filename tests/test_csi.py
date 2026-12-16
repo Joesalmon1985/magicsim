@@ -538,6 +538,8 @@ def test_a_game_that_never_started_is_set_aside_not_counted(tmp_path):
     assert never_started(out)
     assert not never_started(GameOutcome(game_id="x", status="failed", termination_reason="engine_error", turns=12))
     assert not never_started(GameOutcome(game_id="x", status="timeout", termination_reason="max_turns"))
+    # gate run csi-dev40e g02/g03: a bridge missed the start and no first turn came (runner's start watchdog)
+    assert never_started(GameOutcome(game_id="x", status="failed", termination_reason="start_stall"))
     set_aside(out)
     assert not d.exists() and (tmp_path / ("aborted-" + d.name)).is_dir()
     assert not list(tmp_path.glob("2026*"))
