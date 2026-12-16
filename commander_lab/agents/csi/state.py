@@ -12,7 +12,7 @@ import hashlib
 from typing import Any
 
 from .knowledge import knowledge
-from .model import ANY, AState, Src, blue_pips, card_types, source_for_permanent
+from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, Src, blue_pips, card_types, source_for_permanent
 
 
 def opponent_colours(view) -> str:
@@ -63,6 +63,10 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         if p.name == "Mana Vault" and p.tapped:
             continue                          # it does not untap
         (tapped if p.tapped else sources).append(src)
+    if GUIDE_PAYS:
+        for h in hand:
+            if h in HAND_GUIDES:
+                sources.append(Src(h, "R", 1, one_shot=True))
     if artifacts < 3:
         # Mox Opal makes mana only with metalcraft (three artifacts, itself included)
         sources = [x for x in sources if x.name != "Mox Opal"]

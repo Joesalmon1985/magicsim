@@ -26,6 +26,10 @@ from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
 ANY = "WUBRG"
 # Simian Spirit Guide's exile-for-{R} as a model action: off, the engine never offers it (see actions())
 GUIDE_USABLE = False
+# ... but a payment can name it: in hand it is a one-shot {R} source of pay(), and the player's mana plan names
+# the card in hand, which XMage activates from the hand zone (the bridge's auto-pay looks only at permanents)
+HAND_GUIDES = ("Simian Spirit Guide",)
+GUIDE_PAYS = True
 ORACLE, CONSULT, PACT = "Thassa's Oracle", "Demonic Consultation", "Tainted Pact"
 BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
 PARTNERS = (CONSULT, PACT)
@@ -248,6 +252,14 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         c = max(pool, key=lambda k: pool[k])
         pool[c] -= 1
     tapped = s.tapped + tuple(u for u in used if not u.one_shot)
+    guides = [u.name for u in used if u.name in HAND_GUIDES]
+    if guides:
+        # a spirit guide paid from hand is exiled
+        hand = list(s.hand)
+        for g in guides:
+            if g in hand:
+                hand.remove(g)
+        s = replace(s, hand=tuple(hand), exile=s.exile | set(guides))
     return replace(s, sources=tuple(sources), tapped=tapped, life=life).with_pool(pool)
 
 
@@ -536,6 +548,7 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, trail=trail)
     if a.kind == "guide":
         s2 = _move(s, a.card, "exile")
+        s2 = replace(s2, sources=tuple(x for x in s2.sources if x.name != a.card))   # not also a payment source
         c = s2.pool_counter()
         c["R"] += 1
         return replace(s2.with_pool(c), trail=trail)

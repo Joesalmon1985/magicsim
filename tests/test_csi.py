@@ -430,6 +430,7 @@ def test_mox_diamond_discards_the_land_the_plan_named(monkeypatch):
     # went to the graveyard and the verified Oracle + Tainted Pact line was a mana short (the line counted Simian
     # Spirit Guide, which the engine never offers: re-enabled here to keep the discard tested)
     monkeypatch.setattr("commander_lab.agents.csi.model.GUIDE_USABLE", True)
+    monkeypatch.setattr("commander_lab.agents.csi.state.GUIDE_PAYS", False)
     (_r, d1), (_r2, d2) = _g35("g35:162", "g35:167")
     assert "Mox Diamond -> Misty Rainforest" in d1.rationale, d1.rationale
     assert d2.params.get("choice") == "yes", d2.rationale
@@ -727,9 +728,10 @@ def test_a_verified_line_under_way_holds_escapes_outside_it():
     assert _pick(fx["g06f:298"], d) not in ("Demonic Tutor", "Enlightened Tutor", "Gifts Ungiven"), d.rationale
 
 
-def test_simian_spirit_guide_mana_is_not_counted_in_a_line():
+def test_simian_spirit_guide_mana_is_not_counted_in_a_line(monkeypatch):
     # csi-dev40f g18: 'cast Thassa's Oracle, then guide Simian Spirit Guide, then Tainted Pact'; the engine never
     # offers the guide's exile-for-{R}, so the Pact was a mana short with the trigger on the stack
+    monkeypatch.setattr("commander_lab.agents.csi.state.GUIDE_PAYS", False)
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40f-g18-guide.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
     req = _replay(fx["g18f:283"])
@@ -847,3 +849,28 @@ def test_the_last_step_offered_by_the_engine_is_taken_when_the_model_cannot_pay(
     from commander_lab.agents.csi.specialist import _acts_for_choice
     mv = next_action(plan, s, choices, stack, "BlueFarm", csi_agent().catalogue, _acts_for_choice)
     assert mv.kind == "choice" and "offered by the engine" in mv.reason
+
+
+def test_a_spirit_guide_pays_from_hand_through_the_mana_plan():
+    # csi-dev40f g18 again, with the guide as a payment source: the Oracle + Tainted Pact win is planned, and the
+    # step that needs the guide's {R} names the card in hand in its mana plan (the bridge's auto-pay never exiles
+    # it; XMage activates a mana ability from the hand zone when the payment names the card)
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40f-g18-guide.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    raw = fx["g18f:283"]
+    guide = next(c for c in raw["observation"]["board"] if c.get("is_you"))
+    ssg = next(h for h in guide.get("hand") or [] if h["name"] == "Simian Spirit Guide")
+    agent = csi_agent()
+    req = _replay(raw)
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
+    assert "verified win" in d.rationale, d.rationale
+    assert agent.turn_plan is not None
+    pay_steps = [st for st in agent.turn_plan.steps if st.act.kind == "cast"]
+    from commander_lab.agents.csi.model import card_cost, pay
+    uses = []
+    for st in pay_steps:
+        tr: list = []
+        pay(st.before, card_cost(st.act.card, agent.catalogue), trace=tr)
+        uses += [n for n, _c in tr]
+    assert "Simian Spirit Guide" in uses and ssg["id"], uses

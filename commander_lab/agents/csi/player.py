@@ -34,7 +34,7 @@ from .planner import Params, Valuer
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
-from .model import POOL
+from .model import HAND_GUIDES, POOL, card_cost, pay
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
@@ -377,16 +377,27 @@ class CsiPlayer(CompetitivePlayer):
         if action.get("mana_plan"):
             return None
         book = ctx.memory.__dict__.get("csi_payment")
-        if not book or book[0] != payment_prompt(ctx):
-            return None
-        trace = book[1].get(str(action.get("choice", "")))
+        trace = None
+        if book and book[0] == payment_prompt(ctx):
+            trace = book[1].get(str(action.get("choice", "")))
+        if not trace:
+            trace = self._guide_trace(ctx, action)
         if not trace:
             return None
         taps = mana_taps(ctx.view, st.mana)
         free = [p for p in ctx.view.me.battlefield if not p.tapped]
         out = []
         floating = dict(pool(ctx))
+        in_hand = list(ctx.view.hand)
         for name, colour in trace:
+            if name in HAND_GUIDES:
+                # a spirit guide by its card id in hand: XMage activates its mana ability from the hand zone
+                card = next((h for h in in_hand if h.name == name and h.id), None)
+                if card is None:
+                    return None
+                in_hand.remove(card)
+                out.append(str(card.id))
+                continue
             if name == POOL:
                 # floating mana (Lion's Eye Diamond's three, a ritual's) by its type, so the engine's auto-pay does
                 # not sacrifice Lotus Petal for a pip the pool covers (csi-dev40i g38: Oracle's escape took Petal,
@@ -417,6 +428,21 @@ class CsiPlayer(CompetitivePlayer):
             t = min(fit, key=lambda t: (t.pain, t.index))
             out.append(f"{perm.id}:{t.index}" if len(opts) > 1 else str(perm.id))
         return ",".join(out)
+
+    def _guide_trace(self, ctx: Context, action: dict[str, Any]) -> list | None:
+        """The model's payment for a cast that needs a spirit guide in hand: the bridge's auto-pay never exiles one,
+        so the cast is paid the model's way or the mana the model counted is not there."""
+        if not any(h.name in HAND_GUIDES for h in ctx.view.hand):
+            return None
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None or c.get("action") not in ("cast", "commander") or str(c.get("name")) in HAND_GUIDES:
+            return None
+        s = self._plan_state(ctx)
+        trace: list = []
+        if pay(s, card_cost(str(c.get("name")), self.catalogue), trace=trace) is None:
+            return None
+        return trace if any(n in HAND_GUIDES for n, _c in trace) else None
 
     def game_stats(self) -> dict[str, Any]:
         d = super().game_stats()
