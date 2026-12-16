@@ -394,29 +394,22 @@ def route_status(s: AState, valuer: Valuer, win: SearchResult | None = None) -> 
     return out
 
 
-FIT_PIPS = ("U", "U", "B", "R", "B", "W")     # Oracle's {U}{U}, a partner's {B}, Breach's {R}, then spares
+# what each colour is worth to Blue Farm's routes, per source able to make it: Thassa's Oracle's {U}{U} first, a
+# partner's {B}, then Underworld Breach's {R} and the commanders' {W}
+COLOUR_WORTH = {"U": (3.0, 2.0), "B": (2.5, 0.8), "R": (1.0, 0.3), "W": (0.6, 0.2)}
+FIT_MAX = sum(a + b for a, b in COLOUR_WORTH.values())
 
 
 def colour_fit(s: AState) -> float:
-    """How much of the colours Blue Farm's routes ask for our mana sources (untapped next turn) can pay at once:
-    the fraction of FIT_PIPS payable in order, each pip by a distinct source."""
+    """How well our mana sources (untapped next turn) cover the colours the routes ask for, 0..1: for each colour
+    the worth of a first and a second source able to make it (csi-dev40a: fetches took Badlands over Underground
+    Sea, every pip counting alike)."""
     srcs = list(s.sources) + list(s.tapped)
-    used = [False] * len(srcs)
-    paid = 0
-    for pip in FIT_PIPS:
-        best = None
-        for i, x in enumerate(srcs):
-            cols = src_colours(x, s.opp_colours)
-            if used[i] or pip not in cols:
-                continue
-            k = (len(cols), x.one_shot)
-            if best is None or k < best[0]:
-                best = (k, i)
-        if best is None:
-            continue
-        used[best[1]] = True
-        paid += 1
-    return paid / len(FIT_PIPS)
+    score = 0.0
+    for c, (first, second) in COLOUR_WORTH.items():
+        n = sum(1 for x in srcs if c in src_colours(x, s.opp_colours))
+        score += (first if n >= 1 else 0.0) + (second if n >= 2 else 0.0)
+    return score / FIT_MAX
 
 
 def _route_prefix(rid: str) -> str:

@@ -229,3 +229,16 @@ def test_ad_nauseam_and_mox_opal_are_valued_as_they_play():
         d = a.decide(req)
         assert "p=1.00" not in d.rationale, (key, d.rationale)
         assert all(x.name != "Mox Opal" for x in a.csi_last.state.sources), key
+
+
+def test_fetches_take_blue_before_the_other_colours():
+    # csi-dev40a g07, g08, g10, g04: every colour pip counted alike, so a lone Badlands or Plateau tied with
+    # Underground Sea and the alphabet decided; the reference (and Thassa's Oracle's {U}{U}) want blue first
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-fetches.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    for key in ("g07:8", "g08:11", "g10:14", "g04:29"):
+        req = _replay(fx[key])
+        req.player_name = "BlueFarm"
+        d = csi_agent().decide(req)
+        picked = _pick(fx[key], d)
+        assert picked in ("Underground Sea", "Volcanic Island", "Tundra", "Watery Grave"), (key, d.rationale)
