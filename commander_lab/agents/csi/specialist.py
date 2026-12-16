@@ -58,6 +58,8 @@ class CsiSpecialist(Specialist):
             return self._bargain(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("discard land"):
             return self._mox_diamond(ctx)
+        if ctx.kind == "ask" and PACT_TAKE.match(ctx.req.message or ""):
+            return self._pact_take(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("reveal the top card") \
                 and "lose life" in (ctx.req.message or "").lower():
             return self._ad_nauseam(ctx, csi)
@@ -264,6 +266,20 @@ class CsiSpecialist(Specialist):
             return []
         c = next(c for c in ctx.choices if _name(c) == p[1])
         return [self.rec({"choice": choice_key(c)}, 200.0, f"{p[0]}: {p[1]} as planned", csi_level=4)]
+
+    def _pact_take(self, ctx: Context, csi) -> list[Recommendation]:
+        """Tainted Pact's 'Put <card> into your hand?' with no Oracle trigger waiting: take Thassa's Oracle when it
+        is not in hand (csi-dev40f g07: Imperial Seal put the Oracle on top, Breach escaped Tainted Pact to take it,
+        and the staple declined it, 'keep looking', exiling the whole library: decked two turns later)."""
+        s: AState = csi.state
+        names = {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
+        card = PACT_TAKE.match(ctx.req.message or "").group(1).strip()
+        if "Tainted Pact" not in names or s.oracle_trigger or ORACLE in s.battlefield:
+            return []
+        if card == ORACLE and ORACLE not in s.hand:
+            return [self.rec({"choice": "yes"}, 150.0, "Tainted Pact: take Thassa's Oracle (no Oracle in hand)",
+                             csi_level=3)]
+        return []
 
     def _ad_nauseam(self, ctx: Context, csi) -> list[Recommendation]:
         """Ad Nauseam's next reveal: stop once the state holds a win this turn; otherwise keep revealing while the
@@ -547,6 +563,9 @@ def _commander_cost(ctx: Context, name: str) -> str:
     e = ctx.catalogue.get(name) if ctx.catalogue else None
     base = (e or {}).get("mana_cost") or ""
     return ("{%d}" % (2 * tax[name]) if tax.get(name) else "") + base
+
+
+PACT_TAKE = re.compile(r"^Put (.+) into your hand\?$", re.I)
 
 
 def _resolving_source(ctx: Context) -> str | None:

@@ -682,3 +682,25 @@ def test_progress_counts_the_key_spells_next_turns_sources_could_not_cast():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert _pick(fx["g37e:76"], d) != "Volcanic Island", d.rationale
+
+
+def test_tainted_pact_takes_the_oracle_known_on_top_and_the_ask_takes_it():
+    # csi-dev40f g07: Imperial Seal put Thassa's Oracle on top; Breach escaped Tainted Pact (valued as the library
+    # gone with the Oracle still counted on top), the staple declined the Oracle and the library was exiled: decked
+    from dataclasses import replace
+    from commander_lab.agents.csi.model import apply as m_apply, Act as MAct
+    cat = _catalogue()
+    s = AState(hand=("Tainted Pact",), sources=(), tapped=(), pool=(("B", 2), ("U", 1)), graveyard=frozenset(),
+               exile=frozenset(),
+               library=frozenset({"Brain Freeze"}), library_size=60, battlefield=frozenset(), top=("Thassa's Oracle",))
+    after = m_apply(s, MAct("cast", "Tainted Pact"), cat)
+    assert after is not None and "Thassa's Oracle" in after.hand and not after.library_gone
+    s2 = replace(s, top=())
+    gone = m_apply(s2, MAct("cast", "Tainted Pact"), cat)
+    assert gone is not None and gone.library_gone and gone.top == ()
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40f-g07-pact.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g07f:202"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(fx["g07f:202"], d) == "yes", d.rationale

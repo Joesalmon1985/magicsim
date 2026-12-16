@@ -610,8 +610,13 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
     if fx == "oracle_partner":
         if s.oracle_trigger:
             return replace(s, won=f"oracle_{'consultation' if a.card == CONSULT else 'pact'}")
+        if a.card == PACT and ORACLE not in s.hand and s.top and s.top[0] == ORACLE:
+            # Thassa's Oracle known on top (Imperial Seal, Vampiric Tutor): the Pact's first card, taken to hand
+            # (csi-dev40f g07: valued as the library gone with the Oracle still counted on top; it exiled it all)
+            return replace(s, hand=s.hand + (ORACLE,), top=s.top[1:])
         # the unprotected order (library first, Oracle after) loses to a counter on Oracle: a small risk
-        return replace(s, library_gone=True, library=frozenset(), library_size=0, risk=1 - (1 - s.risk) * 0.97)
+        return replace(s, library_gone=True, library=frozenset(), library_size=0, top=(),
+                       risk=1 - (1 - s.risk) * 0.97)
     if fx == "breach":
         s = replace(s, breach=True)
         return _breach_loop(s)
