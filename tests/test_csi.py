@@ -380,4 +380,5 @@ def test_a_tutor_cast_branches_on_relevant_targets_not_the_whole_library():
     req = _replay(fx["g09:331"])
     req.player_name = "BlueFarm"
     a.decide(req)
-    assert a.csi_valuer.exhausted < 300, a.csi_valuer.exhausted
+    assert a.csi_valuer.exhausted < 120, a.csi_valuer.exhausted     # 436 on the whole library; 163 sharing
+    # the decision budget with the card evaluations; 87 with its own
