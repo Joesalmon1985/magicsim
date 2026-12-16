@@ -91,9 +91,10 @@ class CsiSpecialist(Specialist):
         own_stack = bool(stack) and all(_ours_item(ctx, it) for it in stack) and not s.oracle_trigger and \
             ctx.view.my_turn and ctx.view.is_main_phase
         if own_stack:
-            # passing lets our own spells resolve and gives us the main phase back, and a response is followed by
-            # them too (csi-dev40a g35: with Mox Diamond on the stack 'pass' was valued as ending the turn;
-            # csi-dev40c g01: Rain of Filth's mana was missing, and Intuition was cast with the line's mana)
+            # passing lets our own spells resolve and gives us the main phase back; a response resolves before them
+            # and cannot use what they bring (csi-dev40a g35: with Mox Diamond on the stack 'pass' was valued as
+            # ending the turn; csi-dev40c g01: Rain of Filth's mana was missing and Intuition was cast with the
+            # line's mana; csi-dev40c g04: a free Beseech was planned on an Arcane Signet still under it)
             names = [str(it.get("name")) for it in stack if not it.get("ability_text")]
             targets = {k: v[1] for k, v in ctx.memory.__dict__.get("csi_pending", {}).items()
                        if v[0] == ctx.view.turn}
@@ -113,8 +114,7 @@ class CsiSpecialist(Specialist):
             for a in _acts_for_choice(c, opts, s):
                 nxt = apply(s, a, cat)
                 if nxt is not None:
-                    if own_stack:
-                        nxt = after_stack(nxt)
+                    # a response is valued as it stands: it resolves first, before our stack's spells
                     pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
         # with a win verified this turn only keeping it matters: no next-turn horizon
@@ -160,6 +160,14 @@ class CsiSpecialist(Specialist):
             elif base_v - v >= veto_margin and not _mana_neutral(a):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
+        if base.win_now.won:
+            # with a verified win waiting, a spell the model cannot place in any line (it cannot pay for it) is
+            # held (csi-dev40a g35: with our Mox Diamond on the stack, Intuition could not be paid in the model,
+            # went unvalued, and the staple cast it with the line's mana)
+            for i, c in enumerate(ctx.choices):
+                if i not in best_of and c.get("action") == "cast":
+                    out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} is "
+                                        f"outside the verified line ({base.win_now.won})", csi_level=4))
         return out
 
     def _free_cast(self, ctx: Context, csi) -> list[Recommendation]:

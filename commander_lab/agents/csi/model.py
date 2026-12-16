@@ -462,15 +462,15 @@ def _move(s: AState, name: str, to: str) -> AState:
 
 
 def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str, str] | None = None) -> AState:
-    """`s` once our spells `names` (top first) have resolved: rituals, Rain of Filth, a tutor's planned target.
-    Permanent spells are already on the battlefield in the state (state.build_state)."""
+    """`s` once our spells `names` (top first) have resolved: rituals, Rain of Filth, a tutor's planned target, a
+    permanent into play with its mana (Mox Diamond discarding its planned land, else a land in hand)."""
     for n in names:
-        if card_types(n, catalogue) & {"Artifact", "Creature", "Enchantment", "Planeswalker", "Land"}:
-            continue
         k = knowledge(n)
-        if k is None or k.fx in ("none", "oracle_partner"):
+        if k is None or k.fx in ("none", "oracle_partner", "oracle"):
             continue
         tgt = (targets or {}).get(n, "")
+        if k.fx == "mox_diamond" and tgt not in s.hand:
+            tgt = next((h for h in s.hand if "Land" in card_types(h, catalogue)), "")
         nxt = _resolve_cast(replace(s, hand=s.hand + (n,)), Act("cast", n, tgt), catalogue, s.trail)
         if nxt is not None:
             s = nxt

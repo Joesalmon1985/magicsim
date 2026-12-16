@@ -486,3 +486,28 @@ def test_a_pile_prompt_builds_the_pile_the_cast_was_valued_with():
         req.player_name = "BlueFarm"
         d = a.decide(req)
     assert _pick(fx["g06c:249"], d) in ("Ad Nauseam", "Brain Freeze", "Lotus Petal", "Thassa's Oracle"), d.rationale
+
+
+def test_a_permanent_spell_under_our_response_is_not_yet_in_play():
+    # csi-dev40c g04: with Arcane Signet still on the stack CSI cast Beseech the Mirror in response, bargaining the
+    # Signet and planning with its mana; it is in play only once the stack resolves (the 'pass' baseline)
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40c-g04-signet.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    from commander_lab.agents.csi import specialist as SP
+    seen = {}
+    orig = SP.CsiSpecialist._priority
+
+    def spy(self, ctx, csi):
+        seen["s"] = csi.state
+        return orig(self, ctx, csi)
+    SP.CsiSpecialist._priority = spy
+    try:
+        req = _replay(fx["g04c:195"])
+        req.player_name = "BlueFarm"
+        d = csi_agent().decide(req)
+    finally:
+        SP.CsiSpecialist._priority = orig
+    s = seen["s"]
+    assert "Arcane Signet" not in s.battlefield and all(x.name != "Arcane Signet" for x in s.sources)
+    assert "Arcane Signet" not in s.library
+    assert "Beseech the Mirror" not in d.rationale.split(";")[0], d.rationale
