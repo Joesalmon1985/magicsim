@@ -197,6 +197,7 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         if alt_offered and (apply(s, alt, catalogue) is not None or plan.idx == len(plan.steps) - 1):
             return Move("choice", choice=alt_offered[0], act=alt,
                         reason=f"step {plan.idx + 1}/{len(plan.steps)} ({alt.kind}, not {st.act.kind})")
+    if offered and st.engine_only:
         return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
     if st.act.kind == "land" and not st.engine_only:
         # the land drop of a fetch: the model plays it as 'land X -> target'; the engine offers the plain land

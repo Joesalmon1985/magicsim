@@ -1115,3 +1115,17 @@ def test_a_running_plan_leaves_a_pool_payment_to_the_mana_adviser():
         d = agent.decide(req)
     assert agent.turn_plan is not None
     assert d.params.get("choice") != "no", d.rationale
+
+
+def test_a_step_offered_by_neither_route_does_not_crash_the_seat():
+    # csi-final100 g30, g35, g51, g89, g92 (and csi-dev40n): a cast step whose card was offered neither as a cast nor
+    # as an escape reached 'offered[0]' with nothing offered; the IndexError ended the game as a seat error
+    from commander_lab.agents.csi.model import AState, Act
+    from commander_lab.agents.csi.specialist import _acts_for_choice
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan, next_action
+    s = AState(hand=("Demonic Consultation",), sources=(), my_turn=True)
+    plan = TurnPlan(turn=8, objective="verified win", kind="victory",
+                    steps=[Step(Act("cast", "Demonic Consultation"), s, s), Step(Act("cast", "Thassa's Oracle"), s, s)])
+    choices = [{"id": "p7", "name": "Lotus Petal", "action": "cast"}]
+    mv = next_action(plan, s, choices, [], "BlueFarm", csi_agent().catalogue, _acts_for_choice)
+    assert mv.kind in ("pass", "abandon"), mv
