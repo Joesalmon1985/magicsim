@@ -31,7 +31,8 @@ from .arbiter import arbitrate_levels, decided_level
 from .context import StrategicContext, build_context
 from .knowledge import knowledge
 from .planner import Params, Valuer
-from .specialist import CsiSpecialist, _resolving_source, payment_prompt
+from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt
+from .turnplan import TurnPlan, make_plan, next_action, prompt_pick
 from .state import build_state, fingerprint
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -63,7 +64,11 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_snapshots: set[str] = set()
         self.csi_stats: dict[str, Any] = {"full": 0, "incremental": 0, "cached": 0, "full_ms": 0.0,
                                           "incremental_ms": 0.0, "errors": 0, "levels": {}, "tutor_targets": [],
-                                          "first_win_seen": None, "plans": {}}
+                                          "first_win_seen": None, "plans": {},
+                                          "turn_plans": {"made": 0, "steps": 0, "passes": 0, "done": 0,
+                                                         "aborted": {}, "prompts": 0}}
+        self.turn_plan: TurnPlan | None = None
+        self.turn_plans_enabled = bool(self._param("csi_turn_plan", 1.0))
 
     def describe(self) -> dict[str, Any]:
         d = super().describe()
@@ -144,11 +149,12 @@ class CsiPlayer(CompetitivePlayer):
             ctx.cedh = None  # type: ignore[attr-defined]
             self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
         csi = None
+        plan_rec, plan_event = self._plan_execute(ctx, kind)
         if self.csi_valuer is not None:
             self.csi_valuer.start_decision()
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
                                        (req.message or "").lower().startswith(("bargain", "discard land", "reveal the top card", "put ")))
-        if (kind in SIGNIFICANT or free_cast) and kind != "mulligan" and len(ctx.choices) <= BULK:
+        if plan_rec is None and (kind in SIGNIFICANT or free_cast) and kind != "mulligan" and len(ctx.choices) <= BULK:
             try:
                 csi = self._csi_context(ctx)
             except Exception as e:  # noqa: BLE001 - the reference layer still plays if CSI breaks
@@ -158,15 +164,21 @@ class CsiPlayer(CompetitivePlayer):
         ctx.csi_valuer = self.csi_valuer  # type: ignore[attr-defined]
         if kind == "attackers":
             self._sync_declared(req)
+        if plan_rec is None and csi is not None and kind == "priority" and self.turn_plan is None \
+                and csi.base.win_now.won and self.turn_plans_enabled:
+            # a planning point with a verified win this turn: commit to it as the turn plan
+            plan_rec, plan_event = self._plan_start(ctx, csi)
         recs: list[Recommendation] = []
         bulk = len(ctx.choices) > BULK
-        for sp in self.specialists:
+        for sp in ([] if plan_rec is not None else self.specialists):
             if bulk and sp.id in ("sequencing", "csi"):
                 continue
             try:
                 recs.extend(sp.recommend(ctx))
             except Exception as e:  # noqa: BLE001
                 self.memory.unsupported[f"specialist_error:{sp.id}:{type(e).__name__}"] += 1
+        if plan_rec is not None:
+            recs = [plan_rec]
         recs = _prune_bulk(recs)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
@@ -197,6 +209,8 @@ class CsiPlayer(CompetitivePlayer):
                                "stage": st.plan.stage if st.plan else None,
                                "lines": {s.line.id: s.stage for s in st.statuses if s.stage != "dormant"},
                                "mana": st.mana.total}
+        if plan_event or self.turn_plan is not None:
+            details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if csi is not None:
             rec = {"fp": csi.fingerprint, "plan": csi.plan, "obstacle": csi.obstacle,
                    "candidates": getattr(ctx, "csi_candidates", None), "baseline": getattr(ctx, "csi_baseline", None),
@@ -218,6 +232,82 @@ class CsiPlayer(CompetitivePlayer):
         return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
+
+    # -- the committed turn plan (turnplan.py) -----------------------------------------------------------------------
+    def _plan_state(self, ctx: Context):
+        return build_state(ctx, self.deck_cards, self.commander_names, tuple(self.csi_top), pool(ctx))
+
+    def _plan_abandon(self, reason: str) -> str:
+        tp = self.csi_stats["turn_plans"]
+        key = reason.split(":")[0]
+        tp["aborted"][key] = tp["aborted"].get(key, 0) + 1
+        self.turn_plan = None
+        return f"abandoned: {reason}"
+
+    def _plan_start(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
+        res = csi.base.win_now
+        if res.risk > 0:
+            # a win that rests on a random outcome (Ad Nauseam's dig, Gamble's discard) is not committed to: each
+            # step after the reveal is planned afresh (csi-dev40h g10: an Ad Nauseam plan would have replaced the
+            # Breach loop already under way)
+            return None, ""
+        plan = make_plan(csi.state, tuple(res.acts), self.catalogue, ctx.view.turn, f"verified win ({res.won})")
+        if plan is None:
+            return None, ""
+        self.turn_plan = plan
+        self.csi_stats["turn_plans"]["made"] += 1
+        plan.log.append(f"T{ctx.view.turn} planned {plan.objective}: " + " ; ".join(plan.labels()))
+        rec, event = self._plan_execute(ctx, "priority")
+        return rec, (f"planned {plan.objective}; " + event) if event else f"planned {plan.objective}"
+
+    def _plan_execute(self, ctx: Context, kind: str) -> tuple[Recommendation | None, str]:
+        """The executor and monitor: the script's answer to this decision, or None for the advisers."""
+        plan = self.turn_plan
+        if plan is None:
+            return None, ""
+        if plan.turn != ctx.view.turn:
+            self.turn_plan = None
+            return None, ""
+        tp = self.csi_stats["turn_plans"]
+        if kind == "priority":
+            s = self._plan_state(ctx)
+            mv = next_action(plan, s, ctx.choices, list(ctx.view.stack or []), ctx.view.me.name, self.catalogue,
+                             _acts_for_choice)
+            if mv.kind in ("abandon", "done"):
+                plan.log.append(mv.reason)
+                if mv.kind == "done":
+                    tp["done"] += 1
+                    self.turn_plan = None
+                    return None, f"plan done: {mv.reason}"
+                return None, self._plan_abandon(mv.reason)
+            if mv.kind == "pass":
+                tp["passes"] += 1
+                return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: plan {mv.reason}",
+                                    csi_level=1), mv.reason
+            a = mv.act
+            key = choice_key(mv.choice)
+            if a.kind == "cast":
+                _note_payment(ctx, key, s, a)          # the step's own payment, from the model's allocation
+            if a.target:
+                pend = ctx.memory.__dict__.setdefault("csi_pending", {})
+                pend[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
+            plan.issued = a
+            plan.picking = a if a.target else None
+            plan.idx += 1
+            tp["steps"] += 1
+            why = f"{plan.objective}: plan {mv.reason} {a.label()}"
+            plan.log.append(why)
+            return self.csi.rec({"choice": key}, 1000.0, why, csi_level=1), f"{mv.reason}: {a.label()}"
+        if kind in ("target", "choose_choice") and ctx.choices:
+            names = [str(c.get("name")) for c in ctx.choices if c.get("name")]
+            pick = prompt_pick(plan, names, ctx.req.message or "")
+            if pick:
+                c = next(c for c in ctx.choices if str(c.get("name")) == pick)
+                tp["prompts"] += 1
+                return self.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: plan "
+                                    f"{plan.picking.label() if plan.picking else ''} picks {pick}",
+                                    csi_level=1), f"picked {pick}"
+        return None, ""
 
     def _mana_plan_for(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """The competitive plan, and also the explicit one whenever paying takes a source's painful ability while the

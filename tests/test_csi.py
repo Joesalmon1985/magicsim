@@ -364,7 +364,9 @@ def test_chrome_mox_reads_its_imprint_when_the_card_carries_printed_rules():
     try:
         req = _replay(fx["g36:117"])
         req.player_name = "BlueFarm"
-        csi_agent().decide(req)
+        agent = csi_agent()
+        agent.turn_plans_enabled = False       # the advisers' path: a turn plan would answer without them
+        agent.decide(req)
     finally:
         SP.CsiSpecialist._priority = orig
     assert any(x.name == "Chrome Mox" and x.colours == "W" for x in seen["s"].sources), seen["s"].sources
@@ -578,6 +580,7 @@ def test_a_bargained_beseech_on_the_stack_resolves_into_its_free_cast():
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40e-g34-bargained.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
     a = csi_agent()
+    a.turn_plans_enabled = False               # the stack valuation itself, not the turn plan built on it
     for key in ("g34e:141", "g34e:142", "g34e:143", "g34e:145"):
         req = _replay(fx[key])
         req.player_name = "BlueFarm"
@@ -755,3 +758,43 @@ def test_a_ritual_that_makes_a_spell_castable_is_not_held():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert _pick(fx["g32g:21"], d) == "Dark Ritual", d.rationale
+
+
+def _play_rows(fixture: str):
+    from tests.test_competitive import _replay
+    rows = json.loads((ROOT / "tests/fixtures" / fixture).read_text(encoding="utf-8"))
+    agent = csi_agent()
+    out = []
+    for k in sorted(rows, key=int):
+        req = _replay(rows[k])
+        req.player_name = "BlueFarm"
+        d = agent.decide(req)
+        out.append((rows[k], d, (json.loads(d.plan).get("turn_plan") or {}).get("event", "")))
+    return agent, out
+
+
+def test_turn_plan_scripts_and_executes_an_oracle_consultation_win():
+    # csi-dev40f g32 turn 5: Scalding Tarn in hand, Oracle and Consultation: the whole turn is planned once (play the
+    # fetch, crack it for Tundra, Oracle off the lands, Consultation in answer to the trigger, not the spell) and
+    # each step is taken from the script with the model's payment, no adviser voting
+    agent, out = _play_rows("csi-plan-oracle-g32.json")
+    picks = [(_pick(r, d), ev) for r, d, ev in out]
+    assert picks[0][1].startswith("planned verified win (oracle_consultation)") and picks[0][0] == "Scalding Tarn"
+    assert picks[1][0] == "Scalding Tarn" and "fetch Scalding Tarn -> Tundra" in picks[1][1]
+    assert "waiting for Scalding Tarn" in picks[3][1]
+    assert picks[5][0] == "Thassa's Oracle" and out[5][1].params.get("mana_plan")
+    assert picks[6][0] == "no" and "waiting for Thassa's Oracle's trigger" in picks[6][1]
+    assert picks[7][0] == "Demonic Consultation"
+    assert picks[8][1].startswith("plan done")
+    tp = agent.csi_stats["turn_plans"]
+    assert tp["made"] == 1 and tp["steps"] == 4 and tp["aborted"] == {}
+
+
+def test_turn_plan_hands_the_breach_loop_to_the_loop_executor():
+    # csi-dev40h g10 turn 4: Lotus Petal then Underworld Breach are scripted; the model counts the loop as one
+    # action, so once Breach resolves the plan is done and the loop executor escapes Brain Freeze
+    agent, out = _play_rows("csi-plan-breach-g10.json")
+    assert out[0][2].startswith("planned verified win (breach_led_brainfreeze)") and _pick(out[0][0], out[0][1]) == "Lotus Petal"
+    assert _pick(out[3][0], out[3][1]) == "Underworld Breach"
+    assert "loop executor takes over" in out[4][2]
+    assert _pick(out[5][0], out[5][1]) == "Brain Freeze"

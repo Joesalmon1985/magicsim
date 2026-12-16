@@ -1,0 +1,168 @@
+"""Committed turn plans for CSI-001: plan the whole turn, then execute it, re-planning only on a deviation.
+
+Instead of asking "what is the best action right now?" at every priority, CSI-001 asks "what am I trying to achieve
+this turn, and which sequence of actions does it?" once, at a planning point, and then follows the script:
+
+* the **victory planner** is the planner's backward search (planner.search_win): a verified win this turn is an
+  ordered sequence of actions (land drops, fetches, casts with their targets and piles, Lion's Eye Diamond cracks,
+  escapes), each paid on the model's state after the one before, so the payment of the whole sequence is allocated
+  at once: step 1 never spends the colour or source step 3 needs;
+* the **turn plan** (TurnPlan) holds the objective, the steps and the model's expected state before each step;
+* the **executor** (next_action, prompt_action) answers XMage from the script: the step's choice at priority, with
+  the step's own payment as the mana plan, and the step's target, pile or search pick at the prompts that follow.
+  While a plan runs it is the only owner of the decision: no adviser votes, no search runs;
+* the **monitor** checks before each step that the game still matches the plan: the previous cast was not undone
+  (a refused payment), no opponent's spell or ability waits on the stack, the step is offered and the model can
+  still pay for it and time it. Any mismatch abandons the plan with its reason, and the decision is planned
+  afresh from the state the game is actually in.
+
+Nothing here reads hidden information: plans are built from the seat-visible model state (state.build_state).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from .model import ORACLE, Act, AState, apply
+
+# the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
+SCRIPTABLE = ("land", "cast", "crack", "escape", "fetch")
+
+
+@dataclass
+class Step:
+    act: Act
+    before: AState                      # the model's expected state when the step is taken
+    after: AState
+    engine_only: bool = False           # an engine action inside one model action (a fetch's crack): not replayed
+
+
+@dataclass
+class TurnPlan:
+    turn: int
+    objective: str                      # "victory: oracle_consultation", ...
+    kind: str                           # victory | development
+    steps: list[Step]
+    idx: int = 0                        # the next step to take
+    issued: Act | None = None           # the last step handed to XMage, checked at the next decision
+    picking: Act | None = None          # the last step with a target or pile: its prompts follow the plan
+    log: list[str] = field(default_factory=list)
+
+    def labels(self) -> list[str]:
+        return [st.act.label() for st in self.steps]
+
+    def reserved(self) -> set[str]:
+        """Cards the remaining steps use: never exiled to an escape cost, discarded or sacrificed."""
+        out: set[str] = set()
+        for st in self.steps[self.idx:]:
+            out.add(st.act.card)
+            if st.act.target and st.act.target != "pile":
+                out.add(st.act.target)
+            out.update(st.act.extra)
+        if self.issued is not None:
+            out.add(self.issued.card)
+            out.update(self.issued.extra)
+        return out
+
+    def record(self) -> dict[str, Any]:
+        return {"objective": self.objective, "kind": self.kind, "steps": self.labels(), "next": self.idx,
+                "log": self.log[-4:]}
+
+
+def make_plan(s: AState, acts: tuple[Act, ...], catalogue: Any, turn: int, objective: str,
+              kind: str = "victory") -> TurnPlan | None:
+    """The script of `acts` from `s`: None when a step cannot be scripted or the model cannot replay it."""
+    if not acts or any(a.kind not in SCRIPTABLE for a in acts):
+        return None
+    steps = []
+    cur = s
+    for a in acts:
+        nxt = apply(cur, a, catalogue)
+        if nxt is None:
+            return None
+        if a.kind == "land" and a.target:
+            # a fetch land played and cracked in one model action is two engine actions: play it, then activate it
+            steps.append(Step(Act("land", a.card), cur, nxt))
+            steps.append(Step(Act("fetch", a.card, a.target), nxt, nxt, engine_only=True))
+        else:
+            steps.append(Step(a, cur, nxt))
+        cur = nxt
+    return TurnPlan(turn=turn, objective=objective, kind=kind, steps=steps)
+
+
+@dataclass
+class Move:
+    """What the executor wants: take a choice, pass priority, or give the decision back (abandon / done)."""
+    kind: str                           # choice | pass | abandon | done
+    choice: dict | None = None
+    act: Act | None = None
+    reason: str = ""
+
+
+def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict], me: str, catalogue: Any,
+                acts_for_choice) -> Move:
+    """The executor at priority: the script's next step, a pass while our own stack resolves into it, or abandon."""
+    ours = [it for it in stack if (it.get("controller") or it.get("owner")) in (None, me)]
+    theirs = [it for it in stack if it not in ours]
+    on_stack = {str(it.get("name")) for it in ours}
+    a = plan.issued
+    if a is not None:
+        # the monitor: did the last step happen? A cast still in hand (or an escape still in the graveyard) and
+        # not on the stack was undone by XMage, a refused payment
+        undone = (a.kind == "cast" and a.card in s.hand and a.card not in on_stack and a.card not in s.battlefield) \
+            or (a.kind == "escape" and a.card in s.graveyard and a.card not in on_stack) \
+            or (a.kind in ("land", "fetch") and a.card in s.hand)
+        if undone:
+            return Move("abandon", reason=f"payment or engine refused: {a.label()}")
+        plan.issued = None
+    if theirs:
+        return Move("abandon", reason=f"opponent interaction: {theirs[0].get('name')} on the stack")
+    if plan.idx >= len(plan.steps):
+        if plan.steps and plan.steps[-1].act.card == "Underworld Breach":
+            # the model counts the Breach loop as one action: the loop executor (breach_loop) runs it from here
+            return Move("done", reason="Underworld Breach resolved: the loop executor takes over")
+        return Move("done", reason="all steps taken")
+    st = plan.steps[plan.idx]
+    trigger = any(str(it.get("name")) == ORACLE and it.get("ability_text") for it in ours)
+    if st.before.oracle_trigger and not trigger:
+        # the step answers Thassa's Oracle's trigger, not the Oracle spell: let the creature resolve and its trigger
+        # reach the stack (an answer to the spell would lose the Oracle to a counter, the library already gone)
+        if ours:
+            return Move("pass", reason=f"waiting for Thassa's Oracle's trigger before {st.act.label()}")
+        return Move("abandon", reason="Thassa's Oracle's trigger did not arrive")
+    offered = [c for c in choices if acts_for_choice(c, [st.act], s)]
+    if offered and st.engine_only:
+        return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
+    if st.act.kind == "land" and not st.engine_only:
+        # the land drop of a fetch: the model plays it as 'land X -> target'; the engine offers the plain land
+        offered = [c for c in choices if c.get("action") == "land" and str(c.get("name")) == st.act.card]
+        if offered and st.act.card in s.hand and s.land_drop:
+            return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
+    if offered and apply(s, st.act, catalogue) is not None:
+        return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
+    if ours:
+        # a sorcery-speed step (or one not yet payable) under our own spells: let them resolve first
+        return Move("pass", reason=f"waiting for {', '.join(sorted(on_stack))} to resolve before {st.act.label()}")
+    if not offered:
+        return Move("abandon", reason=f"step not offered by the engine: {st.act.label()}")
+    return Move("abandon", reason=f"the model can no longer pay for or time {st.act.label()}")
+
+
+def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
+    """The executor at a follow-up prompt of the step just taken: its search target, or the next card of its pile.
+    None leaves the prompt to the advisers."""
+    a = plan.picking
+    if a is None:
+        return None
+    if a.target == "pile":
+        for n in a.extra:
+            if n in names:
+                return n
+        return None
+    if a.target and a.target in names and a.kind in ("cast", "fetch", "land", "escape"):
+        return a.target
+    return None
+
+
+__all__ = ["Move", "SCRIPTABLE", "Step", "TurnPlan", "make_plan", "next_action", "prompt_pick", "ORACLE"]
