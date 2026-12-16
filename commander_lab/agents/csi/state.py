@@ -71,8 +71,11 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     seen = set(hand) | bf | gy | exile | command
     library = frozenset(n for n in deck_cards if n not in seen and n not in commanders)
     stack = list(view.stack or [])
+    # the bridge's stack item for a triggered ability carries its ability_text, not a type (csi-dev40a g09: the
+    # trigger went unseen and CSI valued Tainted Pact in response at -500)
     oracle_trigger = any(str(it.get("name") or "") == "Thassa's Oracle" and _ours(ctx, it) and
-                         "trigger" in str(it.get("type") or it.get("kind") or it.get("rules") or "").lower()
+                         (it.get("ability_text") or "Thassa's Oracle" in bf or
+                          "trigger" in str(it.get("type") or it.get("kind") or it.get("rules") or "").lower())
                          for it in stack)
     sorcery = view.my_turn and view.is_main_phase and not stack
     flash = "Valley Floodcaller" in bf

@@ -266,3 +266,21 @@ def test_gifts_ungiven_is_scored_by_the_cards_an_opponent_leaves_us():
     out = _tutor(s, Act("cast", "Gifts Ungiven", "", pile), knowledge("Gifts Ungiven"), _catalogue())
     assert set(out.hand) == {"Ad Nauseam", "Brain Freeze"}, out.hand
     assert {"Thassa's Oracle", "Demonic Consultation"} <= out.graveyard
+
+
+
+def _g09_pact():
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g09-pact.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g09:64"])
+    req.player_name = "BlueFarm"
+    return fx["g09:64"], csi_agent().decide(req)
+
+
+def test_csi_sees_our_oracle_trigger_on_the_stack():
+    # csi-dev40a g09: the stack item carries ability_text, not a type, so CSI missed Oracle's trigger and valued
+    # Tainted Pact in response at -500
+    r, d = _g09_pact()
+    assert _pick(r, d) == "Tainted Pact"
+    assert "[csi] verified win" in d.rationale, d.rationale
+
