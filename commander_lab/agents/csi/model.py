@@ -103,6 +103,7 @@ class AState:
     won: str = ""                     # the winning line, once the model reaches a win
     risk: float = 0.0                 # probability the sequence fails on a random outcome (Gamble)
     dug: int = 0                      # unknown cards Ad Nauseam / Wheel of Fortune put in hand (not modelled one by one)
+    fail_next: float = 0.0            # when a risky win fails: the chance to win next turn instead (Ad Nauseam)
     fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
     trail: tuple[str, ...] = ()       # actions taken, for explanations
 
@@ -575,7 +576,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         if s.sorcery and s.my_turn:
             p = dig_probability(s, 0, catalogue, mana_now=True)
             if p > 0:
-                return replace(s, won="ad_nauseam", risk=round(1 - p, 3))
+                # if the cards in hand do not win now, they still may next turn with all our mana
+                return replace(s, won="ad_nauseam", risk=round(1 - p, 3),
+                               fail_next=dig_probability(s, 0, catalogue, mana_now=False))
         return s
     if fx == "wheel":
         return replace(s, graveyard=s.graveyard | set(s.hand), hand=(), dug=7,
@@ -584,11 +587,14 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
 
 
 AVG_MV = 1.3                     # Blue Farm's mean mana value over the whole list (lands count 0)
-LIFE_FLOOR = 12
+# Ad Nauseam as the executing layer plays it (SCS-001's reveal answers): it stops near 20 life or at a 14-card hand
+AD_NAUSEAM_FLOOR = 20
+AD_NAUSEAM_HAND_CAP = 14
 
 
 def ad_nauseam_cards(s: AState, catalogue: Any) -> int:
-    return max(0, min(s.library_size, int((s.life - LIFE_FLOOR) / AVG_MV)))
+    by_life = int((s.life - AD_NAUSEAM_FLOOR) / AVG_MV)
+    return max(0, min(s.library_size, by_life, AD_NAUSEAM_HAND_CAP - (len(s.hand) - 1)))
 
 
 FREE_MANA = {"Lotus Petal": 1, "Dark Ritual": 2, "Simian Spirit Guide": 1, "Chrome Mox": 1, "Mox Diamond": 1,

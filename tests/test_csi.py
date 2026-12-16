@@ -215,3 +215,17 @@ def test_chrome_mox_makes_only_its_imprinted_colours():
     assert _pick(r, d) != "Demonic Consultation", d.rationale
     mox = [x for x in a.csi_last.state.sources + a.csi_last.state.tapped if x.name == "Chrome Mox"]
     assert all(x.colours == "U" for x in mox)
+
+
+def test_ad_nauseam_and_mox_opal_are_valued_as_they_play():
+    # csi-dev10c g09: Mox Opal without metalcraft was a source, and a 7% Ad Nauseam win was valued as a sure win next
+    # turn (p=1.00) for three turns while nothing happened
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev10c-g09.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    for key in ("91", "128"):
+        req = _replay(fx[key])
+        req.player_name = "BlueFarm"
+        a = csi_agent()
+        d = a.decide(req)
+        assert "p=1.00" not in d.rationale, (key, d.rationale)
+        assert all(x.name != "Mox Opal" for x in a.csi_last.state.sources), key

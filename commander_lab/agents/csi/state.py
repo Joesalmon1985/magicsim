@@ -61,6 +61,10 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         if p.name == "Mana Vault" and p.tapped:
             continue                          # it does not untap
         (tapped if p.tapped else sources).append(src)
+    if artifacts < 3:
+        # Mox Opal makes mana only with metalcraft (three artifacts, itself included)
+        sources = [x for x in sources if x.name != "Mox Opal"]
+        tapped = [x for x in tapped if x.name != "Mox Opal"]
     gy = frozenset(str(c.get("name")) for c in me.graveyard if isinstance(c, dict))
     exile = frozenset(str(c.get("name")) for c in (getattr(view, "my_exile", None) or []) if isinstance(c, dict))
     command = {c for c in commanders if c not in bf}

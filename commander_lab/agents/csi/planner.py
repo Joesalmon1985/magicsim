@@ -85,6 +85,7 @@ class SearchResult:
     risk: float = 0.0
     nodes: int = 0
     exhausted: bool = False
+    fail_next: float = 0.0
 
 
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
@@ -108,7 +109,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
             return
         if st.won:
             if not best.won or (st.risk, len(path)) < (best.risk, len(best.acts)):
-                best = SearchResult(st.won, tuple(a.label() for a in path), path, st.risk)
+                best = SearchResult(st.won, tuple(a.label() for a in path), path, st.risk, fail_next=st.fail_next)
             return
         if depth <= 0:
             return
@@ -280,8 +281,13 @@ class Valuer:
             # the library is gone and no win this turn: we lose at our next draw
             return Valuation(-self.p.win_now / 2, w, 0.0, 0.0, {"loses": "draw from an empty library"})
         if w.won:
-            v = self.p.win_now * (1.0 - w.risk) + self.p.win_next * w.risk * 0.5
-            return Valuation(v, w, 1.0, 0.0, {"win": w.won, "sequence": list(w.sequence), "risk": w.risk})
+            # a risky win (Gamble, Ad Nauseam, an unprotected Oracle) is worth its chance of winning now, plus, when it
+            # fails, only the next-turn chance the failure leaves (csi-dev10c g09: a 7% Ad Nauseam was valued as a
+            # sure next-turn win)
+            fail = w.risk * w.fail_next
+            v = self.p.win_now * (1.0 - w.risk) + self.p.win_next * fail
+            return Valuation(v, w, round(1.0 - w.risk + fail, 3), 0.0,
+                             {"win": w.won, "sequence": list(w.sequence), "risk": w.risk})
         pn, det = self.p_next(self._end_of_turn(s)) if horizon else (0.0, {})
         # a known top card is next turn's draw: count it as held (otherwise every card a top-tutor finds ties)
         pr = self.progress(replace(s, hand=s.hand + s.top[:1], top=s.top[1:]) if s.top else s)
