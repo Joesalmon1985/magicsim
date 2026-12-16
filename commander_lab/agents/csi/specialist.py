@@ -21,7 +21,7 @@ from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .knowledge import knowledge
 from .model import (LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
-                    card_cost, card_types,
+                    card_cost, card_types, pay,
                     fetch_targets, land_source)
 
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -120,6 +120,7 @@ class CsiSpecialist(Specialist):
         for v, c, a, val in scored:
             key = {"choice": choice_key(c)}
             if v >= win_v:
+                _note_payment(ctx, key["choice"], s, a)
                 first = win_first is not None and win_first.card == a.card and win_first.kind == a.kind
                 score = 300.0 + (20.0 if first else 0.0) - 0.5 * len(val.win_now.acts) - 50 * val.win_now.risk
                 out.append(self.rec(key, score, f"verified win ({val.win_now.won}): {a.label()} then " +
@@ -431,6 +432,25 @@ def _resolving_source(ctx: Context) -> str | None:
         if it.get("controller") in (None, ctx.view.me.name) or it.get("owner") == ctx.view.me.name:
             return str(it.get("name") or "") or None
     return None
+
+
+def payment_prompt(ctx: Context) -> tuple:
+    return (ctx.view.turn, str(ctx.view.step), ctx.req.message or "", len(ctx.choices))
+
+
+def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
+    """The model's payment for a cast in a verified win, for the player's mana plan (csi-dev40a g36: the engine's
+    auto-pay spent Watery Grave, the last {B}, on Thassa's Oracle, and Demonic Consultation could not follow)."""
+    if a.kind != "cast" or "free" in a.extra or s.pool:
+        return
+    trace: list = []
+    if pay(s, card_cost(a.card, ctx.catalogue), trace=trace) is None or not trace:
+        return
+    book = ctx.memory.__dict__.get("csi_payment")
+    if not book or book[0] != payment_prompt(ctx):
+        book = (payment_prompt(ctx), {})
+        ctx.memory.__dict__["csi_payment"] = book
+    book[1][choice] = tuple(trace)
 
 
 def _after_resolution(ctx: Context, s: AState) -> AState:

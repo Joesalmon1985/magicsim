@@ -393,3 +393,15 @@ def test_generic_mana_is_paid_with_the_colours_least_worth_keeping():
     s1 = pay(s, parse("{1}{B}"))
     s2 = pay(s1, parse("{U}{U}"))
     assert s2 is not None and pay(s2, parse("{B}")) is not None, [x.name for x in s1.sources]
+
+
+def test_a_verified_win_cast_is_paid_the_way_the_model_paid_it():
+    # csi-dev40a g36: no mana plan went with the verified line's casts, and the engine's auto-pay spent Watery
+    # Grave (the last {B}) on Thassa's Oracle; Demonic Consultation could not follow. Diabolic Intent now goes out
+    # with Scrubland's {B} and Chrome Mox (white imprint), keeping both blue lands and Watery Grave
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-g36-payment.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g36:117"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert d.params.get("mana_plan") == "p14:1,p69", d.params

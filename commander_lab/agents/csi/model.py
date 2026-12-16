@@ -144,10 +144,11 @@ def _keep_worth(cols: str) -> float:
     return sum(KEEP_WORTH.get(c, 0.0) for c in cols)
 
 
-def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
+def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = None) -> AState | None:
     """Pay `cost` from the pool and untapped sources; None when it cannot be paid. Greedy: coloured pips with the
     fewest suitable sources first, each from the source with the fewest colours (painless before painful,
-    reusable before one-shot); generic last, colourless and leftover sources first."""
+    reusable before one-shot); generic last, colourless and leftover sources first. `trace` receives (source,
+    colour) per activation, so the player can ask the engine to pay the same way."""
     pool = s.pool_counter()
     opp = s.opp_colours
     # a source copying opponents' colours (Fellwar Stone, Exotic Orchard) makes nothing when they have none
@@ -182,6 +183,8 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
         if colour != "C" and src.pain:
             life -= src.pain
         pool[colour] += src.amount
+        if trace is not None:
+            trace.append((src.name, colour))
         return True
 
     pips = sorted(cost.pips, key=lambda p: (sum(1 for x in sources if any(can_make(x, c, opp) for c in p)), p))
@@ -208,7 +211,10 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
                                                     len(src_colours(sources[j], opp))))
         src = sources.pop(i)
         used.append(src)
-        pool["C" if src_colours(src, opp) == "C" else src_colours(src, opp)[0]] += src.amount
+        made = "C" if "C" in src_colours(src, opp) else src_colours(src, opp)[0]
+        pool[made] += src.amount
+        if trace is not None:
+            trace.append((src.name, made))
         c = max(pool, key=lambda k: pool[k])
         pool[c] -= 1
     tapped = s.tapped + tuple(u for u in used if not u.one_shot)

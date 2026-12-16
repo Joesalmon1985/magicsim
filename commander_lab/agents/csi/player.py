@@ -31,7 +31,7 @@ from .arbiter import arbitrate_levels, decided_level
 from .context import StrategicContext, build_context
 from .knowledge import knowledge
 from .planner import Params, Valuer
-from .specialist import CsiSpecialist, _resolving_source
+from .specialist import CsiSpecialist, _resolving_source, payment_prompt
 from .state import build_state, fingerprint
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -218,7 +218,11 @@ class CsiPlayer(CompetitivePlayer):
         """The competitive plan, and also the explicit one whenever paying takes a source's painful ability while the
         same source has a painless one: XMage's auto-pay picks the ability itself, the painless one, without asking
         (csi-dev40a g09: Starting Town made {C} for Tainted Pact's {B}, the cast was undone and Oracle's trigger
-        resolved for nothing). The reference keeps the shared code unchanged."""
+        resolved for nothing). The reference keeps the shared code unchanged. A cast CSI verified as part of a
+        win this turn is paid the way the model paid it (csi_payment)."""
+        modelled = self._modelled_plan(ctx, st, action)
+        if modelled:
+            return modelled
         plan = super()._mana_plan_for(ctx, st, action)
         if plan:
             return plan
@@ -244,6 +248,44 @@ class CsiPlayer(CompetitivePlayer):
             if t is not None and t.pain and any(not o.pain for o in opts):
                 return explicit
         return None
+
+    def _modelled_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
+        """The model's payment (source, colour) as the bridge's mana_plan: each source by permanent id, with the
+        ability that makes the colour when it has several. None when a source cannot be matched (a spirit guide
+        exiled from hand is not a permanent): the competitive plan then applies."""
+        if action.get("mana_plan") or pool(ctx):
+            return None
+        book = ctx.memory.__dict__.get("csi_payment")
+        if not book or book[0] != payment_prompt(ctx):
+            return None
+        trace = book[1].get(str(action.get("choice", "")))
+        if not trace:
+            return None
+        taps = mana_taps(ctx.view, st.mana)
+        free = [p for p in ctx.view.me.battlefield if not p.tapped]
+        out = []
+        for name, colour in trace:
+            perm = next((p for p in free if p.name == name and str(p.id) in taps), None)
+            if perm is None:
+                # a permanent the competitive mana model leaves out (Chrome Mox): by id when it has one mana ability
+                perm = next((p for p in free if p.name == name), None)
+                adds = [r for r in (perm.rules or []) if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()] \
+                    if perm is not None else []
+                if perm is None or len(adds) != 1:
+                    return None
+                free.remove(perm)
+                out.append(str(perm.id))
+                continue
+            free.remove(perm)
+            opts = taps[str(perm.id)]
+            fit = [t for t in opts if any(colour in u.colors for u in t.units)]
+            if not fit and colour == "C":
+                fit = list(opts)
+            if not fit:
+                return None
+            t = min(fit, key=lambda t: (t.pain, t.index))
+            out.append(f"{perm.id}:{t.index}" if len(opts) > 1 else str(perm.id))
+        return ",".join(out)
 
     def game_stats(self) -> dict[str, Any]:
         d = super().game_stats()
