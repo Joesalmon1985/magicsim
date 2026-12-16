@@ -1129,3 +1129,19 @@ def test_a_step_offered_by_neither_route_does_not_crash_the_seat():
     choices = [{"id": "p7", "name": "Lotus Petal", "action": "cast"}]
     mv = next_action(plan, s, choices, [], "BlueFarm", csi_agent().catalogue, _acts_for_choice)
     assert mv.kind in ("pass", "abandon"), mv
+
+
+def test_necropotence_exiles_the_hand_the_breach_loop_discards():
+    # csi-final100 g10, g76, g88: with Necropotence in play the Breach loop's first crack of Lion's Eye Diamond
+    # exiled the discarded Thassa's Oracle and Demonic Consultation; the model counted the loop as a win
+    from dataclasses import replace
+    from commander_lab.agents.csi.model import AState, Act, LED, FREEZE, ORACLE, _breach_loop, apply
+    gy = frozenset({FREEZE, "A", "B", "C", "D", "E", "F", "G", "H", "I"})
+    s = AState(hand=(ORACLE, LED), sources=(), graveyard=gy, battlefield=frozenset({"Underground Sea"}), breach=True,
+               my_turn=True, library_size=60)
+    assert _breach_loop(s).won == "breach_led_brainfreeze"
+    necro = replace(s, battlefield=s.battlefield | {"Necropotence"})
+    assert not _breach_loop(necro).won
+    assert _breach_loop(replace(necro, hand=(LED,), graveyard=gy | {ORACLE})).won == "breach_led_brainfreeze"
+    cracked = apply(replace(necro, hand=(ORACLE,), battlefield=necro.battlefield | {LED}), Act("crack", LED), None)
+    assert ORACLE in cracked.exile and ORACLE not in cracked.graveyard

@@ -32,6 +32,7 @@ HAND_GUIDES = ("Simian Spirit Guide",)
 GUIDE_PAYS = True
 ORACLE, CONSULT, PACT = "Thassa's Oracle", "Demonic Consultation", "Tainted Pact"
 BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
+NECRO = "Necropotence"                # in play, every card we discard is exiled from the graveyard
 PARTNERS = (CONSULT, PACT)
 
 
@@ -578,6 +579,11 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         c = s.pool_counter()
         # three mana of one colour: blue for the Breach loop and Oracle (the colour the planner needs most)
         c["U"] += 3
+        if NECRO in s.battlefield:
+            # Necropotence exiles the discarded hand (csi-final100 g10, g76, g88: Thassa's Oracle and Demonic
+            # Consultation were exiled by the Breach loop's first crack)
+            return replace(s.with_pool(c), hand=(), graveyard=s.graveyard | {LED}, exile=s.exile | set(s.hand),
+                           battlefield=s.battlefield - {LED}, trail=trail)
         gy = s.graveyard | {LED} | set(s.hand)
         return replace(s.with_pool(c), hand=(), graveyard=gy, battlefield=s.battlefield - {LED}, trail=trail)
     if a.kind == "escape":
@@ -869,10 +875,13 @@ def _breach_loop(s: AState) -> AState:
         # the loop is run by the loop executor (breach_loop), in our main phase only (csi-fresh100 g56: Breach was
         # cast at our end step with Borne Upon a Wind's flash; the executor never ran and cleanup came)
         return s
-    reach = set(s.hand) | s.graveyard | s.battlefield
-    if not ({LED, FREEZE} <= reach and ORACLE in (set(s.hand) | s.graveyard)) or ORACLE in s.exile:
+    # the loop's first crack of Lion's Eye Diamond discards the hand; under Necropotence those cards are exiled, so
+    # only Lion's Eye Diamond itself (cast first) is kept from the hand (csi-final100 g10, g76, g88)
+    kept = set(s.hand) & {LED} if NECRO in s.battlefield else set(s.hand)
+    reach = kept | s.graveyard | s.battlefield
+    if not ({LED, FREEZE} <= reach and ORACLE in (kept | s.graveyard)) or ORACLE in s.exile:
         return s
-    fuel = len(s.graveyard | set(s.hand)) - len({LED, FREEZE, ORACLE} & (s.graveyard | set(s.hand)))
+    fuel = len(s.graveyard | kept) - len({LED, FREEZE, ORACLE} & (s.graveyard | kept))
     # each cycle exiles 6 (LED and Brain Freeze escapes) and mills 3 x storm; ~4 cycles empty a 90-card library
     if fuel >= 8 or (fuel >= 3 and s.library_size <= 30):
         return replace(s, won="breach_led_brainfreeze")
