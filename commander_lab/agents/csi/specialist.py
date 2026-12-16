@@ -184,6 +184,13 @@ class CsiSpecialist(Specialist):
                 # g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing to cast)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
+        for c in ctx.choices:
+            k = knowledge(_name(c))
+            if c.get("action") == "cast" and k is not None and k.fx == "guide":
+                # cast as a creature for a line's mana it cannot give: the engine never offers the exile-for-mana
+                # (csi-dev40f g18: the win planner cast Simian Spirit Guide 'for the line's mana')
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: casting {_name(c)} "
+                                    "spends mana for a body; its exile-for-mana is never offered", csi_level=3))
         if base.win_now.won:
             # with a verified win waiting, a spell the model cannot place in any line (it cannot pay for it) is
             # held (csi-dev40a g35: with our Mox Diamond on the stack, Intuition could not be paid in the model,

@@ -54,6 +54,7 @@ def arbitrate_levels(recs: list[Recommendation], weights: dict[str, float], lega
     support: dict[str, int] = {}
     level_score: dict[tuple[str, int], float] = defaultdict(float)
     vetoed: dict[str, str] = {}
+    hard: dict[str, str] = {}
     for i, r in enumerate(recs):
         w = float(weights.get(r.specialist, 1.0))
         k = r.key
@@ -66,6 +67,10 @@ def arbitrate_levels(recs: list[Recommendation], weights: dict[str, float], lega
             level_score[(k, lv)] += w * r.score
         elif r.score < 0 and lv == 4:
             vetoed.setdefault(k, f"[{r.specialist}] {r.reason}")
+        elif r.score < 0 and lv == 3:
+            # a level-3 veto: overrides level-3 support too (only a level 1-2 victory stands)
+            hard[k] = f"[{r.specialist}] {r.reason}"
+            vetoed.setdefault(k, hard[k])
     rejected = []
     valid = []
     for k in totals:
@@ -80,7 +85,7 @@ def arbitrate_levels(recs: list[Recommendation], weights: dict[str, float], lega
         return Verdict(action=fb, total=0.0, contributions=[], lead="fallback",
                        reason="no specialist recommended a valid action; conservative default", fallback=True,
                        rejected=rejected)
-    open_keys = [k for k in valid if k not in vetoed or support.get(k, 9) <= 3]
+    open_keys = [k for k in valid if k not in vetoed or support.get(k, 9) <= (2 if k in hard else 3)]
     if not open_keys:
         open_keys = valid
     level = min((support.get(k, 9) for k in open_keys), default=9)

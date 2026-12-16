@@ -423,15 +423,18 @@ def _g35(*keys):
     return out
 
 
-def test_mox_diamond_discards_the_land_the_plan_named():
+def test_mox_diamond_discards_the_land_the_plan_named(monkeypatch):
     # csi-dev40a g35: CSI cast Mox Diamond to discard Misty Rainforest, the staple then kept the land, Mox Diamond
-    # went to the graveyard and the verified Oracle + Tainted Pact line was a mana short
+    # went to the graveyard and the verified Oracle + Tainted Pact line was a mana short (the line counted Simian
+    # Spirit Guide, which the engine never offers: re-enabled here to keep the discard tested)
+    monkeypatch.setattr("commander_lab.agents.csi.model.GUIDE_USABLE", True)
     (_r, d1), (_r2, d2) = _g35("g35:162", "g35:167")
     assert "Mox Diamond -> Misty Rainforest" in d1.rationale, d1.rationale
     assert d2.params.get("choice") == "yes", d2.rationale
 
 
-def test_our_mox_on_the_stack_resolves_into_the_plan_before_anything_else_is_cast():
+def test_our_mox_on_the_stack_resolves_into_the_plan_before_anything_else_is_cast(monkeypatch):
+    monkeypatch.setattr("commander_lab.agents.csi.model.GUIDE_USABLE", True)   # the g35 line counts the guide
     # csi-dev40a g35: with our Mox Diamond on the stack, 'pass' was valued as ending the turn and the Mox gave no
     # mana in the model, so the staple's Intuition went unchallenged and spent the verified line's mana
     (_r, _d), (r2, d2) = _g35("g35:162", "g35:164")
@@ -719,3 +722,14 @@ def test_a_verified_line_under_way_holds_escapes_outside_it():
         if k == "g06f:292":
             assert _pick(fx[k], d) == "Demonic Consultation", d.rationale
     assert _pick(fx["g06f:298"], d) not in ("Demonic Tutor", "Enlightened Tutor", "Gifts Ungiven"), d.rationale
+
+
+def test_simian_spirit_guide_mana_is_not_counted_in_a_line():
+    # csi-dev40f g18: 'cast Thassa's Oracle, then guide Simian Spirit Guide, then Tainted Pact'; the engine never
+    # offers the guide's exile-for-{R}, so the Pact was a mana short with the trigger on the stack
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40f-g18-guide.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g18f:283"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert "guide Simian Spirit Guide" not in d.rationale and _pick(fx["g18f:283"], d) != "Thassa's Oracle", d.rationale

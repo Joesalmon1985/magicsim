@@ -24,6 +24,8 @@ from typing import Any, Iterable
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
 
 ANY = "WUBRG"
+# Simian Spirit Guide's exile-for-{R} as a model action: off, the engine never offers it (see actions())
+GUIDE_USABLE = False
 ORACLE, CONSULT, PACT = "Thassa's Oracle", "Demonic Consultation", "Tainted Pact"
 BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
 PARTNERS = (CONSULT, PACT)
@@ -367,7 +369,12 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
                     out.append(Act("land", name))
             continue
         if k.fx == "guide":
-            out.append(Act("guide", name))
+            if GUIDE_USABLE:
+                out.append(Act("guide", name))
+                continue
+            # the engine never offers Simian Spirit Guide's exile-for-{R} as a choice and the bridge cannot pay
+            # with it (csi-dev40e/f: 'cast' or nothing in 766 offers): a line counting it fails (csi-dev40f g18:
+            # 'Oracle, then guide, then Tainted Pact' left the Pact a mana short with the trigger on the stack)
             continue
         if k.fx == "none":
             # no modelled effect: casting it can only shrink the hand, and every such branch costs search budget
