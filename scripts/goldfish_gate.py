@@ -62,19 +62,28 @@ def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games:
 
 
 def run(label: str, decks: list[str], games: int, own_turns: int, max_decisions: int,
-        agent_config: str | None = None, seed: int | None = None) -> None:
+        agent_config: str | None = None, seed: int | None = None, shards: int = 1) -> None:
+    """Each deck in its own process(es): with `shards` > 1, that many processes per deck share its games (game i in
+    shard i % shards, with the run's own seeds), each on its own port range, so a batch runs in parallel. One
+    process per shard rather than threads: the pilot's search is Python and would share one interpreter lock."""
     procs = []
     for i, deck in enumerate(decks):
         cfg = gate_config(deck, ROOT / "runs" / f"gate-{label}-configs" / f"{deck}.toml", own_turns, max_decisions,
                           games, agent_config)
-        env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(PORT_BASE + 40 * i))
-        log = open(ROOT / "runs" / f"gate-{label}-{deck}.log", "w", encoding="utf-8")
-        cmd = [PY, "-m", "commander_lab", "sim", "--config", str(cfg), "--games", str(games),
-               "--run-id", f"gate-{label}-{deck}", "--seed", str(seed if seed is not None else SEEDS[deck])]
-        procs.append((deck, subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT), log))
-        print(f"{time.strftime('%H:%M:%S')} started {deck} (seed {seed if seed is not None else SEEDS[deck]}, ports from {PORT_BASE + 40 * i})",
-              flush=True)
-        time.sleep(20)       # stagger the deck checks and server starts
+        for k in range(shards):
+            base = PORT_BASE + 40 * i if shards == 1 else PORT_BASE + 100 * (shards * i + k)
+            env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(base))
+            name = f"gate-{label}-{deck}.log" if k == 0 else f"gate-{label}-{deck}-{k}.log"
+            if shards > 1:
+                env["COMMANDER_LAB_SHARD"] = f"{k}/{shards}"
+            log = open(ROOT / "runs" / name, "w", encoding="utf-8")
+            cmd = [PY, "-m", "commander_lab", "sim", "--config", str(cfg), "--games", str(games),
+                   "--run-id", f"gate-{label}-{deck}", "--seed", str(seed if seed is not None else SEEDS[deck])]
+            procs.append((f"{deck}/{k}", subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT),
+                          log))
+            print(f"{time.strftime('%H:%M:%S')} started {deck} shard {k + 1}/{shards} (seed "
+                  f"{seed if seed is not None else SEEDS[deck]}, ports from {base})", flush=True)
+            time.sleep(20 if shards == 1 else 4)       # stagger the deck checks and server starts
     for deck, p, log in procs:
         p.wait()
         log.close()
@@ -233,12 +242,14 @@ def main() -> None:
     ap.add_argument("--agent-config", help="the pilot's agent config (default: the goldfish config's cca-001.toml)")
     ap.add_argument("--seed", type=int, help="run seed for every deck (default: the deck's fixed gate seed)")
     ap.add_argument("--summary-only", metavar="RUN", help="gate-<label>: re-read a finished run")
+    ap.add_argument("--shards", type=int, default=1, help="processes per deck sharing its games (parallel batch)")
     ap.add_argument("--doc", action="store_true", help="write the result table into docs/cedh/goldfish-gate.md")
     args = ap.parse_args()
     decks = [d.strip() for d in args.decks.split(",") if d.strip()]
     label = args.summary_only[len("gate-"):] if args.summary_only else args.label
     if not args.summary_only:
-        run(label, decks, args.games, args.own_turns, args.max_decisions, args.agent_config, args.seed)
+        run(label, decks, args.games, args.own_turns, args.max_decisions, args.agent_config, args.seed,
+            max(1, args.shards))
     res = summarise(label, decks, args.own_turns)
     md = table(res, args.own_turns)
     print(f"\n## Goldfish gate gate-{label} (limit: own turn {args.own_turns})\n")

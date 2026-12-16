@@ -529,7 +529,9 @@ def prepare_seats(cfg: LabConfig, run_dir: Path, log=print) -> list[SeatConfig]:
     from .decks import prepare_for_engine
 
     done: dict[Path, Path] = {}
-    out_dir = run_dir / "decks"
+    # a shard of a parallel run converts its own copy (no two processes writing one file: sim.shard_of)
+    shard = os.environ.get("COMMANDER_LAB_SHARD")
+    out_dir = run_dir / ("decks" if not shard else "decks-" + shard.replace("/", "of"))
     validate = cfg.sim.validate_decks
     for s in cfg.seats:
         if s.deck not in done:

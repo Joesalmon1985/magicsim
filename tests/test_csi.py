@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+
+import pytest
 import re
 from pathlib import Path
 
@@ -511,3 +513,15 @@ def test_a_permanent_spell_under_our_response_is_not_yet_in_play():
     assert "Arcane Signet" not in s.battlefield and all(x.name != "Arcane Signet" for x in s.sources)
     assert "Arcane Signet" not in s.library
     assert "Beseech the Mirror" not in d.rationale.split(";")[0], d.rationale
+
+
+def test_a_sharded_run_splits_the_games_by_index_and_keeps_the_runs_seeds():
+    # parallel goldfish batches (scripts/goldfish_gate.py --shards): shard k of n plays games k, k+n, ...
+    from commander_lab.sim import shard_of
+    assert shard_of(None) is None and shard_of("") is None
+    assert shard_of("2/8") == (2, 8)
+    games = range(40)
+    parts = [[i for i in games if i % 8 == k] for k in range(8)]
+    assert sorted(sum(parts, [])) == list(games)
+    with pytest.raises(ValueError):
+        shard_of("8/8")

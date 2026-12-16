@@ -101,8 +101,10 @@ def collect(labels: list[str]) -> list[dict]:
     for label in labels:
         rows = summarise(label, ["bluefarm"], LIMIT)["bluefarm"]
         run_dir = ROOT / "runs" / f"gate-{label}-bluefarm"
-        rr = run_dir / "run_result.json"
-        llm = json.loads(rr.read_text(encoding="utf-8")).get("llm_requests") if rr.exists() else None
+        # one run_result.json, or one per shard of a parallel batch
+        rrs = sorted(run_dir.glob("run_result*.json"))
+        llm = sum(int(json.loads(r.read_text(encoding="utf-8")).get("llm_requests") or 0) for r in rrs) \
+            if rrs else None
         for row in rows:
             gdir = run_dir / row["game"]
             m = game_metrics(gdir, row) if (gdir / "game.json").exists() else {}

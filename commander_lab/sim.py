@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import threading
 import time
@@ -24,6 +25,16 @@ def seating_for(seats: list[SeatConfig], game_index: int, rotate: bool) -> list[
     return list(seats[k:]) + list(seats[:k])
 
 
+def shard_of(text: str | None) -> tuple[int, int] | None:
+    """"k/n" -> (k, n) with 0 <= k < n; None when unset."""
+    if not text:
+        return None
+    k, n = (int(x) for x in text.split("/"))
+    if not 0 <= k < n:
+        raise ValueError(f"bad shard {text!r}")
+    return k, n
+
+
 def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine | None = None) -> dict[str, Any]:
     run_id = run_id or time.strftime("sim-%Y%m%d-%H%M%S")
     run_dir = Path(cfg.sim.output_dir) / run_id
@@ -43,6 +54,11 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
     llm_requests = {"n": 0}
     started = time.monotonic()
     queue = list(range(cfg.sim.games))
+    # COMMANDER_LAB_SHARD="k/n": this process plays games k, k+n, k+2n, ... of the run, with the run's own seeds, so
+    # n processes (each on its own port range) play one batch in parallel (scripts/goldfish_gate.py --shards)
+    shard = shard_of(os.environ.get("COMMANDER_LAB_SHARD"))
+    if shard is not None:
+        queue = [i for i in queue if i % shard[1] == shard[0]]
 
     def worker(wid: int) -> None:
         if cfg.perf.persistent_session:
@@ -184,6 +200,7 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                "completed": sum(1 for r in results if r.status == "completed"),
                "statuses": {s: sum(1 for r in results if r.status == s) for s in {r.status for r in results}},
                "llm_requests": llm_requests["n"], "interrupted": stop.is_set()}
-    (run_dir / "run_result.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    name = "run_result.json" if shard is None else f"run_result-{shard[0]}of{shard[1]}.json"
+    (run_dir / name).write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
 
