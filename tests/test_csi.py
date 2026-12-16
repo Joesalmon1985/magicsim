@@ -90,6 +90,16 @@ def test_mana_payment_keeps_the_scarce_colour():
     assert pay(after, parse("{B}")) is not None, after          # black still payable after Oracle
 
 
+def test_a_source_copying_colours_opponents_lack_pays_nothing():
+    # gate run csi-dev10a g03: Fellwar Stone with colourless opponents raised IndexError in every search, and the
+    # pilot silently fell back to the reference for 72 decisions, missing a verified Breach win
+    s = AState(hand=(), sources=(Src("Fellwar Stone", "opponents"), Src("Underground Sea", "UB")), life=40,
+               opp_colours="")
+    assert pay(s, parse("{1}{U}")) is None
+    assert pay(s, parse("{U}")) is not None
+    assert pay(s, parse("{1}")) is not None
+
+
 # ---- planner: backward planning and forward verification (brief section 10) ---------------------------------
 def test_planner_verifies_the_protected_turn_two_oracle_win_the_reference_passed_on():
     # gate run bf-final50b (BlueFarm g15-bb9e, round 2): City of Brass and an uncracked Verdant Catacombs on the

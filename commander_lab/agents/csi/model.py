@@ -140,10 +140,11 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
     fewest suitable sources first, each from the source with the fewest colours (painless before painful,
     reusable before one-shot); generic last, colourless and leftover sources first."""
     pool = s.pool_counter()
-    sources = list(s.sources)
+    opp = s.opp_colours
+    # a source copying opponents' colours (Fellwar Stone, Exotic Orchard) makes nothing when they have none
+    sources = [x for x in s.sources if src_colours(x, opp)]
     used: list[Src] = []
     life = s.life
-    opp = s.opp_colours
 
     def take_from_pool(colours: str) -> bool:
         for c in sorted(pool, key=lambda k: (k not in colours, k)):
