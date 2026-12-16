@@ -1,6 +1,6 @@
 """Compare goldfish runs of CSI-001 and the frozen reference (brief sections 15-17) as Markdown.
 
-    .\\.venv\\Scripts\\python.exe scripts\\csi_compare.py --ref gate-ref-dev40 --csi gate-csi-dev40a [--out file.md]
+    .\\.venv\\Scripts\\python.exe scripts\\csi_compare.py --ref ref-dev40 --csi csi-dev40a [--out file.md]
 
 Each --ref/--csi value is a goldfish_gate label (several may be given, comma-separated, and are pooled). Reads only
 the local runs directory; the output is meant to be committed.
@@ -18,8 +18,11 @@ from pathlib import Path
 ROOT = Path(__import__("os").environ.get("COMMANDER_LAB_ROOT") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import goldfish_gate  # noqa: E402
 from goldfish_gate import summarise  # noqa: E402
 from pilot_report import game_report  # noqa: E402
+
+goldfish_gate.ROOT = ROOT                     # read the runs of the checkout named by COMMANDER_LAB_ROOT
 
 PILOT = "BlueFarm"
 LIMIT = 10
@@ -38,6 +41,19 @@ def _details(r: dict) -> dict:
         except json.JSONDecodeError:
             return {}
     return p if isinstance(p, dict) else {}
+
+
+def breach_method(rows: list[dict]) -> str | None:
+    """A win whose last turn ran the Underworld Breach loop (the gate's classifier names only the finishing line)."""
+    if not rows:
+        return None
+    last = rows[-1].get("turn")
+    text = " ".join(str(r.get("rationale") or "") for r in rows if r.get("turn") == last)
+    if "Brain Freeze on ourselves" in text:
+        return "Breach loop (Lion's Eye Diamond + Brain Freeze, Oracle)"
+    if "[breach_loop]" in text or "escape Thassa's Oracle" in text:
+        return "Breach (escape)"
+    return None
 
 
 def game_metrics(gdir: Path, row: dict) -> dict:
@@ -67,6 +83,10 @@ def game_metrics(gdir: Path, row: dict) -> dict:
     lat = [r.get("latency_ms") for r in rows if isinstance(r.get("latency_ms"), (int, float))]
     g = json.loads((gdir / "game.json").read_text(encoding="utf-8")) if (gdir / "game.json").exists() else {}
     opp = first_verified or first_ready
+    if row.get("result") == "PASS":
+        bm = breach_method(rows)
+        if bm:
+            row["method"] = bm
     return {"first_ready": first_ready, "first_verified": first_verified, "opportunity": opp,
             "mulligans": rep.get("mulligans"), "tutors": [f"{t['card']}->{t['target']}" for t in rep.get("tutors", [])],
             "hand_own4": hand4, "latency": lat, "duration": g.get("duration_s")}
@@ -76,7 +96,7 @@ def collect(labels: list[str]) -> list[dict]:
     out = []
     for label in labels:
         rows = summarise(label, ["bluefarm"], LIMIT)["bluefarm"]
-        run_dir = ROOT / "runs" / f"{label}-bluefarm"
+        run_dir = ROOT / "runs" / f"gate-{label}-bluefarm"
         rr = run_dir / "run_result.json"
         llm = json.loads(rr.read_text(encoding="utf-8")).get("llm_requests") if rr.exists() else None
         for row in rows:
