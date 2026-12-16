@@ -21,6 +21,8 @@ Nothing here reads hidden information: plans are built from the seat-visible mod
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -200,11 +202,18 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
     return Move("abandon", reason=f"the model can no longer pay for or time {st.act.label()}")
 
 
+LOSS_PROMPT = re.compile(r"discard|exile|sacrific|destroy|put .* (?:graveyard|bottom)", re.I)
+
+
 def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
     """The executor at a follow-up prompt of the step just taken: its search target, or the next card of its pile.
     None leaves the prompt to the advisers."""
     a = plan.picking
     if a is None:
+        return None
+    if LOSS_PROMPT.search(message or ""):
+        # a discard, exile or sacrifice is never the step's search (csi-dev40k g04: Demonic Tutor's target, Brain
+        # Freeze, was still the pick when the cleanup discard came, and Brain Freeze was discarded)
         return None
     if a.target == "pile":
         for n in a.extra:

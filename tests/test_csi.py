@@ -900,3 +900,16 @@ def test_a_treasure_token_is_a_mana_source():
     s = seen["s"]
     assert any(x.name == "Treasure Token" for x in s.sources), s.sources
     assert apply(s, Act("cast", "Demonic Consultation"), agent.catalogue) is not None
+
+
+def test_a_plan_pick_never_answers_a_discard():
+    # csi-dev40k g04: the cleanup discard came with Demonic Tutor's target still the plan's pick, and Brain Freeze
+    # (the Breach line's piece) was discarded
+    from commander_lab.agents.csi.model import AState, Act
+    from commander_lab.agents.csi.turnplan import TurnPlan, prompt_pick
+    s = AState(hand=(), sources=())
+    plan = TurnPlan(turn=6, objective="verified win", kind="victory", steps=[])
+    plan.picking = Act("cast", "Demonic Tutor", "Brain Freeze")
+    names = ["Brain Freeze", "Fellwar Stone"]
+    assert prompt_pick(plan, names, "Select card to discard (selected 0 of 14)") is None
+    assert prompt_pick(plan, names, "Select a card") == "Brain Freeze"

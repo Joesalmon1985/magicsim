@@ -330,8 +330,11 @@ class CsiPlayer(CompetitivePlayer):
             if pick:
                 c = next(c for c in ctx.choices if str(c.get("name")) == pick)
                 tp["prompts"] += 1
+                label = plan.picking.label() if plan.picking else ""
+                if plan.picking is not None and plan.picking.target != "pile":
+                    plan.picking = None             # one search, one pick
                 return self.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: plan "
-                                    f"{plan.picking.label() if plan.picking else ''} picks {pick}",
+                                    f"{label} picks {pick}",
                                     csi_level=1), f"picked {pick}"
         return None, ""
 
