@@ -833,3 +833,17 @@ def test_a_plan_step_paid_from_floating_mana_names_the_pool():
     assert _pick(rows["175"], d) == "Thassa's Oracle"
     assert d.params.get("mana_plan") == "BLUE,BLUE"
 
+
+def test_the_last_step_offered_by_the_engine_is_taken_when_the_model_cannot_pay():
+    # csi-dev40i g03: the Oracle trigger on the stack and Demonic Consultation offered, payable from a Treasure the
+    # model does not see; the last step of a plan is taken on the engine's word
+    from commander_lab.agents.csi.model import AState, Act
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan, next_action
+    s = AState(hand=("Demonic Consultation",), sources=(), oracle_trigger=True, my_turn=True)
+    plan = TurnPlan(turn=9, objective="verified win", kind="victory",
+                    steps=[Step(Act("cast", "Demonic Consultation"), s, s)])
+    choices = [{"id": "p17", "name": "Demonic Consultation", "action": "cast"}]
+    stack = [{"name": "Thassa's Oracle", "ability_text": "When Thassa's Oracle enters", "controller": "BlueFarm"}]
+    from commander_lab.agents.csi.specialist import _acts_for_choice
+    mv = next_action(plan, s, choices, stack, "BlueFarm", csi_agent().catalogue, _acts_for_choice)
+    assert mv.kind == "choice" and "offered by the engine" in mv.reason

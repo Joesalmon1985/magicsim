@@ -187,6 +187,11 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
             return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
     if offered and apply(s, st.act, catalogue) is not None:
         return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
+    if offered and plan.idx == len(plan.steps) - 1:
+        # the last step, offered by the engine, which only offers what it can pay for: no later step needs the mana,
+        # so the model's blind spot (a Treasure token, csi-dev40i g03) does not stop the win
+        return Move("choice", choice=offered[0], act=st.act,
+                    reason=f"step {plan.idx + 1}/{len(plan.steps)} (offered by the engine)")
     if ours:
         # a sorcery-speed step (or one not yet payable) under our own spells: let them resolve first
         return Move("pass", reason=f"waiting for {', '.join(sorted(on_stack))} to resolve before {st.act.label()}")
