@@ -522,7 +522,7 @@ def _passive(s: AState, V=None) -> AState:
         return s
     if V is not None:
         s = V._end_of_turn(s)
-    return replace(s, sorcery=False, flash=False)
+    return replace(s, sorcery=False, flash=0)
 
 
 def _temporary_mana(a: Act) -> bool:

@@ -113,7 +113,8 @@ class AState:
     my_turn: bool = True
     storm: int = 0
     breach: bool = False
-    flash: bool = False               # Borne Upon a Wind / Valley Floodcaller: spells as though they had flash
+    flash: int = 0                    # spells as though they had flash: 2 all (Borne Upon a Wind), 1 noncreature
+                                      # only (Valley Floodcaller; csi-dev40g g40 cast Thassa's Oracle at end of turn)
     oracle_trigger: bool = False      # Thassa's Oracle's trigger is on the stack (a partner in response wins)
     library_gone: bool = False        # a partner resolved: the library is exiled
     devotion: int = 0                 # blue devotion from permanents already on the battlefield
@@ -341,7 +342,7 @@ def blue_pips(name: str, catalogue: Any) -> int:
 def _timing_ok(s: AState, name: str, catalogue: Any) -> bool:
     t = card_types(name, catalogue)
     k = knowledge(name)
-    if s.sorcery or s.flash:
+    if s.sorcery or s.flash >= 2 or (s.flash == 1 and "Creature" not in t):
         return True
     if "Instant" in t:
         return True
@@ -628,10 +629,10 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         s = replace(s, breach=True)
         return _breach_loop(s)
     if fx == "borne":
-        s = replace(s, flash=True)
+        s = replace(s, flash=2)
         return _draw(s, 1)
     if fx == "flash_creature":
-        return replace(s, flash=True)
+        return replace(s, flash=max(s.flash, 1))
     if fx == "photo":
         if ORACLE in s.battlefield and (s.library_gone or s.library_size <= s.devotion + 2):
             return replace(s, won="flash_photography_oracle")
@@ -931,7 +932,7 @@ def next_turn(s: AState, draw: str | None = None) -> AState:
         hand.append(draw)
         lib.discard(draw)
     return replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
-                   my_turn=True, storm=0, breach=False, flash=False, oracle_trigger=False, top=tuple(top),
+                   my_turn=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
 
 

@@ -712,15 +712,15 @@ def test_tainted_pact_takes_the_oracle_known_on_top_and_the_ask_takes_it():
 def test_a_verified_line_under_way_holds_escapes_outside_it():
     # csi-dev40f g06: 'escape Demonic Consultation, then escape Thassa's Oracle'; with Consultation on a busy stack
     # the activated adviser escaped Demonic Tutor and Enlightened Tutor and exiled the Oracle as their escape cost
+    # (the model now knows the Oracle, a creature, cannot follow on a busy stack, so the line the game
+    # verified at row 292 is set here as CSI remembered it)
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40f-g06-line.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
     agent = csi_agent()
-    for k in ("g06f:292", "g06f:298"):
-        req = _replay(fx[k])
-        req.player_name = "BlueFarm"
-        d = agent.decide(req)
-        if k == "g06f:292":
-            assert _pick(fx[k], d) == "Demonic Consultation", d.rationale
+    agent.memory.csi_line = {"turn": fx["g06f:298"]["turn"], "cards": {"Demonic Consultation", "Thassa's Oracle"}}
+    req = _replay(fx["g06f:298"])
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
     assert _pick(fx["g06f:298"], d) not in ("Demonic Tutor", "Enlightened Tutor", "Gifts Ungiven"), d.rationale
 
 
@@ -733,3 +733,14 @@ def test_simian_spirit_guide_mana_is_not_counted_in_a_line():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert "guide Simian Spirit Guide" not in d.rationale and _pick(fx["g18f:283"], d) != "Thassa's Oracle", d.rationale
+
+
+def test_valley_floodcaller_gives_flash_to_noncreature_spells_only():
+    # csi-dev40g g40: at our end step, 'Rain of Filth, Thassa's Oracle, Tainted Pact' was verified with Valley
+    # Floodcaller in play; the Oracle is a creature and could not be cast
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40g-g40-flash.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g40g:352"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert "verified win" not in d.rationale and _pick(fx["g40g:352"], d) != "Rain of Filth", d.rationale

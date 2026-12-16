@@ -84,7 +84,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                           "trigger" in str(it.get("type") or it.get("kind") or it.get("rules") or "").lower())
                          for it in stack) or "Thassa's Oracle" in on_stack
     sorcery = view.my_turn and view.is_main_phase and not stack
-    flash = "Valley Floodcaller" in bf
+    flash = 1 if "Valley Floodcaller" in bf else 0     # noncreature spells only
     pool_t = tuple(sorted((k, int(v)) for k, v in (pool or {}).items() if k in ANY + "C" and v))
     known_top = tuple(t for t in top if t in library)
     return AState(hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
