@@ -1,6 +1,6 @@
 """Readable Markdown timeline of one goldfish game from the pilot's decision record (brief section 20).
 
-    .\\.venv\\Scripts\\python.exe scripts\\csi_timeline.py gate-csi-dev40a g07 --out docs\\cedh\\bluefarm\\csi\\timelines\\x.md
+    .\\.venv\\Scripts\\python.exe scripts\\csi_timeline.py csi-dev40a g07 --out docs\\cedh\\bluefarm\\csi\\timelines\\x.md
 
 Only the pilot seat's own record is read: its hand, its permanents and graveyard, and public information. The
 record never holds an opponent's hand or library, so neither can the timeline. For each own turn it lists the
@@ -65,6 +65,8 @@ def render(gdir: Path) -> str:
            "- Source: the pilot's own decision record (seat-visible information only)", ""]
     own: list[int] = []
     last_snapshot: dict = {}
+    shown: dict = {}
+    exile_line: list | None = None
     for i, r in enumerate(rows):
         if r.get("active_player") == PILOT and r["turn"] not in own:
             own.append(r["turn"])
@@ -77,6 +79,17 @@ def render(gdir: Path) -> str:
                     f"- Graveyard: {', '.join(sorted(c.get('name', '?') for c in me.get('graveyard') or [])) or '-'}", ""]
         if not significant(r):
             continue
+        if str(r.get("message") or "").startswith("Select card to exile"):
+            # escape costs: one line per escape, the cards exiled and why the first was chosen
+            name = _pick(r).split(" (")[0]
+            if exile_line is not None and out and out[-1] is exile_line[0]:
+                exile_line[1].append(name)
+                out[-1] = exile_line[0] = f"  - exiled for escape: {', '.join(exile_line[1])}"
+            else:
+                exile_line = [f"  - exiled for escape: {name} ({str(r.get('rationale') or '')[:120]})", [name]]
+                out.append(exile_line[0])
+            continue
+        exile_line = None
         d = _details(r)
         c = d.get("csi") or {}
         snap = c.get("snapshot") or {}
@@ -95,15 +108,21 @@ def render(gdir: Path) -> str:
         for rej in (d.get("rejected") or [])[:3]:
             out.append(f"  - rejected {json.dumps(rej.get('action'))[:60]}: {str(rej.get('problem'))[:120]}")
         if snap:
-            if snap.get("routes"):
-                out.append("  - routes: " + "; ".join(f"{x['route']} {x['class']}" + (f" (missing {', '.join(x['missing'])})"
-                                                                                     if x.get("missing") else "")
-                                                      for x in snap["routes"]))
-            if snap.get("dependencies"):
-                out.append("  - dependencies: " + " | ".join(snap["dependencies"][:3]))
+            routes = "; ".join(f"{x['route']} {x['class']}" + (f" (missing {', '.join(x['missing'])})"
+                                                               if x.get("missing") else "") for x in snap.get("routes") or [])
+            if routes and routes != shown.get("routes"):
+                out.append("  - routes: " + routes)
+                shown["routes"] = routes
+            deps = " | ".join((snap.get("dependencies") or [])[:3])
+            if deps and deps != shown.get("deps"):
+                out.append("  - dependencies: " + deps)
+                shown["deps"] = deps
             cards = snap.get("cards") or {}
             keyc = [n for n in cards if cards[n].get("location") in ("hand", "battlefield")][:6]
+            # a card's evaluation is shown again only when it changed
+            keyc = [n for n in keyc if shown.get(("card", n)) != json.dumps(cards[n], sort_keys=True)]
             for n in keyc:
+                shown[("card", n)] = json.dumps(cards[n], sort_keys=True)
                 e = cards[n]
                 bits = [f"{e.get('location')}", f"possession {e.get('possession', 0)}"]
                 if e.get("reserve"):
@@ -123,7 +142,7 @@ def main() -> int:
     ap.add_argument("game")
     ap.add_argument("--out")
     a = ap.parse_args()
-    run = ROOT / "runs" / f"{a.label}-bluefarm"
+    run = ROOT / "runs" / f"gate-{a.label}-bluefarm"
     gdir = next(p for p in sorted(run.glob("2026*")) if p.name.endswith(a.game) or f"-{a.game}-" in p.name)
     text = render(gdir)
     if a.out:

@@ -1,0 +1,380 @@
+# 20261216-121155-g02-f24d: BlueFarm (csi-001)
+
+- Run gate-csi-dev10c-bluefarm, game seed 257774296, seat 3
+- Result: winner **None** (max_turns), 41 game turns
+- Source: the pilot's own decision record (seat-visible information only)
+
+- **None** Mulligan for free, draw another 7 cards? -> **pass** (level 6)
+  - why: cedh_mulligan: L6 general: [cedh_mulligan] keep: 2 lands (1 making two), 1 fast mana/dorks, 1 tutors, 0 interaction, 1 engines, 1 pieces of one line, enough mana (score 7.0 vs 3.0); [staple] opening-hand staples: Chrome Mox +1.2, Misty Rainforest +0.2, Smothering Tithe +0.2, Valley Floodcaller +0.4,
+  - rejected {"choice": "yes"}: lower at level 6
+## Own turn 1 (game turn 1)
+
+- Life 40, library 90, hand 8
+- Hand: Chrome Mox, City of Traitors, Mana Vault, Misty Rainforest, Smothering Tithe, Valley Floodcaller, Vampiric Tutor, Voice of Victory
+- Battlefield: -
+- Graveyard: -
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Chrome Mox (cast)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand); value 2.6, next-turn win p=0.0
+  - candidates: cast Chrome Mox -> Smothering Tithe (3.25); land Misty Rainforest -> Underground Sea (2.86); land City of Traitors (2.61); doing nothing 3.25
+  - why: staple: L6 general: [staple] value of the specialists SCS supersedes on this card (SCS agrees); [staple] Chrome Mox: fast mana: imprint Smothering Tithe, the most expendable coloured card
+  - rejected {"choice": "p13"}: lower at level 6
+  - rejected {"choice": "p12"}: lower at level 6
+  - routes: oracle_consultation draw_dependent (missing Thassa's Oracle, Demonic Consultation); oracle_pact draw_dependent (missing Thassa's Oracle, Tainted Pact); breach_led_brainfreeze draw_dependent (missing Underworld Breach, Lion's Eye Diamond, Brain Freeze, Thassa's Oracle); breach_oracle_recursion draw_dependent (missing Underworld Breach, Thassa's Oracle)
+    - Chrome Mox: hand, possession 0.05, imprints a nonland card (lose a spell)
+    - City of Traitors: hand, possession 0.55, uses: land drop, other land drops in hand: Misty Rainforest
+    - Mana Vault: hand, possession 0.05, uses: burst mana for a big turn, {1}: {C}{C}{C}, does not untap
+    - Misty Rainforest: hand, possession 0.55, uses: fetch Underground Sea (needed colours), fetch land (Forest/Island)
+    - Smothering Tithe: hand, possession 0.05, triggers on opponent draw: weak against inert seats (rules unchanged)
+    - Valley Floodcaller: hand, possession 0.05, noncreature spells have flash
+- **PRECOMBAT_MAIN** Select a nonartifact, nonland card -> **Valley Floodcaller (pick)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand); value 3.3, next-turn win p=0.0
+  - why: cedh_target: L6 general: [cedh_target] imprint Valley Floodcaller: spare; gives U; [staple] Chrome Mox: imprint Valley Floodcaller: expendability 2.3; [land] fetch Valley Floodcaller for needed colours
+  - rejected {"choice": "p17"}: lower at level 6
+  - rejected {"choice": "l56"}: lower at level 6
+    - Mana Vault: hand, possession 0.05, uses: burst mana for a big turn, {1}: {C}{C}{C}, does not untap
+    - Smothering Tithe: hand, possession 0.05, triggers on opponent draw: weak against inert seats (rules unchanged)
+    - Valley Floodcaller: hand, possession 0.05, noncreature spells have flash
+    - Vampiric Tutor: hand, possession 1.25, uses: best target now: Thassa's Oracle (+2.2), Underworld Breach (+1.7), Demonic Consultation (+1.6), the card arrives with our next draw, not now
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Mana Vault (cast)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand); value 3.31, next-turn win p=0.001
+  - candidates: cast Mana Vault (3.76); land Misty Rainforest -> Underground Sea (3.51); land City of Traitors (3.26); doing nothing 3.71
+  - why: staple: L6 general: [staple] Mana Vault: permanent acceleration (+3 mana every turn); deploy early; its burst is used only for a planned action; [staple] value of the specialists SCS supersedes on this card (SCS agrees); [sequencing] use mana efficiently
+  - rejected {"choice": "p13"}: lower at level 6
+  - rejected {"choice": "p12"}: lower at level 6
+    - Mana Vault: hand, possession 0.05, uses: burst mana for a big turn, {1}: {C}{C}{C}, does not untap
+    - Smothering Tithe: hand, possession 0.05, triggers on opponent draw: weak against inert seats (rules unchanged)
+    - Voice of Victory: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Misty Rainforest (land)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand); value 3.76, next-turn win p=0.001
+  - candidates: land Misty Rainforest -> Underground Sea (3.96); land City of Traitors (3.71); doing nothing 3.71
+  - why: land: L6 general: [land] play a land; [sequencing] land before spells; [staple] Misty Rainforest: untapped fixer: 4 target(s) remain
+  - rejected {"choice": "p12"}: lower at level 6
+  - rejected {"choice": "no"}: lower at level 6
+    - Chrome Mox: battlefield, possession 0.75, imprints a nonland card (lose a spell)
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Misty Rainforest (activate)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand); value 3.21, next-turn win p=0.001
+  - candidates: fetch Misty Rainforest -> Underground Sea (3.96); doing nothing 3.21
+  - why: staple: L6 general: [staple] Misty Rainforest: thin the deck and fix; crack BEFORE casting Vampiric Tutor so its card is not shuffled away; [activated] use spare mana to fetch lands
+  - rejected {"choice": "no"}: lower at level 6
+    - City of Traitors: hand, possession 0.55, uses: land drop, {C}{C}; sacrificed by a later land drop
+    - Smothering Tithe: hand, possession 0.05, triggers on opponent draw: weak against inert seats (rules unchanged)
+    - Voice of Victory: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Mana Vault: battlefield, possession 0.5, uses: burst mana for a big turn, {1}: {C}{C}{C}, does not untap
+- **PRECOMBAT_MAIN** Select a Forest or Island card -> **Underground Sea (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand); value 3.15, next-turn win p=0.0
+  - candidates: Misty Rainforest -> Underground Sea (3.96); Misty Rainforest -> Watery Grave (3.96); Misty Rainforest -> Tundra (3.9); Misty Rainforest -> Volcanic Island (3.9)
+  - why: csi: L5 progress: [csi] Misty Rainforest target Underground Sea: best route value 4.0; [cedh_target] tutor target Underground Sea: mana development, adds BU; [staple] Misty Rainforest: fetch Underground Sea: covers no missing colour
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Vampiric Tutor (cast)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand); value 3.96, next-turn win p=0.001
+  - candidates: cast Vampiric Tutor -> Ad Nauseam (8.2); doing nothing 3.96
+  - why: csi: L5 progress: [csi] progress: cast Vampiric Tutor -> Ad Nauseam (+4.2; next-turn win p=0.05 vs 0.00); [staple] Vampiric Tutor: tutor for Cabal Ritual (mana: fast mana (+1 net)); instant: wait for their end step so the draw follows at once; [sequencing] use mana efficiently
+- **PRECOMBAT_MAIN** Select a card -> **Thassa's Oracle (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation; value 2.15, next-turn win p=0.0
+  - candidates: Vampiric Tutor -> Thassa's Oracle (4.33); Vampiric Tutor -> Underworld Breach (3.83); Vampiric Tutor -> Demonic Consultation (3.7); Vampiric Tutor -> Tainted Pact (3.7)
+  - why: csi: L5 progress: [csi] Vampiric Tutor target Thassa's Oracle: best route value 4.3; [cedh_target] tutor target Thassa's Oracle: combination piece; [targeting] context_dependent: card Thassa's Oracle
+    - Smothering Tithe: hand, possession 0.05, triggers on opponent draw: weak against inert seats (rules unchanged)
+    - Voice of Victory: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Mana Vault: battlefield, possession 0, uses: burst mana for a big turn, {1}: {C}{C}{C}, does not untap
+    - Underground Sea: battlefield, possession 0.75, uses: tap for U (the scarcer colour for the plan), dual land (Island/Swamp)
+## Own turn 2 (game turn 2)
+
+- Life 37, library 89, hand 3
+- Hand: City of Traitors, Smothering Tithe, Voice of Victory
+- Battlefield: Chrome Mox, Mana Vault, Underground Sea
+- Graveyard: Misty Rainforest, Vampiric Tutor
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **City of Traitors (land)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Demonic Consultation; value 4.33, next-turn win p=0.0
+  - candidates: land City of Traitors (4.28); cast Thassa's Oracle (2.15); doing nothing 4.28
+  - why: land: L6 general: [land] play a land; [sequencing] land before spells; [staple] City of Traitors: no other land in hand: the {C}{C} burst costs nothing
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p140"}: vetoed (protection): [staple] Thassa's Oracle: held: Demonic Consultation, Tainted Pact still in the library; casting it
+  - routes: oracle_consultation draw_dependent (missing Demonic Consultation); oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Underworld Breach, Lion's Eye Diamond, Brain Freeze); breach_oracle_recursion draw_dependent (missing Underworld Breach)
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- draw | [oracle_consultation]   Demonic Consultation -> needs B <- nothing in reach | [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach
+    - Thassa's Oracle: hand, possession 2.18, reserve soft, no partner in hand: hold it
+## Own turn 3 (game turn 3)
+
+- Life 36, library 88, hand 3
+- Hand: Smothering Tithe, Thassa's Oracle, Voice of Victory
+- Battlefield: Chrome Mox, City of Traitors, Mana Vault, Underground Sea
+- Graveyard: Misty Rainforest, Vampiric Tutor
+
+- **DRAW** Play instants and activated abilities -> **Borne Upon a Wind (cast)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Demonic Consultation; value 4.33, next-turn win p=0.0
+  - candidates: cast Borne Upon a Wind (4.28); doing nothing 4.33
+  - why: staple: L6 general: [staple] value of the specialists SCS supersedes on this card (SCS agrees)
+  - rejected {"choice": "no"}: lower at level 6
+    - Borne Upon a Wind: hand, possession 0.05, spells have flash this turn; draw a card
+    - City of Traitors: battlefield, possession 0.5, {C}{C}; sacrificed by a later land drop
+## Own turn 4 (game turn 4)
+
+- Life 35, library 86, hand 4
+- Hand: Smothering Tithe, Thassa's Oracle, Underworld Breach, Voice of Victory
+- Battlefield: Chrome Mox, City of Traitors, Mana Vault, Underground Sea
+- Graveyard: Borne Upon a Wind, Misty Rainforest, Vampiric Tutor
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Starting Town (land)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 8.97, next-turn win p=0.025
+  - candidates: land Starting Town (9.17); cast Thassa's Oracle (4.45); doing nothing 9.17
+  - why: land: L6 general: [land] play a land; covers needed colours; [sequencing] land before spells; [staple] Starting Town: turns 1-3: enters untapped; {T}, 1 life gives any colour
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p140"}: vetoed (protection): [staple] Thassa's Oracle: held: Demonic Consultation, Tainted Pact still in the library; casting it
+  - routes: oracle_consultation draw_dependent (missing Demonic Consultation); oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Lion's Eye Diamond, Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- draw | [oracle_consultation]   Demonic Consultation -> needs B <- Starting Town | [oracle_consultation] Thassa's Oracle -> needs U <- Starting Town
+    - Starting Town: hand, possession 0.55, uses: land drop, adds needed colour(s) BU
+    - Thassa's Oracle: hand, possession 2.17, reserve soft, no partner in hand: hold it
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 8; Lion's Eye Diamond library, Brain Freeze library
+## Own turn 5 (game turn 5)
+
+- Life 34, library 85, hand 4
+- Hand: Smothering Tithe, Thassa's Oracle, Underworld Breach, Voice of Victory
+- Battlefield: Chrome Mox, Mana Vault, Starting Town, Underground Sea
+- Graveyard: Borne Upon a Wind, City of Traitors, Misty Rainforest, Vampiric Tutor
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Tymna the Weaver (activate)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 7.44, next-turn win p=0.012
+  - candidates: cast Underworld Breach (7.39); cast Thassa's Oracle (4.08); doing nothing 7.44
+  - why: commander: L6 general: [commander] cast the commander; [tymna_deploy] Tymna: up to 3 cards a turn from open opponents
+  - rejected {"choice": "p17"}: lower at level 6
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p140"}: vetoed (protection): [staple] Thassa's Oracle: held: Demonic Consultation, Tainted Pact still in the library; casting it
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- draw | [oracle_consultation]   Demonic Consultation -> needs B <- nothing in reach | [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach
+    - Mental Misstep: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 9; Lion's Eye Diamond library, Brain Freeze library
+## Own turn 6 (game turn 6)
+
+- Life 32, library 84, hand 5
+- Hand: Mental Misstep, Smothering Tithe, Thassa's Oracle, Underworld Breach, Voice of Victory
+- Battlefield: Chrome Mox, Mana Vault, Starting Town, Tymna the Weaver, Underground Sea
+- Graveyard: Borne Upon a Wind, City of Traitors, Misty Rainforest, Vampiric Tutor
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Plateau (land)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 10.21, next-turn win p=0.034
+  - candidates: land Plateau (10.41); cast Underworld Breach (10.12); cast Thassa's Oracle (4.62); doing nothing 10.41
+  - why: land: L6 general: [land] play a land; [sequencing] land before spells; [staple] Plateau: untapped dual; fixing we do not need yet
+  - rejected {"choice": "p17"}: lower at level 6
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p140"}: vetoed (protection): [staple] Thassa's Oracle: held: Demonic Consultation, Tainted Pact still in the library; casting it
+    - Plateau: hand, possession 0.55, uses: land drop, dual land (Mountain/Plains)
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 10; Lion's Eye Diamond library, Brain Freeze library
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Smothering Tithe (cast)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 10.41, next-turn win p=0.034
+  - candidates: cast Underworld Breach (10.32); cast Thassa's Oracle (4.83); doing nothing 10.41
+  - why: staple: L6 general: [staple] Smothering Tithe: early Treasure engine against 0 draw engine(s); [creature] develop Smothering Tithe; [staple] value of the specialists SCS supersedes on this card (SCS agrees)
+  - rejected {"choice": "p17"}: lower at level 6
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p140"}: vetoed (protection): [staple] Thassa's Oracle: held: Demonic Consultation, Tainted Pact still in the library; casting it
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 9; Lion's Eye Diamond library, Brain Freeze library
+- **DECLARE_ATTACKERS** Select a player, planeswalker, or battle to attack -> **Kinnan (pick)** (level 6)
+  - why: attack: L6 general: [attack] attack Kinnan (planned)
+  - rejected {"choice": "p3"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+## Own turn 7 (game turn 7)
+
+- Life 32, library 82, hand 5
+- Hand: Mental Misstep, Scalding Tarn, Thassa's Oracle, Underworld Breach, Voice of Victory
+- Battlefield: Chrome Mox, Mana Vault, Plateau, Smothering Tithe, Starting Town, Treasure Token, Treasure Token, Treasure Token, Tymna the Weaver, Underground Sea
+- Graveyard: Borne Upon a Wind, City of Traitors, Misty Rainforest, Vampiric Tutor
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Scalding Tarn (land)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 13.69, next-turn win p=0.061
+  - candidates: land Scalding Tarn -> Badlands (13.89); cast Underworld Breach (13.6); cast Thassa's Oracle (5.47); doing nothing 13.89
+  - why: land: L6 general: [land] play a land; [sequencing] land before spells; [staple] Scalding Tarn: untapped fixer: 4 target(s) remain
+  - rejected {"choice": "p6"}: lower at level 6
+  - rejected {"choice": "p17"}: lower at level 6
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- draw | [oracle_consultation]   Demonic Consultation -> needs B <- Scalding Tarn, Scalding Tarn (finds Badlands) | [oracle_consultation] Thassa's Oracle -> needs U <- Scalding Tarn, Scalding Tarn (finds Tundra)
+    - Final Fortune: hand, possession 0.05, an extra turn, then lose: only on a sure win
+    - Scalding Tarn: hand, possession 0.55, uses: fetch Watery Grave (needed colours), fetch land (Island/Mountain)
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 10; Lion's Eye Diamond library, Brain Freeze library
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Kraum, Ludevic's Opus (activate)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 13.06, next-turn win p=0.061
+  - candidates: fetch Scalding Tarn -> Badlands (13.89); cast Underworld Breach (12.97); cast Thassa's Oracle (4.92); doing nothing 13.06
+  - why: commander: L6 general: [commander] cast the commander; [tymna_deploy] Kraum: a hasty second attacker for Tymna's draws
+  - rejected {"choice": "p17"}: lower at level 6
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- draw | [oracle_consultation]   Demonic Consultation -> needs B <- Scalding Tarn (finds Badlands) | [oracle_consultation] Thassa's Oracle -> needs U <- Scalding Tarn (finds Tundra)
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 9; Lion's Eye Diamond library, Brain Freeze library
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Voice of Victory (cast)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 13.06, next-turn win p=0.061
+  - candidates: fetch Scalding Tarn -> Badlands (13.89); doing nothing 13.06
+  - why: creature: L6 general: [creature] develop Voice of Victory; [card_adviser] Voice of Victory: stax piece; [sequencing] use mana efficiently
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p129"}: lower at level 6
+  - rejected {"choice": "p140"}: vetoed (protection): [staple] Thassa's Oracle: held: Demonic Consultation, Tainted Pact still in the library; casting it
+- **DECLARE_ATTACKERS** Select a player, planeswalker, or battle to attack -> **Kinnan (pick)** (level 6)
+  - why: attack: L6 general: [attack] attack Kinnan (planned)
+  - rejected {"choice": "p3"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+- **DECLARE_ATTACKERS** Select a player, planeswalker, or battle to attack -> **RogThras (pick)** (level 6)
+  - why: attack: L6 general: [attack] attack RogThras (planned)
+  - rejected {"choice": "p2"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+- **DRAW** Play instants and activated abilities -> **Scalding Tarn (activate)** (level 5)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 53.82, next-turn win p=0.456
+  - candidates: fetch Scalding Tarn -> Badlands (56.44); doing nothing 53.82
+  - why: csi: L5 progress: [csi] progress: fetch Scalding Tarn -> Badlands (+2.6; next-turn win p=0.47 vs 0.46); [staple] Scalding Tarn: a tutor just put a card on top: cracking would shuffle it away; [activated] use spare mana to fetch lands
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- tutor Gifts Ungiven | [oracle_consultation]   Demonic Consultation -> needs B <- Scalding Tarn (finds Badlands) | [oracle_consultation] Thassa's Oracle -> needs U <- Scalding Tarn (finds Tundra)
+    - Final Fortune: hand, possession 0.05, an extra turn, then lose: only on a sure win
+    - Gifts Ungiven: hand, possession 1.25, uses: best target now: Beseech the Mirror (+1.2), Demonic Tutor (+1.2), Diabolic Intent (+1.2), an opponent picks 2 of 4: build piles where any choice still completes a route
+    - Mental Misstep: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Rite of Flame: hand, possession 0.05, uses: only inside a sequence that spends the mana, {R}: {R}{R}
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 10; Lion's Eye Diamond library, Brain Freeze library
+- **DRAW** Select an Island or Mountain card -> **Badlands (pick)** (level 5)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 16.99, next-turn win p=0.087
+  - candidates: Scalding Tarn -> Badlands (56.44); Scalding Tarn -> Volcanic Island (56.44); Scalding Tarn -> Tundra (50.03); Scalding Tarn -> Watery Grave (9.0)
+  - why: csi: L5 progress: [csi] Scalding Tarn target Badlands: best route value 56.4; [cedh_target] tutor target Badlands: mana development, adds BR; [staple] Scalding Tarn: fetch Badlands: covers no missing colour
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- tutor Gifts Ungiven | [oracle_consultation]   Demonic Consultation -> needs B <- nothing in reach | [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 11; Lion's Eye Diamond library, Brain Freeze library
+- **PRECOMBAT_MAIN** Play instants and activated abilities -> **Gifts Ungiven (cast)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 56.44, next-turn win p=0.474
+  - why: assembly: L6 general: [assembly] tutor for Demonic Consultation (oracle_consultation missing 1); [staple] Gifts Ungiven: pile ['Demonic Consultation', 'Tainted Pact', 'Grinding Station', 'Wheel of Fortune']: whatever they choose still gives value 9.5
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- tutor Gifts Ungiven | [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach | [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- tutor Gifts Ungiven
+- **PRECOMBAT_MAIN** Select an opponent -> **Sisay (pick)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 15.36, next-turn win p=0.076
+  - why: targeting: L6 general: [targeting] harmful_opponent: player Sisay; [threat] threat level of Sisay
+  - rejected {"choice": "p2"}: lower at level 6
+  - rejected {"choice": "p3"}: lower at level 6
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- draw | [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach | [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- draw
+    - Final Fortune: hand, possession 0.05, an extra turn, then lose: only on a sure win
+    - Mental Misstep: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Rite of Flame: hand, possession 0.05, uses: only inside a sequence that spends the mana, {R}: {R}{R}
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 10; Lion's Eye Diamond library, Brain Freeze library
+    - Badlands: battlefield, possession 0.75, dual land (Swamp/Mountain)
+- **PRECOMBAT_MAIN** Select cards (selected 0 of 4) -> **Beseech the Mirror (pick)** (level 5)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 15.36, next-turn win p=0.076
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Demonic Tutor', 'Diabolic Intent', 'Enlightened Tutor'] (worst opponent choice still worth 10.2); [cedh_target] tutor target Beseech the Mirror: another tutor; [staple] Gifts Ungiven: pile card: tutor (another tutor); the opponent pi
+- **PRECOMBAT_MAIN** Select cards (selected 1 of 4) -> **Demonic Tutor (pick)** (level 5)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 15.36, next-turn win p=0.076
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Demonic Tutor', 'Diabolic Intent', 'Enlightened Tutor'] (worst opponent choice still worth 10.2); [cedh_target] tutor target Demonic Tutor: another tutor; [staple] Gifts Ungiven: pile card: tutor (another tutor); the opponent picks t
+- **PRECOMBAT_MAIN** Select cards (selected 2 of 4) -> **Diabolic Intent (pick)** (level 5)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 15.36, next-turn win p=0.076
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Demonic Tutor', 'Diabolic Intent', 'Enlightened Tutor'] (worst opponent choice still worth 10.2); [cedh_target] tutor target Diabolic Intent: another tutor; [staple] Gifts Ungiven: pile card: tutor (another tutor); the opponent picks
+- **PRECOMBAT_MAIN** Select cards (selected 3 of 4) -> **Enlightened Tutor (pick)** (level 5)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 15.36, next-turn win p=0.076
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Demonic Tutor', 'Diabolic Intent', 'Enlightened Tutor'] (worst opponent choice still worth 10.2); [cedh_target] tutor target Enlightened Tutor: another tutor; [staple] Gifts Ungiven: pile card: tutor (another tutor); the opponent pic
+## Own turn 8 (game turn 8)
+
+- Life 30, library 74, hand 7
+- Hand: Diabolic Intent, Enlightened Tutor, Final Fortune, Mental Misstep, Rite of Flame, Thassa's Oracle, Underworld Breach
+- Battlefield: Badlands, Chrome Mox, Kraum, Ludevic's Opus, Mana Vault, Plateau, Smothering Tithe, Starting Town, Tymna the Weaver, Underground Sea, Voice of Victory
+- Graveyard: Beseech the Mirror, Borne Upon a Wind, City of Traitors, Demonic Tutor, Gifts Ungiven, Misty Rainforest, Scalding Tarn, Vampiric Tutor
+
+- **UPKEEP** Play instants and activated abilities -> **Enlightened Tutor (cast)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 110.25, next-turn win p=1.0
+  - candidates: cast Enlightened Tutor -> Lion's Eye Diamond (109.17); doing nothing 110.25
+  - why: staple: L6 general: [staple] Enlightened Tutor: tutor for Grinding Station (piece: missing combination piece); instant: at the end of their turn the card is drawn next; [assembly] tutor for the best available engine or answer
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- tutor Diabolic Intent, Enlightened Tutor | [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach | [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- tutor Diabolic Intent, Enlightened Tutor
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Ad Nauseam (+1.1), Necropotence (+1.1), Wheel of Fortune (+1.1), direct tutor (to hand)
+    - Enlightened Tutor: hand, possession 1.25, uses: best target now: Necropotence (+1.1), the card arrives with our next draw, not now
+    - Thassa's Oracle: hand, possession 2.18, reserve soft, no partner in hand: hold it
+- **UPKEEP** Select an artifact or enchantment card -> **Lion's Eye Diamond (pick)** (level 3)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 46.4, next-turn win p=0.374
+  - candidates: Enlightened Tutor -> Lion's Eye Diamond (109.17); Enlightened Tutor -> Arcane Signet (109.05); Enlightened Tutor -> Lotus Petal (109.05); Enlightened Tutor -> Mox Opal (109.05)
+  - why: csi: L3 execution: [csi] Enlightened Tutor target Lion's Eye Diamond: next-turn win p=1.00; [cedh_target] tutor target Lion's Eye Diamond: combination piece; [staple] Enlightened Tutor: piece: missing combination piece
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Diabolic Intent (cast)** (level 3)
+  - plan **breach_led_brainfreeze**; obstacle: one preparatory action: cast Diabolic Intent -> Brain Freeze; value 1000.0, next-turn win p=1.0
+  - candidates: cast Diabolic Intent -> Brain Freeze (1000.0); cast Lion's Eye Diamond (9.12); cast Rite of Flame (9.12); cast Underworld Breach (9.12); doing nothing 9.18
+  - why: csi: L3 execution: [csi] verified win: cast Diabolic Intent -> Brain Freeze then cast Underworld Breach; [assembly] tutor for Demonic Consultation (oracle_consultation missing 1); [sequencing] use mana efficiently
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - rejected {"choice": "p102"}: vetoed (protection): [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - rejected {"choice": "p128"}: vetoed (protection): [staple] Rite of Flame: held: needed by oracle_consultation (tutor)
+  - routes: oracle_consultation draw_dependent (missing Demonic Consultation); oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze one_prep (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- tutor Diabolic Intent | [breach_led_brainfreeze] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- tutor Diabolic Intent
+    - Diabolic Intent: hand, possession 992.08, uses: best target now: Ad Nauseam (+0.0), Ancient Tomb (+0.0), Arcane Signet (+0.0), direct tutor (to hand)
+    - Final Fortune: hand, possession 0, an extra turn, then lose: only on a sure win
+    - Lion's Eye Diamond: hand, possession 991.0, reserve hard, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, piece of breach_led_brainfreeze (one_prep): reserved
+    - Mental Misstep: hand, possession 0, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Rite of Flame: hand, possession 0, uses: only inside a sequence that spends the mana, {R}: {R}{R}
+    - Thassa's Oracle: hand, possession 993.0, reserve hard, no partner in hand: hold it
+- **PRECOMBAT_MAIN** Select a creature (to sacrifice) -> **Voice of Victory (pick)** (level 6)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 14.79, next-turn win p=0.069
+  - why: sacrifice: L6 general: [sacrifice] sacrifice: lowest value Voice of Victory (5.8)
+  - rejected {"choice": "p5"}: lower at level 6
+  - rejected {"choice": "p6"}: lower at level 6
+  - routes: oracle_consultation draw_dependent (missing Demonic Consultation); oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- draw | [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- draw
+    - Final Fortune: hand, possession 0.05, an extra turn, then lose: only on a sure win
+    - Lion's Eye Diamond: hand, possession 0.17, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mental Misstep: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Rite of Flame: hand, possession 0.05, uses: only inside a sequence that spends the mana, {R}: {R}{R}
+    - Thassa's Oracle: hand, possession 2.17, reserve soft, no partner in hand: hold it
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 15; Lion's Eye Diamond hand, Brain Freeze library
+- **PRECOMBAT_MAIN** Select a card -> **Demonic Consultation (pick)** (level 3)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value 14.79, next-turn win p=0.069
+  - candidates: Diabolic Intent -> Demonic Consultation (108.22); Diabolic Intent -> Tainted Pact (108.22); Diabolic Intent -> Brain Freeze (108.1); Diabolic Intent -> Gamble (92.51)
+  - why: csi: L3 execution: [csi] Diabolic Intent target Demonic Consultation: next-turn win p=1.00; [cedh_target] tutor target Demonic Consultation: completes oracle_consultation; [sacrifice] sacrifice: Demonic Consultation is the least useful (1.4)
+    - Underworld Breach: hand, possession 1.67, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 16; Lion's Eye Diamond hand, Brain Freeze library
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (cast)** (level 3)
+  - plan **oracle_consultation**; obstacle: 4 preparatory actions; value 1000.0, next-turn win p=1.0
+  - candidates: cast Lion's Eye Diamond (1000.0); cast Demonic Consultation (971.5); cast Thassa's Oracle (6.05); doing nothing 8.22
+  - why: csi: L3 execution: [csi] verified win: cast Lion's Eye Diamond then cast Rite of Flame ; cast Underworld Breach ; crack Lion's Eye Diamond ; escape Thassa's Oracle ; escape Demonic Consultation; [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand; [sequencing] mana before
+  - rejected {"choice": "p78"}: lower at level 3
+  - rejected {"choice": "p78"}: vetoed (protection): [staple] Demonic Consultation: held for the Oracle line (cast in response to the ETB trigger)
+  - rejected {"choice": "p140"}: vetoed (protection): [staple] Thassa's Oracle: cast only as the line with Demonic Consultation (planner sequences it)
+  - routes: oracle_consultation multi_prep; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- draw
+    - Demonic Consultation: hand, possession 992.08, reserve hard, never cast alone: it exiles our library
+    - Final Fortune: hand, possession 0, an extra turn, then lose: only on a sure win
+    - Lion's Eye Diamond: hand, possession 991.95, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mental Misstep: hand, possession 0, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Rite of Flame: hand, possession 991.83, uses: only inside a sequence that spends the mana, {R}: {R}{R}
+    - Thassa's Oracle: hand, possession 993.95, reserve hard, partner in hand: Demonic Consultation
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Rite of Flame (cast)** (level 3)
+  - plan **oracle_consultation**; obstacle: 3 preparatory actions; value 1000.0, next-turn win p=1.0
+  - candidates: cast Rite of Flame (1000.0); cast Demonic Consultation (971.5); cast Underworld Breach (8.12); cast Thassa's Oracle (6.0); doing nothing 8.18
+  - why: csi: L3 execution: [csi] verified win: cast Rite of Flame then cast Underworld Breach ; crack Lion's Eye Diamond ; escape Thassa's Oracle ; escape Demonic Consultation; [staple] Rite of Flame: held: needed by oracle_pact (develop); [sequencing] mana before other spells
+  - rejected {"choice": "p78"}: lower at level 3
+  - rejected {"choice": "p78"}: vetoed (protection): [staple] Demonic Consultation: held for the Oracle line (cast in response to the ETB trigger)
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- draw
+    - Demonic Consultation: hand, possession 992.12, reserve hard, never cast alone: it exiles our library
+    - Rite of Flame: hand, possession 991.88, uses: only inside a sequence that spends the mana, {R}: {R}{R}
+    - Thassa's Oracle: hand, possession 994.0, reserve hard, partner in hand: Demonic Consultation
+    - Underworld Breach: hand, possession 992.25, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 17; Lion's Eye Diamond battlefield, Brain Freeze library
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Demonic Consultation (cast)** (level 3)
+  - plan **oracle_consultation**; obstacle: 3 preparatory actions; value 1000.0, next-turn win p=1.0
+  - candidates: cast Demonic Consultation (971.5); cast Underworld Breach (8.12); cast Thassa's Oracle (6.0); crack Lion's Eye Diamond (3.75); doing nothing 8.18
+  - why: csi: L3 execution: [csi] verified win: cast Demonic Consultation then cast Rite of Flame ; cast Underworld Breach ; crack Lion's Eye Diamond ; escape Thassa's Oracle; [staple] Demonic Consultation: held for the Oracle line (cast in response to the ETB trigger); [sequencing] use mana efficiently
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - rejected {"choice": "p102"}: vetoed (protection): [staple] Lion's Eye Diamond: never discard Oracle and its partner
+- **PRECOMBAT_MAIN** Choose a card name -> **None (pick)** (level 2)
+  - why: staple: L2 victory: [staple] Demonic Consultation: name Badlands: not in our library, so all of it is exiled; [cedh_target] name Badlands: not in our library
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Thassa's Oracle (cast)** (level 2)
+  - plan **setup**; obstacle: breach_oracle_recursion: mana: {1}{R}; value -500.0, next-turn win p=0.0
+  - candidates: crack Lion's Eye Diamond (-500.0); doing nothing -500.0
+  - why: win_planner: L2 victory: [win_planner] Thassa's Oracle wins: 0 card(s) left in the library; [staple] Thassa's Oracle: wins now: library 0 <= devotion 3; [creature] develop Thassa's Oracle
+  - rejected {"choice": "p87"}: vetoed (protection): [staple] Final Fortune: we lose the game at the end of the extra turn unless it wins; no win is vis
+  - rejected {"choice": "p102"}: vetoed (protection): [staple] Lion's Eye Diamond: outside a line: discards our hand for mana
+  - rejected {"choice": "p143"}: vetoed (protection): [staple] Underworld Breach: held for a complete loop (incomplete: neither Brain Freeze nor Wheel of
+  - routes: oracle_consultation draw_dependent (missing Demonic Consultation); breach_oracle_recursion draw_dependent
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs Demonic Consultation or Tainted Pact <- unreachable | [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach | [breach_oracle_recursion] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Rite of Flame: hand, possession 0, uses: only inside a sequence that spends the mana, {R}: {R}{R}
+    - Thassa's Oracle: hand, possession 0, reserve soft, no partner in hand: hold it
+    - Underworld Breach: hand, possession 0, reserve soft, uses: the turn the loop completes, or to escape a missing Oracle piece, fuel now 17; Lion's Eye Diamond battlefield, Brain Freeze exile
+    - Badlands: battlefield, possession 0, dual land (Swamp/Mountain)
+- **DECLARE_ATTACKERS** Select a player, planeswalker, or battle to attack -> **Kinnan (pick)** (level 6)
+  - why: attack: L6 general: [attack] attack Kinnan (planned)
+  - rejected {"choice": "p3"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+- **DECLARE_ATTACKERS** Select a player, planeswalker, or battle to attack -> **RogThras (pick)** (level 6)
+  - why: attack: L6 general: [attack] attack RogThras (planned)
+  - rejected {"choice": "p2"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+## Own turn 9 (game turn 9)
+
+- Life 31, library 0, hand 5
+- Hand: Final Fortune, Mental Misstep, Rite of Flame, Thassa's Oracle, Underworld Breach
+- Battlefield: Badlands, Chrome Mox, Kraum, Ludevic's Opus, Lion's Eye Diamond, Mana Vault, Plateau, Smothering Tithe, Starting Town, Treasure Token, Treasure Token, Treasure Token, Tymna the Weaver, Underground Sea
+- Graveyard: Beseech the Mirror, Borne Upon a Wind, City of Traitors, Demonic Consultation, Demonic Tutor, Diabolic Intent, Enlightened Tutor, Gifts Ungiven, Misty Rainforest, Scalding Tarn, Vampiric Tutor, Voice of Victory
+
+
+## Outcome
+
+Winner: None; elimination order: ['BlueFarm']

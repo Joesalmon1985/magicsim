@@ -1,0 +1,499 @@
+# 20261216-121408-g06-5892: BlueFarm (csi-001)
+
+- Run gate-csi-dev10c-bluefarm, game seed 1452874214, seat 3
+- Result: winner **BlueFarm** (game_over), 32 game turns
+- Source: the pilot's own decision record (seat-visible information only)
+
+- **None** Mulligan for free, draw another 7 cards? -> **pass** (level 6)
+  - why: cedh_mulligan: L6 general: [cedh_mulligan] keep: 2 lands (1 making two), 1 fast mana/dorks, 2 tutors, 1 interaction, 0 engines, 0 pieces of one line, enough mana, no coloured source (score 3.0 vs 3.0); [staple] opening-hand staples: Ad Nauseam +0.3, Dark Ritual +1.0, Flusterstorm +0.8, Gifts Ungiven
+  - rejected {"choice": "yes"}: lower at level 6
+## Own turn 1 (game turn 1)
+
+- Life 40, library 90, hand 8
+- Hand: Ad Nauseam, Ancient Tomb, Dark Ritual, Diabolic Intent, Exotic Orchard, Flusterstorm, Gamble, Gifts Ungiven
+- Battlefield: -
+- Graveyard: -
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Ancient Tomb (land)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (3 tutor(s) in hand); value 4.92, next-turn win p=0.001
+  - candidates: land Ancient Tomb (5.67); land Exotic Orchard (4.87); doing nothing 4.87
+  - why: land: L6 general: [land] play a land; [sequencing] land before spells; [staple] Ancient Tomb: {C}{C} for 2 damage (life 40)
+  - rejected {"choice": "p15"}: lower at level 6
+  - rejected {"choice": "no"}: lower at level 6
+  - routes: oracle_consultation draw_dependent (missing Thassa's Oracle, Demonic Consultation); oracle_pact draw_dependent (missing Thassa's Oracle, Tainted Pact); breach_led_brainfreeze draw_dependent (missing Underworld Breach, Lion's Eye Diamond, Brain Freeze, Thassa's Oracle); breach_oracle_recursion draw_dependent (missing Underworld Breach, Thassa's Oracle)
+    - Ad Nauseam: hand, possession 1.05, about 21 cards at 40 life
+    - Ancient Tomb: hand, possession 0.55, uses: land drop, other land drops in hand: Exotic Orchard
+    - Dark Ritual: hand, possession 0.05, uses: only inside a sequence that spends the mana, {B}: {B}{B}{B}
+    - Diabolic Intent: hand, possession 0.05, uses: best target now: Chrome Mox (+79.4), Lotus Petal (+79.4), Mox Diamond (+79.4), direct tutor (to hand)
+    - Exotic Orchard: hand, possession 0.55, uses: land drop, other land drops in hand: Ancient Tomb
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+## Own turn 2 (game turn 2)
+
+- Life 40, library 89, hand 8
+- Hand: Ad Nauseam, Dark Ritual, Diabolic Intent, Exotic Orchard, Flusterstorm, Gamble, Gifts Ungiven, Mindbreak Trap
+- Battlefield: Ancient Tomb
+- Graveyard: -
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Exotic Orchard (land)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (3 tutor(s) in hand); value 5.73, next-turn win p=0.009
+  - candidates: land Exotic Orchard (5.68); doing nothing 5.68
+  - why: land: L6 general: [land] play a land; covers needed colours; [staple] Exotic Orchard: no opposing land makes a coloured mana: Exotic Orchard is dead; [sequencing] land before spells
+  - rejected {"choice": "no"}: lower at level 6
+    - Diabolic Intent: hand, possession 0.05, uses: best target now: Badlands (+84.2), Command Tower (+84.2), Scrubland (+84.2), direct tutor (to hand)
+    - Exotic Orchard: hand, possession 0.55, uses: land drop, makes only colours opponents' lands could make: none now
+    - Gamble: hand, possession 0.05, uses: best target now: Badlands (+84.2), Command Tower (+84.2), Scrubland (+84.2), then a random discard: the target may be lost; best with few cards in hand
+## Own turn 3 (game turn 3)
+
+- Life 40, library 88, hand 8
+- Hand: Ad Nauseam, Dark Ritual, Diabolic Intent, Flusterstorm, Gamble, Gifts Ungiven, Mindbreak Trap, Otawara, Soaring City
+- Battlefield: Ancient Tomb, Exotic Orchard
+- Graveyard: -
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Otawara, Soaring City (land)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (3 tutor(s) in hand); value 6.63, next-turn win p=0.013
+  - candidates: land Otawara, Soaring City (6.83); doing nothing 6.83
+  - why: land: L6 general: [land] play a land; covers needed colours; [sequencing] land before spells; [staple] Otawara, Soaring City: land drop; the channel ability is not needed now
+  - rejected {"choice": "no"}: lower at level 6
+    - Diabolic Intent: hand, possession 0.05, uses: best target now: Chrome Mox (+96.0), Lotus Petal (+96.0), Simian Spirit Guide (+92.2), direct tutor (to hand)
+    - Gamble: hand, possession 0.05, uses: best target now: Chrome Mox (+96.0), Lotus Petal (+96.0), Simian Spirit Guide (+92.2), then a random discard: the target may be lost; best with few cards in hand
+    - Gifts Ungiven: hand, possession 0.05, uses: best target now: Chrome Mox (+96.0), Lotus Petal (+96.0), Simian Spirit Guide (+92.2), an opponent picks 2 of 4: build piles where any choice still completes a route
+## Own turn 4 (game turn 4)
+
+- Life 40, library 87, hand 8
+- Hand: Ad Nauseam, Cavern of Souls, Dark Ritual, Diabolic Intent, Flusterstorm, Gamble, Gifts Ungiven, Mindbreak Trap
+- Battlefield: Ancient Tomb, Exotic Orchard, Otawara, Soaring City
+- Graveyard: -
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Cavern of Souls (land)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (3 tutor(s) in hand); value 7.5, next-turn win p=0.015
+  - candidates: land Cavern of Souls (7.45); doing nothing 6.0
+  - why: csi: L5 progress: [csi] progress: land Cavern of Souls (+1.5; next-turn win p=0.01 vs 0.00); [land] play a land; covers needed colours; [sequencing] land before spells
+    - Cavern of Souls: hand, possession 0.55, uses: land drop, {C}; any colour for the named creature type
+    - Diabolic Intent: hand, possession 0.05, uses: best target now: Simian Spirit Guide (+99.0), Badlands (+98.1), Chrome Mox (+98.1), direct tutor (to hand)
+    - Gamble: hand, possession 0.05, uses: best target now: Simian Spirit Guide (+99.0), Badlands (+98.1), Chrome Mox (+98.1), then a random discard: the target may be lost; best with few cards in hand
+- **PRECOMBAT_MAIN** Choose a creature type -> **None (pick)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (3 tutor(s) in hand); value 7.5, next-turn win p=0.015
+  - why: staple: L6 general: [staple] Cavern of Souls: name Human: protects 8.4 points of our creatures
+  - rejected {"choice": "4"}: lower at level 6
+  - rejected {"choice": "14"}: lower at level 6
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Gifts Ungiven (cast)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (3 tutor(s) in hand); value 7.45, next-turn win p=0.015
+  - candidates: cast Gifts Ungiven -> pile [Brain Freeze, Demonic Consultation, Demonic Tutor, Thassa's Oracle] (24.01); doing nothing 7.45
+  - why: csi: L5 progress: [csi] progress: cast Gifts Ungiven -> pile [Brain Freeze, Demonic Consultation, Demonic Tutor, Thassa's Oracle] (+16.6; next-turn win p=0.15 vs 0.01); [staple] Gifts Ungiven: pile ['Arid Mesa', 'Badlands', 'Bloodstained Mire', 'City of Brass']: whatever they choose still gives valu
+  - rejected {"choice": "p58"}: vetoed (protection): [csi] hold Mindbreak Trap: no opposing spell or ability to answer
+    - Ad Nauseam: hand, possession 1.05, about 21 cards at 40 life
+    - Dark Ritual: hand, possession 0.05, uses: only inside a sequence that spends the mana, {B}: {B}{B}{B}
+    - Diabolic Intent: hand, possession 0.05, uses: best target now: Simian Spirit Guide (+99.1), Chrome Mox (+98.2), Lotus Petal (+98.2), direct tutor (to hand)
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Gamble: hand, possession 0.05, uses: best target now: Simian Spirit Guide (+99.1), Chrome Mox (+98.2), Lotus Petal (+98.2), then a random discard: the target may be lost; best with few cards in hand
+    - Gifts Ungiven: hand, possession 0.05, uses: best target now: Simian Spirit Guide (+99.1), Chrome Mox (+98.2), Lotus Petal (+98.2), an opponent picks 2 of 4: build piles where any choice still completes a route
+- **PRECOMBAT_MAIN** Select an opponent -> **Kinnan (pick)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (2 tutor(s) in hand); value 7.4, next-turn win p=0.015
+  - why: targeting: L6 general: [targeting] harmful_opponent: player Kinnan; [threat] threat level of Kinnan
+  - rejected {"choice": "p3"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Thassa's Oracle (+2.2), Underworld Breach (+1.7), Demonic Consultation (+1.6), direct tutor (to hand)
+    - Gamble: hand, possession 1.25, uses: best target now: Thassa's Oracle (+2.2), Underworld Breach (+1.7), Demonic Consultation (+1.6), then a random discard: the target may be lost; best with few cards in hand
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+- **PRECOMBAT_MAIN** Select cards (selected 0 of 4) -> **Beseech the Mirror (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (2 tutor(s) in hand); value 7.27, next-turn win p=0.013
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Brain Freeze', 'Demonic Consultation', "Lion's Eye Diamond"] (worst opponent choice still worth 6.8); [cedh_target] tutor target Beseech the Mirror: another tutor; [staple] Gifts Ungiven: pile card: tutor (another tutor); the opponen
+    - Ad Nauseam: hand, possession 1.05, about 20 cards at 38 life
+- **PRECOMBAT_MAIN** Select cards (selected 1 of 4) -> **Brain Freeze (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (2 tutor(s) in hand); value 7.27, next-turn win p=0.013
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Brain Freeze', 'Demonic Consultation', "Lion's Eye Diamond"] (worst opponent choice still worth 6.8); [cedh_target] tutor target Brain Freeze: combination piece; [targeting] harmful_opponent: card Brain Freeze
+- **PRECOMBAT_MAIN** Select cards (selected 2 of 4) -> **Demonic Consultation (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (2 tutor(s) in hand); value 7.27, next-turn win p=0.013
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Brain Freeze', 'Demonic Consultation', "Lion's Eye Diamond"] (worst opponent choice still worth 6.8); [cedh_target] tutor target Demonic Consultation: combination piece; [targeting] harmful_opponent: card Demonic Consultation
+- **PRECOMBAT_MAIN** Select cards (selected 3 of 4) -> **Lion's Eye Diamond (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation (2 tutor(s) in hand); value 7.27, next-turn win p=0.013
+  - why: csi: L5 progress: [csi] Gifts Ungiven pile ['Beseech the Mirror', 'Brain Freeze', 'Demonic Consultation', "Lion's Eye Diamond"] (worst opponent choice still worth 6.8); [cedh_target] tutor target Lion's Eye Diamond: combination piece; [targeting] harmful_opponent: card Lion's Eye Diamond
+- **CLEANUP** Select a card to discard -> **Dark Ritual (pick)** (level 4)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle (2 tutor(s) in hand); value 11.24, next-turn win p=0.036
+  - why: csi: L4 protection: [csi] most expendable (hand): Dark Ritual (suitability 0.90); [sacrifice] discard: Dark Ritual is the least useful (1.4)
+  - rejected {"choice": "p16"}: lower at level 4
+  - rejected {"choice": "p58"}: lower at level 4
+  - rejected {"choice": "p86"}: vetoed (protection): [csi] Demonic Consultation is reserved for the plan
+  - routes: oracle_consultation draw_dependent (missing Thassa's Oracle); oracle_pact draw_dependent (missing Thassa's Oracle, Tainted Pact); breach_led_brainfreeze draw_dependent (missing Underworld Breach, Brain Freeze, Thassa's Oracle); breach_oracle_recursion draw_dependent (missing Underworld Breach, Thassa's Oracle)
+  - dependencies: [oracle_consultation] Demonic Consultation -> needs Thassa's Oracle <- tutor Diabolic Intent, Gamble | [oracle_consultation]   Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Dark Ritual, Lion's Eye Diamond
+    - Ad Nauseam: hand, possession 1.05, about 20 cards at 38 life
+    - Dark Ritual: hand, possession 0.05, uses: only inside a sequence that spends the mana, {B}: {B}{B}{B}
+    - Demonic Consultation: hand, possession 0.93, reserve soft, never cast alone: it exiles our library
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Thassa's Oracle (+2.2), Arid Mesa (+0.6), Badlands (+0.6), direct tutor (to hand)
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Gamble: hand, possession 1.25, uses: best target now: Thassa's Oracle (+2.2), Arid Mesa (+0.6), Badlands (+0.6), then a random discard: the target may be lost; best with few cards in hand
+## Own turn 5 (game turn 5)
+
+- Life 38, library 82, hand 8
+- Hand: Ad Nauseam, Arcane Signet, Demonic Consultation, Diabolic Intent, Flusterstorm, Gamble, Lion's Eye Diamond, Mindbreak Trap
+- Battlefield: Ancient Tomb, Cavern of Souls, Exotic Orchard, Otawara, Soaring City
+- Graveyard: Beseech the Mirror, Brain Freeze, Dark Ritual, Gifts Ungiven
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Arcane Signet (cast)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle (2 tutor(s) in hand); value 11.66, next-turn win p=0.04
+  - candidates: cast Arcane Signet (11.86); cast Lion's Eye Diamond (7.12); doing nothing 7.88
+  - why: csi: L5 progress: [csi] progress: cast Arcane Signet (+4.0; next-turn win p=0.04 vs 0.00); [staple] Arcane Signet: permanent acceleration (+1 mana every turn); deploy early; [reservation] Arcane Signet would spend mana reserved for oracle_consultation ({B})
+  - rejected {"choice": "p86"}: vetoed (protection): [staple] Demonic Consultation: never card selection or a board wipe: it exiles our library
+  - rejected {"choice": "p105"}: vetoed (protection): [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - rejected {"choice": "p58"}: vetoed (protection): [csi] hold Mindbreak Trap: no opposing spell or ability to answer
+  - dependencies: [oracle_consultation] Demonic Consultation -> needs Thassa's Oracle <- tutor Diabolic Intent, Gamble | [oracle_consultation]   Thassa's Oracle -> needs U <- Arcane Signet, Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Arcane Signet, Lion's Eye Diamond
+    - Arcane Signet: hand, possession 0.05, uses: deploy early: permanent mana, {2}: one commander colour
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Rain of Filth (+140.2), Thassa's Oracle (+2.2), Arid Mesa (+0.6), direct tutor (to hand)
+    - Gamble: hand, possession 1.25, uses: best target now: Rain of Filth (+140.2), Thassa's Oracle (+2.2), Arid Mesa (+0.6), then a random discard: the target may be lost; best with few cards in hand
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Gamble (cast)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle (2 tutor(s) in hand); value 12.36, next-turn win p=0.04
+  - candidates: cast Gamble -> Badlands (20.67); cast Lion's Eye Diamond (7.83); cast Demonic Consultation (-500.0); doing nothing 8.38
+  - why: csi: L5 progress: [csi] progress: cast Gamble -> Badlands (+12.3; next-turn win p=0.13 vs 0.00); [assembly] tutor for Thassa's Oracle (oracle_consultation missing 1); [staple] Gamble: tutor for Thassa's Oracle (win: completes oracle_consultation with mana to execute)
+  - rejected {"choice": "p86"}: vetoed (protection): [staple] Demonic Consultation: never card selection or a board wipe: it exiles our library
+  - rejected {"choice": "p105"}: vetoed (protection): [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - dependencies: [oracle_consultation] Demonic Consultation -> needs Thassa's Oracle <- tutor Diabolic Intent, Gamble | [oracle_consultation]   Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond
+    - Ad Nauseam: hand, possession 1.05, about 20 cards at 38 life
+    - Demonic Consultation: hand, possession 0.92, reserve soft, never cast alone: it exiles our library
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Rain of Filth (+139.5), Thassa's Oracle (+2.2), Arid Mesa (+0.6), direct tutor (to hand)
+    - Gamble: hand, possession 1.25, uses: best target now: Rain of Filth (+139.5), Thassa's Oracle (+2.2), Arid Mesa (+0.6), then a random discard: the target may be lost; best with few cards in hand
+    - Lion's Eye Diamond: hand, possession 0.18, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+- **PRECOMBAT_MAIN** Select a card -> **Thassa's Oracle (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: missing Thassa's Oracle (1 tutor(s) in hand); value 10.08, next-turn win p=0.03
+  - candidates: Gamble -> Thassa's Oracle (40.2); Gamble -> Badlands (19.37); Gamble -> Command Tower (19.37); Gamble -> Arid Mesa (18.37)
+  - why: csi: L5 progress: [csi] Gamble target Thassa's Oracle: best route value 40.2; [cedh_target] tutor target Thassa's Oracle: completes oracle_consultation; [targeting] context_dependent: card Thassa's Oracle
+  - dependencies: [oracle_consultation] Demonic Consultation -> needs Thassa's Oracle <- tutor Diabolic Intent | [oracle_consultation]   Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond
+    - Ad Nauseam: hand, possession 1.05, about 18 cards at 36 life
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Thassa's Oracle (+2.2), Demonic Tutor (+1.2), Enlightened Tutor (+1.2), direct tutor (to hand)
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Lion's Eye Diamond: hand, possession 0.17, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+## Own turn 6 (game turn 6)
+
+- Life 36, library 80, hand 7
+- Hand: Demonic Consultation, Diabolic Intent, Flusterstorm, Lion's Eye Diamond, Mindbreak Trap, Professional Face-Breaker, Thassa's Oracle
+- Battlefield: Ancient Tomb, Arcane Signet, Cavern of Souls, Exotic Orchard, Otawara, Soaring City
+- Graveyard: Ad Nauseam, Beseech the Mirror, Brain Freeze, Dark Ritual, Gamble, Gifts Ungiven
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Tymna the Weaver (activate)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 38.3, next-turn win p=0.3
+  - candidates: cast Lion's Eye Diamond (37.75); cast Thassa's Oracle (5.62); cast Demonic Consultation (-500.0); doing nothing 38.3
+  - why: commander: L6 general: [commander] cast the commander; [tymna_deploy] Tymna: up to 3 cards a turn from open opponents
+  - rejected {"choice": "p6"}: lower at level 6
+  - rejected {"choice": "p125"}: lower at level 6
+  - rejected {"choice": "p86"}: vetoed (protection): [staple] Demonic Consultation: held for the Oracle line (cast in response to the ETB trigger)
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Underworld Breach, Brain Freeze); breach_oracle_recursion draw_dependent (missing Underworld Breach)
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond | [breach_led_brainfreeze] Lion's Eye Diamond -> needs Underworld Breach <- tutor Diabolic Intent
+    - Demonic Consultation: hand, possession 1.55, reserve soft, never cast alone: it exiles our library
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Arid Mesa (+991.7), Badlands (+991.7), Bloodstained Mire (+991.7), direct tutor (to hand)
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Lion's Eye Diamond: hand, possession 0.18, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Professional Face-Breaker: hand, possession 0.05, triggers on combat damage: weak against inert seats (rules unchanged)
+- **PRECOMBAT_MAIN** Pick a mana color -> **None (pick)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 38.3, next-turn win p=0.3
+  - why: mana_pay: L6 general: [mana_pay] pay: the cost still needs B; [mana] produce the colour our hand needs
+  - rejected {"choice": "2"}: lower at level 6
+  - rejected {"choice": "3"}: lower at level 6
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Demonic Tutor (+1.2), Enlightened Tutor (+1.2), Imperial Seal (+1.2), direct tutor (to hand)
+## Own turn 7 (game turn 7)
+
+- Life 36, library 79, hand 8
+- Hand: Demonic Consultation, Diabolic Intent, Flusterstorm, Lion's Eye Diamond, Mindbreak Trap, Professional Face-Breaker, Redirect Lightning, Thassa's Oracle
+- Battlefield: Ancient Tomb, Arcane Signet, Cavern of Souls, Exotic Orchard, Otawara, Soaring City, Tymna the Weaver
+- Graveyard: Ad Nauseam, Beseech the Mirror, Brain Freeze, Dark Ritual, Gamble, Gifts Ungiven
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Diabolic Intent (cast)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 43.79, next-turn win p=0.354
+  - candidates: cast Diabolic Intent -> Intuition (107.85); cast Lion's Eye Diamond (7.8); cast Thassa's Oracle (5.67); cast Demonic Consultation (-500.0); doing nothing 8.35
+  - why: csi: L3 execution: [csi] progress: cast Diabolic Intent -> Intuition (+99.5; next-turn win p=1.00 vs 0.00); [assembly] tutor for the best available engine or answer; [sequencing] use mana efficiently
+  - rejected {"choice": "p86"}: vetoed (protection): [staple] Demonic Consultation: held for the Oracle line (cast in response to the ETB trigger)
+  - rejected {"choice": "p105"}: vetoed (protection): [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - rejected {"choice": "p144"}: vetoed (protection): [staple] Thassa's Oracle: cast only as the line with Demonic Consultation (planner sequences it)
+    - Diabolic Intent: hand, possession 1.25, uses: best target now: Arid Mesa (+991.6), Badlands (+991.6), Bloodstained Mire (+991.6), direct tutor (to hand)
+- **PRECOMBAT_MAIN** Select a creature (to sacrifice) -> **Tymna the Weaver (pick)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 37.48, next-turn win p=0.304
+  - why: sacrifice: L6 general: [sacrifice] sacrifice: lowest value Tymna the Weaver (10.8)
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond | [breach_led_brainfreeze] Lion's Eye Diamond -> needs Underworld Breach <- draw
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Lion's Eye Diamond: hand, possession 0.17, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Professional Face-Breaker: hand, possession 0.05, triggers on combat damage: weak against inert seats (rules unchanged)
+    - Redirect Lightning: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+- **PRECOMBAT_MAIN** Select a card -> **Intuition (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 37.48, next-turn win p=0.304
+  - candidates: Diabolic Intent -> Intuition (108.35); Diabolic Intent -> Arid Mesa (107.65); Diabolic Intent -> Badlands (107.65); Diabolic Intent -> Bloodstained Mire (107.65)
+  - why: csi: L3 execution: [csi] Diabolic Intent target Intuition: next-turn win p=1.00; [sacrifice] sacrifice: Intuition is the least useful (2.2); [cedh_target] tutor target Intuition: another tutor
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Intuition (cast)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 108.35, next-turn win p=1.0
+  - candidates: cast Lion's Eye Diamond (107.8); cast Intuition -> pile [Lotus Petal, Necropotence, Underworld Breach] (107.02); doing nothing 108.35
+  - why: staple: L6 general: [staple] Intuition: pile ['Arid Mesa', 'Badlands', 'Bloodstained Mire']: whatever they choose still gives value 9.0; [assembly] tutor for the best available engine or answer; [sequencing] use mana efficiently
+  - rejected {"choice": "no"}: lower at level 6
+  - rejected {"choice": "p105"}: vetoed (protection): [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond | [breach_led_brainfreeze] Lion's Eye Diamond -> needs Underworld Breach <- tutor Intuition
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Intuition: hand, possession 1.25, uses: best target now: Demonic Tutor (+1.2), Enlightened Tutor (+1.2), Imperial Seal (+1.2), an opponent picks 1 of 3: build piles where any choice still completes a route
+    - Lion's Eye Diamond: hand, possession 0.18, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Professional Face-Breaker: hand, possession 0.05, triggers on combat damage: weak against inert seats (rules unchanged)
+- **PRECOMBAT_MAIN** Select an opponent -> **Kinnan (pick)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 37.87, next-turn win p=0.308
+  - why: targeting: L6 general: [targeting] harmful_opponent: player Kinnan; [threat] threat level of Kinnan
+  - rejected {"choice": "p3"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond | [breach_led_brainfreeze] Lion's Eye Diamond -> needs Underworld Breach <- draw
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Lion's Eye Diamond: hand, possession 0.17, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Professional Face-Breaker: hand, possession 0.05, triggers on combat damage: weak against inert seats (rules unchanged)
+- **PRECOMBAT_MAIN** Select card (selected 0 of 3, min 3) -> **Demonic Tutor (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 37.87, next-turn win p=0.308
+  - why: csi: L5 progress: [csi] Intuition pile ['Demonic Tutor', 'Enlightened Tutor', 'Imperial Seal'] (worst opponent choice still worth 8.4); [cedh_target] tutor target Demonic Tutor: another tutor; [staple] Intuition: pile card: tutor (another tutor); the opponent picks the worst for us
+- **PRECOMBAT_MAIN** Select card (selected 1 of 3, min 3) -> **Enlightened Tutor (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 37.87, next-turn win p=0.308
+  - why: csi: L5 progress: [csi] Intuition pile ['Demonic Tutor', 'Enlightened Tutor', 'Imperial Seal'] (worst opponent choice still worth 8.4); [cedh_target] tutor target Enlightened Tutor: another tutor; [staple] Intuition: pile card: tutor (another tutor); the opponent picks the worst for us
+- **PRECOMBAT_MAIN** Select card (selected 2 of 3, min 3) -> **Imperial Seal (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 37.87, next-turn win p=0.308
+  - why: csi: L5 progress: [csi] Intuition pile ['Demonic Tutor', 'Enlightened Tutor', 'Imperial Seal'] (worst opponent choice still worth 8.4); [cedh_target] tutor target Imperial Seal: another tutor; [staple] Intuition: pile card: tutor (another tutor); the opponent picks the worst for us
+- **CLEANUP** Select a card to discard -> **Flusterstorm (pick)** (level 4)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 44.35, next-turn win p=0.36
+  - why: csi: L4 protection: [csi] most expendable (hand): Flusterstorm (suitability 0.90); [sacrifice] discard: Flusterstorm is the least useful (1.4)
+  - rejected {"choice": "p58"}: lower at level 4
+  - rejected {"choice": "p125"}: lower at level 4
+  - rejected {"choice": "p86"}: vetoed (protection): [csi] Demonic Consultation is reserved for the plan
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond | [breach_led_brainfreeze] Lion's Eye Diamond -> needs Underworld Breach <- tutor Demonic Tutor
+    - Demonic Tutor: hand, possession 1.25, uses: best target now: Ranger-Captain of Eos (+1.2), Vampiric Tutor (+1.2), Necropotence (+1.1), direct tutor (to hand)
+    - Flusterstorm: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Lion's Eye Diamond: hand, possession 0.18, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Professional Face-Breaker: hand, possession 0.05, triggers on combat damage: weak against inert seats (rules unchanged)
+## Own turn 8 (game turn 8)
+
+- Life 34, library 74, hand 8
+- Hand: Demonic Consultation, Demonic Tutor, Lion's Eye Diamond, Mindbreak Trap, Plateau, Professional Face-Breaker, Redirect Lightning, Thassa's Oracle
+- Battlefield: Ancient Tomb, Arcane Signet, Cavern of Souls, Exotic Orchard, Otawara, Soaring City
+- Graveyard: Ad Nauseam, Beseech the Mirror, Brain Freeze, Dark Ritual, Diabolic Intent, Enlightened Tutor, Flusterstorm, Gamble, Gifts Ungiven, Imperial Seal, Intuition
+
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Demonic Tutor (cast)** (level 3)
+  - plan **breach_led_brainfreeze**; obstacle: 2 preparatory actions; value 1000.0, next-turn win p=1.0
+  - candidates: cast Demonic Tutor -> Underworld Breach (1000.0); cast Lion's Eye Diamond (1000.0); land Plateau (1000.0); cast Thassa's Oracle (6.17); doing nothing 9.05
+  - why: csi: L3 execution: [csi] verified win: cast Demonic Tutor -> Underworld Breach then land Plateau ; cast Underworld Breach; [staple] Demonic Tutor: tutor for Tainted Pact (win: completes oracle_pact with mana to execute); [assembly] tutor for the best available engine or answer
+  - rejected {"choice": "p123"}: lower at level 3
+  - rejected {"choice": "p105"}: lower at level 3
+  - rejected {"choice": "p86"}: vetoed (protection): [staple] Demonic Consultation: held for the Oracle line (cast in response to the ETB trigger)
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze multi_prep (missing Underworld Breach, Brain Freeze); breach_oracle_recursion draw_dependent (missing Underworld Breach)
+  - dependencies: [breach_led_brainfreeze] Lion's Eye Diamond -> needs Underworld Breach <- tutor Demonic Tutor | [breach_led_brainfreeze]   Underworld Breach -> needs Brain Freeze <- unreachable | [breach_led_brainfreeze]     Brain Freeze -> needs Underworld Breach <- tutor Demonic Tutor
+    - Demonic Consultation: hand, possession 0, never cast alone: it exiles our library
+    - Demonic Tutor: hand, possession 992.4, uses: best target now: Arid Mesa (+0.0), Badlands (+0.0), Bloodstained Mire (+0.0), direct tutor (to hand)
+    - Lion's Eye Diamond: hand, possession 991.33, reserve hard, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, piece of breach_led_brainfreeze (multi_prep): reserved
+    - Mindbreak Trap: hand, possession 0, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Plateau: hand, possession 991.7, uses: land drop, adds needed colour(s) R
+    - Professional Face-Breaker: hand, possession 0, triggers on combat damage: weak against inert seats (rules unchanged)
+- **PRECOMBAT_MAIN** Select a card -> **Underworld Breach (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 41.38, next-turn win p=0.338
+  - candidates: Demonic Tutor -> Underworld Breach (108.03); Demonic Tutor -> Arid Mesa (107.65); Demonic Tutor -> Badlands (107.65); Demonic Tutor -> Bloodstained Mire (107.65)
+  - why: csi: L3 execution: [csi] Demonic Tutor target Underworld Breach: next-turn win p=1.00; [staple] Demonic Tutor: piece: missing combination piece; [cedh_target] tutor target Underworld Breach: a spare piece (the best line has all of its own)
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Underworld Breach, Brain Freeze); breach_oracle_recursion draw_dependent (missing Underworld Breach)
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond | [breach_led_brainfreeze] Lion's Eye Diamond -> needs Underworld Breach <- draw
+    - Demonic Consultation: hand, possession 1.55, reserve soft, never cast alone: it exiles our library
+    - Lion's Eye Diamond: hand, possession 0.17, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Plateau: hand, possession 0.55, uses: land drop, dual land (Mountain/Plains)
+    - Professional Face-Breaker: hand, possession 0.05, triggers on combat damage: weak against inert seats (rules unchanged)
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Plateau (land)** (level 3)
+  - plan **breach_led_brainfreeze**; obstacle: one preparatory action: land Plateau; value 1000.0, next-turn win p=1.0
+  - candidates: cast Lion's Eye Diamond (1000.0); land Plateau (1000.0); doing nothing 8.22
+  - why: csi: L3 execution: [csi] verified win: land Plateau then cast Underworld Breach; [land] play a land; [sequencing] land before spells
+  - rejected {"choice": "p105"}: lower at level 3
+  - rejected {"choice": "p105"}: vetoed (protection): [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze one_prep (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Demonic Consultation: hand, possession 0, never cast alone: it exiles our library
+    - Lion's Eye Diamond: hand, possession 992.15, reserve hard, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, piece of breach_led_brainfreeze (one_prep): reserved
+    - Mindbreak Trap: hand, possession 0, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Plateau: hand, possession 992.52, uses: land drop, adds needed colour(s) R
+    - Professional Face-Breaker: hand, possession 0, triggers on combat damage: weak against inert seats (rules unchanged)
+    - Redirect Lightning: hand, possession 0, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Underworld Breach (cast)** (level 2)
+  - plan **breach_led_brainfreeze**; obstacle: none: cast the pieces; value 1000.0, next-turn win p=1.0
+  - candidates: cast Lion's Eye Diamond (1000.0); cast Underworld Breach (1000.0); doing nothing 8.22
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Underworld Breach, then LED + Brain Freeze on ourselves into Thassa's Oracle; [csi] verified win: cast Underworld Breach then ; [creature] develop Underworld Breach
+  - rejected {"choice": "p105"}: vetoed (protection): [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze complete (missing Brain Freeze); breach_oracle_recursion draw_dependent
+    - Lion's Eye Diamond: hand, possession 991.95, reserve hard, uses: hold: cracking discards the hand unless the rest of the plan is in the graveyard, piece of breach_led_brainfreeze (complete): reserved
+    - Thassa's Oracle: hand, possession 993.95, reserve hard, partner in hand: Demonic Consultation
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (cast)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 39.81, next-turn win p=0.315
+  - candidates: cast Lion's Eye Diamond (39.26); doing nothing 39.81
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond; [staple] Lion's Eye Diamond: dead without Breach: cracking it discards our hand
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent; breach_oracle_recursion draw_dependent
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- Lion's Eye Diamond | [oracle_consultation] Demonic Consultation -> needs B <- Lion's Eye Diamond | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Demonic Consultation: hand, possession 0.3, reserve soft, never cast alone: it exiles our library
+    - Lion's Eye Diamond: hand, possession 0.18, uses: crack for blue, escape it again: the Breach loop engine, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+    - Mindbreak Trap: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Professional Face-Breaker: hand, possession 0.05, triggers on combat damage: weak against inert seats (rules unchanged)
+    - Redirect Lightning: hand, possession 0.05, uses: protect a winning attempt, or stop an opposing win, against inert seats it has nothing to answer
+    - Thassa's Oracle: hand, possession 1.55, reserve soft, partner in hand: Demonic Consultation
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 39.76, next-turn win p=0.315
+  - candidates: crack Lion's Eye Diamond (8.0); doing nothing 39.76
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond for blue, Brain Freeze escapes next (73 cards left); [csi] protects the plan: crack Lion's Eye Diamond drops the plan value 39.8 -> 8.0; [staple] Lion's Eye Diamond: never discard Oracle and its partner
+  - rejected {"choice": "p86"}: vetoed (protection): [staple] Demonic Consultation: held for the Oracle line (cast in response to the ETB trigger)
+  - rejected {"choice": "p144"}: vetoed (protection): [staple] Thassa's Oracle: cast only as the line with Demonic Consultation (planner sequences it)
+  - dependencies: [oracle_consultation] Thassa's Oracle -> needs U <- nothing in reach | [oracle_consultation] Demonic Consultation -> needs B <- nothing in reach | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Ancient Tomb: battlefield, possession 0.5, costs 2 life per coloured mana
+- **PRECOMBAT_MAIN** Select a color of mana to add 3 of it -> **None (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - why: breach_loop: L3 execution: [breach_loop] breach loop: blue from Lion's Eye Diamond; [mana] produce the colour our hand needs
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Arcane Signet: battlefield, possession 0.75, uses: deploy early: permanent mana, {2}: one commander colour
+    - Cavern of Souls: battlefield, possession 0.5, {C}; any colour for the named creature type
+    - Exotic Orchard: battlefield, possession 0.5, makes only colours opponents' lands could make: none now
+    - Otawara, Soaring City: battlefield, possession 0.75, {U}; channel: bounce
+    - Plateau: battlefield, possession 0.75, dual land (Mountain/Plains)
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Brain Freeze (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - candidates: escape Lion's Eye Diamond (7.5); doing nothing 8.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Brain Freeze on ourselves (73 cards left); [activated] cast from an alternative zone
+  - rejected {"choice": "p144"}: vetoed (protection): [assembly] escape Thassa's Oracle: held for its line (combo step only)
+- **PRECOMBAT_MAIN** Select a player -> **BlueFarm (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: staple: L3 execution: [staple] Brain Freeze: mill ourselves: the Breach loop ends in Thassa's Oracle; [intent] planned step: target BlueFarm; [targeting] context_dependent: player BlueFarm
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- draw
+  - exiled for escape: Dark Ritual, Flusterstorm, Mindbreak Trap
+- **PRECOMBAT_MAIN** Play instants and activated abilities -> **Intuition (activate)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: activated: L6 general: [activated] cast from an alternative zone
+  - rejected {"choice": "no"}: lower at level 6
+- **PRECOMBAT_MAIN** Select an opponent -> **Kinnan (pick)** (level 6)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: targeting: L6 general: [targeting] harmful_opponent: player Kinnan; [threat] threat level of Kinnan
+  - rejected {"choice": "p3"}: lower at level 6
+  - rejected {"choice": "p4"}: lower at level 6
+  - exiled for escape: Professional Face-Breaker, Redirect Lightning, Ad Nauseam
+- **PRECOMBAT_MAIN** Select card (selected 0 of 3, min 3) -> **Necropotence (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: csi: L5 progress: [csi] Intuition pile ['Necropotence', 'Ranger-Captain of Eos', 'Vampiric Tutor'] (worst opponent choice still worth 8.9); [cedh_target] tutor target Necropotence: card advantage; [staple] Intuition: pile card: engine (card-advantage engine); the opponent picks the worst for us
+- **PRECOMBAT_MAIN** Select card (selected 1 of 3, min 3) -> **Ranger-Captain of Eos (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: csi: L5 progress: [csi] Intuition pile ['Necropotence', 'Ranger-Captain of Eos', 'Vampiric Tutor'] (worst opponent choice still worth 8.9); [cedh_target] tutor target Ranger-Captain of Eos: another tutor; [staple] Intuition: pile card: protection (protection for a later win attempt); the opponent pi
+- **PRECOMBAT_MAIN** Select card (selected 2 of 3, min 3) -> **Vampiric Tutor (pick)** (level 5)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: csi: L5 progress: [csi] Intuition pile ['Necropotence', 'Ranger-Captain of Eos', 'Vampiric Tutor'] (worst opponent choice still worth 8.9); [cedh_target] tutor target Vampiric Tutor: another tutor; [staple] Intuition: pile card: tutor (another tutor); the opponent picks the worst for us
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 9.05, next-turn win p=0.0
+  - candidates: escape Lion's Eye Diamond (9.05); doing nothing 9.05
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond; [staple] Lion's Eye Diamond: crack Lion's Eye Diamond: Breach is online and the loop completes (led_brainfreeze: kills in 7 cycle(s) at storm 20 with 22 fuel); [activated] cast from an alternative zone
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent; breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Necropotence: hand, possession 1.05, pay life now, the cards arrive at our end step (about 20)
+  - exiled for escape: Final Fortune, Force of Will, Grinding Station
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 9.05, next-turn win p=0.0
+  - candidates: crack Lion's Eye Diamond (8.0); doing nothing 9.05
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond for blue, Brain Freeze escapes next (58 cards left); [staple] Lion's Eye Diamond: crack Lion's Eye Diamond: Breach is online and the loop completes (led_brainfreeze: kills in 6 cycle(s) at storm 19 with 22 fuel); [activated] sacr
+  - rejected {"choice": "p86"}: vetoed (protection): [assembly] escape Demonic Consultation: held for its line (combo step only)
+  - rejected {"choice": "p144"}: vetoed (protection): [assembly] escape Thassa's Oracle: held for its line (combo step only)
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Lion's Eye Diamond: battlefield, possession 0.12, uses: crack for blue, escape it again: the Breach loop engine, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+- **PRECOMBAT_MAIN** Select a color of mana to add 3 of it -> **None (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - why: breach_loop: L3 execution: [breach_loop] breach loop: blue from Lion's Eye Diamond; [mana_pay] pay: the cost still needs U; [mana] produce the colour our hand needs
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Brain Freeze (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - candidates: escape Lion's Eye Diamond (8.0); doing nothing 8.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Brain Freeze on ourselves (58 cards left); [activated] cast from an alternative zone
+  - rejected {"choice": "p144"}: vetoed (protection): [assembly] escape Thassa's Oracle: held for its line (combo step only)
+- **PRECOMBAT_MAIN** Select a player -> **BlueFarm (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: staple: L3 execution: [staple] Brain Freeze: mill ourselves: the Breach loop ends in Thassa's Oracle; [intent] planned step: target BlueFarm; [targeting] context_dependent: player BlueFarm
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- draw
+  - exiled for escape: Mana Confluence, Marsh Flats, Mental Misstep
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - candidates: escape Lion's Eye Diamond (8.0); doing nothing 8.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond; [staple] Lion's Eye Diamond: crack Lion's Eye Diamond: Breach is online and the loop completes (led_brainfreeze: kills in 6 cycle(s) at storm 21 with 37 fuel); [activated] cast from an alternative zone
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent; breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+  - exiled for escape: Command Tower, Delney, Streetwise Lookout, Esper Sentinel
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - candidates: crack Lion's Eye Diamond (8.0); doing nothing 8.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond for blue, Brain Freeze escapes next (37 cards left); [staple] Lion's Eye Diamond: crack Lion's Eye Diamond: Breach is online and the loop completes (led_brainfreeze: kills in 5 cycle(s) at storm 20 with 37 fuel); [activated] sacr
+  - rejected {"choice": "p86"}: vetoed (protection): [assembly] escape Demonic Consultation: held for its line (combo step only)
+  - rejected {"choice": "p144"}: vetoed (protection): [assembly] escape Thassa's Oracle: held for its line (combo step only)
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+- **PRECOMBAT_MAIN** Select a color of mana to add 3 of it -> **None (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - why: breach_loop: L3 execution: [breach_loop] breach loop: blue from Lion's Eye Diamond; [mana_pay] pay: the cost still needs U; [mana] produce the colour our hand needs
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Brain Freeze (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 8.0, next-turn win p=0.0
+  - candidates: escape Lion's Eye Diamond (8.0); doing nothing 8.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Brain Freeze on ourselves (37 cards left); [activated] cast from an alternative zone
+  - rejected {"choice": "p144"}: vetoed (protection): [assembly] escape Thassa's Oracle: held for its line (combo step only)
+- **PRECOMBAT_MAIN** Select a player -> **BlueFarm (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: staple: L3 execution: [staple] Brain Freeze: mill ourselves: the Breach loop ends in Thassa's Oracle; [intent] planned step: target BlueFarm; [targeting] context_dependent: player BlueFarm
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- draw
+  - exiled for escape: Faerie Mastermind, Fierce Guardianship, Flash Photography
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Brain Freeze (activate)** (level 2)
+  - plan **oracle_consultation**; obstacle: one preparatory action: escape Lotus Petal; value 1000.0, next-turn win p=1.0
+  - candidates: escape Lion's Eye Diamond (1000.0); escape Lotus Petal (1000.0); escape Brain Freeze (8.0); escape Thassa's Oracle (6.5); doing nothing 8.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Brain Freeze on ourselves (10 cards left); [activated] already activated 3 times this turn
+  - rejected {"choice": "p144"}: vetoed (protection): [assembly] escape Thassa's Oracle: held for its line (combo step only)
+  - routes: oracle_consultation one_prep; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent; breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Ancient Tomb: battlefield, possession 0, costs 2 life per coloured mana
+    - Arcane Signet: battlefield, possession 0, uses: deploy early: permanent mana, {2}: one commander colour
+    - Cavern of Souls: battlefield, possession 0, {C}; any colour for the named creature type
+    - Exotic Orchard: battlefield, possession 0, makes only colours opponents' lands could make: none now
+    - Otawara, Soaring City: battlefield, possession 0, {U}; channel: bounce
+    - Plateau: battlefield, possession 0, dual land (Mountain/Plains)
+- **PRECOMBAT_MAIN** Select a player -> **BlueFarm (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value 7.88, next-turn win p=0.0
+  - why: staple: L3 execution: [staple] Brain Freeze: mill ourselves: the Breach loop ends in Thassa's Oracle; [intent] planned step: target BlueFarm; [targeting] context_dependent: player BlueFarm
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent (missing Tainted Pact); breach_led_brainfreeze draw_dependent (missing Brain Freeze); breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- draw
+    - Ancient Tomb: battlefield, possession 0.5, costs 2 life per coloured mana
+    - Arcane Signet: battlefield, possession 0.75, uses: deploy early: permanent mana, {2}: one commander colour
+    - Cavern of Souls: battlefield, possession 0.5, {C}; any colour for the named creature type
+    - Exotic Orchard: battlefield, possession 0.5, makes only colours opponents' lands could make: none now
+    - Otawara, Soaring City: battlefield, possession 0.75, {U}; channel: bounce
+    - Plateau: battlefield, possession 0.75, dual land (Mountain/Plains)
+  - exiled for escape: An Offer You Can't Refuse, Arid Mesa, Bloodstained Mire
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value -500.0, next-turn win p=0.0
+  - candidates: escape Lion's Eye Diamond (1000.0); escape Lotus Petal (-500.0); doing nothing -500.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond; [csi] verified win: escape Lion's Eye Diamond then crack Lion's Eye Diamond ; escape Thassa's Oracle; [staple] Lion's Eye Diamond: Breach is online but the fuel is short: cracking only wastes the hand
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent; breach_led_brainfreeze draw_dependent; breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Ancient Tomb: battlefield, possession 0, costs 2 life per coloured mana
+    - Arcane Signet: battlefield, possession 0, uses: deploy early: permanent mana, {2}: one commander colour
+    - Cavern of Souls: battlefield, possession 0, {C}; any colour for the named creature type
+    - Exotic Orchard: battlefield, possession 0, makes only colours opponents' lands could make: none now
+    - Otawara, Soaring City: battlefield, possession 0, {U}; channel: bounce
+    - Plateau: battlefield, possession 0, dual land (Mountain/Plains)
+  - exiled for escape: Badlands, Beseech the Mirror, Borne Upon a Wind
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Lion's Eye Diamond (activate)** (level 2)
+  - plan **breach_oracle_recursion**; obstacle: one preparatory action: crack Lion's Eye Diamond; value 1000.0, next-turn win p=1.0
+  - candidates: crack Lion's Eye Diamond (1000.0); escape Lotus Petal (1000.0); doing nothing -500.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Lion's Eye Diamond for blue, Thassa's Oracle next (0 cards left); [csi] verified win: crack Lion's Eye Diamond then escape Lion's Eye Diamond ; escape Thassa's Oracle; [staple] Lion's Eye Diamond: Breach is online but the fuel is short: cracking on
+  - rejected {"choice": "p86"}: vetoed (protection): [assembly] escape Demonic Consultation: held for its line (combo step only)
+  - rejected {"choice": "p142"}: vetoed (protection): [assembly] escape Tainted Pact: held for its line (combo step only)
+  - rejected {"choice": "p144"}: vetoed (protection): [assembly] escape Thassa's Oracle: held for its line (combo step only)
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent; breach_led_brainfreeze draw_dependent; breach_oracle_recursion one_prep
+  - dependencies: [breach_oracle_recursion] Underworld Breach -> needs Brain Freeze <- unreachable
+    - Lion's Eye Diamond: battlefield, possession 1500.0, uses: crack for blue, escape it again: the Breach loop engine, {0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine
+- **PRECOMBAT_MAIN** Select a color of mana to add 3 of it -> **None (pick)** (level 3)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value -500.0, next-turn win p=0.0
+  - why: breach_loop: L3 execution: [breach_loop] breach loop: blue from Lion's Eye Diamond; [mana_pay] pay: the cost still needs U; [mana] produce the colour our hand needs
+  - routes: oracle_consultation draw_dependent; oracle_pact draw_dependent; breach_led_brainfreeze draw_dependent; breach_oracle_recursion draw_dependent
+  - dependencies: [breach_led_brainfreeze] Underworld Breach -> needs Lion's Eye Diamond <- unreachable | [breach_led_brainfreeze] Underworld Breach -> needs Brain Freeze <- unreachable
+- **PRECOMBAT_MAIN** Play spells and abilities -> **Thassa's Oracle (activate)** (level 2)
+  - plan **setup**; obstacle: oracle_consultation: mana: {U}{U}{B}; value -500.0, next-turn win p=0.0
+  - candidates: escape Lion's Eye Diamond (1000.0); escape Lotus Petal (-500.0); doing nothing -500.0
+  - why: breach_loop: L2 victory: [breach_loop] breach loop: Thassa's Oracle with 0 card(s) in the library, wins; [assembly] escape Thassa's Oracle: held for its line (combo step only); [activated] cast from an alternative zone
+  - rejected {"choice": "p105"}: vetoed (protection): [staple] Lion's Eye Diamond: Breach is online but the fuel is short: cracking only wastes the hand
+  - exiled for escape: Cabal Ritual, Chain of Vapor, Chrome Mox
+
+## Outcome
+
+Winner: BlueFarm; elimination order: ['Kinnan', 'RogThras', 'Sisay']
