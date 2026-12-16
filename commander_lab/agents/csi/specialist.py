@@ -88,7 +88,14 @@ class CsiSpecialist(Specialist):
         from .planner import _tutor_relevance
         relevant = _tutor_relevance(s, cat) | {n for n, _v in csi.tutor_targets}
         opts = actions(s, cat, relevant)
-        base = V.value(_passive(s, V), horizon=not csi.base.win_now.won)
+        stack = ctx.view.stack or []
+        if stack and all(_ours_item(ctx, it) for it in stack) and not s.oracle_trigger and ctx.view.my_turn \
+                and ctx.view.is_main_phase:
+            # passing lets our own spells resolve and gives us the main phase back (csi-dev40a g35: with Mox Diamond
+            # on the stack, 'pass' was valued as ending the turn, and Intuition was cast with the line's mana)
+            base = V.value(replace(s, sorcery=True), horizon=not csi.base.win_now.won)
+        else:
+            base = V.value(_passive(s, V), horizon=not csi.base.win_now.won)
         base_v = base.value
         win_first = csi.base.win_now.acts[0] if csi.base.win_now.won and csi.base.win_now.acts else None
         scored: list[tuple[float, dict, Act, Any]] = []

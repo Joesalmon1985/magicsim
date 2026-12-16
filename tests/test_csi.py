@@ -425,3 +425,10 @@ def test_mox_diamond_discards_the_land_the_plan_named():
     (_r, d1), (_r2, d2) = _g35("g35:162", "g35:167")
     assert "Mox Diamond -> Misty Rainforest" in d1.rationale, d1.rationale
     assert d2.params.get("choice") == "yes", d2.rationale
+
+
+def test_our_mox_on_the_stack_resolves_into_the_plan_before_anything_else_is_cast():
+    # csi-dev40a g35: with our Mox Diamond on the stack, 'pass' was valued as ending the turn and the Mox gave no
+    # mana in the model, so the staple's Intuition went unchallenged and spent the verified line's mana
+    (_r, _d), (r2, d2) = _g35("g35:162", "g35:164")
+    assert _pick(r2, d2) != "Intuition", d2.rationale

@@ -80,6 +80,24 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             bf.add(n)
             if "Creature" in card_types(n, ctx.catalogue):
                 creatures += 1
+            if "Artifact" in card_types(n, ctx.catalogue):
+                artifacts += 1
+            # a mana permanent resolving is a source (csi-dev40a g35: with Mox Diamond on the stack the verified
+            # line looked lost, and Intuition was cast in response with its mana)
+            k = knowledge(n)
+            if k is not None and k.fx == "mox_diamond":
+                pend = ctx.memory.__dict__.get("csi_pending", {}).get(n)
+                lands = [h for h in hand if "Land" in card_types(h, ctx.catalogue)]
+                drop = pend[1] if pend and pend[1] in lands else (lands[0] if lands else None)
+                if drop is not None:
+                    h = list(hand)
+                    h.remove(drop)
+                    hand = tuple(h)
+                    sources.append(Src(n, ANY))
+            elif k is not None and k.fx in ("rock", "petal"):
+                src = source_for_permanent(n, None, opp, ctx.catalogue)
+                if src is not None:
+                    sources.append(src)
     seen = set(hand) | bf | gy | exile | command | on_stack
     library = frozenset(n for n in deck_cards if n not in seen and n not in commanders)
     stack = list(view.stack or [])
