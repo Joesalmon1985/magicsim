@@ -654,3 +654,13 @@ def test_parallel_shards_servers_get_their_own_bridge_and_health_port_ranges():
     assert len(set(bridges)) == 4 and min(b - a for a, b in zip(bridges, bridges[1:])) >= 100
     health = [health_port_base(p) for p in servers]
     assert len(set(health)) == 4 and not set(range(min(health), max(health) + 1)) & set(range(20000, 25000))
+
+
+def test_temporary_mana_with_nothing_to_spend_it_on_is_held():
+    # csi-dev40e g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing the search could cast with it
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40e-g40-rain.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g40e:54"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(fx["g40e:54"], d) != "Rain of Filth", d.rationale

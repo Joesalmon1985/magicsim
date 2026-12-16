@@ -172,6 +172,11 @@ class CsiSpecialist(Specialist):
             elif base_v - v >= veto_margin and not _mana_neutral(a):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
+            elif _temporary_mana(a) and v <= base_v + 1e-6:
+                # mana that empties this turn with nothing the search can spend it on: the card is lost (csi-dev40e
+                # g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing to cast)
+                out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
+                                    f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
         if base.win_now.won:
             # with a verified win waiting, a spell the model cannot place in any line (it cannot pay for it) is
             # held (csi-dev40a g35: with our Mox Diamond on the stack, Intuition could not be paid in the model,
@@ -479,6 +484,14 @@ def _passive(s: AState, V=None) -> AState:
     if V is not None:
         s = V._end_of_turn(s)
     return replace(s, sorcery=False, flash=False)
+
+
+def _temporary_mana(a: Act) -> bool:
+    """A cast whose only use is mana that empties at the end of the step: rituals, Rain of Filth, Lion's Eye Diamond's
+    crack (it discards the hand)."""
+    k = knowledge(a.card)
+    return bool(k and k.fx in ("ritual", "ritual_cabal", "ritual_culling", "rain_of_filth") or
+                (k and k.fx == "led" and a.kind != "cast"))
 
 
 def _mana_neutral(a: Act) -> bool:
