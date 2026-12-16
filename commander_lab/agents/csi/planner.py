@@ -25,7 +25,7 @@ from typing import Any
 
 from .knowledge import knowledge
 from .model import (BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
-                    card_types, dig_probability, may_win, next_turn, relevant_cards)
+                    card_types, dig_probability, may_win, next_turn, relevant_cards, src_colours)
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
     "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
@@ -247,6 +247,7 @@ class Valuer:
         digs = sum(1 for h in hand if h in DIG)
         mana = len(s.sources) + len(s.tapped) + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
+        score += 1.5 * colour_fit(s)
         return score * self.p.progress_weight
 
     def value(self, s: AState, *, horizon: bool = True) -> Valuation:
@@ -360,6 +361,31 @@ def route_status(s: AState, valuer: Valuer, win: SearchResult | None = None) -> 
                 obstacle = "needs Thassa's Oracle on the battlefield and the library exiled"
         out.append(RouteStatus(r.id, cls, missing, where, obstacle, steps))
     return out
+
+
+FIT_PIPS = ("U", "U", "B", "R", "B", "W")     # Oracle's {U}{U}, a partner's {B}, Breach's {R}, then spares
+
+
+def colour_fit(s: AState) -> float:
+    """How much of the colours Blue Farm's routes ask for our mana sources (untapped next turn) can pay at once:
+    the fraction of FIT_PIPS payable in order, each pip by a distinct source."""
+    srcs = list(s.sources) + list(s.tapped)
+    used = [False] * len(srcs)
+    paid = 0
+    for pip in FIT_PIPS:
+        best = None
+        for i, x in enumerate(srcs):
+            cols = src_colours(x, s.opp_colours)
+            if used[i] or pip not in cols:
+                continue
+            k = (len(cols), x.one_shot)
+            if best is None or k < best[0]:
+                best = (k, i)
+        if best is None:
+            continue
+        used[best[1]] = True
+        paid += 1
+    return paid / len(FIT_PIPS)
 
 
 def _route_prefix(rid: str) -> str:
