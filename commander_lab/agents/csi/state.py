@@ -51,7 +51,9 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             artifacts += 1
         if not p.is_land:
             devotion += blue_pips(p.name, ctx.catalogue)
-        src = source_for_permanent(p.name, p.card, opp)
+        card = dict(p.card or {})
+        card.setdefault("rules", list(p.rules or []))
+        src = source_for_permanent(p.name, card, opp, ctx.catalogue)
         if src is None:
             continue
         if p.is_creature and p.summoning_sick:

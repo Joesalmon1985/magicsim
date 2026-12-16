@@ -203,3 +203,15 @@ def test_a_restricted_search_only_finds_what_it_may():
     r, req = _g01("228")
     d = csi_agent().decide(req)
     assert _pick(r, d) != "Flash Photography", d.rationale
+
+
+def test_chrome_mox_makes_only_its_imprinted_colours():
+    # csi-dev10c g02 round 8: Chrome Mox imprinting Valley Floodcaller (blue) was taken for any colour; the 'verified
+    # win' needed red for Rite of Flame and Underworld Breach, began with an unprotected Demonic Consultation, and
+    # the pilot decked itself
+    r, req = _row("csi-dev10c-g02.json", "190")
+    a = csi_agent()
+    d = a.decide(req)
+    assert _pick(r, d) != "Demonic Consultation", d.rationale
+    mox = [x for x in a.csi_last.state.sources + a.csi_last.state.tapped if x.name == "Chrome Mox"]
+    assert all(x.colours == "U" for x in mox)

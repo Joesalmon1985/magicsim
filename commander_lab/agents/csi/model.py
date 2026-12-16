@@ -221,7 +221,23 @@ def rock_source(name: str) -> Src | None:
     return Src(name, k.params.get("colours", "C"), int(k.params.get("amount", 1)), one_shot=bool(k.params.get("once")))
 
 
-def source_for_permanent(name: str, card: dict | None = None, opp: str = "") -> Src | None:
+IMPRINTED = re.compile(r"\[Imprinted card - (.+?)\]")
+
+
+def imprinted(card: dict | None) -> str | None:
+    """The card Chrome Mox exiled, from its rules text in the observation ('[Imprinted card - X]')."""
+    for line in (card or {}).get("rules") or []:
+        m = IMPRINTED.search(str(line))
+        if m:
+            return m.group(1).strip()
+    return None
+
+
+def colours_of(name: str, catalogue: Any) -> str:
+    return "".join(p for p in "WUBRG" if any(p in x for x in card_cost(name, catalogue).pips))
+
+
+def source_for_permanent(name: str, card: dict | None = None, opp: str = "", catalogue: Any = None) -> Src | None:
     """The mana source an untapped permanent of ours is, in this model."""
     k = knowledge(name)
     if k is not None:
@@ -232,7 +248,10 @@ def source_for_permanent(name: str, card: dict | None = None, opp: str = "") -> 
         if k.fx in ("mox_diamond", "mox_opal"):
             return Src(name, ANY)
         if k.fx == "mox_chrome":
-            return Src(name, ANY)          # imprinted colour unknown here; Blue Farm imprints for a needed colour
+            # the imprinted card's colours (csi-dev10c g02: a blue imprint taken for any colour made a false win)
+            imp = imprinted(card)
+            cols = colours_of(imp, catalogue) if imp and catalogue is not None else ""
+            return Src(name, cols) if cols else None
         if k.fx == "petal":
             return Src(name, ANY, one_shot=True)
     prod = (card or {}).get("produces") or []
@@ -499,7 +518,7 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         return replace(s, sources=s.sources + (Src(a.card, ANY),))
     if fx == "mox_chrome":
         if a.target and a.target in s.hand:
-            cols = "".join(p for p in "WUBRG" if any(p in x for x in card_cost(a.target, catalogue).pips))
+            cols = colours_of(a.target, catalogue)
             s = _move(s, a.target, "exile")
             return replace(s, sources=s.sources + ((Src(a.card, cols),) if cols else ()))
         return s
