@@ -1087,3 +1087,16 @@ def test_the_breach_loop_wins_only_in_our_main_phase():
     s = AState(hand=(ORACLE,), sources=(), graveyard=gy, breach=True, my_turn=True, library_size=60)
     assert _breach_loop(s).won == "breach_led_brainfreeze"
     assert not _breach_loop(replace(s, main=False)).won
+
+
+def test_lands_under_rain_of_filth_are_black_sources():
+    # csi-fresh100 g12, g86: Rain of Filth's {B} per land was counted while Rain was on the stack and lost once it
+    # resolved (the observed lands carry 'Sacrifice this land: Add {B}.'), so the plan's next step looked unpayable
+    from tests.test_competitive import _replay
+    fx = json.loads((ROOT / "tests/fixtures/csi-fresh-g86-rain.json").read_text(encoding="utf-8"))
+    agent = csi_agent()
+    req = _replay(fx["g86f:263"])
+    req.player_name = "BlueFarm"
+    agent.decide(req)
+    rain = [x for x in agent.csi_last.state.sources if x.name.endswith("(sacrifice)")]
+    assert len(rain) >= 3 and all(x.colours == "B" and x.one_shot for x in rain), agent.csi_last.state.sources
