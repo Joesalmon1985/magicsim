@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .model import ORACLE, Act, AState, apply
@@ -188,7 +188,15 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         # discarded did not yet hold the Demonic Consultation the plan escaped next)
         return Move("pass", reason=f"waiting for {', '.join(sorted(on_stack))} to resolve before {st.act.label()}")
     offered = [c for c in choices if acts_for_choice(c, [st.act], s)]
-    if offered and st.engine_only:
+    if not offered and st.act.kind in ("cast", "escape"):
+        # the card is where the model did not put it: a Gifts Ungiven pile sent it to hand, not the graveyard
+        # (csi-fresh100 g92: 'escape Demonic Consultation' in answer to the Oracle's trigger, with Consultation
+        # offered from hand and {B} floating; the plan passed and the trigger resolved)
+        alt = replace(st.act, kind="escape" if st.act.kind == "cast" else "cast")
+        alt_offered = [c for c in choices if acts_for_choice(c, [alt], s)]
+        if alt_offered and (apply(s, alt, catalogue) is not None or plan.idx == len(plan.steps) - 1):
+            return Move("choice", choice=alt_offered[0], act=alt,
+                        reason=f"step {plan.idx + 1}/{len(plan.steps)} ({alt.kind}, not {st.act.kind})")
         return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
     if st.act.kind == "land" and not st.engine_only:
         # the land drop of a fetch: the model plays it as 'land X -> target'; the engine offers the plain land

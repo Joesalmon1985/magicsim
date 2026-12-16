@@ -1034,3 +1034,19 @@ def test_a_plan_step_waits_for_our_own_spell_to_resolve():
     assert mv.kind == "pass", mv
     mv = next_action(plan, s, choices, [], "BlueFarm", csi_agent().catalogue, _acts_for_choice)
     assert mv.kind == "choice", mv
+
+
+def test_a_planned_escape_is_cast_from_hand_when_the_card_went_there():
+    # csi-fresh100 g92: Gifts Ungiven sent Demonic Consultation to hand, not the graveyard; 'escape Demonic
+    # Consultation' in answer to the Oracle's trigger found no escape offered, the plan passed and the trigger resolved
+    from commander_lab.agents.csi.model import AState, Act
+    from commander_lab.agents.csi.specialist import _acts_for_choice
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan, next_action
+    s = AState(hand=("Demonic Consultation",), sources=(), pool=(("B", 1),), oracle_trigger=True, my_turn=True,
+               breach=True)
+    plan = TurnPlan(turn=8, objective="verified win", kind="victory",
+                    steps=[Step(Act("escape", "Demonic Consultation"), s, s)])
+    choices = [{"id": "p5", "name": "Demonic Consultation", "action": "cast"}]
+    stack = [{"name": "Thassa's Oracle", "ability_text": "When Thassa's Oracle enters", "controller": "BlueFarm"}]
+    mv = next_action(plan, s, choices, stack, "BlueFarm", csi_agent().catalogue, _acts_for_choice)
+    assert mv.kind == "choice" and mv.act.kind == "cast", mv
