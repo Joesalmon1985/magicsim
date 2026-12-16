@@ -597,3 +597,12 @@ def test_a_decision_past_its_wall_time_cuts_next_turn_searches_short():
     assert V.late()
     V.start_decision()
     assert not V.late()
+
+
+def test_the_gate_caps_parallel_sessions_for_memory():
+    # 16 Dec 2026: an 8-shard batch used 20.7 GB of a 32 GB machine and had to be stopped
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("goldfish_gate", ROOT / "scripts" / "goldfish_gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    assert gate.MAX_SHARDS <= 4

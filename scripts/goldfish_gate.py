@@ -32,6 +32,7 @@ PY = sys.executable
 DECKS = ("bluefarm", "kinnan", "sisay", "rogthras")
 PILOT = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "sisay": "Sisay", "rogthras": "RogThras"}
 SEEDS = {"bluefarm": 7100, "kinnan": 7200, "sisay": 7300, "rogthras": 7400}
+MAX_SHARDS = 4               # parallel XMage sessions at once (about 2.5 GB each)
 PORT_BASE = 17600            # 17600, 17640, ...: clear of the lab default (17171) and cedh_iterate (17400+)
 
 
@@ -248,8 +249,14 @@ def main() -> None:
     decks = [d.strip() for d in args.decks.split(",") if d.strip()]
     label = args.summary_only[len("gate-"):] if args.summary_only else args.label
     if not args.summary_only:
-        run(label, decks, args.games, args.own_turns, args.max_decisions, args.agent_config, args.seed,
-            max(1, args.shards))
+        shards = max(1, args.shards)
+        cap = int(os.environ.get("COMMANDER_LAB_MAX_SHARDS") or MAX_SHARDS)
+        if shards * len(decks) > cap:
+            # each shard is a whole XMage session (~2.5 GB): eight nearly exhausted a 32 GB machine (16 Dec 2026)
+            print(f"--shards {shards} x {len(decks)} deck(s) is over the memory cap of {cap} sessions; using "
+                  f"{max(1, cap // len(decks))} (COMMANDER_LAB_MAX_SHARDS raises it)", flush=True)
+            shards = max(1, cap // len(decks))
+        run(label, decks, args.games, args.own_turns, args.max_decisions, args.agent_config, args.seed, shards)
     res = summarise(label, decks, args.own_turns)
     md = table(res, args.own_turns)
     print(f"\n## Goldfish gate gate-{label} (limit: own turn {args.own_turns})\n")
