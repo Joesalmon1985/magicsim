@@ -1064,3 +1064,15 @@ def test_a_competitive_mana_plan_that_cannot_pay_is_replaced_by_the_models():
     d = agent.decide(req)
     assert _pick(fx["g43f:151"], d) == "Brain Freeze", d.rationale
     assert "p59:1" in str(d.params.get("mana_plan")), d.params
+
+
+def test_flash_photography_copies_thassas_oracle():
+    # csi-fresh100 g86: the planned Flash Photography win copied Kraum (the target adviser's most valuable
+    # permanent) with the library already exiled by Demonic Consultation; the next draw lost the game
+    fx = json.loads((ROOT / "tests/fixtures/csi-fresh-g86-photo.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    req = _replay(fx["g86f:294"])
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
+    assert _pick(fx["g86f:294"], d) == "Thassa's Oracle", d.rationale

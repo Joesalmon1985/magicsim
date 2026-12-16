@@ -67,6 +67,9 @@ class CsiSpecialist(Specialist):
                 and "lose life" in (ctx.req.message or "").lower():
             return self._ad_nauseam(ctx, csi)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
+            photo = self._photo_target(ctx)
+            if photo:
+                return photo
             names = [_name(c) for c in ctx.choices if c.get("name")]
             if not names:
                 return []
@@ -84,6 +87,20 @@ class CsiSpecialist(Specialist):
             if all(n in s.battlefield for n in names) and "sacrifice" in msg:
                 return self._sacrifice(ctx, csi, names)
         return []
+
+    def _photo_target(self, ctx: Context) -> list[Recommendation]:
+        """Flash Photography's target, cast for the win: our Thassa's Oracle, whose token copy's trigger finds the
+        library gone (csi-fresh100 g86: the planned win copied Kraum, the target adviser's most valuable permanent,
+        with the library already exiled by Demonic Consultation; the next draw lost the game)."""
+        if not any(str(it.get("name")) == "Flash Photography" and _ours_item(ctx, it) for it in ctx.view.stack or []):
+            return []
+        mine = {str(p.id) for p in ctx.view.me.battlefield}
+        c = next((c for c in ctx.choices if _name(c) == ORACLE and str(choice_key(c)) in mine), None) or \
+            next((c for c in ctx.choices if _name(c) == ORACLE), None)
+        if c is None:
+            return []
+        return [self.rec({"choice": choice_key(c)}, 1000.0, "Flash Photography: copy Thassa's Oracle (its trigger "
+                         "wins with the library gone)", csi_level=2)]
 
     # -- the Wheel of Fortune Breach loop ----------------------------------------------------------------------
     def _wheel_colour(self, ctx: Context) -> list[Recommendation]:
