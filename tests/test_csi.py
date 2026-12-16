@@ -525,3 +525,18 @@ def test_a_sharded_run_splits_the_games_by_index_and_keeps_the_runs_seeds():
     assert sorted(sum(parts, [])) == list(games)
     with pytest.raises(ValueError):
         shard_of("8/8")
+
+
+def test_a_game_that_never_started_is_set_aside_not_counted(tmp_path):
+    # gate run csi-dev40e: three games failed at join_table ('Bridge processor is shut down') before turn 1
+    from commander_lab.runner import GameOutcome
+    from commander_lab.sim import never_started, set_aside
+    d = tmp_path / "20261216-135136-g05-3936"
+    d.mkdir()
+    out = GameOutcome(game_id=d.name, status="failed", termination_reason="engine_error", game_dir=d)
+    assert never_started(out)
+    assert not never_started(GameOutcome(game_id="x", status="failed", termination_reason="engine_error", turns=12))
+    assert not never_started(GameOutcome(game_id="x", status="timeout", termination_reason="max_turns"))
+    set_aside(out)
+    assert not d.exists() and (tmp_path / ("aborted-" + d.name)).is_dir()
+    assert not list(tmp_path.glob("2026*"))

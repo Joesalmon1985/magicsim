@@ -35,6 +35,22 @@ def shard_of(text: str | None) -> tuple[int, int] | None:
     return k, n
 
 
+def never_started(out: GameOutcome) -> bool:
+    """A game the engine failed before its first turn: an infrastructure failure, not a result."""
+    return out.status == "failed" and out.termination_reason in ("engine_error", "session_start_failed") \
+        and not out.turns
+
+
+def set_aside(out: GameOutcome) -> None:
+    """Move a game that never started out of the run's game records (to aborted-<game id>), keeping it."""
+    d = out.game_dir
+    if d is not None and d.exists():
+        try:
+            d.rename(d.with_name("aborted-" + d.name))
+        except OSError:
+            pass          # a file still open (Windows): the gate then reads it as a failed game
+
+
 def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine | None = None) -> dict[str, Any]:
     run_id = run_id or time.strftime("sim-%Y%m%d-%H%M%S")
     run_dir = Path(cfg.sim.output_dir) / run_id
@@ -59,6 +75,12 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
     shard = shard_of(os.environ.get("COMMANDER_LAB_SHARD"))
     if shard is not None:
         queue = [i for i in queue if i % shard[1] == shard[0]]
+    # COMMANDER_LAB_GAMES="2,5,6": only these game numbers (1-based) of the run, e.g. to replay games that never started
+    only = os.environ.get("COMMANDER_LAB_GAMES")
+    if only:
+        wanted = {int(x) - 1 for x in only.split(",") if x.strip()}
+        queue = [i for i in queue if i in wanted]
+    attempts: dict[int, int] = {}
 
     def worker(wid: int) -> None:
         if cfg.perf.persistent_session:
@@ -179,6 +201,15 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                 if out.status != "completed" or session.broken:
                     session.stop()
                     session = None
+                if never_started(out) and attempts.get(idx, 0) < 2:
+                    # the game failed before its first turn (gate run csi-dev40e: 'Bridge processor is shut down' at
+                    # join_table while eight shards started at once): set its record aside and play it again
+                    attempts[idx] = attempts.get(idx, 0) + 1
+                    set_aside(out)
+                    log(f"game {game_id}: never started; playing game {idx + 1} again")
+                    with lock:
+                        queue.insert(0, idx)
+                    continue
                 with lock:
                     results.append(out)
                 log(f"game {game_id}: {out.status} ({out.termination_reason}) winner={out.winner} turns={out.turns}")
