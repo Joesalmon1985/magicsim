@@ -535,7 +535,7 @@ def test_cedh_configs_load_and_name_existing_decks_and_agents():
     from commander_lab.config import load_config, validate_config
 
     paths = sorted((ROOT / "configs/cedh").rglob("*.toml"))
-    assert len(paths) == 23       # 4 pods, 4 goldfish, 4 human goldfish, mixed power, 10 ablations
+    assert len(paths) == 24       # 4 pods, 4 goldfish, 4 human goldfish, mixed power, Blue Farm mirror, 10 ablations
     for p in paths:
         cfg = load_config(p)
         validate_config(cfg)
