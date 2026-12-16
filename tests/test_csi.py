@@ -874,3 +874,29 @@ def test_a_spirit_guide_pays_from_hand_through_the_mana_plan():
         pay(st.before, card_cost(st.act.card, agent.catalogue), trace=tr)
         uses += [n for n, _c in tr]
     assert "Simian Spirit Guide" in uses and ssg["id"], uses
+
+
+def test_a_treasure_token_is_a_mana_source():
+    # csi-dev40i g03: the Oracle trigger on the stack, Demonic Consultation in hand, every land tapped and a Treasure
+    # token untapped: the model saw no {B} and the planned Consultation looked unpayable
+    from tests.test_competitive import _replay
+    from commander_lab.agents.csi.model import Act, apply
+    fx = json.loads((ROOT / "tests/fixtures/csi-plan-trigger-g03.json").read_text(encoding="utf-8"))
+    raw = list(fx.values())[0]
+    agent = csi_agent()
+    seen = {}
+    orig = type(agent)._plan_execute
+
+    def spy(self, ctx, kind):
+        seen["s"] = self._plan_state(ctx)
+        return orig(self, ctx, kind)
+    type(agent)._plan_execute = spy
+    try:
+        req = _replay(raw)
+        req.player_name = "BlueFarm"
+        agent.decide(req)
+    finally:
+        type(agent)._plan_execute = orig
+    s = seen["s"]
+    assert any(x.name == "Treasure Token" for x in s.sources), s.sources
+    assert apply(s, Act("cast", "Demonic Consultation"), agent.catalogue) is not None

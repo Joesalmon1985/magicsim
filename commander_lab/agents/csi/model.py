@@ -297,6 +297,9 @@ def colours_of(name: str, catalogue: Any) -> str:
     return "".join(p for p in "WUBRG" if any(p in x for x in card_cost(name, catalogue).pips))
 
 
+TREASURES = ("Treasure Token", "Treasure")
+
+
 def source_for_permanent(name: str, card: dict | None = None, opp: str = "", catalogue: Any = None) -> Src | None:
     """The mana source an untapped permanent of ours is, in this model."""
     k = knowledge(name)
@@ -314,6 +317,10 @@ def source_for_permanent(name: str, card: dict | None = None, opp: str = "", cat
             return Src(name, cols) if cols else None
         if k.fx == "petal":
             return Src(name, ANY, one_shot=True)
+    if name in TREASURES:
+        # sacrifice: one mana of any colour (Smothering Tithe, Professional Face-Breaker; csi-dev40i g03: unseen, a
+        # planned Demonic Consultation looked unpayable and the plan was abandoned with the Oracle trigger waiting)
+        return Src(name, ANY, one_shot=True)
     prod = (card or {}).get("produces") or []
     if prod:
         cols = ANY if "any" in prod else "".join(c for c in prod if c in ANY) or "C"
