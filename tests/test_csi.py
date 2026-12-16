@@ -564,3 +564,17 @@ def test_colourless_sources_pay_first_and_a_source_with_a_painless_colourless_tw
     d = csi_agent().decide(req)
     plan = d.params.get("mana_plan", "").split(",")
     assert plan[0] == "p43" and plan[-1] == "p45:1", plan
+
+
+def test_a_bargained_beseech_on_the_stack_resolves_into_its_free_cast():
+    # csi-dev40e g34: the bargained Beseech (the verified Oracle line) was valued as a tutor to hand, a win next turn;
+    # the staple's Intuition in response took the Oracle out of the library and Beseech found Diabolic Intent
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40e-g34-bargained.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    a = csi_agent()
+    for key in ("g34e:141", "g34e:142", "g34e:143", "g34e:145"):
+        req = _replay(fx[key])
+        req.player_name = "BlueFarm"
+        d = a.decide(req)
+    assert _pick(fx["g34e:145"], d) != "Intuition", d.rationale
+    assert json.loads(d.plan)["csi"]["baseline"] >= 1000.0

@@ -181,6 +181,11 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_stats["levels"][str(level)] = self.csi_stats["levels"].get(str(level), 0) + 1
         if csi is not None:
             self._note_tutor_pick(ctx, verdict.action)
+        if kind == "ask" and (req.message or "").lower().startswith("bargain") and verdict.action.get("choice") == "yes":
+            # Beseech the Mirror on the stack now casts its find free (model.resolve_stack; csi-dev40e g34: the
+            # bargained Beseech was valued as a tutor to hand, a win next turn, and Intuition in response took the
+            # Oracle it was to find)
+            self.memory.__dict__["csi_bargained"] = (ctx.view.turn, "Beseech the Mirror")
         st: CedhState | None = getattr(ctx, "cedh", None)
         details: dict[str, Any] = {"kind": kind, "lead": verdict.lead, "total": verdict.total,
                                    "contributions": [{k: v for k, v in c.items() if k != "features"}

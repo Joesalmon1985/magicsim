@@ -99,8 +99,11 @@ class CsiSpecialist(Specialist):
             targets = {k: v[1] for k, v in ctx.memory.__dict__.get("csi_pending", {}).items()
                        if v[0] == ctx.view.turn}
 
+            bg = ctx.memory.__dict__.get("csi_bargained")
+            paid = frozenset([bg[1]]) if bg and bg[0] == ctx.view.turn else frozenset()
+
             def after_stack(x: AState) -> AState:
-                return replace(resolve_stack(x, names, cat, targets), sorcery=True)
+                return replace(resolve_stack(x, names, cat, targets, paid), sorcery=True)
             base = V.value(after_stack(s), horizon=not csi.base.win_now.won)
         else:
             base = V.value(_passive(s, V), horizon=not csi.base.win_now.won)

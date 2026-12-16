@@ -461,7 +461,8 @@ def _move(s: AState, name: str, to: str) -> AState:
     return replace(s, hand=tuple(hand))
 
 
-def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str, str] | None = None) -> AState:
+def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str, str] | None = None,
+                  bargained_spells: frozenset[str] = frozenset()) -> AState:
     """`s` once our spells `names` (top first) have resolved: rituals, Rain of Filth, a tutor's planned target, a
     permanent into play with its mana (Mox Diamond discarding its planned land, else a land in hand)."""
     for n in names:
@@ -469,6 +470,12 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
         if k is None or k.fx in ("none", "oracle_partner", "oracle"):
             continue
         tgt = (targets or {}).get(n, "")
+        if n in bargained_spells and k.params.get("kind") == "beseech" and tgt in s.library:
+            # the bargain is paid already: the find is cast free (or it goes to hand when that cannot be done)
+            s2 = replace(s, hand=s.hand + (tgt,), library=s.library - {tgt}, library_size=s.library_size - 1)
+            free = beseech_free(s2, tgt, catalogue) if card_cost(tgt, catalogue).total <= 4 else None
+            s = free if free is not None else s2
+            continue
         if k.fx == "mox_diamond" and tgt not in s.hand:
             tgt = next((h for h in s.hand if "Land" in card_types(h, catalogue)), "")
         nxt = _resolve_cast(replace(s, hand=s.hand + (n,)), Act("cast", n, tgt), catalogue, s.trail)
