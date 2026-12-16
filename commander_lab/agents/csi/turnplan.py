@@ -48,6 +48,7 @@ class TurnPlan:
     steps: list[Step]
     idx: int = 0                        # the next step to take
     issued: Act | None = None           # the last step handed to XMage, checked at the next decision
+    issued_gy: int = -1                 # our graveyard's size when it was handed over (an escape exiles fuel)
     picking: Act | None = None          # the last step with a target or pile: its prompts follow the plan
     log: list[str] = field(default_factory=list)
 
@@ -153,10 +154,12 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
     on_stack = {str(it.get("name")) for it in ours}
     a = plan.issued
     if a is not None:
-        # the monitor: did the last step happen? A cast still in hand (or an escape still in the graveyard) and
+        # the monitor: did the last step happen? A cast still in hand (or an escape still in the graveyard with no
+        # fuel exiled: an escaped instant that resolved is back in the graveyard, csi-dev40l g10's Brain Freeze) and
         # not on the stack was undone by XMage, a refused payment
         undone = (a.kind == "cast" and a.card in s.hand and a.card not in on_stack and a.card not in s.battlefield) \
-            or (a.kind == "escape" and a.card in s.graveyard and a.card not in on_stack) \
+            or (a.kind == "escape" and a.card in s.graveyard and a.card not in on_stack
+                and len(s.graveyard) >= plan.issued_gy) \
             or (a.kind in ("land", "fetch") and a.card in s.hand)
         if undone:
             return Move("abandon", reason=f"payment or engine refused: {a.label()}")

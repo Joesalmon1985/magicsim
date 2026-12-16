@@ -913,3 +913,19 @@ def test_a_plan_pick_never_answers_a_discard():
     names = ["Brain Freeze", "Fellwar Stone"]
     assert prompt_pick(plan, names, "Select card to discard (selected 0 of 14)") is None
     assert prompt_pick(plan, names, "Select a card") == "Brain Freeze"
+
+
+def test_an_escaped_instant_back_in_the_graveyard_is_not_a_refused_payment():
+    # csi-dev40l g10: Brain Freeze escaped and resolved under Underworld Breach is back in the graveyard; the monitor
+    # took it for a refused escape and abandoned the plan. An escape that exiled its fuel happened
+    from commander_lab.agents.csi.model import AState, Act
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan, next_action
+    gy = frozenset({"Brain Freeze", "A", "B", "C", "D"})
+    s0 = AState(hand=(), sources=(), graveyard=gy, my_turn=True, sorcery=True)
+    plan = TurnPlan(turn=4, objective="verified win", kind="victory", steps=[Step(Act("escape", "Brain Freeze"), s0, s0)])
+    plan.idx = 1
+    plan.issued, plan.issued_gy = Act("escape", "Brain Freeze"), len(gy)
+    s1 = AState(hand=(), sources=(), graveyard=frozenset({"Brain Freeze", "D"}), my_turn=True, sorcery=True)
+    assert next_action(plan, s1, [], [], "BlueFarm", None, lambda c, a, s: []).kind != "abandon"
+    plan.issued = Act("escape", "Brain Freeze")
+    assert next_action(plan, s0, [], [], "BlueFarm", None, lambda c, a, s: []).kind == "abandon"

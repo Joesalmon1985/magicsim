@@ -318,6 +318,7 @@ class CsiPlayer(CompetitivePlayer):
                 pend = ctx.memory.__dict__.setdefault("csi_pending", {})
                 pend[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
             plan.issued = a
+            plan.issued_gy = len(s.graveyard)
             plan.picking = a if a.target else None
             plan.idx += 1
             tp["steps"] += 1
