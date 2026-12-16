@@ -351,6 +351,7 @@ class CsiPlayer(CompetitivePlayer):
             return _tap_order(modelled, mana_taps(ctx.view, st.mana))
         plan = super()._mana_plan_for(ctx, st, action)
         if plan:
+            plan = self._checked_plan(ctx, st, action, plan)
             return _tap_order(plan, mana_taps(ctx.view, st.mana))
         chosen = str(action.get("choice", ""))
         c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
@@ -375,6 +376,37 @@ class CsiPlayer(CompetitivePlayer):
                 return _tap_order(explicit, taps)
         return None
 
+    def _checked_plan(self, ctx: Context, st: CedhState, action: dict[str, Any], plan: str) -> str:
+        """The competitive plan when its taps can pay the spell; otherwise the model's own payment, when that can
+        (csi-fresh100 g43: the Breach loop's Brain Freeze, {1}{U}, was to be paid with Gemstone Caverns, which makes
+        a colour only with a luck counter, and Starting Town's {C} ability; XMage undid the cast and the loop ran
+        out of fuel). The tap options count Caverns without a luck counter as {C}."""
+        if pool(ctx):
+            return plan                     # floating mana may pay what the plan does not list
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None or c.get("action") not in ("cast", "activate", "commander"):
+            return plan
+        name = str(c.get("name") or "")
+        e = self.catalogue.get(name) if self.catalogue else None
+        cost = (e or {}).get("mana_cost") or ""
+        if not cost:
+            return plan
+        cost_p = parse_cost(cost)
+        if cost_p.x or cost_p.phyrexian or not cost_p.pips:
+            return plan
+        taps = _true_taps(ctx, mana_taps(ctx.view, st.mana))
+        if _plan_pays(plan, taps, cost_p) is not False:
+            return plan
+        from .model import card_cost, pay as model_pay
+        trace: list = []
+        if model_pay(self._plan_state(ctx), card_cost(name, self.catalogue), trace=trace) is None or not trace:
+            return plan
+        alt = self._trace_plan(ctx, st, trace)
+        if alt and _plan_pays(alt, taps, cost_p):
+            return alt
+        return plan
+
     def _modelled_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """The model's payment (source, colour) as the bridge's mana_plan: each source by permanent id, with the
         ability that makes the colour when it has several. None when a source cannot be matched (a spirit guide
@@ -389,6 +421,11 @@ class CsiPlayer(CompetitivePlayer):
             trace = self._guide_trace(ctx, action)
         if not trace:
             return None
+        return self._trace_plan(ctx, st, trace)
+
+    def _trace_plan(self, ctx: Context, st: CedhState, trace: list) -> str | None:
+        """A model payment trace [(source, colour)] as the bridge's mana_plan, or None when a source cannot be
+        matched."""
         taps = mana_taps(ctx.view, st.mana)
         free = [p for p in ctx.view.me.battlefield if not p.tapped]
         out = []
@@ -456,6 +493,53 @@ class CsiPlayer(CompetitivePlayer):
 
 
 MANA_TYPE = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
+
+
+def _true_taps(ctx: Context, taps: dict) -> dict:
+    """The tap options with Gemstone Caverns making {C} when it has no luck counter (the competitive tap options read
+    its rules text, which names any colour)."""
+    from dataclasses import replace as dc_replace
+    from ..competitive.mana import Unit
+    out = dict(taps)
+    for p in ctx.view.me.battlefield:
+        if str(p.id) in out and any("luck counter on it, instead add" in str(r).lower() for r in (p.rules or [])) \
+                and not any("luck" in str(k).lower() and v for k, v in (p.counters or {}).items()):
+            out[str(p.id)] = [dc_replace(t, units=[Unit(p.name, frozenset({"C"}))]) for t in out[str(p.id)]]
+    return out
+
+
+def _plan_pays(plan: str, taps: dict, cost) -> bool | None:
+    """Whether the taps a mana plan names can pay `cost`'s coloured pips and its generic: None when an entry cannot
+    be judged (a card in hand, an unknown source or ability)."""
+    colour_of = {v: k for k, v in MANA_TYPE.items()}
+    units: list[frozenset] = []
+    for entry in (e for e in plan.split(",") if e):
+        sid, _, idx = entry.partition(":")
+        if sid.isupper():
+            if sid not in colour_of:
+                return None
+            units.append(frozenset({colour_of[sid]}))
+            continue
+        opts = taps.get(sid)
+        if not opts:
+            return None
+        if idx == "":
+            # XMage picks the ability: any colour one of them makes
+            best = max(opts, key=lambda o: len(o.units))
+            cols = frozenset().union(*(u.colors for o in opts for u in o.units))
+            units += [cols] * len(best.units)
+            continue
+        t = next((o for o in opts if str(o.index) == idx), None)
+        if t is None:
+            return None
+        units += [frozenset(u.colors) for u in t.units]
+    pips = sorted(cost.pips, key=len)
+
+    def fit(i: int, used: frozenset) -> bool:
+        if i == len(pips):
+            return len(units) - len(used) >= cost.generic
+        return any(fit(i + 1, used | {j}) for j, u in enumerate(units) if j not in used and u & pips[i])
+    return fit(0, frozenset())
 
 
 def _tap_order(plan: str, taps: dict) -> str:

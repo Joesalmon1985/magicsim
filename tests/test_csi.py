@@ -1050,3 +1050,17 @@ def test_a_planned_escape_is_cast_from_hand_when_the_card_went_there():
     stack = [{"name": "Thassa's Oracle", "ability_text": "When Thassa's Oracle enters", "controller": "BlueFarm"}]
     mv = next_action(plan, s, choices, stack, "BlueFarm", csi_agent().catalogue, _acts_for_choice)
     assert mv.kind == "choice" and mv.act.kind == "cast", mv
+
+
+def test_a_competitive_mana_plan_that_cannot_pay_is_replaced_by_the_models():
+    # csi-fresh100 g43: the Breach loop's Brain Freeze ({1}{U}) was to be paid with Gemstone Caverns (no luck counter:
+    # {C} only) and Starting Town's {C} ability; XMage undid the cast and the loop ran out of fuel. Starting Town's
+    # coloured ability pays the {U}
+    fx = json.loads((ROOT / "tests/fixtures/csi-fresh-g43-caverns.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    req = _replay(fx["g43f:151"])
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
+    assert _pick(fx["g43f:151"], d) == "Brain Freeze", d.rationale
+    assert "p59:1" in str(d.params.get("mana_plan")), d.params
