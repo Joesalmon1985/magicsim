@@ -65,7 +65,7 @@ class Params:
     dig_life_floor: int = 12
     route_breadth: float = 0.5
     decision_nodes: int = 15000        # search nodes one decision may spend before searches are cut short
-    decision_ms: int = 0               # wall time (ms) a decision's next-turn searches may take, win-now searches 3x;
+    decision_ms: int = 0               # wall time (ms) a decision's next-turn searches may take (win-now: uncut);
                                        # 0: off (deterministic replays; csi-001.toml sets it)
     spent_budget: int = 40          # Ad Nauseam / Necropotence stop paying life here
 
@@ -211,7 +211,9 @@ class Valuer:
             # while the cards are evaluated a win-now search also stops at one allowance (csi-dev40c g04: with
             # stacked Necropotence activations each priority took 5-9 s, evaluations searching up to four)
             cap = self.p.decision_nodes if self.strict else 2 * self.p.decision_nodes
-            if (budget is not None and (used > self.p.decision_nodes or self.late())) or used > cap or self.late(3):
+            # wall time cuts only next-turn searches: a win this turn can need seconds (csi-dev40a g09 row 331: the
+            # Flash Photography win took 2.9 s, and a 1.5 s cut lost it)
+            if (budget is not None and (used > self.p.decision_nodes or self.late())) or used > cap:
                 # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
                 # search for a win this turn keeps its full budget up to four times the decision budget
                 self.exhausted += 1

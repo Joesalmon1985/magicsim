@@ -43,6 +43,7 @@ def _deck():
 def csi_agent():
     from tests.test_competitive import deck_lines
     a = CsiPlayer(catalogue=_catalogue())
+    a.csi_params.decision_ms = 0       # replays stay deterministic, whatever else the machine is running
     cmd, decklist = deck_lines("bluefarm")
     a.on_game_start(SeatInfo(game_id="t", seat=0, name="BlueFarm", commander=" + ".join(cmd), decklist=decklist))
     return a
@@ -592,7 +593,7 @@ def test_a_decision_past_its_wall_time_cuts_next_turn_searches_short():
     V.start_decision()
     assert not V.late()
     V.t_mark = _t.perf_counter() - 0.1
-    assert V.late() and not V.late(3)
+    assert V.late()
     V.start_decision(whole=False)      # the action allowance keeps the decision's clock
     assert V.late()
     V.start_decision()
