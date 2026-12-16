@@ -886,6 +886,24 @@ def may_win(s: AState, catalogue: Any) -> bool:
     return False
 
 
+TYMNA = "Tymna the Weaver"
+COMMANDER_CREATURES = (TYMNA, "Kraum, Ludevic's Opus")
+
+
+def tymna_draws(s: AState) -> int:
+    """Cards Tymna draws after our next combat: one per opponent hit, a creature at each (inert goldfish seats never
+    block), at most three opponents; none without Tymna in play."""
+    return min(3, s.creatures) if TYMNA in s.battlefield else 0
+
+
+def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
+    """A commander cast from the command zone (Tymna, Kraum): paid now, on the battlefield as a creature."""
+    paid = pay(s, parse(cost))
+    if paid is None:
+        return None
+    return replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1)
+
+
 def next_turn(s: AState, draw: str | None = None) -> AState:
     """Our next turn: everything untaps (one-shots stay spent), a new land drop, and one draw (the known top card,
     or `draw` when the planner enumerates library cards)."""

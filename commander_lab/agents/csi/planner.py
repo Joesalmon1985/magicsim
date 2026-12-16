@@ -25,7 +25,7 @@ from typing import Any
 
 from .knowledge import knowledge
 from .model import (replace, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
-                    card_types, dig_probability, may_win, next_turn, relevant_cards, src_colours)
+                    card_types, dig_probability, may_win, next_turn, relevant_cards, src_colours, tymna_draws)
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
     "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
@@ -262,6 +262,12 @@ class Valuer:
             if r.won:
                 p += (1.0 - r.risk) / lib
                 wins.append(c)
+        extra = tymna_draws(s)
+        if extra and 0.0 < p < 1.0:
+            # Tymna's draws after combat (csi-dev40e: Tymna never reached play in 12 of 35 games; the model valued her
+            # at nothing): k draws win about 1 - (1 - p)^k when one draw wins with p
+            p = 1.0 - (1.0 - p) ** (1 + extra)
+            detail["tymna_draws"] = extra
         if dig is not None:
             p = max(p, dig)
         detail.update({"draws_that_win": wins[:12], "n_winning_draws": len(wins), "without_draw": bool(p_blank)})

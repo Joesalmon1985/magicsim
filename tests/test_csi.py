@@ -618,3 +618,18 @@ def test_ad_nauseam_reveals_on_while_the_pieces_in_hand_cannot_win_this_turn():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert d.params.get("choice") == "yes", d.rationale
+
+
+def test_tymna_from_the_command_zone_is_valued_by_her_draws():
+    # csi-dev40e: Tymna never reached play in 12 of 35 games; the model gave her no value (g16 turn 5 cast nothing
+    # while she was castable). Her draws after combat now raise the next-turn win probability
+    from commander_lab.agents.csi.model import tymna_draws
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40e-g16-tymna.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    req = _replay(fx["g16e:67"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(fx["g16e:67"], d) == "Tymna the Weaver", d.rationale
+    s = AState(hand=(), sources=(), tapped=(), pool=(), graveyard=frozenset(), exile=frozenset(),
+               library=frozenset(), library_size=60, battlefield=frozenset({"Tymna the Weaver"}), creatures=4)
+    assert tymna_draws(s) == 3

@@ -19,7 +19,7 @@ from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .knowledge import knowledge
-from .model import (replace, LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+from .model import (replace, COMMANDER_CREATURES, cast_from_command, LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, pay, resolve_stack,
                     fetch_targets, land_source)
 
@@ -117,6 +117,12 @@ class CsiSpecialist(Specialist):
         # decision's search budget goes to the most promising actions
         pairs = []
         for i, c in enumerate(ctx.choices):
+            if _name(c) in COMMANDER_CREATURES and _casts_commander(c):
+                # a commander from the command zone: Tymna draws per opponent hit from next turn (model.tymna_draws)
+                nxt = cast_from_command(s, _name(c), _commander_cost(ctx, _name(c)))
+                if nxt is not None:
+                    pairs.append((V.value(nxt, horizon=False).value, i, c, Act("cast", _name(c)), nxt))
+                continue
             for a in _acts_for_choice(c, opts, s):
                 nxt = apply(s, a, cat)
                 if nxt is not None:
@@ -507,6 +513,27 @@ def _searchable(name: str, k, catalogue) -> bool:
         return False
     max_mv = k.params.get("max_mv")
     return max_mv is None or card_cost(name, catalogue).total <= max_mv
+
+
+def _casts_commander(c: dict) -> bool:
+    """The engine offers a commander from the command zone as 'activate: Cast <name>' (or 'commander')."""
+    return c.get("action") == "commander" or any(str(x).startswith("Cast ") for x in c.get("playable_abilities") or [])
+
+
+def _commander_cost(ctx: Context, name: str) -> str:
+    """The commander's mana cost plus {2} for each time it has left the battlefield this game (commander tax)."""
+    mem = ctx.memory.__dict__
+    seen, tax = mem.setdefault("csi_cmd_seen", set()), mem.setdefault("csi_cmd_tax", {})
+    now = {p.name for p in ctx.view.me.battlefield}
+    for n in COMMANDER_CREATURES:
+        if n in seen and n not in now:
+            tax[n] = tax.get(n, 0) + 1
+            seen.discard(n)
+        elif n in now:
+            seen.add(n)
+    e = ctx.catalogue.get(name) if ctx.catalogue else None
+    base = (e or {}).get("mana_cost") or ""
+    return ("{%d}" % (2 * tax[name]) if tax.get(name) else "") + base
 
 
 def _resolving_source(ctx: Context) -> str | None:
