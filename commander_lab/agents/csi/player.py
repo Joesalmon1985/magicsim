@@ -32,7 +32,7 @@ from .context import StrategicContext, build_context
 from .knowledge import knowledge
 from .planner import Params, Valuer
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt
-from .turnplan import TurnPlan, make_plan, next_action, prompt_pick
+from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -69,6 +69,8 @@ class CsiPlayer(CompetitivePlayer):
                                                          "aborted": {}, "prompts": 0}}
         self.turn_plan: TurnPlan | None = None
         self.turn_plans_enabled = bool(self._param("csi_turn_plan", 1.0))
+        self.dev_plans_enabled = bool(self._param("csi_dev_plan", 0.0))
+        self.dev_planned: tuple | None = None
 
     def describe(self) -> dict[str, Any]:
         d = super().describe()
@@ -167,7 +169,15 @@ class CsiPlayer(CompetitivePlayer):
         if plan_rec is None and csi is not None and kind == "priority" and self.turn_plan is None \
                 and csi.base.win_now.won and self.turn_plans_enabled:
             # a planning point with a verified win this turn: commit to it as the turn plan
-            plan_rec, plan_event = self._plan_start(ctx, csi)
+            plan_rec, started = self._plan_start(ctx, csi)
+            plan_event = "; ".join(x for x in (plan_event, started) if x)
+        elif plan_rec is None and csi is not None and kind == "priority" and self.turn_plan is None \
+                and self.dev_plans_enabled and ctx.view.my_turn and ctx.view.is_main_phase and not ctx.view.stack \
+                and self.dev_planned != (ctx.view.turn, csi.fingerprint):
+            # a planning point on a development turn: the sequence that most raises the chance to win later
+            self.dev_planned = (ctx.view.turn, csi.fingerprint)
+            plan_rec, started = self._plan_development(ctx, csi)
+            plan_event = "; ".join(x for x in (plan_event, started) if x)
         recs: list[Recommendation] = []
         bulk = len(ctx.choices) > BULK
         for sp in ([] if plan_rec is not None else self.specialists):
@@ -257,6 +267,21 @@ class CsiPlayer(CompetitivePlayer):
         self.turn_plan = plan
         self.csi_stats["turn_plans"]["made"] += 1
         plan.log.append(f"T{ctx.view.turn} planned {plan.objective}: " + " ; ".join(plan.labels()))
+        rec, event = self._plan_execute(ctx, "priority")
+        return rec, (f"planned {plan.objective}; " + event) if event else f"planned {plan.objective}"
+
+    def _plan_development(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
+        from .planner import _tutor_relevance
+        relevant = _tutor_relevance(csi.state, self.catalogue) | {n for n, _v in csi.tutor_targets}
+        plan = plan_development(csi.state, self.csi_valuer, self.catalogue, relevant, ctx.view.turn,
+                                max_steps=int(self._param("csi_dev_plan_steps", 5)),
+                                margin=self._param("csi_progress_margin", 1.0))
+        if plan is None:
+            return None, ""
+        self.turn_plan = plan
+        self.csi_stats["turn_plans"]["made"] += 1
+        self.csi_stats["turn_plans"]["development"] = self.csi_stats["turn_plans"].get("development", 0) + 1
+        plan.log.append(f"T{ctx.view.turn} planned {plan.objective}")
         rec, event = self._plan_execute(ctx, "priority")
         return rec, (f"planned {plan.objective}; " + event) if event else f"planned {plan.objective}"
 

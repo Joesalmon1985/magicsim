@@ -91,6 +91,49 @@ def make_plan(s: AState, acts: tuple[Act, ...], catalogue: Any, turn: int, objec
     return TurnPlan(turn=turn, objective=objective, kind=kind, steps=steps)
 
 
+# steps after which the rest of the turn is planned afresh: they bring unknown cards (a draw, a wheel, a dig)
+REVEALS = ("draw", "wheel", "ad_nauseam", "necro", "borne")
+
+
+def plan_development(s: AState, valuer: Any, catalogue: Any, relevant: set[str] | None, turn: int,
+                     max_steps: int = 5, margin: float = 1.0, shortlist: int = 4) -> TurnPlan | None:
+    """A development turn with no win this turn: the sequence of actions that most raises the plan value (the
+    probability of winning on a later turn, the planner's next-turn horizon), chosen one step at a time on the
+    model's state after the steps before, so every step's payment leaves what the later ones need. It stops at the
+    first step that no longer beats ending the turn by `margin`, and after any step that reveals unknown cards."""
+    from .knowledge import knowledge
+    from .model import actions
+    from .specialist import _passive
+    acts: list[Act] = []
+    cur = s
+    for _ in range(max_steps):
+        stay = valuer.value(_passive(cur, valuer)).value
+        cands = []
+        for a in actions(cur, catalogue, relevant):
+            if a.kind not in SCRIPTABLE:
+                continue
+            nxt = apply(cur, a, catalogue)
+            if nxt is not None:
+                cands.append((valuer.value(nxt, horizon=False).value, a, nxt))
+        cands.sort(key=lambda t: -t[0])
+        best = None
+        for _cheap, a, nxt in cands[:shortlist]:
+            v = valuer.value(nxt).value
+            if best is None or v > best[0]:
+                best = (v, a, nxt)
+        if best is None or best[0] < stay + margin:
+            break
+        acts.append(best[1])
+        cur = best[2]
+        k = knowledge(best[1].card)
+        if k is not None and k.fx in REVEALS:
+            break
+    if not acts:
+        return None
+    return make_plan(s, tuple(acts), catalogue, turn, "development: " + " ; ".join(a.label() for a in acts),
+                     kind="development")
+
+
 @dataclass
 class Move:
     """What the executor wants: take a choice, pass priority, or give the decision back (abandon / done)."""
@@ -119,6 +162,9 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
     if theirs:
         return Move("abandon", reason=f"opponent interaction: {theirs[0].get('name')} on the stack")
     if plan.idx >= len(plan.steps):
+        if ours:
+            # the last step still on the stack: its search, pile or loop follows the plan once it resolves
+            return Move("pass", reason=f"waiting for {', '.join(sorted(on_stack))} to resolve")
         if plan.steps and plan.steps[-1].act.card == "Underworld Breach":
             # the model counts the Breach loop as one action: the loop executor (breach_loop) runs it from here
             return Move("done", reason="Underworld Breach resolved: the loop executor takes over")
@@ -165,4 +211,5 @@ def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
     return None
 
 
-__all__ = ["Move", "SCRIPTABLE", "Step", "TurnPlan", "make_plan", "next_action", "prompt_pick", "ORACLE"]
+__all__ = ["Move", "REVEALS", "SCRIPTABLE", "Step", "TurnPlan", "make_plan", "next_action", "plan_development",
+           "prompt_pick", "ORACLE"]

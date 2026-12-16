@@ -785,7 +785,7 @@ def test_turn_plan_scripts_and_executes_an_oracle_consultation_win():
     assert picks[5][0] == "Thassa's Oracle" and out[5][1].params.get("mana_plan")
     assert picks[6][0] == "no" and "waiting for Thassa's Oracle's trigger" in picks[6][1]
     assert picks[7][0] == "Demonic Consultation"
-    assert picks[8][1].startswith("plan done")
+    assert picks[8][0] == "no" and picks[8][1].startswith("waiting for Demonic Consultation")
     tp = agent.csi_stats["turn_plans"]
     assert tp["made"] == 1 and tp["steps"] == 4 and tp["aborted"] == {}
 
@@ -796,5 +796,23 @@ def test_turn_plan_hands_the_breach_loop_to_the_loop_executor():
     agent, out = _play_rows("csi-plan-breach-g10.json")
     assert out[0][2].startswith("planned verified win (breach_led_brainfreeze)") and _pick(out[0][0], out[0][1]) == "Lotus Petal"
     assert _pick(out[3][0], out[3][1]) == "Underworld Breach"
-    assert "loop executor takes over" in out[4][2]
-    assert _pick(out[5][0], out[5][1]) == "Brain Freeze"
+    assert "waiting for Underworld Breach to resolve" in out[4][2]
+    assert "loop executor takes over" in out[5][2] and _pick(out[5][0], out[5][1]) == "Brain Freeze"
+
+
+def test_a_development_turn_is_planned_and_its_search_follows_the_plan():
+    # csi-dev40h g05 turn 2 (development plans on): Gamble for Thassa's Oracle is the turn's plan; the plan waits
+    # for Gamble to resolve and picks the Oracle at its search
+    from tests.test_competitive import _replay
+    rows = json.loads((ROOT / "tests/fixtures/csi-plan-dev-g05.json").read_text(encoding="utf-8"))
+    agent = csi_agent()
+    agent.dev_plans_enabled = True
+    events = []
+    for k in ("21", "22", "23"):
+        req = _replay(rows[k])
+        req.player_name = "BlueFarm"
+        d = agent.decide(req)
+        events.append((_pick(rows[k], d), (json.loads(d.plan).get("turn_plan") or {}).get("event", "")))
+    assert events[0][0] == "Gamble" and events[0][1].startswith("planned development: cast Gamble -> Thassa's Oracle")
+    assert events[1][0] == "no" and "waiting for Gamble" in events[1][1]
+    assert events[2] == ("Thassa's Oracle", "picked Thassa's Oracle")

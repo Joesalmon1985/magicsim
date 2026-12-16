@@ -28,6 +28,8 @@ CSI_PARAMS = [
     ("csi_spent_budget", 40, "node budget of a next-turn search once the decision budget is spent"),
     ("csi_decision_ms", 500, "wall time (ms) for next-turn searches in one decision before they are cut short (win-now searches are not)"),
     ("csi_turn_plan", 1, "commit to a verified win this turn as a turn plan and execute it step by step (turnplan.py); 0: decide each action afresh"),
+    ("csi_dev_plan", 0, "on a turn with no win, plan the development sequence that most raises the chance to win later, and execute it (turnplan.plan_development)"),
+    ("csi_dev_plan_steps", 5, "the most steps a development plan scripts before planning afresh"),
     ("csi_progress_margin", 1.0, "minimum value gain for a level-5 progress endorsement"),
     ("csi_veto_margin", 4.0, "value loss that vetoes an action at level 4"),
     ("csi_next_turn_execution", 0.6, "next-turn win probability treated as executing a winning sequence (level 3)"),
