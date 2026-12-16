@@ -993,3 +993,16 @@ def test_necropotence_pays_for_the_cards_the_next_turn_chance_counts():
     req.player_name = "BlueFarm"
     d = agent.decide(req)
     assert _pick(fx["g27m:217"], d) != "Necropotence", d.rationale
+
+
+def test_starting_town_enters_tapped_after_our_third_turn():
+    # csi-fresh100 g68: Starting Town played on turn 10 was to pay Tainted Pact's {B} in answer to the Oracle's
+    # trigger; it entered tapped and the trigger resolved with Pact in hand
+    from dataclasses import replace
+    from commander_lab.agents.csi.model import AState, Act, apply, next_turn
+    cat = csi_agent().catalogue
+    early = AState(hand=("Starting Town",), sources=(), my_turn=True, own_turn=3)
+    late = replace(early, own_turn=10)
+    assert any(x.name == "Starting Town" for x in apply(early, Act("land", "Starting Town"), cat).sources)
+    assert not any(x.name == "Starting Town" for x in apply(late, Act("land", "Starting Town"), cat).sources)
+    assert next_turn(early).own_turn == 4

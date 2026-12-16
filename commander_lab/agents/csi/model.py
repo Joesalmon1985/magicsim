@@ -115,6 +115,7 @@ class AState:
     life: int = 40
     sorcery: bool = True              # our main phase with an empty stack
     my_turn: bool = True
+    own_turn: int = 0                 # our turn number (0: unknown); Starting Town enters tapped after our third
     storm: int = 0
     breach: bool = False
     flash: int = 0                    # spells as though they had flash: 2 all (Borne Upon a Wind), 1 noncreature
@@ -550,7 +551,10 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             types = {t for n in s.battlefield for t in DUAL_TYPES.get(n, ())}
             if not types & set(k.params["tapped_unless"]):
                 src = None
-        if k is not None and k.params.get("untapped_turns") and not s.my_turn:
+        if k is not None and k.params.get("untapped_turns") and \
+                (not s.my_turn or s.own_turn > int(k.params["untapped_turns"])):
+            # Starting Town enters tapped after our third turn (csi-fresh100 g68: played on turn 10 to pay Tainted
+            # Pact's {B}; it entered tapped and the Oracle's trigger resolved with Pact still in hand)
             src = None
         return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, trail=trail)
     if a.kind == "guide":
@@ -962,7 +966,7 @@ def next_turn(s: AState, draw: str | None = None) -> AState:
         hand.append(draw)
         lib.discard(draw)
     return replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
-                   my_turn=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
+                   my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
 
 
