@@ -1089,17 +1089,17 @@ def test_the_breach_loop_wins_only_in_our_main_phase():
     assert not _breach_loop(replace(s, main=False)).won
 
 
-def test_lands_under_rain_of_filth_are_black_sources():
-    # csi-fresh100 g12, g86: Rain of Filth's {B} per land was counted while Rain was on the stack and lost once it
-    # resolved (the observed lands carry 'Sacrifice this land: Add {B}.'), so the plan's next step looked unpayable
+def test_lands_under_rain_of_filth_are_not_counted_as_black_sources():
+    # b544ec2 counted each land's 'Sacrifice this land: Add {B}.' once Rain of Filth resolved; csi-clean4 then lost
+    # 11 plans to it (g09: Gifts Ungiven cast with no mana plan, since a sacrifice cannot be named in one, and the
+    # bridge's automatic payment, which only taps, could not pay). Mana the payment cannot deliver is not counted
     from tests.test_competitive import _replay
     fx = json.loads((ROOT / "tests/fixtures/csi-fresh-g86-rain.json").read_text(encoding="utf-8"))
     agent = csi_agent()
     req = _replay(fx["g86f:263"])
     req.player_name = "BlueFarm"
     agent.decide(req)
-    rain = [x for x in agent.csi_last.state.sources if x.name.endswith("(sacrifice)")]
-    assert len(rain) >= 3 and all(x.colours == "B" and x.one_shot for x in rain), agent.csi_last.state.sources
+    assert not [x for x in agent.csi_last.state.sources if "sacrifice" in x.name], agent.csi_last.state.sources
 
 
 def test_a_running_plan_leaves_a_pool_payment_to_the_mana_adviser():
