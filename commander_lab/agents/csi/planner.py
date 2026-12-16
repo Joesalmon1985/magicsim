@@ -65,12 +65,14 @@ class Params:
     dig_life_floor: int = 12
     route_breadth: float = 0.5
     decision_nodes: int = 15000        # search nodes one decision may spend before searches are cut short
+    decision_ms: int = 0               # wall time (ms) a decision's next-turn searches may take, win-now searches 3x;
+                                       # 0: off (deterministic replays; csi-001.toml sets it)
     spent_budget: int = 40          # Ad Nauseam / Necropotence stop paying life here
 
     @classmethod
     def from_config(cls, get) -> "Params":
         p = cls()
-        for f in ("depth", "budget", "draw_budget", "dig_life_floor", "decision_nodes", "spent_budget"):
+        for f in ("depth", "budget", "draw_budget", "dig_life_floor", "decision_nodes", "spent_budget", "decision_ms"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
         for f in ("progress_weight", "win_now", "win_next", "route_breadth"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
@@ -186,12 +188,20 @@ class Valuer:
         self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
         self.exhausted = 0             # searches cut short by the decision budget
         self.t0 = time.perf_counter()
+        self.t_mark = self.t0          # start of the current decision (wall-time allowance)
 
     def start_decision(self, whole: bool = True) -> None:
         """A new allowance of decision_nodes; `whole` marks a new decision (the specialist renews only the
         allowance, after the card evaluations)."""
         self.mark = self.nodes
         self.strict = whole
+        if whole:
+            self.t_mark = time.perf_counter()
+
+    def late(self, factor: float = 1.0) -> bool:
+        """The decision has used `factor` times its wall-time allowance (csi-dev40e: node budgets left 2.7% of
+        decisions over 1 s, up to 6.4 s, as node costs vary with the state)."""
+        return self.p.decision_ms > 0 and (time.perf_counter() - self.t_mark) * 1000 > self.p.decision_ms * factor
 
     def win(self, s: AState, budget: int | None = None) -> SearchResult:
         k = ("w", s.key(), s.library_size // 10, budget)
@@ -201,7 +211,7 @@ class Valuer:
             # while the cards are evaluated a win-now search also stops at one allowance (csi-dev40c g04: with
             # stacked Necropotence activations each priority took 5-9 s, evaluations searching up to four)
             cap = self.p.decision_nodes if self.strict else 2 * self.p.decision_nodes
-            if (budget is not None and used > self.p.decision_nodes) or used > cap:
+            if (budget is not None and (used > self.p.decision_nodes or self.late())) or used > cap or self.late(3):
                 # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
                 # search for a win this turn keeps its full budget up to four times the decision budget
                 self.exhausted += 1
@@ -239,7 +249,7 @@ class Valuer:
         rel = sorted(relevant_cards(s, self.catalogue))
         blank = self.win(next_turn(s, None), self.p.draw_budget)
         p_blank = 1.0 - blank.risk if blank.won else 0.0
-        if not p_blank and self.nodes - self.mark > self.p.decision_nodes:
+        if not p_blank and (self.nodes - self.mark > self.p.decision_nodes or self.late()):
             # the decision's budget is spent: no per-draw enumeration (a lower bound, not cached)
             self.exhausted += 1
             return (dig or 0.0), {"budget_spent": True}

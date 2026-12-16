@@ -580,3 +580,20 @@ def test_a_bargained_beseech_on_the_stack_resolves_into_its_free_cast():
         d = a.decide(req)
     assert _pick(fx["g34e:145"], d) != "Intuition", d.rationale
     assert json.loads(d.plan)["csi"]["baseline"] >= 1000.0
+
+
+def test_a_decision_past_its_wall_time_cuts_next_turn_searches_short():
+    # csi-dev40e: node budgets left 2.7% of decisions over 1 s (up to 6.4 s); csi_decision_ms bounds the wall time
+    import time as _t
+    p = Params()
+    assert p.decision_ms == 0          # off by default: replays stay deterministic
+    p.decision_ms = 50
+    V = Valuer(_catalogue(), p)
+    V.start_decision()
+    assert not V.late()
+    V.t_mark = _t.perf_counter() - 0.1
+    assert V.late() and not V.late(3)
+    V.start_decision(whole=False)      # the action allowance keeps the decision's clock
+    assert V.late()
+    V.start_decision()
+    assert not V.late()
