@@ -522,6 +522,9 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
     return s
 
 
+CITY = "City of Traitors"
+
+
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
     k = knowledge(a.card)
@@ -538,6 +541,13 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
                        trail=trail)
     if a.kind == "land":
         s2 = _move(s, a.card, "battlefield")
+        if CITY in s.battlefield and a.card != CITY:
+            # City of Traitors is sacrificed when we play another land (csi-fresh100 g86: the plan played Verdant
+            # Catacombs with City's {C}{C} still meant for Borne Upon a Wind; the trigger took City and the Oracle's
+            # trigger resolved unanswered). Mana from City before the land drop is already spent or floating
+            s2 = replace(s2, battlefield=s2.battlefield - {CITY}, graveyard=s2.graveyard | {CITY},
+                         sources=tuple(x for x in s2.sources if x.name != CITY),
+                         tapped=tuple(x for x in s2.tapped if x.name != CITY))
         if k is not None and k.fx == "fetch":
             if a.target not in s.library:
                 return None

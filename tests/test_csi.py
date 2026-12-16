@@ -1006,3 +1006,15 @@ def test_starting_town_enters_tapped_after_our_third_turn():
     assert any(x.name == "Starting Town" for x in apply(early, Act("land", "Starting Town"), cat).sources)
     assert not any(x.name == "Starting Town" for x in apply(late, Act("land", "Starting Town"), cat).sources)
     assert next_turn(early).own_turn == 4
+
+
+def test_another_land_drop_sacrifices_city_of_traitors():
+    # csi-fresh100 g86: the plan played Verdant Catacombs with City of Traitors' {C}{C} still meant for Borne Upon a
+    # Wind; City's trigger took it and the Oracle's trigger resolved unanswered
+    from commander_lab.agents.csi.model import AState, Act, apply, land_source
+    cat = csi_agent().catalogue
+    s = AState(hand=("Tundra",), sources=(land_source("City of Traitors"),),
+               battlefield=frozenset({"City of Traitors"}), my_turn=True, own_turn=5)
+    s2 = apply(s, Act("land", "Tundra"), cat)
+    assert "City of Traitors" not in s2.battlefield
+    assert [x.name for x in s2.sources] == ["Tundra"]
