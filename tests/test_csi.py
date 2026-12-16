@@ -704,3 +704,18 @@ def test_tainted_pact_takes_the_oracle_known_on_top_and_the_ask_takes_it():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert _pick(fx["g07f:202"], d) == "yes", d.rationale
+
+
+def test_a_verified_line_under_way_holds_escapes_outside_it():
+    # csi-dev40f g06: 'escape Demonic Consultation, then escape Thassa's Oracle'; with Consultation on a busy stack
+    # the activated adviser escaped Demonic Tutor and Enlightened Tutor and exiled the Oracle as their escape cost
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40f-g06-line.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    for k in ("g06f:292", "g06f:298"):
+        req = _replay(fx[k])
+        req.player_name = "BlueFarm"
+        d = agent.decide(req)
+        if k == "g06f:292":
+            assert _pick(fx[k], d) == "Demonic Consultation", d.rationale
+    assert _pick(fx["g06f:298"], d) not in ("Demonic Tutor", "Enlightened Tutor", "Gifts Ungiven"), d.rationale

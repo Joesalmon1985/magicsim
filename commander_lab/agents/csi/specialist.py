@@ -162,6 +162,11 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec(key, score, f"verified win ({val.win_now.won}): {a.label()} then " +
                                     " ; ".join(val.win_now.sequence[:5]), csi_level=3, csi_value=round(v, 1),
                                     sequence=list(val.win_now.sequence[:6])))
+                line = ctx.memory.__dict__.setdefault("csi_line", {})
+                if line.get("turn") != ctx.view.turn:
+                    line.clear()
+                    line.update(turn=ctx.view.turn, cards=set())
+                line["cards"] |= {a.card} | {x.card for x in val.win_now.acts}
             elif v - base_v >= margin and v >= top - 1e-6:
                 gain = v - base_v
                 level = 3 if val.p_next >= self.p("csi_next_turn_execution", 0.6) and base.p_next < val.p_next - 0.2 else 5
@@ -184,9 +189,20 @@ class CsiSpecialist(Specialist):
             # held (csi-dev40a g35: with our Mox Diamond on the stack, Intuition could not be paid in the model,
             # went unvalued, and the staple cast it with the line's mana)
             for i, c in enumerate(ctx.choices):
-                if i not in best_of and c.get("action") == "cast":
+                if i not in best_of and (c.get("action") == "cast" or _escape(c)):
                     out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} is "
                                         f"outside the verified line ({base.win_now.won})", csi_level=4))
+        else:
+            # a verified line under way this turn that the model no longer sees whole (a busy stack): escapes and
+            # casts outside it are held, so they do not eat the graveyard or the mana it needs (csi-dev40f g06:
+            # with Demonic Consultation on the stack for 'Consultation, then escape Thassa's Oracle', the
+            # activated adviser escaped Demonic Tutor and Enlightened Tutor and exiled the Oracle as their cost)
+            line = ctx.memory.__dict__.get("csi_line") or {}
+            if line.get("turn") == ctx.view.turn and line.get("cards"):
+                for c in ctx.choices:
+                    if (c.get("action") == "cast" or _escape(c)) and _name(c) not in line["cards"]:
+                        out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the line under way: "
+                                            f"{_name(c)} is outside it", csi_level=4))
         return out
 
     def _free_cast(self, ctx: Context, csi) -> list[Recommendation]:
@@ -563,6 +579,10 @@ def _commander_cost(ctx: Context, name: str) -> str:
     e = ctx.catalogue.get(name) if ctx.catalogue else None
     base = (e or {}).get("mana_cost") or ""
     return ("{%d}" % (2 * tax[name]) if tax.get(name) else "") + base
+
+
+def _escape(c: dict) -> bool:
+    return any("with Escape" in str(x) for x in c.get("playable_abilities") or [])
 
 
 PACT_TAKE = re.compile(r"^Put (.+) into your hand\?$", re.I)
