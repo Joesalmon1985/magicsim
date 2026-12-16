@@ -95,7 +95,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   creatures=creatures, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
                   life=int(me.life), sorcery=sorcery, my_turn=view.my_turn,
-                  own_turn=int(getattr(view, "turn", 0) or 0), breach="Underworld Breach" in bf,
+                  own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,
                   devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches))
 

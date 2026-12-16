@@ -116,6 +116,7 @@ class AState:
     sorcery: bool = True              # our main phase with an empty stack
     my_turn: bool = True
     own_turn: int = 0                 # our turn number (0: unknown); Starting Town enters tapped after our third
+    main: bool = True                 # our main phase (the Breach loop executor runs only there)
     storm: int = 0
     breach: bool = False
     flash: int = 0                    # spells as though they had flash: 2 all (Borne Upon a Wind), 1 noncreature
@@ -864,7 +865,9 @@ def _breach_loop(s: AState) -> AState:
     """Underworld Breach + Lion's Eye Diamond + Brain Freeze: escape LED, crack it for blue, escape Brain Freeze,
     repeat; the copies mill our library to 0, then Thassa's Oracle (cast or escaped) wins. Needs the three pieces
     reachable, Oracle in hand or graveyard, and enough other cards to exile as escape fuel."""
-    if not s.breach:
+    if not s.breach or not s.main:
+        # the loop is run by the loop executor (breach_loop), in our main phase only (csi-fresh100 g56: Breach was
+        # cast at our end step with Borne Upon a Wind's flash; the executor never ran and cleanup came)
         return s
     reach = set(s.hand) | s.graveyard | s.battlefield
     if not ({LED, FREEZE} <= reach and ORACLE in (set(s.hand) | s.graveyard)) or ORACLE in s.exile:
@@ -976,7 +979,7 @@ def next_turn(s: AState, draw: str | None = None) -> AState:
         hand.append(draw)
         lib.discard(draw)
     return replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
-                   my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
+                   my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
 
 

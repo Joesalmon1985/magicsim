@@ -1076,3 +1076,14 @@ def test_flash_photography_copies_thassas_oracle():
     req.player_name = "BlueFarm"
     d = agent.decide(req)
     assert _pick(fx["g86f:294"], d) == "Thassa's Oracle", d.rationale
+
+
+def test_the_breach_loop_wins_only_in_our_main_phase():
+    # csi-fresh100 g56: Underworld Breach was cast at our end step with Borne Upon a Wind's flash for a 'verified'
+    # loop; the loop executor acts only in our main phase, so nothing looped and cleanup discarded the hand
+    from dataclasses import replace
+    from commander_lab.agents.csi.model import AState, LED, FREEZE, ORACLE, _breach_loop
+    gy = frozenset({LED, FREEZE, "A", "B", "C", "D", "E", "F", "G", "H", "I"})
+    s = AState(hand=(ORACLE,), sources=(), graveyard=gy, breach=True, my_turn=True, library_size=60)
+    assert _breach_loop(s).won == "breach_led_brainfreeze"
+    assert not _breach_loop(replace(s, main=False)).won
