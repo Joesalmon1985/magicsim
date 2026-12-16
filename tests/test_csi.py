@@ -967,3 +967,11 @@ def test_the_wheel_loop_takes_red_and_escapes_wheel_of_fortune():
     req.player_name = "BlueFarm"
     d = agent.decide(req)
     assert _pick(raw, d) == "Wheel of Fortune", d.rationale
+
+
+def test_the_decision_wall_time_leaves_room_under_the_latency_target():
+    # the latency target is a p95 under 500 ms; csi-held100 with csi_decision_ms = 500 measured 511 ms (the cut
+    # plus the rest of the decision). The generated config keeps 100 ms of headroom
+    import tomllib
+    cfg = tomllib.loads((ROOT / "configs/agents/csi-001.toml").read_text(encoding="utf-8"))
+    assert 0 < cfg["params"]["csi_decision_ms"] <= 400
