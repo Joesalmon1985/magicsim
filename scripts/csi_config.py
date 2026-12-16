@@ -20,6 +20,7 @@ CSI_PARAMS = [
     ("csi_budget", 2500, "planner: nodes per search"),
     ("csi_draw_budget", 400, "planner: nodes per enumerated next-turn draw"),
     ("csi_dig_life_floor", 12, "Ad Nauseam / Necropotence stop paying life at this total"),
+    ("csi_necro_cards", 10, "Necropotence cards paid for in one turn (with no win this turn, in our main phase)"),
     ("csi_win_now", 1000.0, "value of a verified win this turn"),
     ("csi_win_next", 100.0, "value of a verified win next turn (times its probability)"),
     ("csi_progress_weight", 1.0, "weight of the early-turn progress term"),

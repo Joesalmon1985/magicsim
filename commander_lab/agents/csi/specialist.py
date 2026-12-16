@@ -52,7 +52,7 @@ class CsiSpecialist(Specialist):
             V.start_decision(whole=False)
         if ctx.kind == "priority":
             wheel = self._wheel_escape(ctx, csi.state)
-            return wheel + self._priority(ctx, csi)
+            return wheel + self._necro(ctx, csi) + self._priority(ctx, csi)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -111,6 +111,37 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": choice_key(c)}, 1000.0,
                          f"Wheel loop: escape Wheel of Fortune ({s.library_size} cards left, no Brain Freeze to loop)",
                          csi_level=1)]       # a loop step, as a turn plan's: the loop executor would escape LED again
+
+    # -- Necropotence -----------------------------------------------------------------------------------------
+    def _necro(self, ctx: Context, csi) -> list[Recommendation]:
+        """Necropotence's 'pay 1 life' in our main phase with no win this turn: up to `csi_necro_cards` cards a turn,
+        down to the dig floor. The next-turn chance counts those cards (planner._dig), so they are paid for; past
+        the count the activation is held (csi-dev40m g27: Necropotence on the battlefield with the Oracle in hand
+        and no partner, a full hand of dead cards: the staple paid for nothing on turn 9, then stacked 23
+        activations on turn 10, each one seeing none resolved yet)."""
+        c = next((c for c in ctx.choices if _name(c) == "Necropotence" and c.get("action") == "activate"), None)
+        if c is None or not (ctx.view.my_turn and ctx.view.is_main_phase):
+            return []
+        s: AState = csi.state
+        me = ctx.view.me.name
+        stack = ctx.view.stack or []
+        queued = sum(1 for it in stack if it.get("source_card") == "Necropotence" and _ours_item(ctx, it))
+        exiled = 0
+        for pl in (ctx.req.observation or {}).get("board") or []:
+            if isinstance(pl, dict) and pl.get("name") == me:
+                exiled = sum(1 for x in pl.get("exile") or [] if isinstance(x, dict) and
+                             (x.get("face_down") or str(x.get("name") or "").lower().startswith("face down")))
+        paid = queued + exiled
+        cap = int(self.p("csi_necro_cards", 10))
+        floor = self.p("csi_dig_life_floor", 12)
+        key = {"choice": choice_key(c)}
+        if paid >= cap or s.life - 1 < floor:
+            return [self.rec(key, -150.0, f"Necropotence: hold ({paid} card(s) paid for this turn, at most {cap}; "
+                             f"life {s.life}, floor {floor:g})", csi_level=4)]
+        if csi.base.win_now.won or len(stack) > queued:
+            return []
+        return [self.rec(key, 22.0, f"Necropotence: pay 1 life for card {paid + 1} of {cap} (life {s.life}, floor "
+                         f"{floor:g}); no win this turn, the cards arrive at our end step", csi_level=5)]
 
     # -- priority --------------------------------------------------------------------------------------------
     def _priority(self, ctx: Context, csi) -> list[Recommendation]:

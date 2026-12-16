@@ -975,3 +975,21 @@ def test_the_decision_wall_time_leaves_room_under_the_latency_target():
     import tomllib
     cfg = tomllib.loads((ROOT / "configs/agents/csi-001.toml").read_text(encoding="utf-8"))
     assert 0 < cfg["params"]["csi_decision_ms"] <= 400
+
+
+def test_necropotence_pays_for_the_cards_the_next_turn_chance_counts():
+    # csi-dev40m g27: Necropotence on the battlefield, the Oracle in hand with no partner and a hand of dead cards.
+    # The next-turn chance counted Necropotence's cards (p=0.51) but nothing paid for them on turn 9; on turn 10
+    # the staple stacked 23 activations, each seeing none resolved. CSI pays in our main phase up to
+    # csi_necro_cards a turn and holds past that
+    fx = json.loads((ROOT / "tests/fixtures/csi-dev40m-g27-necro.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    req = _replay(fx["g27m:147"])
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
+    assert _pick(fx["g27m:147"], d) == "Necropotence", d.rationale
+    req = _replay(fx["g27m:217"])            # 23 activations on the stack
+    req.player_name = "BlueFarm"
+    d = agent.decide(req)
+    assert _pick(fx["g27m:217"], d) != "Necropotence", d.rationale
