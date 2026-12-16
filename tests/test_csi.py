@@ -1150,3 +1150,18 @@ def test_necropotence_exiles_the_hand_the_breach_loop_discards():
     assert _breach_loop(replace(necro, hand=(LED,), graveyard=gy | {ORACLE})).won == "breach_led_brainfreeze"
     cracked = apply(replace(necro, hand=(ORACLE,), battlefield=necro.battlefield | {LED}), Act("crack", LED), None)
     assert ORACLE in cracked.exile and ORACLE not in cracked.graveyard
+
+
+def test_our_consultation_on_the_stack_exiles_the_library_when_it_resolves():
+    # csi-clean5 g46 (and csi-clean4 g02): Demonic Consultation was cast for the Flash Photography win; our Valley
+    # Floodcaller's trigger gave us priority over it, passing was valued with the library still there, the staple
+    # adviser cast Gifts Ungiven and the next draw lost the game
+    fx = json.loads((ROOT / "tests/fixtures/csi-clean5-g46-consult.json").read_text(encoding="utf-8"))
+    from tests.test_competitive import _replay
+    agent = csi_agent()
+    d = None
+    for k in ("g46c:240", "g46c:241"):
+        req = _replay(fx[k])
+        req.player_name = "BlueFarm"
+        d = agent.decide(req)
+    assert _pick(fx["g46c:241"], d) != "Gifts Ungiven", d.rationale

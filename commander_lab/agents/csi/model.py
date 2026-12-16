@@ -507,7 +507,10 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
     permanent into play with its mana (Mox Diamond discarding its planned land, else a land in hand)."""
     for n in names:
         k = knowledge(n)
-        if k is None or k.fx in ("none", "oracle_partner", "oracle"):
+        # Demonic Consultation and Tainted Pact resolve too (only reached with no Oracle trigger waiting): they exile
+        # the library (csi-clean4 g02, csi-clean5 g46: our Valley Floodcaller's trigger gave us priority over our own
+        # Consultation; passing looked like no win, an adviser cast Gifts Ungiven, and Flash Photography never came)
+        if k is None or k.fx in ("none", "oracle"):
             continue
         tgt = (targets or {}).get(n, "")
         if n in bargained_spells and k.params.get("kind") == "beseech" and tgt in s.library:
