@@ -164,12 +164,16 @@ def _keep_worth(cols: str) -> float:
     return sum(KEEP_WORTH.get(c, 0.0) for c in cols)
 
 
+POOL = "<pool>"      # a trace entry paid from mana already floating, not from a source
+
+
 def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = None) -> AState | None:
     """Pay `cost` from the pool and untapped sources; None when it cannot be paid. Greedy: coloured pips with the
     fewest suitable sources first, each from the source with the fewest colours (painless before painful,
     reusable before one-shot); generic last, colourless and leftover sources first. `trace` receives (source,
     colour) per activation, so the player can ask the engine to pay the same way."""
     pool = s.pool_counter()
+    floating = Counter(pool)        # mana already in the pool: paid as pool entries (POOL) in the trace
     opp = s.opp_colours
     # a source copying opponents' colours (Fellwar Stone, Exotic Orchard) makes nothing when they have none
     sources = [x for x in s.sources if src_colours(x, opp)]
@@ -180,6 +184,9 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         for c in sorted(pool, key=lambda k: (k not in colours, k)):
             if pool[c] > 0 and (c in colours or (colours == "C")):
                 pool[c] -= 1
+                if trace is not None and floating[c] > 0 and pool[c] < floating[c]:
+                    floating[c] -= 1
+                    trace.append((POOL, c))
                 return True
         return False
 
@@ -220,6 +227,9 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         if sum(pool.values()) > 0:
             c = max(pool, key=lambda k: (k == "C", pool[k]))
             pool[c] -= 1
+            if trace is not None and floating[c] > 0 and pool[c] < floating[c]:
+                floating[c] -= 1
+                trace.append((POOL, c))
             continue
         if not sources:
             return None

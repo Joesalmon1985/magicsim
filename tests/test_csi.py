@@ -816,3 +816,20 @@ def test_a_development_turn_is_planned_and_its_search_follows_the_plan():
     assert events[0][0] == "Gamble" and events[0][1].startswith("planned development: cast Gamble -> Thassa's Oracle")
     assert events[1][0] == "no" and "waiting for Gamble" in events[1][1]
     assert events[2] == ("Thassa's Oracle", "picked Thassa's Oracle")
+
+
+def test_a_plan_step_paid_from_floating_mana_names_the_pool():
+    # csi-dev40i g38: Lion's Eye Diamond's three blue floated; the planned Oracle escape went without a mana plan,
+    # the engine's auto-pay sacrificed Lotus Petal for one pip and Demonic Consultation then had no {B}. The step's
+    # payment now names the pool (BLUE,BLUE) and Petal stays for Consultation
+    from tests.test_competitive import _replay
+    rows = json.loads((ROOT / "tests/fixtures/csi-plan-pool-g38.json").read_text(encoding="utf-8"))
+    agent = csi_agent()
+    d = None
+    for k in sorted(rows, key=int):
+        req = _replay(rows[k])
+        req.player_name = "BlueFarm"
+        d = agent.decide(req)
+    assert _pick(rows["175"], d) == "Thassa's Oracle"
+    assert d.params.get("mana_plan") == "BLUE,BLUE"
+

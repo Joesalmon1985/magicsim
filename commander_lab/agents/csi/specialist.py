@@ -629,7 +629,7 @@ def payment_prompt(ctx: Context) -> tuple:
 def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
     """The model's payment for a cast in a verified win, for the player's mana plan (csi-dev40a g36: the engine's
     auto-pay spent Watery Grave, the last {B}, on Thassa's Oracle, and Demonic Consultation could not follow)."""
-    if a.kind != "cast" or "free" in a.extra or s.pool:
+    if a.kind not in ("cast", "escape") or "free" in a.extra:
         return
     trace: list = []
     if pay(s, card_cost(a.card, ctx.catalogue), trace=trace) is None or not trace:

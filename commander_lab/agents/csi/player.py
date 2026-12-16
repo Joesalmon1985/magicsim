@@ -34,6 +34,7 @@ from .planner import Params, Valuer
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
+from .model import POOL
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
@@ -311,7 +312,7 @@ class CsiPlayer(CompetitivePlayer):
                                     csi_level=1), mv.reason
             a = mv.act
             key = choice_key(mv.choice)
-            if a.kind == "cast":
+            if a.kind in ("cast", "escape"):
                 _note_payment(ctx, key, s, a)          # the step's own payment, from the model's allocation
             if a.target:
                 pend = ctx.memory.__dict__.setdefault("csi_pending", {})
@@ -373,7 +374,7 @@ class CsiPlayer(CompetitivePlayer):
         """The model's payment (source, colour) as the bridge's mana_plan: each source by permanent id, with the
         ability that makes the colour when it has several. None when a source cannot be matched (a spirit guide
         exiled from hand is not a permanent): the competitive plan then applies."""
-        if action.get("mana_plan") or pool(ctx):
+        if action.get("mana_plan"):
             return None
         book = ctx.memory.__dict__.get("csi_payment")
         if not book or book[0] != payment_prompt(ctx):
@@ -384,7 +385,17 @@ class CsiPlayer(CompetitivePlayer):
         taps = mana_taps(ctx.view, st.mana)
         free = [p for p in ctx.view.me.battlefield if not p.tapped]
         out = []
+        floating = dict(pool(ctx))
         for name, colour in trace:
+            if name == POOL:
+                # floating mana (Lion's Eye Diamond's three, a ritual's) by its type, so the engine's auto-pay does
+                # not sacrifice Lotus Petal for a pip the pool covers (csi-dev40i g38: Oracle's escape took Petal,
+                # and Demonic Consultation then had no {B})
+                if floating.get(colour, 0) <= 0:
+                    return None
+                floating[colour] -= 1
+                out.append(MANA_TYPE[colour])
+                continue
             perm = next((p for p in free if p.name == name and str(p.id) in taps), None)
             if perm is None:
                 # a permanent the competitive mana model leaves out (Chrome Mox): by id when it has one mana ability
@@ -411,6 +422,9 @@ class CsiPlayer(CompetitivePlayer):
         d = super().game_stats()
         d["csi"] = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in self.csi_stats.items()}
         return d
+
+
+MANA_TYPE = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
 
 
 def _tap_order(plan: str, taps: dict) -> str:
