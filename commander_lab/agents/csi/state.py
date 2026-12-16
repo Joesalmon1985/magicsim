@@ -1,0 +1,104 @@
+"""CSI-001 observable state: the model state (model.AState) built from what this seat may see (brief step 9.1).
+
+Only public information and our own hand are read: our battlefield, graveyard, exile and hand; opponents'
+battlefields; the stack. Our library is the *set* of decklist cards seen nowhere else; its order is never
+assumed, except cards we ourselves put on top (Vampiric Tutor, Imperial Seal, Enlightened Tutor), which the
+agent remembers until they are drawn.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any
+
+from .knowledge import knowledge
+from .model import ANY, AState, Src, blue_pips, source_for_permanent
+
+
+def opponent_colours(view) -> str:
+    cols = set()
+    for o in view.opponents:
+        for p in o.battlefield:
+            if p.is_land:
+                prod = (p.card or {}).get("produces") or []
+                if "any" in prod:
+                    cols |= set(ANY)
+                cols |= {c for c in prod if c in ANY}
+    return "".join(c for c in ANY if c in cols)
+
+
+def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[str, ...] = (),
+                pool: dict[str, int] | None = None) -> AState:
+    view = ctx.view
+    me = view.me
+    opp = opponent_colours(view)
+    hand = tuple(h.name for h in view.hand)
+    sources: list[Src] = []
+    tapped: list[Src] = []
+    bf: set[str] = set()
+    creatures = artifacts = 0
+    devotion = 0
+    fetches: list[str] = []
+    for p in me.battlefield:
+        bf.add(p.name)
+        k = knowledge(p.name)
+        if k is not None and k.fx == "fetch" and not p.tapped:
+            fetches.append(p.name)
+        types = set((p.card or {}).get("types") or [])
+        if p.is_creature:
+            creatures += 1
+        if "Artifact" in types:
+            artifacts += 1
+        if not p.is_land:
+            devotion += blue_pips(p.name, ctx.catalogue)
+        src = source_for_permanent(p.name, p.card, opp)
+        if src is None:
+            continue
+        if p.is_creature and p.summoning_sick:
+            continue
+        if p.name == "Mana Vault" and p.tapped:
+            continue                          # it does not untap
+        (tapped if p.tapped else sources).append(src)
+    gy = frozenset(str(c.get("name")) for c in me.graveyard if isinstance(c, dict))
+    exile = frozenset(str(c.get("name")) for c in (getattr(view, "my_exile", None) or []) if isinstance(c, dict))
+    command = {c for c in commanders if c not in bf}
+    seen = set(hand) | bf | gy | exile | command
+    library = frozenset(n for n in deck_cards if n not in seen and n not in commanders)
+    stack = list(view.stack or [])
+    oracle_trigger = any(str(it.get("name") or "") == "Thassa's Oracle" and _ours(ctx, it) and
+                         "trigger" in str(it.get("type") or it.get("kind") or it.get("rules") or "").lower()
+                         for it in stack)
+    sorcery = view.my_turn and view.is_main_phase and not stack
+    flash = "Valley Floodcaller" in bf
+    pool_t = tuple(sorted((k, int(v)) for k, v in (pool or {}).items() if k in ANY + "C" and v))
+    known_top = tuple(t for t in top if t in library)
+    return AState(hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
+                  library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
+                  creatures=creatures, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
+                  life=int(me.life), sorcery=sorcery, my_turn=view.my_turn, breach="Underworld Breach" in bf,
+                  flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,
+                  devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches))
+
+
+def _ours(ctx, item: dict[str, Any]) -> bool:
+    who = item.get("controller") or item.get("owner")
+    return who in (None, ctx.view.me.name)
+
+
+def fingerprint(ctx, extra: str = "") -> str:
+    """A state fingerprint for caching evaluations: everything an evaluation reads (brief section 13)."""
+    v = ctx.view
+    me = v.me
+    parts = [str(v.turn), str(v.step), str(v.my_turn), str(v.land_drops_used), str(me.life), str(me.library_size),
+             ",".join(sorted(h.name for h in v.hand)),
+             ",".join(sorted(f"{p.name}:{int(p.tapped)}" for p in me.battlefield)),
+             ",".join(sorted(str(c.get("name")) for c in me.graveyard if isinstance(c, dict))),
+             ",".join(sorted(str(c.get("name")) for c in (getattr(v, "my_exile", None) or []) if isinstance(c, dict))),
+             ",".join(str(it.get("name")) for it in (v.stack or [])),
+             ",".join(sorted(f"{o.name}:{p.name}" for o in v.opponents for p in o.battlefield)), extra]
+    return hashlib.blake2s("|".join(parts).encode("utf-8"), digest_size=8).hexdigest()
+
+
+def in_deck(name: str) -> bool:
+    k = knowledge(name)
+    return bool(k and k.in_deck)

@@ -1,0 +1,785 @@
+"""CSI-001 abstract game model: the seat-visible state the planner searches, and each card's effect on it.
+
+``AState`` holds only what this seat may know: our hand, our untapped mana sources and floating mana, our
+graveyard and exile, and the *set* of cards still in our library inferred from the decklist (never its order).
+``actions`` lists what the model lets us do now; ``apply`` returns the state after one action. The planner
+(planner.py) searches these with a bounded depth to verify a winning sequence this turn, and estimates the
+chance of winning next turn when none exists.
+
+The model is deliberately conservative: an action it does not understand is not offered, mana is paid greedily
+with the scarcest colours first, Lion's Eye Diamond's mana discards the hand, an opponent picks the worst card
+of a pile, and a random discard is counted at its expected loss. It never claims a win the real game could not
+reach with the cards and mana it holds.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from math import comb
+from dataclasses import dataclass, field, replace
+from typing import Any, Iterable
+
+from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
+
+ANY = "WUBRG"
+ORACLE, CONSULT, PACT = "Thassa's Oracle", "Demonic Consultation", "Tainted Pact"
+BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
+PARTNERS = (CONSULT, PACT)
+
+
+# ---- costs ------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Cost:
+    pips: tuple[str, ...] = ()        # coloured pips, each a string of acceptable colours ("U", "UB" for hybrid)
+    generic: int = 0
+    life_pips: int = 0                # Phyrexian pips that may be paid with 2 life each
+
+    @property
+    def total(self) -> int:
+        return len(self.pips) + self.generic + self.life_pips
+
+
+def parse(cost: str | None) -> Cost:
+    pips: list[str] = []
+    generic = life = 0
+    for sym in re.findall(r"\{([^}]+)\}", cost or ""):
+        s = sym.upper()
+        if s.isdigit():
+            generic += int(s)
+        elif s == "X":
+            continue
+        elif "/P" in s:
+            life += 1
+        elif "/" in s:
+            a, b = s.split("/", 1)
+            if a.isdigit():
+                pips.append(b)         # {2/W}: treat as W
+            else:
+                pips.append(a + b)
+        elif s == "C":
+            pips.append("C")
+        elif s in ANY:
+            pips.append(s)
+    return Cost(tuple(pips), generic, life)
+
+
+# ---- sources ----------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Src:
+    name: str
+    colours: str                      # colours one activation can make ("C" colourless, "WUBRG" any)
+    amount: int = 1
+    one_shot: bool = False            # Lotus Petal, Mana Vault's single use this model counts
+    pain: int = 0                     # life per activation for coloured mana
+    land: bool = False
+
+
+@dataclass(frozen=True)
+class AState:
+    hand: tuple[str, ...]
+    sources: tuple[Src, ...]          # untapped, usable now
+    tapped: tuple[Src, ...] = ()      # used this turn; they untap next turn (one-shots do not come back)
+    pool: tuple[tuple[str, int], ...] = ()
+    graveyard: frozenset[str] = frozenset()
+    exile: frozenset[str] = frozenset()
+    library: frozenset[str] = frozenset()
+    library_size: int = 0
+    battlefield: frozenset[str] = frozenset()   # names of our permanents (non-mana ones included)
+    creatures: int = 0
+    artifacts: int = 0
+    land_drop: bool = True
+    life: int = 40
+    sorcery: bool = True              # our main phase with an empty stack
+    my_turn: bool = True
+    storm: int = 0
+    breach: bool = False
+    flash: bool = False               # Borne Upon a Wind / Valley Floodcaller: spells as though they had flash
+    oracle_trigger: bool = False      # Thassa's Oracle's trigger is on the stack (a partner in response wins)
+    library_gone: bool = False        # a partner resolved: the library is exiled
+    devotion: int = 0                 # blue devotion from permanents already on the battlefield
+    top: tuple[str, ...] = ()         # known cards on top of the library (Vampiric Tutor, Imperial Seal)
+    opp_colours: str = ""             # colours opponents' lands could produce (Exotic Orchard, Fellwar Stone)
+    won: str = ""                     # the winning line, once the model reaches a win
+    risk: float = 0.0                 # probability the sequence fails on a random outcome (Gamble)
+    dug: int = 0                      # unknown cards Ad Nauseam / Wheel of Fortune put in hand (not modelled one by one)
+    fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
+    trail: tuple[str, ...] = ()       # actions taken, for explanations
+
+    def pool_counter(self) -> Counter:
+        return Counter(dict(self.pool))
+
+    def with_pool(self, c: Counter) -> "AState":
+        return replace(self, pool=tuple(sorted((k, v) for k, v in c.items() if v > 0)))
+
+    @property
+    def mana_total(self) -> int:
+        return sum(s.amount for s in self.sources) + sum(v for _k, v in self.pool)
+
+    def key(self) -> tuple:
+        return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=repr)), self.pool, self.graveyard,
+                self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
+                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches)
+
+
+def can_make(src: Src, colour: str, opp: str) -> bool:
+    cols = src.colours
+    if cols == "opponents":
+        cols = opp
+    if colour == "C":
+        return True          # any mana pays a colourless-only pip in this model (no {C} costs in Blue Farm)
+    return colour in cols
+
+
+def src_colours(src: Src, opp: str) -> str:
+    return opp if src.colours == "opponents" else src.colours
+
+
+def pay(s: AState, cost: Cost, *, life_ok: bool = True) -> AState | None:
+    """Pay `cost` from the pool and untapped sources; None when it cannot be paid. Greedy: coloured pips with the
+    fewest suitable sources first, each from the source with the fewest colours (painless before painful,
+    reusable before one-shot); generic last, colourless and leftover sources first."""
+    pool = s.pool_counter()
+    sources = list(s.sources)
+    used: list[Src] = []
+    life = s.life
+    opp = s.opp_colours
+
+    def take_from_pool(colours: str) -> bool:
+        for c in sorted(pool, key=lambda k: (k not in colours, k)):
+            if pool[c] > 0 and (c in colours or (colours == "C")):
+                pool[c] -= 1
+                return True
+        return False
+
+    def activate_for(colours: str) -> bool:
+        best = None
+        for i, src in enumerate(sources):
+            cols = src_colours(src, opp)
+            ok = any(can_make(src, c, opp) for c in colours) if colours != "C" else True
+            if not ok or not cols:
+                continue
+            k = (len(cols), src.pain, src.one_shot, -src.amount, src.name)
+            if best is None or k < best[0]:
+                best = (k, i)
+        if best is None:
+            return False
+        src = sources.pop(best[1])
+        used.append(src)
+        nonlocal life
+        cols = src_colours(src, opp)
+        colour = next(c for c in colours if c in cols or c == "C") if colours != "C" else ("C" if "C" in cols else cols[0])
+        if colour != "C" and src.pain:
+            life -= src.pain
+        pool[colour] += src.amount
+        return True
+
+    pips = sorted(cost.pips, key=lambda p: (sum(1 for x in sources if any(can_make(x, c, opp) for c in p)), p))
+    for p in pips:
+        if not take_from_pool(p) and not (activate_for(p) and take_from_pool(p)):
+            return None
+    for _ in range(cost.life_pips):
+        if life_ok and life > 10:
+            life -= 2
+        elif not take_from_pool(ANY + "C") and not (activate_for("U") and take_from_pool(ANY + "C")):
+            return None
+    for _ in range(cost.generic):
+        if sum(pool.values()) > 0:
+            c = max(pool, key=lambda k: (k == "C", pool[k]))
+            pool[c] -= 1
+            continue
+        if not sources:
+            return None
+        # generic: the source whose colours matter least (colourless first, then the most flexible amount)
+        i = min(range(len(sources)), key=lambda j: (src_colours(sources[j], opp) != "C", sources[j].one_shot,
+                                                    -sources[j].amount, len(src_colours(sources[j], opp))))
+        src = sources.pop(i)
+        used.append(src)
+        pool["C" if src_colours(src, opp) == "C" else src_colours(src, opp)[0]] += src.amount
+        c = max(pool, key=lambda k: pool[k])
+        pool[c] -= 1
+    tapped = s.tapped + tuple(u for u in used if not u.one_shot)
+    return replace(s, sources=tuple(sources), tapped=tapped, life=life).with_pool(pool)
+
+
+# ---- state from the game ----------------------------------------------------------------------------------
+def land_source(name: str, s_turn: int = 1, opp: str = "") -> Src | None:
+    k = knowledge(name)
+    if k is None:
+        return None
+    if k.fx == "land":
+        cols = k.params.get("colours", "C")
+        return Src(name, cols, int(k.params.get("amount", 1)), pain=int(k.params.get("pain", 0)), land=True)
+    return None
+
+
+def rock_source(name: str) -> Src | None:
+    k = knowledge(name)
+    if k is None or k.fx != "rock":
+        return None
+    return Src(name, k.params.get("colours", "C"), int(k.params.get("amount", 1)), one_shot=bool(k.params.get("once")))
+
+
+def source_for_permanent(name: str, card: dict | None = None, opp: str = "") -> Src | None:
+    """The mana source an untapped permanent of ours is, in this model."""
+    k = knowledge(name)
+    if k is not None:
+        if k.fx == "land":
+            return land_source(name)
+        if k.fx == "rock":
+            return rock_source(name)
+        if k.fx in ("mox_diamond", "mox_opal"):
+            return Src(name, ANY)
+        if k.fx == "mox_chrome":
+            return Src(name, ANY)          # imprinted colour unknown here; Blue Farm imprints for a needed colour
+        if k.fx == "petal":
+            return Src(name, ANY, one_shot=True)
+    prod = (card or {}).get("produces") or []
+    if prod:
+        cols = ANY if "any" in prod else "".join(c for c in prod if c in ANY) or "C"
+        return Src(name, cols, land="Land" in ((card or {}).get("types") or []))
+    return None
+
+
+# ---- actions ----------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Act:
+    kind: str                 # land | cast | crack | guide | escape | fetch
+    card: str
+    target: str = ""          # tutor target, fetch target, imprint/discard card, pile
+    extra: tuple[str, ...] = ()
+
+    def label(self) -> str:
+        t = f" -> {self.target}" if self.target else ""
+        x = f" [{', '.join(self.extra)}]" if self.extra else ""
+        return f"{self.kind} {self.card}{t}{x}"
+
+
+def card_cost(name: str, catalogue: Any) -> Cost:
+    e = catalogue.get(name) if catalogue is not None else None
+    return parse((e or {}).get("mana_cost") or "")
+
+
+def card_types(name: str, catalogue: Any) -> set[str]:
+    e = catalogue.get(name) if catalogue is not None else None
+    return set((e or {}).get("types") or [])
+
+
+def blue_pips(name: str, catalogue: Any) -> int:
+    return sum(1 for p in card_cost(name, catalogue).pips if "U" in p)
+
+
+def _timing_ok(s: AState, name: str, catalogue: Any) -> bool:
+    t = card_types(name, catalogue)
+    k = knowledge(name)
+    if s.sorcery or s.flash:
+        return True
+    if "Instant" in t:
+        return True
+    return bool(k and k.adviser == "flash_enabler" and k.fx == "flash_creature") or name in (
+        "Opposition Agent", "Faerie Mastermind")
+
+
+def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list[Act]:
+    """Legal-in-the-model actions from this state. ``relevant`` limits tutor targets to cards that matter."""
+    if s.won:
+        return []
+    out: list[Act] = []
+    hand = Counter(s.hand)
+    for name in sorted(hand):
+        k = knowledge(name)
+        if k is None:
+            continue
+        t = card_types(name, catalogue)
+        if "Land" in t:
+            if s.land_drop and s.sorcery:
+                if k.fx == "fetch":
+                    for tgt in fetch_targets(name, s):
+                        out.append(Act("land", name, tgt))
+                else:
+                    out.append(Act("land", name))
+            continue
+        if k.fx == "guide":
+            out.append(Act("guide", name))
+            continue
+        if not _timing_ok(s, name, catalogue):
+            continue
+        out.extend(_cast_options(s, name, k, catalogue, relevant))
+    if s.breach:
+        for name in sorted(s.graveyard):
+            k = knowledge(name)
+            if k is None or "Land" in card_types(name, catalogue) or not _timing_ok(s, name, catalogue):
+                continue
+            if len(s.graveyard) - 1 >= 3 and k.fx in ("oracle", "oracle_partner", "led", "brain_freeze", "ritual",
+                                                       "petal", "tutor"):
+                out.append(Act("escape", name))
+    if LED in s.battlefield:
+        out.append(Act("crack", LED))
+    for f in sorted(set(s.fetches)):
+        for tgt in fetch_targets(f, s):
+            out.append(Act("fetch", f, tgt))
+    return out
+
+
+def fetch_targets(fetch: str, s: AState) -> list[str]:
+    finds = FETCH_TYPES.get(fetch, ())
+    seen: dict[str, str] = {}
+    for d in sorted(s.library):
+        types = DUAL_TYPES.get(d)
+        if types and set(types) & set(finds):
+            cols = "".join(sorted(TYPE_COLOUR[x] for x in types))
+            seen.setdefault(cols, d)
+    return list(seen.values())
+
+
+def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | None) -> list[Act]:
+    fx = k.fx
+    if fx == "tutor":
+        restrict = k.params.get("restrict")
+        max_mv = k.params.get("max_mv")
+        cands = []
+        for c in sorted(s.library):
+            if relevant is not None and c not in relevant:
+                continue
+            if restrict and not (card_types(c, catalogue) & set(restrict)):
+                continue
+            if max_mv is not None and card_cost(c, catalogue).total > max_mv:
+                continue
+            cands.append(c)
+        if k.params.get("kind") == "pile":
+            return [Act("cast", name, "pile", tuple(p)) for p in piles(cands, int(k.params.get("pile", 3)))]
+        return [Act("cast", name, c) for c in cands]
+    if fx == "mox_chrome":
+        imprint = [h for h in sorted(set(s.hand)) if h != name and "Land" not in card_types(h, catalogue)
+                   and "Artifact" not in card_types(h, catalogue)]
+        return [Act("cast", name, h) for h in imprint[:4]] or [Act("cast", name)]
+    if fx == "mox_diamond":
+        lands = [h for h in sorted(set(s.hand)) if "Land" in card_types(h, catalogue)]
+        return [Act("cast", name, lands[0])] if lands else []
+    if fx == "photo":
+        return [Act("cast", name)] if ORACLE in s.battlefield else []
+    return [Act("cast", name)]
+
+
+def piles(cands: list[str], size: int) -> list[tuple[str, ...]]:
+    """Candidate piles: the planner offers piles of combination pieces and their tutors (bounded)."""
+    pieces = [c for c in cands if c in (ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, "Demonic Tutor",
+                                        "Ad Nauseam", "Necropotence", "Dark Ritual", "Lotus Petal")]
+    out = []
+    if len(pieces) >= size:
+        from itertools import combinations
+        for combo in combinations(pieces, size):
+            out.append(combo)
+            if len(out) >= 12:
+                break
+    return out
+
+
+def _move(s: AState, name: str, to: str) -> AState:
+    hand = list(s.hand)
+    hand.remove(name)
+    if to == "graveyard":
+        return replace(s, hand=tuple(hand), graveyard=s.graveyard | {name})
+    if to == "exile":
+        return replace(s, hand=tuple(hand), exile=s.exile | {name})
+    if to == "battlefield":
+        return replace(s, hand=tuple(hand), battlefield=s.battlefield | {name})
+    return replace(s, hand=tuple(hand))
+
+
+def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
+    """The state after `a`, or None when the model cannot pay for it."""
+    k = knowledge(a.card)
+    trail = s.trail + (a.label(),)
+    if a.kind == "fetch":
+        if a.target not in s.library or a.card not in s.fetches:
+            return None
+        f = list(s.fetches)
+        f.remove(a.card)
+        src = land_source(a.target)
+        return replace(s, fetches=tuple(f), sources=s.sources + ((src,) if src else ()), life=s.life - 1,
+                       library=s.library - {a.target}, library_size=s.library_size - 1,
+                       battlefield=(s.battlefield - {a.card}) | {a.target}, graveyard=s.graveyard | {a.card},
+                       trail=trail)
+    if a.kind == "land":
+        s2 = _move(s, a.card, "battlefield")
+        if k is not None and k.fx == "fetch":
+            if a.target not in s.library:
+                return None
+            src = land_source(a.target)
+            lib = s.library - {a.target}
+            return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=s.life - 1,
+                           library=lib, library_size=s.library_size - 1, battlefield=s2.battlefield | {a.target},
+                           trail=trail)
+        src = land_source(a.card)
+        if k is not None and k.params.get("tapped_unless"):
+            types = {t for n in s.battlefield for t in DUAL_TYPES.get(n, ())}
+            if not types & set(k.params["tapped_unless"]):
+                src = None
+        if k is not None and k.params.get("untapped_turns") and not s.my_turn:
+            src = None
+        return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, trail=trail)
+    if a.kind == "guide":
+        s2 = _move(s, a.card, "exile")
+        c = s2.pool_counter()
+        c["R"] += 1
+        return replace(s2.with_pool(c), trail=trail)
+    if a.kind == "crack":
+        c = s.pool_counter()
+        # three mana of one colour: blue for the Breach loop and Oracle (the colour the planner needs most)
+        c["U"] += 3
+        gy = s.graveyard | {LED} | set(s.hand)
+        return replace(s.with_pool(c), hand=(), graveyard=gy, battlefield=s.battlefield - {LED}, trail=trail)
+    if a.kind == "escape":
+        cost = card_cost(a.card, catalogue)
+        s2 = pay(s, cost)
+        if s2 is None:
+            return None
+        fuel = sorted(n for n in s2.graveyard if n != a.card and n not in (ORACLE, CONSULT, PACT, LED, FREEZE))[:3]
+        if len(fuel) < 3:
+            return None
+        s2 = replace(s2, graveyard=s2.graveyard - {a.card} - set(fuel), exile=s2.exile | set(fuel),
+                     hand=s2.hand + (a.card,), trail=trail)
+        return _resolve_cast(s2, Act("cast", a.card, a.target), catalogue, trail)
+    # cast
+    cost = card_cost(a.card, catalogue)
+    if k is not None and k.fx == "ritual_culling" and s.creatures < 1:
+        return None
+    if k is not None and k.params.get("sacrifice") == "creature" and s.creatures < 1:
+        return None
+    s2 = pay(s, cost)
+    if s2 is None:
+        return None
+    return _resolve_cast(s2, a, catalogue, trail)
+
+
+def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> AState | None:
+    k = knowledge(a.card)
+    fx = k.fx if k else "none"
+    t = card_types(a.card, catalogue)
+    storm = s.storm + 1
+    perm = bool(t & {"Artifact", "Creature", "Enchantment", "Planeswalker"})
+    s = _move(s, a.card, "battlefield" if perm else "graveyard")
+    s = replace(s, storm=storm, trail=trail,
+                creatures=s.creatures + (1 if "Creature" in t else 0),
+                artifacts=s.artifacts + (1 if "Artifact" in t else 0),
+                devotion=s.devotion + (blue_pips(a.card, catalogue) if perm else 0))
+    c = s.pool_counter()
+    if fx == "rock":
+        src = rock_source(a.card)
+        return replace(s, sources=s.sources + ((src,) if src else ()))
+    if fx == "petal":
+        return replace(s, sources=s.sources + (Src(a.card, ANY, one_shot=True),))
+    if fx == "mox_opal":
+        return replace(s, sources=s.sources + ((Src(a.card, ANY),) if s.artifacts >= 3 else ()))
+    if fx == "mox_diamond":
+        if a.target not in s.hand:
+            return None
+        s = _move(s, a.target, "graveyard")
+        return replace(s, sources=s.sources + (Src(a.card, ANY),))
+    if fx == "mox_chrome":
+        if a.target and a.target in s.hand:
+            cols = "".join(p for p in "WUBRG" if any(p in x for x in card_cost(a.target, catalogue).pips))
+            s = _move(s, a.target, "exile")
+            return replace(s, sources=s.sources + ((Src(a.card, cols),) if cols else ()))
+        return s
+    if fx == "led":
+        return s
+    if fx in ("ritual", "ritual_culling"):
+        gives = str(k.params.get("gives", ""))
+        for ch in gives:
+            c[ch] += 1
+        if fx == "ritual_culling":
+            s = replace(s, creatures=s.creatures - 1)
+        return s.with_pool(c)
+    if fx == "ritual_cabal":
+        gives = k.params["threshold"] if len(s.graveyard) >= 7 else k.params["gives"]
+        for ch in gives:
+            c[ch] += 1
+        return s.with_pool(c)
+    if fx == "rain_of_filth":
+        lands = [x for x in s.sources if x.land]
+        tapped_lands = [x for x in s.tapped if x.land]
+        # each land is tapped for its own mana first (the payer still may), then sacrificed for {B}
+        c["B"] += len(lands) + len(tapped_lands)
+        return s.with_pool(c)
+    if fx == "tutor":
+        return _tutor(s, a, k, catalogue)
+    if fx == "oracle":
+        if s.library_gone or s.library_size <= s.devotion:
+            return replace(s, won="oracle (library exiled)" if s.library_gone else "oracle (devotion)")
+        return replace(s, oracle_trigger=True)
+    if fx == "oracle_partner":
+        if s.oracle_trigger:
+            return replace(s, won=f"oracle_{'consultation' if a.card == CONSULT else 'pact'}")
+        # the unprotected order (library first, Oracle after) loses to a counter on Oracle: a small risk
+        return replace(s, library_gone=True, library=frozenset(), library_size=0, risk=1 - (1 - s.risk) * 0.97)
+    if fx == "breach":
+        s = replace(s, breach=True)
+        return _breach_loop(s)
+    if fx == "borne":
+        s = replace(s, flash=True)
+        return _draw(s, 1)
+    if fx == "flash_creature":
+        return replace(s, flash=True)
+    if fx == "photo":
+        if ORACLE in s.battlefield and (s.library_gone or s.library_size <= s.devotion + 2):
+            return replace(s, won="flash_photography_oracle")
+        return s
+    if fx == "draw":
+        return _draw(s, int(k.params.get("draws", 1)))
+    if fx == "ad_nauseam":
+        n = ad_nauseam_cards(s, catalogue)
+        s = replace(s, dug=s.dug + n, life=max(1, s.life - int(n * AVG_MV)),
+                    library_size=max(0, s.library_size - n))
+        if s.sorcery and s.my_turn:
+            p = dig_probability(s, 0, catalogue, mana_now=True)
+            if p > 0:
+                return replace(s, won="ad_nauseam", risk=round(1 - p, 3))
+        return s
+    if fx == "wheel":
+        return replace(s, graveyard=s.graveyard | set(s.hand), hand=(), dug=7,
+                       library_size=max(0, s.library_size - 7))
+    return s
+
+
+AVG_MV = 1.3                     # Blue Farm's mean mana value over the whole list (lands count 0)
+LIFE_FLOOR = 12
+
+
+def ad_nauseam_cards(s: AState, catalogue: Any) -> int:
+    return max(0, min(s.library_size, int((s.life - LIFE_FLOOR) / AVG_MV)))
+
+
+FREE_MANA = {"Lotus Petal": 1, "Dark Ritual": 2, "Simian Spirit Guide": 1, "Chrome Mox": 1, "Mox Diamond": 1,
+             "Cabal Ritual": 1, "Rite of Flame": 1, "Sol Ring": 1, "Mana Vault": 2, "Culling the Weak": 2}
+
+
+def dig_probability(s: AState, n: int, catalogue: Any, *, mana_now: bool = False) -> float:
+    """Chance that the unknown cards in hand (``s.dug`` plus n more random library cards) complete an Oracle
+    route, counting the mana: the sources untapped now (``mana_now``) or next turn, plus fast mana among the
+    drawn cards. Hypergeometric over the library *set*; no order is assumed."""
+    L = max(1, s.library_size + s.dug)
+    n = max(0, min(n + s.dug, L))
+    if n == 0:
+        return 0.0
+    reach = set(s.hand) | s.battlefield
+
+    def p_any(cards: list[str]) -> float:
+        k = sum(1 for c in cards if c in s.library)
+        if k == 0:
+            return 0.0
+        return 1.0 - comb(L - k, n) / comb(L, n) if L - k >= n else 1.0
+
+    p = 1.0
+    if ORACLE not in reach:
+        p *= p_any([ORACLE])
+    if not any(x in reach for x in PARTNERS):
+        p *= p_any([CONSULT, PACT])
+    srcs = list(s.sources) + ([] if mana_now else list(s.tapped))
+    mana = sum(x.amount for x in srcs) + (sum(v for _k, v in s.pool) if mana_now else 0)
+    blue = sum(x.amount for x in srcs if "U" in src_colours(x, s.opp_colours)) + (dict(s.pool).get("U", 0) if mana_now else 0)
+    black = sum(x.amount for x in srcs if "B" in src_colours(x, s.opp_colours)) + (dict(s.pool).get("B", 0) if mana_now else 0)
+    need = 3 - mana
+    expected_free = sum(v for c, v in FREE_MANA.items() if c in s.library) * n / L
+    colour_ok = blue >= 2 and black >= 1 or mana >= 5
+    if need > 0:
+        p *= min(1.0, expected_free / (need + 0.5)) * 0.9
+    if not colour_ok:
+        p *= 0.6
+    return round(max(0.0, min(1.0, p)), 3)
+
+
+def _draw(s: AState, n: int) -> AState:
+    """Known top cards come first; an unknown draw is not modelled as a specific card (no hidden order)."""
+    top = list(s.top)
+    hand = list(s.hand)
+    lib = set(s.library)
+    for _ in range(n):
+        if top:
+            c = top.pop(0)
+            hand.append(c)
+            lib.discard(c)
+    return replace(s, hand=tuple(hand), top=tuple(top), library=frozenset(lib), library_size=max(0, s.library_size - n))
+
+
+def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
+    kind = k.params.get("kind")
+    life = s.life - int(k.params.get("life", 0))
+    if kind == "pile":
+        pile = list(a.extra)
+        if not pile or any(p not in s.library for p in pile):
+            return None
+        get = int(k.params.get("get", 1))
+        # an opponent hands us the cards worst for us; the planner scores piles by that worst case
+        ranked = sorted(pile, key=lambda c: _piece_rank(c, s))
+        to_hand = ranked[:get]
+        to_gy = ranked[get:]
+        return replace(s, hand=s.hand + tuple(to_hand), graveyard=s.graveyard | set(to_gy),
+                       library=s.library - set(pile), library_size=s.library_size - len(pile), life=life)
+    if a.target not in s.library:
+        return None
+    lib = s.library - {a.target}
+    if kind == "top":
+        return replace(s, top=(a.target,) + s.top, library=lib, life=life)
+    if kind == "beseech":
+        bargain = any(n in s.battlefield for n in ("Lotus Petal", "Lion's Eye Diamond", "Chrome Mox", "Mox Diamond",
+                                                    "Mox Opal", "Sol Ring", "Mana Vault", "Arcane Signet",
+                                                    "Fellwar Stone"))
+        s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
+        if bargain and card_cost(a.target, catalogue).total <= 4:
+            free = replace(s2, pool=s2.pool)
+            # cast it without paying its mana cost
+            res = _resolve_cast(free, Act("cast", a.target), catalogue, s2.trail)
+            return res
+        return s2
+    s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
+    if kind == "random":
+        n = len(s2.hand)
+        if n > 1:
+            s2 = replace(s2, risk=1 - (1 - s2.risk) * (1 - 1.0 / n))
+    return s2
+
+
+def _piece_rank(card: str, s: AState) -> int:
+    order = [ORACLE, CONSULT, PACT, "Demonic Tutor", BREACH, LED, FREEZE, "Ad Nauseam", "Necropotence"]
+    have = set(s.hand) | s.battlefield
+    # an opponent gives us what we need least: a duplicate function first
+    if card in PARTNERS and any(p in have for p in PARTNERS):
+        return -1
+    if card == ORACLE and ORACLE in have:
+        return -1
+    return order.index(card) if card in order else 50
+
+
+def _breach_loop(s: AState) -> AState:
+    """Underworld Breach + Lion's Eye Diamond + Brain Freeze: escape LED, crack it for blue, escape Brain Freeze,
+    repeat; the copies mill our library to 0, then Thassa's Oracle (cast or escaped) wins. Needs the three pieces
+    reachable, Oracle in hand or graveyard, and enough other cards to exile as escape fuel."""
+    if not s.breach:
+        return s
+    reach = set(s.hand) | s.graveyard | s.battlefield
+    if not ({LED, FREEZE} <= reach and ORACLE in (set(s.hand) | s.graveyard)) or ORACLE in s.exile:
+        return s
+    fuel = len(s.graveyard | set(s.hand)) - len({LED, FREEZE, ORACLE} & (s.graveyard | set(s.hand)))
+    # each cycle exiles 6 (LED and Brain Freeze escapes) and mills 3 x storm; ~4 cycles empty a 90-card library
+    if fuel >= 8 or (fuel >= 3 and s.library_size <= 30):
+        return replace(s, won="breach_led_brainfreeze")
+    return s
+
+
+HAND_MANA = {"Lotus Petal": 1, "Chrome Mox": 1, "Mox Diamond": 1, "Mox Opal": 1, "Simian Spirit Guide": 1,
+             "Dark Ritual": 2, "Cabal Ritual": 1, "Rite of Flame": 1, "Culling the Weak": 3, "Sol Ring": 1,
+             "Mana Vault": 2, "Lion's Eye Diamond": 3}
+DIRECT_TUTOR_COST = {"Demonic Tutor": 2, "Diabolic Intent": 2, "Gamble": 1, "Beseech the Mirror": 4,
+                     "Intuition": 3, "Gifts Ungiven": 4}
+
+
+def max_mana(s: AState, catalogue: Any) -> int:
+    """An upper bound on the mana this turn: sources, pool, fetches, the land drop and fast mana in hand."""
+    m = sum(x.amount for x in s.sources) + sum(v for _k, v in s.pool) + len(s.fetches)
+    hand = list(s.hand)
+    if s.land_drop and any("Land" in card_types(h, catalogue) for h in hand):
+        m += 2 if any(h in ("Ancient Tomb", "City of Traitors") for h in hand) else 1
+    m += sum(HAND_MANA.get(h, 0) for h in hand)
+    if "Rain of Filth" in hand:
+        m += sum(1 for x in s.sources + s.tapped if x.land)
+    if LED in s.battlefield:
+        m += 3
+    return m
+
+
+def may_win(s: AState, catalogue: Any) -> bool:
+    """A cheap necessary condition for a win this turn; the search runs only when it holds."""
+    if s.won:
+        return True
+    hand = set(s.hand)
+    gy_ok = s.breach or BREACH in hand
+    tutors = [h for h in hand if h in DIRECT_TUTOR_COST]
+    draws_top = bool(s.top) and ("Borne Upon a Wind" in hand)
+
+    def reach(card: str) -> int:
+        """0: reachable without a tutor; 1: needs a tutor; 9: unreachable this turn."""
+        if card in hand or card in s.battlefield or (card in s.top and draws_top):
+            return 0
+        if card in s.graveyard and gy_ok:
+            return 0
+        if card in s.library and tutors:
+            return 1
+        return 9
+
+    mm = max_mana(s, catalogue)
+    tutor_cost = min((DIRECT_TUTOR_COST[t] for t in tutors), default=9)
+    if s.dug and mm >= 3:
+        return True
+    if "Ad Nauseam" in hand and mm >= 5:
+        return True
+    o = reach(ORACLE) if not s.oracle_trigger else 0
+    if s.oracle_trigger or ORACLE in s.battlefield:
+        o = 0
+    if s.library_gone or s.library_size <= s.devotion:
+        return o == 0 and mm >= 2 or o == 1 and mm >= 2 + tutor_cost
+    best = None
+    for partner in PARTNERS:
+        need = o + reach(partner)
+        if need >= 9:
+            continue
+        if need >= 2 and len(tutors) < 2:
+            continue
+        cost = (0 if s.oracle_trigger else 2) + (1 if partner == CONSULT else 2) + need * tutor_cost
+        best = cost if best is None else min(best, cost)
+    if best is not None and mm >= best:
+        return True
+    if reach(BREACH) + reach(LED) + reach(FREEZE) <= (1 if tutors else 0) and reach(ORACLE) < 9 and mm >= 2:
+        return True
+    return False
+
+
+def next_turn(s: AState, draw: str | None = None) -> AState:
+    """Our next turn: everything untaps (one-shots stay spent), a new land drop, and one draw (the known top card,
+    or `draw` when the planner enumerates library cards)."""
+    sources = s.sources + s.tapped
+    hand = list(s.hand)
+    lib = set(s.library)
+    top = list(s.top)
+    if top:
+        c = top.pop(0)
+        hand.append(c)
+        lib.discard(c)
+    elif draw is not None and draw in lib:
+        hand.append(draw)
+        lib.discard(draw)
+    return replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
+                   my_turn=True, storm=0, breach=False, flash=False, oracle_trigger=False, top=tuple(top),
+                   library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
+
+
+def relevant_cards(s: AState, catalogue: Any) -> set[str]:
+    """Library cards worth enumerating as tutor targets or draws: combination pieces, mana and tutors."""
+    out = set()
+    for c in s.library:
+        k = knowledge(c)
+        if k is None:
+            continue
+        if k.layer == "deck" or k.fx in ("rock", "petal", "led", "mox_chrome", "mox_diamond", "mox_opal", "guide",
+                                         "ritual", "ritual_cabal", "ritual_culling", "rain_of_filth", "tutor",
+                                         "ad_nauseam", "necro", "wheel", "borne", "land", "fetch"):
+            out.add(c)
+    return out
+
+
+def iter_unique(xs: Iterable[str]) -> list[str]:
+    seen: list[str] = []
+    for x in xs:
+        if x not in seen:
+            seen.append(x)
+    return seen
+
+
+def as_dict(s: AState) -> dict[str, Any]:
+    return {"hand": sorted(s.hand), "sources": [f"{x.name}:{x.colours}x{x.amount}" for x in s.sources],
+            "pool": dict(s.pool), "graveyard": sorted(s.graveyard), "library": s.library_size, "life": s.life}
+
+
+__all__ = ["AState", "Act", "Cost", "Src", "actions", "apply", "next_turn", "parse", "pay", "relevant_cards",
+           "source_for_permanent", "field"]

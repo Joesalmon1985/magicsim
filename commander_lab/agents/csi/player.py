@@ -1,0 +1,215 @@
+"""CsiPlayer: CSI-001, the card-centric strategic intelligence pilot (docs/briefs/csi-001-card-centric-intelligence.md).
+
+It reuses the frozen reference pilot (CCA-001 + SCS-001, BlueFarm-Reference-v1) for tactical execution: the
+generalist and cEDH specialists, the Staple Card Specialist, the line and mana machinery, the mana plans sent to
+the bridge. On top of that, every decision first builds the shared strategic context (context.py): an evaluation
+of every registry card from its location and the state, the routes worked backwards from victory, the dependency
+chains and the ranked plans. The CSI specialist then judges the actions XMage offers against those plans, and
+the precedence arbiter (arbiter.py) decides by level instead of by a flat weighted sum.
+
+Enable with ``csi_enabled = 1`` in an agent config's [params] (configs/agents/csi-001.toml). No LLM, network,
+neural network or random choice is used; the same request always yields the same decision.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from ...decisions import Decision, DecisionRequest
+from ...players.base import SeatInfo
+from ..competitive.player import BULK, SOURCE, CompetitivePlayer, _prune_bulk
+from ..competitive.combo import pool
+from ..competitive.specialists import CedhState
+from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
+from ..generalist.player import _pattern
+from ..generalist.view import build_view
+from .arbiter import arbitrate_levels, decided_level
+from .context import StrategicContext, build_context
+from .knowledge import knowledge
+from .planner import Params, Valuer
+from .specialist import CsiSpecialist, _resolving_source
+from .state import build_state, fingerprint
+
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
+VERSION = "CSI-001"
+SIGNIFICANT = ("priority", "target", "choose_choice", "mulligan", "pile")
+
+
+class CsiPlayer(CompetitivePlayer):
+    kind = "csi"
+
+    def __init__(self, config: AgentConfig | None = None, catalogue=None, config_path: str | Path | None = None,
+                 disabled: set[str] | None = None):
+        cfg = config or AgentConfig.load(config_path or DEFAULT_CONFIG)
+        super().__init__(config=cfg, catalogue=catalogue, disabled=disabled)
+        self.csi_params = Params.from_config(self._param)
+        self.csi = CsiSpecialist(self._param)
+        self.specialists = list(self.specialists) + [self.csi]
+
+    def _param(self, key: str, default: float) -> float:
+        return float(self.config.params.get(key, default))
+
+    def on_game_start(self, info: SeatInfo) -> None:
+        super().on_game_start(info)
+        self.csi_top: list[str] = []
+        self.csi_last: StrategicContext | None = None
+        self.csi_valuer: Valuer | None = None
+        self.csi_valuer_turn = -1
+        self.csi_snapshots: set[str] = set()
+        self.csi_stats: dict[str, Any] = {"full": 0, "incremental": 0, "cached": 0, "full_ms": 0.0,
+                                          "incremental_ms": 0.0, "errors": 0, "levels": {}, "tutor_targets": [],
+                                          "first_win_seen": None, "plans": {}}
+
+    def describe(self) -> dict[str, Any]:
+        d = super().describe()
+        d.update({"kind": self.kind, "csi": VERSION})
+        return d
+
+    # -- the shared strategic context ------------------------------------------------------------------------
+    def _csi_context(self, ctx: Context) -> StrategicContext | None:
+        fp = fingerprint(ctx, ",".join(self.csi_top))
+        if self.csi_last is not None and self.csi_last.fingerprint == fp:
+            self.csi_stats["cached"] += 1
+            return self.csi_last
+        if self.csi_valuer is None or self.csi_valuer_turn != ctx.view.turn:
+            # a full evaluation at the start of every turn (and the first decision after a mulligan)
+            self.csi_valuer = Valuer(self.catalogue, self.csi_params)
+            self.csi_valuer_turn = ctx.view.turn
+            previous = None
+        else:
+            previous = self.csi_last
+        s = build_state(ctx, self.deck_cards, self.commander_names, tuple(self.csi_top), pool(ctx))
+        opp_public = {}
+        for o in ctx.view.opponents:
+            for p in o.battlefield:
+                if knowledge(p.name) is not None:
+                    opp_public.setdefault(p.name, f"{o.name}:battlefield")
+        c = build_context(s, self.csi_valuer, self.catalogue, self.deck_cards, self.commander_names, opp_public,
+                          threat_fn=self._threat, fp=fp, previous=previous)
+        key = "full" if c.full else "incremental"
+        self.csi_stats[key] += 1
+        self.csi_stats[f"{key}_ms"] += c.timings.get("total", 0.0)
+        if c.base.win_now.won and self.csi_stats["first_win_seen"] is None:
+            self.csi_stats["first_win_seen"] = ctx.view.turn
+        self.csi_stats["plans"][c.plan] = self.csi_stats["plans"].get(c.plan, 0) + 1
+        self.csi_last = c
+        return c
+
+    def _threat(self, name: str, controller: str, zone: str) -> tuple[float, str]:
+        """Opposing public cards: the SCS-001 adviser's threat knowledge, reused (brief section 3)."""
+        try:
+            from ..staple import build_registry
+            from ..competitive.specialists import danger_of
+        except Exception:  # noqa: BLE001
+            return 0.0, ""
+        reg = build_registry()
+        r = reg.registration(name)
+        return 0.0, f"opposing {name} ({r.category if r else 'unknown'}) on {controller}'s {zone}"
+
+    def _note_tutor_pick(self, ctx: Context, action: dict[str, Any]) -> None:
+        if ctx.kind not in ("target", "choose_choice"):
+            return
+        src = _resolving_source(ctx)
+        k = knowledge(src) if src else None
+        if k is None or k.fx not in ("tutor", "fetch"):
+            return
+        chosen = str(action.get("choice", ""))
+        name = next((str(c.get("name")) for c in ctx.choices if choice_key(c) == chosen), None)
+        if not name:
+            return
+        if k.params.get("kind") == "top":
+            self.csi_top = [name]                     # the search shuffled the rest; the target is on top
+        else:
+            self.csi_top = []                         # any other search shuffles the library
+        self.csi_stats["tutor_targets"].append(f"T{ctx.view.turn} {src}->{name}")
+
+    # -- decisions ----------------------------------------------------------------------------------------------
+    def decide(self, req: DecisionRequest) -> Decision:
+        t0 = time.perf_counter()
+        view = build_view(req, self.catalogue)
+        view.stack = list(reversed(view.stack or []))
+        me = next((pl for pl in (req.observation or {}).get("board") or [] if pl.get("is_you")), None)
+        view.my_exile = [c for c in ((me or {}).get("exile") or []) if isinstance(c, dict)]  # type: ignore[attr-defined]
+        kind = classify_request(req)
+        ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
+                      config=self.config, memory=self.memory, seat_name=req.player_name)
+        try:
+            ctx.cedh = self._cedh_state(view, pool(ctx))  # type: ignore[attr-defined]
+        except Exception as e:  # noqa: BLE001
+            ctx.cedh = None  # type: ignore[attr-defined]
+            self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
+        csi = None
+        if kind in SIGNIFICANT and kind != "mulligan" and len(ctx.choices) <= BULK:
+            try:
+                csi = self._csi_context(ctx)
+            except Exception as e:  # noqa: BLE001 - the reference layer still plays if CSI breaks
+                self.csi_stats["errors"] += 1
+                self.memory.unsupported[f"csi_error:{type(e).__name__}:{str(e)[:60]}"] += 1
+        ctx.csi = csi  # type: ignore[attr-defined]
+        ctx.csi_valuer = self.csi_valuer  # type: ignore[attr-defined]
+        if kind == "attackers":
+            self._sync_declared(req)
+        recs: list[Recommendation] = []
+        bulk = len(ctx.choices) > BULK
+        for sp in self.specialists:
+            if bulk and sp.id in ("sequencing", "csi"):
+                continue
+            try:
+                recs.extend(sp.recommend(ctx))
+            except Exception as e:  # noqa: BLE001
+                self.memory.unsupported[f"specialist_error:{sp.id}:{type(e).__name__}"] += 1
+        recs = _prune_bulk(recs)
+        weights = dict(self.config.weights)
+        for k, v in self.profile.weights.items():
+            weights[k] = weights.get(k, 1.0) * v
+        verdict = arbitrate_levels(recs, weights, req.legal)
+        if verdict.fallback or kind == "unknown":
+            self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
+        self._remember(ctx, verdict.action)
+        self._record(ctx, verdict)
+        self.memory.specialist_counts[verdict.lead] += 1
+        level = decided_level(verdict)
+        self.csi_stats["levels"][str(level)] = self.csi_stats["levels"].get(str(level), 0) + 1
+        if csi is not None:
+            self._note_tutor_pick(ctx, verdict.action)
+        st: CedhState | None = getattr(ctx, "cedh", None)
+        details: dict[str, Any] = {"kind": kind, "lead": verdict.lead, "total": verdict.total,
+                                   "contributions": [{k: v for k, v in c.items() if k != "features"}
+                                                     for c in verdict.contributions[:5]],
+                                   "rejected": verdict.rejected[:4], "candidates": len({r.key for r in recs}),
+                                   "level": level}
+        if st is not None:
+            details["plan"] = {"line": st.plan.line_id if st.plan else None,
+                               "stage": st.plan.stage if st.plan else None,
+                               "lines": {s.line.id: s.stage for s in st.statuses if s.stage != "dormant"},
+                               "mana": st.mana.total}
+        if csi is not None:
+            rec = {"fp": csi.fingerprint, "plan": csi.plan, "obstacle": csi.obstacle,
+                   "candidates": getattr(ctx, "csi_candidates", None), "baseline": getattr(ctx, "csi_baseline", None),
+                   "value": round(csi.base.value, 2), "p_next": round(csi.base.p_next, 3)}
+            if csi.fingerprint not in self.csi_snapshots and (kind != "priority" or len(ctx.choices) > 0):
+                self.csi_snapshots.add(csi.fingerprint)
+                rec["snapshot"] = csi.snapshot()
+            details["csi"] = rec
+        source = "fallback" if verdict.fallback else SOURCE
+        if kind == "priority" and st is not None:
+            mp = self._mana_plan(ctx, st, verdict.action)
+            if mp:
+                verdict.action = dict(verdict.action, mana_plan=mp)
+                details["mana_plan"] = mp
+            elif "mana_plan" in verdict.action:
+                verdict.action = {k: v for k, v in verdict.action.items() if k != "mana_plan"}
+            if not mp and self._picker_takes_mana_ability(ctx, verdict.action):
+                verdict.action = dict(verdict.action, auto_tap=True)
+        return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
+                        latency_ms=(time.perf_counter() - t0) * 1000,
+                        plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
+
+    def game_stats(self) -> dict[str, Any]:
+        d = super().game_stats()
+        d["csi"] = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in self.csi_stats.items()}
+        return d

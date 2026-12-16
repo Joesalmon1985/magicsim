@@ -1,0 +1,142 @@
+"""CSI-001: card-centric strategic intelligence (docs/briefs/csi-001-card-centric-intelligence.md)."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from commander_lab.agents.csi import CsiPlayer
+from commander_lab.agents.csi.advisers import ADVISERS, coverage_rows
+from commander_lab.agents.csi.arbiter import arbitrate_levels, level_of
+from commander_lab.agents.csi.knowledge import table
+from commander_lab.agents.csi.model import AState, Src, parse, pay
+from commander_lab.agents.csi.planner import Params, Valuer
+from commander_lab.agents.generalist.core import Recommendation
+from commander_lab.catalogue import Catalogue
+from commander_lab.decisions import LegalSpec
+from commander_lab.players.base import SeatInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+CAT = ROOT / "data" / "catalogue" / "lab-decks-v1.json"
+_CAT = None
+
+
+def _catalogue():
+    global _CAT
+    if _CAT is None:
+        _CAT = Catalogue.load(CAT)
+    return _CAT
+
+
+def _deck():
+    names = []
+    for line in (ROOT / "decks/benchmark/cedh-pod-v1/bluefarm.txt").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\s*(\d+)\s+(.+?)\s*$", line)
+        if m:
+            names.append(m.group(2).replace("(commander)", "").strip())
+    return names
+
+
+def csi_agent():
+    from tests.test_competitive import deck_lines
+    a = CsiPlayer(catalogue=_catalogue())
+    cmd, decklist = deck_lines("bluefarm")
+    a.on_game_start(SeatInfo(game_id="t", seat=0, name="BlueFarm", commander=" + ".join(cmd), decklist=decklist))
+    return a
+
+
+def _row(fixture: str, key: str):
+    from tests.test_competitive import _replay
+    r = json.loads((ROOT / "tests/fixtures" / fixture).read_text(encoding="utf-8"))[key]
+    req = _replay(r)
+    req.player_name = "BlueFarm"
+    return r, req
+
+
+def _pick(r, d) -> str:
+    names = {str(c.get("id")): c.get("name") for c in r["legal"].get("choices", [])}
+    return names.get(str(d.params.get("choice")), str(d.params.get("choice")))
+
+
+# ---- registry and coverage (brief section 3) ---------------------------------------------------------------
+def test_registry_covers_every_blue_farm_card_and_every_scs_card_once():
+    from commander_lab.agents.staple import build_registry
+    deck = set(_deck())
+    scs = set(build_registry().names())
+    reg = table()
+    assert deck <= set(reg), sorted(deck - set(reg))
+    assert scs <= set(reg), sorted(scs - set(reg))
+    assert set(reg) == deck | scs, sorted(set(reg) - deck - scs)
+    assert all(k.in_deck == (n in deck) for n, k in reg.items())
+
+
+def test_no_blue_farm_card_is_strategically_unclassified():
+    rows = coverage_rows()
+    assert not [r for r in rows if r["status"] == "incomplete"]
+    assert all(r["adviser"] in ADVISERS for r in rows)
+    deck = set(_deck())
+    assert all(r["summary"] for r in rows if r["card"] in deck)
+    assert all(r["model_effect"] != "none" or r["adviser"] not in ("dual_land", "fetch_land", "tutor", "ritual")
+               for r in rows)
+
+
+# ---- the model ---------------------------------------------------------------------------------------------
+def test_mana_payment_keeps_the_scarce_colour():
+    s = AState(hand=(), sources=(Src("City of Brass", "WUBRG", pain=1), Src("Volcanic Island", "UR"),
+                                 Src("Lotus Petal", "WUBRG", one_shot=True)), life=40)
+    after = pay(s, parse("{U}{U}"))
+    assert after is not None
+    assert pay(after, parse("{B}")) is not None, after          # black still payable after Oracle
+
+
+# ---- planner: backward planning and forward verification (brief section 10) ---------------------------------
+def test_planner_verifies_the_protected_turn_two_oracle_win_the_reference_passed_on():
+    # gate run bf-final50b (BlueFarm g15-bb9e, round 2): City of Brass and an uncracked Verdant Catacombs on the
+    # battlefield, Lotus Petal, Thassa's Oracle and Demonic Consultation in hand. The reference passed and won a
+    # turn later. CSI finds Oracle first, Consultation in response (the protected order)
+    a = csi_agent()
+    r, req = _row("csi-bf-final50b-g15.json", "22")
+    d = a.decide(req)
+    assert _pick(r, d) in ("Lotus Petal", "Verdant Catacombs"), d.rationale
+    assert "verified win" in d.rationale
+    seq = json.loads(d.plan)["csi"]["snapshot"]["opportunities"][0]
+    assert seq.index("Thassa's Oracle") < seq.index("Demonic Consultation"), seq
+
+
+def test_turn_one_vampiric_tutor_goes_for_the_piece_that_wins_next_turn():
+    a = csi_agent()
+    r, req = _row("csi-bf-final50b-g15.json", "5")
+    d = a.decide(req)
+    assert _pick(r, d) == "Vampiric Tutor", d.rationale
+    r, req = _row("csi-bf-final50b-g15.json", "8")
+    d = a.decide(req)
+    assert _pick(r, d) == "Thassa's Oracle", d.rationale
+    assert a.csi_top == ["Thassa's Oracle"]
+
+
+def test_valuer_counts_an_empty_library_without_a_win_as_a_loss():
+    v = Valuer(_catalogue(), Params()).value(AState(hand=("Brain Freeze",), sources=(), library_size=0))
+    assert v.value < 0
+
+
+# ---- precedence arbiter (brief section 14) ------------------------------------------------------------------
+def test_arbiter_takes_the_highest_level_not_the_largest_sum():
+    legal = LegalSpec(response_type="index", choices=[{"id": "a", "name": "A"}, {"id": "b", "name": "B"}])
+    recs = [Recommendation({"choice": "a"}, 30.0, "ramp", "ramp"),
+            Recommendation({"choice": "a"}, 30.0, "creature", "creature"),
+            Recommendation({"choice": "b"}, 25.0, "win step", "csi", {"csi_level": 3})]
+    v = arbitrate_levels(recs, {}, legal)
+    assert v.action == {"choice": "b"} and v.reason.startswith("L3")
+    recs.append(Recommendation({"choice": "b"}, -150.0, "veto", "csi", {"csi_level": 4}))
+    assert arbitrate_levels(recs, {}, legal).action == {"choice": "b"}     # level 3 support overrides the veto
+    recs2 = [recs[0], Recommendation({"choice": "a"}, -150.0, "veto", "csi", {"csi_level": 4}),
+             Recommendation({"choice": "b"}, 1.0, "pass-ish", "priority")]
+    assert arbitrate_levels(recs2, {}, legal).action == {"choice": "b"}
+    assert level_of(Recommendation({"choice": "a"}, 150.0, "w", "win_planner")) == 2
+
+
+def test_the_factory_switch_selects_csi_only_with_csi_enabled():
+    from commander_lab.agents.generalist.core import AgentConfig
+    assert AgentConfig.load(ROOT / "configs/agents/csi-001.toml").params.get("csi_enabled") == 1
+    assert not AgentConfig.load(ROOT / "configs/agents/cca-001-scs.toml").params.get("csi_enabled")

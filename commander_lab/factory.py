@@ -44,8 +44,14 @@ def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Pat
         return GeneralistPlayer(config_path=seat.agent_config)
     if seat.type == "competitive":
         from .agents.competitive import CompetitivePlayer
+        from .agents.generalist.core import AgentConfig
 
-        return CompetitivePlayer(config_path=seat.agent_config)
+        cfg = AgentConfig.load(seat.agent_config) if seat.agent_config else None
+        if cfg is not None and cfg.params.get("csi_enabled"):
+            from .agents.csi import CsiPlayer   # CSI-001 card-centric pilot (configs/agents/csi-001.toml)
+
+            return CsiPlayer(config=cfg)
+        return CompetitivePlayer(config=cfg, config_path=seat.agent_config)
     if seat.type == "inert":
         from .players.inert import InertPlayer
 

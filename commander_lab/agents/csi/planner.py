@@ -1,0 +1,373 @@
+"""CSI-001 strategic planner: backward planning from Blue Farm's winning routes, bounded forward search, and the
+value of a state (brief sections 9 and 10).
+
+Routes (deck-specific combination knowledge) are stated as their requirements: the pieces, where each must be,
+and the mana. ``route_status`` works backwards from each route to the current state and classifies it:
+
+  complete        every piece castable now with the mana we have
+  one_prep        a win this turn after exactly one preparatory action (a land, fast mana, a tutor)
+  multi_prep      a win this turn after several preparatory actions
+  draw_dependent  no win this turn; the missing pieces are in the library (a draw or a later tutor)
+  uncertain       a win this turn that rests on a random or opponent-chosen outcome (Gamble, Intuition)
+  blocked         a piece is exiled or otherwise unreachable
+
+``search_win`` verifies a winning sequence by depth-bounded search over the model (model.py). ``value`` scores a
+state: a verified win now, else the probability of winning next turn (enumerating, card by card, what the next
+draw could be, from the *set* of cards still in the library), plus a small progress term so early turns are not
+all equal. Every number here is a parameter the configuration can override (``csi_*`` params).
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from .knowledge import knowledge
+from .model import (BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
+                    card_types, dig_probability, may_win, next_turn, relevant_cards)
+
+COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
+    "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
+
+
+@dataclass(frozen=True)
+class Route:
+    id: str
+    pieces: tuple[str, ...]
+    summary: str
+    mana: str = ""
+    zones: tuple[str, ...] = ()        # where each piece must be at the start ("hand" unless stated)
+
+
+ROUTES: tuple[Route, ...] = (
+    Route("oracle_consultation", (ORACLE, CONSULT), "Thassa's Oracle, Demonic Consultation in response", "{U}{U}{B}"),
+    Route("oracle_pact", (ORACLE, PACT), "Thassa's Oracle, Tainted Pact in response", "{U}{U}{1}{B}"),
+    Route("breach_led_brainfreeze", (BREACH, LED, FREEZE, ORACLE), "Underworld Breach, then escape Lion's Eye "
+          "Diamond and Brain Freeze until the library is milled; Thassa's Oracle", "{1}{R}"),
+    Route("breach_oracle_recursion", (BREACH, ORACLE), "Underworld Breach: escape Thassa's Oracle or its partner "
+          "from the graveyard", "{1}{R}"),
+    Route("photo_oracle", (ORACLE, "Flash Photography"), "a token copy of Thassa's Oracle after the library is "
+          "exiled (recursion-assisted)", "{2}{U}{U}"),
+)
+ROUTE_BY_ID = {r.id: r for r in ROUTES}
+DIG = {"Ad Nauseam": "ad_nauseam", "Necropotence": "necro", "Wheel of Fortune": "wheel"}
+
+
+@dataclass
+class Params:
+    depth: int = 6
+    budget: int = 2500                # nodes per search
+    draw_budget: int = 400            # nodes per enumerated next-turn draw
+    progress_weight: float = 1.0
+    win_now: float = 1000.0
+    win_next: float = 100.0
+    dig_life_floor: int = 12          # Ad Nauseam / Necropotence stop paying life here
+
+    @classmethod
+    def from_config(cls, get) -> "Params":
+        p = cls()
+        for f in ("depth", "budget", "draw_budget", "dig_life_floor"):
+            setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
+        for f in ("progress_weight", "win_now", "win_next"):
+            setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
+        return p
+
+
+@dataclass
+class SearchResult:
+    won: str = ""
+    sequence: tuple[str, ...] = ()
+    acts: tuple[Act, ...] = ()
+    risk: float = 0.0
+    nodes: int = 0
+    exhausted: bool = False
+
+
+def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
+               relevant: set[str] | None = None) -> SearchResult:
+    """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins.
+    Bounded by depth and node budget; repeated states are skipped (no cycles)."""
+    budget = p.budget if budget is None else budget
+    if not may_win(s, catalogue):
+        return SearchResult(nodes=1)
+    rel = relevant if relevant is not None else _tutor_relevance(s, catalogue)
+    best = SearchResult()
+    seen: set = set()
+    nodes = 0
+
+    def dfs(st: AState, path: tuple[Act, ...], depth: int) -> None:
+        nonlocal nodes, best
+        if nodes >= budget:
+            return
+        nodes += 1
+        if not st.won and depth < p.depth and not may_win(st, catalogue):
+            return
+        if st.won:
+            if not best.won or (st.risk, len(path)) < (best.risk, len(best.acts)):
+                best = SearchResult(st.won, tuple(a.label() for a in path), path, st.risk)
+            return
+        if depth <= 0:
+            return
+        k = st.key()
+        if k in seen:
+            return
+        seen.add(k)
+        for a in _ordered(actions(st, catalogue, rel), st):
+            nxt = apply(st, a, catalogue)
+            if nxt is not None:
+                dfs(nxt, path + (a,), depth - 1)
+                if best.won and best.risk == 0 and len(best.acts) <= 2:
+                    return
+
+    dfs(s, (), p.depth)
+    best.nodes = nodes
+    best.exhausted = nodes >= budget
+    return best
+
+
+def _ordered(acts: list[Act], s: AState) -> list[Act]:
+    """Search order: win pieces, then mana, then tutors, then the rest (finds short wins first)."""
+    def rank(a: Act) -> tuple:
+        k = knowledge(a.card)
+        fx = k.fx if k else ""
+        if fx in ("oracle", "breach", "photo") or a.kind in ("escape", "crack"):
+            r = 0
+        elif fx == "oracle_partner":
+            r = 0 if s.oracle_trigger else 1.5
+        elif a.kind in ("land", "fetch"):
+            r = 1.0                     # land drops first: they cost nothing a later turn needs
+        elif fx in ("rock", "mox_opal", "mox_diamond", "mox_chrome"):
+            r = 1.2
+        elif a.kind == "guide" or fx == "petal":
+            r = 1.4                     # one-shot mana last among mana: keep it for the colour that is short
+        elif fx.startswith("ritual") or fx == "rain_of_filth":
+            r = 2
+        elif fx == "tutor":
+            r = 3
+        else:
+            r = 4
+        return (r, a.card, a.target)
+    return sorted(acts, key=rank)
+
+
+def _tutor_relevance(s: AState, catalogue: Any) -> set[str]:
+    """Tutor targets the search may branch on: the route pieces, Lion's Eye Diamond/Breach fuel cards and the best
+    fast mana (bounded branching)."""
+    keep = {ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, "Flash Photography", "Dark Ritual", "Lotus Petal",
+            "Cabal Ritual", "Mana Vault", "Sol Ring", "Ad Nauseam", "Necropotence", "Borne Upon a Wind"}
+    return {c for c in s.library if c in keep}
+
+
+# ---- value ------------------------------------------------------------------------------------------------
+@dataclass
+class Valuation:
+    value: float
+    win_now: SearchResult
+    p_next: float
+    progress: float
+    detail: dict[str, Any] = field(default_factory=dict)
+
+
+class Valuer:
+    """Values states with memoisation (one instance per decision; states are hashable keys)."""
+
+    def __init__(self, catalogue: Any, p: Params):
+        self.catalogue = catalogue
+        self.p = p
+        self.cache: dict = {}
+        self.next_cache: dict = {}
+        self.nodes = 0
+        self.t0 = time.perf_counter()
+
+    def win(self, s: AState, budget: int | None = None) -> SearchResult:
+        k = ("w", s.key(), s.library_size // 10, budget)
+        r = self.cache.get(k)
+        if r is None:
+            r = search_win(s, self.catalogue, self.p, budget)
+            self.nodes += r.nodes
+            self.cache[k] = r
+        return r
+
+    def p_next(self, s: AState) -> tuple[float, dict[str, Any]]:
+        """Probability of a verified win on our next turn from end-of-turn state `s` (no further actions now)."""
+        k = s.key()
+        hit = self.next_cache.get(k)
+        if hit is not None:
+            return hit
+        detail: dict[str, Any] = {}
+        dig = self._dig(s)
+        if dig is not None:
+            detail["dig"] = dig
+        if s.top:
+            r = self.win(next_turn(s), self.p.draw_budget)
+            out = (1.0 - r.risk if r.won else 0.0, {"top": s.top[0], "wins_with": r.won})
+            self.next_cache[k] = out
+            return out
+        lib = max(1, s.library_size)
+        rel = sorted(relevant_cards(s, self.catalogue))
+        blank = self.win(next_turn(s, None), self.p.draw_budget)
+        p_blank = 1.0 - blank.risk if blank.won else 0.0
+        wins: list[str] = []
+        p = p_blank * max(0, lib - len(rel)) / lib
+        for c in rel:
+            r = self.win(next_turn(s, c), self.p.draw_budget) if not p_blank else blank
+            if r.won:
+                p += (1.0 - r.risk) / lib
+                wins.append(c)
+        if dig is not None:
+            p = max(p, dig)
+        detail.update({"draws_that_win": wins[:12], "n_winning_draws": len(wins), "without_draw": bool(p_blank)})
+        out = (min(1.0, p), detail)
+        self.next_cache[k] = out
+        return out
+
+    def _dig(self, s: AState) -> float | None:
+        """Unknown cards coming: Necropotence on the battlefield (the cards paid for at our end step), or the
+        cards Ad Nauseam / Wheel of Fortune already put in hand."""
+        n = 0
+        if "Necropotence" in s.battlefield:
+            n = max(0, min(s.life - self.p.dig_life_floor, s.library_size))
+        if n == 0 and s.dug == 0:
+            return None
+        return dig_probability(s, n, self.catalogue)
+
+    def progress(self, s: AState) -> float:
+        """A small term for early turns: route pieces held, tutors held, mana sources, cards in hand."""
+        hand = set(s.hand)
+        reach = hand | s.battlefield
+        score = 0.0
+        best_route = 0.0
+        for r in ROUTES[:3]:
+            have = sum(1 for x in r.pieces if x in reach or (s.breach and x in s.graveyard))
+            blocked = any(x in s.exile for x in r.pieces)
+            if not blocked:
+                best_route = max(best_route, have / len(r.pieces))
+        tutors = sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
+        digs = sum(1 for h in hand if h in DIG)
+        mana = len(s.sources) + len(s.tapped) + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
+        score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
+        return score * self.p.progress_weight
+
+    def value(self, s: AState, *, horizon: bool = True) -> Valuation:
+        w = self.win(s)
+        if not w.won and s.library_size == 0 and not s.top:
+            # the library is gone and no win this turn: we lose at our next draw
+            return Valuation(-self.p.win_now / 2, w, 0.0, 0.0, {"loses": "draw from an empty library"})
+        if w.won:
+            v = self.p.win_now * (1.0 - w.risk) + self.p.win_next * w.risk * 0.5
+            return Valuation(v, w, 1.0, 0.0, {"win": w.won, "sequence": list(w.sequence), "risk": w.risk})
+        pn, det = self.p_next(self._end_of_turn(s)) if horizon else (0.0, {})
+        pr = self.progress(s)
+        return Valuation(self.p.win_next * pn + pr, w, pn, pr, det)
+
+    def _end_of_turn(self, s: AState) -> AState:
+        """Before the turn passes, play the land drop and deploy permanent mana the model knows is free to keep
+        (it does not spend cards a later turn may need)."""
+        st = s
+        for _ in range(4):
+            acts = [a for a in actions(st, self.catalogue, set()) if a.kind == "land"
+                    or (a.kind == "cast" and knowledge(a.card) and knowledge(a.card).fx in ("rock", "mox_opal"))]
+            if not acts:
+                break
+            best = None
+            for a in acts:
+                nxt = apply(st, a, self.catalogue)
+                if nxt is not None:
+                    score = len(nxt.sources) + len(set("".join(x.colours for x in nxt.sources + nxt.tapped)))
+                    if best is None or score > best[0]:
+                        best = (score, nxt)
+            if best is None:
+                break
+            st = best[1]
+        return st
+
+
+# ---- route status (backward planning) ---------------------------------------------------------------------
+@dataclass
+class RouteStatus:
+    route: str
+    cls: str
+    missing: list[str]
+    where: dict[str, str]
+    obstacle: str
+    steps: list[str] = field(default_factory=list)
+    eta_turns: int | None = None
+
+    def compact(self) -> dict[str, Any]:
+        d = {"route": self.route, "class": self.cls, "obstacle": self.obstacle}
+        if self.missing:
+            d["missing"] = self.missing
+        if self.steps:
+            d["steps"] = self.steps[:6]
+        if self.eta_turns is not None:
+            d["eta"] = self.eta_turns
+        return d
+
+
+def where_is(s: AState, card: str) -> str:
+    if card in s.hand:
+        return "hand"
+    if card in s.battlefield:
+        return "battlefield"
+    if card in s.graveyard:
+        return "graveyard"
+    if card in s.exile:
+        return "exile"
+    if card in s.top:
+        return "library_top"
+    if card in s.library:
+        return "library"
+    return "absent"
+
+
+def route_status(s: AState, valuer: Valuer, win: SearchResult | None = None) -> list[RouteStatus]:
+    win = win if win is not None else valuer.win(s)
+    tutors = [h for h in s.hand if knowledge(h) and knowledge(h).fx == "tutor"]
+    out: list[RouteStatus] = []
+    for r in ROUTES:
+        where = {x: where_is(s, x) for x in r.pieces}
+        usable = {"hand", "battlefield"} | ({"graveyard"} if s.breach else set())
+        missing = [x for x, z in where.items() if z not in usable]
+        if r.id == "breach_oracle_recursion":
+            missing = [x for x in missing if x != ORACLE] if where[ORACLE] in ("graveyard", "hand") else missing
+        steps: list[str] = []
+        if any(where[x] == "exile" for x in r.pieces) and not (r.id == "breach_led_brainfreeze" and False):
+            cls, obstacle = BLOCKED, "exiled: " + ", ".join(x for x in r.pieces if where[x] == "exile")
+        elif win.won and win.won.startswith(_route_prefix(r.id)):
+            extra = [a for a in win.acts if a.card not in r.pieces]
+            steps = list(win.sequence)
+            if win.risk > 0:
+                cls, obstacle = UNCERTAIN, f"rests on a random outcome ({win.risk:.0%} to fail)"
+            elif not extra:
+                cls, obstacle = COMPLETE, "none: cast the pieces"
+            elif len(extra) == 1:
+                cls, obstacle = ONE_PREP, f"one preparatory action: {extra[0].label()}"
+            else:
+                cls, obstacle = MULTI_PREP, f"{len(extra)} preparatory actions"
+        else:
+            cls = DRAWS
+            gy_only = [x for x in missing if where[x] == "graveyard"]
+            if gy_only and BREACH not in (set(s.hand) | s.battlefield):
+                obstacle = "in the graveyard without Underworld Breach: " + ", ".join(gy_only)
+            elif missing:
+                lib = [x for x in missing if where[x] in ("library", "library_top")]
+                obstacle = ("missing " + ", ".join(missing)
+                            + (f" ({len(tutors)} tutor(s) in hand)" if tutors and lib else ""))
+            else:
+                obstacle = "mana: " + r.mana
+            if r.id == "photo_oracle" and ORACLE not in s.battlefield:
+                obstacle = "needs Thassa's Oracle on the battlefield and the library exiled"
+        out.append(RouteStatus(r.id, cls, missing, where, obstacle, steps))
+    return out
+
+
+def _route_prefix(rid: str) -> str:
+    return {"oracle_consultation": "oracle_consultation", "oracle_pact": "oracle_pact",
+            "breach_led_brainfreeze": "breach_led", "breach_oracle_recursion": "oracle (",
+            "photo_oracle": "flash_photography"}.get(rid, rid)
+
+
+__all__ = ["BLOCKED", "COMPLETE", "DRAWS", "MULTI_PREP", "ONE_PREP", "Params", "ROUTES", "RouteStatus",
+           "SearchResult", "UNCERTAIN", "Valuer", "dig_probability", "route_status", "search_win", "where_is",
+           "replace"]
