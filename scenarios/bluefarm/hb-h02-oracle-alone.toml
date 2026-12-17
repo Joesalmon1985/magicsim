@@ -1,0 +1,9 @@
+line = "breach_grinding_station"
+level = 0
+expect = "win"
+own_turns = 1
+note = "human benchmark H02: Breach + Station, the Oracle and LED in the graveyard; the Oracle wins alone at library <= 2, no Consultation needed"
+[position.BlueFarm]
+hand = ["Underworld Breach", "Lotus Petal"]
+battlefield = ["Grinding Station", "Volcanic Island", "Underground Sea", "Badlands", "Tundra"]
+graveyard = ["Thassa's Oracle", "Lion's Eye Diamond", "Esper Sentinel", "Rhystic Study", "Mystic Remora", "Diabolic Intent", "Imperial Seal"]

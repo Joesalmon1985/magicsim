@@ -1,0 +1,8 @@
+line = "flash_photography"
+level = 0
+expect = "win"
+own_turns = 1
+note = "human benchmark H06 (own turn 8): Oracle in play, Consultation then Flash Photography, with Gifts and Demonic Tutor in hand to tempt the mana away"
+[position.BlueFarm]
+hand = ["Demonic Consultation", "Flash Photography", "Gifts Ungiven", "Demonic Tutor"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Plateau", "Watery Grave", "Sol Ring", "Thassa's Oracle"]

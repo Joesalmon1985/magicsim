@@ -1,0 +1,9 @@
+line = "breach_led_brainfreeze"
+level = 0
+expect = "win"
+own_turns = 1
+note = "human benchmark H07 (own turn 9): Demonic Tutor for Brain Freeze, then the Breach + LED loop; the Oracle in the graveyard is never escape fodder, Consultation is not cast first"
+[position.BlueFarm]
+hand = ["Demonic Tutor", "Underworld Breach", "Demonic Consultation"]
+battlefield = ["Lion's Eye Diamond", "Underground Sea", "Volcanic Island", "Badlands", "Watery Grave", "Tundra"]
+graveyard = ["Thassa's Oracle", "Gifts Ungiven", "Esper Sentinel", "Rhystic Study", "Mystic Remora", "Swan Song", "Silence"]

@@ -1,0 +1,8 @@
+line = "tutor_top_draw"
+level = 0
+expect = "win"
+own_turns = 1
+note = "human benchmark H03 (own turn 5): Vampiric Tutor to the top, Borne Upon a Wind draws it; the fetch land is cracked before Vampiric, never after"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Vampiric Tutor", "Borne Upon a Wind", "Polluted Delta"]
+battlefield = ["Underground Sea", "Watery Grave", "Tundra", "Volcanic Island", "Badlands"]

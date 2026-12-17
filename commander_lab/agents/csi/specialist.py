@@ -736,6 +736,13 @@ class CsiSpecialist(Specialist):
         if s.library_size <= 3 and not oracle_ok and LED in s.battlefield and led("activate") is not None:
             mem["colour"] = "blue"
             return rec(led("activate"), "crack Lion's Eye Diamond for blue: the Oracle's {U}{U} at the end")
+        if 0 < s.library_size <= s.devotion + 2 and oracle_ok:
+            # Thassa's Oracle wins alone once the library is no bigger than our devotion with it (2 from the Oracle):
+            # milling on spends fuel and, if the Oracle then cannot be cast, decks us (human benchmark H02: Breach
+            # out, the Oracle escapable and a library of 2; the pilot milled to 0-1 and decked)
+            c = next((c for c in ctx.choices if _name(c) == ORACLE and (c.get("action") == "cast" or _escape(c))), None)
+            if c is not None:
+                return rec(c, f"Thassa's Oracle wins alone: library {s.library_size} <= devotion {s.devotion + 2}")
         if s.library_size == 0:
             c = next((c for c in ctx.choices if _name(c) == ORACLE and (c.get("action") == "cast" or _escape(c))), None)
             if c is not None:
