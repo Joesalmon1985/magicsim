@@ -1,3 +1,44 @@
+# Hand-over (2026-12-17, 23:55): four-deck pods, executioners and weights
+
+Branch `cedh-agent-v1` (never `main`). Everything is pushed. Brief: `docs/briefs/strategy-planner-pods-v1.md`
+(with Joe's addendum). Results and every decision: `docs/cedh/pods/REPORT.md`. How it decides:
+`docs/cedh/HOW-THE-AI-DECIDES.md` (section 12). HANDOVER_STATE_PLACEHOLDER
+
+## What exists now
+
+- **Pods:** all four decks, 4 games at once (`configs/cedh/pod-csi-v1.toml`, about 70-80 games/hour, full
+  recording, port base 23000). BlueFarm runs CSI-001 (`csi-001.toml`); Kinnan, RogThras and Sisay run CSI-001 with
+  the basic config (`csi-001-basic.toml`).
+- **Executioners** (`commander_lab/agents/csi/strategy.py`, `specialist.py`): protect, disrupt, win, conserve,
+  develop_mana and develop_cards. The selector picks the highest weight x signal; the weights are per deck in config
+  (`sw_<deck>_<executioner>`).
+- **Win modes:** speed, protected or wait (`strategy.win_mode`), weights `sw_<deck>_speed|protected|wait`, logged
+  in the turn plan.
+- **Safety guards that hold whatever is selected:**
+  - the exile guard (a level-2 veto);
+  - the library floor (Thrasios);
+  - Pact of Negation only under protect or disrupt;
+  - removal aims at artifact locks first.
+- **Analysis:**
+  - `scripts/pod_report.py RUN`: wins, seats, latency, strategy mix.
+  - `scripts/pod_losses.py RUN [RUN...] --out FILE`: every loss's cause, executioner and verdict
+    (misplay / selection / outmatched). It also reads Joe's play runs, skipping the human seat.
+  - `scripts/exec_bench.py RUN`: replays every position where disrupt or protect had to act through the current
+    pilots.
+
+## Where to go next
+
+1. **Weight training.** The selection losses are all conserve against develop: a deck spent the mana its counter
+   needed. Search `sw_<deck>_conserve` and the develop weights over registered seeds (1717 is the next held-out
+   pod seed; register more in `docs/cedh/seeds.md` first).
+2. **Engine mismatches that drop verified wins:** "crack Lion's Eye Diamond" not offered (round 2 g20) and "cast
+   Tezzeret the Seeker" not offered (round 2 g35). Look at what the engine offers in those rows.
+3. **Combat is the biggest loss cause** (about half of all losses). Keeping blockers back and Cyclonic Rift's
+   overload are not modelled.
+4. **Line bench seeds per scenario:** adding a scenario changes the others' libraries (hb-h02, necro-l1 and
+   necro-l5 fail for that reason alone).
+5. **Joe's human games:** keep adding them (`pod_losses.py ../CommanderAILab-play/runs/play-*`; read only).
+
 # Hand-over (2026-12-16, 23:00): CSI-001 on Blue Farm
 
 Branch `cedh-agent-v1` (never `main`). Head `0ee897b` plus this note, all pushed. Python suite: 877 passed,

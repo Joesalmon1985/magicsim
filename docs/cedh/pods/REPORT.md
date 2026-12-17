@@ -322,17 +322,18 @@ Two points checked in game 2's final round, from the AI seats' own records:
 
 Neither seat held a counterspell, so the window to stop Joe was on earlier turns.
 
-## Round 3 (seed 1715, build `7fe4632`: trigger waits, shields, win modes; stopped at 30 games)
+## Round 3 (seed 1715, build `7fe4632`: trigger waits, shields, win modes; stopped at 32 games)
 
-30 finished games in 27 minutes, 71 games/hour, 0 seat time-outs. Stopped at 22:24 (see "Decisions made without
+32 finished games in 27 minutes (30 with a winner; one hit the decision cap and one stalled in the engine), 71
+games/hour, 0 seat time-outs. Stopped at 22:24 (see "Decisions made without
 asking"). Reports: `runs/pod-r3-report.md`, `runs/pod-r3-losses.md`.
 
-| Deck | Wins of 30 | Win rate (round 2) | Mean game turn of its wins |
+| Deck | Wins of 32 | Win rate (round 2) | Mean game turn of its wins |
 |---|---|---|---|
-| RogThras | 11 | 37% (27%) | 31.5 |
-| BlueFarm | 10 | 33% (35%) | 22.8 |
-| Kinnan | 7 | 23% (19%) | 33.6 |
-| Sisay | 2 | 7% (15%) | 37.5 |
+| RogThras | 11 | 34% (27%) | 31.5 |
+| BlueFarm | 10 | 31% (35%) | 22.8 |
+| Kinnan | 7 | 22% (19%) | 33.6 |
+| Sisay | 2 | 6% (15%) | 37.5 |
 | No winner | 2 | | |
 
 **What the round showed:**
@@ -352,7 +353,7 @@ asking"). Reports: `runs/pod-r3-report.md`, `runs/pod-r3-losses.md`.
 
 | Round | Misplay | Selection | Outmatched |
 |---|---|---|---|
-| Round 3 (30 games) | 4 (BlueFarm 3, Kinnan 1) | 1 (Kinnan conserve) | 85 |
+| Round 3 (32 games) | 4 (BlueFarm 3, Kinnan 1) | 1 (Kinnan conserve) | 85 |
 
 **Fixes for round 4** (build `fcf679c`):
 - Opposing abilities in the live shape count as harmless when they target only players.
@@ -374,11 +375,11 @@ ROUNDS_PLACEHOLDER
   the position wins.
 - **21:55, benches before round 3.** Blue Farm b18 was 49 of 52. The 3 failures (hb-h02, necro-l1, necro-l5) are the
   seed-position failures diagnosed earlier: adding scenarios changes each one's library. Kinnan k8 was 9 of 9.
-- **22:24, round 3 stopped at 30 finished games.**
+- **22:24, round 3 stopped at 32 finished games.**
   - It ran slower than planned and would have ended about 22:55.
   - Mid-round I found that its build missed every live opponent trigger (they carry `ability_text`; the harmless
     check required none).
-  - Round 4 on the fixed build was worth more than 18 more games on the known bug. Seed 1715 is recorded as spent,
+  - Round 4 on the fixed build was worth more than 16 more games on the known bug. Seed 1715 is recorded as spent,
     with the stop noted.
 - **Round 4 started without a line bench.** The changes after round 3 are narrow (turn-plan trigger shape, library
   and Pact guards, the exile guard) and covered by replay and unit tests. A line bench and a pod cannot share the
