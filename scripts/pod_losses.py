@@ -81,6 +81,8 @@ def deaths(d: Path) -> dict[str, dict]:
     attack: dict[str, tuple[str, str]] = {}
     last_reason: dict[str, str] = {}
     pact_turn: dict[str, int] = {}
+    lib_src: dict[str, Counter] = defaultdict(Counter)    # where each player's library went, by source card
+    casts: dict[str, list] = defaultdict(list)            # each player's cast and activate lines
     turn = 0
     for line in f.open(encoding="utf-8"):
         e = json.loads(line)
@@ -96,6 +98,12 @@ def deaths(d: Path) -> dict[str, dict]:
             last_loss[m.split(" loses ", 1)[0].strip()] = (turn, m)
         if " lost the game due " in m:
             last_reason[m.split(" lost the game")[0].strip()] = m
+        if " from library " in m and "(source: " in m:
+            owner = m.split(" ", 1)[0].strip()
+            src = m.split("(source: ", 1)[1].split(" [")[0].strip()
+            lib_src[owner][src] += 1
+        if " casts " in m or " activates" in m:
+            casts[m.split(" ", 1)[0].strip()].append(m)
         if "Ability triggers: Pact of Negation" in m:
             pact_turn[m.split(" - ", 1)[0].strip()] = turn
         if m.endswith("has lost the game.") or " lost the game" in m:
@@ -107,8 +115,15 @@ def deaths(d: Path) -> dict[str, dict]:
                 continue
             lt, lm = last_loss.get(who, (-1, ""))
             # combat only when the last life loss came this turn and the death was for life ('life is 0 or less')
-            out[who] = {"turn": turn, "combat": lt == turn and " at combat " in lm and "life is 0" in m + last_reason.get(who, ""),
-                        "attacker": attack.get(who), "last_loss": lm}
+            why = m + last_reason.get(who, "")
+            # a death with no reason logged ('has lost the game.') after combat damage this turn counts as combat
+            out[who] = {"turn": turn, "combat": lt == turn and " at combat " in lm and ("life is 0" in why or " due " not in why),
+                        "attacker": attack.get(who), "last_loss": lm, "decked": "empty library" in why}
+            if out[who]["decked"] and lib_src.get(who):
+                src, n = lib_src[who].most_common(1)[0]
+                out[who]["mill_source"] = src
+                out[who]["milled"] = not any(src in c and "Commandeer" not in c for c in casts.get(who, []))
+                out[who]["stolen"] = any(src in c and "Commandeer" in c for c in casts.get(who, []))
     for who, (lt, lm) in last_loss.items():
         # the game ended in one combat: the last players' deaths are not logged, only their combat damage
         if who not in out and lt == turn and " at combat " in lm:
@@ -257,6 +272,18 @@ def classify(d: Path) -> list[dict]:
             continue
         rs = rows(d, seat)
         info = dead.get(name) or {}
+        if info.get("decked"):
+            src = info.get("mill_source") or "draws"
+            if info.get("stolen"):
+                out.append({"game": d.name, "deck": name, "winner": winner, "cause": "no answer castable",
+                            "detail": f"Commandeer took the winner's {src} to stop a win; it exiled our library", "how": how})
+            elif info.get("milled"):
+                out.append({"game": d.name, "deck": name, "winner": winner, "cause": "no answer castable",
+                            "detail": f"milled out by an opponent's {src}", "how": how})
+            else:
+                out.append({"game": d.name, "deck": name, "winner": winner, "cause": "self-inflicted",
+                            "detail": f"drew from an empty library (most of it went to its own {src})", "how": how})
+            continue
         if info.get("pact"):
             out.append({"game": d.name, "deck": name, "winner": winner, "cause": "self-inflicted",
                         "detail": "Pact of Negation's upkeep cost not paid", "how": how})
@@ -316,6 +343,9 @@ def classify(d: Path) -> list[dict]:
             # the winner's spells were on the stack and the engine offered the loser no play at all
             cause = "no answer castable"
             detail = "nothing castable while the winner's spells were on the stack (the engine offered no plays)"
+        elif not (held_counters(rs[-1]) if rs else set()):
+            cause = "no answer castable"
+            detail = "no answer in hand when the winner won"
         else:
             has_layer = any(strategy_of(r) for r in rs)
             cause = "not seen"
@@ -327,6 +357,11 @@ def classify(d: Path) -> list[dict]:
         x["executioner"], x["verdict"], x["why"] = attribute(x, rows(d, seat) if seat is not None else [],
                                                              agents.get(str(seat)) or {}, final_turn)
     return out
+
+
+def held_counters(r: dict) -> set[str]:
+    me = next((o for o in (r.get("observation") or {}).get("board") or [] if o.get("is_you")), {})
+    return {str(c.get("name")) for c in me.get("hand") or []} & COUNTER_NAMES
 
 
 def main() -> None:
@@ -365,6 +400,8 @@ def main() -> None:
     lines += ["", "| Deck | Executioner | misplay | selection | outmatched |", "|---|---|---|---|---|"]
     for (deck, ex) in sorted(ve):
         c = ve[(deck, ex)]
+        if not (c["misplay"] or c["selection"] or c["outmatched"]):
+            continue
         lines.append(f"| {deck} | {ex} | {c['misplay']} | {c['selection']} | {c['outmatched']} |")
     lines += ["", "| Game | Deck | Winner | Cause | Executioner | Verdict | Detail | Winner's last plays |",
               "|---|---|---|---|---|---|---|---|"]

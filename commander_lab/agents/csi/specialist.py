@@ -78,7 +78,7 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx)
+                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
                 return self._opp_choice(ctx) or self._stop_target(ctx)
             return []
@@ -109,7 +109,7 @@ class CsiSpecialist(Specialist):
             stop = self._protect_win(ctx) or self._stop_win(ctx)
             if stop:
                 return stop
-            guard = self._exile_guard(ctx)
+            guard = self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             aim = self._opp_choice(ctx) or self._stop_target(ctx) or self._lock_target(ctx)
             if aim:
@@ -633,6 +633,32 @@ class CsiSpecialist(Specialist):
                          "spell", csi_level=3)
                 for c in ctx.choices if c.get("action") == "cast" and _name(c) in strat.LIBRARY_EXILERS]
 
+    def _pact_guard(self, ctx: Context) -> list[Recommendation]:
+        """Pact of Negation's upkeep costs {3}{U}{U} or the game: cast it only to stop a win or to protect ours (pod
+        round 2 g43-59f7: the staple rule Pacted Kinnan's commander cast, the upkeep went unpaid and RogThras lost).
+        Level-3 veto under any other executioner."""
+        st = getattr(ctx, "csi_strategy", None)
+        if st is None or st.name in ("protect", "disrupt", "stop_win"):
+            return []
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"Pact of Negation only stops a win or protects ours "
+                         f"(executioner: {st.name})", csi_level=3)
+                for c in ctx.choices if c.get("action") == "cast" and _name(c) == "Pact of Negation"]
+
+    DRAW_ACTIVATORS = frozenset({"Thrasios, Triton Hero"})
+    LIBRARY_FLOOR = 8                     # cards left after every queued draw resolves
+
+    def _deck_guard(self, ctx: Context) -> list[Recommendation]:
+        """Never draw ourselves out: a draw ability (Thrasios) is vetoed when the library, less the draws already on
+        the stack, is at the floor (pod round 2 g47-6ec4: with unlimited mana the generic 'draw with spare mana' rule
+        stacked two dozen Thrasios activations and Kinnan lost by drawing from an empty library). Level-3 veto."""
+        lib = int(getattr(ctx.view.me, "library_size", 99) or 0)
+        queued = sum(1 for it in ctx.view.stack or [] if _ours_item(ctx, it) and str(it.get("name")) in self.DRAW_ACTIVATORS)
+        if lib - queued > self.LIBRARY_FLOOR:
+            return []
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would draw us out ({lib} in library, "
+                         f"{queued} draw(s) on the stack)", csi_level=3)
+                for c in ctx.choices if c.get("action") == "activate" and _name(c) in self.DRAW_ACTIVATORS]
+
     def _lock_target(self, ctx: Context) -> list[Recommendation]:
         """Our removal or bounce aimed at an opposing artifact lock (Collector Ouphe, Null Rod, Stony Silence): with it
         in play our rocks, Lotus Petal, Lion's Eye Diamond and Kinnan's monoliths make nothing (pod round 1 g06: Pongify
@@ -837,7 +863,8 @@ class CsiSpecialist(Specialist):
             perm = next((p for p in v.me.battlefield if p.name == rock), None)
             # each draw leaves the monolith's untap in the pool when it is tapped (bench k3 kb-l1-thrasios: the first
             # draw spent the 4 the tap made, the monolith stayed tapped and the loop died)
-            if total >= 4 + (untap if perm is not None and perm.tapped else 0):
+            if total >= 4 + (untap if perm is not None and perm.tapped else 0) and \
+                    int(getattr(v.me, "library_size", 99) or 0) > self.LIBRARY_FLOOR:
                 c = next((c for c in ctx.choices if _name(c) == kn.THRASIOS and c.get("action") == "activate"), None)
                 if c is not None:
                     plan = pool_mana_plan(ctx, "{4}")

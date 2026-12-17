@@ -555,3 +555,36 @@ not that the chosen one played badly. The pod report counts both kinds for every
 - combat.
 
 Opponents' hands and libraries are never read.
+
+### Speed win or protected win
+
+Joe (17 December, 21:50): the AI should decide "when it is safe to go for the win without protection vs waiting until
+there is protection". When a verified win exists and Voice of Victory or Grand Abolisher is castable,
+`strategy.win_mode` values three options:
+
+| Mode | What it does | Value |
+|---|---|---|
+| **speed** | Go for the win now. | weight x (1 - risk) - risk x failure cost |
+| **protected** | Cast the shield first, then the win, this turn (only when the win still verifies after paying for it). | weight x (1 - risk x 0.15) - residual risk x failure cost - 0.05 |
+| **wait** | Cast the shield now, win next turn (when the shield and the win do not fit in one turn). | as protected, x (1 - 0.8 x the opponents' clock) - 0.10 |
+
+- **Risk**, from public information only: for each opponent, cards in hand (0.06 each, up to 7), one and two
+  untapped mana (0.15 each), and 0.15 per counterspell it has cast this game. The opponents' chances are combined.
+- **Failure cost**: 1.0 for a line that exiles our library (Thassa's Oracle with Consultation or Tainted Pact): a
+  failed attempt loses the game. 0.5 for others.
+- **Clock**: the biggest threat from the threat model (board and combat).
+- **Weights** per deck: `sw_<deck>_speed`, `sw_<deck>_protected` and `sw_<deck>_wait`, all 1.0 by default.
+- The chosen mode and every option's value go into the turn plan's objective ("[protected r=0.62 speed=-0.24
+  protected=0.84]") and into `csi_stats.win_mode`. A loss can then be read as "went unprotected and was answered" or
+  "waited and was beaten".
+
+### Opponents' shields, Intuition, and our library
+
+- An opponent's resolved shield (Voice of Victory, Grand Abolisher, Myrel, Dosan) is a threat: 0.8 when that player
+  also has a line under way or four or more cards in hand. Disrupt and conserve then bounce or remove it before its
+  owner's turn; on their turn nothing can be cast.
+- When an opponent's Intuition makes us choose, we give them the least dangerous card. Danger, highest first:
+  Thassa's Oracle; library exilers, Underworld Breach and Brain Freeze; shields and combo pieces; tutors and Lion's
+  Eye Diamond; counterspells; then everything else.
+- A Thrasios activation is vetoed (level 3) when the library, less the draws already on the stack, is down to 8.
+  Kinnan's own loop stops its Thrasios draws there too.

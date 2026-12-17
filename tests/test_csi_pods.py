@@ -107,3 +107,41 @@ def test_an_opponents_intuition_gets_the_least_dangerous_card():
     d = a.decide(req)
     names = {c["id"]: c["name"] for c in r["legal"]["choices"]}
     assert names[d.params["choice"]] == "Into the Flood Maw", d.rationale
+
+
+def test_kinnan_does_not_draw_itself_out_with_thrasios():
+    # pod round 2 g47-6ec4 row 687: unlimited mana, 25 cards in the library and 17+ Thrasios activations on the stack;
+    # the generic 'draw with spare mana' rule activated another and Kinnan lost drawing from an empty library (the
+    # recorded row is in tests/fixtures/pod-r1-kinnan.json, r2-g47-687; its floating mana is not rebuilt by a
+    # replay, so the guard is checked directly)
+    from types import SimpleNamespace as NS
+    from commander_lab.agents.csi.specialist import CsiSpecialist
+    r = json.loads((ROOT / "tests/fixtures/pod-r1-kinnan.json").read_text(encoding="utf-8"))["r2-g47-687"]
+    stack = [dict(it, owner="Kinnan") for it in r["observation"]["stack"]]
+    thr = [c for c in r["legal"]["choices"] if c.get("name") == "Thrasios, Triton Hero"]
+    assert thr and len(stack) >= 17
+    sp = CsiSpecialist.__new__(CsiSpecialist)
+    sp.name = "csi"
+    ctx = NS(view=NS(me=NS(name="Kinnan", library_size=25), stack=stack), choices=r["legal"]["choices"])
+    recs = sp._deck_guard(ctx)
+    assert recs and all(x.score <= -1000 for x in recs), recs
+    # a full library draws freely
+    ctx.view.me.library_size = 60
+    assert sp._deck_guard(ctx) == []
+
+
+def test_pact_of_negation_only_stops_a_win():
+    # pod round 2 g43-59f7 row 173: RogThras (conserve) Pacted Kinnan's commander cast; the upkeep went unpaid
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    r = json.loads((ROOT / "tests/fixtures/pod-r2-rogthras.json").read_text(encoding="utf-8"))["r2-g43-173"]
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+    cmd, decklist = deck_lines("rogthras")
+    a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="RogThras", commander=" + ".join(cmd), decklist=decklist))
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = a.decide(req)
+    names = {c["id"]: c.get("name") for c in r["legal"]["choices"]}
+    assert names.get(d.params.get("choice")) != "Pact of Negation", d.rationale
