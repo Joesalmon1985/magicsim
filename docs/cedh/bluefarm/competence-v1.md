@@ -145,3 +145,51 @@ held without a land to spare, Lotus Petal held as a one-shot. Fellwar Stone stay
 opponents with no lands it makes nothing (the model knows this). The model's next-turn horizon assumes the turn's
 mana rocks are cast before it ends (`Valuer._end_of_turn`), so a rock never shows a gain over passing; CSI now
 casts a rock that adds mana when no play is worth more (in these 16 games only g22's Mox Opal on turn 10).
+
+## Validation 4: held-out 52817 x100, build `d2151be`
+
+Numbers (`runs/gate-held11.json`): **94 of 100** won by own turn 10 (the best held-out set so far); median winning
+turn 6.0; won by turn 4: 19, by 5: 37, by 6: 53, by 8: 81; 6 cut off at turn 10 or 11 (one, g95, won on turn 11);
+**0 self-inflicted losses**.
+
+### 1. Spots wins
+
+Missed-win audit (`runs/missed-held11-*.md`, 20000 nodes at the first and last main-phase priority of every own
+turn the game did not end): 1090 decisions. Three positions had a deep-search win of risk at most 0.3:
+
+- g66 T11 (rows 182, 183): CSI found the same win and began its plan; the turn cap ended the game first.
+- g29 T4: CSI found `breach_led_brainfreeze` and its plan ran (Cavern, Reclamation -> Breach). The reference's
+  executors then took over. An execution failure, below.
+
+The other 10 positions were Ad Nauseam long shots (risk 0.76-0.99) the pilot rightly declined.
+
+### 2. Executes them
+
+| Game | What broke | Fix |
+|---|---|---|
+| g29 T4 | After Lion's Eye Diamond's {U}{U}{U}, the Oracle's escape was auto-paid with Underground Sea (the bridge taps sources before using floating mana), leaving no {B}. Then, with the Oracle's trigger on the stack, CSI's mill step passed ('let our step resolve'), so Demonic Consultation was never escaped in response. | A cast or escape the pool covers is paid from the pool (`_pool_plan`). The mill step never runs with the Oracle or its trigger on the stack. |
+
+### 3. Works towards wins sensibly (the first 10 games not won by turn 6)
+
+g01, g05, g06, g07, g08, g09, g11, g12, g14, g17. S sensible, ? debatable, X not.
+
+| Game | Result | Ratings | Notes |
+|---|---|---|---|
+| g01 | won T8 | T1-4 S, **T5-6 X** | The reference paid Mystic Remora's cumulative upkeep (2, then 3 lands) with opponents casting nothing. On T6 Beseech -> Tainted Pact (free) -> Oracle was one land short. Fixed: Remora's upkeep is paid only for observed opponent noncreature spells. |
+| g05 | won T8 | T1-3 S, **T4-6 X**, T7 S | Tymna from the command zone was chosen three turns running, and each cast was undone (below). |
+| g06 | cut off | T1 S, **T2-9 X** | Tymna chosen eight turns running and undone each time: its {W} needed Starting Town's pay-1-life ability, auto-pay took Starting Town's {C}. Fixed: commander casts are paid the model's way. Otherwise a hand of Mnemonic Betrayal and An Offer You Can't Refuse with no route. |
+| g07 | won T7 | T1-6 S | Tataru, Tymna, Diabolic Intent and Gamble for the pieces, Sol Ring, then the Breach win. |
+| g08 | won T8 | T1-7 S | Sol Ring, Splendor, Gamble, Tithe, Wheel of Fortune on T5 for a new hand; Oracle with no partner until T8. |
+| g09 | won T7 | T1-6 S | Vault, Tymna, rituals and counters held; Vampiric Tutor and Intuition found the line. |
+| g11 | won T9 | T1-8 S | No red source for Gamble, Exotic Orchard dead against opponents with no lands, Mox Opal without metalcraft; Tainted Pact waiting for the Oracle. |
+| g12 | won T10 | T1-2 S, **T3-5 X**, T6-9 S | The same refused Tymna cast (Starting Town). |
+| g14 | won T7 | T1-6 S | Chrome Mox, Vault, Tymna, Lotho, Tithe; Rain of Filth and Final Fortune for the T7 win. |
+| g17 | won T8 | T1-6 S, T7 ? | Necropotence for nine cards on T7 took the pilot to 8 life (with pain lands). The T8 win came from it; below the 12-life floor is debatable. |
+
+About 80 development turns: 17 not sensible, from two causes, both fixed (Tymna's refused cast, Remora's upkeep);
+1 debatable.
+
+Replay tests: `test_commander_cast_names_a_pay_life_colour`,
+`test_floating_mana_pays_the_oracle_and_the_mill_step_waits_for_its_trigger`,
+`test_mystic_remora_upkeep_is_declined_when_opponents_cast_nothing` (`tests/fixtures/held11-payments.json`).
+Bench b14 (after the first two fixes): 47/47.

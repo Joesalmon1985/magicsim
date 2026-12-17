@@ -86,7 +86,7 @@ class CsiSpecialist(Specialist):
             station = self._station_prompt(ctx)
             if station:
                 return station
-            freeze = self._freeze_target(ctx) or self._mill_prompt(ctx)
+            freeze = self._freeze_draw_guard(ctx) or self._freeze_target(ctx) or self._mill_prompt(ctx)
             if freeze:
                 return freeze
         if ctx.kind == "mulligan":
@@ -910,6 +910,31 @@ class CsiSpecialist(Specialist):
             if c is not None:
                 return [self.rec({"choice": choice_key(c)}, 1000.0, f"Station loop: sacrifice {_name(c)}", csi_level=1)]
         return []
+
+    def _freeze_draw_guard(self, ctx: Context) -> list[Recommendation]:
+        """Brain Freeze aimed at ourselves while one of our triggers that makes us draw waits on the stack (Faerie
+        Mastermind after a Wheel of Fortune): the copies mill the library first and the draw then loses the game
+        (held-out 60913 g94: two opponents at 0 cards, RogThras at 68; the staple chose 'mill ourselves: the Breach
+        loop ends in Thassa's Oracle', the copies milled 18 cards and Mastermind's draw decked us). An opponent with
+        cards left is the target instead."""
+        v = ctx.view
+        low = (ctx.req.message or "").lower()
+        if ctx.kind != "target" or not low.startswith("select a player") or not v.my_turn:
+            return []
+        stack = list(v.stack or [])
+        if not any(str(it.get("name")) == FREEZE_CARD and _ours_item(ctx, it) for it in stack[-2:]):
+            return []
+        draws = [it for it in stack if _ours_item(ctx, it) and "you draw" in str(it.get("ability_text") or "").lower()]
+        if not draws or v.me.library_size > 3 * 40:
+            return []
+        libs = {o.name: o.library_size for o in v.opponents}
+        opp = [c for c in ctx.choices if _name(c) in libs and libs[_name(c)] > 0]
+        if not opp:
+            return []
+        c = max(opp, key=lambda c: libs[_name(c)])
+        return [self.rec({"choice": choice_key(c)}, 1000.0, f"Brain Freeze at {_name(c)}: {len(draws)} trigger(s) "
+                         f"of ours draw a card after it ({draws[0].get('name')}), milling us would lose",
+                         csi_level=1)]
 
     def _freeze_target(self, ctx: Context) -> list[Recommendation]:
         """Brain Freeze's targets in the Breach loop with Thassa's Oracle exiled (lines.md B1 variant, bench bf-l7):

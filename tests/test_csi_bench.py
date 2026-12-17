@@ -563,3 +563,12 @@ def test_mystic_remora_upkeep_is_declined_when_opponents_cast_nothing():
     r, req = _row("held11-payments.json", "g01-110")
     d = csi_agent().decide(req)
     assert d.params.get("choice") == "no" and "Mystic Remora" in d.rationale, d.rationale
+
+
+def test_brain_freeze_never_mills_us_under_our_own_draw_trigger():
+    # held-out 60913 g94: Faerie Mastermind's draw (after Wheel of Fortune) waited under Brain Freeze; the staple
+    # milled ourselves 'for the Oracle', the copies emptied the library and the draw decked us
+    from tests.test_csi import _row
+    r, req = _row("held11-payments.json", "held12-g94-594")
+    d = csi_agent().decide(req)
+    assert _pick(r, d) == "RogThras", d.rationale
