@@ -131,3 +131,38 @@ numbers so progress is visible.
   - what's next.
 - A short plain-English summary for Joe at the top.
 - Tags for the frozen versions.
+
+## Addendum (17 Dec 2026, about 20:40): executioners and weights
+
+Joe, verbatim: "okay, keep going, lets keep doing 4 games at once, analyse the games after and make improvements to
+each heuristic. We should ensure each deck's AI has a solid 'combo / win' executioner, and an improving 'win
+protection' and 'win disruption' executioners, along with development executioners as well, which function well when
+needed, so eventually we'll simply train the decks by switching the 'weights' between each of these well functioning
+things, so games are lost because the right executioner wasn't selected, rather than something was missed or misplayed
+by the agent"
+
+What this asks for:
+
+1. **Executioners per deck, each competent on its own.** These are the strategy experts above.
+   - **win** (combo): finds and executes the deck's lines.
+   - **protect** (win protection): protects our own win against counters, removal and stax.
+   - **disrupt** (win disruption): stops an opponent's win, on the stack, on the board or in combat.
+   - **development**: develop_mana, develop_cards, and conserve.
+2. **A selector with explicit named weights per deck, kept in each agent's config, not in code.** The decks can then be
+   trained later by tuning the weights over registered seeds with a deterministic search. No neural net, and no
+   randomness in play.
+3. **Loss attribution that separates two counts.** Each round's report shows both, per deck and per executioner. The
+   aim is to drive the misplay count towards zero, so the losses left are selection losses.
+   - **Wrong executioner selected:** a weight or selector problem.
+   - **Right executioner selected but it missed or misplayed:** a competence problem.
+4. **Competence evidence per executioner per deck.** Scenario or replay benches built from pod positions. Win
+   protection and win disruption need their own positions, for example:
+   - an opponent's Oracle on the stack;
+   - a counter war over our win;
+   - a lethal swarm;
+   - a stax piece.
+5. **Keep the loop.** Four games at once, analyse each round, fix the competence problems, and rerun on a fresh
+   registered seed.
+
+The 00:00 report includes the executioner and weights design as built, and the selection-versus-misplay counts for
+each round.
