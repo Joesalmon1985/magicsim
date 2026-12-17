@@ -101,6 +101,11 @@ class CsiSpecialist(Specialist):
             msg = (ctx.req.message or "").lower()
             if all(n in s.library or n in s.top for n in names):
                 return self._library_pick(ctx, csi)
+            if all(n in s.hand for n in names) and msg == "select a card" and not ctx.view.step \
+                    and any(p.name == "Gemstone Caverns" for p in ctx.view.me.battlefield):
+                # Gemstone Caverns from the opening hand: XMage asks only 'Select a card', and the card is exiled
+                # (held-out g76: the keep adviser read it as the card to keep, and exiled Sol Ring)
+                return self._lose_from(ctx, csi, "hand")
             if all(n in s.hand for n in names) and any(w in msg for w in LOSE_WORDS):
                 planned = self._planned_card(ctx, names)
                 if planned:
@@ -936,9 +941,23 @@ class CsiSpecialist(Specialist):
                 continue
             ok = e.discard_ok if zone == "hand" else e.exile_ok
             cands.append((ok, -e.possession if zone == "hand" else -e.recursion_value, n, c))
-        # equal planner values (a third tutor adds nothing the progress term counts) fall back to what the card is
-        # for, so a tutor is not discarded before a counterspell by name (csi-dev40a g02: Beseech the Mirror)
-        cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
+        # equal planner values (a third tutor adds nothing the progress term counts) fall back to the colours a mana
+        # card adds (held-out g36: with the progress term's mana capped, cleanup discarded Command Tower, Tundra and
+        # Scrubland by name and kept Fellwar Stone), then what the card is for, so a tutor is not discarded before a
+        # counterspell by name (csi-dev40a g02: Beseech the Mirror)
+        if zone == "hand":
+            worth = {n: _hand_mana_worth(n, csi.state) for _ok, _p, n, _c in cands}
+            # two lands in hand cover the next land drops; a third is worth little, and a spell sits between
+            lands = sorted((n for n in worth if knowledge(n) and knowledge(n).fx in ("land", "fetch")),
+                           key=lambda n: -worth[n])
+            for n in lands[2:]:
+                worth[n] *= 0.1
+            for n in worth:
+                if worth[n] == 0.0:
+                    worth[n] = 0.15
+            cands.sort(key=lambda t: (-t[0], -t[1], worth[t[2]], role_worth(t[2], ctx.catalogue), t[2]))
+        else:
+            cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
         for rank, (ok, _p, n, c) in enumerate(cands[:3]):
             out.append(self.rec({"choice": choice_key(c)}, 120.0 * ok - 10 * rank,
                                 f"most expendable ({zone}): {n} (suitability {ok:.2f})", csi_level=4))
@@ -954,6 +973,25 @@ ROLE_WORTH = {"oracle": 10, "oracle_partner": 10, "breach": 9, "led": 9, "brain_
               "ad_nauseam": 7, "necro": 7, "wheel": 6, "draw": 5, "ritual": 5, "ritual_cabal": 5, "ritual_culling": 5,
               "rain_of_filth": 4, "rock": 6, "mox_chrome": 6, "mox_diamond": 6, "mox_opal": 5, "petal": 5, "guide": 4,
               "fetch": 4, "land": 3, "borne": 4, "flash_creature": 3, "photo": 3}
+
+
+def _hand_mana_worth(name: str, s: AState) -> float:
+    """A land or rock in hand as the colour coverage it adds to our sources (a land a little more: no mana to cast
+    it); 0 for anything else. A tie-break for discards only."""
+    from .planner import colour_fit
+    k = knowledge(name)
+    if k is None:
+        return 0.0
+    src, base = land_source(name), 0.3
+    if src is None and k.fx == "fetch":
+        found = [land_source(t) for t in fetch_targets(name, s)]
+        found = [f for f in found if f is not None]
+        src = max(found, key=lambda f: colour_fit(replace(s, sources=s.sources + (f,))), default=None)
+    if src is None:
+        src, base = rock_source(name), 0.1
+    if src is None:
+        return 0.0
+    return base + colour_fit(replace(s, sources=s.sources + (src,))) - colour_fit(s)
 
 
 def role_worth(name: str, catalogue) -> int:

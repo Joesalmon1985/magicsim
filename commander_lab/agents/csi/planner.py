@@ -24,6 +24,15 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .knowledge import knowledge
+
+
+def _rock_in_hand(name: str) -> int:
+    """A mana rock or mox in hand as the sources it will be, like a land in hand (held-out g76: with Sol Ring
+    worth nothing in hand, Gemstone Caverns' exile and cleanup discards gave it up before a spare land)."""
+    k = knowledge(name)
+    if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
+        return 0
+    return int(k.params.get("amount", 1))
 from .model import (replace, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
                     card_types, dig_probability, may_win, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 
@@ -309,7 +318,8 @@ class Valuer:
         # Rain of Filth's sacrifice sources last the turn, and a land sacrificed to one is gone: neither is a source
         mana = sum(1 for x in s.sources + s.tapped if not x.name.endswith(" (sacrifice)")
                    and not (x.land and x.name in s.sacrificed)) \
-            + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
+            + sum(1 for h in hand if "Land" in card_types(h, self.catalogue)) \
+            + sum(_rock_in_hand(h) for h in s.hand)
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
         score += 1.5 * colour_fit(s)
         # Tymna's draws each turn: p_next counts them only when one draw can already win, so with no piece in hand

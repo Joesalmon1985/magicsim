@@ -4,6 +4,7 @@ decisions (tests/fixtures/bench-b1-bluefarm.json)."""
 import json
 
 from tests.test_csi import ROOT, _pick, csi_agent
+from tests.test_competitive import _replay
 
 FX = json.loads((ROOT / "tests/fixtures/bench-b1-bluefarm.json").read_text(encoding="utf-8"))
 
@@ -153,3 +154,36 @@ def test_rain_of_filth_mana_taps_first_and_sacrifices_a_tapped_land():
     d = _decide("rain_necro_one_sac")
     assert _pick(FX["rain_necro_one_sac"], d) == "Necropotence", d.rationale
     assert d.params.get("mana_plan") == "p8:1,p36:1,p7", d.params
+
+
+def test_gemstone_caverns_select_a_card_exiles_the_spare_card_not_sol_ring():
+    # held-out g76 (review section 8, bug 5): Gemstone Caverns from the opening hand asks only 'Select a card'; the
+    # keep adviser read it as the card to keep and exiled Sol Ring. CSI reads it as the card exiled
+    d = _decide("gemstone_exile")
+    assert _pick(FX["gemstone_exile"], d) != "Sol Ring" and "[csi] most expendable (hand)" in d.rationale, \
+        d.rationale
+
+
+def test_dependency_notes_list_only_tutors_that_can_find_the_card():
+    # held-out g56 and g66 (bug 6): Enlightened Tutor listed for Demonic Consultation (a sorcery), Ranger-Captain of
+    # Eos for Thassa's Oracle (mana value 2)
+    from commander_lab.agents.csi.model import tutor_can_find
+    cat = csi_agent().catalogue
+    assert not tutor_can_find("Enlightened Tutor", "Demonic Consultation", cat)
+    assert tutor_can_find("Enlightened Tutor", "Underworld Breach", cat)
+    assert not tutor_can_find("Ranger-Captain of Eos", "Thassa's Oracle", cat)
+    for key, tutor in (("deps_enlightened", "Enlightened Tutor"), ("deps_ranger", "Ranger-Captain of Eos")):
+        a = csi_agent()
+        req = _replay(FX[key])
+        req.player_name = "BlueFarm"
+        a.decide(req)
+        bad = [x for x in a.csi_last.dependencies if "<- tutor" in x and tutor in x
+               and ("Consultation or" in x or "needs Thassa's Oracle" in x)]
+        assert not bad, bad
+
+
+def test_cleanup_keeps_the_colour_land_over_a_spare_by_name():
+    # held-out g36 (bug 7): discarding 12 of 19 with the progress term's mana capped, every land tied and cleanup
+    # discarded Command Tower (any of our colours) first by name, keeping Fellwar Stone
+    d = _decide("cleanup_colours")
+    assert _pick(FX["cleanup_colours"], d) not in ("Command Tower", "Volcanic Island", "Flooded Strand"), d.rationale

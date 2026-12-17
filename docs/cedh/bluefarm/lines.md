@@ -224,12 +224,12 @@ flashed back): a small enabler, not a line.
 |---|---|---|
 | 1 | any-colour mana pick returns nothing (Tymna cast fails) | `bug-tymna-colour` |
 | 2 | Cavern of Souls named Wizard, not Human; counted as any colour | `bug-cavern-human` |
-| 3 | Rain of Filth's sacrifice mana cannot be paid | `bug-rain-of-filth` |
+| 3 | Rain of Filth's sacrifice mana cannot be paid | `bug-rain-of-filth`, `rain-l2-necro-one-sac`; the mana plan names each sacrifice ability (fixed) |
 | 4 | Kraum (5) chosen with 4 sources | `bug-kraum-afford` |
-| 5 | Gemstone Caverns exile prompt read backwards | `bug-gemstone` (needs not-first start; not testable with the scenario start: noted) |
-| 6 | illegal tutor targets in dependency notes (Enlightened for Consultation; Ranger-Captain for Oracle) | not yet a scenario (Ranger-Captain case has a replay test in `tests/test_csi.py`) |
-| 7 | cleanup discard keeps dead cards over the next turn's colours | not yet a scenario (needs an end-of-turn hand over 7) |
-| 8 | Valley Floodcaller trigger over our own Consultation | not yet a scenario |
+| 5 | Gemstone Caverns exile prompt read backwards | replay of held-out g76's prompt in `tests/test_csi_bench.py` (the scenario start cannot reach the opening-hand case) (fixed) |
+| 6 | illegal tutor targets in dependency notes (Enlightened for Consultation; Ranger-Captain for Oracle) | replays of held-out g56 and g66 in `tests/test_csi_bench.py`; `tutor_can_find` (fixed) |
+| 7 | cleanup discard keeps dead cards over the next turn's colours | replay of held-out g36's cleanup in `tests/test_csi_bench.py` (fixed: colour tie-break) |
+| 8 | Valley Floodcaller trigger over our own Consultation | replay of csi-clean5 g46 in `tests/test_csi.py` (`test_our_consultation_on_the_stack_exiles_the_library_when_it_resolves`) |
 | 9 | Chain of Vapor copy sacrificing a needed land (pod game 1) | replay test `tests/test_csi_pod.py` (needs an opponent seat that acts: not a goldfish scenario) |
 | 10 | temporarily exiled commander moved to the command zone (pod game 1) | replay test `tests/test_csi_pod.py`; scenarios `oc-l7-consult-exiled`, `bf-l7-oracle-exiled` |
 | 11 | accepting "draw the game because of infinite looping?" while winning (pod game 2) | replay test `tests/test_csi_pod.py` |

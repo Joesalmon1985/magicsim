@@ -473,18 +473,28 @@ def fetch_targets(fetch: str, s: AState) -> list[str]:
     return list(seen.values())
 
 
+def tutor_can_find(tutor: str, card: str, catalogue: Any) -> bool:
+    """Whether `tutor` can legally find `card`: its type restriction and mana-value cap (held-out g56: the
+    dependency notes listed Enlightened Tutor for Demonic Consultation, a sorcery; g66 Ranger-Captain of Eos for
+    Thassa's Oracle, mana value 2)."""
+    k = knowledge(tutor)
+    if k is None or k.fx not in ("tutor", "pile_tutor"):
+        return False
+    restrict = k.params.get("restrict")
+    if restrict and not (card_types(card, catalogue) & set(restrict)):
+        return False
+    max_mv = k.params.get("max_mv")
+    return max_mv is None or card_cost(card, catalogue).total <= max_mv
+
+
 def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | None) -> list[Act]:
     fx = k.fx
     if fx == "tutor":
-        restrict = k.params.get("restrict")
-        max_mv = k.params.get("max_mv")
         cands = []
         for c in sorted(s.library):
             if relevant is not None and c not in relevant:
                 continue
-            if restrict and not (card_types(c, catalogue) & set(restrict)):
-                continue
-            if max_mv is not None and card_cost(c, catalogue).total > max_mv:
+            if not tutor_can_find(name, c, catalogue):
                 continue
             cands.append(c)
         if k.params.get("kind") == "pile":

@@ -21,7 +21,7 @@ from typing import Any
 from .advisers import Env, _to_hand, adviser_for, evaluate_all
 from .evaluation import CardEvaluation
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge, table
-from .model import ANY, CONSULT, ORACLE, PACT, PARTNERS, AState, card_cost, card_types, parse, relevant_cards, src_colours
+from .model import ANY, CONSULT, ORACLE, PACT, PARTNERS, AState, card_cost, card_types, parse, relevant_cards, src_colours, tutor_can_find
 from .planner import ROUTE_BY_ID, ROUTES, RouteStatus, Valuation, Valuer, route_status
 
 ORDER = ["complete", "one_prep", "multi_prep", "uncertain", "draw_dependent", "blocked"]
@@ -134,7 +134,7 @@ def resolve_dependencies(s: AState, routes: list[RouteStatus], evals: dict[str, 
                 if present:
                     continue
                 lib = [x for x in names if x in s.library]
-                via = [t for t in tutors] if lib else []
+                via = [t for t in tutors if any(tutor_can_find(t, x, catalogue) for x in lib)]
                 chains.append(f"{prefix}{card} -> needs {n.what} <- " +
                               (("tutor " + ", ".join(sorted(via))) if via else ("draw" if lib else "unreachable")))
                 for x in names[:1]:
