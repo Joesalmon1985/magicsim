@@ -42,6 +42,12 @@ VERSION = "CSI-001"
 SIGNIFICANT = ("priority", "target", "choose_choice", "mulligan", "pile")
 
 
+
+def _draws(catalogue, name: str) -> bool:
+    """Whether resolving the card makes us draw (its rules text says 'draw')."""
+    entry = (catalogue.get(name) if catalogue else None) or {}
+    return any("draw" in str(r).lower() for r in entry.get("rules") or [])
+
 class CsiPlayer(CompetitivePlayer):
     kind = "csi"
 
@@ -317,6 +323,13 @@ class CsiPlayer(CompetitivePlayer):
                 return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: plan {mv.reason}",
                                     csi_level=1), mv.reason
             a = mv.act
+            if a.kind in ("cast", "escape") and s.library_size == 0 and not s.library_gone \
+                    and _draws(self.catalogue, a.card):
+                # held-out 60221 g04: the plan was written while Brain Freeze was on the stack, counting one copy's
+                # three cards, not the storm copies'; the copies milled the library and the plan's next step, Borne
+                # Upon a Wind, drew from the empty library. Replan from what is there (the Oracle escapes and wins)
+                plan.log.append(f"the library is empty: {a.card} would draw from it")
+                return None, self._plan_abandon(f"the library is empty: {a.card} would draw from it")
             key = choice_key(mv.choice)
             if a.kind in ("cast", "escape"):
                 _note_payment(ctx, key, s, a)          # the step's own payment, from the model's allocation

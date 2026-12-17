@@ -231,3 +231,19 @@ def test_gamble_weighs_the_discard_of_the_card_it_fetches():
     # counted the Oracle as safely held
     d = _decide("gamble_necro")
     assert _pick(FX["gamble_necro"], d) != "Gamble", d.rationale
+
+
+def test_the_station_loop_escape_may_exile_the_other_loop_artifacts():
+    # held-out 60221 g04: Petal's escape needs 3 other cards; Chrome Mox and Lion's Eye Diamond were not counted, the
+    # loop stopped at 33 cards and a Brain Freeze's storm copies milled the rest under a stale plan
+    from commander_lab.agents.csi.model import AState, station_loop_ready
+    s = AState(hand=(), sources=(), battlefield=frozenset({"Grinding Station", "Underworld Breach"}), breach=True,
+               graveyard=frozenset({"Lotus Petal", "Chrome Mox", "Lion's Eye Diamond", "Ancient Tomb"}),
+               library_size=33, library=frozenset({"Thassa's Oracle"}))
+    assert station_loop_ready(s) == "Lotus Petal"
+
+
+def test_a_plan_step_that_draws_is_not_cast_into_an_empty_library():
+    from commander_lab.agents.csi.player import _draws
+    a = csi_agent()
+    assert _draws(a.catalogue, "Borne Upon a Wind") and not _draws(a.catalogue, "Thassa's Oracle")

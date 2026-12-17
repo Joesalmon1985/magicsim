@@ -993,8 +993,10 @@ def station_loop_ready(s: AState) -> str | None:
     From the graveyard alone the first escape needs 3 other cards."""
     if not s.breach or not s.main or STATION not in s.battlefield or ORACLE in s.exile:
         return None
-    others = len(s.graveyard - {ORACLE} - set(LOOP_ARTIFACTS))
     for art in LOOP_ARTIFACTS:
+        # the escape exiles any 3 other cards, the other loop artifacts too (held-out 60221 g04: with Chrome Mox and
+        # Lion's Eye Diamond not counted the loop stopped at 33 cards with the Oracle still in the library)
+        others = len(s.graveyard - {ORACLE, art})
         if art in s.battlefield or art in s.hand or (art in s.graveyard and others >= 3):
             return art
     return None
