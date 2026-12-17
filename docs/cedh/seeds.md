@@ -71,5 +71,7 @@ Rules:
 | 1612202301, 1612202302 | 1 each | the two 16 Dec CCA/CSI pod games | spent |
 | 1712 | 4-12 | diagnostic and calibration pod rounds (17 Dec, pod-cal-c2/c4/c6) | dev |
 | 1713 | 48 | pod round 1, the strategy-layer baseline (17 Dec) | spent |
-| 1714 | 48 | pod round 2 (17 Dec) | held-out |
+| 1714 | 48 | pod round 2 (17 Dec, build 7bb8cce: round-1 fixes and combat threats) | spent |
 | 1715 | 48 | pod round 3 (17 Dec) | held-out |
+| 1716 | 48 | pod round 4 (registered 17 Dec, 21:05) | held-out |
+| 1717 | 48 | pod round 5 (registered 17 Dec, 21:05) | held-out |

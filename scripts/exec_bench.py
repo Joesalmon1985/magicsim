@@ -98,13 +98,15 @@ def classify(row: dict, name: str, cat: Catalogue) -> tuple[str, str, set[str]] 
             return "disrupt/combat", ct[0].why, ok
     pieces = {strat.ORACLE, *strat.LIBRARY_EXILERS} | {p for _i, pc, _o in strat.combo_lines() for p in pc}
     stack = view.stack or []
+    bf = {p.name for p in view.me.battlefield}
     ours = [it for it in stack if str(it.get("owner") or "") == name and not it.get("ability_text")
-            and str(it.get("name")) in pieces]
+            and str(it.get("name")) in pieces and strat._wins_now(str(it.get("name")), bf)]
     theirs = [it for it in stack if str(it.get("owner") or "") not in ("", name) and not it.get("ability_text")
               and str(it.get("name")) in COUNTERS]
     above = [it for it in theirs if ours and stack.index(it) > stack.index(ours[-1])]
     if above:
-        ok = {n for n in castable if n in COUNTERS and can_counter(n, str(above[-1].get("name")), cat)}
+        ok = {n for n in castable if (n in COUNTERS and can_counter(n, str(above[-1].get("name")), cat))
+              or n == "Commandeer"}
         if ok:
             return "protect", f"our {ours[-1].get('name')} under {above[-1].get('name')}", ok
     return None

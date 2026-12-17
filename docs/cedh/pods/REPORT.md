@@ -1,0 +1,241 @@
+# Four-deck pods with a strategy planner: report (17 Dec 2026, evening)
+
+Brief: `docs/briefs/strategy-planner-pods-v1.md`. Branch `cedh-agent-v1`. No LLM in any game; every pilot sees only its
+own seat's information; decklists untouched.
+
+## Summary for Joe
+
+SUMMARY_PLACEHOLDER
+
+## Phase 0: the human-benchmark fixes
+
+Both proposals were checked against the current build (BlueFarm-Best-v2), each with a scenario from the game that
+showed it (`scenarios/bluefarm/hb-*.toml`, engine scenario start):
+
+| Scenario | From | What it checks | Result |
+|---|---|---|---|
+| hb-h02-oracle-alone | H02, own turn 5 | Breach + Grinding Station with the Oracle and LED milled: the Oracle wins alone at library <= devotion, no Consultation needed | won own turn 1 |
+| hb-h03-vamp-fetch | H03, own turn 5 | Vampiric Tutor, Borne Upon a Wind and a fetch land: never crack the fetch with the tutored card on top | won own turn 1 |
+| hb-h06-photo-distractions | H06, own turn 8 | Oracle in play, Consultation then Flash Photography, with Gifts and Demonic Tutor tempting the mana away | won own turn 1 |
+| hb-h07-dt-freeze | H07, own turn 9 | Demonic Tutor for Brain Freeze, then the loop; Consultation not cast first, the Oracle never escape fodder | won own turn 1 |
+
+- **"The irreversible step locks the line"** was already in place on the current build. Most of the AI's errors in H02,
+  H03, H06 and H07 came from builds of 16 Dec or earlier:
+  - Finishers (Consultation, Tainted Pact, Flash Photography, Brain Freeze) are vetoed outside a verified win.
+  - Once a line is under way, casts and escapes outside it are held.
+  - The Station loop's exile picks protect the finish.
+  - Consultation names a card that is still in the library when no Oracle finish comes before the next draw.
+- **"Oracle alone wins":** the win search already counted it (`oracle (devotion)`). In 3 of the 4 Station-loop
+  scenarios the plan won that way at library 1. As a backstop, the Station loop's executor now casts the Oracle as soon
+  as the library is within devotion + 2, instead of milling on to 0 (`f46c9ea`).
+- The Blue Farm build was frozen beforehand as `BlueFarm-Best-v2` (`2e15bdc`; `docs/cedh/bluefarm/best-v2.md`).
+
+## Phase 1: how many games at once
+
+Each CSI decision has a wall-time cap on its next-turn searches (`csi_decision_ms`, 400 ms). New telemetry counts how
+often the cap, rather than the node budget, cut a decision's searches short (`late_decisions` in each game's agent
+stats; `scripts/pod_report.py`). Seed 1712, the same deals at each setting (the games are deterministic: game 2
+played out identically at concurrency 2 and 6):
+
+| Concurrency | Games | Games per hour | Cap cut the search short | Any budget cut it | Blue Farm p95 latency | Memory in use |
+|---|---|---|---|---|---|---|
+| 2 | 4 | 74 | 0.1% of 918 decisions | 0.4% | 211 ms | - |
+| 4 | 8 | 153 | 0.5% of 1274 | 0.9% | 196 ms | 13.8 GB |
+| 6 | 12 | 90 | 1.1% of 3995 | 1.4% | 417 ms | 25.1 GB of 31.9 |
+
+Decision: **concurrency 4**.
+- The cap binds in under 1% of decisions at every setting, so it is not the limit, and the node budget stays the
+  real control.
+- At 6, memory reached 25 of 32 GB (Joe may be playing a game at the same time). Blue Farm's 95th-percentile latency
+  doubled, and throughput did not rise: a single 52-turn game set the batch's length.
+- 8 was not run: eight gate shards once nearly exhausted the machine's 32 GB, and a pod game holds four seats.
+
+Calibration ran with "training" recording (no rationale); the pod rounds use "full" recording for the loss
+analysis.
+
+## Phases 2 and 3: the strategy layer as built
+
+`commander_lab/agents/csi/strategy.py`. At every priority decision (opponents' turns included) the pilot picks one
+strategy from public information, by fixed rules, in this order:
+
+| Strategy | Chosen when | Expert that carries it out |
+|---|---|---|
+| **stop_win** | An opposing spell on the stack wins or completes a known line (Thassa's Oracle; Consultation or Tainted Pact with the Oracle ready; a spell completing any line in `data/cedh/lines.toml` with the other pieces on its controller's battlefield) | Counter it, level 2 (above the staple layer's reservation of the counter for our own line). Pact of Negation last, Force of Will second last. |
+| **win** | CSI's search verified a win for us this turn | The turn plan and win search (CSI-001 as before) |
+| **conserve** | An opponent's board has a known line assembled (1.0), or is one piece short with mana to cast it next turn (0.5-0.7), and we hold an answer | Casts outside a verified win that would leave our answer unpayable are held (level 4). With the engine assembled, bounce or remove a piece (Chain of Vapor, Snapback, Otawara, Cyclonic Rift ...) aimed at it. |
+| **develop_mana** | Otherwise, when the nearest route's obstacle is mana | The CSI valuer (as before) |
+| **develop_cards** | Otherwise | The CSI valuer (as before) |
+
+- **Threat estimate:** read only from what the seat can see:
+  - the stack;
+  - each opponent's battlefield, graveyard, hand size, and mana sources (tapped and untapped).
+  Opponents' hands and libraries are never read.
+- **Logging:** every decision record carries the strategy, its reason, the threats behind it, and the expert that
+  acted (`plan.strategy`). The rationale starts with `[strategy]`, and each game's agent stats count the strategy mix.
+- **The four decks:**
+  - **Blue Farm and Kinnan** run CSI-001 (card model, turn plans) with the strategy layer.
+  - **RogThras and Sisay** run CSI-001-basic (`configs/agents/csi-001-basic.toml`, written by
+    `scripts/csi_config.py`). That is the frozen reference pilot's play (CCA-001 with the Staple Card Specialist,
+    including their own lines' specialists) with the card model off, plus the shared experts (stop a win, conserve).
+- **Tests:** `tests/test_strategy.py` (9). Among them:
+  - an opposing Oracle on the stack with a counter in hand is stop_win;
+  - a verified win with no threat is win;
+  - an opponent a castable piece from a line with our counter held is conserve;
+  - a free answer needs no mana kept;
+  - Hullbreaker Horror (seven mana) against four mana sources is no conserve.
+
+## Round 1: the baseline (seed 1713, build `6faad59`)
+
+`runs/pod-r1`: 48 games at concurrency 4 with full recording, seats rotated every game. Wall time 35.5 minutes
+(81 games/hour; full recording is slower than calibration's training recording). 0 LLM requests, 0 seat
+time-outs, 0 stalls. The wall-time cap alone cut 2.1% of CSI's searches (any budget: 2.6%).
+
+| Deck | Pilot | Wins | Win rate | Wins by seat 0/1/2/3 (of 12 each) | Median game turn of its wins (about own turn) | p95 latency |
+|---|---|---|---|---|---|---|
+| Blue Farm | CSI-001 + strategy | 19 | 40% | 4 / 6 / 4 / 5 | 25 (6) | 416 ms |
+| RogThras | CSI-001-basic | 19 | 40% | 4 / 6 / 4 / 5 | 29 (7) | 5 ms |
+| Sisay | CSI-001-basic | 6 | 12% | 1 / 2 / 1 / 2 | 43.5 (11) | 5 ms |
+| Kinnan | CSI-001 + strategy | 4 | 8% | 0 / 2 / 0 / 2 | 40 (10) | 71 ms |
+
+(Blue Farm's and RogThras's seat splits really are identical; checked game by game.)
+
+Strategy mix, as a share of decisions with a search:
+
+| Deck | Conserve | Develop cards | Develop mana | Win | Stop a win |
+|---|---|---|---|---|---|
+| Blue Farm | 46% | 41% | 9% | 3% | 1% |
+| Kinnan | 38% | 38% | | 22% | 2% |
+| RogThras | 40% | 58% | | | 2% |
+| Sisay | 51% | 48% | | | 1% |
+
+### Why each deck lost (`scripts/pod_losses.py`, `runs/pod-r1-losses.md`)
+
+Three players lose each game: 144 losses in all. The checker reads only recorded facts:
+- the losers' own decision records;
+- the engine's game log, to tell how each player died.
+
+| Deck | Combat lethal | No answer castable | Answered, still lost | Eliminated earlier (other) | Not seen | Self-inflicted | Losses |
+|---|---|---|---|---|---|---|---|
+| Blue Farm | 23 | 0 | 0 | 4 | 2 | 0 | 29 |
+| Kinnan | 21 | 14 | 1 | 3 | 5 | 0 | 44 |
+| RogThras | 10 | 14 | 2 | 3 | 0 | 0 | 29 |
+| Sisay | 23 | 13 | 0 | 5 | 1 | 0 | 42 |
+
+- **Combat is the largest cause: 77 of 144 losses.**
+  - Who dealt the kills: Sisay 27, RogThras 25, Kinnan 14, Blue Farm 8.
+  - 47 of the 77 came from five or fewer attackers: chip damage over several turns. The rest were swarms of 10 to 59 creatures, mostly RogThras's squirrels.
+  - At no lethal attack did the dying seat hold a castable answer to a creature.
+- **No answer castable: 41 losses.** These were wins on the stack, mostly Blue Farm's Thassa's Oracle lines. Usually the engine offered the loser no play at all: nothing in hand could be cast.
+- **No loss was self-inflicted** (no decking or paying itself to death), and no loss came from an answer held but not used.
+- **"Not seen": 8 losses.** These are wins the strategy layer had no rule for, such as Sisay's Consecrated Sphinx turns and Kinnan's Green Sun's Zenith win.
+- **Kinnan's 4 wins out of 48 are the deck problem.** Its turn plans were made and then dropped. Three engine-level reasons came out of the full records (below): its verified wins did not convert.
+
+### Fixes after round 1 (`e021657`)
+
+Each fix comes from a round-1 game record and has a replay test in `tests/test_csi_pods.py`. All four tests fail on
+the round-1 build and pass on the fixed build.
+
+| Game | What went wrong | Fix |
+|---|---|---|
+| g02-230e (Kinnan) | Kinnan's Basalt loop drew 16 cards with Thrasios at a pool of 6-7 mana. It found Finale of Devastation, but the build-up for X=34 (3, 4, 5 ...) read as "three untaps with no growth". The loop stopped, and the generic layer spent the pool on Grim Monolith. | The stall check measures pool growth per goal: a new goal, or a Thrasios draw, starts the history afresh. |
+| g06-4d88 (Kinnan) | RogThras's Collector Ouphe was in play. The "verified" Basalt Monolith win was tried and refused on three turns running, and Pongify killed a Thrasios instead of the Ouphe. | An opponent's Collector Ouphe, Null Rod or Stony Silence switches off our artifacts' mana and the Kinnan engine in the card model. Our removal or bounce aims at an artifact lock first. |
+| g05-274e (Kinnan) | Sisay's Deafening Silence was in play. After Transmute Artifact, the plan's Nature's Rhythm was never offered. | Deafening Silence allows one noncreature spell a turn in the model. The pilot counts its own casts each turn. |
+| g02-230e (Blue Farm) | Thassa's Oracle was on the stack under two opposing Pacts of Negation. Blue Farm cast Demonic Consultation in response, exiled its library, the Oracle was countered, and Blue Farm decked. It held Force of Will. | **Protect our win** (stop-a-win expert): an opposing counterspell over one of our line's spells is countered in turn, at level 2. Demonic Consultation and Tainted Pact are vetoed at level 3 while any opposing spell is on the stack. |
+
+### Combat as a threat (after round 1)
+
+Combat caused more than half of round 1's losses, so stop-a-win and the loss checker now look beyond the stack. The
+whole-session coordinator suggested this. Pure heuristics from seat-visible information; no rules changed.
+
+- **Threat model** (`strategy.combat_threats`): each of our creatures counts as blocking the biggest attacker. No trample or evasion is counted.
+
+  | Score | When |
+  |---|---|
+  | 1.0 | Attackers declared at us are lethal. |
+  | 0.9 | Before the active opponent's combat, their untapped creatures able to attack this turn are lethal. |
+  | 0.6 | Their creatures would be lethal on their next turn (a pressure signal). |
+
+- **Experts' answers:**
+  - At 0.9 or more, **stop a win** casts or activates an answer to a creature at level 2. The target is the biggest attacker, attacking creatures first. The answers: Chain of Vapor, Snapback, Otawara, Pongify, Dismember, Cyclonic Rift, Abrupt Decay ...
+  - At 0.6 with such an answer held, **conserve** holds casts that would leave the answer unpayable.
+- **Loss checker:** a loss is "combat lethal" when the player's last life loss before losing came in the same turn and was combat damage. The detail says whether the strategy layer saw lethal coming and whether it used an answer.
+- **Not done:** keeping blockers back when we attack. Our decks' creatures are few and small, but it is the next step for Sisay and Kinnan.
+- **Tests:** `tests/test_strategy.py`, 3 new:
+  - declared lethal with Chain of Vapor castable is stop a win, aimed at the biggest attacker;
+  - lethal before combat counts our untapped blockers;
+  - summoning-sick attackers are only a pressure signal;
+  - pressure plus an answer held is conserve.
+
+### Benches on the combat build (`7bb8cce`)
+
+- **Kinnan (k7):** 9 of 9.
+- **Blue Farm (b17):** 48 of 51. The three failures (`hb-h02-oracle-alone`, `necro-l1`, `necro-l5`) depend on the library:
+  - `line_bench` gives the whole run one seed (4242), and each scenario's library is shuffled by its position in the
+    list.
+  - Phase 0 added four `hb-` scenarios, which moved every later scenario to a new position and a new library.
+  - The same build gave `necro-l1` "won on own turn 3" at position 19 and "no win by turn 2" at position 1. The agent
+    code from before the strategy layer (`f46c9ea`) also fails at position 1.
+  - So these are draws, not regressions.
+  - Next step: give each scenario a seed derived from its id, so adding scenarios never moves another's library.
+
+## Executioners and weights (brief addendum, as built)
+
+Joe's direction at 20:40 (quoted in the brief's addendum): every deck gets competent executioners, a selector chooses
+between them by weights, and losses should come from selection, not from misplays.
+
+**The executioners** (`commander_lab/agents/csi/strategy.py`, `specialist.py`):
+
+| Executioner | Signal (0-1): how much the position calls for it | What it does |
+|---|---|---|
+| **protect** | 1.0 when one of our spells that wins or completes a line is on the stack under an opposing counterspell and we can cast a counter | Counter their counter, level 2. Pact of Negation last. |
+| **disrupt** | An opposing win on the stack: its threat score (0.8-1.0). Lethal combat at us: 0.9-1.0 x 0.7. | Counter the win (Pact last, Force of Will second last). Or an answer to a creature, aimed at the biggest attacker. With an assembled engine on the board, bounce or remove a piece. |
+| **win** | 1.0 with a verified win this turn | The turn plan and win search (CSI-001). For RogThras and Sisay, their own line specialists. |
+| **conserve** | The biggest threat (0.5-1.0), when we hold an answer | Hold casts that would leave the answer unpayable (level 4). |
+| **develop_mana** | 1.0 when the nearest route's obstacle is mana | The CSI valuer |
+| **develop_cards** | 1.0 always | The CSI valuer |
+
+Kept on as safety rules whatever the selection: never cast Consultation or Tainted Pact under an opposing spell; our
+removal aims at an artifact lock first.
+
+**The selector:**
+- It picks the executioner with the highest **weight x signal**. Ties go by the order above.
+- Every decision record keeps all the candidates' utilities (`plan.strategy.utilities`), so a later analysis can see
+  how close the choice was.
+
+**The weights** are named per deck in the agent config: 24 parameters, `sw_<deck>_<executioner>`, written by
+`scripts/csi_config.py` into `csi-001.toml` and `csi-001-basic.toml`.
+
+| Default weight | protect | disrupt | win | conserve | develop_mana | develop_cards |
+|---|---|---|---|---|---|---|
+| All four decks | 3.0 | 2.0 | 1.5 | 1.0 | 0.45 | 0.4 |
+
+- These defaults reproduce round 1's fixed order exactly:
+  - protect, then disrupt (a stack threat of 0.8 or more beats a win: 1.6 > 1.5);
+  - then win, then disrupt against combat (0.63-0.7 x 2 = 1.26-1.4);
+  - then conserve, develop_mana, develop_cards.
+- Training then means changing these numbers per deck and measuring over registered seeds, with a deterministic search.
+- They are kept in `[params]`, not a separate `[strategy.weights]` table, because the config loader
+  (`generalist/core.py`) is part of the frozen reference, hash-checked by `tests/test_reference_freeze.py`.
+
+**Loss attribution** (`scripts/pod_losses.py`, "Selection versus misplay") gives every loss an executioner and a verdict:
+
+| Verdict | Meaning | Recorded as |
+|---|---|---|
+| **misplay** (competence) | The executioner that had to act missed or misplayed. | A verified win dropped for an engine reason (the win executioner). Our winning spell countered while we could counter back (protect). A win on the stack or a lethal attack with an answer castable and not used, or a win the threat model has no rule for (disrupt). Self-inflicted. |
+| **selection** (weights) | Another executioner was chosen when this one was needed. | We held an answer that costs mana but had no mana left when the win came: development was chosen over conserve. |
+| **outmatched** | Nothing the seat held could have stopped it. | No answer in hand; or only a free counter, with no window (the win came through an ability it cannot counter). |
+
+This is a lower bound on misplays. A chip-damage loss with no answer in hand counts as outmatched, though a faster
+development choice might have raced it; the checker cannot see that.
+
+**Competence evidence per executioner:** `scripts/exec_bench.py` collects every pod position where disrupt (stack or
+combat) or protect had to act, and replays each through that deck's current pilot.
+
+ROUNDS_PLACEHOLDER
+
+## Decisions made without asking
+
+- **20:38, "Yes, stop it".** Joe typed this in the pod session; Joe's later answer was "whatever is sensible". Taken
+  as the leftover XMage server (Java 3124, from the interrupted Kinnan bench), which the coordinator stopped. The pod
+  work carried on.
+
