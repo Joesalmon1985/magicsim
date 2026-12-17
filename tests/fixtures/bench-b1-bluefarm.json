@@ -7179,5 +7179,523 @@
   "accepted": true,
   "engine_error": null,
   "restricted": false
+ },
+ "gamble_necro": {
+  "schema": "commander-lab/decision/v1",
+  "game_id": "20261217-104352-g40-7170",
+  "decision_id": "20261217-104352-g40-7170:s1:00230",
+  "ts": "2026-12-17T10:44:25.808+00:00",
+  "seat": 1,
+  "player": "BlueFarm",
+  "player_type": "competitive",
+  "commander": "Kraum, Ludevic's Opus + Tymna the Weaver",
+  "turn": 5,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "BlueFarm",
+  "context": "T5 Precombat Main/Precombat Main (BlueFarm) YOUR_MAIN",
+  "game_seq": 955,
+  "decision_type": "GAME_SELECT",
+  "message": "Play spells and abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 3,
+     "graveyard": [
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p13"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p14"
+      },
+      {
+       "name": "Rain of Filth",
+       "rules": [
+        "Until end of turn, lands you control gain \"Sacrifice this land: Add {B}.\""
+       ],
+       "id": "p119"
+      },
+      {
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p126"
+      },
+      {
+       "name": "Verdant Catacombs",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p16"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Chrome Mox",
+       "modified": true,
+       "rules": [
+        "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+        "{T}: Add one mana of any of the exiled card's colors.",
+        "[Imprinted card - Valley Floodcaller]"
+       ],
+       "id": "p69"
+      },
+      {
+       "tapped": false,
+       "name": "Mox Diamond",
+       "rules": [
+        "If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p109"
+      },
+      {
+       "tapped": false,
+       "name": "Necropotence",
+       "rules": [
+        "Skip your draw step.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
+       ],
+       "id": "p112"
+      },
+      {
+       "tapped": false,
+       "name": "Tymna the Weaver",
+       "modified": true,
+       "rules": [
+        "Lifelink",
+        "At the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone.",
+        "Commander did 2 combat damage to player Kinnan."
+       ],
+       "id": "p6",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p15"
+      },
+      {
+       "tapped": false,
+       "name": "Voice of Victory",
+       "rules": [
+        "Mobilize 2 (Whenever this creature attacks, create two tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)",
+        "Your opponents can't cast spells during your turn."
+       ],
+       "id": "p17",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Watery Grave",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p143"
+      }
+     ],
+     "commanders": [
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "exile": [
+      {
+       "name": "City of Traitors",
+       "rules": [
+        "When you play another land, sacrifice {this}.",
+        "{T}: Add {C}{C}."
+       ],
+       "id": "p71"
+      },
+      {
+       "name": "Deflecting Swat",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "You may choose new targets for target spell or ability.",
+        ": ",
+        "ICON_GOODYou control a commander"
+       ],
+       "id": "p52"
+      },
+      {
+       "name": "Face Down: Badlands",
+       "id": "p61"
+      },
+      {
+       "name": "Face Down: Dark Ritual",
+       "id": "p74"
+      },
+      {
+       "name": "Face Down: Delney, Streetwise Lookout",
+       "id": "p75"
+      },
+      {
+       "name": "Face Down: Faerie Mastermind",
+       "id": "p82"
+      },
+      {
+       "name": "Face Down: Flusterstorm",
+       "id": "p87"
+      },
+      {
+       "name": "Face Down: Gemstone Caverns",
+       "id": "p91"
+      },
+      {
+       "name": "Face Down: Misty Rainforest",
+       "id": "p107"
+      },
+      {
+       "name": "Face Down: Mnemonic Betrayal",
+       "id": "p108"
+      },
+      {
+       "name": "Face Down: Opposition Agent",
+       "id": "p113"
+      },
+      {
+       "name": "Face Down: Red Elemental Blast",
+       "id": "p121"
+      },
+      {
+       "name": "Face Down: Tainted Pact",
+       "id": "p135"
+      },
+      {
+       "name": "Final Fortune",
+       "rules": [
+        "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game."
+       ],
+       "id": "p11"
+      },
+      {
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p89"
+      },
+      {
+       "name": "Grinding Station",
+       "rules": [
+        "{T}, Sacrifice an artifact: Target player mills three cards.",
+        "Whenever an artifact enters, you may untap {this}."
+       ],
+       "id": "p95"
+      },
+      {
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p12"
+      },
+      {
+       "name": "Lotho, Corrupt Shirriff",
+       "rules": [
+        "Whenever a player casts their second spell each turn, you lose 1 life and create a Treasure token."
+       ],
+       "id": "p99"
+      },
+      {
+       "name": "Mental Misstep",
+       "rules": [
+        "Counter target spell with mana value 1."
+       ],
+       "id": "p104"
+      },
+      {
+       "name": "Rhystic Study",
+       "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+       ],
+       "id": "p123"
+      },
+      {
+       "name": "Silence",
+       "rules": [
+        "Your opponents can't cast spells this turn. (Spells cast before this resolves are unaffected.)"
+       ],
+       "id": "p128"
+      },
+      {
+       "name": "Smothering Tithe",
+       "rules": [
+        "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token."
+       ],
+       "id": "p130"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p134"
+      },
+      {
+       "name": "Valley Floodcaller",
+       "rules": [
+        "Flash",
+        "You may cast noncreature spells as though they had flash.",
+        "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+       ],
+       "id": "p140"
+      }
+     ],
+     "library_size": 60,
+     "life": 13,
+     "hand": [
+      {
+       "mana_cost": "{2}",
+       "name": "Arcane Signet",
+       "rules": [
+        "{T}: Add one mana of any color in your commander's color identity."
+       ],
+       "id": "p59",
+       "playable": true
+      },
+      {
+       "mana_cost": "{R}",
+       "name": "Gamble",
+       "rules": [
+        "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+       ],
+       "id": "p90",
+       "playable": true
+      },
+      {
+       "mana_cost": "{R}",
+       "name": "Rite of Flame",
+       "rules": [
+        "Add {R}{R}, then add {R} for each card named Rite of Flame in each graveyard."
+       ],
+       "id": "p124",
+       "playable": true
+      }
+     ]
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "Ancient Tomb",
+       "rules": [
+        "{T}: Add {C}{C}. {this} deals 2 damage to you."
+       ],
+       "id": "p18"
+      },
+      {
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p19"
+      },
+      {
+       "name": "Chrome Mox",
+       "rules": [
+        "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+        "{T}: Add one mana of any of the exiled card's colors."
+       ],
+       "id": "p51"
+      },
+      {
+       "name": "City of Brass",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p20"
+      },
+      {
+       "name": "Fabricate",
+       "rules": [
+        "Search your library for an artifact card, reveal it, put it into your hand, then shuffle."
+       ],
+       "id": "p149"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Kinnan, Bonder Prodigy"
+     ],
+     "name": "Kinnan",
+     "library_size": 87,
+     "life": 33
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "Birds of Paradise",
+       "rules": [
+        "Flying",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p25"
+      },
+      {
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p211"
+      },
+      {
+       "name": "Commandeer",
+       "rules": [
+        "You may exile two blue cards from your hand rather than pay this spell's mana cost.",
+        "Gain control of target noncreature spell. You may choose new targets for it.  (If that spell is an artifact, enchantment, or planeswalker, the permanent you control enters.)"
+       ],
+       "id": "p26"
+      },
+      {
+       "name": "Cryptolith Rite",
+       "rules": [
+        "Creatures you control have \"{T}: Add one mana of any color.\""
+       ],
+       "id": "p156"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Rograkh, Son of Rohgahh",
+      "Thrasios, Triton Hero"
+     ],
+     "name": "RogThras",
+     "library_size": 87,
+     "life": 36
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "An Offer You Can't Refuse",
+       "rules": [
+        "Counter target noncreature spell. Its controller creates two Treasure tokens."
+       ],
+       "id": "p32"
+      },
+      {
+       "name": "Chrome Mox",
+       "rules": [
+        "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+        "{T}: Add one mana of any of the exiled card's colors."
+       ],
+       "id": "p212"
+      },
+      {
+       "name": "Cryptolith Rite",
+       "rules": [
+        "Creatures you control have \"{T}: Add one mana of any color.\""
+       ],
+       "id": "p33"
+      },
+      {
+       "name": "Deadpool, Trading Card",
+       "rules": [
+        "As {this} enters, you may exchange his text box and another creature's.",
+        "At the beginning of your upkeep, you lose 3 life.",
+        "{3}, Sacrifice this creature: Each other player draws a card."
+       ],
+       "id": "p166"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 88,
+     "life": 40
+    }
+   ],
+   "untapped_lands": 2,
+   "land_drops_used": 0
+  },
+  "legal": {
+   "response_type": "select",
+   "choices": [
+    {
+     "mana_cost": "{2}",
+     "name": "Arcane Signet",
+     "index": 0,
+     "action": "cast",
+     "id": "p59"
+    },
+    {
+     "mana_cost": "{R}",
+     "name": "Gamble",
+     "index": 1,
+     "action": "cast",
+     "id": "p90"
+    },
+    {
+     "name": "Necropotence",
+     "index": 2,
+     "action": "activate",
+     "playable_abilities": [
+      "Pay 1 life: Exile the top card of your library fa..."
+     ],
+     "id": "p112"
+    },
+    {
+     "mana_cost": "{R}",
+     "name": "Rite of Flame",
+     "index": 3,
+     "action": "cast",
+     "id": "p124"
+    }
+   ],
+   "respond_with": "choice=pN to play, or choice=no to pass"
+  },
+  "decision": {
+   "choice": "p90"
+  },
+  "is_pass": false,
+  "source": "competitive",
+  "model": null,
+  "rationale": "csi: L5 progress: [csi] progress: cast Gamble -> Thassa's Oracle (+10.3; next-turn win p=0.24 vs 0.14); [assembly] Gamble: the random discard would bin Thassa's Oracle at 1 in 3; [staple] Gamble: tutor for Ancient Tomb (mana: no land in hand and short of mana)",
+  "plan": "{\"kind\":\"priority\",\"lead\":\"csi\",\"total\":55.446,\"contributions\":[{\"specialist\":\"csi\",\"score\":66.396,\"weighted\":66.396,\"reason\":\"progress: cast Gamble -> Thassa's Oracle (+10.3; next-turn win p=0.24 vs 0.14)\",\"level\":5},{\"specialist\":\"assembly\",\"score\":-8.0,\"weighted\":-8.0,\"reason\":\"Gamble: the random discard would bin Thassa's Oracle at 1 in 3\",\"level\":6},{\"specialist\":\"staple\",\"score\":-3.0,\"weighted\":-3.0,\"reason\":\"Gamble: tutor for Ancient Tomb (mana: no land in hand and short of mana)\",\"level\":6},{\"specialist\":\"sequencing\",\"score\":0.05,\"weighted\":0.05,\"reason\":\"use mana efficiently\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"p124\"},\"problem\":\"lower at level 5\"},{\"action\":{\"choice\":\"p112\"},\"problem\":\"vetoed (protection): [staple] Necropotence: never suicidal: life 13 would fall below 12\"}],\"candidates\":5,\"level\":5,\"plan\":{\"line\":\"oracle_consultation\",\"stage\":\"dormant\",\"lines\":{},\"mana\":4},\"csi\":{\"fp\":\"5a1e60f03c0f1ec6\",\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand)\",\"candidates\":[[32.73,\"cast Gamble -> Thassa's Oracle\"],[32.68,\"cast Rite of Flame\"],[22.38,\"cast Arcane Signet\"]],\"baseline\":22.38,\"value\":22.37,\"p_next\":0.143,\"snapshot\":{\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand)\",\"alternatives\":[\"oracle_pact\",\"breach_oracle_recursion\",\"photo_oracle\"],\"routes\":[{\"route\":\"oracle_consultation\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Demonic Consultation (1 tutor(s) in hand)\",\"missing\":[\"Thassa's Oracle\",\"Demonic Consultation\"]},{\"route\":\"oracle_pact\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Tainted Pact (1 tutor(s) in hand)\",\"missing\":[\"Thassa's Oracle\",\"Tainted Pact\"]},{\"route\":\"breach_led_brainfreeze\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Lion's Eye Diamond, Brain Freeze, Thassa's Oracle (1 tutor(s) in hand)\",\"missing\":[\"Underworld Breach\",\"Lion's Eye Diamond\",\"Brain Freeze\",\"Thassa's Oracle\"]},{\"route\":\"breach_oracle_recursion\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Thassa's Oracle (1 tutor(s) in hand)\",\"missing\":[\"Underworld Breach\",\"Thassa's Oracle\"]}],\"blocked\":[],\"value\":22.37,\"p_next\":0.143,\"colour_need\":{},\"tutor_targets\":[[\"Demonic Consultation\",741.89],[\"Thassa's Oracle\",741.89],[\"Tainted Pact\",658.56],[\"Underworld Breach\",1.68],[\"Beseech the Mirror\",1.25]],\"dependencies\":[],\"opportunities\":[\"win next turn p=0.14 (draws: Demonic Consultation, Demonic Tutor, Diabolic Intent, Tainted Pact)\"],\"cards\":{\"Arcane Signet\":{\"card\":\"Arcane Signet\",\"location\":\"hand\",\"adviser\":\"fast_mana\",\"possession\":0.55,\"uses\":[\"deploy early: permanent mana\"],\"timing\":\"main_phase\",\"mana_cost\":\"{2}\",\"mana_produced\":\"WUBR\",\"provides\":[\"mana:1xWUBR via Arcane Signet\"],\"discard_ok\":0.9,\"exile_ok\":0.9,\"explanation\":[\"{2}: one commander colour\"]},\"Gamble\":{\"card\":\"Gamble\",\"location\":\"hand\",\"adviser\":\"tutor\",\"possession\":1.25,\"uses\":[\"best target now: Demonic Consultation (+741.9), Thassa's Oracle (+741.9), Tainted Pact (+658.6)\"],\"mana_cost\":\"{R}\",\"provides\":[\"card:Demonic Consultation via Gamble\"],\"discard_ok\":0.79,\"exile_ok\":0.79,\"explanation\":[\"any card to hand, then discard a random card\",\"random-discard tutor\",\"then a random discard: the target may be lost; best with few cards in hand\"]},\"Rite of Flame\":{\"card\":\"Rite of Flame\",\"location\":\"hand\",\"adviser\":\"fast_mana\",\"possession\":0.05,\"uses\":[\"only inside a sequence that spends the mana\"],\"timing\":\"hold\",\"mana_cost\":\"{R}\",\"mana_produced\":\"R\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"{R}: {R}{R}\"]},\"Chrome Mox\":{\"card\":\"Chrome Mox\",\"location\":\"battlefield\",\"adviser\":\"fast_mana\",\"possession\":0.5,\"mana_cost\":\"{0}\",\"mana_produced\":\"WUBRG\",\"needs\":[\"card:imprint\"],\"sacrifice_ok\":0.9,\"explanation\":[\"{0}, imprint a nonland card from hand: its colours\",\"imprints a nonland card (lose a spell)\"]},\"Mox Diamond\":{\"card\":\"Mox Diamond\",\"location\":\"battlefield\",\"adviser\":\"fast_mana\",\"possession\":1.3,\"mana_cost\":\"{0}\",\"mana_produced\":\"WUBRG\",\"needs\":[\"card:land\"],\"sacrifice_ok\":0.78,\"explanation\":[\"{0}, discard a land: any colour\",\"discards a land\"]},\"Necropotence\":{\"card\":\"Necropotence\",\"location\":\"battlefield\",\"adviser\":\"dig\",\"timing\":\"main_phase\",\"mana_cost\":\"{B}{B}{B}\",\"provides\":[\"access:many unknown cards via Necropotence\"],\"sacrifice_ok\":0.95,\"explanation\":[\"pay life: cards at our next end step\",\"pay life now, the cards arrive at our end step (about 1)\"]},\"Tymna the Weaver\":{\"card\":\"Tymna the Weaver\",\"location\":\"battlefield\",\"adviser\":\"commander\",\"possession\":2.82,\"uses\":[\"cast early: lifelink attacker, draws per opponent hit\"],\"timing\":\"main_phase\",\"mana_cost\":\"{1}{W}{B}\",\"sacrifice_ok\":0.53,\"confidence\":0.7,\"explanation\":[\"commander: lifelink, draws per opponent hit in combat\"]},\"Underground Sea\":{\"card\":\"Underground Sea\",\"location\":\"battlefield\",\"adviser\":\"land\",\"possession\":0.5,\"mana_produced\":\"UB\",\"provides\":[\"colour:U via Underground Sea\",\"colour:B via Underground Sea\"],\"sacrifice_ok\":0.9,\"explanation\":[\"dual land (Island/Swamp)\"]},\"Voice of Victory\":{\"card\":\"Voice of Victory\",\"location\":\"battlefield\",\"adviser\":\"protection\",\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{1}{W}\",\"sacrifice_ok\":0.95,\"survival\":0.4,\"confidence\":0.7,\"explanation\":[\"opponents can't cast spells on our turn\",\"against inert seats it has nothing to answer\"]},\"Watery Grave\":{\"card\":\"Watery Grave\",\"location\":\"battlefield\",\"adviser\":\"land\",\"possession\":0.5,\"mana_produced\":\"UB\",\"provides\":[\"colour:U via Watery Grave\",\"colour:B via Watery Grave\"],\"sacrifice_ok\":0.9,\"explanation\":[\"dual land (Island/Swamp)\"]},\"Thassa's Oracle\":{\"card\":\"Thassa's Oracle\",\"location\":\"library\",\"adviser\":\"thassas_oracle\",\"accessible\":[\"tutor: Gamble (random-discard tutor)\",\"draw\"],\"mana_cost\":\"{U}{U}\",\"needs\":[\"card:Demonic Consultation or Tainted Pact\",\"colour:U\"],\"provides\":[\"win:library <= devotion via Thassa's Oracle\"],\"combos\":[\"oracle_consultation\",\"oracle_pact\",\"breach_led_brainfreeze\",\"breach_oracle_recursion\",\"photo_oracle\"],\"tutor_value\":741.89,\"victory\":0.4,\"explanation\":[\"wins on entry with devotion >= library size\"]},\"Demonic Consultation\":{\"card\":\"Demonic Consultation\",\"location\":\"library\",\"adviser\":\"oracle_partner\",\"accessible\":[\"tutor: Gamble (random-discard tutor)\",\"draw\"],\"mana_cost\":\"{B}\",\"needs\":[\"card:Thassa's Oracle\",\"colour:B\"],\"provides\":[\"win:with Thassa's Oracle's trigger on the stack via Demonic Consultation\"],\"combos\":[\"oracle_consultation\"],\"tutor_value\":741.89,\"victory\":0.4,\"explanation\":[\"names a card not in the library: exiles it all (Oracle partner)\",\"tutor target: the Oracle partner\"]},\"Tainted Pact\":{\"card\":\"Tainted Pact\",\"location\":\"library\",\"adviser\":\"oracle_partner\",\"accessible\":[\"tutor: Gamble (random-discard tutor)\",\"draw\"],\"mana_cost\":\"{1}{B}\",\"needs\":[\"card:Thassa's Oracle\",\"colour:B\"],\"provides\":[\"win:with Thassa's Oracle's trigger on the stack via Tainted Pact\"],\"combos\":[\"oracle_pact\"],\"tutor_value\":658.56,\"explanation\":[\"exiles the singleton library (Oracle partner)\",\"exiles the whole library only because Blue Farm has no two cards with one name\",\"tutor target: the Oracle partner\"]},\"Underworld Breach\":{\"card\":\"Underworld Breach\",\"location\":\"library\",\"adviser\":\"underworld_breach\",\"accessible\":[\"tutor: Gamble (random-discard tutor)\",\"draw\"],\"uses\":[\"the turn the loop completes, or to escape a missing Oracle piece\"],\"mana_cost\":\"{1}{R}\",\"needs\":[\"card:Lion's Eye Diamond\",\"card:Brain Freeze\",\"fuel:8 cards in hand+graveyard\"],\"combos\":[\"breach_led_brainfreeze\",\"breach_oracle_recursion\"],\"tutor_value\":1.68,\"explanation\":[\"escape from the graveyard this turn\",\"fuel now 8; Lion's Eye Diamond library, Brain Freeze library\"]},\"Lion's Eye Diamond\":{\"card\":\"Lion's Eye Diamond\",\"location\":\"library\",\"adviser\":\"lions_eye_diamond\",\"accessible\":[\"tutor: Gamble (random-discard tutor)\",\"draw\"],\"mana_cost\":\"{0}\",\"mana_produced\":\"WUBRG\",\"needs\":[\"card:Underworld Breach\"],\"provides\":[\"mana:3 of one colour via discard the hand\"],\"combos\":[\"breach_led_brainfreeze\"],\"explanation\":[\"{0}, sacrifice and discard the hand: three mana of one colour; Breach fuel and engine\"]},\"Brain Freeze\":{\"card\":\"Brain Freeze\",\"location\":\"library\",\"adviser\":\"brain_freeze\",\"accessible\":[\"tutor: Gamble (random-discard tutor)\",\"draw\"],\"mana_cost\":\"{1}{U}\",\"needs\":[\"card:Underworld Breach\"],\"combos\":[\"breach_led_brainfreeze\"],\"explanation\":[\"storm mill; with Breach + LED the loop mills us into Oracle (or opponents out)\",\"storm 0: alone it mills 3 x (storm + 1)\"]}},\"timing_ms\":{\"value\":100.9,\"evaluations\":3.9,\"tutor_pass\":35.2,\"total\":140.1},\"full\":true}}}",
+  "latency_ms": 383.7,
+  "usage": null,
+  "invalid_attempts": [],
+  "accepted": true,
+  "engine_error": null,
+  "restricted": false
  }
 }

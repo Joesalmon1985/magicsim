@@ -223,3 +223,11 @@ def test_tymnas_draws_do_not_undo_a_random_discard_already_taken():
                creatures=1, risk=1 / 7, my_turn=True, main=False, sorcery=False)
     p, _ = Valuer(a.catalogue, a.csi_params).p_next(s)
     assert 0.8 < p < 0.9, p
+
+
+def test_gamble_weighs_the_discard_of_the_card_it_fetches():
+    # lel-dev40e g40 turn 5: Gamble for Thassa's Oracle with five cards left in hand and Necropotence out (a discard
+    # is exiled). One in three, the Oracle was exiled and every route blocked for the rest of the game; the model
+    # counted the Oracle as safely held
+    d = _decide("gamble_necro")
+    assert _pick(FX["gamble_necro"], d) != "Gamble", d.rationale

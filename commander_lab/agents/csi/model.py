@@ -130,6 +130,7 @@ class AState:
     opp_colours: str = ""             # colours opponents' lands could produce (Exotic Orchard, Fellwar Stone)
     won: str = ""                     # the winning line, once the model reaches a win
     risk: float = 0.0                 # probability the sequence fails on a random outcome (Gamble)
+    at_risk: str = ""                 # the card a random discard may take (Gamble's target)
     dug: int = 0                      # unknown cards Ad Nauseam / Wheel of Fortune put in hand (not modelled one by one)
     fail_next: float = 0.0            # when a risky win fails: the chance to win next turn instead (Ad Nauseam)
     fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
@@ -871,7 +872,7 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
     if kind == "random":
         n = len(s2.hand)
         if n > 1:
-            s2 = replace(s2, risk=1 - (1 - s2.risk) * (1 - 1.0 / n))
+            s2 = replace(s2, risk=1 - (1 - s2.risk) * (1 - 1.0 / n), at_risk=a.target)
     return s2
 
 

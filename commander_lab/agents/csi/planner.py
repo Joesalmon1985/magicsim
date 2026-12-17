@@ -75,6 +75,7 @@ class Params:
     necro_hand: int = 18               # Necropotence pays for cards up to this hand size (Joe, 16 Dec: 15-20)
     necro_life_floor: int = 10         # ... while life stays at this or more (Joe: not below 10)
     route_breadth: float = 0.5
+    no_route: float = 6.0              # progress lost when every route has a piece in exile (Thassa's Oracle exiled)
     tymna_draw: float = 1.5            # progress per card Tymna draws each turn after combat
     decision_nodes: int = 15000        # search nodes one decision may spend before searches are cut short
     decision_ms: int = 0               # wall time (ms) a decision's next-turn searches may take (win-now: uncut);
@@ -86,7 +87,7 @@ class Params:
         p = cls()
         for f in ("depth", "budget", "draw_budget", "dig_life_floor", "necro_hand", "necro_life_floor", "decision_nodes", "spent_budget", "decision_ms"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
-        for f in ("progress_weight", "win_now", "win_next", "route_breadth", "tymna_draw"):
+        for f in ("progress_weight", "win_now", "win_next", "route_breadth", "tymna_draw", "no_route"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
         return p
 
@@ -315,6 +316,9 @@ class Valuer:
             if not blocked:
                 fractions.append(have / len(r.pieces))
         best_route = max(fractions, default=0.0)
+        if not fractions:
+            # no route can be completed any more: not a slower game but a lost one (lel-dev40e g40)
+            score -= self.p.no_route
         # the other routes count a little: a piece shared by several routes (Thassa's Oracle) keeps more ways to win
         score += self.p.route_breadth * (sum(fractions) - best_route)
         tutors = sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
@@ -350,6 +354,17 @@ class Valuer:
         pn, det = self.p_next(self._end_of_turn(s)) if horizon else (0.0, {})
         # a known top card is next turn's draw: count it as held (otherwise every card a top-tutor finds ties)
         pr = self.progress(replace(s, hand=s.hand + s.top[:1], top=s.top[1:]) if s.top else s)
+        if s.risk > 0 and s.at_risk and s.at_risk in s.hand:
+            # a random discard still to come (Gamble): the next-turn chance already carries its risk, but the
+            # progress term counted the fetched card as safely held. Weigh in the state where the discard takes it
+            # (exiled under Necropotence). lel-dev40e g40: Gamble for Thassa's Oracle with five cards in hand and
+            # Necropotence out exiled the Oracle on turn 5, and every route was blocked for the five turns left
+            hand = list(s.hand)
+            hand.remove(s.at_risk)
+            gone = replace(s, risk=0.0, at_risk="", hand=tuple(hand),
+                           **({"exile": s.exile | {s.at_risk}} if "Necropotence" in s.battlefield
+                              else {"graveyard": s.graveyard | {s.at_risk}}))
+            pr = (1 - s.risk) * pr + s.risk * self.progress(gone)
         return Valuation(self.p.win_next * pn + pr, w, pn, pr, det)
 
     def _end_of_turn(self, s: AState) -> AState:
