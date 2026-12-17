@@ -58,7 +58,7 @@ def winner_line(win_rows: list[dict]) -> str:
     """The winner's last few non-pass rationales: how it won, as its own pilot recorded it."""
     out = []
     for r in reversed(win_rows):
-        if r.get("is_pass") or r.get("decision_type") not in ("priority", "target", "choose_choice", "ask"):
+        if r.get("is_pass"):
             continue
         nm = chosen_name(r)
         if nm:

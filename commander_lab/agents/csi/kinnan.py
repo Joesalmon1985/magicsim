@@ -48,6 +48,9 @@ def amount(s, src) -> int:
 def engine(s) -> str:
     """The unbounded-mana engine on the battlefield, with its monolith untapped (or its untap affordable)."""
     from .model import pay, parse
+    if getattr(s, "artifact_lock", False):
+        return ""                     # the monoliths' abilities cannot be activated (pod round 1 g06: RogThras's
+                                      # Collector Ouphe; the 'verified' Basalt win was refused three turns running)
     for lid, maker, rock, untap in (("kinnan_basalt", KINNAN, BASALT, "{3}"), ("nyxbloom_basalt", NYX, BASALT, "{3}"),
                                     ("nyxbloom_grim", NYX, GRIM, "{4}")):
         if maker not in s.battlefield or rock not in s.battlefield:

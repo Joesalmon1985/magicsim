@@ -78,7 +78,7 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._stop_win(ctx)
+                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
                 return self._stop_target(ctx)
             return []
@@ -104,12 +104,14 @@ class CsiSpecialist(Specialist):
             rules = self._rules_prompt(ctx)       # needs no strategic context (asks do not build one)
             if rules:
                 return rules
+        guard: list[Recommendation] = []
         if ctx.kind == "priority":
-            stop = self._stop_win(ctx)
+            stop = self._protect_win(ctx) or self._stop_win(ctx)
             if stop:
                 return stop
+            guard = self._exile_guard(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
-            aim = self._stop_target(ctx)
+            aim = self._stop_target(ctx) or self._lock_target(ctx)
             if aim:
                 return aim
         csi = getattr(ctx, "csi", None)
@@ -141,7 +143,7 @@ class CsiSpecialist(Specialist):
             if held:
                 return held
             wheel = self._wheel_escape(ctx, csi.state)
-            return wheel + self._necro(ctx, csi) + self._priority(ctx, csi) + self._conserve(ctx, csi)
+            return guard + wheel + self._necro(ctx, csi) + self._priority(ctx, csi) + self._conserve(ctx, csi)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -496,6 +498,56 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s {lid})",
                          csi_level=2)]
 
+    def _protect_win(self, ctx: Context) -> list[Recommendation]:
+        """Protect our win: an opposing counterspell on the stack over one of our line's spells (Thassa's Oracle,
+        Consultation, Breach, Brain Freeze, Basalt Monolith ...) is countered in turn (level 2). Pact of Negation
+        last."""
+        stack = ctx.view.stack or []
+        pieces = {strat.ORACLE, *strat.LIBRARY_EXILERS} | {p for _i, pc, _o in strat.combo_lines() for p in pc}
+        ours = [it for it in stack if _ours_item(ctx, it) and not it.get("ability_text") and str(it.get("name")) in pieces]
+        theirs = [it for it in stack if not _ours_item(ctx, it) and not it.get("ability_text")
+                  and str(it.get("name")) in COUNTERS]
+        if not ours or not theirs:
+            return []
+        cat = getattr(ctx, "catalogue", None)
+        target = str(theirs[0].get("name"))
+        ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
+                         and can_counter(_name(c), target, cat)),
+                        key=lambda c: (_name(c) == "Pact of Negation", _name(c) == "Force of Will", _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 450.0 - i, f"protect our win: counter {target} over our "
+                         f"{ours[0].get('name')} with {_name(c)}", csi_level=2) for i, c in enumerate(ranked)]
+
+    def _exile_guard(self, ctx: Context) -> list[Recommendation]:
+        """Demonic Consultation and Tainted Pact exile our library: never while an opposing spell is on the stack
+        (pod round 1 g02-230e: Thassa's Oracle under two Pacts of Negation, Consultation cast in response exiled the
+        library, the Oracle was countered and we decked). Level-3 veto: only a level 1-2 win stands over it."""
+        if not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in ctx.view.stack or []):
+            return []
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would exile our library under an opposing "
+                         "spell", csi_level=3)
+                for c in ctx.choices if c.get("action") == "cast" and _name(c) in strat.LIBRARY_EXILERS]
+
+    def _lock_target(self, ctx: Context) -> list[Recommendation]:
+        """Our removal or bounce aimed at an opposing artifact lock (Collector Ouphe, Null Rod, Stony Silence): with it
+        in play our rocks, Lotus Petal, Lion's Eye Diamond and Kinnan's monoliths make nothing (pod round 1 g06: Pongify
+        took RogThras's Thrasios while Collector Ouphe held Kinnan's Basalt Monolith win off for three turns)."""
+        from .state import ARTIFACT_LOCKS
+        stack = ctx.view.stack or []
+        top = next((it for it in stack if _ours_item(ctx, it) and not it.get("ability_text")), None)
+        if top is None:
+            return []
+        rules = " ".join(str(r) for r in (((getattr(ctx, "catalogue", None) or {}).get(str(top.get("name"))) or {})
+                                          .get("rules") or [])).lower()
+        if not any(w in rules for w in ("destroy target", "exile target", "return target", "destroy up to")):
+            return []
+        mine = {str(p.id) for p in ctx.view.me.battlefield}
+        locks = [c for c in ctx.choices if _name(c) in ARTIFACT_LOCKS and str(choice_key(c)) not in mine]
+        if not locks:
+            return []
+        c = locks[0]
+        return [self.rec({"choice": choice_key(c)}, 600.0, f"{top.get('name')} at {_name(c)}: it stops our artifacts' "
+                         "mana", csi_level=2)]
+
     def _conserve(self, ctx: Context, csi) -> list[Recommendation]:
         """Conserve: an opponent is a piece from a known line and we hold an answer that needs mana; a cast outside
         a verified win that would leave the answer unpayable is held (level 4)."""
@@ -681,6 +733,7 @@ class CsiSpecialist(Specialist):
                     plan = pool_mana_plan(ctx, "{4}")
                     if plan:
                         mem["draws"] += 1
+                        mem["pools"] = []         # the draw spends 4: the pool's growth is measured afresh
                         return rec(c, f"Thrasios draw {mem['draws']} for Finale of Devastation", plan)
             goal, why = 4, "for a Thrasios draw"
         perm = next((p for p in v.me.battlefield if p.name == rock), None)
@@ -692,6 +745,12 @@ class CsiSpecialist(Specialist):
             return rec(c, f"tap {rock} for mana ({why}, goal {goal})")
         if total < untap:
             return []
+        if mem.get("goal") != (goal, why):
+            # a new goal (Finale found after the Thrasios draws): the pool's growth is measured afresh (pod round 1
+            # g02-230e: the draws had held the pool at 6-7, Finale's build-up from 3 read as 'three untaps without
+            # growth', the loop stopped at 5 of 34 and the staple spent the pool on Grim Monolith)
+            mem["goal"] = (goal, why)
+            mem["pools"] = []
         hist = mem["pools"]
         hist.append(total)
         if len(hist) >= 4 and max(hist[-3:]) <= hist[-4]:

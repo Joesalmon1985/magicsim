@@ -16,6 +16,9 @@ from .kinnan import KINNAN
 from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
 
 
+# opposing permanents that stop artifacts' activated abilities (mana rocks included)
+ARTIFACT_LOCKS = frozenset({"Collector Ouphe", "Null Rod", "Stony Silence"})
+
 def opponent_colours(view) -> str:
     cols = set()
     for o in view.opponents:
@@ -39,6 +42,11 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     bf: set[str] = set()
     creatures = artifacts = 0
     devotion = 0
+    lock = any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield)
+    # Deafening Silence anywhere: one noncreature spell a turn; the player counts ours (memory csi_noncreature)
+    silence = any(p.name == "Deafening Silence" for o in [me] + list(view.opponents) for p in o.battlefield)
+    nc = (ctx.memory.__dict__.get("csi_noncreature") or (None, 0)) if getattr(ctx, "memory", None) is not None else (None, 0)
+    noncreature_left = max(0, 1 - (nc[1] if nc[0] == view.turn else 0)) if silence else 99
     fetches: list[str] = []
     for p in me.battlefield:
         bf.add(p.name)
@@ -59,6 +67,8 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         src = source_for_permanent(p.name, card, opp, ctx.catalogue)
         if src is None:
             continue
+        if lock and "Artifact" in types:
+            continue                          # an opponent's Collector Ouphe / Null Rod / Stony Silence
         if p.is_creature and p.summoning_sick:
             continue
         if p.name == "Mana Vault" and p.tapped:
@@ -109,6 +119,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
     return AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
+                  artifact_lock=lock, noncreature_left=noncreature_left,
                   creatures=creatures, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
                   life=int(me.life), sorcery=sorcery, my_turn=view.my_turn,
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,

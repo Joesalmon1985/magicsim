@@ -235,6 +235,15 @@ class CsiPlayer(CompetitivePlayer):
         if verdict.fallback or kind == "unknown":
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
         self._remember(ctx, verdict.action)
+        if kind == "priority" and verdict.action.get("choice") not in (None, "no"):
+            # our noncreature casts this turn, for Deafening Silence (state.build_state)
+            ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
+            if ch is not None and ch.get("action") == "cast":
+                from .model import card_types as _ct
+                ts = _ct(str(ch.get("name")), self.catalogue)
+                if "Creature" not in ts and "Land" not in ts:
+                    nc = self.memory.__dict__.get("csi_noncreature") or (None, 0)
+                    self.memory.__dict__["csi_noncreature"] = (view.turn, (nc[1] if nc[0] == view.turn else 0) + 1)
         self._record(ctx, verdict)
         self.memory.specialist_counts[verdict.lead] += 1
         level = decided_level(verdict)

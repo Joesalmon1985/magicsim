@@ -130,6 +130,9 @@ class AState:
     oracle_trigger: bool = False      # Thassa's Oracle's trigger is on the stack (a partner in response wins)
     library_gone: bool = False        # a partner resolved: the library is exiled
     devotion: int = 0                 # blue devotion from permanents already on the battlefield
+    noncreature_left: int = 99        # noncreature spells we may still cast this turn (Deafening Silence: one a turn)
+    artifact_lock: bool = False       # an opponent's Collector Ouphe, Null Rod or Stony Silence: artifacts' activated
+                                      # abilities (mana rocks, Basalt Monolith's untap) cannot be activated
     top: tuple[str, ...] = ()         # known cards on top of the library (Vampiric Tutor, Imperial Seal)
     opp_colours: str = ""             # colours opponents' lands could produce (Exotic Orchard, Fellwar Stone)
     won: str = ""                     # the winning line, once the model reaches a win
@@ -788,6 +791,10 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
     k = knowledge(a.card)
     fx = k.fx if k else "none"
     t = card_types(a.card, catalogue)
+    if "Creature" not in t and "Land" not in t:
+        if s.noncreature_left <= 0:
+            return None               # Deafening Silence (pod round 1 g05: Nature's Rhythm after Transmute Artifact)
+        s = replace(s, noncreature_left=s.noncreature_left - 1)
     storm = s.storm + 1
     perm = bool(t & {"Artifact", "Creature", "Enchantment", "Planeswalker"})
     s = _move(s, a.card, "battlefield" if perm else "graveyard")
@@ -796,6 +803,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                 artifacts=s.artifacts + (1 if "Artifact" in t else 0),
                 devotion=s.devotion + (blue_pips(a.card, catalogue) if perm else 0))
     c = s.pool_counter()
+    if s.artifact_lock and fx in ("rock", "petal", "mox_opal", "mox_diamond", "mox_chrome") and \
+            "Artifact" in card_types(a.card, catalogue):
+        return s                      # it enters, and its mana ability cannot be activated
     if fx in kn.FX:
         return kn.resolve(s, a, k, catalogue)
     if fx == "rock":
