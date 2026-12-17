@@ -47,6 +47,9 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        cavern = self._cavern_colour(ctx)
+        if cavern:
+            return cavern
         if ctx.kind == "ask":
             rules = self._rules_prompt(ctx)       # needs no strategic context (asks do not build one)
             if rules:
@@ -134,6 +137,30 @@ class CsiSpecialist(Specialist):
                 best, best_v = n2, v2
         return best
 
+    @staticmethod
+    def _commander_follow_up(a: Act, nxt: AState, V, in_zone: list[tuple[str, str]]) -> AState:
+        """A land, fetch or mana rock is worth the commander it makes castable this turn: valued as that cast when
+        it is better (lel-dev40a g02 turn 3: Command Tower, Cavern of Souls named Human and an uncracked Arid Mesa;
+        the fetch was valued alone, Tymna was not yet offered, and the creature adviser spent the turn's mana on
+        Voice of Victory; Tymna came a turn late)."""
+        if not in_zone or a.kind not in ("land", "fetch", "cast"):
+            return nxt
+        if a.kind == "cast":
+            k = knowledge(a.card)
+            if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal", "petal"):
+                return nxt
+        best, best_v = nxt, None
+        for name, cost in in_zone:
+            n2 = cast_from_command(nxt, name, cost)
+            if n2 is None:
+                continue
+            if best_v is None:
+                best_v = V.value(nxt).value
+            v2 = V.value(n2).value
+            if v2 > best_v:
+                best, best_v = n2, v2
+        return best
+
     def _vault_untap(self, ctx: Context, csi) -> list[Recommendation]:
         """Mana Vault's upkeep offer: {4} now (the lands' mana empties before the main phase) for its {C}{C}{C} later,
         one mana less this turn. Taken only when the model values it higher (bench b1 adn-l1: the staple paid with
@@ -156,6 +183,27 @@ class CsiSpecialist(Specialist):
                          csi_level=4)]
 
     # ---- rules prompts shared by every deck (16 Dec pod games, brief LEL-001) ------------------------------
+    def _cavern_colour(self, ctx: Context) -> list[Recommendation]:
+        """Cavern of Souls' coloured mana pays only for a creature spell of the named type (the staple names Human).
+        The reference payment adviser takes any creature spell (lel-dev40a g03: Kraum, a Zombie Horror, was paid with
+        Cavern's red on turns 5, 6 and 7; each payment failed and the cast was rolled back). For anything but a Human
+        creature spell on top of our stack, the {C} ability."""
+        if "Cavern of Souls" not in (ctx.req.message or "") or not ctx.choices:
+            return []
+        coloured = [c for c in ctx.choices if "creature spell of the chosen type" in str(c.get("description") or "")]
+        plain = [c for c in ctx.choices if str(c.get("description") or "").strip().startswith("{T}: Add {C}")]
+        if not coloured or not plain:
+            return []
+        ours = [it for it in (ctx.view.stack or []) if _ours_item(ctx, it)]
+        top = str(ours[-1].get("name") or "") if ours else ""
+        entry = (ctx.catalogue.get(top) if ctx.catalogue and top else None) or {}
+        line = " ".join(str(x) for x in (entry.get("types") or []) + (entry.get("subtypes") or [])) + " " + \
+            str(entry.get("type_line") or "")
+        if "Creature" in line and "Human" in line:
+            return []
+        return [self.rec({"choice": choice_key(plain[0])}, 300.0, f"Cavern of Souls: {{C}} for {top or 'this cost'} "
+                         "(its coloured mana pays only for a Human creature spell)", csi_level=1)]
+
     def _rules_prompt(self, ctx: Context) -> list[Recommendation]:
         msg = ctx.req.message or ""
         if msg.startswith("Draw game because of infinite looping"):
@@ -360,6 +408,11 @@ class CsiSpecialist(Specialist):
         # every (choice, action) pair, valued without the next-turn horizon first, then fully in that order, so the
         # decision's search budget goes to the most promising actions
         pairs = []
+        # commanders still in the command zone, for the mana plays that make them castable
+        on_bf = {p.name for p in ctx.view.me.battlefield}
+        in_zone = [(n, _commander_cost(ctx, n)) for n in COMMANDER_CREATURES
+                   if n in (ctx.view.me.commanders or []) and n not in on_bf and not any(
+                       _name(c) == n and _casts_commander(c) for c in ctx.choices)] if ctx.view.is_main_phase else []
         for i, c in enumerate(ctx.choices):
             if _name(c) in COMMANDER_CREATURES and _casts_commander(c):
                 # a commander from the command zone: Tymna draws per opponent hit from next turn (model.tymna_draws)
@@ -371,6 +424,7 @@ class CsiSpecialist(Specialist):
                 nxt = apply(s, a, cat)
                 if nxt is not None:
                     nxt = self._ritual_follow_up(a, nxt, V, cat)
+                    nxt = self._commander_follow_up(a, nxt, V, in_zone)
                     # a response is valued as it stands: it resolves first, before our stack's spells
                     pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
@@ -443,8 +497,19 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
+        endorsed = {id(c) for v, c, _a, _val in scored if v >= win_v or v - base_v >= margin}
+        early = ctx.view.my_turn and (ctx.view.step or "") in ("UPKEEP", "DRAW") and not base.win_now.won
         for c in ctx.choices:
             k = knowledge(_name(c))
+            # a tutor to the top in our upkeep is drawn this turn (the model draws it only next turn)
+            top_tutor = ctx.view.step == "UPKEEP" and k is not None and k.params.get("kind") == "top"
+            if early and c.get("action") in ("cast", "activate") and id(c) not in endorsed and not top_tutor:
+                # our upkeep and draw step: the main phase follows with the same mana and one more card, so a play
+                # the model does not value is mana spent blind (bench b3 adn-l1: on turn 2's upkeep the staple cast
+                # Borne Upon a Wind, Valley Floodcaller and Diabolic Intent, and the main phase had nothing left)
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} waits for "
+                                    "the main phase (no gain now)", csi_level=4))
+                continue
             if c.get("action") == "cast" and _name(c) in FINISHER_ONLY and id(c) not in winning:
                 # a finisher cast outside a verified win is the piece spent (lel-dev40a: Flash Photography was cast
                 # by the general 'develop' adviser in 6 of 40 games, copying nothing)

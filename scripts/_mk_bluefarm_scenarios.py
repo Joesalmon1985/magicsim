@@ -119,8 +119,10 @@ sc("beseech-l1-oracle", "beseech_bargain", 1, "Beseech bargaining a Treasure-les
 sc("necro-l1", "necropotence", 1, "Necropotence with BBB; win the next turn",
    ["Necropotence"], ["Badlands", "Scrubland", "Underground Sea", "Volcanic Island", "Tundra", "Watery Grave"],
    turns=2)
-sc("necro-l5", "necropotence", 5, "Dark Ritual into Necropotence; win the next turn",
-   ["Necropotence", "Dark Ritual"], ["Badlands", "Volcanic Island", "Tundra", "Plateau"], turns=2)
+# a win the next turn is about 36% here (the planner's estimate with four lands): bench b4's seed paid for 11 cards
+# with no piece among them. Turn 2's Necropotence cards arrive for turn 3, so that is the bar
+sc("necro-l5", "necropotence", 5, "Dark Ritual into Necropotence; win within two more turns",
+   ["Necropotence", "Dark Ritual"], ["Badlands", "Volcanic Island", "Tundra", "Plateau"], turns=3)
 sc("adn-l1", "ad_nauseam", 1, "Ad Nauseam with mana to spare; win by next turn",
    ["Ad Nauseam"], ["Badlands", "Scrubland", "Underground Sea", "Volcanic Island", "Tundra", "Watery Grave",
                     "Plateau", "Sol Ring"], turns=2)

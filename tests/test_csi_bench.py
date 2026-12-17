@@ -96,3 +96,24 @@ def test_an_opponent_bins_the_pile_cards_that_end_the_line():
                library=frozenset(pile + ("Island",)), library_size=60, graveyard=frozenset("abcdef"))
     out = apply(s, Act("cast", "Gifts Ungiven", "pile", pile), cat)
     assert {"Thassa's Oracle", "Underworld Breach"} <= out.graveyard, (out.hand, out.graveyard)
+
+
+def test_our_upkeep_spends_no_mana_the_model_does_not_value():
+    # bench b3 adn-l1 turn 2: the staple cast Borne Upon a Wind, Valley Floodcaller and Diabolic Intent in our upkeep
+    # and the main phase had nothing left
+    d = _decide("upkeep_borne")
+    assert d.params.get("choice") == "no", d.rationale
+
+
+def test_a_fetch_is_valued_with_the_tymna_it_makes_castable():
+    # lel-dev40a g02 turn 3: Command Tower, Cavern of Souls (named Human) and an uncracked Arid Mesa. Tymna was worth
+    # nothing with no piece in hand, Cavern counted only {C}, and the creature adviser cast Voice of Victory instead
+    d = _decide("tymna_fetch")
+    assert _pick(FX["tymna_fetch"], d) == "Arid Mesa", d.rationale
+
+
+def test_cavern_of_souls_pays_kraum_with_colourless():
+    # lel-dev40a g03: Cavern's coloured mana (Human creature spells only) was chosen for Kraum's {R} on three turns;
+    # each payment failed and Kraum's cast was rolled back
+    d = _decide("cavern_kraum")
+    assert d.params == {"choice": "0"}, d.rationale

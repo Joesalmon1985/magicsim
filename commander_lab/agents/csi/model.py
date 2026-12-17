@@ -1021,10 +1021,19 @@ def tymna_draws(s: AState) -> int:
 
 
 def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
-    """A commander cast from the command zone (Tymna, Kraum): paid now, on the battlefield as a creature."""
+    """A commander cast from the command zone (Tymna, Kraum): paid now, on the battlefield as a creature. Cavern of
+    Souls makes any colour for Tymna, a Human (the staple names Human; lel-dev40a g02: Command Tower and Cavern were
+    Tymna's W and B, and the model counted Cavern as {C} only)."""
+    cavern = "Cavern of Souls"
+    human = name == TYMNA and any(x.name == cavern for x in s.sources)
+    if human:
+        s = replace(s, sources=tuple(_dc_replace(x, colours="WUBRG") if x.name == cavern else x for x in s.sources))
     paid = pay(s, parse(cost))
     if paid is None:
         return None
+    if human:
+        paid = replace(paid, sources=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.sources),
+                       tapped=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.tapped))
     return replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1)
 
 

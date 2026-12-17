@@ -66,6 +66,7 @@ class Params:
     necro_hand: int = 18               # Necropotence pays for cards up to this hand size (Joe, 16 Dec: 15-20)
     necro_life_floor: int = 10         # ... while life stays at this or more (Joe: not below 10)
     route_breadth: float = 0.5
+    tymna_draw: float = 1.5            # progress per card Tymna draws each turn after combat
     decision_nodes: int = 15000        # search nodes one decision may spend before searches are cut short
     decision_ms: int = 0               # wall time (ms) a decision's next-turn searches may take (win-now: uncut);
                                        # 0: off (deterministic replays; csi-001.toml sets it)
@@ -76,7 +77,7 @@ class Params:
         p = cls()
         for f in ("depth", "budget", "draw_budget", "dig_life_floor", "necro_hand", "necro_life_floor", "decision_nodes", "spent_budget", "decision_ms"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
-        for f in ("progress_weight", "win_now", "win_next", "route_breadth"):
+        for f in ("progress_weight", "win_now", "win_next", "route_breadth", "tymna_draw"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
         return p
 
@@ -308,6 +309,9 @@ class Valuer:
         mana = len(s.sources) + len(s.tapped) + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
         score += 1.5 * colour_fit(s)
+        # Tymna's draws each turn: p_next counts them only when one draw can already win, so with no piece in hand
+        # she was worth nothing (lel-dev40a g02 turn 3: Voice of Victory was cast and Tymna came a turn late)
+        score += self.p.tymna_draw * tymna_draws(s)
         # setup spells in hand next turn's sources could not cast: a small cost per card, so a land or fetch choice
         # covers them, while a castable card found by a tutor changes nothing
         score -= 0.6 * min(uncastable_next(s, self.catalogue), 3)
