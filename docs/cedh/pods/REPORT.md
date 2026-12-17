@@ -299,13 +299,32 @@ privileged records were used for this analysis only, never as input to a pilot.
 |---|---|---|---|
 | play-20261217-212001 g01-e13e | Joe, game turn 20 | Voice of Victory, then Thassa's Oracle and Demonic Consultation | 0 / 0 / 3 |
 | play-20261217-212947 g01-7b6b | Joe, game turn 20 (round 5) | A long chain (Wheel, Brain Freeze, Mnemonic Betrayal, Intuition, Voice of Victory, Oracle and Consultation) | 0 / 0 / 3 |
-| play-20261217-215105 g01-097a | Joe, game turn 24 | Snapback on RogThras's Collector Ouphe, Intuition twice (the second escaped), Brain Freeze on himself, then Thassa's Oracle and an escaped Demonic Consultation | 0 / 0 / 3 |
+| play-20261217-215105 g01-097a | Joe, game turn 24 | Snapback on RogThras's Collector Ouphe, Intuition twice (the second escaped), Brain Freeze on himself, then Thassa's Oracle and an escaped Demonic Consultation | 2 / 0 / 1 (corrected) |
 
 Six of the nine AI losses end under Joe's Voice of Victory: nobody can cast a spell on Joe's turn.
 
-In game 3, Sisay held Force of Will through the whole chain, but the engine never offered it. Its other card was
-Ragavan, which is red, so there was no blue card to exile and no mana for the hard cast. BlueFarm and RogThras held
-no answer.
+**Game 3, corrected (17 Dec, 22:30).** The first reading ("Force of Will never offered") was wrong. The parent session
+showed it from the AI seats' own records, and I verified it:
+- **Sisay chose Force of Will three times** (decision rows 168, 247 and 281: at Necropotence, Gifts Ungiven and Joe's
+  Demonic Tutor) and the cast was abandoned each time. No mana plan was sent, so the engine paid automatically: Command
+  Tower for {U}, then lands for the generic. It cancelled at the last {U} with Mox Diamond and Loki's Scepter still
+  untapped. The cast was payable. This is a **misplay** (Question B case 1, incorrect mana sequencing).
+- **RogThras declined "Sacrifice a legendary creature or {2}?"** for Louisoix's Sacrifice at Joe's Demonic Tutor
+  (rows 253 and 293). It could not pay {2}, so the counter fizzled. The frozen reference sequencing declines every cost
+  that hurts. This is a **misplay** (Question B case 1, misunderstood alternative cost).
+- BlueFarm held no answer: outmatched.
+
+Both are fixed for every deck (a9a7f39), each with a replay test from the seat's own record that fails on the old build:
+- an answer always goes with an explicit mana plan;
+- "Sacrifice a … or {N}?" sacrifices when the untapped mana cannot pay {N}.
+
+Two more points from game 3, checked from the AI seats' records:
+- **Sisay's Mental Misstep on Joe's Esper Sentinel** (round 1, row 30): the reference stack rule scored Sentinel's
+  public danger at 6.2. Spending a free counter on a one-drop tax piece is arguable; it is not a demonstrable misplay.
+  It goes on the loss-review list as plausible (resource reserved for a real threat).
+- **BlueFarm's Intuition on Joe's turn** (round 6, row 394): cast in response to Joe's Arcane Signet, piling three
+  answers (An Offer You Can't Refuse, Fierce Guardianship, Force of Negation). That is the conserve idea working: it
+  fetched protection, at instant speed, on a non-threatening spell. Not a misplay.
 
 What the games changed:
 
