@@ -356,3 +356,23 @@ def test_a_planned_flashback_is_paid_the_way_the_plan_paid_it():
     used = {e.split(":")[0] for e in str(d.params.get("mana_plan") or "").split(",") if e}
     black = {"p46", "p173", "p238"}                    # City of Brass, Badlands, Underground Sea
     assert "p170" in used and black - used, (d.params, d.rationale)
+
+
+def test_a_running_sisay_engine_casts_sisay_from_the_command_zone():
+    # pod round 4 g15, Sisay's own records (rows 599, 1039): Derevi + Emiel + Bloom Tender looping, 8 then 88 mana
+    # floating, 'Cast Sisay, Weatherlight Captain' offered and seven untapped Treasures; the engine only blinked
+    # (it fetches Mount Doom with Sisay on the battlefield), four turns ran to the decision cap
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    rows = json.loads((ROOT / "tests/fixtures/pod-r4-sisay.json").read_text(encoding="utf-8"))
+    cmd, decklist = deck_lines("sisay")
+    for key in ("g15-599", "g15-1039"):
+        r = rows[key]
+        a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+        a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="Sisay", commander=" + ".join(cmd), decklist=decklist))
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = a.decide(req)
+        assert d.params.get("choice") == "p10", (key, d.rationale)

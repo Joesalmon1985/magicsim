@@ -193,25 +193,25 @@ def _through(powers: list[int], blockers: int) -> int:
 
 
 def our_lethal_attack(view: Any) -> tuple[str, int, int] | None:
-    """Before our combat: an opponent our untapped creatures able to attack now would kill, each of their untapped
-    creatures blocking our biggest attacker left (no evasion or trample counted). (opponent, damage, life) or None."""
+    """Before our combat: our untapped creatures able to attack now kill every opponent still alive, so the attack
+    wins the game. Each untapped opposing creature blocks our biggest attacker left, wherever it is (no evasion or
+    trample counted); with several opponents the damage through must cover all their lives together. Killing one
+    of several is not a win and does not hold the turn's plays (pod round 5 review: Sisay's g15 loop would have
+    been held for an attack on RogThras with Kinnan at 34). (opponents, damage, total life) or None."""
     if not getattr(view, "my_turn", False) or not getattr(view, "precombat", False):
         return None
     ready = [_power(p) for p in view.me.battlefield if getattr(p, "is_creature", False) and not p.tapped
              and "defender" not in getattr(p, "keywords", set())
              and (not getattr(p, "summoning_sick", False) or "haste" in getattr(p, "keywords", set()))]
-    if not ready:
+    alive = [o for o in view.opponents if getattr(o, "alive", True) and int(getattr(o, "life", 0) or 0) > 0]
+    if not ready or not alive:
         return None
-    best = None
-    for opp in view.opponents:
-        life = int(getattr(opp, "life", 0) or 0)
-        if not getattr(opp, "alive", True) or life <= 0:
-            continue
-        blockers = sum(1 for p in opp.battlefield if getattr(p, "is_creature", False) and not p.tapped)
-        dmg = _through(ready, blockers)
-        if dmg >= life and (best is None or life < best[2]):
-            best = (opp.name, dmg, life)
-    return best
+    life = sum(int(o.life) for o in alive)
+    blockers = sum(1 for o in alive for p in o.battlefield if getattr(p, "is_creature", False) and not p.tapped)
+    dmg = _through(ready, blockers)
+    if dmg < life:
+        return None
+    return (", ".join(o.name for o in alive), dmg, life)
 
 
 def combat_threats(view: Any) -> list[Threat]:

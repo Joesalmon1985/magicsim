@@ -92,7 +92,7 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx)
+                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
                 return self._opp_choice(ctx) or self._stop_target(ctx)
             return []
@@ -123,7 +123,7 @@ class CsiSpecialist(Specialist):
             stop = self._protect_win(ctx) or self._stop_win(ctx)
             if stop:
                 return stop
-            guard = self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx)
+            guard = self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             aim = self._opp_choice(ctx) or self._stop_target(ctx) or self._lock_target(ctx)
             if aim:
@@ -609,6 +609,28 @@ class CsiSpecialist(Specialist):
                                       _name(c)))
         return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s attack)",
                          csi_level=2)]
+
+    def _engine_recast(self, ctx: Context) -> list[Recommendation]:
+        """Derevi + Emiel loop running with Sisay in the command zone and Mount Doom not out: cast Sisay from the
+        floating pool once it covers her and the fetch's five colours' worth, so the engine has its outlet (pod round
+        4 g15, Sisay: 88 mana floated over four turns with 'Cast Sisay, Weatherlight Captain' offered and seven
+        untapped Treasures; the competitive engine fetches Mount Doom only with Sisay on the battlefield, and the game
+        reached the decision cap; g18 the same at 45 floating)."""
+        from ..competitive.sisay import DEREVI, EMIEL, DOOM, SISAY
+        from ..competitive.combo import pool
+        view = ctx.view
+        if not (view.my_turn and view.is_main_phase) or view.stack:
+            return []
+        names = {p.name for p in view.me.battlefield}
+        if not {DEREVI, EMIEL} <= names or SISAY in names or DOOM in names:
+            return []
+        c = next((c for c in ctx.choices if _name(c) == SISAY and any(str(a).lower().startswith("cast ")
+                                                                      for a in c.get("playable_abilities") or [])), None)
+        floating = sum(pool(ctx).values())
+        if c is None or floating < 3 + 5:
+            return []
+        return [self.rec({"choice": choice_key(c)}, 400.0, f"cast Sisay from the command zone with {floating} "
+                         f"floating: the engine's outlet (she fetches Mount Doom)", csi_level=3)]
 
     def _lethal_hold(self, ctx: Context) -> list[Recommendation]:
         """A lethal attack is on the board before our combat: no main-phase spell or activation that can tap the
