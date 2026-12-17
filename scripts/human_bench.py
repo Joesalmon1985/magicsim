@@ -121,6 +121,25 @@ def first_board_hand(game_dir: Path) -> list[str] | None:
     return None
 
 
+def human_first_hand(game_dir: Path):
+    """The human seat's seven as dealt. The server's mulligan prompt carries no state, so read the first later
+    prompt that does: after a keep, the hand is the dealt seven while the library still holds 91 cards.
+    Returns the sorted names, "mulligan" if the owner took a mulligan (the dealt seven is then not visible), or None."""
+    for e in _events(game_dir):
+        if e.get("type") != "decision" or e.get("player") != PILOT:
+            continue
+        if "ulligan" in (e.get("message") or ""):
+            if (e.get("response") or {}).get("value") is True:
+                return "mulligan"
+            continue
+        for p in (e.get("state") or {}).get("players") or []:
+            if p.get("name") == PILOT:
+                if p.get("library_size") == 91 and len(p.get("hand") or []) == 7:
+                    return sorted(c.get("name") for c in p["hand"])
+                return None
+    return None
+
+
 def _cast_pile_spell(game_dir: Path) -> bool:
     """Did the pilot resolve Gifts Ungiven or Intuition (the only place the inert seats' behaviour changed)?"""
     for e in _events(game_dir):
@@ -230,7 +249,12 @@ def _watch_deal(gid: str, started: float, stop: threading.Event, verdict: dict) 
         d = _newest_play_dir(started)
         games = [x for x in d.iterdir() if x.is_dir()] if d else []
         for gdir in games:
-            hand = opening_hand(gdir)
+            hand = human_first_hand(gdir)
+            if hand == "mulligan":
+                verdict["ok"] = None
+                print(f"\n[human-bench] {gid}: you took a mulligan, so the deal check is skipped (that's fine).",
+                      flush=True)
+                return
             if hand is not None:
                 verdict["ok"] = (hand == expected) if expected else None
                 if verdict["ok"] is False:
