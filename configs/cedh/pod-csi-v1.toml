@@ -14,7 +14,7 @@ max_turns = 60                     # 15 rounds of four turns: the rest is a draw
 
 [sim]
 games = 48
-concurrency = 4
+concurrency = 4                    # calibrated in phase 1 (docs/cedh/pods/REPORT.md)
 seed = 1
 rotate_seats = true
 
@@ -35,7 +35,7 @@ spectator_heap_mb = 768
 shared_bridge_jvm = true
 jvm_flags = ["-XX:+UseSerialGC"]
 stop_on_seat_limit = true
-recording = "training"                 # decision rows kept for the loss analysis
+recording = "full"                     # rationale and plan kept for the loss analysis (scripts/pod_losses.py)
 buffered_recording = true
 
 [[seats]]
