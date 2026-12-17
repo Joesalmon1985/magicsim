@@ -25,10 +25,11 @@ Rules:
 | 14142 | 100 | held-out 4 (16 Dec) | spent |
 | 17320 | 100 | held-out 5 (16 Dec) | spent |
 | 22360 | 100 | held-out 6 (16 Dec) | spent |
-| 60221 | 100 | held-out 7: reserved for the next validation (17 Dec) | held-out |
+| 60221 | 100 | held-out 7: CSI validation of 312b1c9 (17 Dec, 85/100); g04 diagnosed | spent |
 | 70711 | 100 | held-out 8: reserved, only if 7 is spent | held-out |
 | 1, 2, 3 | 24-48 | mirrors (sim seed) | spent |
-| 4, 5 | 48 | mirrors: reserved | held-out |
+| 4 | 48 | mirror of 8bb0beb (17 Dec) | spent |
+| 5 | 48 | mirror: reserved | held-out |
 
 ## Kinnan
 
