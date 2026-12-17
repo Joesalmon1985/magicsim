@@ -173,6 +173,8 @@ class CsiPlayer(CompetitivePlayer):
                 self.memory.unsupported[f"csi_error:{type(e).__name__}:{str(e)[:60]}"] += 1
         ctx.csi = csi  # type: ignore[attr-defined]
         ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
+        tplan = self.turn_plan
+        ctx.csi_reserved = tplan.reserved() if tplan is not None and tplan.turn == view.turn else set()  # type: ignore[attr-defined]
         ctx.csi_valuer = self.csi_valuer  # type: ignore[attr-defined]
         if kind == "attackers":
             self._sync_declared(req)
@@ -256,6 +258,26 @@ class CsiPlayer(CompetitivePlayer):
     # -- the committed turn plan (turnplan.py) -----------------------------------------------------------------------
     def _plan_state(self, ctx: Context):
         return build_state(ctx, self.deck_cards, self.commander_names, tuple(self.csi_top), pool(ctx))
+
+    def _led_colour(self, ctx: Context, plan: TurnPlan) -> str:
+        """The colour of Lion's Eye Diamond's three mana with which the plan's remaining steps all apply in the model
+        (blue first, the model's own assumption)."""
+        from .model import apply as m_apply, replace as m_replace
+        s = self._plan_state(ctx)
+        s = m_replace(s, hand=(), graveyard=s.graveyard | set(s.hand) | {"Lion's Eye Diamond"},
+                      battlefield=s.battlefield - {"Lion's Eye Diamond"})
+        names = {"U": "blue", "B": "black", "R": "red", "W": "white", "G": "green"}
+        for col in "UBRWG":
+            c = s.pool_counter()
+            c[col] += 3
+            st = s.with_pool(c)
+            for step in plan.steps[plan.idx:]:
+                st = m_apply(st, step.act, self.catalogue)
+                if st is None:
+                    break
+            if st is not None:
+                return names[col]
+        return "blue"
 
     def _plan_abandon(self, reason: str) -> str:
         tp = self.csi_stats["turn_plans"]
@@ -357,6 +379,25 @@ class CsiPlayer(CompetitivePlayer):
             tp["prompts"] += 1
             return self.csi.rec({"choice": ans}, 1000.0, f"{plan.objective}: plan {beseech.label()} answers {ans}",
                                 csi_level=1), f"beseech {ans}"
+        if kind == "ask" and msg.startswith("copy this spell") and plan.issued is not None \
+                and plan.issued.card == "Sevinne's Reclamation":
+            # the plan did not count the copy: a second target returned now (Thassa's Oracle, whose trigger then
+            # resolves alone) can break the line (held-out 41421 g82: the copy returned the Oracle before the
+            # planned escape, and the trigger resolved with no Consultation)
+            tp["prompts"] += 1
+            return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: plan does not copy Sevinne's "
+                                "Reclamation", csi_level=1), "no copy"
+        if msg.startswith("select a color of mana to add 3") and plan.issued is not None \
+                and plan.issued.kind == "crack" and ctx.choices:
+            # the plan's own Lion's Eye Diamond: the colour its remaining steps can be paid with (held-out 41421
+            # g10: the Wheel loop's red was taken for 'crack LED, escape Diabolic Intent -> Oracle, Oracle,
+            # escape Consultation' and the Consultation could not be paid with the trigger on the stack)
+            col = self._led_colour(ctx, plan)
+            c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == col), None)
+            if c is not None:
+                tp["prompts"] += 1
+                return self.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: plan crack Lion's Eye "
+                                    f"Diamond for {col} (the remaining steps' mana)", csi_level=1), f"LED {col}"
         if kind in ("target", "choose_choice") and ctx.choices:
             names = [str(c.get("name")) for c in ctx.choices if c.get("name")]
             pick = prompt_pick(plan, names, ctx.req.message or "")

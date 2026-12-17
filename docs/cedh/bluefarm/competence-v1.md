@@ -1,0 +1,119 @@
+# Blue Farm competence evidence (17 Dec 2026)
+
+Joe's bar before moving on (relayed 17 Dec): the AI controlling the deck must (1) spot wins, (2) execute them,
+(3) work towards them sensibly through resource accumulation. Each needs evidence. This file records it for each
+validation, with the problems found and what was done about them.
+
+## Validation 1: held-out 70711 x100, build `93cbc76`
+
+Numbers (`runs/gate-lel-held8.json`): 81 of 100 won by own turn 10; median winning turn 6 among wins, 7 over all
+games; 15 won by turn 4, 32 by turn 5, 44 by turn 6; 18 cut off at turn 10; **1 self-inflicted loss** (g31, decked).
+Latency mean 99 ms, median p95 424 ms. Shards 0 and 2 failed deck validation at the concurrent start (the engine
+reported basic cards as unknown) and were re-run alone with the same seed and config; all 100 games are present.
+
+### 1. Spots wins
+
+- **Bench b7** (all 47 scenarios, `runs/bench-b7.md`): 45 pass. Levels 1-7 of every catalogued line pass,
+  including the Gifts/Intuition Breach packages (pkg-l3-*), Sevinne's Reclamation (reclaim-l1/l2), the Station
+  loop (station-l1..l3), the Wheel loop and the Necropotence discard trap. The two failures were the Necropotence
+  scenarios under a 10-card cap; at 15 (Joe's range) necro-l5 passes and necro-l1 is draw-dependent: the missed-win
+  audit finds no available win in either game.
+- **Missed-win audit** (`scripts/csi_missed_wins.py`, deep search of 20000 nodes at the first and last main-phase
+  priority of every own turn that did not end the game; `runs/missed-held8-*.md`): 1230 decisions in 100 games.
+  24 positions had a deep-search win. 20 of them are Ad Nauseam lines with risks of 0.5-0.85 (a chance, not a
+  certainty; the pilot weighs them). The real misses were all execution failures of lines the pilot had found:
+  g31 (Station loop, below), g94 turns 7 and 8 (Beseech, below).
+
+### 2. Executes them
+
+- Bench: no bridge or payment failure in 47 scenarios (plans dropped: 0).
+- Held-out: **two lines abandoned mid-way**:
+  - g31: the Station loop milled the library to 0 with one blue source. The Oracle's escape could not be paid,
+    the remaining mana went on Kraum and the pilot decked the next turn. The model's escape fuel excluded the
+    spent partners, so the finish (escape Lion's Eye Diamond, crack it for blue, escape the Oracle) was invisible.
+  - g94: the plan was "Beseech the Mirror -> Underworld Breach, cast free; Reclamation -> Oracle; escape
+    Consultation". The bargain prompt was answered by a separate value comparison ("no bargain"), Breach went to
+    hand, and the Oracle's trigger resolved with nothing to escape.
+- Fixed in `5263c50` (see below).
+
+### 3. Works towards wins sensibly (10 games with no early win)
+
+The first ten games in seed order that were not won by turn 6: g01, g06, g08, g12, g13, g14, g17, g20, g21,
+g24. Each development turn rated **S** (sensible), **?** (debatable) or **X** (not sensible).
+
+| Game | Result | Rating of the development turns | Notes |
+|---|---|---|---|
+| g01 | cut off | T1 ? T2 S T3 S T4 S T5 S T6 S **T7 X** T8-10 S | T1 Esper Sentinel is idle against inert seats. T7: Rain of Filth for an Ad Nauseam "win" of risk 0.76; when the risk rose the pilot cast Necropotence instead and sacrificed three lands, leaving one. |
+| g06 | won T10 | T1-4 S **T5 X** T6-9 S | T5: Vampiric Tutor put the Oracle on top, then Gamble searched and shuffled it away. Later turns developed with nothing better to do. |
+| g08 | won T9 | T1 ? T2-8 S | Kept a two-land six whose second land (Exotic Orchard) makes nothing against inert seats; colourless only until T7. Every later turn had no castable coloured spell. |
+| g12 | won T7 | T1 ? T2-6 S | Mulligan to five. T1 Vampiric for Breach on one land (mana would have been better). T5 Bowmasters' token fed Diabolic Intent on T6, a good sequence. |
+| g13 | cut off | T1 ? T2-11 S | One coloured source for ten turns (Scrubland from the T1 fetch; Tundra would have cast Gifts). Nothing else castable. |
+| g14 | won T8 | T1-7 S | Developed mana and Kraum, held Oracle until Imperial Seal found Consultation. |
+| g17 | won T8 | T1-7 S | Fetches, Signet, Remora, Tymna, Floodcaller; the win arrived with the Oracle draw. |
+| g20 | won T7 | T1-6 S | Lands, Tymna, Esper Sentinel, Ranger-Captain; Imperial Seal for the Oracle on T6. |
+| g21 | cut off | T1 S **T2 X** T3-10 S | Two lands for nine turns. T2 Imperial Seal took Breach with two lands instead of mana; Seal's card replaced a land draw. |
+| g24 | won T8 | T1-5 S **T6 X** | T6: Vampiric Tutor then Demonic Tutor (a search) shuffled the Vampiric card away. |
+
+Of about 80 development turns, 5 are not sensible (all now addressed) and 5 debatable. The not-sensible ones are
+two patterns: a search after a top-of-library tutor (g06, g24) and Rain of Filth spent on a long shot (g01); g21's
+Seal is a tutor-target choice under mana screw.
+
+### Fixes (`5263c50`)
+
+- `model.shuffled`: every tutor and fetch shuffles away cards a tutor put on top; the plan protection vetoes such
+  a search when it costs the next-turn win (test `test_a_library_search_shuffles_away_the_card_a_tutor_put_on_top`).
+- Station loop: the last Lion's Eye Diamond is cracked for blue when the sources cannot pay {U}{U}; with the
+  library gone the partners are escape fuel; the exile prompt never takes the Oracle; the model counts the finish
+  (test `test_the_station_loop_finishes_with_lions_eye_diamond_blue_and_spent_partners_as_fuel`; g31's position
+  now shows the verified win "escape LED, crack LED, escape Oracle").
+- The turn plan answers Beseech's bargain and free-cast prompts (g94).
+- Rain of Filth is vetoed for a win riskier than `csi_rain_risk` (0.35) (g01's position now passes).
+
+## Validation 2: held-out 41421 x100, build `5263c50`
+
+Numbers (`runs/gate-lel-held9.json`): 86 of 99 played games won by own turn 10 (87%); median winning turn 6 over
+all games and over wins; 15 by turn 4, 32 by turn 5, 50 by turn 6; 13 cut off at turn 10; **0 self-inflicted
+losses**. Latency mean 102 ms, median p95 424 ms, worst p95 2.3 s. Game 86 never started (the engine answered HTTP
+408 before the first decision); all four shards started cleanly this time. Against held-out 8: +5 wins, median 7 to
+6, losses 1 to 0. **Stop condition not met** (median 6 > 5; 87% < 90%).
+
+### 1. Spots wins
+
+Missed-win audit (`runs/missed-held9-*.md`, 20000 nodes, risk at most 0.3 counts): 1177 decisions in 99 games;
+10 positions with a sure deep-search win on a turn the game did not end, 17 more with only a risky (Ad Nauseam,
+Gamble) win. **In all 10 the pilot had found the same win** (its rationale names the verified line): none is a
+recognition failure. All 10 are execution failures (below).
+
+### 2. Executes them: 10 lines abandoned in 9 games
+
+| Game, turn | Line | What broke | Fix |
+|---|---|---|---|
+| g10 T8 | Breach, crack LED, escape Diabolic -> Oracle, Oracle, escape Consultation | the Wheel loop's colour rule took red from LED; the Consultation's {B} was missing with the trigger on the stack | the turn plan answers its own LED colour: the colour all remaining steps pay with in the model |
+| g15 T10 | DT -> LED, Breach, then the LED/Brain Freeze loop | with the second Brain Freeze on the stack the planner valued an LED escape as progress, and the activated adviser escaped four tutors with the loop's fuel | while our Brain Freeze is on the stack with Breach out, every cast and escape is held (the loop executor's steps rank above the hold) |
+| g74 T7 | Cabal Ritual, Beseech -> Consultation, Oracle, Consultation | Cabal Ritual made BBB: threshold counted Cabal itself | threshold counts the graveyard without the resolving Ritual |
+| g18 T5 | crack LED, escape Oracle, escape Consultation | the Consultation's {B} came from Mox Opal, which lost metalcraft when LED left | LED's crack and a spent Petal/Treasure lower the artifact count; Mox Opal goes below three |
+| g73 T8 | Breach, Culling the Weak, escape Diabolic Intent -> Consultation, ... | Culling sacrificed Tymna, the only creature; Diabolic's escape needs one too and was not offered | the escape branch checks (and spends) the creature as the cast branch does |
+| g82 T5 | Cabal, LED, crack, flashback Reclamation -> Breach, escape Oracle, escape Consultation | Reclamation's copy (accepted by the generic 'beneficial' rule) returned the Oracle early; its trigger resolved alone | the turn plan declines the copy it did not plan |
+| g34 T6 | Dark Ritual, Beseech -> Consultation [free], Oracle | the bargain was valued afresh and declined (Ad Nauseam to hand looked better) | the bargain follows the bargain the cast was chosen with (as the turn plan already did, g94) |
+| g14 T9 | escape DT -> Consultation, escape DT -> Oracle, escape Petal, Oracle, Consultation | the first escape's fuel exiled Lotus Petal, the plan's next escape; won a turn later | escape fuel, discards and sacrifices never take a card the turn plan's remaining steps use (`TurnPlan.reserved`, written earlier and never wired) |
+| g18 T7, g74 T10 | Reclamation/Breach, then the mill-opponents loop | the staple's LED loop ran (white mana, no Brain Freeze) instead of the mill loop | not fixed yet |
+
+### 3. Works towards wins sensibly (the first 10 games not won by turn 6)
+
+g02, g05, g06, g07, g08, g09, g10, g12, g14, g15. Ratings per development turn: S sensible, ? debatable, X not.
+
+| Game | Result | Ratings | Notes |
+|---|---|---|---|
+| g02 | won T9 | T1-8 S, T3 ? | A hand with no tutor and Flash Photography as its only piece; mana, Tymna, Kraum, Tithe, Rhystic; Gamble found the Oracle on T7. T3 held Dark Ritual with nothing to cast. |
+| g05 | won T8 | T1-7 S | Two lands for four turns; Culling the Weak on Faerie Mastermind for Gifts' {B}s, Gifts for the Oracle package, Demonic Tutor for Reclamation, won with LED and Reclamation. |
+| g06 | won T8 | **T1 ?** T2-7 S | T1 Gamble for the Oracle on one land with Consultation in hand: discard chance 1/7, and it was discarded. T2 Imperial Seal for Reclamation (returns the Oracle) was the right repair; two lands until T7. |
+| g07 | won T8 | T1-7 S, T3-5 ? | Tymna T1 off Lotus Petal. The staple tried Grand Abolisher three turns running with no white source (the cast failed each time; harmless, but it is a reference-adviser bug). |
+| g08 | won T8 | T1-7 S | One black source for Beseech's BBB until Culling the Weak on T7; Fellwar Stone stays in hand because inert opponents' lands make nothing. |
+| g09 | won T7 | T1-6 S | Esper Sentinel, Tymna, Gleaming Splendor, Kraum; Beseech for the Oracle free on T7. |
+| g10 | won T8 | T1-7 S | Esper Sentinel, Signet, Tymna, Floodcaller, Grand Abolisher; the T8 win is g10 above. |
+| g12 | won T7 | T1-6 S | Mulligan to five. Chrome Mox, Tymna, Sentinel, Sol Ring, Seal for Ad Nauseam, then Ad Nauseam for the Oracle win next turn. |
+| g14 | won T10 | T1-8 S | Two lands; Grinding Station on T3 set up the Station loop that won. Kraum was tried on three turns with no red source (cast failed; reference adviser). |
+| g15 | cut off | **Mulligan X** | Kept Otawara alone with Arcane Signet, Dark Ritual and Beseech: no second land until T6. Fixed: on a free mulligan, one land with no mana it can cast goes back. |
+
+About 75 development turns: 1 not sensible (g15's keep, fixed), 5 debatable (g06's T1 Gamble; idle turns with
+nothing castable; two reference advisers retrying uncastable creatures).

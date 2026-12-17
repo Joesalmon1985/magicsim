@@ -380,3 +380,65 @@ def test_the_station_loop_finishes_with_lions_eye_diamond_blue_and_spent_partner
                my_turn=True, own_turn=5, main=True)
     w = V.win(s)
     assert w.won and w.sequence[0] == "escape Lion's Eye Diamond" and w.sequence[-1] == "escape Thassa's Oracle", w
+
+
+def _kinnan_state(hand, bf, command=(("Kinnan, Bonder Prodigy", "{G}{U}"),)):
+    from commander_lab.agents.csi.model import AState, Src, land_source, rock_source
+    deck = [ln.split(" ", 1)[1].strip() for ln in (ROOT / "decks/benchmark/cedh-pod-v1/kinnan.txt")
+            .read_text(encoding="utf-8").splitlines() if ln[:1].isdigit()]
+    lib = frozenset(n for n in deck if n not in hand and n not in bf and n != "Kinnan, Bonder Prodigy")
+    srcs = []
+    for n in bf:
+        src = land_source(n) if n in ("Forest", "Island", "Tropical Island", "Breeding Pool", "Command Tower") \
+            else Src(n, "C", 3) if n == "Basalt Monolith" else rock_source(n) if n == "Sol Ring" else None
+        if src is not None:
+            srcs.append(src)
+    creatures = sum(1 for n in bf if n in ("Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Llanowar Elves"))
+    return AState(hand=tuple(hand), sources=tuple(srcs), battlefield=frozenset(bf), library=lib,
+                  library_size=len(lib), deck="kinnan", command=command, creatures=creatures, land_drop=False,
+                  sorcery=True, my_turn=True, own_turn=4, main=True)
+
+
+def test_kinnan_engines_are_proved_with_their_outlet():
+    # Kinnan onto CSI (17 Dec): Kinnan + Basalt Monolith makes unbounded {C}; Thrasios or Finale of Devastation wins
+    from commander_lab.agents.csi.model import pay, parse
+    from commander_lab.agents.csi.planner import search_win
+    a = csi_agent()
+    p = a.csi_params
+    # the commander is the last piece: cast from the command zone
+    r = search_win(_kinnan_state([], ["Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Island"]), a.catalogue, p)
+    assert r.won == "kinnan_basalt_thrasios" and r.sequence == ("commander Kinnan, Bonder Prodigy",)
+    # Fabricate finds the monolith
+    bf = ["Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Forest", "Island", "Tropical Island", "Breeding Pool",
+          "Command Tower", "Sol Ring"]
+    r = search_win(_kinnan_state(["Fabricate"], bf, ()), a.catalogue, p)
+    assert r.won and r.sequence[0] == "cast Fabricate -> Basalt Monolith"
+    # Finale with the engine live fetches Thrasios: a sure win
+    r = search_win(_kinnan_state(["Finale of Devastation"], ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Forest",
+                                                             "Island", "Tropical Island"], ()), a.catalogue, p)
+    assert r.won == "kinnan_basalt_finale" and r.risk == 0.0
+    # no outlet anywhere reachable: no win
+    r = search_win(_kinnan_state([], ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Forest", "Island"], ()),
+                   a.catalogue, p)
+    assert not r.won
+    # Kinnan adds one to a nonland permanent's mana: Sol Ring pays {3}, not {4}
+    s = _kinnan_state([], ["Kinnan, Bonder Prodigy", "Sol Ring"], ())
+    assert pay(s, parse("{3}")) is not None and pay(s, parse("{4}")) is None
+
+
+def test_execution_fixes_from_held_out_41421():
+    # g74: Cabal Ritual's threshold does not count itself; g18: cracking LED can end Mox Opal's metalcraft;
+    # g73: Diabolic Intent escaped still needs a creature to sacrifice
+    from commander_lab.agents.csi.model import Act, Src, apply, replace
+    a = csi_agent()
+    s = _pkg_state(["Cabal Ritual"], 2, gy=("Island", "Swamp", "Mental Misstep", "Flusterstorm", "Swan Song", "Dispel"))
+    c = apply(s, Act("cast", "Cabal Ritual"), a.catalogue)
+    assert c is not None and dict(c.pool).get("B", 0) == 3
+    s = _pkg_state([], 0, bf=("Lion's Eye Diamond", "Mox Opal", "Chrome Mox"))
+    s = replace(s, sources=(Src("Mox Opal", "WUBRG"),), artifacts=3)
+    cracked = apply(s, Act("crack", "Lion's Eye Diamond"), a.catalogue)
+    assert cracked is not None and not any(x.name == "Mox Opal" for x in cracked.sources)
+    s = _pkg_state([], 4, gy=("Diabolic Intent", "Island", "Swamp", "Mental Misstep"), bf=("Underworld Breach",))
+    s = replace(s, creatures=0)
+    assert apply(s, Act("escape", "Diabolic Intent", "Demonic Consultation"), a.catalogue) is None
+    assert apply(replace(s, creatures=1), Act("escape", "Diabolic Intent", "Demonic Consultation"), a.catalogue) is not None

@@ -12,6 +12,7 @@ import hashlib
 from typing import Any
 
 from .knowledge import knowledge
+from .kinnan import KINNAN
 from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
 
 
@@ -97,7 +98,16 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     flash = 1 if "Valley Floodcaller" in bf else 0     # noncreature spells only
     pool_t = tuple(sorted((k, int(v)) for k, v in (pool or {}).items() if k in ANY + "C" and v))
     known_top = tuple(t for t in top if t in library)
-    return AState(hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
+    deck = "kinnan" if KINNAN in commanders else ""
+    zone: tuple = ()
+    if deck:
+        # the commander in the command zone is a card the search may cast (Kinnan: often the engine's last piece);
+        # its cost carries the tax the specialist counts (specialist._commander_cost)
+        tax = ctx.memory.__dict__.get("csi_cmd_tax", {}) if getattr(ctx, "memory", None) is not None else {}
+        for c in sorted(command):
+            base = ((ctx.catalogue.get(c) if ctx.catalogue else None) or {}).get("mana_cost") or ""
+            zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
+    return AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   creatures=creatures, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
                   life=int(me.life), sorcery=sorcery, my_turn=view.my_turn,

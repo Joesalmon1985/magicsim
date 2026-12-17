@@ -23,6 +23,7 @@ from dataclasses import replace as _dc_replace
 from typing import Any, Iterable
 
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
+from . import kinnan as kn
 
 ANY = "WUBRG"
 # Simian Spirit Guide's exile-for-{R} as a model action: off, the engine never offers it (see actions())
@@ -139,6 +140,8 @@ class AState:
     fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
     sacrificed: frozenset = frozenset()   # lands sacrificed for Rain of Filth's {B} this turn (gone next turn)
     tithe_rate: float = 0.0           # Treasures Smothering Tithe makes per opponent draw, as observed (state._tithe)
+    deck: str = ""                    # "" Blue Farm (the default model), "kinnan": Kinnan's engines and outlets
+    command: tuple = ()               # (commander, cost with tax) still in the command zone, castable by the search
     trail: tuple[str, ...] = ()       # actions taken, for explanations
 
     def pool_counter(self) -> Counter:
@@ -228,7 +231,7 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         colour = next(c for c in colours if c in cols or c == "C") if colours != "C" else ("C" if "C" in cols else cols[0])
         if colour != "C" and src.pain:
             life -= src.pain
-        pool[colour] += src.amount
+        pool[colour] += kn.amount(s, src) if s.deck else src.amount
         if trace is not None:
             trace.append((src.name, colour))
         return True
@@ -262,11 +265,16 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         src = sources.pop(i)
         used.append(src)
         made = "C" if "C" in src_colours(src, opp) else src_colours(src, opp)[0]
-        pool[made] += src.amount
+        pool[made] += kn.amount(s, src) if s.deck else src.amount
         if trace is not None:
             trace.append((src.name, made))
         c = max(pool, key=lambda k: pool[k])
         pool[c] -= 1
+    spent_art = sum(1 for u in used if u.one_shot and (u.name == "Lotus Petal" or u.name in TREASURES))
+    if spent_art:
+        # a sacrificed Petal or Treasure is an artifact fewer: Mox Opal may lose metalcraft
+        s = metalcraft(replace(s, artifacts=max(0, s.artifacts - spent_art)))
+        sources = [x for x in sources if x.name != "Mox Opal" or s.artifacts >= 3]
     tapped = s.tapped + tuple(u for u in used if not u.one_shot)
     gone = [u.name[:-len(SACRIFICE)] for u in used if u.name.endswith(SACRIFICE)]
     if gone:
@@ -464,6 +472,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
         out.extend(Act("flashback", RECLAIM, t) for t in RECLAIM_TARGETS if t in s.graveyard)
     if LED in s.battlefield:
         out.append(Act("crack", LED))
+    if s.sorcery:
+        out.extend(Act("commander", n) for n, _c in s.command)
     for f in sorted(set(s.fetches)):
         for tgt in fetch_targets(f, s):
             out.append(Act("fetch", f, tgt))
@@ -490,6 +500,10 @@ def tutor_can_find(tutor: str, card: str, catalogue: Any) -> bool:
         return False
     restrict = k.params.get("restrict")
     if restrict and not (card_types(card, catalogue) & set(restrict)):
+        return False
+    if k.params.get("green") and "G" not in colours_of(card, catalogue):
+        return False
+    if k.params.get("mv_eq") is not None and card_cost(card, catalogue).total != k.params["mv_eq"]:
         return False
     max_mv = k.params.get("max_mv")
     return max_mv is None or card_cost(card, catalogue).total <= max_mv
@@ -621,6 +635,14 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
 CITY = "City of Traitors"
 
 
+def metalcraft(s: AState) -> AState:
+    """Mox Opal makes mana only with three artifacts: below that its source goes (tapped or not)."""
+    if s.artifacts >= 3 or "Mox Opal" not in s.battlefield:
+        return s
+    return replace(s, sources=tuple(x for x in s.sources if x.name != "Mox Opal"),
+                   tapped=tuple(x for x in s.tapped if x.name != "Mox Opal"))
+
+
 def shuffled(s: AState) -> AState:
     """A library search shuffles: cards a tutor put on top go back into the random library (held-out 70711 g06:
     Vampiric Tutor put Thassa's Oracle on top, then Gamble searched and shuffled it away; g85 cracked a fetch land
@@ -632,6 +654,14 @@ def shuffled(s: AState) -> AState:
 
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
+    nxt = _apply(s, a, catalogue)
+    if nxt is not None and nxt.deck == "kinnan" and not nxt.won:
+        # Kinnan's engines: a win once an engine and an outlet are in place, whatever action completed them
+        nxt = kn.check_win(nxt, catalogue)
+    return nxt
+
+
+def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     k = knowledge(a.card)
     trail = s.trail + (a.label(),)
     if a.kind == "fetch":
@@ -680,10 +710,21 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         c = s2.pool_counter()
         c["R"] += 1
         return replace(s2.with_pool(c), trail=trail)
+    if a.kind == "commander":
+        cost = dict(s.command).get(a.card)
+        if cost is None:
+            return None
+        s2 = cast_from_command(s, a.card, cost)
+        if s2 is None:
+            return None
+        return replace(s2, storm=s2.storm + 1, trail=trail)
     if a.kind == "crack":
         c = s.pool_counter()
         # three mana of one colour: blue for the Breach loop and Oracle (the colour the planner needs most)
         c["U"] += 3
+        # one artifact fewer: Mox Opal may lose metalcraft (held-out 41421 g18: 'crack LED, escape Oracle, escape
+        # Consultation' paid the Consultation's {B} from Mox Opal, which had only LED and itself left)
+        s = metalcraft(replace(s, artifacts=max(0, s.artifacts - 1)))
         if NECRO in s.battlefield:
             # Necropotence exiles the discarded hand (csi-final100 g10, g76, g88: Thassa's Oracle and Demonic
             # Consultation were exiled by the Breach loop's first crack)
@@ -705,9 +746,15 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return replace(s3, graveyard=s3.graveyard - {a.card}, exile=s3.exile | {a.card})
     if a.kind == "escape":
         cost = card_cost(a.card, catalogue)
+        if k is not None and (k.fx == "ritual_culling" or k.params.get("sacrifice") == "creature") and s.creatures < 1:
+            # its additional cost is a creature, escaped or cast (held-out 41421 g73: Culling the Weak took Tymna,
+            # the only creature, and the planned escape of Diabolic Intent was never offered)
+            return None
         s2 = pay(s, cost)
         if s2 is None:
             return None
+        if k is not None and k.params.get("sacrifice") == "creature":
+            s2 = replace(s2, creatures=s2.creatures - 1)
         fuel = sorted(n for n in s2.graveyard if n != a.card and n not in (ORACLE, CONSULT, PACT, LED, FREEZE))[:3]
         if len(fuel) < 3:
             # short of other cards, the pieces no longer needed are fuel too: with the library gone a partner does
@@ -727,9 +774,13 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return None
     if k is not None and k.params.get("sacrifice") == "creature" and s.creatures < 1:
         return None
+    if k is not None and k.params.get("sacrifice") == "artifact" and kn.sacrifice_artifact(s)[0] is None:
+        return None
     s2 = pay(s, cost)
     if s2 is None:
         return None
+    if k is not None and k.params.get("sacrifice") == "creature":
+        s2 = replace(s2, creatures=s2.creatures - 1)      # Diabolic Intent's sacrifice: one body fewer
     return _resolve_cast(s2, a, catalogue, trail)
 
 
@@ -745,6 +796,8 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                 artifacts=s.artifacts + (1 if "Artifact" in t else 0),
                 devotion=s.devotion + (blue_pips(a.card, catalogue) if perm else 0))
     c = s.pool_counter()
+    if fx in kn.FX:
+        return kn.resolve(s, a, k, catalogue)
     if fx == "rock":
         src = rock_source(a.card)
         return replace(s, sources=s.sources + ((src,) if src else ()))
@@ -773,7 +826,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
             s = replace(s, creatures=s.creatures - 1)
         return s.with_pool(c)
     if fx == "ritual_cabal":
-        gives = k.params["threshold"] if len(s.graveyard) >= 7 else k.params["gives"]
+        # threshold is checked as it resolves, still on the stack: it does not count itself (held-out 41421 g74: six
+        # cards and Cabal Ritual made BBB, not the planned BBBBB, and Demonic Consultation went unpaid)
+        gives = k.params["threshold"] if len(s.graveyard - {a.card}) >= 7 else k.params["gives"]
         for ch in gives:
             c[ch] += 1
         return s.with_pool(c)
@@ -979,6 +1034,25 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
     if a.target not in s.library:
         return None
     lib = s.library - {a.target}
+    if kind in ("x_battlefield", "battlefield"):
+        # onto the battlefield (Finale of Devastation, Green Sun's Zenith, Chord of Calling, Reshape, Transmute
+        # Artifact, Tezzeret): X is the found card's mana value, paid now (Transmute pays only the difference)
+        s = replace(s, life=life)
+        if k.params.get("sacrifice") == "artifact":
+            victim, s = kn.sacrifice_artifact(s)
+            if victim is None:
+                return None
+            x = card_cost(a.target, catalogue).total
+            if k.params.get("x_discount"):
+                x = max(0, x - card_cost(victim, catalogue).total)
+        else:
+            x = card_cost(a.target, catalogue).total
+        if kind == "x_battlefield" and x:
+            s = pay(s, Cost(generic=x))
+            if s is None:
+                return None
+        s = replace(s, library=lib, library_size=s.library_size - 1)
+        return kn.put_onto_battlefield(s, a.target, catalogue, s.trail)
     if kind == "top":
         return replace(s, top=(a.target,) + s.top, library=lib, life=life)
     if kind == "beseech":
@@ -1164,6 +1238,8 @@ def may_win(s: AState, catalogue: Any) -> bool:
     """A cheap necessary condition for a win this turn; the search runs only when it holds."""
     if s.won:
         return True
+    if s.deck == "kinnan":
+        return kn.may_win(s, catalogue)
     hand = set(s.hand)
     reclaim = RECLAIM in hand or RECLAIM in s.graveyard
     # Sevinne's Reclamation returns a binned Breach (the Gifts package's branches, research note 1)
@@ -1223,7 +1299,7 @@ def may_win(s: AState, catalogue: Any) -> bool:
 
 
 TYMNA = "Tymna the Weaver"
-COMMANDER_CREATURES = (TYMNA, "Kraum, Ludevic's Opus")
+COMMANDER_CREATURES = (TYMNA, "Kraum, Ludevic's Opus", kn.KINNAN)
 
 
 def tymna_draws(s: AState) -> int:
@@ -1246,7 +1322,9 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
     if human:
         paid = replace(paid, sources=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.sources),
                        tapped=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.tapped))
-    return replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1)
+    out = replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1,
+                  command=tuple(x for x in paid.command if x[0] != name))
+    return kn.check_win(out, None) if out.deck == "kinnan" else out
 
 
 def next_turn(s: AState, draw: str | None = None) -> AState:
@@ -1282,7 +1360,8 @@ def relevant_cards(s: AState, catalogue: Any) -> set[str]:
             continue
         if k.layer == "deck" or k.fx in ("rock", "petal", "led", "mox_chrome", "mox_diamond", "mox_opal", "guide",
                                          "ritual", "ritual_cabal", "ritual_culling", "rain_of_filth", "tutor",
-                                         "ad_nauseam", "necro", "wheel", "borne", "land", "fetch", "reclamation"):
+                                         "ad_nauseam", "necro", "wheel", "borne", "land", "fetch", "reclamation",
+                                         "dork"):
             out.add(c)
     return out
 

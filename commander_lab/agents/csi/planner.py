@@ -33,6 +33,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
+from . import kinnan as kn
 from .model import (replace, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
                     card_types, dig_probability, may_win, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 
@@ -111,6 +112,8 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
     """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins.
     Bounded by depth and node budget; repeated states are skipped (no cycles)."""
     budget = p.budget if budget is None else budget
+    if s.deck == "kinnan" and not s.won:
+        s = kn.check_win(s, catalogue)          # an engine and outlet already in place
     if not may_win(s, catalogue):
         return SearchResult(nodes=1)
     rel = relevant if relevant is not None else _tutor_relevance(s, catalogue)
@@ -209,9 +212,14 @@ def _ordered(acts: list[Act], s: AState) -> list[Act]:
     return sorted(acts, key=rank)
 
 
+KINNAN_MANA = ("Sol Ring", "Mana Vault", "Lotus Petal", "Grim Monolith", "Mox Diamond", "Chrome Mox", "Mox Opal")
+
+
 def _tutor_relevance(s: AState, catalogue: Any) -> set[str]:
     """Tutor targets the search may branch on: the route pieces, Lion's Eye Diamond/Breach fuel cards and the best
     fast mana (bounded branching)."""
+    if s.deck == "kinnan":
+        return {c for c in s.library if c in kn.PIECES or c in KINNAN_MANA}
     keep = {ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, "Flash Photography", "Dark Ritual", "Lotus Petal",
             "Cabal Ritual", "Mana Vault", "Sol Ring", "Ad Nauseam", "Necropotence", "Borne Upon a Wind"}
     if ORACLE in s.graveyard or BREACH in s.graveyard:
@@ -348,6 +356,8 @@ class Valuer:
 
     def progress(self, s: AState) -> float:
         """A small term for early turns: route pieces held, tutors held, mana sources, cards in hand."""
+        if s.deck == "kinnan":
+            return kn.progress(s, self.catalogue) * self.p.progress_weight
         hand = set(s.hand)
         # Thassa's Oracle on the battlefield has had its trigger: it is no longer a piece of the Oracle routes
         reach = hand | (s.battlefield - {ORACLE})
@@ -629,14 +639,34 @@ def _develop(V: "Valuer", s: AState, steps: int = 8) -> AState:
     return V._end_of_turn(st)
 
 
+class _Shuffler:
+    """A seeded xorshift64* Fisher-Yates shuffle: the agents package imports no random module (the gameplay rules
+    require deterministic decisions; the draws the look-ahead samples are fixed by the seed)."""
+
+    def __init__(self, seed: int):
+        self.x = (seed * 0x9E3779B97F4A7C15 + 0x2545F4914F6CDD1D) & 0xFFFFFFFFFFFFFFFF or 1
+
+    def below(self, n: int) -> int:
+        x = self.x
+        x ^= x >> 12
+        x ^= (x << 25) & 0xFFFFFFFFFFFFFFFF
+        x ^= x >> 27
+        self.x = x
+        return ((x * 0x2545F4914F6CDD1D) & 0xFFFFFFFFFFFFFFFF) % n
+
+    def shuffle(self, xs: list) -> None:
+        for i in range(len(xs) - 1, 0, -1):
+            j = self.below(i + 1)
+            xs[i], xs[j] = xs[j], xs[i]
+
+
 def rollout_turns(V: "Valuer", s: AState, library: list[str], samples: int = 24, turns: int = 5,
                   budget: int = 300, seed: int = 0) -> list[int | None]:
     """Monte Carlo look-ahead: for each of `samples` random draw orders from `library`, develop each turn (_develop)
     and search each turn for a verified win. Draws: one a turn, plus Tymna's (a creature each, up to three, from the
     turn after she arrives), plus Necropotence's (ten cards a turn, life allowing). Returns each sample's first winning
     turn (1 = this turn), None when none by `turns`. Deterministic for a seed."""
-    import random
-    rng = random.Random(seed)
+    rng = _Shuffler(seed)
     out: list[int | None] = []
     for _ in range(samples):
         order = list(library)

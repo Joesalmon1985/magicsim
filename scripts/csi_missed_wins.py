@@ -45,6 +45,7 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--budget", type=int, default=20000)
     ap.add_argument("--games", type=int, default=0, help="at most this many games (0: all)")
+    ap.add_argument("--max-risk", type=float, default=0.3, help="a deep-search win at most this risky is a miss")
     ap.add_argument("--shard", default="0/1", help="k/n: this process audits every n-th game from the k-th")
     args = ap.parse_args()
     games = sorted(g for g in glob.glob(os.path.join(args.run, "*-g*")) if os.path.exists(os.path.join(g, "game.json")))
@@ -54,11 +55,13 @@ def main() -> None:
     games = games[k::n]
     lines = [f"# Missed-win audit: {args.run}", "", f"Deep search budget {args.budget} nodes, first and last priority "
              "of each own main phase.", "", "| Game | Turn | Decision | Deep search | CSI's choice |", "|---|---|---|---|---|"]
-    checked = missed = 0
+    checked = missed = risky = 0
     t0 = time.time()
     for g in games:
         gj = json.load(open(os.path.join(g, "game.json"), encoding="utf-8"))
         seat = next(s["seat"] for s in gj["seats"] if s["name"] == "BlueFarm")
+        if not os.path.exists(os.path.join(g, "decisions", f"seat{seat}.jsonl")):
+            continue                  # the game never started (an engine error before the first decision)
         won_turn = None
         summ = open(os.path.join(g, "summary.md"), encoding="utf-8").read()
         by_turn = own_turn_rows(os.path.join(g, "decisions", f"seat{seat}.jsonl"), seat)
@@ -80,12 +83,17 @@ def main() -> None:
                 res = search_win(ctx.state, a.catalogue, p, args.budget)
                 checked += 1
                 if res.won:
-                    missed += 1
-                    lines.append(f"| {os.path.basename(g)} | {turn} | row {i} | {res.won}: {' ; '.join(res.sequence[:6])} "
-                                 f"| {d.rationale[:120]} |")
-        print(f"{os.path.basename(g)}: total checked {checked}, possible misses {missed} ({time.time() - t0:.0f} s)", flush=True)
+                    # a risky line (Ad Nauseam, Gamble's discard) is a chance, not a missed certainty: listed with
+                    # its risk, counted as a miss only at most --max-risk
+                    sure = res.risk <= args.max_risk
+                    missed += sure
+                    risky += not sure
+                    lines.append(f"| {os.path.basename(g)} | {turn} | row {i} | {res.won} (risk {res.risk:.2f}): "
+                                 f"{' ; '.join(res.sequence[:6])} | {d.rationale[:120]} |")
+        print(f"{os.path.basename(g)}: total checked {checked}, possible misses {missed}, risky {risky} ({time.time() - t0:.0f} s)", flush=True)
     lines += ["", f"Checked {checked} main-phase decisions in {len(games)} games: {missed} with a deep-search win "
-              "on a turn the game did not end."]
+              f"of risk at most {args.max_risk} on a turn the game did not end; {risky} more with only a risky win "
+              "(Ad Nauseam, Gamble)."]
     with open(args.out, "w", encoding="utf-8", newline="") as f:
         f.write("\n".join(lines) + "\n")
 

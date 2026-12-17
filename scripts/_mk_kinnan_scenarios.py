@@ -39,7 +39,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 sc("kb-l1-finale", "kinnan_basalt", 1, "engine on board, Finale in hand, GG from lands, two dorks to attack",
    [F], [K, B] + DORKS + LANDS[:4])
 sc("kb-l1-thrasios", "kinnan_basalt", 1, "engine and Thrasios on board, Finale on top of the library",
-   [], [K, B, T] + DORKS + LANDS[:4], top=["Island", F], turns=1)
+   [], [K, B, T] + DORKS + LANDS[:4], top=["Hedge Maze", F], turns=1)
 sc("kb-l2-cast-basalt", "kinnan_basalt", 2, "Kinnan on board, Basalt and Finale in hand",
    [B, F], [K] + DORKS + LANDS)
 sc("kb-l3-fabricate", "kinnan_basalt", 3, "Fabricate finds Basalt Monolith, then the loop and Finale",
@@ -55,5 +55,5 @@ sc("nb-l1-basalt", "nyxbloom_basalt", 1, "Nyxbloom and Basalt Monolith, Finale i
    [N, B] + DORKS + LANDS[:4])
 # ---- C. Finale without the engine: X from lands only is too small to kill; only a setup check
 sc("fin-l4-gsz-thrasios", "kinnan_basalt", 4, "engine on board, Green Sun's Zenith for Thrasios, Finale on top",
-   ["Green Sun's Zenith"], [K, B] + DORKS + LANDS[:4], top=["Island", "Forest", F])
+   ["Green Sun's Zenith"], [K, B] + DORKS + LANDS[:4], top=["Hedge Maze", "Gaea's Cradle", F])
 print("wrote", len(list(OUT.glob("*.toml"))), "scenarios")

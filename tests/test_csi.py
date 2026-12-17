@@ -65,13 +65,15 @@ def _pick(r, d) -> str:
 # ---- registry and coverage (brief section 3) ---------------------------------------------------------------
 def test_registry_covers_every_blue_farm_card_and_every_scs_card_once():
     from commander_lab.agents.staple import build_registry
+    from commander_lab.agents.csi.knowledge import _kinnan
     deck = set(_deck())
+    kinnan = {k.name for k in _kinnan()}       # Kinnan's cards CSI models (17 Dec: Kinnan onto CSI)
     scs = set(build_registry().names())
     reg = table()
     assert deck <= set(reg), sorted(deck - set(reg))
     assert scs <= set(reg), sorted(scs - set(reg))
-    assert set(reg) == deck | scs, sorted(set(reg) - deck - scs)
-    assert all(k.in_deck == (n in deck) for n, k in reg.items())
+    assert set(reg) == deck | scs | kinnan, sorted(set(reg) - deck - scs - kinnan)
+    assert all(k.in_deck == (n in deck or n in kinnan) for n, k in reg.items())
 
 
 def test_no_blue_farm_card_is_strategically_unclassified():

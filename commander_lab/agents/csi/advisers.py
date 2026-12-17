@@ -446,6 +446,8 @@ class CommanderAdviser(Adviser):
     def specific(self, k, env, e):
         if k.params.get("engine") == "combat_draw":
             e.uses.append("cast early: lifelink attacker, draws per opponent hit")
+        elif k.fx == "kinnan":
+            e.uses.append("cast early: every nonland mana permanent makes one more; with Basalt Monolith, unbounded")
         else:
             e.uses.append("hasty flyer; draws off opponents' second spells")
         e.timing = "main_phase"
@@ -476,8 +478,9 @@ class OutsideAdviser(Adviser):
 
 ADVISERS: dict[str, Adviser] = {}
 for cls, ids in (
-        (LandAdviser, ("dual_land", "utility_land")), (FetchAdviser, ("fetch_land",)),
-        (ManaAdviser, ("mana_rock", "mox", "one_shot_mana", "spirit_guide", "ritual")),
+        (LandAdviser, ("dual_land", "utility_land", "basic_land")), (FetchAdviser, ("fetch_land",)),
+        (ManaAdviser, ("mana_rock", "mox", "one_shot_mana", "spirit_guide", "ritual", "mana_creature", "monolith",
+                       "mana_engine")),
         (LedAdviser, ("lions_eye_diamond",)), (TutorAdviser, ("tutor", "pile_tutor")),
         (OracleAdviser, ("thassas_oracle",)), (PartnerAdviser, ("oracle_partner",)),
         (BreachAdviser, ("underworld_breach",)), (FreezeAdviser, ("brain_freeze",)),
@@ -486,7 +489,7 @@ for cls, ids in (
         (EngineAdviser, ("treasure_engine", "draw_engine")), (CommanderAdviser, ("commander",)),
         (OutsideAdviser, ("outside_card",)),
         (GenericAdviser, ("grinding_station", "extra_turn", "copy_spell", "recursion", "flash_enabler", "bounce",
-                          "hate_creature", "value_creature"))):
+                          "hate_creature", "value_creature", "outlet", "finisher"))):
     inst = cls()
     for i in ids:
         ADVISERS[i] = inst

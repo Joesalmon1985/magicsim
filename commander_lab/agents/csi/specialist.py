@@ -20,6 +20,7 @@ from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from .knowledge import knowledge
+from . import kinnan as kn
 from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
@@ -95,6 +96,10 @@ class CsiSpecialist(Specialist):
             # the action valuation gets its own node budget: the card evaluations ran first and may have spent the
             # decision's (csi-dev40a g09 row 331: the Flash Photography win was searched with 40 nodes)
             V.start_decision(whole=False)
+        if ctx.kind == "priority" and csi.state.deck == "kinnan" and kn.check_win(csi.state, None).won:
+            # Kinnan's engine and outlet are in place: the reference's loop executor runs the loop with an exact
+            # count for its outlet (LoopExecutionSpecialist); CSI has no step to add
+            return []
         if ctx.kind == "priority":
             stop = self._stop_combo(ctx)
             if stop:
@@ -105,6 +110,9 @@ class CsiSpecialist(Specialist):
             mill = self._mill_step(ctx, csi.state)
             if mill:
                 return mill
+            held = self._breach_loop_running(ctx, csi.state)
+            if held:
+                return held
             wheel = self._wheel_escape(ctx, csi.state)
             return wheel + self._necro(ctx, csi) + self._priority(ctx, csi)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
@@ -305,11 +313,21 @@ class CsiSpecialist(Specialist):
         free = msg.startswith("Mulligan for free")
         if lands == 0:
             return [self.rec({"choice": "yes"}, 400.0, "mulligan: no land", csi_level=4)]
+        if lands == 1 and free and not any(h in ONE_LAND_MANA for h in hand):
+            # held-out 41421 g15: Otawara with Arcane Signet, Dark Ritual and Beseech the Mirror was kept (the
+            # rollouts' estimate was under the limit); no second land came until turn 6. The free mulligan redraws
+            # seven, so one land with nothing it can cast for more mana goes back
+            return [self.rec({"choice": "yes"}, 400.0, "mulligan: one land and no mana it can cast (free mulligan)",
+                             csi_level=4)]
         deck = getattr(ctx, "csi_deck", None)
         if not deck:
             return []
         from .planner import Params, Valuer, opening_hand_plan
         cards, commanders = deck
+        if "Kinnan, Bonder Prodigy" in commanders:
+            # the opening-hand planner and its limits are Blue Farm's (calibrated on its sevens): Kinnan keeps the
+            # reference pilot's mulligan until its own are measured
+            return []
         V = getattr(ctx, "csi_valuer", None) or Valuer(ctx.catalogue, Params.from_config(self.params))
         lib = [n for n in cards if n not in commanders]
         for h in hand:
@@ -430,6 +448,25 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": choice_key(red)}, 1000.0,
                          "Wheel loop: red from Lion's Eye Diamond for Wheel of Fortune's escape (no Brain Freeze to loop)",
                          csi_level=2)]
+
+    def _breach_loop_running(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """The reference's Breach loop executor is mid-loop (Breach in play, our Brain Freeze on the stack): only its
+        steps. Every other cast and escape is held (held-out 41421 g15: with the second Brain Freeze on the stack the
+        planner saw no win, escaped Lion's Eye Diamond for 'progress', and the activated adviser escaped Beseech,
+        Demonic Tutor, Diabolic Intent and Intuition with the loop's fuel; the game was cut off). The executor's
+        own steps rank at victory and override the hold."""
+        if not s.breach or not (ctx.view.my_turn and ctx.view.is_main_phase):
+            return []
+        stack = ctx.view.stack or []
+        if not any(str(it.get("name")) == FREEZE_CARD and _ours_item(ctx, it) for it in stack):
+            return []
+        out = []
+        for c in ctx.choices:
+            if c.get("action") == "cast" or _escape(c):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"the Breach loop is under way (Brain Freeze "
+                                    f"on the stack): {_name(c)} is not its step", csi_level=4))
+        return out or [self.rec({"choice": "no"}, 5.0, "the Breach loop is under way: let Brain Freeze resolve",
+                                csi_level=6)]
 
     def _station_step(self, ctx: Context, s: AState) -> list[Recommendation]:
         """The Breach + Grinding Station loop's executor (model.station_loop_ready): with our stack empty in our main
@@ -1075,6 +1112,14 @@ class CsiSpecialist(Specialist):
         s: AState = csi.state
         if bargain_victim(s) is None:
             return []
+        pend = ctx.memory.__dict__.get("csi_pending", {}).get("Beseech the Mirror")
+        if pend and pend[0] == ctx.view.turn and pend[1] in s.library:
+            # the cast was chosen with its bargain decided: follow it (held-out 41421 g34: 'Beseech -> Consultation
+            # [free], then Oracle' was the verified line; the bargain was valued afresh, declined for Ad Nauseam to
+            # hand, and the Oracle line was lost)
+            ans = "yes" if "free" in pend[2] else "no"
+            return [self.rec({"choice": ans}, 320.0, f"bargain as the cast was chosen: {pend[1]}"
+                             f"{' cast free' if ans == 'yes' else ' to hand'}", csi_level=3)]
         # XMage asks for the bargain before Beseech's mana is paid: value both answers with it paid (lel-dev40a g20:
         # 'Consultation to hand' was a win only with the four mana Beseech was about to take)
         paid = pay(s, card_cost("Beseech the Mirror", ctx.catalogue))
@@ -1237,8 +1282,15 @@ class CsiSpecialist(Specialist):
         ev = csi.evaluations
         out = []
         cands = []
+        reserved = getattr(ctx, "csi_reserved", set()) or set()
         for c in ctx.choices:
             n = _name(c)
+            if n in reserved:
+                # a card the turn plan's remaining steps use (held-out 41421 g14: Demonic Tutor's escape exiled Lotus
+                # Petal, the plan's next escape, and the verified win was abandoned)
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{n} is a step of the turn plan",
+                                    csi_level=4))
+                continue
             e = ev.get(n)
             if e is None:
                 continue
@@ -1379,6 +1431,8 @@ def _acts_for_choice(c: dict[str, Any], opts: list[Act], s: AState) -> list[Act]
     name = _name(c)
     action = c.get("action")
     texts = " ".join(str(t) for t in (c.get("playable_abilities") or [])).lower()
+    if _casts_commander(c) and any(a.kind == "commander" and a.card == name for a in opts):
+        return [a for a in opts if a.kind == "commander" and a.card == name]
     if action == "land":
         return [a for a in opts if a.kind == "land" and a.card == name]
     if action in ("cast", "activate") and "flashback" in texts:
@@ -1405,6 +1459,9 @@ def _searchable(name: str, k, catalogue) -> bool:
         return False
     max_mv = k.params.get("max_mv")
     return max_mv is None or card_cost(name, catalogue).total <= max_mv
+
+
+ONE_LAND_MANA = ("Sol Ring", "Mana Vault", "Lotus Petal", "Chrome Mox", "Mox Amber")
 
 
 def _casts_commander(c: dict) -> bool:

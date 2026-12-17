@@ -1,0 +1,174 @@
+"""Kinnan, Bonder Prodigy in the CSI action model (17 Dec 2026: Kinnan onto the CSI architecture).
+
+The deck wins by unbounded colourless mana and an outlet (data/cedh/lines.toml, kinnan_*):
+
+- engines: Kinnan + Basalt Monolith (tap for 3, Kinnan adds 1, untap for 3: +1 a cycle); Nyxbloom Ancient + Basalt
+  Monolith (9 a tap) or + Grim Monolith (9, untap for 4);
+- outlets: Thrasios, Triton Hero ({4}: scry, then a land onto the battlefield or a draw: the library, Finale of
+  Devastation with it) and Finale of Devastation (X of 10 or more: our creatures get +X/+X and haste; {G}{G} from
+  coloured sources, X from the engine).
+
+The model proves the assembly: the pieces on the battlefield with the monolith untapped (or its untap paid) and an
+outlet in play or castable. The loop itself is run by the reference's LoopExecutionSpecialist with an exact count
+for its outlet (never an open-ended loop, never the engine's loop-draw offer); CSI steps aside while it runs.
+
+Mana: Kinnan adds one mana whenever a nonland permanent is tapped for mana (rocks, dorks, moxen, Lotus Petal,
+Treasures); Nyxbloom triples mana from every permanent tapped for mana (Kinnan's trigger is added after, untripled).
+Mana creatures cast this turn are summoning sick: their source untaps next turn.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+KINNAN = "Kinnan, Bonder Prodigy"
+BASALT = "Basalt Monolith"
+GRIM = "Grim Monolith"
+NYX = "Nyxbloom Ancient"
+THRASIOS = "Thrasios, Triton Hero"
+FINALE = "Finale of Devastation"
+PIECES = (KINNAN, BASALT, GRIM, NYX, THRASIOS, FINALE)
+OUTLETS = (THRASIOS, FINALE)
+KINNAN_COST = "{G}{U}"
+FX = ("kinnan", "thrasios", "basalt", "nyxbloom", "dork")
+
+
+def amount(s, src) -> int:
+    """Mana one activation of `src` makes with Kinnan and Nyxbloom Ancient in play."""
+    n = src.amount
+    if src.name.endswith(" (sacrifice)") or src.name in ("Elvish Spirit Guide", "Simian Spirit Guide"):
+        return n
+    if NYX in s.battlefield:
+        n *= 3
+    if KINNAN in s.battlefield and not src.land:
+        n += 1
+    return n
+
+
+def engine(s) -> str:
+    """The unbounded-mana engine on the battlefield, with its monolith untapped (or its untap affordable)."""
+    from .model import pay, parse
+    for lid, maker, rock, untap in (("kinnan_basalt", KINNAN, BASALT, "{3}"), ("nyxbloom_basalt", NYX, BASALT, "{3}"),
+                                    ("nyxbloom_grim", NYX, GRIM, "{4}")):
+        if maker not in s.battlefield or rock not in s.battlefield:
+            continue
+        if any(x.name == rock for x in s.sources):
+            return lid
+        if pay(s, parse(untap)) is not None:
+            return lid
+    return ""
+
+
+def check_win(s, catalogue: Any):
+    """A win once an engine is live and an outlet is in play or castable with mana besides the engine's colourless.
+    Thrasios draws the library (Finale and the rest come with it); Finale in hand needs {G}{G} and two creatures
+    besides the one it fetches (three opponents, one attacker each)."""
+    from .model import pay, parse, replace
+    if s.won:
+        return s
+    lid = engine(s)
+    if not lid:
+        return s
+    if THRASIOS in s.battlefield:
+        return replace(s, won=f"{lid}_thrasios")
+    rest = replace(s, sources=tuple(x for x in s.sources if x.name not in (BASALT, GRIM)))
+    if FINALE in s.hand and s.sorcery and pay(rest, parse("{G}{G}")) is not None:
+        # X from the engine: Finale fetches Thrasios (the outlet), or with X of 40 three hasty attackers kill the
+        # three opponents; with neither, one hasty attacker per creature we have
+        attackers = s.creatures + 1
+        sure = THRASIOS in s.library or attackers >= 3
+        return replace(s, won=f"{lid}_finale", risk=0.0 if sure else 0.5)
+    return s
+
+
+def resolve(s, a, k, catalogue: Any):
+    """A Kinnan-deck permanent that has resolved (model._resolve_cast moved it and counted its types): Basalt
+    Monolith is a source; a mana creature is one from next turn (summoning sick)."""
+    from .model import Src, replace
+    if k.fx == "basalt":
+        s = replace(s, sources=s.sources + (Src(BASALT, "C", 3),))
+    elif k.fx == "dork":
+        s = replace(s, tapped=s.tapped + (Src(a.card, str(k.params.get("colours", "G"))),))
+    return check_win(s, catalogue)
+
+
+def put_onto_battlefield(s, card: str, catalogue: Any, trail):
+    """A tutor's card put onto the battlefield (Finale, Green Sun's Zenith, Reshape, Tezzeret): it resolves as if
+    cast, unpaid."""
+    from .model import Act, _resolve_cast, replace
+    s = replace(s, hand=s.hand + (card,))
+    return _resolve_cast(s, Act("cast", card), catalogue, trail)
+
+
+def sacrifice_artifact(s, keep: tuple[str, ...] = (BASALT, GRIM)):
+    """Reshape's and Transmute Artifact's additional cost: the least useful artifact (a spent one-shot first, then
+    the smallest rock), never a monolith. None when there is none."""
+    from .model import replace
+    cands = [n for n in sorted(s.battlefield) if n not in keep and n in SACRIFICEABLE]
+    if not cands:
+        return None, None
+    tapped = {x.name for x in s.tapped}
+    cands.sort(key=lambda n: (n not in tapped, SACRIFICEABLE.index(n)))
+    victim = cands[0]
+    return victim, replace(s, battlefield=s.battlefield - {victim}, graveyard=s.graveyard | {victim},
+                           sources=tuple(x for x in s.sources if x.name != victim),
+                           tapped=tuple(x for x in s.tapped if x.name != victim), artifacts=max(0, s.artifacts - 1))
+
+
+# artifacts Reshape and Transmute Artifact may sacrifice, least useful first (mana value in brackets for Transmute)
+SACRIFICEABLE = ("Lotus Petal", "Mox Amber", "Mox Opal", "Chrome Mox", "Mox Diamond", "Springleaf Drum",
+                 "Moonsilver Key", "Fellwar Stone", "Arcane Signet", "Simic Signet", "Talisman of Curiosity",
+                 "Mana Vault", "Sol Ring", "Mirage Mirror", "Stonework Packbeast", "Imposter Mech")
+
+
+def may_win(s, catalogue: Any) -> bool:
+    """A cheap necessary condition for an assembly this turn: each missing role (engine maker, monolith, outlet)
+    held or reachable with one tutor each, and some mana."""
+    from .model import max_mana
+    if s.won:
+        return True
+    have = set(s.hand) | s.battlefield | {n for n, _c in s.command}
+    if KINNAN not in have and NYX not in have and not any(t in s.hand for t in CREATURE_TUTORS):
+        return False
+    tutors = [h for h in s.hand if h in CREATURE_TUTORS or h in ARTIFACT_TUTORS]
+    missing = 0
+    missing += not (KINNAN in have or NYX in have)
+    missing += not (BASALT in have or (NYX in have and GRIM in have))
+    missing += not (THRASIOS in have or FINALE in have)
+    if missing > len(tutors):
+        return False
+    return max_mana(s, catalogue) + (3 if KINNAN in have else 0) >= 3 + 2 * missing
+
+
+def progress(s, catalogue: Any) -> float:
+    """The early-turn term for Kinnan (planner.Valuer.progress): the engine's roles in place or held, tutors that
+    find a missing role, and mana (Kinnan's bonus counted: he is the deck's mana engine before he is a combo piece)."""
+    from .model import card_types
+    hand = set(s.hand)
+    zone = {n for n, _c in s.command}
+
+    def role(on_bf: tuple[str, ...], held: tuple[str, ...]) -> float:
+        if any(x in s.battlefield for x in on_bf):
+            return 1.0
+        if any(x in hand or x in zone for x in held):
+            return 0.65
+        return 0.0
+    maker = role((KINNAN, NYX), (KINNAN, NYX))
+    rock = role((BASALT,) + ((GRIM,) if NYX in s.battlefield | hand else ()), (BASALT, GRIM))
+    outlet = role((THRASIOS,), (THRASIOS, FINALE))
+    roles = (maker, rock, outlet)
+    tutors = sum(1 for h in hand if h in CREATURE_TUTORS or h in ARTIFACT_TUTORS)
+    missing = sum(1 for r in roles if r < 0.65)
+    mana = sum(amount(s, x) for x in s.sources + s.tapped if not x.one_shot)
+    mana += min(1, sum(1 for h in hand if "Land" in card_types(h, catalogue)))
+    score = 3.0 * sum(roles) / 3 + 1.2 * min(tutors, missing, 2) + 0.4 * min(tutors, 3) + 0.5 * min(mana, 8)
+    score += 0.05 * len(hand) + (1.0 if KINNAN in s.battlefield else 0.0)
+    return score
+
+
+CREATURE_TUTORS = ("Finale of Devastation", "Green Sun's Zenith", "Chord of Calling", "Nature's Rhythm",
+                   "Invasion of Ikoria")
+ARTIFACT_TUTORS = ("Fabricate", "Trophy Mage", "Reshape", "Transmute Artifact", "Tezzeret the Seeker")
+
+__all__ = ["KINNAN", "BASALT", "GRIM", "NYX", "THRASIOS", "FINALE", "PIECES", "OUTLETS", "FX", "amount", "engine",
+           "check_win", "resolve", "progress", "put_onto_battlefield", "sacrifice_artifact", "may_win"]

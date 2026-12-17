@@ -39,7 +39,10 @@ DUAL_TYPES = {
     "Badlands": ("Swamp", "Mountain"), "Plateau": ("Mountain", "Plains"), "Scrubland": ("Plains", "Swamp"),
     "Tundra": ("Plains", "Island"), "Underground Sea": ("Island", "Swamp"), "Volcanic Island": ("Island", "Mountain"),
     "Watery Grave": ("Island", "Swamp"), "Tropical Island": ("Forest", "Island"),
+    # Kinnan's fetchable lands
+    "Breeding Pool": ("Forest", "Island"), "Forest": ("Forest",), "Island": ("Island",),
 }
+_GREEN_LANDS = ("Tropical Island", "Breeding Pool", "Forest", "Island")     # Kinnan's, not Blue Farm's
 TYPE_COLOUR = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
 FETCH_TYPES = {
     "Arid Mesa": ("Mountain", "Plains"), "Bloodstained Mire": ("Swamp", "Mountain"),
@@ -64,7 +67,7 @@ def _blue_farm() -> list[Knowledge]:
            engine="combat_draw"),
         # lands
         *[_k(n, "dual_land", "universal", "land", f"dual land ({'/'.join(t)})",
-             colours="".join(TYPE_COLOUR[x] for x in t), types=t) for n, t in DUAL_TYPES.items() if n != "Tropical Island"],
+             colours="".join(TYPE_COLOUR[x] for x in t), types=t) for n, t in DUAL_TYPES.items() if n not in _GREEN_LANDS],
         *[_k(n, "fetch_land", "universal", "fetch", f"fetch land ({'/'.join(t)})", finds=t)
           for n, t in FETCH_TYPES.items() if n != "Wooded Foothills"],
         _k("City of Brass", "utility_land", "universal", "land", "any colour, 1 damage", colours="WUBRG", pain=1),
@@ -200,6 +203,73 @@ def _blue_farm() -> list[Knowledge]:
     return out
 
 
+KINNAN = "Kinnan, Bonder Prodigy"
+
+
+def _kinnan() -> list[Knowledge]:
+    """Kinnan, Bonder Prodigy (Simic): the cards CSI models beyond those Blue Farm shares (Sol Ring, Mana Vault, the
+    moxen, Lotus Petal, the fetches, the free counters). The engine: Kinnan + Basalt Monolith (tap for four, untap
+    for three) or Nyxbloom Ancient + a monolith makes unbounded colourless mana; the outlets are Thrasios (draws the
+    library, lands onto the battlefield) and Finale of Devastation (X >= 10: haste and +X/+X). Lines are executed by
+    the reference loop executor with an exact count (data/cedh/lines.toml kinnan_basalt)."""
+    return [
+        _k(KINNAN, "commander", "deck", "kinnan", "commander: nonland permanents tapped for mana add one more; "
+           "{5}{G}{U}: a non-Human creature from the top five"),
+        _k("Thrasios, Triton Hero", "outlet", "deck", "thrasios", "{4}: scry 1, land onto the battlefield tapped "
+           "or draw: with unbounded mana, the library"),
+        _k("Basalt Monolith", "monolith", "deck", "basalt", "{C}{C}{C}, untap for {3}: with Kinnan, unbounded {C}",
+           colours="C", amount=3),
+        _k("Grim Monolith", "monolith", "deck", "rock", "{C}{C}{C}, untap for {4} (does not untap)", colours="C",
+           amount=3, once=True),
+        _k("Nyxbloom Ancient", "mana_engine", "deck", "nyxbloom", "triples mana from tapped permanents: with a "
+           "monolith, unbounded {C}"),
+        _k("Finale of Devastation", "finisher", "deck", "tutor", "X: a creature of mana value X or less onto the "
+           "battlefield; X >= 10: haste and +X/+X", kind="x_battlefield", restrict=("Creature",), finale=True),
+        _k("Green Sun's Zenith", "tutor", "competitive", "tutor", "X: a green creature of mana value X or less onto "
+           "the battlefield", kind="x_battlefield", restrict=("Creature",), green=True),
+        _k("Chord of Calling", "tutor", "competitive", "tutor", "X (convoke): a creature onto the battlefield",
+           kind="x_battlefield", restrict=("Creature",), speed="instant"),
+        _k("Nature's Rhythm", "tutor", "competitive", "tutor", "X: a creature onto the battlefield",
+           kind="x_battlefield", restrict=("Creature",)),
+        _k("Invasion of Ikoria", "tutor", "competitive", "tutor", "X: a non-Human creature onto the battlefield",
+           kind="x_battlefield", restrict=("Creature",)),
+        _k("Fabricate", "tutor", "competitive", "tutor", "an artifact to hand", kind="direct", restrict=("Artifact",)),
+        _k("Trophy Mage", "tutor", "competitive", "tutor", "enters: an artifact of mana value 3 to hand",
+           kind="direct", restrict=("Artifact",), mv_eq=3),
+        _k("Reshape", "tutor", "competitive", "tutor", "sacrifice an artifact: an artifact of mana value X or less "
+           "onto the battlefield", kind="x_battlefield", restrict=("Artifact",), sacrifice="artifact"),
+        _k("Transmute Artifact", "tutor", "competitive", "tutor", "sacrifice an artifact: an artifact onto the "
+           "battlefield (pay the difference)", kind="x_battlefield", restrict=("Artifact",), sacrifice="artifact",
+           x_discount="sacrificed"),
+        _k("Tezzeret the Seeker", "tutor", "competitive", "tutor", "-X: an artifact of mana value X <= 4 onto the "
+           "battlefield", kind="battlefield", restrict=("Artifact",), max_mv=4),
+        # mana
+        *[_k(n, "mana_creature", "competitive", "dork", s, colours=c) for n, s, c in (
+            ("Llanowar Elves", "{T}: {G}", "G"), ("Fyndhorn Elves", "{T}: {G}", "G"), ("Elvish Mystic", "{T}: {G}", "G"),
+            ("Birds of Paradise", "{T}: any colour", "WUBRG"),
+            ("Delighted Halfling", "{T}: {C}, or any colour for a legendary spell", "GU"))],
+        _k("Elvish Spirit Guide", "spirit_guide", "competitive", "guide", "exile from hand: {G}", colour="G"),
+        _k("Simic Signet", "mana_rock", "universal", "rock", "{1}, {T}: {G}{U}", colours="GU", amount=1),
+        _k("Talisman of Curiosity", "mana_rock", "universal", "rock", "{C}, or {G}/{U} for 1 damage", colours="GU",
+           amount=1),
+        *[_k(n, "dual_land", "universal", "land", f"dual land ({'/'.join(DUAL_TYPES[n])})", colours="GU",
+             types=DUAL_TYPES[n]) for n in ("Tropical Island", "Breeding Pool")],
+        _k("Forest", "basic_land", "universal", "land", "{G}", colours="G", types=("Forest",)),
+        _k("Island", "basic_land", "universal", "land", "{U}", colours="U", types=("Island",)),
+        _k("Yavimaya Coast", "utility_land", "universal", "land", "{C}, or {G}/{U} for 1 damage", colours="GU", pain=1),
+        _k("Waterlogged Grove", "utility_land", "universal", "land", "{G}/{U} for 1 life", colours="GU", pain=1),
+        _k("Rejuvenating Springs", "utility_land", "universal", "land", "{G}/{U}", colours="GU"),
+        _k("Hedge Maze", "utility_land", "universal", "land", "{G}/{U}, enters tapped", colours="GU",
+           untapped_turns=0),
+        _k("Shifting Woodland", "utility_land", "universal", "land", "{G}; tapped without a Forest", colours="G",
+           tapped_unless=("Forest",)),
+        _k("Gaea's Cradle", "utility_land", "competitive", "land", "{G} for each creature", colours="G"),
+        _k("Boseiju, Who Endures", "utility_land", "universal", "land", "{G}; channel: removal", colours="G"),
+        _k("Emergence Zone", "utility_land", "universal", "land", "{C}; sacrifice: flash this turn", colours="C"),
+        _k("Treasure Vault", "utility_land", "universal", "land", "{C}", colours="C"),
+    ]
+
+
 # SCS-001 cards outside Blue Farm: their SCS adviser is reused for threat assessment; CSI evaluates their absence
 _SCS_ONLY = {
     "Aura Shards": "removal", "Basalt Monolith": "mana_rock", "Birds of Paradise": "mana_creature",
@@ -234,10 +304,12 @@ def table() -> dict[str, Knowledge]:
     global _TABLE
     if _TABLE is None:
         t: dict[str, Knowledge] = {}
-        for k in _blue_farm() + _scs_only():
+        for k in _blue_farm() + _kinnan():
             if k.name in t:
                 raise ValueError(f"duplicate CSI knowledge for {k.name!r}")
             t[k.name] = k
+        for k in _scs_only():
+            t.setdefault(k.name, k)       # a deck CSI models replaces the SCS-only threat entry
         _TABLE = t
     return _TABLE
 

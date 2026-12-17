@@ -26,7 +26,8 @@ Rules:
 | 17320 | 100 | held-out 5 (16 Dec) | spent |
 | 22360 | 100 | held-out 6 (16 Dec) | spent |
 | 60221 | 100 | held-out 7: CSI validation of 312b1c9 (17 Dec, 85/100); g04 diagnosed | spent |
-| 70711 | 100 | held-out 8: reserved, only if 7 is spent | held-out |
+| 70711 | 100 | held-out 8: CSI validation of 93cbc76 (17 Dec, 81/100, 1 loss); g01, g06, g31, g94 and others diagnosed | spent |
+| 41421 | 100 | held-out 9: CSI validation of 5263c50 (17 Dec, 86/99 by turn 10, median 6, 0 losses; g86 an engine 408 at start) | spent |
 | 1, 2, 3 | 24-48 | mirrors (sim seed) | spent |
 | 4 | 48 | mirror of 8bb0beb (17 Dec) | spent |
 | 5 | 48 | mirror: reserved | held-out |
