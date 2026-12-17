@@ -19,6 +19,7 @@ from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
+from . import strategy as strat
 from .knowledge import knowledge
 from . import kinnan as kn
 from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
@@ -73,6 +74,14 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        if not getattr(ctx, "csi_model_enabled", True):
+            # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
+            # strategy experts on top (pod brief phase 3)
+            if ctx.kind == "priority":
+                return self._stop_win(ctx)
+            if ctx.kind in ("target", "choose_choice") and ctx.choices:
+                return self._stop_target(ctx)
+            return []
         remora = self._remora_upkeep(ctx)
         if remora:
             return remora
@@ -95,6 +104,14 @@ class CsiSpecialist(Specialist):
             rules = self._rules_prompt(ctx)       # needs no strategic context (asks do not build one)
             if rules:
                 return rules
+        if ctx.kind == "priority":
+            stop = self._stop_win(ctx)
+            if stop:
+                return stop
+        if ctx.kind in ("target", "choose_choice") and ctx.choices:
+            aim = self._stop_target(ctx)
+            if aim:
+                return aim
         csi = getattr(ctx, "csi", None)
         if csi is None:
             return []
@@ -114,9 +131,6 @@ class CsiSpecialist(Specialist):
             # (_kinnan_step); where it has no step, the reference's loop executor runs (LoopExecutionSpecialist)
             return self._kinnan_step(ctx, csi.state)
         if ctx.kind == "priority":
-            stop = self._stop_combo(ctx)
-            if stop:
-                return stop
             station = self._station_step(ctx, csi.state)
             if station:
                 return station
@@ -127,7 +141,7 @@ class CsiSpecialist(Specialist):
             if held:
                 return held
             wheel = self._wheel_escape(ctx, csi.state)
-            return wheel + self._necro(ctx, csi) + self._priority(ctx, csi)
+            return wheel + self._necro(ctx, csi) + self._priority(ctx, csi) + self._conserve(ctx, csi)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -426,6 +440,90 @@ class CsiSpecialist(Specialist):
             return None
         return [self.rec({"choice": "no"}, 200.0, f"keep our lands: {len(lands)} lands, plan value {keep:.1f} "
                          f"against {after:.1f} without {best}", csi_level=4)]
+
+    # -- the strategy layer's experts (strategy.py) -----------------------------------------------------------------
+    def _stop_win(self, ctx: Context) -> list[Recommendation]:
+        """Stop a win: counter the opposing spell on the stack that wins or completes a known line (level 2: above
+        the staple layer's reservation of the counter for our own line). Pact of Negation last: its upkeep cost
+        loses us the game unless paid. With an opposing engine assembled on the battlefield (Kinnan and Basalt
+        Monolith), bounce or remove a piece."""
+        st = getattr(ctx, "csi_strategy", None)
+        if st is None or st.name not in ("stop_win", "conserve"):
+            return self._stop_combo(ctx)
+        cat = getattr(ctx, "catalogue", None)
+        out: list[Recommendation] = []
+        if st.name == "stop_win":
+            t = st.threats[0]
+            ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
+                             and can_counter(_name(c), t.target, cat)),
+                            key=lambda c: (_name(c) == "Pact of Negation", _name(c) == "Force of Will", _name(c)))
+            for i, c in enumerate(ranked):
+                out.append(self.rec({"choice": choice_key(c)}, 500.0 - i, f"stop a win: {t.opponent}'s {t.why}: counter "
+                                    f"{t.target} with {_name(c)}", csi_level=2))
+            if out:
+                ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, t.target)
+                return out
+            return self._stop_combo(ctx)
+        engine = next((t for t in st.threats if t.score >= 1.0 and not t.on_stack), None)
+        if engine is not None:
+            for c in ctx.choices:
+                if c.get("action") in ("cast", "activate") and _name(c) in strat.ENGINE_ANSWERS:
+                    ctx.memory.__dict__["csi_engine_target"] = (ctx.view.turn, engine.opponent, engine.why)
+                    out.append(self.rec({"choice": choice_key(c)}, 400.0, f"stop a win: {engine.opponent}'s {engine.why}: "
+                                        f"{_name(c)} at a piece", csi_level=2))
+                    break
+        return out
+
+    def _stop_target(self, ctx: Context) -> list[Recommendation]:
+        """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:
+        either stops the loop, and the artifact costs them a recast)."""
+        mem = ctx.memory.__dict__.get("csi_engine_target")
+        if not mem or mem[0] != ctx.view.turn:
+            return []
+        if not any(_ours_item(ctx, it) and str(it.get("name")) in strat.ENGINE_ANSWERS for it in ctx.view.stack or []):
+            return []
+        opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
+        if opp is None:
+            return []
+        theirs = {str(p.id): p for p in opp.battlefield}
+        lid = mem[2].split()[0]
+        pieces = next((pc for i, pc, _o in strat.combo_lines() if i == lid), ())
+        cands = [c for c in ctx.choices if str(choice_key(c)) in theirs and _name(c) in pieces]
+        if not cands:
+            return []
+        c = min(cands, key=lambda c: (not theirs[str(choice_key(c))].is_land,
+                                      "Creature" in card_types(_name(c), getattr(ctx, "catalogue", None)), _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s {lid})",
+                         csi_level=2)]
+
+    def _conserve(self, ctx: Context, csi) -> list[Recommendation]:
+        """Conserve: an opponent is a piece from a known line and we hold an answer that needs mana; a cast outside
+        a verified win that would leave the answer unpayable is held (level 4)."""
+        st = getattr(ctx, "csi_strategy", None)
+        if st is None or st.name != "conserve" or csi.base.win_now.won:
+            return []
+        need = strat.mana_answers(ctx.view)
+        if not need:
+            return []
+        cat = ctx.catalogue
+        s: AState = csi.state
+        costs = [(n, card_cost(n, cat)) for n in need]
+        if not any(pay(s, c) is not None for _n, c in costs):
+            return []                 # nothing to keep: the answer is not payable now either
+        from .planner import _tutor_relevance
+        opts = actions(s, cat, _tutor_relevance(s, cat))
+        out = []
+        for c in ctx.choices:
+            if c.get("action") not in ("cast", "activate") or _name(c) in COUNTERS or _name(c) in strat.ENGINE_ANSWERS:
+                continue
+            nexts = [apply(s, a, cat) for a in _acts_for_choice(c, opts, s)]
+            nexts = [x for x in nexts if x is not None]
+            if not nexts:
+                continue
+            if all(not any(pay(x, cost) is not None for _n, cost in costs) for x in nexts):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"conserve: {_name(c)} would leave "
+                                    f"{', '.join(need[:2])} unpayable ({st.reason})", csi_level=4))
+        return out
 
     def _stop_combo(self, ctx: Context) -> list[Recommendation]:
         """Counter an opposing spell that completes a visible combination (interaction.py). Level 2: it overrides

@@ -32,6 +32,7 @@ from .context import StrategicContext, build_context
 from .knowledge import knowledge
 from .planner import Params, Valuer
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt
+from .strategy import choose as choose_strategy
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
 from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, pay
@@ -77,6 +78,9 @@ class CsiPlayer(CompetitivePlayer):
         self.turn_plan: TurnPlan | None = None
         self.turn_plans_enabled = bool(self._param("csi_turn_plan", 1.0))
         self.dev_plans_enabled = bool(self._param("csi_dev_plan", 0.0))
+        # the card model (Blue Farm, Kinnan): off for a deck it does not model (RogThras, Sisay), which then plays the
+        # reference pilot's way with the shared strategy experts on top (pod brief phase 3)
+        self.model_enabled = bool(self._param("csi_model", 1.0))
         self.dev_planned: tuple | None = None
 
     def describe(self) -> dict[str, Any]:
@@ -104,8 +108,15 @@ class CsiPlayer(CompetitivePlayer):
             for p in o.battlefield:
                 if knowledge(p.name) is not None:
                     opp_public.setdefault(p.name, f"{o.name}:battlefield")
+        late0, cut0 = self.csi_valuer.late_cuts, self.csi_valuer.exhausted
         c = build_context(s, self.csi_valuer, self.catalogue, self.deck_cards, self.commander_names, opp_public,
                           threat_fn=self._threat, fp=fp, previous=previous)
+        # how often the wall-time cap (csi_decision_ms) rather than the node budget cut a decision's searches short
+        # (pod brief phase 1: concurrency is chosen so the cap rarely binds)
+        if self.csi_valuer.late_cuts > late0:
+            self.csi_stats["late_decisions"] = self.csi_stats.get("late_decisions", 0) + 1
+        if self.csi_valuer.exhausted > cut0:
+            self.csi_stats["cut_decisions"] = self.csi_stats.get("cut_decisions", 0) + 1
         key = "full" if c.full else "incremental"
         self.csi_stats[key] += 1
         self.csi_stats[f"{key}_ms"] += c.timings.get("total", 0.0)
@@ -165,7 +176,8 @@ class CsiPlayer(CompetitivePlayer):
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
                                        (req.message or "").lower().startswith(("bargain", "discard land", "reveal the top card", "put ",
                                                                                "pay {4} to untap mana vault")))
-        if plan_rec is None and (kind in SIGNIFICANT or free_cast) and kind != "mulligan" and len(ctx.choices) <= BULK:
+        if plan_rec is None and self.model_enabled and (kind in SIGNIFICANT or free_cast) and kind != "mulligan" \
+                and len(ctx.choices) <= BULK:
             try:
                 csi = self._csi_context(ctx)
             except Exception as e:  # noqa: BLE001 - the reference layer still plays if CSI breaks
@@ -173,6 +185,20 @@ class CsiPlayer(CompetitivePlayer):
                 self.memory.unsupported[f"csi_error:{type(e).__name__}:{str(e)[:60]}"] += 1
         ctx.csi = csi  # type: ignore[attr-defined]
         ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
+        strategy = None
+        if kind == "priority" and plan_rec is None:
+            # the strategy layer (strategy.py): one overall strategy for this decision, from public information
+            try:
+                strategy = choose_strategy(view, kind, csi, ctx.choices, self.catalogue)
+                ss = self.csi_stats.setdefault("strategies", {})
+                ss[strategy.name] = ss.get(strategy.name, 0) + 1
+            except Exception as e:  # noqa: BLE001
+                self.memory.unsupported[f"strategy_error:{type(e).__name__}:{str(e)[:60]}"] += 1
+        elif kind == "priority" and plan_rec is not None:
+            ss = self.csi_stats.setdefault("strategies", {})
+            ss["win"] = ss.get("win", 0) + 1
+        ctx.csi_strategy = strategy  # type: ignore[attr-defined]
+        ctx.csi_model_enabled = self.model_enabled  # type: ignore[attr-defined]
         tplan = self.turn_plan
         ctx.csi_reserved = tplan.reserved() if tplan is not None and tplan.turn == view.turn else set()  # type: ignore[attr-defined]
         ctx.csi_valuer = self.csi_valuer  # type: ignore[attr-defined]
@@ -233,6 +259,8 @@ class CsiPlayer(CompetitivePlayer):
                                "mana": st.mana.total}
         if plan_event or self.turn_plan is not None:
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
+        if strategy is not None:
+            details["strategy"] = dict(strategy.record(), acted=verdict.lead)
         if csi is not None:
             rec = {"fp": csi.fingerprint, "plan": csi.plan, "obstacle": csi.obstacle,
                    "candidates": getattr(ctx, "csi_candidates", None), "baseline": getattr(ctx, "csi_baseline", None),
@@ -251,7 +279,8 @@ class CsiPlayer(CompetitivePlayer):
                 verdict.action = {k: v for k, v in verdict.action.items() if k != "mana_plan"}
             if not mp and self._picker_takes_mana_ability(ctx, verdict.action):
                 verdict.action = dict(verdict.action, auto_tap=True)
-        return Decision(params=verdict.action, source=source, rationale=f"{verdict.lead}: {verdict.reason}"[:600],
+        tag = f"[{strategy.name}] " if strategy is not None else ("[win] " if plan_rec is not None and kind == "priority" else "")
+        return Decision(params=verdict.action, source=source, rationale=f"{tag}{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
 
@@ -440,6 +469,8 @@ class CsiPlayer(CompetitivePlayer):
         resolved for nothing). The reference keeps the shared code unchanged. A cast CSI verified as part of a
         win this turn is paid the way the model paid it (csi_payment)."""
         self._sac_entries = set()
+        if not self.model_enabled:
+            return super()._mana_plan_for(ctx, st, action)
         modelled = self._modelled_plan(ctx, st, action)
         if modelled:
             ordered = _tap_order(modelled, mana_taps(ctx.view, st.mana)).split(",")

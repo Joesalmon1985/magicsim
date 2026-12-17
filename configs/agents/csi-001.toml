@@ -50,6 +50,7 @@ reservation = 1.0
 [params]
 # CSI-001 (commander_lab/agents/csi)
 csi_enabled = 1          # CSI-001 card-centric pilot on (0: the reference pilot, unchanged)
+csi_model = 1          # the card model (Blue Farm, Kinnan) on; 0 for a deck it does not model: the reference play with the shared strategy experts (csi-001-basic)
 csi_depth = 6          # planner: actions searched per turn
 csi_budget = 2500       # planner: nodes per search
 csi_draw_budget = 400        # planner: nodes per enumerated next-turn draw

@@ -1,0 +1,63 @@
+# Four-deck pod (brief strategy-planner-pods-v1): Blue Farm and Kinnan on CSI-001 (card model and strategy layer),
+# RogThras and Sisay on CSI-001-basic (the frozen reference pilot's play, CCA-001 with SCS-001, plus the shared
+# strategy experts: stop a win, conserve). Seats rotate every game, so each deck sits
+# in each position equally often over a multiple of four games. Simulation mode, no LLM. Concurrency is calibrated
+# in phase 1 (docs/cedh/pods/REPORT.md).
+#
+#   $env:COMMANDER_LAB_PORT_BASE = "23000"; .\lab.cmd sim --config configs\cedh\pod-csi-v1.toml --games 48 --seed <pod seed>
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 5
+engine_seed = true
+max_turns = 60                     # 15 rounds of four turns: the rest is a draw
+
+[sim]
+games = 48
+concurrency = 4
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "training"                 # decision rows kept for the loss analysis
+buffered_recording = true
+
+[[seats]]
+name = "BlueFarm"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/csi-001.toml"
+
+[[seats]]
+name = "Kinnan"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+agent_config = "configs/agents/csi-001.toml"
+
+[[seats]]
+name = "RogThras"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/rogthras.txt"
+agent_config = "configs/agents/csi-001-basic.toml"
+
+[[seats]]
+name = "Sisay"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/sisay.txt"
+agent_config = "configs/agents/csi-001-basic.toml"

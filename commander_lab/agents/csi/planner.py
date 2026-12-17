@@ -251,6 +251,7 @@ class Valuer:
         self.mark = 0                  # nodes at the start of the current allowance (evaluations, then actions)
         self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
         self.exhausted = 0             # searches cut short by the decision budget
+        self.late_cuts = 0             # of those, cut by wall time alone (the node budget not yet spent)
         self.t0 = time.perf_counter()
         self.t_mark = self.t0          # start of the current decision (wall-time allowance)
 
@@ -281,6 +282,8 @@ class Valuer:
                 # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
                 # search for a win this turn keeps its full budget up to four times the decision budget
                 self.exhausted += 1
+                if used <= self.p.decision_nodes and used <= cap:
+                    self.late_cuts += 1
                 r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget), memo=self.cache)
                 self.nodes += r.nodes
                 return r
@@ -318,6 +321,8 @@ class Valuer:
         if not p_blank and (self.nodes - self.mark > self.p.decision_nodes or self.late()):
             # the decision's budget is spent: no per-draw enumeration (a lower bound, not cached)
             self.exhausted += 1
+            if self.nodes - self.mark <= self.p.decision_nodes:
+                self.late_cuts += 1
             return (dig or 0.0), {"budget_spent": True}
         wins: list[str] = []
         p = p_blank * max(0, lib - len(rel)) / lib
