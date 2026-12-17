@@ -294,13 +294,22 @@ def play(gid: str) -> str:
         rc = 130
     stop.set()
     out = _outcome(_newest_play_dir(started))
-    state = "completed" if rc == 0 and out.get("status") == "completed" else ("abandoned" if rc == 130 else "failed")
+    if out.get("status") == "completed" or out.get("reason") == "max_turns":
+        state = "completed"     # a game cut off at the 10-own-turn limit is a finished benchmark game (not won)
+    else:
+        state = "abandoned" if rc == 130 else "failed"
     if verdict.get("ok") is False:
         state = "deal_mismatch"
+    if out.get("reason") == "max_turns":
+        print("\n[human-bench] The game reached the turn limit (your 10th turn), so the server ended it and the client"
+              " disconnected. That's expected: it counts as a finished game, not won within 10 turns.", flush=True)
+    prev = _load(PROGRESS)["games"].get(gid, {}).get("attempts") or []
+    blind = not any(a.get("turns") for a in prev)   # a replay after playing the deal once is no longer blind
     prog = _load(PROGRESS)
     prog["games"].setdefault(gid, {"attempts": []})["attempts"].append(
-        {"state": state, "at": time.strftime("%Y-%m-%d %H:%M"), "deal_check": verdict.get("ok"), **out})
-    prog["games"][gid]["state"] = state
+        {"state": state, "at": time.strftime("%Y-%m-%d %H:%M"), "deal_check": verdict.get("ok"), "blind": blind, **out})
+    if state == "completed" or prog["games"][gid].get("state") != "completed":
+        prog["games"][gid]["state"] = state
     _save(PROGRESS, prog)
     print(f"\n[human-bench] {gid}: {state}.", flush=True)
     return state
