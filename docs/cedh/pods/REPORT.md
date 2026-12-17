@@ -322,6 +322,45 @@ Two points checked in game 2's final round, from the AI seats' own records:
 
 Neither seat held a counterspell, so the window to stop Joe was on earlier turns.
 
+## Round 3 (seed 1715, build `7fe4632`: trigger waits, shields, win modes; stopped at 30 games)
+
+30 finished games in 27 minutes, 71 games/hour, 0 seat time-outs. Stopped at 22:24 (see "Decisions made without
+asking"). Reports: `runs/pod-r3-report.md`, `runs/pod-r3-losses.md`.
+
+| Deck | Wins of 30 | Win rate (round 2) | Mean game turn of its wins |
+|---|---|---|---|
+| RogThras | 11 | 37% (27%) | 31.5 |
+| BlueFarm | 10 | 33% (35%) | 22.8 |
+| Kinnan | 7 | 23% (19%) | 33.6 |
+| Sisay | 2 | 7% (15%) | 37.5 |
+| No winner | 2 | | |
+
+**What the round showed:**
+- **The harmless-trigger wait did not fire.** Blue Farm made 35 verified-win plans and finished 1; 29 were dropped
+  for "opponent interaction". In the live engine an opponent's trigger carries `ability_text` and `source_card`, and
+  the round-2 fix looked only for items without them. Rhystic Study alone dropped 11 plans. Fixed for round 4, with
+  the live shape in the test.
+- **Blue Farm decked itself twice with Tainted Pact** (misplays), plus a third decking that was an answered win:
+  - g01-b823: Pact escaped from the graveyard under Sisay's Mindbreak Trap. Escape is an activation in the engine,
+    and the exile guard covered casts only.
+  - g04-9333: Pact cast over Sisay's Mystic Remora trigger. The Remora draw set off Blue Farm's own Faerie
+    Mastermind, and it drew from the empty library before the Oracle trigger resolved.
+  - g12-667a: RogThras's Louisoix's Sacrifice countered the Oracle trigger after Pact had exiled the library. This
+    was the speed win's risk coming true (no shield was castable, so no win mode was offered). Counted as outmatched.
+- **The first win-mode decision:** g02-80cb, Blue Farm chose wait (answer risk 0.65), cast Grand Abolisher, and won
+  the game.
+
+| Round | Misplay | Selection | Outmatched |
+|---|---|---|---|
+| Round 3 (30 games) | 4 (BlueFarm 3, Kinnan 1) | 1 (Kinnan conserve) | 85 |
+
+**Fixes for round 4** (build `fcf679c`):
+- Opposing abilities in the live shape count as harmless when they target only players.
+- The exile guard is now a level-2 veto (a new level in CSI's own arbiter), so the reference win planner's level-2
+  support no longer overrides it. It covers escape and activation, and refuses a library exiler while any opposing
+  item would resolve before our Oracle trigger.
+- The library floor (Thrasios) and the Pact of Negation guard, both from round 2.
+
 ROUNDS_PLACEHOLDER
 
 ## Decisions made without asking
@@ -330,3 +369,19 @@ ROUNDS_PLACEHOLDER
   as the leftover XMage server (Java 3124, from the interrupted Kinnan bench), which the coordinator stopped. The pod
   work carried on.
 
+- **21:30, no fixed "Voice of Victory first".** Joe's direction (21:50) came while the scenario was being written. The
+  rule became a weighed decision (speed, protected or wait), and the scenario `pr-l1-voice-first` checks only that
+  the position wins.
+- **21:55, benches before round 3.** Blue Farm b18 was 49 of 52. The 3 failures (hb-h02, necro-l1, necro-l5) are the
+  seed-position failures diagnosed earlier: adding scenarios changes each one's library. Kinnan k8 was 9 of 9.
+- **22:24, round 3 stopped at 30 finished games.**
+  - It ran slower than planned and would have ended about 22:55.
+  - Mid-round I found that its build missed every live opponent trigger (they carry `ability_text`; the harmless
+    check required none).
+  - Round 4 on the fixed build was worth more than 18 more games on the known bug. Seed 1715 is recorded as spent,
+    with the stop noted.
+- **Round 4 started without a line bench.** The changes after round 3 are narrow (turn-plan trigger shape, library
+  and Pact guards, the exile guard) and covered by replay and unit tests. A line bench and a pod cannot share the
+  port base.
+- **The CSI arbiter gained a level-2 veto.** The exile guard has to stand over the reference win planner's level-2
+  support. Only CSI's own arbiter changed; the reference is untouched (`test_reference_freeze` passes).

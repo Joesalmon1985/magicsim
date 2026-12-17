@@ -84,6 +84,7 @@ def deaths(d: Path) -> dict[str, dict]:
     pact_turn: dict[str, int] = {}
     lib_src: dict[str, Counter] = defaultdict(Counter)    # where each player's library went, by source card
     casts: dict[str, list] = defaultdict(list)            # each player's cast and activate lines
+    oracle_answer: dict[int, str] = {}                    # a spell aimed at a Thassa's Oracle trigger, by turn
     turn = 0
     for line in f.open(encoding="utf-8"):
         e = json.loads(line)
@@ -105,6 +106,8 @@ def deaths(d: Path) -> dict[str, dict]:
             lib_src[owner][src] += 1
         if " casts " in m or " activates" in m:
             casts[m.split(" ", 1)[0].strip()].append(m)
+        if " casts " in m and "targeting stack ability" in m and "your devotion to blue" in m:
+            oracle_answer[turn] = m.split(" casts ")[1].split(" [")[0]
         if "Ability triggers: Pact of Negation" in m:
             pact_turn[m.split(" - ", 1)[0].strip()] = turn
         if m.endswith("has lost the game.") or " lost the game" in m:
@@ -125,6 +128,9 @@ def deaths(d: Path) -> dict[str, dict]:
                 out[who]["mill_source"] = src
                 out[who]["milled"] = not any(src in c and "Commandeer" not in c for c in casts.get(who, []))
                 out[who]["stolen"] = any(src in c and "Commandeer" in c for c in casts.get(who, []))
+                # the answer comes on the attempt's turn; the decking at the next draw, a turn or more later
+                recent = [k for k in oracle_answer if turn - 4 <= k <= turn]
+                out[who]["oracle_answered"] = oracle_answer[max(recent)] if recent else None
     for who, (lt, lm) in last_loss.items():
         # the game ended in one combat: the last players' deaths are not logged, only their combat damage
         if who not in out and lt == turn and " at combat " in lm:
@@ -217,6 +223,9 @@ def attribute(x: dict, rs: list[dict], agent: dict, final_turn: int) -> tuple[st
     if cause == "answer not used":
         return "disrupt", "misplay" if "disrupt" in x["detail"] or "stop a win" in x["detail"] else "selection", x["detail"]
     if cause == "answered, still lost":
+        if "our Oracle win was answered" in x["detail"]:
+            # the speed / protected decision's risk came true: no win mode was offered (no shield castable)
+            return "protect", "outmatched", x["detail"] + " (went unprotected: no shield castable)"
         return "disrupt", "outmatched", x["detail"]
     fin = [r for r in rs if (r.get("turn") or 0) == final_turn]
     from commander_lab.agents.csi.strategy import SHIELDS
@@ -278,7 +287,11 @@ def classify(d: Path) -> list[dict]:
         info = dead.get(name) or {}
         if info.get("decked"):
             src = info.get("mill_source") or "draws"
-            if info.get("stolen"):
+            if info.get("oracle_answered") and not info.get("milled"):
+                out.append({"game": d.name, "deck": name, "winner": winner, "cause": "answered, still lost",
+                            "detail": f"our Oracle win was answered: {info['oracle_answered']} countered the Oracle "
+                                      f"trigger after {src} had exiled the library", "how": how})
+            elif info.get("stolen"):
                 out.append({"game": d.name, "deck": name, "winner": winner, "cause": "no answer castable",
                             "detail": f"Commandeer took the winner's {src} to stop a win; it exiled our library", "how": how})
             elif info.get("milled"):
