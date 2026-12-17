@@ -1,0 +1,296 @@
+"""Line bench (brief LEL-001, step 2): play chosen positions through the real XMage engine and the real pilot.
+
+Each scenario (`scenarios/<deck>/*.toml`) is a position plus an expected outcome. The bench writes the position as an
+engine scenario file (engine patch 0011: the cards come from the seat's own deck), starts one real game per scenario
+with the pilot against three inert seats, and reads the result from the game record: won, on which own turn, the
+plans made and dropped, payments XMage refused, and the time taken. Scenarios run in parallel shards (at most 4, each
+on its own port range), so a suite takes minutes.
+
+    .\\.venv\\Scripts\\python.exe scripts\\line_bench.py --deck bluefarm --label b1
+    .\\.venv\\Scripts\\python.exe scripts\\line_bench.py --deck bluefarm --only oracle --label b2 --shards 2
+    .\\.venv\\Scripts\\python.exe scripts\\line_bench.py --deck bluefarm --label b1 --summary-only
+
+Scenario file:
+
+    id = "oc-l1"                       # unique; defaults to the file name
+    line = "oracle_consultation"       # the catalogue line it tests (docs/cedh/<deck>/lines.md)
+    level = 1                          # brief levels 1-7, or 0 for a bug or interaction scenario
+    expect = "win"                     # win: win within own_turns | lose_not: the pilot must not lose | setup
+    own_turns = 1
+    note = "all pieces and mana ready"
+    [position.BlueFarm]                # any seat by name; the pilot's seat starts and skips its first draw
+    hand = ["Thassa's Oracle", "Demonic Consultation"]
+    battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+    tapped = []
+    graveyard = []
+    exile = []
+    library_top = []
+    life = 40
+
+A `setup` scenario also needs `[check]` (for example `hand_min = 12`, `life_min = 10`, `battlefield_has = [..]`),
+read from the pilot's last decision of the turn limit.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from goldfish_gate import PILOT, _loss, own_turns  # noqa: E402
+
+PY = sys.executable
+MAX_SHARDS = 4
+PORT_BASE = 18600            # clear of the goldfish gate (17600+) and the lab default (17171)
+AGENT = {"bluefarm": "configs/agents/csi-001.toml"}
+SEAT_ORDER = ("bluefarm", "kinnan", "sisay", "rogthras")
+
+
+def load_scenarios(deck: str, only: str | None = None) -> list[dict]:
+    out = []
+    for path in sorted((ROOT / "scenarios" / deck).glob("*.toml")):
+        with path.open("rb") as f:
+            sc = tomllib.load(f)
+        sc.setdefault("id", path.stem)
+        sc["path"] = str(path.relative_to(ROOT))
+        if only and not any(o in sc["id"] or o == str(sc.get("line")) for o in only.split(",")):
+            continue
+        assert sc.get("expect") in ("win", "lose_not", "setup"), f"{path}: expect must be win, lose_not or setup"
+        assert "position" in sc, f"{path}: no [position.<seat>]"
+        out.append(sc)
+    ids = [s["id"] for s in out]
+    assert len(ids) == len(set(ids)), "scenario ids must be unique"
+    return out
+
+
+def position_text(sc: dict, pilot: str) -> str:
+    lines = [f"# {sc['id']}: {sc.get('note', '')}"]
+    for seat, pos in sc["position"].items():
+        lines.append(f"[{seat}]")
+        if seat == pilot:
+            lines.append("start = yes")
+            lines.append("skip_draw = " + ("no" if pos.get("draw_first") else "yes"))
+        for key in ("life", "hand", "battlefield", "tapped", "graveyard", "exile", "library_top"):
+            if key not in pos:
+                continue
+            v = pos[key]
+            if isinstance(v, list):
+                for name in v:
+                    assert "|" not in name, name
+                v = " | ".join(v)
+            lines.append(f"{key} = {v}")
+    return "\n".join(lines) + "\n"
+
+
+def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, recording: str) -> Path:
+    text = (ROOT / "configs" / "cedh" / f"goldfish-{deck}.toml").read_text(encoding="utf-8")
+    text = re.sub(r'^agent_config = "configs/agents/cca-001\.toml"', f'agent_config = "{agent}"', text, count=1,
+                  flags=re.M)
+    assert agent in text
+    text = text.replace('recording = "benchmark"', f'recording = "{recording}"')
+    text = text.replace("rotate_seats = true", "rotate_seats = false")
+    assert "rotate_seats = false" in text
+    pos_dir = out_dir / "positions"
+    pos_dir.mkdir(parents=True, exist_ok=True)
+    files = []
+    pilot = PILOT[deck]
+    for sc in scenarios:
+        p = pos_dir / f"{sc['id']}.txt"
+        p.write_text(position_text(sc, pilot), encoding="utf-8")
+        files.append(str(p).replace("\\", "/"))
+    limit = max(int(sc.get("own_turns", 1)) for sc in scenarios)
+    head = ("[game]\n"
+            f"max_turns = {4 * limit}\n"
+            "max_decisions_per_seat = 1500\n"
+            "bridge_max_interactions_per_turn = 750\n"
+            "stall_minutes = 10\n"
+            "scenario_files = [" + ", ".join(json.dumps(f) for f in files) + "]\n")
+    text = re.sub(r"^stall_minutes = .*$", "", text, flags=re.M)
+    text = re.sub(r"^\[game\]\n", head, text, count=1, flags=re.M)
+    text = re.sub(r"^games = \d+", f"games = {len(scenarios)}", text, count=1, flags=re.M)
+    text = re.sub(r"^concurrency = \d+", "concurrency = 1", text, count=1, flags=re.M)
+    cfg = out_dir / "bench.toml"
+    cfg.write_text(text, encoding="utf-8")
+    (out_dir / "scenarios.json").write_text(json.dumps(scenarios, indent=1), encoding="utf-8")
+    return cfg
+
+
+def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, recording: str) -> None:
+    out_dir = ROOT / "runs" / f"bench-{label}-configs"
+    cfg = bench_config(deck, scenarios, out_dir, agent, recording)
+    shards = max(1, min(shards, MAX_SHARDS, len(scenarios)))
+    procs = []
+    for k in range(shards):
+        base = PORT_BASE + 100 * k
+        env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(base))
+        if shards > 1:
+            env["COMMANDER_LAB_SHARD"] = f"{k}/{shards}"
+        log = open(ROOT / "runs" / f"bench-{label}-{k}.log", "w", encoding="utf-8")
+        cmd = [PY, "-m", "commander_lab", "sim", "--config", str(cfg), "--games", str(len(scenarios)),
+               "--run-id", f"bench-{label}", "--seed", "4242"]
+        procs.append((k, subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT), log))
+        print(f"{time.strftime('%H:%M:%S')} started shard {k + 1}/{shards} ({len(scenarios)} scenarios)", flush=True)
+        time.sleep(4)
+    for k, p, log in procs:
+        p.wait()
+        log.close()
+        print(f"{time.strftime('%H:%M:%S')} shard {k + 1} finished (exit {p.returncode})", flush=True)
+
+
+def _rows(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    out = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+    return out
+
+
+def plan_events(rows: list[dict]) -> dict:
+    made, dropped, refused, errors = 0, [], [], []
+    for r in rows:
+        plan = r.get("plan") or {}
+        if isinstance(plan, str):
+            try:
+                plan = json.loads(plan)
+            except json.JSONDecodeError:
+                plan = {}
+        tp = plan.get("turn_plan") if isinstance(plan, dict) else None
+        if isinstance(tp, dict):
+            ev = str(tp.get("event") or "")
+            if ev.startswith("planned"):
+                made += 1
+            if "abandon" in ev:
+                dropped.append(f"T{r.get('turn')}: {ev}"[:160])
+        if r.get("accepted") is False or r.get("engine_error"):
+            refused.append(f"T{r.get('turn')} {r.get('decision_type')}: {str(r.get('engine_error') or 'refused')[:100]}")
+        if r.get("invalid_attempts"):
+            errors.append(f"T{r.get('turn')} invalid x{r.get('invalid_attempts')}")
+    return {"plans": made, "dropped": dropped, "refused": refused, "invalid": errors}
+
+
+def summarise(deck: str, label: str) -> list[dict]:
+    out_dir = ROOT / "runs" / f"bench-{label}-configs"
+    scenarios = json.loads((out_dir / "scenarios.json").read_text(encoding="utf-8"))
+    pilot = PILOT[deck]
+    run_dir = ROOT / "runs" / f"bench-{label}"
+    games = {}
+    for g in run_dir.glob("2026*") if run_dir.exists() else []:
+        m = re.search(r"-g(\d+)-", g.name)
+        if m:
+            games[int(m.group(1)) - 1] = g
+    res = []
+    for i, sc in enumerate(scenarios):
+        row = {"id": sc["id"], "line": sc.get("line"), "level": sc.get("level"), "expect": sc["expect"],
+               "limit": int(sc.get("own_turns", 1))}
+        g = games.get(i)
+        if g is None or not (g / "game.json").exists():
+            row.update(result="ERROR", why="no game record")
+            res.append(row)
+            continue
+        meta = json.loads((g / "game.json").read_text(encoding="utf-8"))
+        seat = next((s.get("seat") for s in meta.get("seats") or [] if isinstance(s, dict) and s.get("name") == pilot), 0)
+        rows = _rows(g / "decisions" / f"seat{seat}.jsonl")
+        n = own_turns(g, pilot, seat)
+        winner = meta.get("winner")
+        lat = [r["latency_ms"] for r in rows if isinstance(r.get("latency_ms"), (int, float))]
+        ev = plan_events(rows)
+        row.update(game=g.name, own_turn=n, winner=winner, status=meta.get("status"),
+                   reason=meta.get("termination_reason"), decisions=len(rows),
+                   latency_mean=round(statistics.mean(lat), 1) if lat else None,
+                   latency_max=round(max(lat), 1) if lat else None, **ev,
+                   seconds=round(float(meta.get("duration_s") or 0), 1))
+        lost = pilot in (meta.get("elimination_order") or []) or (winner and winner != pilot)
+        if sc["expect"] == "win":
+            ok = winner == pilot and n <= row["limit"]
+            why = (f"won on own turn {n}" if winner == pilot else
+                   f"lost ({_loss(g, pilot)})" if lost else f"no win by own turn {row['limit']} ({meta.get('termination_reason')})")
+        elif sc["expect"] == "lose_not":
+            ok = not lost
+            why = "did not lose" if ok else f"lost ({_loss(g, pilot)})"
+        else:
+            ok, why = check_setup(sc, rows, winner == pilot)
+        row.update(result="PASS" if ok else "FAIL", why=why)
+        res.append(row)
+    return res
+
+
+def check_setup(sc: dict, rows: list[dict], won: bool) -> tuple[bool, str]:
+    if won:
+        return True, "won (setup exceeded)"
+    chk = sc.get("check") or {}
+    last = rows[-1] if rows else {}
+    obs = (last.get("next_observation") or last.get("observation") or {})
+    me = next((p for p in obs.get("board") or [] if p.get("is_you")), {})
+    hand = me.get("hand") or []
+    hand_n = me.get("hand_size", len(hand))
+    life = me.get("life")
+    bf = [c.get("name") for c in me.get("battlefield") or []]
+    fails = []
+    if "hand_min" in chk and hand_n < chk["hand_min"]:
+        fails.append(f"hand {hand_n} < {chk['hand_min']}")
+    if "life_min" in chk and (life is None or life < chk["life_min"]):
+        fails.append(f"life {life} < {chk['life_min']}")
+    for name in chk.get("battlefield_has", []):
+        if name not in bf:
+            fails.append(f"{name} not on the battlefield")
+    return (not fails), ("; ".join(fails) or f"set up: hand {hand_n}, life {life}")
+
+
+def table(res: list[dict]) -> str:
+    n_pass = sum(r["result"] == "PASS" for r in res)
+    lines = [f"**{n_pass} / {len(res)} passed**", "",
+             "| Scenario | Line | Level | Result | Why | Plans / dropped | Refused | Decisions | Latency mean / max | s |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in res:
+        lines.append(f"| {r['id']} | {r.get('line')} | {r.get('level')} | {r['result']} | {r.get('why')} | "
+                     f"{r.get('plans', '-')} / {len(r.get('dropped') or [])} | {len(r.get('refused') or [])} | "
+                     f"{r.get('decisions', '-')} | {r.get('latency_mean', '-')} / {r.get('latency_max', '-')} | "
+                     f"{r.get('seconds', '-')} |")
+    detail = [r for r in res if r["result"] != "PASS" or r.get("dropped") or r.get("refused")]
+    if detail:
+        lines += ["", "Details:"]
+        for r in detail:
+            lines.append(f"- {r['id']} ({r.get('game', '-')}): {r.get('why')}; dropped {r.get('dropped')}; "
+                         f"refused {r.get('refused')[:3] if r.get('refused') else []}")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--deck", default="bluefarm", choices=SEAT_ORDER)
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--only", help="comma-separated scenario id substrings or line ids")
+    ap.add_argument("--shards", type=int, default=4)
+    ap.add_argument("--agent-config", help="the pilot's agent config (default: the deck's current pilot)")
+    ap.add_argument("--recording", default="full", choices=("full", "training", "benchmark", "minimal"))
+    ap.add_argument("--summary-only", action="store_true")
+    args = ap.parse_args()
+    if not args.summary_only:
+        scenarios = load_scenarios(args.deck, args.only)
+        assert scenarios, "no scenarios selected"
+        run(args.deck, args.label, scenarios, args.shards, args.agent_config or AGENT.get(args.deck,
+            "configs/agents/cca-001.toml"), args.recording)
+    res = summarise(args.deck, args.label)
+    text = table(res)
+    (ROOT / "runs" / f"bench-{args.label}.md").write_text(text + "\n", encoding="utf-8")
+    (ROOT / "runs" / f"bench-{args.label}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

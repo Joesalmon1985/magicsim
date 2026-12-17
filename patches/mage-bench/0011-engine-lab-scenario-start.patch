@@ -1,0 +1,480 @@
+diff --git a/Mage/src/main/java/mage/game/GameOptions.java b/Mage/src/main/java/mage/game/GameOptions.java
+index 0271eb5..6fc8499 100644
+--- a/Mage/src/main/java/mage/game/GameOptions.java
++++ b/Mage/src/main/java/mage/game/GameOptions.java
+@@ -58,6 +58,13 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
+      */
+     public java.util.List<String> seatOrder = new java.util.ArrayList<>();
+ 
++    /**
++     * Commander AI Lab (engine patch 0011): if not empty, the path of a position file (see LabScenario) that
++     * sets chosen players' hand, battlefield, graveyard, exile, library top and life from their own decks when
++     * the game starts, in place of the opening hands and mulligans. For line tests only.
++     */
++    public String scenarioFile = "";
++
+     /**
+      * If true, players can rollback turn if all players agree
+      */
+@@ -103,6 +110,7 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
+         this.skipInitShuffling = options.skipInitShuffling;
+         this.randomSeed = options.randomSeed;
+         this.seatOrder = new java.util.ArrayList<>(options.seatOrder);
++        this.scenarioFile = options.scenarioFile;
+         this.rollbackTurnsAllowed = options.rollbackTurnsAllowed;
+         this.bannedUsers.addAll(options.bannedUsers);
+         this.planeChase = options.planeChase;
+diff --git a/Mage/src/main/java/mage/game/match/MatchOptions.java b/Mage/src/main/java/mage/game/match/MatchOptions.java
+index 3463701..94699d4 100644
+--- a/Mage/src/main/java/mage/game/match/MatchOptions.java
++++ b/Mage/src/main/java/mage/game/match/MatchOptions.java
+@@ -50,6 +50,7 @@ public class MatchOptions implements Serializable {
+     protected boolean skipInitShuffling;
+     protected long randomSeed; // Commander AI Lab: 0 = unseeded; otherwise RandomUtil is seeded at game start
+     protected java.util.ArrayList<String> seatOrder = new java.util.ArrayList<>(); // Commander AI Lab: turn order by name
++    protected String scenarioFile = ""; // Commander AI Lab (patch 0011): position file applied at game start ("" = none)
+     protected String choosingPlayerName; // null = random die roll, non-null = player with this name wins the toss
+ 
+     protected Collection<DeckCardInfo> perPlayerEmblemCards = Collections.emptySet();
+@@ -313,6 +314,14 @@ public class MatchOptions implements Serializable {
+         this.seatOrder = new java.util.ArrayList<>(seatOrder);
+     }
+ 
++    public String getScenarioFile() {
++        return scenarioFile == null ? "" : scenarioFile;
++    }
++
++    public void setScenarioFile(String scenarioFile) {
++        this.scenarioFile = scenarioFile == null ? "" : scenarioFile;
++    }
++
+     public void setSkipInitShuffling(boolean skipInitShuffling) {
+         this.skipInitShuffling = skipInitShuffling;
+     }
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index b805272..52a76ec 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -1359,6 +1359,14 @@ public abstract class GameImpl implements Game {
+         }
+ 
+         //20091005 - 103.2
++        // Commander AI Lab (engine patch 0011): a scenario game may name its starting player
++        LabScenario labScenario = null;
++        if (gameOptions != null && gameOptions.scenarioFile != null && !gameOptions.scenarioFile.isEmpty()) {
++            labScenario = LabScenario.load(gameOptions.scenarioFile);
++            if (startingPlayerId == null) {
++                startingPlayerId = labScenario.startingPlayer(this);
++            }
++        }
+         Player choosingPlayer = null;
+         if (startingPlayerId == null) {
+             TargetPlayer targetPlayer = new TargetPlayer();
+@@ -1418,7 +1426,16 @@ public abstract class GameImpl implements Game {
+         }
+ 
+         //20091005 - 103.4
+-        mulligan.executeMulliganPhase(this, startingHandSize);
++        if (labScenario == null) {
++            mulligan.executeMulliganPhase(this, startingHandSize);
++        } else {
++            // Commander AI Lab (engine patch 0011): no mulligans; the scenario sets the position
++            for (UUID playerId : state.getPlayerList(startingPlayerId)) {
++                endMulligan(playerId);
++            }
++            labScenario.apply(this);
++            saveState(false);
++        }
+         getState().setChoosingPlayerId(null);
+         state.resetWatchers(); // watcher objects from cards are reused during match so reset all card watchers already added
+ 
+diff --git a/Mage.Server/src/main/java/mage/server/TableController.java b/Mage.Server/src/main/java/mage/server/TableController.java
+index 78fce19..e082303 100644
+--- a/Mage.Server/src/main/java/mage/server/TableController.java
++++ b/Mage.Server/src/main/java/mage/server/TableController.java
+@@ -683,6 +683,7 @@ public class TableController {
+             gameOptions.skipInitShuffling = match.getOptions().isSkipInitShuffling();
+             gameOptions.randomSeed = match.getOptions().getRandomSeed();
+             gameOptions.seatOrder = new java.util.ArrayList<>(match.getOptions().getSeatOrder());
++            gameOptions.scenarioFile = match.getOptions().getScenarioFile();
+             gameOptions.gameLogDir = match.getOptions().getGameLogDir();
+             // Resolve fixed choosing player if configured (for deterministic tests)
+             if (choosingPlayerId == null && match.getOptions().getChoosingPlayerName() != null) {
+diff --git a/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java b/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java
+index 9eb6bef..0ca91e5 100644
+--- a/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java
++++ b/Mage.Client/src/main/java/mage/client/util/AiPuppeteerConfig.java
+@@ -42,6 +42,7 @@ public class AiPuppeteerConfig {
+     private String gameType;   // e.g. "Two Player Duel", "Commander Free For All"
+     private String deckType;   // e.g. "Constructed - Legacy", "Variant Magic - Freeform Commander"
+     private Long randomSeed;   // Commander AI Lab: engine RNG seed for the game (null = unseeded)
++    private String scenarioFile;   // Commander AI Lab (patch 0011): position file applied at game start (null = none)
+ 
+     public List<PlayerConfig> getPlayers() {
+         return players;
+@@ -59,6 +60,10 @@ public class AiPuppeteerConfig {
+         return randomSeed;
+     }
+ 
++    public String getScenarioFile() {
++        return scenarioFile;
++    }
++
+     public String getDeckType() {
+         return deckType;
+     }
+diff --git a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
+index 1312134..df61af0 100644
+--- a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
++++ b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
+@@ -470,6 +470,10 @@ public class ObserverMageFrame extends MageFrame {
+             }
+             options.setSeatOrder(order);
+         }
++        if (config.getScenarioFile() != null && !config.getScenarioFile().isEmpty()) {
++            // Commander AI Lab (engine patch 0011): start from a chosen position
++            options.setScenarioFile(config.getScenarioFile());
++        }
+         if (choosingPlayer != null && !choosingPlayer.isEmpty()) {
+             options.setChoosingPlayerName(choosingPlayer);
+         }
+diff --git a/Mage.Client/src/main/java/mage/client/table/TablesPanel.java b/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
+index 2de73b6..87dd002 100644
+--- a/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
++++ b/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
+@@ -1762,6 +1762,10 @@ public class TablesPanel extends javax.swing.JPanel {
+                 }
+                 options.setSeatOrder(order);
+             }
++            if (config.getScenarioFile() != null && !config.getScenarioFile().isEmpty()) {
++                // Commander AI Lab (engine patch 0011): start from a chosen position
++                options.setScenarioFile(config.getScenarioFile());
++            }
+             options.setFreeMulligans(gameTypeStr.toLowerCase().contains("commander") ? 1 : 0);
+             options.setSkillLevel(SkillLevel.CASUAL);
+             options.setRollbackTurnsAllowed(true);
+diff --git a/Mage/src/main/java/mage/game/LabScenario.java b/Mage/src/main/java/mage/game/LabScenario.java
+new file mode 100644
+index 0000000..f030736
+--- /dev/null
++++ b/Mage/src/main/java/mage/game/LabScenario.java
+@@ -0,0 +1,255 @@
++package mage.game;
++
++import mage.abilities.Ability;
++import mage.abilities.common.SimpleStaticAbility;
++import mage.abilities.effects.common.InfoEffect;
++import mage.cards.Card;
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import mage.game.permanent.Permanent;
++import mage.game.turn.TurnMod;
++import mage.players.Player;
++import mage.util.CardUtil;
++
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Paths;
++import java.util.ArrayList;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++
++/**
++ * Commander AI Lab (engine patch 0011): a chosen starting position for line tests.
++ * <p>
++ * The file has one section per player, named by the player's name, with "key = value" lines; card lists are
++ * separated by "|", and a name may repeat. Lines starting with "#" are comments.
++ * <pre>
++ * [BlueFarm]
++ * start = yes                # this player takes the first turn
++ * skip_draw = yes            # and skips that turn's draw
++ * life = 40
++ * hand = Thassa's Oracle | Demonic Consultation
++ * battlefield = Underground Sea | Volcanic Island | Tymna the Weaver
++ * tapped = Volcanic Island     # stays tapped: the player's first untap step is skipped
++ * graveyard = Lion's Eye Diamond
++ * exile =
++ * library_top = Brain Freeze | Dark Ritual      # Brain Freeze on top
++ * </pre>
++ * Every card comes from the player's own deck: the opening hand goes back into the library, then each named card is
++ * taken from the library (a commander named on the battlefield or in hand comes from the command zone), the library
++ * is shuffled with the game's random generator, and the library_top cards are put on top in the order listed.
++ * Permanents enter without their enter-the-battlefield replacement effects or triggers (as XMage's test tools put
++ * them) and without summoning sickness. Players without a section keep their drawn opening hands. There are no
++ * mulligans in a scenario game. Any name that cannot be found is an error: the game does not start.
++ */
++public final class LabScenario {
++
++    private final Map<String, Map<String, String>> sections = new LinkedHashMap<>();
++    private final String path;
++
++    private LabScenario(String path) {
++        this.path = path;
++    }
++
++    public static LabScenario load(String path) {
++        LabScenario scenario = new LabScenario(path);
++        List<String> lines;
++        try {
++            lines = Files.readAllLines(Paths.get(path), StandardCharsets.UTF_8);
++        } catch (IOException e) {
++            throw new IllegalStateException("Lab scenario file can't be read: " + path, e);
++        }
++        Map<String, String> current = null;
++        for (String raw : lines) {
++            String line = raw.trim();
++            if (line.startsWith("﻿")) {
++                line = line.substring(1);
++            }
++            if (line.isEmpty() || line.startsWith("#")) {
++                continue;
++            }
++            if (line.startsWith("[") && line.endsWith("]")) {
++                current = new LinkedHashMap<>();
++                scenario.sections.put(line.substring(1, line.length() - 1).trim(), current);
++                continue;
++            }
++            int eq = line.indexOf('=');
++            if (current == null || eq < 0) {
++                throw new IllegalStateException("Lab scenario " + path + ": bad line: " + raw);
++            }
++            String value = line.substring(eq + 1);
++            int hash = value.indexOf(" #");
++            if (hash >= 0) {
++                value = value.substring(0, hash);
++            }
++            current.put(line.substring(0, eq).trim().toLowerCase(), value.trim());
++        }
++        return scenario;
++    }
++
++    private static List<String> names(String value) {
++        List<String> res = new ArrayList<>();
++        if (value == null) {
++            return res;
++        }
++        for (String part : value.split("\\|")) {
++            String name = part.trim();
++            if (!name.isEmpty()) {
++                res.add(name);
++            }
++        }
++        return res;
++    }
++
++    private static boolean yes(String value) {
++        return value != null && (value.equalsIgnoreCase("yes") || value.equalsIgnoreCase("true") || value.equals("1"));
++    }
++
++    private Player player(Game game, String name) {
++        for (Player p : game.getState().getPlayers().values()) {
++            if (p.getName().equals(name)) {
++                return p;
++            }
++        }
++        throw new IllegalStateException("Lab scenario " + path + ": no player named " + name);
++    }
++
++    /**
++     * The player the scenario names to start, or null.
++     */
++    public UUID startingPlayer(Game game) {
++        for (Map.Entry<String, Map<String, String>> e : sections.entrySet()) {
++            if (yes(e.getValue().get("start"))) {
++                return player(game, e.getKey()).getId();
++            }
++        }
++        return null;
++    }
++
++    private Card fromLibrary(Game game, Player player, String name) {
++        for (Card card : player.getLibrary().getCards(game)) {
++            if (card.getName().equals(name)) {
++                player.getLibrary().remove(card.getId(), game);
++                return card;
++            }
++        }
++        return null;
++    }
++
++    private Card fromCommandZone(Game game, Player player, String name) {
++        for (UUID id : game.getCommandersIds(player, mage.constants.CommanderCardType.ANY, false)) {
++            Card card = game.getCard(id);
++            if (card != null && card.getName().equals(name) && game.getState().getZone(id) == Zone.COMMAND) {
++                return card;
++            }
++        }
++        return null;
++    }
++
++    /**
++     * Put every listed player's cards where the scenario says. Called once, after the opening hands are drawn.
++     */
++    public void apply(Game game) {
++        for (Map.Entry<String, Map<String, String>> e : sections.entrySet()) {
++            Player player = player(game, e.getKey());
++            Map<String, String> s = e.getValue();
++            for (String key : s.keySet()) {
++                if (!key.equals("start") && !key.equals("skip_draw") && !key.equals("life") && !key.equals("hand")
++                        && !key.equals("battlefield") && !key.equals("tapped") && !key.equals("graveyard")
++                        && !key.equals("exile") && !key.equals("library_top")) {
++                    throw new IllegalStateException("Lab scenario " + path + ": unknown key " + key);
++                }
++            }
++            Ability source = new SimpleStaticAbility(Zone.OUTSIDE, new InfoEffect("lab scenario"));
++            source.setControllerId(player.getId());
++
++            // the opening hand goes back into the library
++            for (Card card : new ArrayList<>(player.getHand().getCards(game))) {
++                player.getHand().remove(card);
++                card.setZone(Zone.LIBRARY, game);
++                player.getLibrary().putOnTop(card, game);
++            }
++
++            for (String name : names(s.get("battlefield"))) {
++                Card card = fromLibrary(game, player, name);
++                if (card != null) {
++                    source.setSourceId(card.getId());
++                    CardUtil.putCardOntoBattlefieldWithEffects(source, game, card, player, false);
++                    continue;
++                }
++                card = fromCommandZone(game, player, name);
++                if (card == null) {
++                    throw new IllegalStateException("Lab scenario " + path + ": " + name + " is not in "
++                            + player.getName() + "'s library or command zone");
++                }
++                player.moveCards(card, Zone.BATTLEFIELD, source, game);
++            }
++            for (Permanent permanent : game.getBattlefield().getAllActivePermanents(player.getId())) {
++                if (permanent instanceof mage.game.permanent.PermanentImpl) {
++                    ((mage.game.permanent.PermanentImpl) permanent).removeSummoningSickness();
++                }
++            }
++            List<String> tapped = names(s.get("tapped"));
++            for (String name : tapped) {
++                boolean done = false;
++                for (Permanent permanent : game.getBattlefield().getAllActivePermanents(player.getId())) {
++                    if (permanent.getName().equals(name) && !permanent.isTapped()) {
++                        permanent.setTapped(true);
++                        done = true;
++                        break;
++                    }
++                }
++                if (!done) {
++                    throw new IllegalStateException("Lab scenario " + path + ": no untapped " + name + " to tap");
++                }
++            }
++            String[][] zones = {{"graveyard", "GRAVEYARD"}, {"exile", "EXILED"}, {"hand", "HAND"}};
++            for (String[] z : zones) {
++                for (String name : names(s.get(z[0]))) {
++                    Card card = fromLibrary(game, player, name);
++                    if (card == null && z[0].equals("hand")) {
++                        card = fromCommandZone(game, player, name);
++                    }
++                    if (card == null) {
++                        throw new IllegalStateException("Lab scenario " + path + ": " + name + " is not in "
++                                + player.getName() + "'s library");
++                    }
++                    if (z[0].equals("hand")) {
++                        card.setZone(Zone.HAND, game);
++                        player.getHand().add(card);
++                    } else {
++                        // the card left the library above; put it back on top so the move has a real source zone
++                        card.setZone(Zone.LIBRARY, game);
++                        player.getLibrary().putOnTop(card, game);
++                        player.moveCards(card, Zone.valueOf(z[1]), source, game);
++                    }
++                }
++            }
++            player.shuffleLibrary(null, game);
++            List<String> top = names(s.get("library_top"));
++            for (int i = top.size() - 1; i >= 0; i--) {
++                Card card = fromLibrary(game, player, top.get(i));
++                if (card == null) {
++                    throw new IllegalStateException("Lab scenario " + path + ": " + top.get(i) + " is not in "
++                            + player.getName() + "'s library");
++                }
++                player.getLibrary().putOnTop(card, game);
++            }
++            if (s.get("life") != null && !s.get("life").isEmpty()) {
++                player.setLife(Integer.parseInt(s.get("life")), game, source);
++            }
++            if (!tapped.isEmpty()) {
++                // the tapped permanents stay tapped through this player's first untap step
++                game.getState().getTurnMods().add(new TurnMod(player.getId()).withSkipStep(PhaseStep.UNTAP));
++            }
++            if (yes(s.get("skip_draw"))) {
++                game.getState().getTurnMods().add(new TurnMod(player.getId()).withSkipStep(PhaseStep.DRAW));
++            }
++            game.informPlayers(player.getLogName() + " starts from lab scenario position");
++        }
++        game.applyEffects();
++    }
++}
+diff --git a/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LabScenarioTest.java b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LabScenarioTest.java
+new file mode 100644
+index 0000000..db6925c
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LabScenarioTest.java
+@@ -0,0 +1,58 @@
++package org.mage.test.cards.single.cedh;
++
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import org.junit.Assert;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++import java.io.File;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++
++/**
++ * commander-lab (engine patch 0011): a game can start from a chosen position, taken from the player's own library.
++ */
++public class LabScenarioTest extends CardTestPlayerBase {
++
++    private String scenario(String text) throws Exception {
++        File f = File.createTempFile("lab-scenario", ".txt");
++        f.deleteOnExit();
++        Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
++        return f.getAbsolutePath();
++    }
++
++    @Test
++    public void positionComesFromTheLibrary() throws Exception {
++        addCard(Zone.LIBRARY, playerA, "Thassa's Oracle");
++        addCard(Zone.LIBRARY, playerA, "Demonic Consultation");
++        addCard(Zone.LIBRARY, playerA, "Underground Sea", 2);
++        addCard(Zone.LIBRARY, playerA, "Lion's Eye Diamond");
++        addCard(Zone.LIBRARY, playerA, "Brain Freeze");
++        addCard(Zone.LIBRARY, playerA, "Island", 5);
++        gameOptions.scenarioFile = scenario("# test\n[PlayerA]\nstart = yes\nskip_draw = yes\nlife = 12\n"
++                + "hand = Thassa's Oracle | Demonic Consultation\n"
++                + "battlefield = Underground Sea | Underground Sea\ntapped = Underground Sea\n"
++                + "graveyard = Lion's Eye Diamond\nlibrary_top = Brain Freeze   # on top\n");
++
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        assertHandCount(playerA, 2);
++        assertHandCount(playerA, "Thassa's Oracle", 1);
++        assertHandCount(playerA, "Demonic Consultation", 1);
++        assertPermanentCount(playerA, "Underground Sea", 2);
++        assertTappedCount("Underground Sea", true, 1);
++        assertGraveyardCount(playerA, "Lion's Eye Diamond", 1);
++        assertLife(playerA, 12);
++        Assert.assertEquals("Brain Freeze", playerA.getLibrary().getFromTop(currentGame).getName());
++    }
++
++    @Test(expected = IllegalStateException.class)
++    public void unknownCardIsAnError() throws Exception {
++        addCard(Zone.LIBRARY, playerA, "Island", 5);
++        gameOptions.scenarioFile = scenario("[PlayerA]\nhand = Thassa's Oracle\n");
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++    }
++}

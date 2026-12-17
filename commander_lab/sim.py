@@ -17,6 +17,15 @@ from .factory import make_player
 from .runner import GameOutcome, Server, make_server, new_game_id, prepare_seats, run_game
 
 
+def _scenario(cfg, idx: int) -> str | None:
+    """Engine patch 0011: the position file game `idx` starts from, if the run lists any."""
+    files = cfg.game.scenario_files
+    if not files:
+        return None
+    assert len(files) == cfg.sim.games, "scenario_files needs one file per game"
+    return str(files[idx])
+
+
 def seating_for(seats: list[SeatConfig], game_index: int, rotate: bool) -> list[SeatConfig]:
     """Rotate seat order each game so every configuration sits in every position equally often."""
     if not rotate:
@@ -116,7 +125,7 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                         players[i] = p
                 log(f"game {idx + 1}/{cfg.sim.games} {game_id}: " + ", ".join(f"{s.name}({s.type})" for s in seats))
                 try:
-                    out = run_game(cfg, seats, players, run_dir, game_id, server, run_id, seeds[idx], stop=stop,
+                    out = run_game(cfg, seats, players, run_dir, game_id, server, run_id, seeds[idx], scenario_file=_scenario(cfg, idx), stop=stop,
                                    on_status=log)
                 except Exception as exc:  # recover: record and continue with the next game
                     log(f"game {game_id} crashed: {type(exc).__name__}: {exc}")
@@ -198,7 +207,7 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                         players[i] = p
                 log(f"game {idx + 1}/{cfg.sim.games} {game_id}: " + ", ".join(f"{s.name}({s.type})" for s in seats))
                 try:
-                    out = run_game(cfg, seats, players, run_dir, game_id, session.server, run_id, seeds[idx],
+                    out = run_game(cfg, seats, players, run_dir, game_id, session.server, run_id, seeds[idx], scenario_file=_scenario(cfg, idx),
                                    stop=stop, on_status=log, session=session)
                 except Exception as exc:  # recover: record and continue with the next game
                     log(f"game {game_id} crashed: {type(exc).__name__}: {exc}")

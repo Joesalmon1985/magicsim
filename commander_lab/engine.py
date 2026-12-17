@@ -298,12 +298,15 @@ def release_server_dir(engine: Engine, run_dir: Path) -> None:
             pass
 
 
-def players_config(seats: list[dict], game_type: str, deck_type: str, random_seed: int | None = None) -> dict:
+def players_config(seats: list[dict], game_type: str, deck_type: str, random_seed: int | None = None,
+                   scenario_file: str | None = None) -> dict:
     """The observer's table config. `random_seed` (engine patch 0004) seeds XMage's RandomUtil when the game
     starts: opening shuffles, the starting player and later random events. Agents never see it."""
     cfg = {"gameType": game_type, "deckType": deck_type, "players": seats}
     if random_seed:
         cfg["randomSeed"] = int(random_seed)
+    if scenario_file:
+        cfg["scenarioFile"] = str(scenario_file)   # engine patch 0011: start from a chosen position (line bench)
     return cfg
 
 

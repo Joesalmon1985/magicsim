@@ -222,7 +222,7 @@ class OutcomeTracker:
 
 def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player], run_dir: Path, game_id: str,
              server: Server, run_id: str, game_seed: int | None = None, stop: threading.Event | None = None,
-             on_status=None, human_launcher=None, session=None) -> GameOutcome:
+             on_status=None, human_launcher=None, session=None, scenario_file: str | None = None) -> GameOutcome:
     """Play one game to completion (or limit). `players` maps seat index -> Player for bridge seats."""
     stop = stop or threading.Event()  # external: user interrupt for the whole run
     game_stop = threading.Event()     # internal: this game is over, stop its seats
@@ -276,13 +276,14 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             spec = None
             spec_log = session.dir / "spectator.log"
             table_id, clients = session.begin_game(game_dir, seats, players_config(table_seats, cfg.game.game_type,
-                                                                                  cfg.game.deck_type, engine_seed))
+                                                                                  cfg.game.deck_type, engine_seed,
+                                                                                  scenario_file))
             mark("table_ready")
             mark("bridges_launched")
             status(f"table {table_id} joined by {len(clients)} persistent bridges")
         else:
             spec = start_spectator(engine, group, server.port, game_dir, players_config(table_seats, cfg.game.game_type,
-                                   cfg.game.deck_type, engine_seed), show_window=cfg.game.show_spectator_window,
+                                   cfg.game.deck_type, engine_seed, scenario_file), show_window=cfg.game.show_spectator_window,
                                    heap_mb=perf.spectator_heap_mb, host=server.host, extra_jvm=jvm_extra)
             spec_log = game_dir / "privileged" / "spectator.log"
         if session is None and (bridge_seats or waiting_humans):

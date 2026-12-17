@@ -1,0 +1,67 @@
+# Seed registry (all four benchmark decks)
+
+A run's base seed (`--seed`) fixes every game in it: game *i* gets the *i*-th number of a generator seeded with the
+base seed, and the engine is seeded with that (engine patch 0004). So a set of games is named by its base seed and
+its size. Once anyone looks at a set's games to find fixes, the set is **spent**: it can no longer judge a build.
+
+Rules:
+
+- **Dev** sets are for trying changes; look at them as much as needed.
+- **Held-out** sets are reserved and never run until a validation. A held-out set that is diagnosed becomes spent.
+- Before choosing a new held-out base seed, check this file, `runs/` and the docs.
+- The line bench (`scripts/line_bench.py`) uses base seed 4242 for every run; its positions are chosen, so the seed
+  only orders the unknown library and opponents' hands.
+
+## Blue Farm
+
+| Base seed | Games | Use | State |
+|---|---|---|---|
+| 7100 | 5-10 | goldfish gate default, dev10 | dev |
+| 5001.. | 10 each | early CSI checks | spent |
+| 31415 | 40 | dev40 | dev |
+| 86420 | 100 | held-out 1 (16 Dec) | spent (40-game review) |
+| 27182 | 100 | held-out 2 (16 Dec) | spent |
+| 16180 | 100 | held-out 3 (16 Dec) | spent |
+| 14142 | 100 | held-out 4 (16 Dec) | spent |
+| 17320 | 100 | held-out 5 (16 Dec) | spent |
+| 22360 | 100 | held-out 6 (16 Dec) | spent |
+| 60221 | 100 | held-out 7: reserved for the next validation (17 Dec) | held-out |
+| 70711 | 100 | held-out 8: reserved, only if 7 is spent | held-out |
+| 1, 2, 3 | 24-48 | mirrors (sim seed) | spent |
+| 4, 5 | 48 | mirrors: reserved | held-out |
+
+## Kinnan
+
+| Base seed | Games | Use | State |
+|---|---|---|---|
+| 7200 | 5 | goldfish gate default | dev |
+| 3300, 3400 | 4 | CCA-001 iterations | spent |
+| 27200 | 40 | dev40 (17 Dec) | dev |
+| 57721 | 100 | held-out 1: reserved | held-out |
+| 69314 | 100 | held-out 2: reserved | held-out |
+
+## Sisay
+
+| Base seed | Games | Use | State |
+|---|---|---|---|
+| 7300 | 5 | goldfish gate default | dev |
+| 27300 | 40 | dev40 (17 Dec) | dev |
+| 44721 | 100 | held-out 1: reserved | held-out |
+| 52915 | 100 | held-out 2: reserved | held-out |
+
+## RogThras
+
+| Base seed | Games | Use | State |
+|---|---|---|---|
+| 7400 | 5 | goldfish gate default | dev |
+| 27400 | 40 | dev40 (17 Dec) | dev |
+| 80779 | 100 | held-out 1: reserved | held-out |
+| 91393 | 100 | held-out 2: reserved | held-out |
+
+## Four-pilot pods
+
+| Base seed | Games | Use | State |
+|---|---|---|---|
+| 1612202301, 1612202302 | 1 each | the two 16 Dec CCA/CSI pod games | spent |
+| 1712 | 8 | diagnostic pod round (17 Dec) | dev |
+| 1713 | 48 | pod batch (17 Dec) | held-out |
