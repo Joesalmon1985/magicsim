@@ -534,7 +534,7 @@ class CsiPlayer(CompetitivePlayer):
         win this turn is paid the way the model paid it (csi_payment)."""
         self._sac_entries = set()
         if not self.model_enabled:
-            return super()._mana_plan_for(ctx, st, action)
+            return super()._mana_plan_for(ctx, st, action) or self._autotap_rescue(ctx, st, action)
         modelled = self._modelled_plan(ctx, st, action)
         if modelled:
             ordered = _tap_order(modelled, mana_taps(ctx.view, st.mana)).split(",")
@@ -581,6 +581,9 @@ class CsiPlayer(CompetitivePlayer):
         if not explicit:
             return None
         taps = mana_taps(ctx.view, st.mana)
+        from ..competitive.mana import auto_tap_outcome
+        if auto_tap_outcome(ctx.view, st.mana, cost_p) is None:
+            return _tap_order(explicit, taps)        # the auto-tap would fail (see _autotap_rescue)
         for entry in explicit.split(","):
             sid, _, idx = entry.partition(":")
             opts = taps.get(sid) or []
@@ -588,6 +591,33 @@ class CsiPlayer(CompetitivePlayer):
             if t is not None and t.pain and any(not o.pain for o in opts):
                 return _tap_order(explicit, taps)
         return None
+
+    def _autotap_rescue(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
+        """An explicit plan for a cast the bridge's auto-tap would fail to pay (competitive.mana.auto_tap_outcome)
+        while an explicit plan pays it. Joe's human pod game 3 (17 Dec 21:51): Sisay's Force of Will, {3}{U}{U}: the
+        auto-tap paid {U} with Command Tower and the generic with Savannah, Plateau and Gemstone Caverns, then
+        cancelled with Mox Diamond and Loki's Scepter untapped, three times, the last on Joe's winning turn."""
+        from ..competitive.mana import auto_tap_outcome
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None or c.get("action") != "cast":
+            return None
+        e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
+        cost = (e or {}).get("mana_cost") or str(c.get("mana_cost") or "")
+        if not cost:
+            return None
+        cost_p = parse_cost(cost)
+        if cost_p.x or cost_p.phyrexian or not cost_p.total or dict(pool(ctx)):
+            return None
+        from .interaction import COUNTERS
+        from .strategy import COMBAT_ANSWERS
+        answer = str(c.get("name") or "") in COUNTERS or str(c.get("name") or "") in COMBAT_ANSWERS
+        # an answer always goes with an explicit plan: the auto-tap simulation judged the Force of Will above payable
+        # (it used Mox Diamond and Loki's Scepter); the engine's auto-pay did not
+        if not answer and auto_tap_outcome(ctx.view, st.mana, cost_p) is not None:
+            return None
+        explicit = explicit_mana_plan(ctx.view, st.mana, cost_p, None)
+        return _tap_order(explicit, mana_taps(ctx.view, st.mana)) if explicit else None
 
     def _pool_plan(self, ctx: Context, action: dict[str, Any]) -> str | None:
         """A cast or escape the floating mana pays in full is paid from the pool: the bridge's auto-pay taps sources

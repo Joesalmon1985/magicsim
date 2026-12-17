@@ -74,6 +74,13 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        if ctx.kind == "ask":
+            # shared by every deck, with or without the card model
+            m = SAC_OR_PAY.match(ctx.req.message or "")
+            if m:
+                sac = self._sac_or_pay(ctx, m)
+                if sac:
+                    return sac
         if not getattr(ctx, "csi_model_enabled", True):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
@@ -335,6 +342,26 @@ class CsiSpecialist(Specialist):
         m = COMMAND_ZONE.match(msg)
         if m:
             return self._commander_zone(ctx, m)
+        return []
+
+    def _sac_or_pay(self, ctx: Context, m) -> list[Recommendation]:
+        """'Sacrifice a legendary creature or {2}?' (Louisoix's Sacrifice) mid-cast: the cast is already under way, so
+        sacrifice when the mana is not there (Joe's human pod game 3, 17 Dec 21:51: RogThras declined the sacrifice
+        twice with a Tymna the Weaver copy on its battlefield, could not pay {2}, and both counters were lost, the
+        second against Joe's Demonic Tutor on his winning turn). Mana that can pay: untapped permanents that add mana."""
+        what, n = m.group(1).lower(), int(m.group(2))
+        bf = ctx.view.me.battlefield
+        cat = getattr(ctx, "catalogue", None) or {}
+        def types(p) -> set[str]:
+            c = cat.get(p.name) or {}
+            return {str(x).lower() for x in list(c.get("types") or []) + list(c.get("supertypes") or [])}
+        words = what.split()[1:]                      # 'a legendary creature' -> legendary, creature
+        fodder = [p for p in bf if all(w in types(p) for w in words)]
+        untapped = sum(1 for p in bf if not p.tapped and any("add {" in str(r).lower() or "add one mana" in str(r).lower()
+                                                             for r in ((cat.get(p.name) or {}).get("rules") or [])))
+        if fodder and untapped < n:
+            return [self.rec({"choice": "yes"}, 500.0, f"sacrifice {what} ({fodder[0].name}): only {untapped} untapped "
+                             f"mana source(s) for {{{n}}}", csi_level=2)]
         return []
 
     def _land_mulligan(self, ctx: Context, msg: str) -> list[Recommendation]:
@@ -2159,6 +2186,9 @@ def _resolving_source(ctx: Context) -> str | None:
         if it.get("controller") in (None, ctx.view.me.name) or it.get("owner") == ctx.view.me.name:
             return str(it.get("name") or "") or None
     return None
+
+
+SAC_OR_PAY = re.compile(r"^Sacrifice (an? [a-z ]+?) or \{(\d+)\}\?", re.I)
 
 
 def _ours_item(ctx: Context, it: dict) -> bool:

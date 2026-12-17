@@ -189,3 +189,47 @@ def test_a_level_two_veto_overrides_level_two_support():
             Recommendation({"choice": "a"}, -1000.0, "never", "csi", {"csi_level": 2}),
             Recommendation({"choice": "b"}, 1.0, "other", "priority", {"csi_level": 6})]
     assert arbitrate_levels(recs, {}, legal).action == {"choice": "b"}
+
+
+def test_louisoix_sacrifice_takes_the_legend_when_the_mana_is_not_there():
+    # Joe's human pod game 3 (17 Dec 21:51), RogThras's own record: Louisoix's Sacrifice at Joe's Demonic Tutor on his
+    # winning turn; 'Sacrifice a legendary creature or {2}?' was declined with Rograkh and a Tymna copy on the
+    # battlefield and every mana source tapped, so the counter was never cast
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    r = json.loads((ROOT / "tests/fixtures/human-g3-rogthras.json").read_text(encoding="utf-8"))["rt-sac-293"]
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+    cmd, decklist = deck_lines("rogthras")
+    a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="RogThras", commander=" + ".join(cmd), decklist=decklist))
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = a.decide(req)
+    assert d.params.get("choice") == "yes", d.rationale
+
+
+def test_an_answer_goes_with_a_mana_plan_that_pays_it():
+    # Joe's human pod game 3 (17 Dec 21:51), Sisay's own records: Force of Will ({3}{U}{U}) against Necropotence,
+    # Gifts Ungiven and Joe's Demonic Tutor. No mana plan was sent; the engine's auto-pay spent Command Tower's {U}
+    # and the generic on lands, then cancelled at the last {U} with Mox Diamond and Loki's Scepter untapped. The
+    # pilot now sends an explicit plan with two blue-capable sources
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    rows = json.loads((ROOT / "tests/fixtures/human-g3-sisay.json").read_text(encoding="utf-8"))
+    cmd, decklist = deck_lines("sisay")
+    blue = {"Command Tower", "Mox Diamond", "Loki's Scepter", "Treasure Token"}
+    for key, r in rows.items():
+        a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+        a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="Sisay", commander=" + ".join(cmd), decklist=decklist))
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = a.decide(req)
+        names = {c["id"]: c.get("name") for c in r["legal"]["choices"]}
+        if names.get(d.params.get("choice")) != "Force of Will":
+            continue                              # not casting it is also no failed cast
+        ids = {p["id"]: p["name"] for o in r["observation"]["board"] if o.get("is_you") for p in o["battlefield"]}
+        used = [ids.get(e.split(":")[0]) for e in str(d.params.get("mana_plan") or "").split(",") if e]
+        assert len(used) == 5 and sum(1 for n in used if n in blue) >= 2, (key, used, d.rationale)
