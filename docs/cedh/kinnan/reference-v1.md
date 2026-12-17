@@ -8,7 +8,7 @@ manifest, and the Kinnan manifest adds the decklist and goldfish config.
 
 | Item | Value |
 |---|---|
-| Commit | `400cc2d` (branch `cedh-agent-v1`), git tag `Kinnan-Reference-v1` |
+| Commit | git tag `Kinnan-Reference-v1` on `efadd67` (branch `cedh-agent-v1`; manifest hashes taken at `400cc2d`, the frozen files identical) |
 | Agent | CCA-001 + SCS-001, `configs/agents/cca-001-scs.toml` |
 | Decklist | `decks/benchmark/cedh-pod-v1/kinnan.txt` (Kinnan, Bonder Prodigy; Jesse Musick, Bonfire Presents The Feast, 21 Nov 2026), pinned as published |
 | Engine | mage-bench `cbc30e40` with patches 0001-0012 (hashes in the manifest) |

@@ -80,7 +80,7 @@ def main() -> None:
                     missed += 1
                     lines.append(f"| {os.path.basename(g)} | {turn} | row {i} | {res.won}: {' ; '.join(res.sequence[:6])} "
                                  f"| {d.rationale[:120]} |")
-        print(f"{os.path.basename(g)}: checked {checked}, possible misses {missed} ({time.time() - t0:.0f} s)", flush=True)
+        print(f"{os.path.basename(g)}: total checked {checked}, possible misses {missed} ({time.time() - t0:.0f} s)", flush=True)
     lines += ["", f"Checked {checked} main-phase decisions in {len(games)} games: {missed} with a deep-search win "
               "on a turn the game did not end."]
     with open(args.out, "w", encoding="utf-8", newline="") as f:
