@@ -646,7 +646,14 @@ class CsiSpecialist(Specialist):
                 exiled = sum(1 for x in pl.get("exile") or [] if isinstance(x, dict) and
                              (x.get("face_down") or str(x.get("name") or "").lower().startswith("face down")))
         paid = queued + exiled
-        cap = max(0, int(self.p("csi_necro_hand", 18)) - len(s.hand))
+        # research note 6 (Joe, 17 Dec): sized by the end-step window. With an instant-speed enabler held open (Borne
+        # Upon a Wind, Valley Floodcaller, a Final Fortune whose extra turn wins) the cards are used at our end step
+        # before cleanup: pay big. Without one, cleanup bins all but seven: a moderate hand, at most ~10 cards
+        enabler = _end_step_enabler(s, ctx.catalogue)
+        if enabler:
+            cap = max(0, int(self.p("csi_necro_hand_open", 25)) - len(s.hand))
+        else:
+            cap = max(0, min(int(self.p("csi_necro_hand", 15)) - len(s.hand), int(self.p("csi_necro_closed", 10))))
         floor = self.p("csi_necro_life_floor", 10)
         key = {"choice": choice_key(c)}
         if paid >= cap or s.life - 1 < floor:
@@ -658,8 +665,9 @@ class CsiSpecialist(Specialist):
             # stacked nine activations, life 29 to 11)
             why = "a verified win this turn" if csi.base.win_now.won else "a spell on the stack resolves first"
             return [self.rec(key, -150.0, f"Necropotence: hold ({why})", csi_level=4)]
+        window = f"end-step window: {enabler}" if enabler else "no end-step window: cleanup keeps seven"
         return [self.rec(key, 22.0, f"Necropotence: pay 1 life for card {paid + 1} of {cap} (life {s.life}, floor "
-                         f"{floor:g}); no win this turn, the cards arrive at our end step", csi_level=5)]
+                         f"{floor:g}; {window}); no win this turn, the cards arrive at our end step", csi_level=5)]
 
     # -- priority --------------------------------------------------------------------------------------------
     def _priority(self, ctx: Context, csi) -> list[Recommendation]:
@@ -1329,6 +1337,17 @@ def _commander_cost(ctx: Context, name: str) -> str:
     e = ctx.catalogue.get(name) if ctx.catalogue else None
     base = (e or {}).get("mana_cost") or ""
     return ("{%d}" % (2 * tax[name]) if tax.get(name) else "") + base
+
+
+def _end_step_enabler(s: AState, cat) -> str:
+    """An instant-speed enabler we can still cast at our end step, after Necropotence's cards arrive: Borne Upon a
+    Wind ({1}{U}), Valley Floodcaller ({2}{U}, or already in play). '' when none (research note 6)."""
+    if "Valley Floodcaller" in s.battlefield:
+        return "Valley Floodcaller in play"
+    for name, cost in (("Borne Upon a Wind", "{1}{U}"), ("Valley Floodcaller", "{2}{U}")):
+        if name in s.hand and pay(s, parse(cost)) is not None:
+            return f"{name} with {cost} open"
+    return ""
 
 
 def _extra_turn_win(s: AState, V, cat) -> str:

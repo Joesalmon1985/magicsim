@@ -333,3 +333,12 @@ def test_wheel_under_necropotence_exiles_the_hand_and_tithe_makes_treasures():
     assert sum(1 for x in t.sources if x.name == "Treasure") == 3
     half = s.__class__(**{**s.__dict__, "tithe_rate": 0.0})
     assert not any(x.name == "Treasure" for x in next_turn(half, None).sources)
+
+
+def test_necropotence_is_sized_by_the_end_step_window():
+    # research note 6: Borne Upon a Wind or Valley Floodcaller held open lets the cards be used at our end step
+    from commander_lab.agents.csi.specialist import _end_step_enabler
+    a = csi_agent()
+    assert _end_step_enabler(_pkg_state(["Borne Upon a Wind"], 2), a.catalogue).startswith("Borne Upon a Wind")
+    assert _end_step_enabler(_pkg_state(["Borne Upon a Wind"], 0), a.catalogue) == ""
+    assert _end_step_enabler(_pkg_state([], 0, bf=["Valley Floodcaller"]), a.catalogue)

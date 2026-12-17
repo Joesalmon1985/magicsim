@@ -104,7 +104,7 @@ class SearchResult:
 
 
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
-               relevant: set[str] | None = None) -> SearchResult:
+               relevant: set[str] | None = None, memo: dict | None = None) -> SearchResult:
     """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins.
     Bounded by depth and node budget; repeated states are skipped (no cycles)."""
     budget = p.budget if budget is None else budget
@@ -133,7 +133,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
             return
         seen.add(k)
         for a in _ordered(actions(st, catalogue, rel), st):
-            nxt = apply(st, a, catalogue)
+            nxt = apply(st, replace(a, target="pile_any") if a.target == "pile" else a, catalogue)
             if nxt is None:
                 continue
             if a.target == "pile" and not nxt.won:
@@ -147,9 +147,14 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                     if nodes >= budget:
                         worst = None
                         break
-                    sub_r = search_win(x, catalogue, replace(p, depth=depth - 1),
-                                       min(400, max(1, budget - nodes)), rel)
-                    nodes += sub_r.nodes
+                    mk = ("pile", x.key(), x.library_size // 10, depth)
+                    sub_r = memo.get(mk) if memo is not None else None
+                    if sub_r is None:
+                        sub_r = search_win(x, catalogue, replace(p, depth=depth - 1),
+                                           min(200, max(1, budget - nodes)), rel, memo)
+                        nodes += sub_r.nodes
+                        if memo is not None:
+                            memo[mk] = sub_r
                     if not sub_r.won:
                         worst = None
                         break
@@ -200,8 +205,9 @@ def _tutor_relevance(s: AState, catalogue: Any) -> set[str]:
     fast mana (bounded branching)."""
     keep = {ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, "Flash Photography", "Dark Ritual", "Lotus Petal",
             "Cabal Ritual", "Mana Vault", "Sol Ring", "Ad Nauseam", "Necropotence", "Borne Upon a Wind"}
-    if ORACLE in s.graveyard or BREACH in s.graveyard or "Gifts Ungiven" in s.hand or "Intuition" in s.hand:
-        # Sevinne's Reclamation returns a binned Oracle or Breach (research notes 1 and 3)
+    if ORACLE in s.graveyard or BREACH in s.graveyard:
+        # Sevinne's Reclamation returns a binned Oracle or Breach (research notes 1 and 3; pile tutors always
+        # consider it: model._cast_options)
         keep.add(RECLAIM)
     return {c for c in s.library if c in keep}
 
@@ -258,17 +264,17 @@ class Valuer:
                 # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
                 # search for a win this turn keeps its full budget up to four times the decision budget
                 self.exhausted += 1
-                r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget))
+                r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget), memo=self.cache)
                 self.nodes += r.nodes
                 return r
             if self.strict:
                 # an evaluation's search ends with the allowance (not cached: a later search may go deeper)
                 left = max(self.p.spent_budget, cap - used)
                 if left < (budget or self.p.budget):
-                    r = search_win(s, self.catalogue, self.p, left)
+                    r = search_win(s, self.catalogue, self.p, left, memo=self.cache)
                     self.nodes += r.nodes
                     return r
-            r = search_win(s, self.catalogue, self.p, budget)
+            r = search_win(s, self.catalogue, self.p, budget, memo=self.cache)
             self.nodes += r.nodes
             self.cache[k] = r
         return r

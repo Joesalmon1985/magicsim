@@ -500,7 +500,7 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
     if fx == "tutor":
         cands = []
         for c in sorted(s.library):
-            if relevant is not None and c not in relevant:
+            if relevant is not None and c not in relevant and not (c == RECLAIM and k.params.get("kind") == "pile"):
                 continue
             if not tutor_can_find(name, c, catalogue):
                 continue
@@ -508,9 +508,11 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
         if k.params.get("kind") == "pile":
             out = [Act("cast", name, "pile", tuple(p)) for p in piles(cands, int(k.params.get("pile", 3)))]
             if k.params.get("bin"):
-                # Gifts Ungiven takes up to four: three (one to hand), or two with Breach in play (both binned, both
-                # escape; research note 1)
-                out += [Act("cast", name, "pile", tuple(p)) for p in piles(cands, 3)]
+                # Gifts Ungiven takes up to four: three (one to hand) when four pieces are not there, or two with
+                # Breach in play (both binned, both escape; research note 1). Bounded: every pile is proved against
+                # each split (bench b6a adn-l1: a 22-card Ad Nauseam hand took 21 s with every size offered)
+                if not out:
+                    out += [Act("cast", name, "pile", tuple(p)) for p in piles(cands, 3)]
                 if s.breach:
                     out += [Act("cast", name, "pile", tuple(p)) for p in piles(cands, 2)]
             return out
@@ -947,6 +949,10 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
         def split(to_hand: tuple[str, ...]) -> AState:
             return replace(s, hand=s.hand + to_hand, graveyard=s.graveyard | (set(pile) - set(to_hand)),
                            library=s.library - set(pile), library_size=s.library_size - len(pile), life=life)
+
+        if a.target == "pile_any":
+            # search_win proves the pile against every split itself (pile_splits): any one split will do here
+            return split(tuple(sorted(pile))[:get])
 
         def worst_first(to_hand: tuple[str, ...]) -> tuple:
             return (may_win(split(to_hand), catalogue), sum(_piece_rank(c, s) for c in to_hand), to_hand)
