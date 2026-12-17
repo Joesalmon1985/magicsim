@@ -108,7 +108,11 @@ class SeatController(threading.Thread):
     def run(self) -> None:
         try:
             self.player.on_game_start(self.info)
-            result = self._engine("pass_priority", {})
+            # Wait for the first decision without passing it. A bare pass_priority passes the first priority it meets;
+            # that was harmless while every game began with a mulligan question, but a scenario game (engine patch
+            # 0011) has none, so the pilot lost its first main phase (line bench s0a). A step yield to the earliest
+            # step returns at the first decision instead.
+            result = self._engine("pass_priority", {"until": "upkeep"})
             while not self.stop_event.is_set():
                 if result.get("game_over") or result.get("player_dead"):
                     self.finished_reason = "game_over" if result.get("game_over") else "player_dead"
