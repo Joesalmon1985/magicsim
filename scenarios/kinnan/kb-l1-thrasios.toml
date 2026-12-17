@@ -1,0 +1,9 @@
+line = "kinnan_basalt"
+level = 1
+expect = "win"
+own_turns = 1
+note = "engine and Thrasios on board, Finale on top of the library"
+[position.Kinnan]
+hand = []
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island", "Breeding Pool"]
+library_top = ["Island", "Finale of Devastation"]

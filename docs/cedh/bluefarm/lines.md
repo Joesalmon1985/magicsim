@@ -148,14 +148,20 @@ Tataru Taru ({1}{W}: draws a card when it enters) or Tymna's draw ("at the begin
 phases, you may pay X life, X = opponents dealt combat damage this turn; draw X") brings it to hand. The model draws from the known top (Borne). Tymna's same-turn draw is not in the win
 search (counted only for next turn).
 
-### C3. Gifts Ungiven / Intuition piles. Status: supported (opponent modelled as choosing the worst pile card for us)
+### C3. Gifts Ungiven / Intuition piles as Breach packages. Status: supported (proved against every split; 17 Dec)
 
-- Intuition ({2}{U}, instant): three cards; the inert seat now hands over the least valuable by a fixed ranking and
-  bins the others (step 0). With Breach in play (or Sevinne's Reclamation, Mnemonic Betrayal) the binned cards stay
-  reachable. A pile of three cards that each complete the line (for example Consultation, Tainted Pact and a tutor
-  with Oracle in hand) guarantees a piece.
-- Gifts Ungiven ({3}{U}, instant): four different cards; the opponent bins the two most valuable; we get the other
-  two. A pile of four line pieces guarantees two of them, the two the ranking values least.
+The opponent who splits the pile is treated as adversarial (research note 1): the planner proves a pile against every
+split it can choose (`planner.search_win` with `model.pile_splits`), and the plan ends at the pile; the next decision
+plays the split that was chosen.
+- Intuition ({2}{U}, instant): three cards, one to our hand, two binned. Package: Underworld Breach, Lion's Eye
+  Diamond and Sevinne's Reclamation (with Brain Freeze and the Oracle reachable). Any card to hand leaves the loop:
+  Breach is cast; or Reclamation returns the binned Breach; or LED in hand and Reclamation (flashback) for Breach.
+- Gifts Ungiven ({3}{U}, instant): up to four cards, two binned, the rest to hand. Package: Breach, LED, Brain Freeze
+  and Reclamation. The "LED and Brain Freeze to hand" split needs Reclamation's flashback ({4}{W}) for the binned
+  Breach: about nine mana with Gifts itself (bench pkg-l3-gifts4; seven lands are not enough).
+- With Breach already in play: Gifts for LED and Brain Freeze only, both binned, both escape (bench
+  pkg-l3-gifts2-breach).
+- With the Oracle in hand and Consultation and Pact in the library, a pile holding both partners wins on any split.
 
 ## D. Engines that set up a win
 
@@ -165,6 +171,9 @@ search (counted only for next turn).
 the top card of your library face down. Put that card into your hand at the beginning of your next end step."
 - BBB: Dark Ritual ({B} → {B}{B}{B}), Cabal Ritual, Rain of Filth (sacrificing lands for {B}), Lotus Petal, Chrome Mox
   imprinting a black card, Beseech's free cast (C1). Mana Vault and Sol Ring are colourless: no help with BBB.
+- Sized by the end-step window (research note 6, 17 Dec): with Borne Upon a Wind or Valley Floodcaller castable at
+  our end step, pay up to a hand of 25; without, at most 10 cards and a hand of 15. Necropotence exiles every
+  discarded card: LED's crack and Wheel's discard lose the hand (the model exiles it).
 - Joe (16 Dec): pay to a hand of about 15–20 while life stays at 10 or more. The cards arrive at our end step and
   cleanup discards to 7 (exiled by Necropotence). So the pilot should pay for enough to find the win, act at the end
   step with instants and flash (Borne Upon a Wind, Valley Floodcaller, Gifts, Intuition, Vampiric), or keep the best 7.
@@ -184,17 +193,31 @@ Petal, Chrome Mox, Sol Ring).
 {2}{R}, sorcery: each player discards their hand and draws seven. Cast when the hand is dead or spent; with Breach see
 B3.
 
-### D4. Final Fortune. Status: not a line here
+### D4. Final Fortune. Status: only with a proved extra-turn win (17 Dec)
 
-{R}{R}, instant: an extra turn, and we lose at its end. With a win in hand next turn and no time, never needed in a
-goldfish; it is an emergency card. Not a goldfish line.
+{R}{R}, instant: an extra turn, and we lose at its end. CSI vetoes it (L3) unless the planner proves a win in the
+extra turn from the cards already held (its draw is not counted): `specialist._extra_turn_win`. Research note 6 pairs
+it with Necropotence (pay big, then the extra turn with all the cards); the cast is allowed once the proof holds.
+lel-dev40h g36: the staple cast it with {U}{U} and no {B} for Consultation, and lost.
 
-### D5. Rhystic Study, Mystic Remora, Esper Sentinel, Smothering Tithe, Faerie Mastermind, Kraum's draw. Status: idle against inert seats
+### D5. Rhystic Study, Mystic Remora, Esper Sentinel, Faerie Mastermind, Kraum's draw. Status: idle against inert seats
 
-They trigger on opponents' spells or draws, which inert seats never make (rules unchanged; valued from the observed
-opponents, review section 2). Tataru Taru draws one card as it enters. Sevinne's Reclamation ({2}{W}) returns a
-permanent card with mana value 3 or less from our graveyard to the battlefield (LED, Petal, a fetch land; copied when
-flashed back): a small enabler, not a line.
+They trigger on opponents' spells, which inert seats never cast (rules unchanged; valued from the observed opponents,
+review section 2). Tataru Taru draws one card as it enters.
+
+### D6. Smothering Tithe. Status: supported (17 Dec)
+
+A Treasure per opponent draw unless they pay {2}. Inert seats answer every ask "no", so they never pay: three
+Treasures a round from their draw steps and twenty-one per Wheel of Fortune (research note 5). The model counts the
+rate CSI has observed since Tithe entered (Treasures gained per opponent card drawn, seat-visible; 0.5 before three
+draws), so in pods it follows what opponents actually do.
+
+### D7. Sevinne's Reclamation. Status: supported (17 Dec)
+
+{2}{W} sorcery, flashback {4}{W}: return target permanent card of mana value 3 or less from our graveyard to the
+battlefield. Thassa's Oracle returned enters with its trigger, answered by Consultation or Tainted Pact (research
+note 3; bench reclaim-l1-oracle, reclaim-l2-flashback). Breach returned starts the loop (C3). The Oracle reaches the
+graveyard by a pile, LED's discard, Gamble or a mill.
 
 ## E. Mana enablers (they make the lines castable sooner)
 

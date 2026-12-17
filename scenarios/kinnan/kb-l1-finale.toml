@@ -1,0 +1,8 @@
+line = "kinnan_basalt"
+level = 1
+expect = "win"
+own_turns = 1
+note = "engine on board, Finale in hand, GG from lands, two dorks to attack"
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island", "Breeding Pool"]

@@ -1187,7 +1187,9 @@ def may_win(s: AState, catalogue: Any) -> bool:
         return True
     # a pile tutor finds the whole Breach package at once: Gifts Ungiven or Intuition with Breach, LED, Brain Freeze
     # and Sevinne's Reclamation (research note 1; search_win proves the pile against every split)
-    pile_tutor = ("Gifts Ungiven" in hand or "Intuition" in hand) and mm >= 4
+    # (with Breach in play, Gifts for LED and Brain Freeze; otherwise the package needs Sevinne's Reclamation)
+    pile_tutor = ("Gifts Ungiven" in hand or "Intuition" in hand) and (
+        (s.breach and mm >= 4) or (mm >= 6 and (RECLAIM in hand or RECLAIM in s.graveyard or RECLAIM in s.library)))
     if reach(BREACH) + reach(LED) + reach(FREEZE) <= (3 if pile_tutor else 1 if tutors else 0) \
             and reach(ORACLE) < 9 and mm >= 2:
         return True

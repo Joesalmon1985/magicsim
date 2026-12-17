@@ -1,0 +1,8 @@
+line = "kinnan_basalt"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Fabricate finds Basalt Monolith, then the loop and Finale"
+[position.Kinnan]
+hand = ["Fabricate", "Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island", "Breeding Pool", "Yavimaya Coast", "Command Tower", "Sol Ring"]

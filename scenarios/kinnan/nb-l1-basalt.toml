@@ -1,0 +1,8 @@
+line = "nyxbloom_basalt"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Nyxbloom and Basalt Monolith, Finale in hand"
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Nyxbloom Ancient", "Basalt Monolith", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island", "Breeding Pool"]

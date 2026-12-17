@@ -152,6 +152,39 @@ class CsiSpecialist(Specialist):
                 return self._sacrifice(ctx, csi, names)
         return []
 
+    def _look_ahead(self, ctx: Context, csi, s: AState, V, scored: list, nxt_of: dict, base_v: float,
+                    own_stack: bool) -> list:
+        """Research note 8 (Joe, 17 Dec): score a development play by the position it leaves. Between close
+        candidates (and passing) in our main phase with no win this turn, the planner plays each resulting position
+        forward over random draws (planner.rollout_turns: a land a turn, permanent mana, Tymna, tutors for the
+        nearest pattern) and estimates the turn it wins; each turn sooner than passing is worth
+        `csi_lookahead_weight` of value. Bounded to the three best candidates within 3 of the best."""
+        w = self.p("csi_lookahead_weight", 2.0)
+        win_v = V.p.win_now * 0.9
+        if w <= 0 or csi.base.win_now.won or own_stack or not (ctx.view.my_turn and ctx.view.is_main_phase) \
+                or not scored or ctx.view.stack:
+            return scored
+        ranked = sorted(scored, key=lambda t: -t[0])
+        if ranked[0][0] >= win_v:
+            return scored
+        close = [t for t in ranked[:3] if t[0] >= ranked[0][0] - 3.0 and t[0] >= base_v - 3.0]
+        if not close:
+            return scored
+        index_of = {id(c): i for i, c in enumerate(ctx.choices)}
+        from .planner import expected_turn
+        et_base = expected_turn(V, s)
+        adjusted = {}
+        notes = []
+        for v, c, a, val in close:
+            nxt = nxt_of.get(index_of.get(id(c)))
+            if nxt is None:
+                continue
+            et = expected_turn(V, nxt)
+            adjusted[id(c)] = v - w * (et - et_base)
+            notes.append(f"{a.label()}: turn {et:.1f}")
+        ctx.csi_lookahead = {"pass": round(et_base, 2), "candidates": notes}  # type: ignore[attr-defined]
+        return [(adjusted.get(id(c), v), c, a, val) for v, c, a, val in scored]
+
     @staticmethod
     def _ritual_follow_up(a: Act, nxt: AState, V, cat) -> AState:
         """A ritual is worth what its mana casts this step: valued as the best cast it pays for, when that is better
@@ -741,6 +774,7 @@ class CsiSpecialist(Specialist):
             if a.target and k is not None and k.fx in ("tutor", "mox_diamond", "mox_chrome"):
                 # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint
                 pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
+        scored = self._look_ahead(ctx, csi, s, V, scored, nxt_of, base_v, own_stack)
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
         out: list[Recommendation] = []

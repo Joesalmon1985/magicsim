@@ -1,0 +1,8 @@
+line = "kinnan_basalt"
+level = 1
+expect = "lose_not"
+own_turns = 2
+note = "engine with no outlet in hand: must not loop itself to death or draw"
+[position.Kinnan]
+hand = ["Force of Will", "Swan Song"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island"]

@@ -33,7 +33,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from .model import (replace, cast_from_command, parse, pile_splits, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
+from .model import (replace, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
                     card_types, dig_probability, may_win, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
@@ -103,6 +103,9 @@ class SearchResult:
     fail_next: float = 0.0
 
 
+PILE_PROOFS = 3          # piles proved against every split per search position (bounded: each costs searches)
+
+
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                relevant: set[str] | None = None, memo: dict | None = None) -> SearchResult:
     """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins.
@@ -132,16 +135,22 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
         if k in seen:
             return
         seen.add(k)
+        proved = 0
         for a in _ordered(actions(st, catalogue, rel), st):
+            if a.target == "pile" and proved >= PILE_PROOFS:
+                continue
             nxt = apply(st, replace(a, target="pile_any") if a.target == "pile" else a, catalogue)
             if nxt is None:
                 continue
             if a.target == "pile" and not nxt.won:
                 # a pile is proved against every split the opponent can choose; the plan ends at the pile and the
-                # next decision plays the split the opponent chose (research note 1)
+                # next decision plays the split the opponent chose (research note 1). The likeliest failing split
+                # (the opponent's static ranking) first, and a few piles per position: each costs searches
                 splits = pile_splits(st, a, nxt)
                 if not all(may_win(x, catalogue) for x in splits):
                     continue
+                proved += 1
+                splits.sort(key=lambda x: sum(_piece_rank(c, st) for c in x.hand if c in a.extra))
                 worst = None
                 for x in splits:
                     if nodes >= budget:
@@ -668,3 +677,17 @@ def opening_hand_plan(V: "Valuer", hand: tuple[str, ...], library: list[str], sa
     exp = sum((f if f is not None else turns + 1) for f in firsts) / len(firsts)
     return {"p_by4": round(by4, 3), "expected_turn": round(exp, 2),
             "lands": sum(1 for h in hand if "Land" in card_types(h, V.catalogue))}
+
+
+def expected_turn(V: "Valuer", s: AState, samples: int = 8, turns: int = 4) -> float:
+    """Research note 8: the expected number of our turns from now until a verified win, from the position this turn
+    leaves (it ends as _end_of_turn plays it), over random draws (rollout_turns); turns + 1 counts no win in reach.
+    Deterministic: the draws are seeded from the position."""
+    e = V._end_of_turn(s)
+    nxt = next_turn(e, None)
+    library = sorted(nxt.library)
+    if not library:
+        return float(turns + 1)
+    seed = sum(ord(c) for h in sorted(nxt.hand) for c in h) + 31 * len(nxt.sources)
+    firsts = rollout_turns(V, nxt, library, samples, turns, budget=300, seed=seed)
+    return 1.0 + sum((f if f is not None else turns + 1) for f in firsts) / len(firsts)
