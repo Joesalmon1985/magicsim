@@ -333,3 +333,26 @@ def test_a_lethal_attack_is_not_tapped_for_mana_before_combat():
     req.player_name = "RogThras"
     d = a.decide(req)
     assert d.params.get("choice") == "no", d.rationale
+
+
+def test_a_planned_flashback_is_paid_the_way_the_plan_paid_it():
+    # pod round 4 g24, BlueFarm's own records (rows 150-164): verified win 'Ancient Tomb, flashback Sevinne's
+    # Reclamation -> Thassa's Oracle, Demonic Consultation'; the flashback went without a mana plan, the engine paid
+    # {4}{W} with City of Brass, Underground Sea, Badlands and Tundra, and Consultation had no {B} left
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    rows = json.loads((ROOT / "tests/fixtures/pod-r4-bluefarm.json").read_text(encoding="utf-8"))
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001.toml"))
+    cmd, decklist = deck_lines("bluefarm")
+    a.on_game_start(SeatInfo(game_id="t", seat=rows["g24-150"]["seat"], name="BlueFarm", commander=" + ".join(cmd),
+                             decklist=decklist))
+    d = None
+    for i in range(150, 165):
+        req = _replay(rows[f"g24-{i}"])
+        req.player_name = "BlueFarm"
+        d = a.decide(req)
+    used = {e.split(":")[0] for e in str(d.params.get("mana_plan") or "").split(",") if e}
+    black = {"p46", "p173", "p238"}                    # City of Brass, Badlands, Underground Sea
+    assert "p170" in used and black - used, (d.params, d.rationale)

@@ -2331,13 +2331,19 @@ def payment_prompt(ctx: Context) -> tuple:
 def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
     """The model's payment for a cast in a verified win, for the player's mana plan (csi-dev40a g36: the engine's
     auto-pay spent Watery Grave, the last {B}, on Thassa's Oracle, and Demonic Consultation could not follow)."""
-    if a.kind not in ("cast", "escape") or ("free" in a.extra and a.card != "Beseech the Mirror"):
+    if a.kind not in ("cast", "escape", "flashback") or ("free" in a.extra and a.card != "Beseech the Mirror"):
         # Beseech's 'free' is its bargain (the find is cast free), not Beseech itself: it is paid, and the bargain
         # sacrifices the mana artifact the model spent (bench b1 beseech-l1-oracle: the engine paid with Watery
         # Grave, Sol Ring was sacrificed untapped, and the free Oracle had no Consultation mana behind it)
         return
     trace: list = []
     cost = card_cost(a.card, ctx.catalogue)
+    if a.kind == "flashback":
+        # Sevinne's Reclamation's flashback {4}{W}, as the model pays it (pod round 4 g24: no plan was sent, the
+        # engine paid with City of Brass, Underground Sea, Badlands and Tundra, and the plan's Demonic Consultation
+        # had no {B} left; Ancient Tomb's second {C} went unused)
+        from .model import RECLAIM_FLASHBACK
+        cost = parse(RECLAIM_FLASHBACK)
     k = knowledge(a.card)
     if k is not None and k.params.get("kind") == "x_battlefield" and a.target and not k.params.get("sacrifice"):
         # an X tutor pays X (its target's mana value) with the cast: the plan pays all of it (bench k5
