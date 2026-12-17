@@ -84,7 +84,7 @@ def classify(row: dict, name: str, cat: Catalogue) -> tuple[str, str, set[str]] 
     if not choices:
         return None
     view = build_view(request(row, name), cat)
-    view.stack = list(reversed(view.stack or []))          # top first, as the pilot sees it (player.decide)
+    view.stack = list(reversed(view.stack or []))          # as the pilot sees it (player.decide): top last
     castable = {str(c.get("name")) for c in choices if c.get("action") in ("cast", "activate")}
     threats = strat.stack_threats(view)
     if threats and threats[0].score >= 0.8:
@@ -102,10 +102,11 @@ def classify(row: dict, name: str, cat: Catalogue) -> tuple[str, str, set[str]] 
             and str(it.get("name")) in pieces]
     theirs = [it for it in stack if str(it.get("owner") or "") not in ("", name) and not it.get("ability_text")
               and str(it.get("name")) in COUNTERS]
-    if ours and theirs and stack.index(theirs[0]) < stack.index(ours[0]):
-        ok = {n for n in castable if n in COUNTERS and can_counter(n, str(theirs[0].get("name")), cat)}
+    above = [it for it in theirs if ours and stack.index(it) > stack.index(ours[-1])]
+    if above:
+        ok = {n for n in castable if n in COUNTERS and can_counter(n, str(above[-1].get("name")), cat)}
         if ok:
-            return "protect", f"our {ours[0].get('name')} under {theirs[0].get('name')}", ok
+            return "protect", f"our {ours[-1].get('name')} under {above[-1].get('name')}", ok
     return None
 
 

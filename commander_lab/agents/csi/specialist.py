@@ -450,13 +450,13 @@ class CsiSpecialist(Specialist):
         loses us the game unless paid. With an opposing engine assembled on the battlefield (Kinnan and Basalt
         Monolith), bounce or remove a piece."""
         st = getattr(ctx, "csi_strategy", None)
-        if st is None or st.name not in ("stop_win", "conserve"):
+        if st is None or st.name not in ("disrupt", "conserve"):
             return self._stop_combo(ctx)
         cat = getattr(ctx, "catalogue", None)
         out: list[Recommendation] = []
-        if st.name == "stop_win" and st.expert == "combat":
+        if st.name == "disrupt" and st.expert == "combat":
             return self._stop_combat(ctx, st)
-        if st.name == "stop_win":
+        if st.name == "disrupt":
             t = st.threats[0]
             ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
                              and can_counter(_name(c), t.target, cat)),
@@ -543,6 +543,9 @@ class CsiSpecialist(Specialist):
         """Protect our win: an opposing counterspell on the stack over one of our line's spells (Thassa's Oracle,
         Consultation, Breach, Brain Freeze, Basalt Monolith ...) is countered in turn (level 2). Pact of Negation
         last."""
+        st = getattr(ctx, "csi_strategy", None)
+        if st is not None and st.name != "protect":
+            return []                 # the selector chose another executioner (its weights)
         stack = ctx.view.stack or []
         pieces = {strat.ORACLE, *strat.LIBRARY_EXILERS} | {p for _i, pc, _o in strat.combo_lines() for p in pc}
         ours = [it for it in stack if _ours_item(ctx, it) and not it.get("ability_text") and str(it.get("name")) in pieces]

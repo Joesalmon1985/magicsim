@@ -155,6 +155,12 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_stats["tutor_targets"].append(f"T{ctx.view.turn} {src}->{name}")
 
     # -- decisions ----------------------------------------------------------------------------------------------
+    def strategy_weights(self) -> dict[str, float]:
+        """The deck's executioner weights from the agent config: sw_<deck>_<executioner> (scripts/csi_config.py)."""
+        from .strategy import DEFAULT_WEIGHTS
+        deck = self.deck or "any"
+        return {e: float(self._param(f"sw_{deck}_{e}", v)) for e, v in DEFAULT_WEIGHTS.items()}
+
     def decide(self, req: DecisionRequest) -> Decision:
         t0 = time.perf_counter()
         view = build_view(req, self.catalogue)
@@ -189,7 +195,7 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority" and plan_rec is None:
             # the strategy layer (strategy.py): one overall strategy for this decision, from public information
             try:
-                strategy = choose_strategy(view, kind, csi, ctx.choices, self.catalogue)
+                strategy = choose_strategy(view, kind, csi, ctx.choices, self.catalogue, self.strategy_weights())
                 ss = self.csi_stats.setdefault("strategies", {})
                 ss[strategy.name] = ss.get(strategy.name, 0) + 1
             except Exception as e:  # noqa: BLE001

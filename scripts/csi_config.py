@@ -49,6 +49,23 @@ CSI_PARAMS = [
     ("csi_target_shortlist", 14, "tutor targets valued with the next-turn horizon"),
 ]
 
+# executioner weights per deck (brief addendum, Joe 17 Dec 20:40): the selector picks the executioner with the highest
+# weight x signal (commander_lab/agents/csi/strategy.py). The defaults reproduce pod round 1's fixed order; training
+# tunes these by a deterministic search over registered seeds
+EXECUTIONER_WHY = {
+    "protect": "win protection: counter their counter over our win",
+    "disrupt": "win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)",
+    "win": "the win executioner: a verified win this turn (turn plan and win search)",
+    "conserve": "hold an answer's mana while an opponent is close (signal = threat 0.5-1.0)",
+    "develop_mana": "development when the nearest route lacks mana",
+    "develop_cards": "development otherwise (the valuer)",
+}
+STRATEGY_DEFAULTS = {"protect": 3.0, "disrupt": 2.0, "win": 1.5, "conserve": 1.0, "develop_mana": 0.45,
+                     "develop_cards": 0.4}
+for _deck in ("bluefarm", "kinnan", "rogthras", "sisay"):
+    for _e, _v in STRATEGY_DEFAULTS.items():
+        CSI_PARAMS.append((f"sw_{_deck}_{_e}", _v, f"{_deck}: {EXECUTIONER_WHY[_e]}"))
+
 
 # reference genes CSI-001 sets differently (the reference keeps its own value)
 CSI_OVERRIDES = {

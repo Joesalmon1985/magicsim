@@ -114,6 +114,101 @@ def winning_rows(rs: list[dict], winner: str) -> list[dict]:
                                  str(x.get("name")) in names for x in (r.get("observation") or {}).get("stack") or [])]
 
 
+COMBAT_ANSWERS = {"Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Pongify", "Dismember",
+                  "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization"}
+ENGINE_ABORTS = ("step not offered", "payment or engine refused")
+EXEC = {"stop_win": "disrupt"}        # round 1's name for the disrupt executioner
+
+
+def _line_pieces() -> set[str]:
+    from commander_lab.agents.csi.strategy import LIBRARY_EXILERS, ORACLE, combo_lines
+    return {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
+
+
+def wins_now(spell: str, battlefield: set[str]) -> bool:
+    """Our spell wins or completes a known line with the other pieces on our battlefield."""
+    from commander_lab.agents.csi.strategy import LIBRARY_EXILERS, ORACLE, combo_lines
+    if spell == ORACLE or (spell in LIBRARY_EXILERS and ORACLE in battlefield):
+        return True
+    return any(spell in pc and len(pc) >= 2 and all(p in battlefield for p in pc if p != spell)
+               for _i, pc, _o in combo_lines())
+
+
+FREE_COUNTERS = {"Pact of Negation", "Force of Will", "Force of Negation", "Fierce Guardianship", "Mental Misstep",
+                 "Mindbreak Trap", "Deflecting Swat"}
+
+
+def protect_misses(rs: list[dict], name: str) -> list[dict]:
+    """Rows where one of our line's spells was under an opposing counter (the observation's stack is top first), a
+    counter was castable, and the pilot cast none."""
+    pieces = _line_pieces()
+    out = []
+    for r in rs:
+        st = (r.get("observation") or {}).get("stack") or []
+        if len(st) < 2 or r.get("decision_type") != "GAME_SELECT":
+            continue
+        bf = {str(c.get("name")) for c in me_obs(r).get("battlefield") or []}
+        ours = [i for i, it in enumerate(st) if it.get("owner") == name and str(it.get("name")) in pieces
+                and wins_now(str(it.get("name")), bf)]
+        theirs = [i for i, it in enumerate(st) if it.get("owner") not in (None, name) and str(it.get("name")) in COUNTER_NAMES]
+        if not ours or not any(i < ours[0] for i in theirs):
+            continue
+        castable = {str(c.get("name")) for c in (r.get("legal") or {}).get("choices") or []
+                    if c.get("action") == "cast" and str(c.get("name")) in COUNTER_NAMES}
+        if castable and chosen_name(r) not in COUNTER_NAMES:
+            out.append(r)
+    return out
+
+
+def attribute(x: dict, rs: list[dict], agent: dict, final_turn: int) -> tuple[str, str, str]:
+    """(executioner, verdict, why) for one loss (brief addendum point 3). Verdicts: misplay (the right executioner
+    was selected, or had to act, and missed or misplayed: a competence problem), selection (another executioner was
+    selected when this one was needed: a weight or selector problem), outmatched (no executioner of this deck could
+    have stopped it from what the seat held), stalled."""
+    cause = x["cause"]
+    if cause == "stalled":
+        return "-", "stalled", ""
+    if cause == "self-inflicted":
+        last = next((strategy_of(r) for r in reversed(rs) if strategy_of(r)), None) or {}
+        return EXEC.get(last.get("name"), last.get("name") or "win"), "misplay", x["detail"]
+    tp = ((agent or {}).get("csi") or {}).get("turn_plans") or {}
+    aborts = {k: v for k, v in (tp.get("aborted") or {}).items() if any(a in k for a in ENGINE_ABORTS)}
+    if aborts:
+        return "win", "misplay", "verified win dropped: " + ", ".join(f"{k} x{v}" for k, v in aborts.items())
+    miss = protect_misses(rs, x["deck"])
+    if miss:
+        return "protect", "misplay", f"our win countered with a counter castable (turn {miss[-1].get('turn')})"
+    if cause == "answer not used":
+        return "disrupt", "misplay" if "disrupt" in x["detail"] or "stop a win" in x["detail"] else "selection", x["detail"]
+    if cause == "answered, still lost":
+        return "disrupt", "outmatched", x["detail"]
+    fin = [r for r in rs if (r.get("turn") or 0) == final_turn]
+    hand = {str(h.get("name")) for h in me_obs(fin[-1] if fin else (rs[-1] if rs else {})).get("hand") or []}
+    if cause == "no answer castable":
+        held = sorted((hand & COUNTER_NAMES) - FREE_COUNTERS)
+        if held:
+            return "conserve", "selection", f"held {', '.join(held)} with no mana to cast it: development over conserve"
+        free = sorted(hand & FREE_COUNTERS)
+        return "disrupt", "outmatched", (f"held {', '.join(free)} but got no window (an ability or a spell it cannot "
+                                         "counter)" if free else "no answer in hand")
+    if cause == "combat lethal":
+        if "answer used" in x["detail"]:
+            return "disrupt", "outmatched", x["detail"]
+        dturn = (rs[-1].get("turn") or 0) if rs else 0
+        lethal = [r for r in rs if (r.get("turn") or 0) == dturn and (r.get("observation") or {}).get("combat")]
+        castable = {str(c.get("name")) for r in lethal for c in (r.get("legal") or {}).get("choices") or []
+                    if str(c.get("name")) in COMBAT_ANSWERS and c.get("action") in ("cast", "activate")}
+        if castable:
+            return "disrupt", "misplay", f"lethal attack with {', '.join(sorted(castable))} castable"
+        held = sorted(hand & COMBAT_ANSWERS)
+        if held:
+            return "conserve", "selection", f"held {', '.join(held)} with no way to cast it in combat"
+        return "disrupt", "outmatched", "no answer to the attack in hand"
+    if cause == "not seen":
+        return "disrupt", "misplay", "a win the strategy layer has no rule for: " + x["detail"]
+    return "disrupt", "outmatched", x["detail"]
+
+
 def classify(d: Path) -> list[dict]:
     g = json.loads((d / "game.json").read_text(encoding="utf-8"))
     seats = {s["name"]: s["seat"] for s in g["seats"]}
@@ -136,7 +231,7 @@ def classify(d: Path) -> list[dict]:
         if info.get("combat") and rs:
             dturn = rs[-1].get("turn") or 0      # decision rows count rounds; the game log counts every turn
             seen = [strategy_of(r) for r in rs if (r.get("turn") or 0) == dturn]
-            seen = [s for s in seen if s and s.get("name") == "stop_win" and "combat" in str(s.get("reason"))]
+            seen = [s for s in seen if s and s.get("name") in ("stop_win", "disrupt") and "combat" in str(s.get("reason"))]
             used = [r for r in rs if (r.get("turn") or 0) == dturn and "stop a win" in str(r.get("rationale"))
                     and "attack" in str(r.get("rationale"))]
             who, n = info.get("attacker") or ("?", "?")
@@ -170,9 +265,9 @@ def classify(d: Path) -> list[dict]:
             continue
         fin = [r for r in rs if (r.get("turn") or 0) == final_turn]
         stops = [(r, strategy_of(r)) for r in fin]
-        stops = [(r, s) for r, s in stops if s and s.get("name") == "stop_win"]
+        stops = [(r, s) for r, s in stops if s and s.get("name") in ("stop_win", "disrupt")]
         countered = [r for r, _s in stops if chosen_name(r) in COUNTER_NAMES]
-        castable = [(r, s) for r, s in stops if s.get("expert") == "stop_win"]
+        castable = [(r, s) for r, s in stops if s.get("expert") in ("stop_win", "stack")]
         if countered:
             cause = "answered, still lost"
             detail = f"countered with {', '.join(sorted({chosen_name(r) for r in countered}))}; threat: {stops[0][1]['reason'][:120]}"
@@ -193,6 +288,11 @@ def classify(d: Path) -> list[dict]:
             cause = "not seen"
             detail = "no win seen on the stack on the winner's final turn" if has_layer else "no strategy layer"
         out.append({"game": d.name, "deck": name, "winner": winner, "cause": cause, "detail": detail, "how": how})
+    agents = json.loads((d / "agents.json").read_text(encoding="utf-8")) if (d / "agents.json").exists() else {}
+    for x in out:
+        seat = seats.get(x["deck"])
+        x["executioner"], x["verdict"], x["why"] = attribute(x, rows(d, seat) if seat is not None else [],
+                                                             agents.get(str(seat)) or {}, final_turn)
     return out
 
 
@@ -215,9 +315,28 @@ def main() -> None:
              "|---|" + "---|" * (len(causes) + 1)]
     for deck in sorted(by):
         lines.append(f"| {deck} | " + " | ".join(str(by[deck][c]) for c in causes) + f" | {sum(by[deck].values())} |")
-    lines += ["", "| Game | Deck | Winner | Cause | Detail | Winner's last plays |", "|---|---|---|---|---|---|"]
+    verdicts = ["misplay", "selection", "outmatched", "stalled"]
+    vd = defaultdict(Counter)
+    ve = defaultdict(Counter)
     for x in losses:
-        lines.append(f"| {x['game'][-9:]} | {x['deck']} | {x['winner']} | {x['cause']} | {x['detail']} | {x.get('how', '')} |")
+        vd[x["deck"]][x.get("verdict", "-")] += 1
+        ve[(x["deck"], x.get("executioner", "-"))][x.get("verdict", "-")] += 1
+    lines += ["", "## Selection versus misplay", "",
+              "misplay: the right executioner was selected (or had to act) and missed or misplayed (competence); "
+              "selection: another executioner was selected when this one was needed (weights); outmatched: nothing "
+              "the seat held could have stopped it.", "",
+              "| Deck | " + " | ".join(verdicts) + " |", "|---|" + "---|" * len(verdicts)]
+    for deck in sorted(vd):
+        lines.append(f"| {deck} | " + " | ".join(str(vd[deck][v]) for v in verdicts) + " |")
+    lines += ["", "| Deck | Executioner | misplay | selection | outmatched |", "|---|---|---|---|---|"]
+    for (deck, ex) in sorted(ve):
+        c = ve[(deck, ex)]
+        lines.append(f"| {deck} | {ex} | {c['misplay']} | {c['selection']} | {c['outmatched']} |")
+    lines += ["", "| Game | Deck | Winner | Cause | Executioner | Verdict | Detail | Winner's last plays |",
+              "|---|---|---|---|---|---|---|---|"]
+    for x in losses:
+        lines.append(f"| {x['game'][-9:]} | {x['deck']} | {x['winner']} | {x['cause']} | {x.get('executioner', '')} | "
+                     f"{x.get('verdict', '')} | {x.get('why') or x['detail']} | {x.get('how', '')} |")
     text = "\n".join(lines) + "\n"
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")

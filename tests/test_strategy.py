@@ -32,7 +32,7 @@ def test_an_opposing_oracle_on_the_stack_with_a_counter_in_hand_is_stop_a_win():
     v = view(stack=[{"name": "Thassa's Oracle", "controller": "Kinnan"}],
              hand=[("Force of Will", "{3}{U}{U}"), ("Brainstorm", "{U}")])
     s = strat.choose(v, "priority", csi(won="oracle"), [FOW])
-    assert s.name == "stop_win" and s.expert == "stop_win" and s.threats[0].target == "Thassa's Oracle"
+    assert s.name == "disrupt" and s.expert == "stack" and s.threats[0].target == "Thassa's Oracle"
 
 
 def test_no_threat_and_a_verified_win_is_win():
@@ -109,7 +109,7 @@ def test_lethal_attackers_declared_at_us_are_a_full_threat_and_bounce_is_the_ans
                                            {"name": "Llanowar Elves", "id": "p2", "power": "1"}]}],
                     hand=[("Chain of Vapor", "{U}")])
     s = strat.choose(v, "priority", None, [{"action": "cast", "name": "Chain of Vapor", "id": "h1"}])
-    assert s.name == "stop_win" and s.expert == "combat" and s.threats[0].target == "Hullbreaker Horror", s.reason
+    assert s.name == "disrupt" and s.expert == "combat" and s.threats[0].target == "Hullbreaker Horror", s.reason
 
 
 def test_lethal_on_board_before_their_combat_counts_our_blockers():
@@ -126,3 +126,27 @@ def test_a_combat_pressure_signal_with_an_answer_held_is_conserve():
     v = combat_view([creature("A", 6), creature("B", 6)], life=10, active="Sisay", hand=[("Snapback", "{1}{U}")])
     s = strat.choose(v, "priority", None, [])
     assert s.name == "conserve" and "combat lethal on board next turn" in s.reason, s.reason
+
+
+def test_the_selector_follows_the_decks_weights():
+    # an opponent's Oracle on the stack and our own verified win: the default weights disrupt first (2.0 x 1.0 over
+    # 1.5 x 1.0); a deck weighted to race wins instead. The weights live in the agent config (sw_<deck>_<executioner>)
+    v = view(stack=[{"name": "Thassa's Oracle", "controller": "Kinnan"}], hand=[("Force of Will", "{3}{U}{U}")])
+    s = strat.choose(v, "priority", csi(won="oracle"), [FOW])
+    assert s.name == "disrupt" and s.utilities == {"disrupt": 2.0, "win": 1.5, "conserve": 1.0, "develop_cards": 0.4}, s.utilities
+    assert strat.choose(v, "priority", csi(won="oracle"), [FOW], weights={"win": 2.5}).name == "win"
+
+
+def test_our_win_under_their_counter_selects_protect():
+    v = view(stack=[{"name": "Thassa's Oracle", "owner": "BlueFarm"}, {"name": "Pact of Negation", "owner": "Kinnan"}],
+             hand=[("Force of Will", "{3}{U}{U}")])
+    s = strat.choose(v, "priority", None, [FOW])
+    assert s.name == "protect" and s.expert == "protect" and "Pact of Negation" in s.reason, s.reason
+
+
+def test_the_config_carries_every_decks_executioner_weights():
+    from commander_lab.agents.generalist.core import AgentConfig
+    for f in ("configs/agents/csi-001.toml", "configs/agents/csi-001-basic.toml"):
+        p = AgentConfig.load(f).params
+        for deck in ("bluefarm", "kinnan", "rogthras", "sisay"):
+            assert {e: p[f"sw_{deck}_{e}"] for e in strat.EXECUTIONERS} == strat.DEFAULT_WEIGHTS
