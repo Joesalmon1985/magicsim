@@ -29,7 +29,8 @@ Rules:
 | 70711 | 100 | held-out 8: CSI validation of 93cbc76 (17 Dec, 81/100, 1 loss); g01, g06, g31, g94 and others diagnosed | spent |
 | 41421 | 100 | held-out 9: CSI validation of 5263c50 (17 Dec, 86/99 by turn 10, median 6, 0 losses; g86 an engine 408 at start) | spent |
 | 91138 | 100 | held-out 10: CSI validation of 3680578 (17 Dec): 80/100, 4 self-inflicted (fixed) | spent |
-| 52817 | 100 | held-out 11: CSI validation of the held-out-10 fixes (17 Dec) | spent |
+| 52817 | 100 | held-out 11: CSI validation of the held-out-10 fixes (17 Dec): 94/100, median 6, 0 self-inflicted | spent |
+| 60913 | 100 | held-out 12: the Blue Farm freeze candidate (17 Dec) | spent |
 | 1, 2, 3 | 24-48 | mirrors (sim seed) | spent |
 | 4 | 48 | mirror of 8bb0beb (17 Dec) | spent |
 | 5 | 48 | mirror: reserved | held-out |

@@ -554,3 +554,12 @@ def test_floating_mana_pays_the_oracle_and_the_mill_step_waits_for_its_trigger()
     r, req = _row("held11-payments.json", "g29-80")
     d = csi_agent().decide(req)
     assert "mill loop" not in d.rationale, d.rationale
+
+
+def test_mystic_remora_upkeep_is_declined_when_opponents_cast_nothing():
+    # held-out 52817 g01: the staple paid Remora's cumulative upkeep (2, then 3 lands) with opponents casting
+    # nothing, and the turn-6 Beseech -> Tainted Pact -> Oracle win was short that mana
+    from tests.test_csi import _row
+    r, req = _row("held11-payments.json", "g01-110")
+    d = csi_agent().decide(req)
+    assert d.params.get("choice") == "no" and "Mystic Remora" in d.rationale, d.rationale

@@ -73,6 +73,9 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        remora = self._remora_upkeep(ctx)
+        if remora:
+            return remora
         cavern = self._cavern_colour(ctx)
         if cavern:
             return cavern
@@ -663,6 +666,37 @@ class CsiSpecialist(Specialist):
                 return [self.rec({"choice": choice_key(c)}, 1000.0, "Kinnan loop: green for Finale's {G}{G}",
                                  csi_level=1)]
         return []
+
+    def _remora_upkeep(self, ctx: Context) -> list[Recommendation]:
+        """Mystic Remora's cumulative upkeep is paid for the cards opponents' noncreature spells draw: counted from
+        what they were seen casting since Remora came in, not assumed (held-out 52817 g01: the staple paid 2, then
+        3 lands, for draws worth 'more than the mana' while the opponents cast nothing; the turn-6 Beseech -> Tainted
+        Pact -> Oracle win was short exactly that mana). Every decision records opponents' noncreature spells."""
+        v = ctx.view
+        mem = ctx.memory.__dict__
+        seen = mem.setdefault("csi_opp_spells", set())
+        cat = getattr(ctx, "catalogue", None)
+        for it in v.stack or []:
+            if _ours_item(ctx, it) or it.get("ability_text"):
+                continue
+            name = str(it.get("name") or "")
+            if name and "Creature" not in card_types(name, cat):
+                seen.add((v.turn, name, str(it.get("controller") or it.get("owner") or "")))
+        on_bf = any(p.name == "Mystic Remora" for p in v.me.battlefield)
+        if not on_bf:
+            mem.pop("csi_remora_since", None)
+            return []
+        since = mem.setdefault("csi_remora_since", v.turn)
+        msg = (ctx.req.message or "").strip().lower()
+        if ctx.kind == "priority" or not msg.startswith("pay {") or not any(
+                it.get("name") == "Mystic Remora" and "cumulative upkeep" in str(it.get("ability_text") or "").lower()
+                for it in v.stack or []):
+            return []
+        spells = [x for x in seen if x[0] >= since]
+        if spells:
+            return []
+        return [self.rec({"choice": "no"}, 300.0, f"Mystic Remora: no opponent noncreature spell seen since it came in "
+                         f"(turn {since}): its upkeep buys no cards", csi_level=4)]
 
     def _station_step(self, ctx: Context, s: AState) -> list[Recommendation]:
         """The Breach + Grinding Station loop's executor (model.station_loop_ready): with our stack empty in our main
