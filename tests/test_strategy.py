@@ -84,3 +84,45 @@ def test_a_missing_piece_their_mana_cannot_cast_next_turn_is_no_conserve():
     assert strat.choose(v, "priority", csi(), [], cat).name != "conserve"
     v = view(opp_bf=[perm("Kinnan, Bonder Prodigy")] + lands, hand=[("Swan Song", "{U}")])
     assert strat.choose(v, "priority", csi(), [], cat).name == "conserve"
+
+
+def creature(name, power, tapped=False, sick=False, keywords=()):
+    return NS(name=name, tapped=tapped, is_land=False, is_commander=False, rules=[], id=name, is_creature=True,
+              power=power, summoning_sick=sick, keywords=set(keywords))
+
+
+def combat_view(opp_bf, life=10, me_bf=(), active="Kinnan", precombat=True, combat=(), hand=()):
+    v = view(opp_bf=opp_bf, me_bf=me_bf, hand=hand)
+    v.me.life = life
+    v.my_turn = active == "BlueFarm"
+    v.precombat = precombat
+    v.active_player = active
+    v.combat = list(combat)
+    return v
+
+
+def test_lethal_attackers_declared_at_us_are_a_full_threat_and_bounce_is_the_answer():
+    # pod round 1 g08-2000: an 18-creature Kinnan attack took Blue Farm from 24 to 0
+    v = combat_view([creature("Hullbreaker Horror", 7)], life=8, precombat=False,
+                    combat=[{"defending": "BlueFarm", "blocked": False,
+                             "attackers": [{"name": "Hullbreaker Horror", "id": "p1", "power": "7"},
+                                           {"name": "Llanowar Elves", "id": "p2", "power": "1"}]}],
+                    hand=[("Chain of Vapor", "{U}")])
+    s = strat.choose(v, "priority", None, [{"action": "cast", "name": "Chain of Vapor", "id": "h1"}])
+    assert s.name == "stop_win" and s.expert == "combat" and s.threats[0].target == "Hullbreaker Horror", s.reason
+
+
+def test_lethal_on_board_before_their_combat_counts_our_blockers():
+    opp = [creature("A", 5), creature("B", 4), creature("C", 3)]
+    assert strat.combat_threats(combat_view(opp, life=12))[0].score == 0.9
+    # one untapped blocker of ours stops the 5: 7 through, not lethal now, lethal next turn? no (7 < 12)
+    assert strat.combat_threats(combat_view(opp, life=12, me_bf=[creature("Tymna the Weaver", 0)])) == []
+    # summoning-sick attackers wait a turn: a pressure signal only
+    sick = [creature("A", 5, sick=True), creature("B", 4, sick=True), creature("C", 3, sick=True)]
+    assert strat.combat_threats(combat_view(sick, life=12))[0].score == 0.6
+
+
+def test_a_combat_pressure_signal_with_an_answer_held_is_conserve():
+    v = combat_view([creature("A", 6), creature("B", 6)], life=10, active="Sisay", hand=[("Snapback", "{1}{U}")])
+    s = strat.choose(v, "priority", None, [])
+    assert s.name == "conserve" and "combat lethal on board next turn" in s.reason, s.reason

@@ -454,6 +454,8 @@ class CsiSpecialist(Specialist):
             return self._stop_combo(ctx)
         cat = getattr(ctx, "catalogue", None)
         out: list[Recommendation] = []
+        if st.name == "stop_win" and st.expert == "combat":
+            return self._stop_combat(ctx, st)
         if st.name == "stop_win":
             t = st.threats[0]
             ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
@@ -476,9 +478,48 @@ class CsiSpecialist(Specialist):
                     break
         return out
 
+    def _stop_combat(self, ctx: Context, st) -> list[Recommendation]:
+        """Combat lethal at us: cast or activate an answer to a creature (Chain of Vapor, Snapback, Otawara, Pongify,
+        Dismember, Cyclonic Rift ...), level 2, aimed (by _stop_target) at the biggest attacker. Cast once the
+        attack is declared where we can (the attacker leaves combat); before combat only when the threat is the
+        board (0.9)."""
+        t = st.threats[0]
+        if t.score < 1.0 and not ctx.view.precombat:
+            return []
+        out = []
+        for c in ctx.choices:
+            if c.get("action") in ("cast", "activate") and _name(c) in strat.COMBAT_ANSWERS:
+                ctx.memory.__dict__["csi_combat_target"] = (ctx.view.turn, t.opponent)
+                out.append(self.rec({"choice": choice_key(c)}, 400.0 - len(out), f"stop a win: {t.opponent}'s {t.why}: "
+                                    f"{_name(c)} at {t.target}", csi_level=2))
+        return out
+
+    def _combat_target(self, ctx: Context) -> list[Recommendation]:
+        """Our creature answer's target: the opponent's biggest creature, attacking ones first."""
+        mem = ctx.memory.__dict__.get("csi_combat_target")
+        if not mem or mem[0] != ctx.view.turn:
+            return []
+        if not any(_ours_item(ctx, it) and str(it.get("name")) in strat.COMBAT_ANSWERS for it in ctx.view.stack or []):
+            return []
+        opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
+        if opp is None:
+            return []
+        theirs = {str(p.id): p for p in opp.battlefield if p.is_creature}
+        attackers = {str(a.get("id")) for g in (ctx.view.combat or []) for a in g.get("attackers") or []}
+        cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
+        if not cands:
+            return []
+        c = max(cands, key=lambda c: (str(choice_key(c)) in attackers, strat._power(theirs[str(choice_key(c))]),
+                                      _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s attack)",
+                         csi_level=2)]
+
     def _stop_target(self, ctx: Context) -> list[Recommendation]:
         """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:
         either stops the loop, and the artifact costs them a recast)."""
+        aim = self._combat_target(ctx)
+        if aim:
+            return aim
         mem = ctx.memory.__dict__.get("csi_engine_target")
         if not mem or mem[0] != ctx.view.turn:
             return []
@@ -555,6 +596,9 @@ class CsiSpecialist(Specialist):
         if st is None or st.name != "conserve" or csi.base.win_now.won:
             return []
         need = strat.mana_answers(ctx.view)
+        if "combat lethal" in st.reason:
+            # the threat is an attack: keep mana for an answer to a creature (Otawara's channel is a land's ability)
+            need = [n for n in strat.held_answers(ctx.view) if n in strat.COMBAT_ANSWERS and n != "Otawara, Soaring City"]
         if not need:
             return []
         cat = ctx.catalogue
@@ -566,7 +610,8 @@ class CsiSpecialist(Specialist):
         opts = actions(s, cat, _tutor_relevance(s, cat))
         out = []
         for c in ctx.choices:
-            if c.get("action") not in ("cast", "activate") or _name(c) in COUNTERS or _name(c) in strat.ENGINE_ANSWERS:
+            if c.get("action") not in ("cast", "activate") or _name(c) in COUNTERS or _name(c) in strat.ENGINE_ANSWERS \
+                    or _name(c) in strat.COMBAT_ANSWERS:
                 continue
             nexts = [apply(s, a, cat) for a in _acts_for_choice(c, opts, s)]
             nexts = [x for x in nexts if x is not None]

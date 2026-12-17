@@ -30,6 +30,9 @@ ENGINE_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclon
 FREE_ANSWERS = ("Pact of Negation", "Force of Negation", "Mental Misstep", "Mindbreak Trap")
 COMMANDER_FREE = ("Fierce Guardianship", "Deflecting Swat")
 
+# answers to a creature (pod round 1: most losses were combat: an 18-creature Kinnan swing, RogThras's squirrels)
+COMBAT_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Pongify", "Dismember",
+                  "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization")
 STRATEGIES = ("stop_win", "win", "conserve", "develop_mana", "develop_cards")
 
 
@@ -149,9 +152,71 @@ def board_threats(view: Any, catalogue: Any = None) -> list[Threat]:
     return sorted(out, key=lambda t: (-t.score, t.opponent))
 
 
+def _power(p: Any) -> int:
+    n = max(0, int(getattr(p, "power", 0) or 0))
+    return 2 * n if "double strike" in getattr(p, "keywords", set()) else n
+
+
+def _blockers(view: Any, now: bool) -> list[int]:
+    """Our creatures able to block (now: untapped ones; next turn: all of them). Each blocks one attacker."""
+    return [1 for p in view.me.battlefield if getattr(p, "is_creature", False) and (not now or not p.tapped)]
+
+
+def _through(powers: list[int], blockers: int) -> int:
+    """Damage that gets through when each blocker stops the biggest attacker left (no trample or evasion counted:
+    an estimate from public information)."""
+    return sum(sorted(powers, reverse=True)[blockers:])
+
+
+def combat_threats(view: Any) -> list[Threat]:
+    """Combat damage that kills us, from what the seat sees: attackers declared at us now (1.0), an opponent whose
+    untapped creatures, able to attack this turn, are lethal before their combat (0.9), or whose creatures are
+    lethal on their next turn (0.6, a pressure signal). Our blockers each stop the biggest attacker."""
+    me = view.me
+    life = int(getattr(me, "life", 0) or 0)
+    if life <= 0:
+        return []
+    my_turn = bool(getattr(view, "my_turn", False))
+    precombat = bool(getattr(view, "precombat", False))
+    active_name = str(getattr(view, "active_player", "") or "")
+    out: list[Threat] = []
+    attacking = [(g, a) for g in (getattr(view, "combat", None) or []) if str(g.get("defending")) == me.name
+                 and not g.get("blocked") for a in g.get("attackers") or []]
+    if attacking and not my_turn:
+        powers = [max(0, int(str(a.get("power") or 0)) if str(a.get("power") or "0").lstrip("-").isdigit() else 0)
+                  for _g, a in attacking]
+        if sum(powers) >= life:
+            big = max(attacking, key=lambda ga: int(str(ga[1].get("power") or 0)) if str(ga[1].get("power") or "0").isdigit() else 0)[1]
+            out.append(Threat(active_name, 1.0, f"combat lethal: {len(powers)} attackers, "
+                              f"{sum(powers)} power unblocked against life {life}", str(big.get("name")), False))
+            return out
+    for opp in view.opponents:
+        if not getattr(opp, "alive", True):
+            continue
+        crs = [p for p in opp.battlefield if getattr(p, "is_creature", False)
+               and "defender" not in getattr(p, "keywords", set())]
+        if not crs:
+            continue
+        if active_name == opp.name and precombat:
+            ready = [_power(p) for p in crs if not p.tapped and (not getattr(p, "summoning_sick", False)
+                                                                 or "haste" in getattr(p, "keywords", set()))]
+            dmg = _through(ready, len(_blockers(view, True)))
+            if dmg >= life:
+                big = max(crs, key=_power)
+                out.append(Threat(opp.name, 0.9, f"combat lethal on board this turn: {len(ready)} attackers, "
+                                  f"{dmg} through against life {life}", big.name))
+                continue
+        dmg = _through([_power(p) for p in crs], len(_blockers(view, False)))
+        if dmg >= life:
+            big = max(crs, key=_power)
+            out.append(Threat(opp.name, 0.6, f"combat lethal on board next turn: {len(crs)} creatures, {dmg} "
+                              f"through against life {life}", big.name))
+    return sorted(out, key=lambda t: (-t.score, t.opponent))
+
+
 def held_answers(view: Any) -> list[str]:
     return sorted({h.name for h in view.hand if h.name in COUNTERS or h.name in ENGINE_ANSWERS
-                   or h.name in COMMANDER_FREE})
+                   or h.name in COMMANDER_FREE or h.name in COMBAT_ANSWERS})
 
 
 def choose(view: Any, kind: str, csi: Any | None, choices: list[dict[str, Any]], catalogue: Any = None) -> Strategy:
@@ -166,9 +231,17 @@ def choose(view: Any, kind: str, csi: Any | None, choices: list[dict[str, Any]],
                                          else "; no answer castable")
         return Strategy("stop_win", why, "stop_win" if castable else "none", threats, answers)
     board = board_threats(view, catalogue)
-    allt = threats + board
+    combat = combat_threats(view)
+    allt = threats + board + combat
     if csi is not None and csi.base.win_now.won:
         return Strategy("win", f"verified win this turn ({csi.base.win_now.won})", "win_search/turn_plan", allt, answers)
+    if combat and combat[0].score >= 0.9:
+        t = combat[0]
+        castable = sorted({str(c.get("name")) for c in choices if c.get("action") in ("cast", "activate")
+                           and str(c.get("name")) in COMBAT_ANSWERS})
+        why = f"{t.opponent}: {t.why}" + (f"; answers castable: {', '.join(castable)}" if castable
+                                         else "; no answer castable")
+        return Strategy("stop_win", why, "combat" if castable else "none", [t] + threats + board, answers)
     top = max(allt, key=lambda t: t.score) if allt else None
     if top is not None and top.score >= 0.5 and answers:
         return Strategy("conserve", f"{top.opponent}: {top.why} (threat {top.score:.1f}); hold {', '.join(answers[:3])}",
