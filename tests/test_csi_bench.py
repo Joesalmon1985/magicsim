@@ -187,3 +187,16 @@ def test_cleanup_keeps_the_colour_land_over_a_spare_by_name():
     # discarded Command Tower (any of our colours) first by name, keeping Fellwar Stone
     d = _decide("cleanup_colours")
     assert _pick(FX["cleanup_colours"], d) not in ("Command Tower", "Volcanic Island", "Flooded Strand"), d.rationale
+
+
+def test_breach_loop_with_the_oracle_exiled_mills_the_opponents():
+    # bench bf-l7: Thassa's Oracle exiled; Breach + Lion's Eye Diamond + Brain Freeze still wins by milling the three
+    # opponents (the copies split between them and our own library for fuel)
+    from dataclasses import replace
+    from commander_lab.agents.csi.model import AState, LED, FREEZE, ORACLE, _breach_loop
+    gy = frozenset({"A", "B", "C", "D", "E", "F"})
+    s = AState(hand=(LED, FREEZE), sources=(), graveyard=gy, breach=True, my_turn=True, library_size=80,
+               exile=frozenset({ORACLE}))
+    assert _breach_loop(s).won == "breach_mill_opponents"
+    assert not _breach_loop(replace(s, library_size=10)).won        # too little of our own library to fuel it
+    assert not _breach_loop(replace(s, hand=(LED,))).won            # no Brain Freeze

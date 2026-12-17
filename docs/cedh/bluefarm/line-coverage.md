@@ -22,6 +22,7 @@ It is updated after each bench run.
 | b2 | 31 / 39 | b1 fixes; 2 of the failures were a harness race (the game ended before the spectator saw it) |
 | b3 | 34 / 39 | harness race fixed; Vault untap and Beseech payment fixed |
 | b4 | 35 / 39 | Gifts/Intuition worst-case split, escaped tutors, Necropotence hold (the upkeep-spending rule came after b4) |
+| b5 | 40 / 42 | Grinding Station loop, Rain of Filth sacrifice payment, mill-opponents Breach loop (+ bridge patch 0012), upkeep rule, Tymna, Cavern; 3 new scenarios. The two failures are random: oc-l3-gamble (Gamble's random discard took a piece; passes about 60%) and necro-l5 (Necropotence's cards held no piece; about 36% to win next turn) |
 
 ## Coverage table
 
@@ -35,10 +36,10 @@ It is updated after each bench run.
 | bf-l2 | breach_led_brainfreeze | 2 | PASS | PASS (b4) | | |
 | bf-l3-et | breach_led_brainfreeze | 3 | FAIL | PASS (b4) | recognition | The fuel bar for the loop ignored Lion's Eye Diamond's own discard. Now 3 cards with LED in hand, 6 without. |
 | bf-l6 | breach_led_brainfreeze | 6 | PASS | PASS (b4) | | |
-| bf-l7-oracle-exiled | breach_led_brainfreeze | 7 | FAIL | FAIL (b4) | recognition (deferred) | With Oracle exiled, the loop must mill all three opponents. That needs Brain Freeze copies split between them and us, for fuel; the model does not have this. |
+| bf-l7-oracle-exiled | breach_led_brainfreeze | 7 | FAIL | PASS (b5) | recognition, then bridge/engine | With Oracle exiled, the loop mills all three opponents: `breach_mill_opponents` in the model, `_mill_step` and `_freeze_target` in CSI (copies split between opponents and our own library for fuel). The bridge cancelled the sixth Brain Freeze escape paid from the pool: patch 0012. |
 | bug-cavern-human | bug | 0 | PASS | PASS (b4) | | pod mistake 1 |
 | bug-kraum-afford | bug | 0 | PASS | PASS (b4) | | |
-| bug-rain-of-filth | bug | 0 | FAIL | FAIL (b4) | bridge/engine (open) | A mana plan cannot name a sacrifice ability, and the bridge's automatic payment only taps. So Rain of Filth's land-sacrifice mana cannot be paid. The model no longer counts it anywhere, and the pilot no longer casts Rain for a setup it cannot pay for. Fixing it needs mana-plan support for sacrifice abilities. |
+| bug-rain-of-filth | bug | 0 | FAIL | PASS (b5) | execution | The mana plan now names each land's sacrifice ability (Necropotence paid 'p5,p6:2,p7:2'). See also `rain-l2-necro-one-sac` (taps first, one sacrifice). |
 | bug-tymna-colour | bug | 0 | PASS | PASS (b4) | | |
 | escape-dt-l6 | breach_escape | 6 | FAIL | PASS (b4) | scenario, then recognition | First, the position needed a seventh mana (fixed). Then two model bugs: an escaped tutor had no target, and the quick win check counted only tutors in hand. Both fixed. |
 | necro-l1 | necropotence | 1 | FAIL | PASS (b4) | recognition | The dig probability counted only Oracle and its partners, not tutors. Now a multivariate hypergeometric over pieces and tutors. |
@@ -64,16 +65,24 @@ It is updated after each bench run.
 | op-l1 | oracle_pact | 1 | PASS | PASS (b4) | | |
 | op-l2 | oracle_pact | 2 | PASS | PASS (b4) | | |
 | photo-l1 | flash_photography | 1 | PASS | PASS (b4) | | |
-| station-l1 | breach_grinding_station | 1 | FAIL | FAIL (b4) | recognition (deferred) | The Grinding Station + Breach loop is not in the win search. |
+| station-l1 | breach_grinding_station | 1 | FAIL | PASS (b5) | recognition | Breach + Grinding Station + a 0-cost artifact is in the model and run by CSI; `station-l2-oracle-milled` and `station-l3-cast` pass too. |
 | wheel-l1 | breach_led_wheel | 1 | PASS | PASS (b4) | | |
 
 ## Gaps
 
-These are explained, not fixed:
+The three gaps after b4 are closed:
 
-1. **Mill-opponents Breach loop (bf-l7).** Needed only when Oracle is exiled.
-2. **Grinding Station loop (station-l1).** A second Breach engine that the model does not have.
-3. **Rain of Filth's sacrifice mana.** Needs the bridge's mana plan to name a sacrifice ability, an index into the land's mana abilities that includes tapped lands.
+1. **Mill-opponents Breach loop (bf-l7).** The model has `breach_mill_opponents` (Oracle exiled); CSI runs the
+   loop (`_mill_step`) and splits the Brain Freeze copies between the opponents (smallest library first) and our
+   own library, enough to fuel the next cycle's two escapes (`_freeze_target`). It also needed a bridge fix, patch
+   0012: the bridge counted pool-payment attempts per card across separate casts, so the sixth Brain Freeze escape
+   paid from Lion's Eye Diamond's pool was cancelled.
+2. **Grinding Station loop (station-l1, l2, l3).** In the model (`_station_loop`, `station_loop_ready`) and run by
+   CSI (`_station_step`, `_station_prompt`): sacrifice the 0-cost artifact to Station targeting ourselves, recast or
+   escape it, untap Station; nothing else is cast while a step resolves; then the Oracle.
+3. **Rain of Filth's sacrifice mana.** The mana plan names each land's sacrifice ability (by index while the land
+   is untapped, by id once tapped, after every tap); the payer taps first and sacrifices an already-tapped land
+   first; a play the model does not value that would sacrifice lands is vetoed. No bridge change was needed.
 
 ## Found while fixing (no scenario of their own)
 

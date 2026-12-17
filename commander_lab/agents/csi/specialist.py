@@ -54,6 +54,11 @@ class CsiSpecialist(Specialist):
             station = self._station_prompt(ctx)
             if station:
                 return station
+            freeze = self._freeze_target(ctx) or self._mill_prompt(ctx)
+            if freeze:
+                return freeze
+        if ctx.kind == "mulligan":
+            return self._land_mulligan(ctx, ctx.req.message or "")
         if ctx.kind == "ask":
             rules = self._rules_prompt(ctx)       # needs no strategic context (asks do not build one)
             if rules:
@@ -73,6 +78,9 @@ class CsiSpecialist(Specialist):
             station = self._station_step(ctx, csi.state)
             if station:
                 return station
+            mill = self._mill_step(ctx, csi.state)
+            if mill:
+                return mill
             wheel = self._wheel_escape(ctx, csi.state)
             return wheel + self._necro(ctx, csi) + self._priority(ctx, csi)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
@@ -223,6 +231,22 @@ class CsiSpecialist(Specialist):
         m = COMMAND_ZONE.match(msg)
         if m:
             return self._commander_zone(ctx, m)
+        return []
+
+    def _land_mulligan(self, ctx: Context, msg: str) -> list[Recommendation]:
+        """Too few lands to keep: the free mulligan for a hand with one land and no Sol Ring or Mana Vault behind it,
+        any mulligan for none. lel-dev40d: one-land keeps counted Mox Opal, Lotus Petal, Rite of Flame or a spirit
+        guide as sources and sat on one or two permanents for turns (g11 never won; g03, g22, g38 won on turns 8-10).
+        Twenty-seven lands in 98 cards: three draws miss a second land about a third of the time."""
+        hand = [h.name for h in ctx.view.hand]
+        if len(hand) < 6:
+            return []
+        lands = sum(1 for h in hand if "Land" in card_types(h, ctx.catalogue))
+        rocks = sum(1 for h in hand if h in ("Sol Ring", "Mana Vault", "Mana Crypt"))
+        free = msg.startswith("Mulligan for free")
+        if lands == 0 or (free and lands == 1 and not rocks):
+            return [self.rec({"choice": "yes"}, 400.0, f"mulligan: {lands} land(s) and no Sol Ring or Mana Vault"
+                             + (" (the first mulligan is free)" if free else ""), csi_level=4)]
         return []
 
     def _loop_draw(self, ctx: Context) -> list[Recommendation]:
@@ -376,6 +400,87 @@ class CsiSpecialist(Specialist):
                 return rec(c, f"escape {x}: it enters and untaps Station")
         return []
 
+    def _mill_step(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """The Breach + Lion's Eye Diamond + Brain Freeze loop with Thassa's Oracle exiled (model: breach_mill_opponents;
+        bench bf-l7): CSI runs it. Each cycle: Brain Freeze (cast, or escaped once {1}{U} floats), LED cracked for
+        blue, LED cast or escaped; the copies' targets are _freeze_target's. Until every opponent's library is gone
+        (they lose at their draws, all before ours)."""
+        v = ctx.view
+        if not (v.my_turn and v.is_main_phase) or not s.breach or ORACLE not in s.exile:
+            return []
+        mem = ctx.memory.__dict__.setdefault("csi_mill", {})
+        if mem.get("turn") != v.turn:
+            if not {LED, FREEZE_CARD} <= (set(s.hand) | s.graveyard | s.battlefield):
+                return []
+            mem.clear()
+            mem.update(turn=v.turn)
+        if v.stack:
+            if all(_ours_item(ctx, it) for it in v.stack):
+                return [self.rec({"choice": "no"}, 1000.0, "mill loop: let our step resolve", csi_level=1)]
+            return []
+        left = {o.name: o.library_size for o in v.opponents}
+        if left and all(x <= 0 for x in left.values()):
+            return [self.rec({"choice": "no"}, 1000.0, f"mill loop done: opponents' libraries {left}", csi_level=1)]
+        fuel = len(s.graveyard - {LED, FREEZE_CARD, ORACLE})
+        pool = dict(s.pool)
+        blue, total = pool.get("U", 0), sum(pool.values())
+
+        def find(name, how):
+            return next((c for c in ctx.choices if _name(c) == name and (
+                (how == "cast" and c.get("action") == "cast") or (how == "escape" and _escape(c))
+                or (how == "activate" and c.get("action") == "activate" and not _escape(c)))), None)
+
+        def rec(c, why):
+            return [self.rec({"choice": choice_key(c)}, 1000.0, f"mill loop: {why} (opponents {left}, fuel {fuel}, "
+                             f"pool {pool})", csi_level=1)]
+        c = find(FREEZE_CARD, "cast")
+        if c is not None and FREEZE_CARD in s.hand:
+            return rec(c, "cast Brain Freeze")
+        if FREEZE_CARD in s.graveyard and blue >= 1 and total >= 2 and fuel >= 3:
+            c = find(FREEZE_CARD, "escape")
+            if c is not None:
+                mem["escape_unpaid"] = True       # its target comes before its exile cost (_freeze_target)
+                return rec(c, "escape Brain Freeze")
+        if LED in s.battlefield and FREEZE_CARD in s.graveyard and total < 2:
+            c = find(LED, "activate")
+            if c is not None:
+                mem["colour"] = "blue"
+                return rec(c, "crack Lion's Eye Diamond for blue")
+        if LED in s.hand:
+            c = find(LED, "cast")
+            if c is not None:
+                return rec(c, "cast Lion's Eye Diamond")
+        if LED in s.graveyard and fuel >= 3 and FREEZE_CARD in s.graveyard:
+            c = find(LED, "escape")
+            if c is not None:
+                return rec(c, "escape Lion's Eye Diamond")
+        return []
+
+    def _mill_prompt(self, ctx: Context) -> list[Recommendation]:
+        """The mill loop's prompts: LED's colour (blue), escape exile choices (never LED or Brain Freeze)."""
+        mem = ctx.memory.__dict__.get("csi_mill") or {}
+        if mem.get("turn") != ctx.view.turn or not ctx.choices:
+            return []
+        low = (ctx.req.message or "").lower()
+        if low.startswith("select a color of mana to add 3"):
+            c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == "blue"),
+                     None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 1000.0, "mill loop: blue from Lion's Eye Diamond",
+                                 csi_level=1)]
+        if "exile" in low:
+            out = []
+            for c in ctx.choices:
+                if _name(c) in (LED, FREEZE_CARD):
+                    out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"mill loop: {_name(c)} is the loop",
+                                        csi_level=1))
+            ok = [c for c in ctx.choices if _name(c) not in (LED, FREEZE_CARD)]
+            if out and ok:
+                out.append(self.rec({"choice": choice_key(ok[0])}, 500.0, f"mill loop: exile {_name(ok[0])}",
+                                    csi_level=1))
+            return out
+        return []
+
     def _station_prompt(self, ctx: Context) -> list[Recommendation]:
         """The loop's prompts: untap Station (yes), Station's target player (ourselves), the artifact to sacrifice
         (the loop artifact, never Station), Chrome Mox's imprint (none)."""
@@ -399,6 +504,70 @@ class CsiSpecialist(Specialist):
             if c is not None:
                 return [self.rec({"choice": choice_key(c)}, 1000.0, f"Station loop: sacrifice {_name(c)}", csi_level=1)]
         return []
+
+    def _freeze_target(self, ctx: Context) -> list[Recommendation]:
+        """Brain Freeze's targets in the Breach loop with Thassa's Oracle exiled (lines.md B1 variant, bench bf-l7):
+        the copies mill the opponents, smallest library first, while enough of them mill us to fuel the next
+        cycle's two escapes (6 cards); all at one opponent ran the loop out of fuel after two cycles. Asks build no
+        strategic context, so this reads the view: the original's 'Select a player' starts a storm group, each
+        copy's 'Change this target' is answered for the group's running tally."""
+        v = ctx.view
+        msg = ctx.req.message or ""
+        low = msg.lower()
+        change = ctx.kind == "ask" and low.startswith("change this") and "target" in low
+        pick = ctx.kind == "target" and low.startswith("select a player")
+        if not (change or pick) or not (v.my_turn and v.is_main_phase):
+            return []
+        me = v.me
+        if not any(p.name == BREACH_CARD for p in me.battlefield):
+            return []
+        hand = {h.name for h in v.hand}
+        gy = [str(g.get("name")) for g in me.graveyard]
+        if ORACLE in hand or ORACLE in gy or not _oracle_exiled(ctx):
+            return []
+        opp = {o.name: o.library_size for o in v.opponents}
+        if not opp:
+            return []
+        mem = ctx.memory.__dict__.setdefault("csi_freeze", {})
+        if mem.get("turn") != v.turn:
+            mem.clear()
+            mem.update(turn=v.turn, assigned={}, pending=None)
+        unpaid = 0
+        if pick and mem.get("pending") is None:
+            mem["assigned"] = {}                      # the original's target: a new storm group
+            loop = ctx.memory.__dict__.get("csi_mill") or {}
+            if loop.pop("escape_unpaid", False):
+                unpaid = 3                            # XMage takes the target before the escape's exile cost
+        assigned = mem["assigned"]
+
+        def next_target() -> str:
+            left = {n: lib - 3 * assigned.get(n, 0) for n, lib in opp.items()}
+            fuel = sum(1 for g in gy if g not in (LED, FREEZE_CARD, ORACLE)) - unpaid + 3 * assigned.get(me.name, 0)
+            mine = me.library_size - 3 * assigned.get(me.name, 0)
+            alive = [n for n, x in left.items() if x > 0]
+            if alive and fuel < 6 and mine > 3:
+                return me.name
+            if alive:
+                return min(alive, key=lambda n: (left[n], n))
+            return min(opp, key=lambda n: (opp[n], n))
+
+        if change:
+            current = msg[msg.lower().index("target:") + 7:].strip().rstrip("?").strip() if "target:" in low else ""
+            want = next_target()
+            if want == current:
+                assigned[want] = assigned.get(want, 0) + 1
+                return [self.rec({"choice": "no"}, 1000.0, f"Brain Freeze copy stays on {want} (mill tally "
+                                 f"{assigned})", csi_level=1)]
+            mem["pending"] = want
+            return [self.rec({"choice": "yes"}, 1000.0, f"Brain Freeze copy: move it to {want}", csi_level=1)]
+        want = mem.get("pending") or next_target()
+        mem["pending"] = None
+        c = next((c for c in ctx.choices if _name(c) == want or str(_name(c)).startswith(want + " ")), None)
+        if c is None:
+            return []
+        assigned[want] = assigned.get(want, 0) + 1
+        return [self.rec({"choice": choice_key(c)}, 1000.0, f"Brain Freeze target {want}: opponents' libraries "
+                         f"{opp}, ours {me.library_size} (mill tally {assigned})", csi_level=1)]
 
     def _wheel_escape(self, ctx: Context, s: AState) -> list[Recommendation]:
         """Escape Wheel of Fortune in the Wheel loop once the pool pays {2}{R}: seven new cards a cycle until Brain
@@ -973,6 +1142,17 @@ ROLE_WORTH = {"oracle": 10, "oracle_partner": 10, "breach": 9, "led": 9, "brain_
               "ad_nauseam": 7, "necro": 7, "wheel": 6, "draw": 5, "ritual": 5, "ritual_cabal": 5, "ritual_culling": 5,
               "rain_of_filth": 4, "rock": 6, "mox_chrome": 6, "mox_diamond": 6, "mox_opal": 5, "petal": 5, "guide": 4,
               "fetch": 4, "land": 3, "borne": 4, "flash_creature": 3, "photo": 3}
+
+
+BREACH_CARD = "Underworld Breach"
+
+
+def _oracle_exiled(ctx: Context) -> bool:
+    """Thassa's Oracle in our exile (face up), from the observation: the view keeps no exile."""
+    for p in (ctx.req.observation or {}).get("board") or []:
+        if p.get("is_you"):
+            return any(str(c.get("name")) == ORACLE for c in p.get("exile") or [])
+    return False
 
 
 def _hand_mana_worth(name: str, s: AState) -> float:

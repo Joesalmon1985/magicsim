@@ -1,0 +1,79 @@
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -1698,7 +1698,7 @@
+             UUID manaPlayerId = getManaPoolPlayerId(gameId, gameView);
+             boolean canAutoSelectPoolType = poolChoices.size() == 1 || hasExplicitManaSymbol(messageText);
+             if (manaPlayerId != null) {
+-                int poolManaAttempts = processorState.interactionState().recordPoolManaAttempt(payingForId);
++                int poolManaAttempts = processorState.interactionState().recordPoolManaAttempt(payingForId, messageText);
+                 if (poolManaAttempts > MAX_POOL_MANA_ATTEMPTS) {
+                     logger.warn("[" + username + "] Mana: \"" + messageText + "\" -> pool payment not progressing after "
+                         + poolManaAttempts + " attempts, cancelling spell");
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+@@ -12,6 +12,7 @@
+     private final Set<UUID> failedManaCasts = new HashSet<>();
+     private UUID poolManaPayingForId = null;
+     private int poolManaAttempts = 0;
++    private String poolManaMessage = null;
+     private List<BridgeManaPlanEntry> manaPlan = null;
+     private Integer manaPlanAbilityIndex = null;
+     private boolean manaPlanAutoTapFallback = true;
+@@ -106,15 +107,28 @@
+     public void resetPoolManaTracking() {
+         poolManaPayingForId = null;
+         poolManaAttempts = 0;
++        poolManaMessage = null;
+     }
+ 
+     public int recordPoolManaAttempt(UUID payingForId) {
+-        if (payingForId != null && payingForId.equals(poolManaPayingForId)) {
++        return recordPoolManaAttempt(payingForId, null);
++    }
++
++    /**
++     * Counts pool payments that make no progress: the same spell with the same payment prompt. A prompt that changes
++     * ("Pay {1}{U}" then "Pay {1}") is progress, and a new cast of the same card (Brain Freeze escaped again and again
++     * in an Underworld Breach loop, paid from Lion's Eye Diamond's pool) starts the count afresh.
++     */
++    public int recordPoolManaAttempt(UUID payingForId, String messageText) {
++        boolean same = payingForId != null && payingForId.equals(poolManaPayingForId)
++                && (messageText == null || messageText.equals(poolManaMessage));
++        if (same) {
+             poolManaAttempts++;
+         } else {
+             poolManaPayingForId = payingForId;
+             poolManaAttempts = 1;
+         }
++        poolManaMessage = messageText;
+         return poolManaAttempts;
+     }
+ 
+--- /dev/null
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeInteractionStatePoolManaTest.java
+@@ -0,0 +1,25 @@
++package mage.client.bridge.processor;
++
++import org.junit.jupiter.api.Test;
++
++import java.util.UUID;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++class BridgeInteractionStatePoolManaTest {
++
++    @Test
++    void aChangingPromptAndANewCastOfTheSameCardDoNotCountAsAStalledPayment() {
++        BridgeInteractionState state = new BridgeInteractionState();
++        UUID freeze = UUID.randomUUID();
++        // Brain Freeze escaped seven times from Lion's Eye Diamond's pool: two prompts per cast, each progress
++        for (int cast = 0; cast < 7; cast++) {
++            assertEquals(1, state.recordPoolManaAttempt(freeze, "Pay {1}{U} Brain Freeze [743]"));
++            assertEquals(1, state.recordPoolManaAttempt(freeze, "Pay {1} Brain Freeze [743]"));
++        }
++        // the same prompt again and again is a stall
++        for (int i = 2; i <= 12; i++) {
++            assertEquals(i, state.recordPoolManaAttempt(freeze, "Pay {1} Brain Freeze [743]"));
++        }
++    }
++}

@@ -955,9 +955,20 @@ def _breach_loop(s: AState) -> AState:
     # only Lion's Eye Diamond itself (cast first) is kept from the hand (csi-final100 g10, g76, g88)
     kept = set(s.hand) & {LED} if NECRO in s.battlefield else set(s.hand)
     reach = kept | s.graveyard | s.battlefield
-    if not ({LED, FREEZE} <= reach and ORACLE in (kept | s.graveyard)) or ORACLE in s.exile:
+    if not {LED, FREEZE} <= reach:
         return s
     fuel = len(s.graveyard | kept) - len({LED, FREEZE, ORACLE} & (s.graveyard | kept))
+    if ORACLE in s.exile or ORACLE in s.battlefield:
+        # no Oracle to finish: the copies mill the three opponents instead, enough of them milling us to keep
+        # the escapes fuelled (lines.md B1 variant; bench bf-l7: all copies at one opponent ran out of fuel after
+        # two cycles). Each cycle nets {U} and two storm, so the mills grow 9, 15, 21, ...; about nine cycles
+        # empty three libraries, and our own library pays the fuel
+        need = 3 if LED in kept and LED not in s.battlefield else 6
+        if fuel >= need and s.library_size >= 30:
+            return replace(s, won="breach_mill_opponents")
+        return s
+    if ORACLE not in (kept | s.graveyard):
+        return s
     # each cycle exiles 6 (LED and Brain Freeze escapes) and mills 3 x (storm + 1). Lion's Eye Diamond cast from the
     # hand makes the first Brain Freeze mill at least 6, which pays the next cycle's 6, and every later mill is
     # larger: 3 other cards pay the first escape. From the graveyard LED's own escape needs 3 more (bench b1
