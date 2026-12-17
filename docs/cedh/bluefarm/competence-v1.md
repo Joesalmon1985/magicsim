@@ -193,3 +193,20 @@ Replay tests: `test_commander_cast_names_a_pay_life_colour`,
 `test_floating_mana_pays_the_oracle_and_the_mill_step_waits_for_its_trigger`,
 `test_mystic_remora_upkeep_is_declined_when_opponents_cast_nothing` (`tests/fixtures/held11-payments.json`).
 Bench b14 (after the first two fixes): 47/47.
+
+## Validation 5: held-out 60913 x100, build `de81ab9` (the freeze candidate)
+
+Numbers (`runs/gate-held12.json`): **92 of 100** won by own turn 10; median winning turn 6.0; won by turn 4: 12,
+by 5: 40, by 6: 55, by 8: 84; 7 cut off at turn 10 or 11; **1 self-inflicted loss** (g94, decked on turn 10).
+Latency mean 109 ms, median p95 457 ms.
+
+### 2. Executes them: the one loss
+
+| Game | What broke | Fix |
+|---|---|---|
+| g94 T10 | The Wheel loop's Wheel of Fortune made each opponent draw seven, so Faerie Mastermind's 'you draw a card' trigger waited on our stack. The reference then aimed the next Brain Freeze at ourselves ('the Breach loop ends in Thassa's Oracle'). The copies milled our last 18 cards, and Mastermind's draw lost the game. Two opponents were already at 0 cards and RogThras had 68. The model does not count a pending draw trigger. | Brain Freeze never targets us while one of our triggers that draws a card is on the stack; it goes to the opponent with the most cards left (`_freeze_draw_guard`, `2e15bdc`). |
+
+## Mirror, seed 5 x48, build `2e15bdc`
+
+CSI-001 (two seats) 27, BlueFarm-Reference-v1 (two seats) 21; 48 of 48 games finished; 0 LLM requests
+(`runs/sim-mirror-bf-seed5`). The build is frozen as `BlueFarm-Best-v2` (`best-v2.md`).

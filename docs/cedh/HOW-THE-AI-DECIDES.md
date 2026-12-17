@@ -369,6 +369,27 @@ only 4 dropped: one each for a step XMage did not offer, a refused payment, and 
 longer pay for. On latency, the first held-out 95th percentile was 511 ms against a 500 ms target, so the
 limit on next-turn searches was cut to 400 ms; it has stayed under 500 ms since.
 
+### 17 December: line-execution work and new held-out sets
+
+The 16 December tables above are kept as a record. On 17 December the work turned to execution: making
+CSI carry out every line it finds, on a bench of 47 catalogued lines (`scripts/line_bench.py`, each line set
+up from a chosen position at four difficulty levels) and on new 100-game held-out sets. Section 11 lists what
+changed. CSI-001 alone was measured on these sets; the reference's numbers are in the tables above.
+
+| Set (seed) | CSI build | Won by turn 10 | By turn 5 | By turn 6 | Median turn | Self-inflicted losses |
+|---|---|---|---|---|---|---|
+| 60221 | `8bb0beb` (BlueFarm-Best-v1) | 85/100 | - | - | 6 | - |
+| 70711 | `93cbc76` | 81/100 | 32 | 44 | 6 | 1 |
+| 41421 | `5263c50` | 86/99 | - | - | 6 | 0 |
+| 91138 | `3680578` | 80/100 | - | - | 6 | 4 |
+| 52817 | `d2151be` | 94/100 | 37 | 53 | 6 | 0 |
+| 60913 | `de81ab9` | 92/100 | 40 | 55 | 6 | 1 |
+
+Every self-inflicted loss was a fault in carrying out a line, and each was fixed with a replay test before the
+next set. The bench went from 35/39 in the morning to 47/47 (`7cea941`). The mirror of `8bb0beb` on seed 4
+went 32-16 to CSI. `docs/cedh/bluefarm/competence-v1.md` audits the sets game by game: missed wins, failed
+executions and development turns. `docs/cedh/bluefarm/best-v2.md` records the frozen build.
+
 ## 7. The other decision types
 
 Priority is the decision that matters most, but XMage asks many other questions.
@@ -399,20 +420,19 @@ These are the known limits, roughly in order of how often they cost a game.
   in hand, and taps sources before using floating mana. This is a gap in the bridge, not an XMage rules bug. So
   the AI counts Spirit Guide only in payments it plans itself, naming the card in hand; XMage accepted all 8
   such casts in the first batch. It names floating mana in its plans for the same reason.
-- **Loops the model does not search.** The Breach loop is run by the reference pilot's loop executor, only in
-  the main phase. It always took blue from Lion's Eye Diamond, so a loop through Wheel of Fortune never cast
-  the Wheel (3 of the first held-out set's 19 losses). CSI now takes red and escapes the Wheel, but that loop
-  is not part of the win search.
+- **Loops.** Four Breach loops are modelled and searched: Brain Freeze, the Wheel of Fortune loop, Grinding
+  Station with a 0-cost artifact, and milling the opponents out once Thassa's Oracle is exiled. Each has its
+  own executor that counts its fuel (cards to exile for escape) exactly. Lines built on Hullbreaker Horror
+  (Kinnan) are not modelled.
 - **Single cards the model gets wrong.** The second held-out set found four: Starting Town enters tapped after
   turn 3, a later land drop sacrifices City of Traitors, Gemstone Caverns makes only colourless mana without
   its luck counter, and Flash Photography must copy the Oracle. The third found a fifth, worth three games on
   its own: with Necropotence in play every discarded card is exiled, so the Breach loop's first crack of Lion's
   Eye Diamond exiles a Thassa's Oracle held in hand. Each is now fixed. A deck of 100 different cards almost
   certainly has more like them, and each held-out batch is the way to find them.
-- **Rain of Filth.** After Rain resolves, each land can be sacrificed for black mana. XMage offers spells on
-  that mana, but the AI's payment cannot name a sacrifice and the bridge's automatic payment only taps, so the
-  casts are refused. Counting that mana was tried and cost 11 plans on the fourth set, so it was taken out
-  again: the AI does not count mana its payment cannot deliver.
+- **Rain of Filth.** After Rain resolves, each land can be sacrificed for black mana. Since 17 December the
+  AI's payment names each land's sacrifice ability, so those casts go through. A Rain line that needs a long
+  shot (Ad Nauseam or Gamble after it) is vetoed.
 - **Search budgets.** Each search stops after a fixed number of positions, so a very long line can be
   missed. A decision over `csi_decision_ms` cuts the next-turn searches short, never the win-now search.
 - **The goldfish is kind.** The headline numbers come from games where the opponents never interact. The
@@ -446,3 +466,46 @@ something.
 Decision logs are in `runs/gate-<label>-bluefarm/<game>/decisions/`, one line per decision.
 `scripts/csi_compare.py --ref ref-dev40 --csi <label>` gives the tables above. `tests/test_csi.py` replays
 recorded decisions from real games, including the worked example.
+
+## 11. What changed on 17 December
+
+The 17 December changes, grouped by kind, each with a replay test from the game that showed it. The commit
+history on `cedh-agent-v1` has the detail.
+
+**New lines and loops**
+- Breach with Grinding Station and a 0-cost artifact is modelled, searched and run, and it keeps its finish:
+  it never exiles Lion's Eye Diamond, Demonic Consultation or the Oracle as escape fodder.
+- Milling the opponents out with Brain Freeze once the Oracle is exiled. Copies are split so the loop never runs
+  out of fuel. The mill step never runs while the Oracle or its trigger is on the stack. Brain Freeze never
+  mills us while one of our own draw triggers is waiting (Faerie Mastermind after a Wheel).
+- Rain of Filth's sacrifice mana is named in payment plans.
+- Kinnan's Basalt Monolith engine is run by its own executor to an outlet, with an exact count of iterations.
+  It never accepts the engine's open-ended loop offer.
+
+**Cards the model now gets right**
+- Sevinne's Reclamation returns the Oracle or Breach.
+- Gifts Ungiven and Intuition piles are proved against every split an opponent could make.
+- Final Fortune is cast only for a proved extra-turn win.
+- Smothering Tithe makes Treasures at the rate observed.
+- Wheel of Fortune under Necropotence exiles the hand.
+- Necropotence is sized by whether an end step is left (up to 15 cards).
+- Shuffles: a card tutored or put back by a shuffle is not assumed known. A seeded shuffle model lets
+  the planner try outcomes.
+- An X tutor (Nature's Rhythm, Chord of Calling) pays for X.
+- Mystic Remora's cumulative upkeep is paid only when opponents have been seen casting noncreature spells
+  since it entered, which never happens in a goldfish.
+
+**Paying**
+- Floating mana pays first: the bridge's automatic payment taps lands before using the pool.
+- Commander casts are paid the model's way, so a pay-life colour (Starting Town) is named.
+- Bridge patch 0012 lets each payment prompt use pool mana.
+
+**Plans**
+- A plan's bargain and Beseech the Mirror's free cast survive the tutor pick that comes in between.
+- A plan never draws from an empty library.
+
+**Development**
+- The mulligan asks the planner: a Monte Carlo look-ahead estimates each hand's winning turn. A one-land
+  hand is sent back.
+- When no line is close, CSI casts a mana rock the horizon would otherwise count as already cast.
+- A look-ahead by expected winning turn exists but is off (`csi_look_ahead`), because it did not pay for itself.

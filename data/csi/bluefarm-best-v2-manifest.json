@@ -1,0 +1,41 @@
+{
+ "tag": "BlueFarm-Best-v2",
+ "commit": "2e15bdc582cdbaef68ba569609109388c55f77bd",
+ "note": "record only: CSI-001 keeps developing for the other decks; the Blue Farm bench guards it",
+ "files": {
+  "commander_lab/agents/csi/__init__.py": "3c489761a1d55505a6822cd469b474dc3abe272ff5f4a3676d21c7b504bd060e",
+  "commander_lab/agents/csi/advisers.py": "a9824aa6715caa64b6482345dee3c9b66cfed5b76fca284dfa6bd076bc79bc6e",
+  "commander_lab/agents/csi/arbiter.py": "81c4bef31cf15e611ca2c00b75dcc517162bc4de8e5dc03b91a0dd8d566acae7",
+  "commander_lab/agents/csi/context.py": "6fb5e16b2d2d39b0846af1cf33037199b954801696ac6ce9343e95d335bdc755",
+  "commander_lab/agents/csi/evaluation.py": "364e573abf7b13a320f55deea8cc9d6d77677b2c497a8719bd29322025ad2389",
+  "commander_lab/agents/csi/interaction.py": "a7ae9af9cfb34ad3e5722e16f1964feae2a5d4abba112269a66006f05f21c1a6",
+  "commander_lab/agents/csi/kinnan.py": "a2b90b732897a7cccb623aca1ab6b72bcf2e9b0856459d958c036fd90e632523",
+  "commander_lab/agents/csi/knowledge.py": "59239938f3849ecea49da739a223df934ae5474f98c177af8984d4b21916696e",
+  "commander_lab/agents/csi/model.py": "0d1254351fa03cc1836f43071672b3bfe8e279cdead20a549e9e0b40ab72380e",
+  "commander_lab/agents/csi/planner.py": "af31e96316437cea67b647e4e2b982eb1794ec3323358df3bd62bda72ee95c85",
+  "commander_lab/agents/csi/player.py": "2a9f135bb99680fe934282b5ed1a004b5fce7abf02669ad75de535b9c7d27578",
+  "commander_lab/agents/csi/specialist.py": "1d4a6984e7a9ebd74b153295854a7b94c71d2a1d3f573043558d92fe675c926a",
+  "commander_lab/agents/csi/state.py": "ca8272bd1d1f937156cbb0204b97c756b3bc062820f445ff27b62a78546763a6",
+  "commander_lab/agents/csi/turnplan.py": "80817c9a410b7314d1edb5801152fa544c0a78a5bd51a713441c0b875c583fcd",
+  "configs/agents/csi-001.toml": "4712fdfe40537c904183a91561ae8b145251e9c32d580c9409ef07963eaef453",
+  "decks/benchmark/cedh-pod-v1/bluefarm.txt": "b8a2baf8786253c360f524f852c74094777e7b4c695da41298b071504f3ad687",
+  "scripts/csi_config.py": "e50562a5c322e9be8c61d5353ac31de57a850375948a68887202df986297b42f"
+ },
+ "engine": {
+  "mage_bench": "cbc30e403a6795b3da2ebca4b250f80774afad1a",
+  "patches": {
+   "0001-bridge-mana-source-loop-guard.patch": "c372c2a23cb9141d83edae4de0b27047cf7f7268e5e585078aaf78e7217f84f9",
+   "0002-client-read-only-image-fallback.patch": "edf8c7dbf292de0be25eca9934390c6da8e21f983fe7bfbb2df734f33e10b00e",
+   "0003-remoting-tcp-nodelay.patch": "049c5d045cb33349c85b8f3e49617994a86849b0d560258e700e5df793f80a72",
+   "0004-engine-random-seed.patch": "4174ffff89455035de62365d08fcda0aaa801b406e7d49c6c4dc862c8c965d83",
+   "0005-server-shared-view-copy.patch": "948cc9457f3b11d1004574bd569fc561b0e954622264b980471e730c9e004027",
+   "0006-engine-ordered-subtype-sets.patch": "f2b5e97f8278f7b278141e8c8edc4baf4bd9fd302e9f12d1368704754dee6ed7",
+   "0007-cedh-pod-v1-missing-cards.patch": "67bc6dcb83b6490177f26f8a92992d70bdd3172e4da779ad696f8bc85bec0d39",
+   "0008-bounded-available-mana-variations.patch": "e9687c33c30f7173bd497a86f35da2db1e7cd559f11880e3b4ab211b3f997eae",
+   "0009-cedh-line-scenario-tests.patch": "3eebfead3beff359753db421c839f48584d8c3c0b06d55eb43539313862e66ae",
+   "0010-bridge-priority-only-mana-abilities.patch": "6d951be9cf4ee24c17bc66dfbfa61101af848af2d441d034c9cdc09541d03819",
+   "0011-engine-lab-scenario-start.patch": "60af4f191a274823199b3ab1f42eb60a8c2b18cce5f5e6d1e42d84c64163278c",
+   "0012-bridge-pool-mana-stall-per-prompt.patch": "f967ba89b517444417055628f8bab27f8eb9eb3b16b92a6b738ea2bff1f0d4ba"
+  }
+ }
+}

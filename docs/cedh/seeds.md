@@ -33,7 +33,8 @@ Rules:
 | 60913 | 100 | held-out 12: the Blue Farm freeze candidate (17 Dec) | spent |
 | 1, 2, 3 | 24-48 | mirrors (sim seed) | spent |
 | 4 | 48 | mirror of 8bb0beb (17 Dec) | spent |
-| 5 | 48 | mirror: reserved | held-out |
+| 5 | 48 | mirror of 2e15bdc, the Blue Farm freeze candidate (17 Dec) | spent |
+| 6 | 48 | mirror: reserved | held-out |
 
 ## Kinnan
 
