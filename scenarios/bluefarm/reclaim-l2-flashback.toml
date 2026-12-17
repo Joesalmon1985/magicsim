@@ -1,0 +1,9 @@
+line = "reclamation_oracle"
+level = 2
+expect = "win"
+own_turns = 1
+note = "Reclamation and the Oracle both in the graveyard: flashback {4}{W} returns the Oracle, Tainted Pact answers its trigger"
+[position.BlueFarm]
+hand = ["Tainted Pact"]
+battlefield = ["Underground Sea", "Tundra", "Scrubland", "Badlands", "Volcanic Island", "Watery Grave", "Plateau"]
+graveyard = ["Thassa's Oracle", "Sevinne's Reclamation", "Esper Sentinel"]

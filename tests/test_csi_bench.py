@@ -266,3 +266,53 @@ def test_the_mulligan_asks_the_planner_for_an_executable_plan():
     pg = opening_hand_plan(V, good, [n for n in deck if n not in good and n not in cmd])
     assert pb["expected_turn"] >= 7.6 > pg["expected_turn"], (pb, pg)
     assert pg["p_by4"] > 0.9, pg
+
+
+def _pkg_state(hand, n, gy=(), bf=(), partners=True):
+    from commander_lab.agents.csi.model import AState, Src
+    lands = [("Underground Sea", "UB"), ("Tundra", "WU"), ("Scrubland", "WB"), ("Badlands", "BR"),
+             ("Volcanic Island", "UR"), ("Watery Grave", "UB"), ("Plateau", "RW"), ("Command Tower", "WUBR"),
+             ("Exotic Orchard", "WUBR")][:n]
+    lib = {"Lion's Eye Diamond", "Brain Freeze", "Underworld Breach", "Sevinne's Reclamation", "Island", "Swamp"}
+    exile = frozenset()
+    if partners:
+        lib |= {"Demonic Consultation", "Tainted Pact"}
+    else:
+        exile = frozenset({"Demonic Consultation", "Tainted Pact"})
+    lib -= set(hand) | set(gy) | set(bf)
+    return AState(hand=tuple(hand), sources=tuple(Src(x, c, land=True) for x, c in lands), library=frozenset(lib),
+                  library_size=60, graveyard=frozenset(gy), exile=exile,
+                  battlefield=frozenset(x for x, _ in lands) | set(bf), breach="Underworld Breach" in bf,
+                  land_drop=False, life=40, sorcery=True, my_turn=True, own_turn=5, main=True)
+
+
+FUEL = ("Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil",
+        "Silence")
+
+
+def test_gifts_and_intuition_breach_packages_are_proved_against_every_split():
+    # research note 1 (Joe, 17 Dec): with Consultation and Pact gone, the packages win whatever the opponent picks;
+    # the Gifts package's 'LED and Brain Freeze to hand' branch needs Reclamation's flashback ({4}{W}): 9 mana
+    from commander_lab.agents.csi.planner import Valuer
+    a = csi_agent()
+    V = Valuer(a.catalogue, a.csi_params)
+    w = V.win(_pkg_state(["Gifts Ungiven", "Thassa's Oracle"], 9, gy=FUEL, partners=False), 6000)
+    assert w.won and "Underworld Breach" in w.sequence[0] and "Sevinne's Reclamation" in w.sequence[0], w
+    assert not V.win(_pkg_state(["Gifts Ungiven", "Thassa's Oracle"], 7, gy=FUEL, partners=False), 6000).won
+    w = V.win(_pkg_state(["Intuition", "Thassa's Oracle", "Brain Freeze"], 8, gy=FUEL, partners=False), 6000)
+    assert w.won and w.sequence[0].startswith("cast Intuition -> pile"), w
+    w = V.win(_pkg_state(["Gifts Ungiven", "Thassa's Oracle"], 6, gy=FUEL, bf=["Underworld Breach"],
+                         partners=False), 6000)
+    assert w.won and "Lion's Eye Diamond" in w.sequence[0] and "Brain Freeze" in w.sequence[0], w
+
+
+def test_reclamation_returns_the_oracle_and_a_partner_answers_its_trigger():
+    from commander_lab.agents.csi.planner import Valuer
+    a = csi_agent()
+    V = Valuer(a.catalogue, a.csi_params)
+    s = _pkg_state(["Sevinne's Reclamation", "Demonic Consultation"], 4, gy=("Thassa's Oracle",))
+    w = V.win(s)
+    assert w.sequence == ("cast Sevinne's Reclamation -> Thassa's Oracle", "cast Demonic Consultation"), w
+    s = _pkg_state(["Tainted Pact"], 7, gy=("Thassa's Oracle", "Sevinne's Reclamation"))
+    w = V.win(s)
+    assert w.sequence and w.sequence[0] == "flashback Sevinne's Reclamation -> Thassa's Oracle", w

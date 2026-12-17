@@ -33,6 +33,9 @@ HAND_GUIDES = ("Simian Spirit Guide",)
 GUIDE_PAYS = True
 ORACLE, CONSULT, PACT = "Thassa's Oracle", "Demonic Consultation", "Tainted Pact"
 BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
+RECLAIM = "Sevinne's Reclamation"      # {2}{W} sorcery, flashback {4}{W}: target permanent card of MV <= 3 back
+RECLAIM_FLASHBACK = "{4}{W}"
+RECLAIM_TARGETS = ("Thassa's Oracle", "Underworld Breach", "Lion's Eye Diamond", "Lotus Petal")
 NECRO = "Necropotence"                # in play, every card we discard is exiled from the graveyard
 PARTNERS = (CONSULT, PACT)
 
@@ -352,7 +355,7 @@ def source_for_permanent(name: str, card: dict | None = None, opp: str = "", cat
 # ---- actions ----------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Act:
-    kind: str                 # land | cast | crack | guide | escape | fetch
+    kind: str                 # land | cast | crack | guide | escape | fetch | flashback
     card: str
     target: str = ""          # tutor target, fetch target, imprint/discard card, pile
     extra: tuple[str, ...] = ()
@@ -455,6 +458,9 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
                                and o.target not in s.hand)
                 else:
                     out.append(Act("escape", name))
+    if RECLAIM in s.graveyard and s.sorcery:
+        # flashback {4}{W}: the Gifts package's branch where the opponent hands us LED and bins Reclamation
+        out.extend(Act("flashback", RECLAIM, t) for t in RECLAIM_TARGETS if t in s.graveyard)
     if LED in s.battlefield:
         out.append(Act("crack", LED))
     for f in sorted(set(s.fetches)):
@@ -499,7 +505,14 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
                 continue
             cands.append(c)
         if k.params.get("kind") == "pile":
-            return [Act("cast", name, "pile", tuple(p)) for p in piles(cands, int(k.params.get("pile", 3)))]
+            out = [Act("cast", name, "pile", tuple(p)) for p in piles(cands, int(k.params.get("pile", 3)))]
+            if k.params.get("bin"):
+                # Gifts Ungiven takes up to four: three (one to hand), or two with Breach in play (both binned, both
+                # escape; research note 1)
+                out += [Act("cast", name, "pile", tuple(p)) for p in piles(cands, 3)]
+                if s.breach:
+                    out += [Act("cast", name, "pile", tuple(p)) for p in piles(cands, 2)]
+            return out
         if k.params.get("kind") == "beseech" and can_bargain(s):
             # bargained: cast the card free now, or decline and take it to hand
             return [Act("cast", name, c, ("free",)) for c in cands
@@ -514,10 +527,13 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
         return [Act("cast", name, lands[0])] if lands else []
     if fx == "photo":
         return [Act("cast", name)] if ORACLE in s.battlefield else []
+    if fx == "reclamation":
+        # a targeted sorcery: no target, no cast
+        return [Act("cast", name, t) for t in RECLAIM_TARGETS if t in s.graveyard]
     return [Act("cast", name)]
 
 
-PILE_ORDER = (CONSULT, PACT, ORACLE, BREACH, LED, FREEZE, "Demonic Tutor", "Lotus Petal", "Dark Ritual",
+PILE_ORDER = (CONSULT, PACT, ORACLE, BREACH, LED, FREEZE, RECLAIM, "Demonic Tutor", "Lotus Petal", "Dark Ritual",
               "Necropotence", "Ad Nauseam")
 
 
@@ -533,6 +549,31 @@ def piles(cands: list[str], size: int) -> list[tuple[str, ...]]:
             out.append(combo)
             if len(out) >= 20:
                 break
+    return out
+
+
+def pile_splits(s: AState, a: Act, nxt: AState) -> list[AState]:
+    """Every split the opponent may choose for the pile tutor `a`, given `nxt` (the state apply() made, one split):
+    the pile's cards in hand in each other combination, the rest binned. planner.search_win proves a pile against
+    all of them (research note 1: the inert seat is treated as adversarial)."""
+    k = knowledge(a.card)
+    pile = list(a.extra)
+    get = int(k.params.get("get", 1))
+    if k.params.get("bin"):
+        get = max(0, len(pile) - int(k.params["bin"]))
+    h0 = [c for c in pile if c in nxt.hand and c not in s.hand]
+    base_hand = list(nxt.hand)
+    for c in h0:
+        base_hand.remove(c)
+    base_gy = nxt.graveyard - set(pile)
+    out = []
+    for h in combinations(sorted(pile), get):
+        x = replace(nxt, hand=tuple(base_hand) + h, graveyard=base_gy | (set(pile) - set(h)))
+        if x.breach:
+            # Breach already in play: the binned LED and Brain Freeze start the loop, run by the loop executor once
+            # the pile resolves (Gifts for LED and Brain Freeze, research note 1)
+            x = _breach_loop(x)
+        out.append(x)
     return out
 
 
@@ -636,6 +677,18 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
                            battlefield=s.battlefield - {LED}, trail=trail)
         gy = s.graveyard | {LED} | set(s.hand)
         return replace(s.with_pool(c), hand=(), graveyard=gy, battlefield=s.battlefield - {LED}, trail=trail)
+    if a.kind == "flashback":
+        if a.card not in s.graveyard or not s.sorcery:
+            return None
+        s2 = pay(s, parse(RECLAIM_FLASHBACK))
+        if s2 is None:
+            return None
+        s2 = replace(s2, graveyard=s2.graveyard - {a.card}, hand=s2.hand + (a.card,), trail=trail)
+        s3 = _resolve_cast(s2, Act("cast", a.card, a.target), catalogue, trail)
+        if s3 is None:
+            return None
+        # a flashed-back spell is exiled, not put in the graveyard
+        return replace(s3, graveyard=s3.graveyard - {a.card}, exile=s3.exile | {a.card})
     if a.kind == "escape":
         cost = card_cost(a.card, catalogue)
         s2 = pay(s, cost)
@@ -735,6 +788,24 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         return _draw(s, 1)
     if fx == "flash_creature":
         return replace(s, flash=max(s.flash, 1))
+    if fx == "reclamation":
+        tgt = a.target
+        if tgt not in s.graveyard:
+            return None
+        s = replace(s, graveyard=s.graveyard - {tgt}, battlefield=s.battlefield | {tgt})
+        if tgt == ORACLE:
+            # Thassa's Oracle enters: its trigger (devotion counts the Oracle itself), answered by Consultation or
+            # Tainted Pact (catalogue D5, research note 3)
+            s = replace(s, creatures=s.creatures + 1, devotion=s.devotion + 2)
+            if s.library_gone or s.library_size <= s.devotion:
+                return replace(s, won="oracle (library exiled)" if s.library_gone else "oracle (devotion)")
+            return replace(s, oracle_trigger=True, sorcery=False)
+        if tgt == "Lotus Petal":
+            return replace(s, sources=s.sources + (Src(tgt, ANY, one_shot=True),))
+        if tgt == BREACH:
+            # the Gifts / Intuition package's branch where Breach was binned (research note 1)
+            return _station_loop(_breach_loop(replace(s, breach=True)))
+        return s
     if fx == "photo":
         if ORACLE in s.battlefield and (s.library_gone or s.library_size <= s.devotion + 2):
             return replace(s, won="flash_photography_oracle")
@@ -845,6 +916,9 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
         if not pile or any(p not in s.library for p in pile):
             return None
         get = int(k.params.get("get", 1))
+        if k.params.get("bin"):
+            # Gifts Ungiven: the opponent bins two of up to four; the rest come to hand
+            get = max(0, len(pile) - int(k.params["bin"]))
         # an opponent hands us the cards worst for us; the planner scores piles by that worst case (csi-dev40a g04:
         # the ranking was reversed and Gifts Ungiven 'verified' a win with Oracle and Consultation in hand). The
         # worst split is the one that leaves no win possible this turn (may_win: a binned card counts only with
@@ -964,9 +1038,10 @@ def _breach_loop(s: AState) -> AState:
         # the escapes fuelled (lines.md B1 variant; bench bf-l7: all copies at one opponent ran out of fuel after
         # two cycles). Each cycle nets {U} and two storm, so the mills grow 9, 15, 21, ...; about nine cycles
         # empty three libraries, and our own library pays the fuel
-        need = 3 if LED in kept and LED not in s.battlefield else 6
+        need = 3 if LED in kept or LED in s.battlefield else 6
         if fuel >= need and s.library_size >= 30:
-            return replace(s, won="breach_mill_opponents")
+            # a long loop through three libraries, its targets chosen copy by copy: an Oracle finish is preferred
+            return replace(s, won="breach_mill_opponents", risk=1 - (1 - s.risk) * 0.95)
         return s
     if ORACLE not in (kept | s.graveyard):
         return s
@@ -974,7 +1049,7 @@ def _breach_loop(s: AState) -> AState:
     # hand makes the first Brain Freeze mill at least 6, which pays the next cycle's 6, and every later mill is
     # larger: 3 other cards pay the first escape. From the graveyard LED's own escape needs 3 more (bench b1
     # bf-l3-et: with 7 the old bar of 8 refused Enlightened Tutor for Breach, a win next turn)
-    need = 3 if LED in kept and LED not in s.battlefield else 6
+    need = 3 if LED in kept or LED in s.battlefield else 6
     if fuel >= need:
         return replace(s, won="breach_led_brainfreeze")
     return s
@@ -1042,7 +1117,9 @@ def may_win(s: AState, catalogue: Any) -> bool:
     if s.won:
         return True
     hand = set(s.hand)
-    gy_ok = s.breach or BREACH in hand
+    reclaim = RECLAIM in hand or RECLAIM in s.graveyard
+    # Sevinne's Reclamation returns a binned Breach (the Gifts package's branches, research note 1)
+    gy_ok = s.breach or BREACH in hand or (BREACH in s.graveyard and reclaim)
     tutors = [h for h in hand if h in DIRECT_TUTOR_COST]
     if gy_ok and len(s.graveyard) >= 4:
         # a tutor Breach can escape (bench escape-dt-l6: Breach in hand, Demonic Tutor in the graveyard)
@@ -1054,6 +1131,8 @@ def may_win(s: AState, catalogue: Any) -> bool:
         if card in hand or card in s.battlefield or (card in s.top and draws_top):
             return 0
         if card in s.graveyard and gy_ok:
+            return 0
+        if card == ORACLE and card in s.graveyard and (RECLAIM in hand or RECLAIM in s.graveyard):
             return 0
         if card in s.library and tutors:
             return 1
@@ -1081,7 +1160,11 @@ def may_win(s: AState, catalogue: Any) -> bool:
         best = cost if best is None else min(best, cost)
     if best is not None and mm >= best:
         return True
-    if reach(BREACH) + reach(LED) + reach(FREEZE) <= (1 if tutors else 0) and reach(ORACLE) < 9 and mm >= 2:
+    # a pile tutor finds the whole Breach package at once: Gifts Ungiven or Intuition with Breach, LED, Brain Freeze
+    # and Sevinne's Reclamation (research note 1; search_win proves the pile against every split)
+    pile_tutor = ("Gifts Ungiven" in hand or "Intuition" in hand) and mm >= 4
+    if reach(BREACH) + reach(LED) + reach(FREEZE) <= (3 if pile_tutor else 1 if tutors else 0) \
+            and reach(ORACLE) < 9 and mm >= 2:
         return True
     if (STATION in s.battlefield or STATION in hand) and reach(BREACH) == 0 and mm >= 2 and ORACLE not in s.exile \
             and any(reach(x) == 0 for x in LOOP_ARTIFACTS):
@@ -1147,7 +1230,7 @@ def relevant_cards(s: AState, catalogue: Any) -> set[str]:
             continue
         if k.layer == "deck" or k.fx in ("rock", "petal", "led", "mox_chrome", "mox_diamond", "mox_opal", "guide",
                                          "ritual", "ritual_cabal", "ritual_culling", "rain_of_filth", "tutor",
-                                         "ad_nauseam", "necro", "wheel", "borne", "land", "fetch"):
+                                         "ad_nauseam", "necro", "wheel", "borne", "land", "fetch", "reclamation"):
             out.add(c)
     return out
 

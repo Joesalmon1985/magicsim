@@ -1,0 +1,9 @@
+line = "reclamation_oracle"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Sevinne's Reclamation returns the binned Oracle; Consultation answers its trigger (research note 3, catalogue D5)"
+[position.BlueFarm]
+hand = ["Sevinne's Reclamation", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Tundra", "Scrubland", "Badlands"]
+graveyard = ["Thassa's Oracle", "Esper Sentinel", "Rhystic Study"]

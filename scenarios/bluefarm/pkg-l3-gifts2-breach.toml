@@ -1,0 +1,10 @@
+line = "gifts_breach_package"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Breach in play: Gifts Ungiven for LED and Brain Freeze only, both binned, both escape (research note 1)"
+[position.BlueFarm]
+hand = ["Gifts Ungiven", "Thassa's Oracle"]
+battlefield = ["Underground Sea", "Tundra", "Scrubland", "Badlands", "Volcanic Island", "Watery Grave", "Underworld Breach"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil", "Silence"]
+exile = ["Demonic Consultation", "Tainted Pact"]

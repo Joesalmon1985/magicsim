@@ -21,7 +21,7 @@ from .advisers import _to_hand, _without
 from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from .knowledge import knowledge
 from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
-                    card_cost, card_types, pay, parse, resolve_stack, rock_source,
+                    card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
@@ -813,6 +813,17 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} would "
                                     "sacrifice lands to Rain of Filth for no gain", csi_level=4))
                 continue
+            if c.get("action") == "cast" and _name(c) == "Final Fortune":
+                proof = _extra_turn_win(s, V, cat)
+                if proof:
+                    out.append(self.rec({"choice": choice_key(c)}, 120.0, f"Final Fortune: the extra turn wins without "
+                                        f"a draw ({proof})", csi_level=3))
+                else:
+                    # we lose at the extra turn's end: only with a win the planner proves (research note 6;
+                    # lel-dev40h g36: the staple's 'the extra turn wins' had {U}{U} and no {B} for Consultation)
+                    out.append(self.rec({"choice": choice_key(c)}, -400.0, "protects the plan: Final Fortune loses "
+                                        "the game at the extra turn's end, and no win is proved in it", csi_level=3))
+                continue
             if c.get("action") == "cast" and _name(c) in FINISHER_ONLY and id(c) not in winning:
                 # a finisher cast outside a verified win is the piece spent (lel-dev40a: Flash Photography was cast
                 # by the general 'develop' adviser in 6 of 40 games, copying nothing)
@@ -1273,6 +1284,9 @@ def _acts_for_choice(c: dict[str, Any], opts: list[Act], s: AState) -> list[Act]
     texts = " ".join(str(t) for t in (c.get("playable_abilities") or [])).lower()
     if action == "land":
         return [a for a in opts if a.kind == "land" and a.card == name]
+    if action in ("cast", "activate") and "flashback" in texts:
+        # XMage names the ability after its cast mode ('FLASHBACK {4}{W}'): Sevinne's Reclamation from the graveyard
+        return [a for a in opts if a.kind == "flashback" and a.card == name]
     if action == "cast":
         return [a for a in opts if a.kind == "cast" and a.card == name]
     if action == "activate":
@@ -1315,6 +1329,20 @@ def _commander_cost(ctx: Context, name: str) -> str:
     e = ctx.catalogue.get(name) if ctx.catalogue else None
     base = (e or {}).get("mana_cost") or ""
     return ("{%d}" % (2 * tax[name]) if tax.get(name) else "") + base
+
+
+def _extra_turn_win(s: AState, V, cat) -> str:
+    """Final Fortune ({R}{R}, instant): an extra turn after this one, and we lose at its end. The win the planner
+    proves in it from the cards we have (its draw is not counted), or ''."""
+    paid = pay(s, card_cost("Final Fortune", cat))
+    if paid is None:
+        return ""
+    hand = list(paid.hand)
+    if "Final Fortune" in hand:
+        hand.remove("Final Fortune")
+    after = next_turn(replace(paid, hand=tuple(hand), graveyard=paid.graveyard | {"Final Fortune"}), None)
+    w = V.win(after)
+    return w.won if w.won and w.risk == 0 else ""
 
 
 def _escape(c: dict) -> bool:

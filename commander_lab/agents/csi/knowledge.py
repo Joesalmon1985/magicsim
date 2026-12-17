@@ -133,7 +133,7 @@ def _blue_farm() -> list[Knowledge]:
         _k("Intuition", "pile_tutor", "card", "tutor", "three cards, an opponent puts one in our hand and two in "
            "our graveyard", kind="pile", speed="instant", pile=3, get=1),
         _k("Gifts Ungiven", "pile_tutor", "card", "tutor", "up to four cards, an opponent puts two in our hand and "
-           "the rest in our graveyard", kind="pile", speed="instant", pile=4, get=2),
+           "the rest in our graveyard", kind="pile", speed="instant", pile=4, get=2, bin=2),
         _k("Ranger-Captain of Eos", "tutor", "competitive", "tutor", "creature: a creature of mana value 1 or less "
            "to hand; sacrifice: opponents can't cast noncreature spells", kind="direct", speed="sorcery",
            restrict=("Creature",), max_mv=1, creature=True),
@@ -152,8 +152,9 @@ def _blue_farm() -> list[Knowledge]:
         _k("Flash Photography", "copy_spell", "card", "photo", "token copy of a permanent: a second Thassa's "
            "Oracle trigger"),
         _k("Mnemonic Betrayal", "recursion", "card", "none", "cast opponents' graveyards (empty in goldfish)"),
-        _k("Sevinne's Reclamation", "recursion", "card", "none", "returns a permanent of mana value <= 3 from our "
-           "graveyard"),
+        _k("Sevinne's Reclamation", "recursion", "card", "reclamation", "returns a permanent of mana value <= 3 from "
+           "our graveyard: Thassa's Oracle (its trigger answered by Consultation or Pact), LED, Lotus Petal; "
+           "flashback {4}{W}"),
         # card advantage
         _k("Necropotence", "necropotence", "card", "necro", "pay life: cards at our next end step"),
         _k("Ad Nauseam", "ad_nauseam", "card", "ad_nauseam", "reveal cards for life: draws most of the deck"),

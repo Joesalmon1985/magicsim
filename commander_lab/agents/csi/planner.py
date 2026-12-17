@@ -33,7 +33,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from .model import (replace, cast_from_command, parse, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
+from .model import (replace, cast_from_command, parse, pile_splits, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
                     card_types, dig_probability, may_win, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
@@ -134,10 +134,34 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
         seen.add(k)
         for a in _ordered(actions(st, catalogue, rel), st):
             nxt = apply(st, a, catalogue)
-            if nxt is not None:
-                dfs(nxt, path + (a,), depth - 1)
-                if best.won and best.risk == 0 and len(best.acts) <= 2:
-                    return
+            if nxt is None:
+                continue
+            if a.target == "pile" and not nxt.won:
+                # a pile is proved against every split the opponent can choose; the plan ends at the pile and the
+                # next decision plays the split the opponent chose (research note 1)
+                splits = pile_splits(st, a, nxt)
+                if not all(may_win(x, catalogue) for x in splits):
+                    continue
+                worst = None
+                for x in splits:
+                    if nodes >= budget:
+                        worst = None
+                        break
+                    sub_r = search_win(x, catalogue, replace(p, depth=depth - 1),
+                                       min(400, max(1, budget - nodes)), rel)
+                    nodes += sub_r.nodes
+                    if not sub_r.won:
+                        worst = None
+                        break
+                    if worst is None or sub_r.risk > worst.risk:
+                        worst = sub_r
+                if worst is not None:
+                    won = replace(nxt, won=f"pile ({worst.won})", risk=max(nxt.risk, worst.risk))
+                    dfs(won, path + (a,), depth - 1)
+                continue
+            dfs(nxt, path + (a,), depth - 1)
+            if best.won and best.risk == 0 and len(best.acts) <= 2:
+                return
 
     dfs(s, (), p.depth)
     best.nodes = nodes
@@ -150,7 +174,8 @@ def _ordered(acts: list[Act], s: AState) -> list[Act]:
     def rank(a: Act) -> tuple:
         k = knowledge(a.card)
         fx = k.fx if k else ""
-        if fx in ("oracle", "breach", "photo") or a.kind in ("escape", "crack"):
+        if fx in ("oracle", "breach", "photo") or a.kind in ("escape", "crack", "flashback") \
+                or (fx == "reclamation" and a.target == ORACLE):
             r = 0
         elif fx == "oracle_partner":
             r = 0 if s.oracle_trigger else 1.5
@@ -175,6 +200,9 @@ def _tutor_relevance(s: AState, catalogue: Any) -> set[str]:
     fast mana (bounded branching)."""
     keep = {ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, "Flash Photography", "Dark Ritual", "Lotus Petal",
             "Cabal Ritual", "Mana Vault", "Sol Ring", "Ad Nauseam", "Necropotence", "Borne Upon a Wind"}
+    if ORACLE in s.graveyard or BREACH in s.graveyard or "Gifts Ungiven" in s.hand or "Intuition" in s.hand:
+        # Sevinne's Reclamation returns a binned Oracle or Breach (research notes 1 and 3)
+        keep.add(RECLAIM)
     return {c for c in s.library if c in keep}
 
 
@@ -311,7 +339,8 @@ class Valuer:
         score = 0.0
         fractions = []
         for r in ROUTES[:4]:
-            have = sum(1 for x in r.pieces if x in reach or (s.breach and x in s.graveyard))
+            have = sum(1 for x in r.pieces if x in reach or (s.breach and x in s.graveyard)
+                       or (x == ORACLE and x in s.graveyard and RECLAIM in hand | s.graveyard))
             blocked = any(x in s.exile for x in r.pieces)
             if not blocked:
                 fractions.append(have / len(r.pieces))

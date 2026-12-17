@@ -29,7 +29,7 @@ from typing import Any
 from .model import ORACLE, Act, AState, apply
 
 # the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
-SCRIPTABLE = ("land", "cast", "crack", "escape", "fetch")
+SCRIPTABLE = ("land", "cast", "crack", "escape", "fetch", "flashback")
 
 
 @dataclass
@@ -160,7 +160,8 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         undone = (a.kind == "cast" and a.card in s.hand and a.card not in on_stack and a.card not in s.battlefield) \
             or (a.kind == "escape" and a.card in s.graveyard and a.card not in on_stack
                 and len(s.graveyard) >= plan.issued_gy) \
-            or (a.kind in ("land", "fetch") and a.card in s.hand)
+            or (a.kind in ("land", "fetch") and a.card in s.hand) \
+            or (a.kind == "flashback" and a.card in s.graveyard and a.card not in on_stack)
         if undone:
             return Move("abandon", reason=f"payment or engine refused: {a.label()}")
         plan.issued = None
@@ -237,7 +238,7 @@ def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
             if n in names:
                 return n
         return None
-    if a.target and a.target in names and a.kind in ("cast", "fetch", "land", "escape"):
+    if a.target and a.target in names and a.kind in ("cast", "fetch", "land", "escape", "flashback"):
         return a.target
     return None
 
