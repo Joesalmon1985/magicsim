@@ -275,13 +275,17 @@ class Valuer:
                 p += (1.0 - r.risk) / lib
                 wins.append(c)
         extra = tymna_draws(s)
-        if extra and 0.0 < p < 1.0:
+        if extra and 0.0 < p < 1.0 and not p_blank:
+            # only a win that waits on a draw: when we win without one, what fails is a random outcome already taken
+            # (Gamble's discard) that more draws do not undo (lel-dev40d g36: Gamble with Thassa's Oracle in a
+            # seven-card hand, 14% to discard it, scored 1.00 against 0.98 and discarded it)
             # Tymna's draws after combat (csi-dev40e: Tymna never reached play in 12 of 35 games; the model valued her
             # at nothing): k draws win about 1 - (1 - p)^k when one draw wins with p
             p = 1.0 - (1.0 - p) ** (1 + extra)
             detail["tymna_draws"] = extra
         if dig is not None:
-            p = max(p, dig)
+            # the dig estimate knows nothing of a random discard already taken this turn
+            p = max(p, dig * (1.0 - s.risk))
         detail.update({"draws_that_win": wins[:12], "n_winning_draws": len(wins), "without_draw": bool(p_blank)})
         out = (min(1.0, p), detail)
         self.next_cache[k] = out

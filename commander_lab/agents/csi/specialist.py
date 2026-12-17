@@ -36,6 +36,30 @@ def _name(c: dict[str, Any]) -> str:
     return str(c.get("name") or "")
 
 
+def _cavern_type(ctx: Context) -> str | None:
+    """The creature type our Cavern of Souls named: its rules text in the observation ends 'Chosen type: X' (the
+    staple does not always name Human: lel-dev40d g06 named Cleric, and Ranger-Captain of Eos, a Human, was paid with
+    Cavern's white on four turns; each cast was rolled back)."""
+    for p in ctx.view.me.battlefield:
+        if p.name != "Cavern of Souls":
+            continue
+        for line in (getattr(p, "rules", None) or []):
+            m = re.match(r"\s*Chosen type:\s*(\w[\w' -]*)", str(line))
+            if m:
+                return m.group(1).strip()
+    obs = ctx.req.observation or {}
+    for side in obs.get("board", []) if isinstance(obs, dict) else []:
+        if not side.get("is_you"):
+            continue
+        for p in side.get("battlefield", []):
+            if p.get("name") == "Cavern of Souls":
+                for line in p.get("rules") or []:
+                    m = re.match(r"\s*Chosen type:\s*(\w[\w' -]*)", str(line))
+                    if m:
+                        return m.group(1).strip()
+    return None
+
+
 class CsiSpecialist(Specialist):
     id = "csi"
 
@@ -219,10 +243,11 @@ class CsiSpecialist(Specialist):
         entry = (ctx.catalogue.get(top) if ctx.catalogue and top else None) or {}
         line = " ".join(str(x) for x in (entry.get("types") or []) + (entry.get("subtypes") or [])) + " " + \
             str(entry.get("type_line") or "")
-        if "Creature" in line and "Human" in line:
+        chosen = _cavern_type(ctx) or "Human"
+        if "Creature" in line and chosen in line:
             return []
         return [self.rec({"choice": choice_key(plain[0])}, 300.0, f"Cavern of Souls: {{C}} for {top or 'this cost'} "
-                         "(its coloured mana pays only for a Human creature spell)", csi_level=1)]
+                         f"(its coloured mana pays only for a {chosen} creature spell)", csi_level=1)]
 
     def _rules_prompt(self, ctx: Context) -> list[Recommendation]:
         msg = ctx.req.message or ""

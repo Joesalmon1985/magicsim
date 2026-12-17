@@ -200,3 +200,26 @@ def test_breach_loop_with_the_oracle_exiled_mills_the_opponents():
     assert _breach_loop(s).won == "breach_mill_opponents"
     assert not _breach_loop(replace(s, library_size=10)).won        # too little of our own library to fuel it
     assert not _breach_loop(replace(s, hand=(LED,))).won            # no Brain Freeze
+
+
+def test_cavern_of_souls_reads_its_chosen_type():
+    # lel-dev40d g06: the staple named Cleric, and Ranger-Captain of Eos (a Human Soldier) was paid with Cavern's
+    # white on four turns; each cast was rolled back
+    d = _decide("cavern_ranger")
+    assert d.params == {"choice": "0"}, d.rationale
+    assert "Cleric" in d.rationale, d.rationale
+
+
+def test_tymnas_draws_do_not_undo_a_random_discard_already_taken():
+    # lel-dev40d g36: Gamble for Consultation with Thassa's Oracle in a seven-card hand (one in seven to discard it)
+    # scored next-turn p=1.00, because Tymna's draws were applied to the discard risk as if it could be redrawn
+    from commander_lab.agents.csi.model import AState, Src
+    from commander_lab.agents.csi.planner import Valuer
+    a = csi_agent()
+    lands = (Src("Volcanic Island", "UR", land=True), Src("Underground Sea", "UB", land=True),
+             Src("Tundra", "WU", land=True))
+    s = AState(hand=("Thassa's Oracle", "Demonic Consultation", "Brain Freeze"), sources=lands, library_size=60,
+               library=frozenset({"Island"}), battlefield=frozenset({"Tymna the Weaver"} | {x.name for x in lands}),
+               creatures=1, risk=1 / 7, my_turn=True, main=False, sorcery=False)
+    p, _ = Valuer(a.catalogue, a.csi_params).p_next(s)
+    assert 0.8 < p < 0.9, p
