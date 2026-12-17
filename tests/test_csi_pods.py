@@ -156,3 +156,36 @@ def test_pact_of_negation_only_stops_a_win():
     d = a.decide(req)
     names = {c["id"]: c.get("name") for c in r["legal"]["choices"]}
     assert names.get(d.params.get("choice")) != "Pact of Negation", d.rationale
+
+
+def test_no_library_exiler_while_an_opposing_item_resolves_first():
+    # pod round 3 g01-b823 row 170: Tainted Pact escaped (an activation) under Sisay's Mindbreak Trap; and g04-9333:
+    # Pact over Sisay's Mystic Remora trigger, whose draw set off our Faerie Mastermind with the library gone
+    from types import SimpleNamespace as NS
+    from commander_lab.agents.csi.specialist import CsiSpecialist
+    r = json.loads((ROOT / "tests/fixtures/pod-r3-bluefarm.json").read_text(encoding="utf-8"))["r3-g01-170"]
+    sp = CsiSpecialist.__new__(CsiSpecialist)
+    sp.name = "csi"
+    stack = list(reversed(r["observation"]["stack"]))          # the pilot's view: top last
+    ctx = NS(view=NS(me=NS(name="BlueFarm"), stack=stack), choices=r["legal"]["choices"])
+    recs = sp._exile_guard(ctx)
+    assert recs and recs[0].score <= -1000 and recs[0].features["csi_level"] == 2, recs
+    oracle_trigger = {"owner": "BlueFarm", "name": "Thassa's Oracle", "source_card": "Thassa's Oracle",
+                      "ability_text": "When Thassa's Oracle enters, ..."}
+    remora = {"owner": "Sisay", "name": "Mystic Remora", "source_card": "Mystic Remora", "ability_text": "Whenever ..."}
+    pact = [{"name": "Tainted Pact", "action": "cast", "id": "p9"}]
+    ctx = NS(view=NS(me=NS(name="BlueFarm"), stack=[oracle_trigger, remora]), choices=pact)
+    assert sp._exile_guard(ctx), "the Remora trigger resolves before the Oracle trigger"
+    ctx = NS(view=NS(me=NS(name="BlueFarm"), stack=[remora, oracle_trigger]), choices=pact)
+    assert sp._exile_guard(ctx) == [], "an opposing item under the Oracle trigger does not matter"
+
+
+def test_a_level_two_veto_overrides_level_two_support():
+    from commander_lab.agents.csi.arbiter import arbitrate_levels
+    from commander_lab.agents.generalist.core import Recommendation
+    from commander_lab.decisions import LegalSpec
+    legal = LegalSpec(response_type="select", choices=[{"id": "a", "name": "Tainted Pact"}, {"id": "b", "name": "x"}])
+    recs = [Recommendation({"choice": "a"}, 400.0, "win", "win_planner", {"csi_level": 2}),
+            Recommendation({"choice": "a"}, -1000.0, "never", "csi", {"csi_level": 2}),
+            Recommendation({"choice": "b"}, 1.0, "other", "priority", {"csi_level": 6})]
+    assert arbitrate_levels(recs, {}, legal).action == {"choice": "b"}

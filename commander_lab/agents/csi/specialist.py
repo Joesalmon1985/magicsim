@@ -624,14 +624,29 @@ class CsiSpecialist(Specialist):
                          f"{ours[0].get('name')} with {_name(c)}", csi_level=2) for i, c in enumerate(ranked)]
 
     def _exile_guard(self, ctx: Context) -> list[Recommendation]:
-        """Demonic Consultation and Tainted Pact exile our library: never while an opposing spell is on the stack
-        (pod round 1 g02-230e: Thassa's Oracle under two Pacts of Negation, Consultation cast in response exiled the
-        library, the Oracle was countered and we decked). Level-3 veto: only a level 1-2 win stands over it."""
-        if not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in ctx.view.stack or []):
-            return []
-        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would exile our library under an opposing "
-                         "spell", csi_level=3)
-                for c in ctx.choices if c.get("action") == "cast" and _name(c) in strat.LIBRARY_EXILERS]
+        """Demonic Consultation and Tainted Pact exile our library: never while an opposing item would resolve before
+        our Thassa's Oracle trigger. Without an Oracle trigger on the stack: never under an opposing spell.
+        - pod round 1 g02-230e: the Oracle under two Pacts of Negation, Consultation in response, the Oracle countered;
+        - pod round 3 g01-b823: Tainted Pact escaped from the graveyard under Mindbreak Trap (escape is an activation);
+        - pod round 3 g04-9333: Tainted Pact over an opponent's Mystic Remora trigger: the Remora draw set off our own
+          Faerie Mastermind, and we drew from the empty library before the Oracle trigger resolved.
+        Passing lets the opposing items resolve; priority comes back with the Oracle trigger on top. A level-2 veto:
+        the win planner's level-2 support does not stand over it."""
+        stack = list(ctx.view.stack or [])          # top last
+        oracle = max((i for i, it in enumerate(stack) if _ours_item(ctx, it) and str(it.get("name")) == strat.ORACLE
+                      and (it.get("ability_text") or it.get("source_card"))), default=None)
+        if oracle is not None:
+            above = [it for it in stack[oracle + 1:] if not _ours_item(ctx, it)]
+            if not above:
+                return []
+            why = f"{above[-1].get('name')} would resolve before our Oracle trigger"
+        else:
+            if not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in stack):
+                return []
+            why = "an opposing spell is on the stack"
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would exile our library: {why}", csi_level=2)
+                for c in ctx.choices if c.get("action") in ("cast", "escape", "flashback", "activate")
+                and _name(c) in strat.LIBRARY_EXILERS]
 
     def _pact_guard(self, ctx: Context) -> list[Recommendation]:
         """Pact of Negation's upkeep costs {3}{U}{U} or the game: cast it only to stop a win or to protect ours (pod
