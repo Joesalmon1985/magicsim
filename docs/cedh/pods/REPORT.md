@@ -299,8 +299,13 @@ privileged records were used for this analysis only, never as input to a pilot.
 |---|---|---|---|
 | play-20261217-212001 g01-e13e | Joe, game turn 20 | Voice of Victory, then Thassa's Oracle and Demonic Consultation | 0 / 0 / 3 |
 | play-20261217-212947 g01-7b6b | Joe, game turn 20 (round 5) | A long chain (Wheel, Brain Freeze, Mnemonic Betrayal, Intuition, Voice of Victory, Oracle and Consultation) | 0 / 0 / 3 |
+| play-20261217-215105 g01-097a | Joe, game turn 24 | Snapback on RogThras's Collector Ouphe, Intuition twice (the second escaped), Brain Freeze on himself, then Thassa's Oracle and an escaped Demonic Consultation | 0 / 0 / 3 |
 
-All six AI losses end under Joe's Voice of Victory: nobody can cast a spell on Joe's turn.
+Six of the nine AI losses end under Joe's Voice of Victory: nobody can cast a spell on Joe's turn.
+
+In game 3, Sisay held Force of Will through the whole chain, but the engine never offered it. Its other card was
+Ragavan, which is red, so there was no blue card to exile and no mana for the hard cast. BlueFarm and RogThras held
+no answer.
 
 What the games changed:
 

@@ -231,8 +231,8 @@ def attribute(x: dict, rs: list[dict], agent: dict, final_turn: int) -> tuple[st
         if held:
             return "conserve", "selection", f"held {', '.join(held)} with no mana to cast it: development over conserve"
         free = sorted(hand & FREE_COUNTERS)
-        return "disrupt", "outmatched", (f"held {', '.join(free)} but got no window (an ability or a spell it cannot "
-                                         "counter)" if free else "no answer in hand")
+        return "disrupt", "outmatched", (f"held {', '.join(free)} but the engine never offered it (its alternative "
+                                         "cost unpayable, or the win came through an ability)" if free else "no answer in hand")
     if cause == "combat lethal":
         if "answer used" in x["detail"]:
             return "disrupt", "outmatched", x["detail"]
@@ -370,7 +370,13 @@ def win_mode_outcome(rs: list[dict]) -> str:
     last = ""
     last_turn = 0
     for r in rs:
-        ev = str(((r.get("plan") or {}).get("turn_plan") or {}).get("event") or "")
+        p = r.get("plan") or {}
+        if isinstance(p, str):
+            try:
+                p = json.loads(p)
+            except ValueError:
+                p = {}
+        ev = str(((p if isinstance(p, dict) else {}).get("turn_plan") or {}).get("event") or "")
         m = re.search(r"\[(speed|protected|wait) r=([0-9.]+)", ev)
         if m:
             last, last_turn = ev, r.get("turn") or 0
