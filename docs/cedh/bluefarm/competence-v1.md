@@ -119,3 +119,29 @@ g02, g05, g06, g07, g08, g09, g10, g12, g14, g15. Ratings per development turn: 
 
 About 75 development turns: 1 not sensible (g15's keep, fixed), 5 debatable (g06's T1 Gamble; idle turns with
 nothing castable; two reference advisers retrying uncastable creatures).
+
+## Validation 3: held-out 91138 x100, build `3680578`
+
+Numbers (`runs/gate-held10.json`): **80 of 100** won by own turn 10, median winning turn 6.0 among wins; 16 cut off
+at turn 10 or 11; **4 self-inflicted losses**. Lower than held-outs 8 and 9 (81, 86): this build carries the
+execution fixes above, and the four losses are new execution failures, all in lines the pilot had found.
+
+### 2. Executes them: the four losses
+
+| Game | Line | What broke | Fix |
+|---|---|---|---|
+| g02 T5 | Breach + Grinding Station loop on Lion's Eye Diamond, Lotus Petal also in the graveyard | the escape step took the first loop artifact listed (Lotus Petal); with only two spells, the Diamond and the Oracle beside it, Petal's exile cost took the Diamond, the Oracle's only blue; milled to 0, decked | an escape is chosen whose 3-card exile cost leaves the Oracle and, while the Oracle's {U}{U} needs it, the Diamond |
+| g85 T6, g15 T6 | the Station loop running, with a verified `oracle_consultation` plan under way | the loop's exile prompt took the first non-Oracle card: the Demonic Consultation the plan escaped next. The Oracle resolved with 59 (g85) / 19 (g15) cards left, its trigger spent; g85's loop then milled on with the Oracle in play and decked | exile picks rank the cards: the turn plan's cards, the Breach lines' pieces, the loop artifacts and the Diamond last, the rest by role; the loop runs only with the Oracle still to cast and its blue reachable |
+| g71 T6 | Final Fortune's extra turn for `oracle_pact`: Beseech -> Underworld Breach [free], Wheel, ... | the plan monitor and the pick cleared the Beseech step, so its free-cast question went to the value comparison, which kept Breach in hand; Wheel of Fortune discarded it and Final Fortune's end step lost the game | the plan keeps its Beseech step through the pick and answers the free cast |
+
+Replay tests: `test_station_loop_keeps_its_finish`, `test_plan_beseech_free_cast_follows_the_plan_after_its_pick`
+(`tests/fixtures/held10-station-loop.json`). One regression found on the bench and fixed: the first guard counted
+only the lands' blue, and stopped station-l1's loop, whose Oracle is paid by the last land and Lotus Petal.
+
+### The 16 games not won by turn 10
+
+Read turn by turn: colour or land shortage (two lands for five or more turns in g53, g72, g77, g97), Mox Diamond
+held without a land to spare, Lotus Petal held as a one-shot. Fellwar Stone stays in hand on purpose: against inert
+opponents with no lands it makes nothing (the model knows this). The model's next-turn horizon assumes the turn's
+mana rocks are cast before it ends (`Valuer._end_of_turn`), so a rock never shows a gain over passing; CSI now
+casts a rock that adds mana when no play is worth more (in these 16 games only g22's Mox Opal on turn 10).

@@ -368,14 +368,18 @@ class CsiPlayer(CompetitivePlayer):
             plan.log.append(why)
             return self.csi.rec({"choice": key}, 1000.0, why, csi_level=1), f"{mv.reason}: {a.label()}"
         msg = (ctx.req.message or "").lower()
-        beseech = next((x for x in (plan.picking, plan.issued) if x is not None and x.card == "Beseech the Mirror"),
-                       None)
+        kept = ctx.memory.__dict__.get("csi_beseech")
+        kept = kept[1] if kept and kept[0] == ctx.view.turn else None
+        beseech = next((x for x in (plan.picking, plan.issued, kept) if x is not None
+                        and x.card == "Beseech the Mirror"), None)
         if kind == "ask" and beseech is not None and (msg.startswith("bargain") or (
                 "without paying" in msg and beseech.target and beseech.target.lower() in msg)):
             # the plan's Beseech says whether its card is cast free: the bargain and the free cast follow it
             # (held-out 70711 g94: '[free] Underworld Breach' was planned, the bargain declined by the value
             # comparison, Breach went to hand and the Oracle's trigger resolved with no Consultation to escape)
             ans = "yes" if "free" in beseech.extra else "no"
+            if not msg.startswith("bargain"):
+                ctx.memory.__dict__.pop("csi_beseech", None)
             tp["prompts"] += 1
             return self.csi.rec({"choice": ans}, 1000.0, f"{plan.objective}: plan {beseech.label()} answers {ans}",
                                 csi_level=1), f"beseech {ans}"
@@ -418,6 +422,10 @@ class CsiPlayer(CompetitivePlayer):
                 c = next(c for c in ctx.choices if str(c.get("name")) == pick)
                 tp["prompts"] += 1
                 label = plan.picking.label() if plan.picking else ""
+                if plan.picking is not None and plan.picking.card == "Beseech the Mirror":
+                    # its free-cast question follows the pick (held-out 91138 g71: with the step cleared here, the
+                    # value comparison kept the planned '[free] Underworld Breach' in hand and Wheel discarded it)
+                    ctx.memory.__dict__["csi_beseech"] = (ctx.view.turn, plan.picking)
                 if plan.picking is not None and plan.picking.target != "pile":
                     plan.picking = None             # one search, one pick
                 return self.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: plan "

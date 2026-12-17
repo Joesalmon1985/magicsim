@@ -499,3 +499,34 @@ def test_mill_loop_runs_with_the_oracle_already_in_play():
         r, req = _row("held9-g18-mill-oracle-in-play.json", key)
         d = csi_agent().decide(req)
         assert "mill loop" in d.rationale, (key, d.rationale)
+
+
+def test_station_loop_keeps_its_finish():
+    # held-out 91138, three self-mill losses in the Breach + Grinding Station loop: g02 escaped Lotus Petal whose
+    # exile cost took the only Lion's Eye Diamond (the Oracle's blue); g85 and g15 exiled the Demonic Consultation a
+    # verified plan escaped next, and g85 milled on with the Oracle in play (its trigger spent) until it decked
+    from tests.test_csi import _row
+    r, req = _row("held10-station-loop.json", "g02-302")
+    d = csi_agent().decide(req)
+    assert _pick(r, d) == "Lion's Eye Diamond", d.rationale
+    r, req = _row("held10-station-loop.json", "g85-399")
+    d = csi_agent().decide(req)
+    assert "Station loop" not in d.rationale, d.rationale
+    for key, bad in (("g85-199", "Demonic Consultation"), ("g15-326", "Demonic Consultation")):
+        r, req = _row("held10-station-loop.json", key)
+        a = csi_agent()
+        a.memory.__dict__["csi_station"] = {"turn": r["turn"]}
+        d = a.decide(req)
+        assert _pick(r, d) not in (bad, "Thassa's Oracle", "Lion's Eye Diamond"), (key, d.rationale)
+
+
+def test_plan_beseech_free_cast_follows_the_plan_after_its_pick():
+    # held-out 91138 g71: the plan's 'Beseech the Mirror -> Underworld Breach [free]' was cleared by the monitor and
+    # the pick, the free-cast question went to the value comparison, Breach was kept in hand and Wheel of Fortune
+    # discarded it; Final Fortune's extra turn then lost the game
+    from tests.test_csi import _row
+    a = csi_agent()
+    for i in range(159, 166):
+        r, req = _row("held10-station-loop.json", f"g71-{i}")
+        d = a.decide(req)
+    assert d.params.get("choice") == "yes" and "plan" in d.rationale, d.rationale

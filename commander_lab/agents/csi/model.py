@@ -1184,7 +1184,19 @@ def station_loop_ready(s: AState) -> str | None:
     (untapping Station), Station sacrifices it to mill us 3, and Breach escapes it ({0}, exiling 3 of the milled
     cards). The library empties, then Thassa's Oracle (cast, or escaped from the graveyard it was milled into) wins.
     From the graveyard alone the first escape needs 3 other cards."""
-    if not s.breach or not s.main or STATION not in s.battlefield or ORACLE in s.exile:
+    if not s.breach or not s.main or STATION not in s.battlefield:
+        return None
+    # the loop mills us out: it runs only with Thassa's Oracle still to cast (in hand, graveyard or library; held-out
+    # 91138 g85: with the Oracle already in play, its trigger spent, the loop milled us to 0 and we decked) and its
+    # {U}{U} payable, or a Lion's Eye Diamond to crack for it
+    if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in s.library or ORACLE in s.top):
+        return None
+    def reach(card):
+        return card in s.battlefield or card in s.hand or card in s.graveyard
+    # Lotus Petal ends the loop on the battlefield and adds one blue (bench station-l1: Breach took three of four
+    # lands, the last land and the Petal pay the Oracle)
+    if not reach(LED) and pay(s, parse("{U}{U}")) is None and not (
+            reach("Lotus Petal") and pay(s, parse("{U}")) is not None):
         return None
     for art in LOOP_ARTIFACTS:
         # the escape exiles any 3 other cards, the other loop artifacts too (held-out 60221 g04: with Chrome Mox and

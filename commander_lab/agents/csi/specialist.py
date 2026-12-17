@@ -720,10 +720,17 @@ class CsiSpecialist(Specialist):
             c = next((c for c in ctx.choices if _name(c) == x and c.get("action") == "cast"), None)
             if c is not None and x in s.hand:
                 return rec(c, f"cast {x}: it enters and untaps Station")
-        for x in LOOP_ARTIFACTS:
-            c = next((c for c in ctx.choices if _name(c) == x and _escape(c)), None)
-            if c is not None:
+        # the escape whose exile cost (3 other graveyard cards) leaves the Oracle and, while the Oracle's {U}{U} needs
+        # it, Lion's Eye Diamond (held-out 91138 g02: Lotus Petal escaped with only the Diamond and the Oracle besides
+        # two spells in the graveyard, the Diamond was exiled and the milled-out Oracle never had its blue)
+        escapes = [(x, c) for x in LOOP_ARTIFACTS
+                   for c in [next((c for c in ctx.choices if _name(c) == x and _escape(c)), None)] if c is not None]
+        for x, c in escapes:
+            spare = s.graveyard - {ORACLE, x} - ({LED} if not oracle_ok else set())
+            if len(spare) >= 3:
                 return rec(c, f"escape {x}: it enters and untaps Station")
+        for x, c in escapes:
+            return rec(c, f"escape {x}: it enters and untaps Station")
         return []
 
     def _mill_step(self, ctx: Context, s: AState) -> list[Recommendation]:
@@ -832,10 +839,27 @@ class CsiSpecialist(Specialist):
                 return [self.rec({"choice": choice_key(c)}, 1000.0, "Station loop: blue from Lion's Eye Diamond",
                                  csi_level=1)]
         if "exile" in low and any(_name(c) == ORACLE for c in ctx.choices):
-            # an escape's exile cost never takes the Oracle the loop finishes with
+            # an escape's exile cost never takes the Oracle the loop finishes with, and takes the turn plan's cards,
+            # the combination pieces, the loop artifacts and Lion's Eye Diamond (the Oracle's blue) last (held-out
+            # 91138: g02 exiled the only Lion's Eye Diamond as the first card listed, the Oracle's {U}{U} was gone
+            # and we decked; g15 exiled the Demonic Consultation the verified plan escaped next)
             out = [self.rec({"choice": choice_key(c)}, -1000.0, "Station loop: the Oracle finishes the loop",
                             csi_level=1) for c in ctx.choices if _name(c) == ORACLE]
-            ok = [c for c in ctx.choices if _name(c) != ORACLE]
+            reserved = getattr(ctx, "csi_reserved", set()) or set()
+            cat = getattr(ctx, "catalogue", None)
+
+            def keep(n):
+                if n == LED:
+                    return 4
+                if n in reserved:
+                    return 3
+                if n in LOOP_ARTIFACTS:
+                    return 2
+                if n in STATION_KEEP:
+                    return 1
+                return 0
+            ok = sorted((c for c in ctx.choices if _name(c) != ORACLE),
+                        key=lambda c: (keep(_name(c)), role_worth(_name(c), cat), _name(c)))
             if ok:
                 out.append(self.rec({"choice": choice_key(ok[0])}, 500.0, f"Station loop: exile {_name(ok[0])}",
                                     csi_level=1))
@@ -971,6 +995,37 @@ class CsiSpecialist(Specialist):
         return [self.rec(key, 22.0, f"Necropotence: pay 1 life for card {paid + 1} of {cap} (life {s.life}, floor "
                          f"{floor:g}; {window}); no win this turn, the cards arrive at our end step", csi_level=5)]
 
+    def _deploy_rock(self, ctx: Context, base, base_v: float, scored, margin: float,
+                     own_stack: bool) -> list[Recommendation]:
+        """The next-turn horizon values passing as if the turn's mana rocks were cast before it ends
+        (Valuer._end_of_turn), so a rock never shows a gain over passing, and nothing cast it (held-out 91138 g22: Mox
+        Opal sat in hand). With no play worth more, CSI casts a rock that adds mana, which the horizon already counts,
+        in our main phase with an empty stack."""
+        v_ = ctx.view
+        if not (v_.my_turn and v_.is_main_phase) or v_.stack or own_stack or base.win_now.won:
+            return []
+        if any(v - base_v >= margin for v, *_ in scored):
+            return []
+        from .model import src_colours
+        opp = ctx.csi.state.opp_colours  # type: ignore[attr-defined]
+        best = None
+        for v, c, a, _val in scored:
+            k = knowledge(a.card)
+            if a.kind != "cast" or k is None or k.fx not in ("rock", "mox_opal") or c.get("action") != "cast":
+                continue
+            src = rock_source(a.card)
+            if src is not None and not src_colours(src, opp):
+                continue        # Fellwar Stone with opponents that have no lands makes nothing
+            if v < base_v - 0.5:
+                continue
+            if best is None or v > best[0]:
+                best = (v, c, a)
+        if best is None:
+            return []
+        v, c, a = best
+        return [self.rec({"choice": choice_key(c)}, 22.0, f"deploy {a.card}: the next-turn plan counts it as cast "
+                         f"({v:.1f} vs passing {base_v:.1f}), no play is worth more", csi_level=5, csi_value=round(v, 1))]
+
     # -- priority --------------------------------------------------------------------------------------------
     def _priority(self, ctx: Context, csi) -> list[Recommendation]:
         s: AState = csi.state
@@ -1102,6 +1157,7 @@ class CsiSpecialist(Specialist):
                 # the dev40f turn-5 win lost)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
+        out.extend(self._deploy_rock(ctx, base, base_v, scored, margin, own_stack))
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
         endorsed = {id(c) for v, c, _a, _val in scored if v >= win_v or v - base_v >= margin}
         early = ctx.view.my_turn and (ctx.view.step or "") in ("UPKEEP", "DRAW") and not base.win_now.won
@@ -1568,6 +1624,8 @@ def role_worth(name: str, catalogue) -> int:
 
 WHEEL = "Wheel of Fortune"
 FREEZE_CARD = "Brain Freeze"
+# the Breach lines' other pieces, which an escape's exile cost takes after the rest of the graveyard
+STATION_KEEP = frozenset({FREEZE_CARD, "Demonic Consultation", "Tainted Pact", WHEEL, "Sevinne's Reclamation"})
 
 
 def _wheel_loop(s: AState) -> bool:
