@@ -104,6 +104,14 @@ sc("wheel-l1", "breach_led_wheel", 1, "Breach, LED, Wheel of Fortune; no Brain F
 sc("station-l1", "breach_grinding_station", 1, "Grinding Station in play, Breach and Lotus Petal in hand, Oracle in hand",
    ["Underworld Breach", "Lotus Petal", O], ["Grinding Station", "Volcanic Island", "Underground Sea", "Badlands"],
    gy=FODDER[:3])
+# the Oracle is in the library: milled by the loop, then escaped ({U}{U}, exile 3); the escape exiles must spare it
+sc("station-l2-oracle-milled", "breach_grinding_station", 2, "Station loop with the Oracle in the library: mill it, "
+   "then escape it", ["Underworld Breach", "Lotus Petal"], ["Grinding Station", "Volcanic Island", "Underground Sea",
+                                                            "Badlands", "Tundra"], gy=FODDER[:3])
+# Station cast this turn: {2} for Station, {1}{R} for Breach, {U}{U} for Oracle; Lion's Eye Diamond is the artifact
+sc("station-l3-cast", "breach_grinding_station", 3, "cast Grinding Station and Breach; Lion's Eye Diamond loops",
+   ["Grinding Station", "Underworld Breach", "Lion's Eye Diamond", O],
+   ["Volcanic Island", "Underground Sea", "Badlands", "Tundra", "Watery Grave", "Scrubland"], gy=FODDER[:3])
 # seven lands: Breach 2, Demonic Tutor's escape 2, Oracle 2, Consultation 1 (six could not: bench b1)
 sc("escape-dt-l6", "breach_escape", 6, "Breach escapes Demonic Tutor for Consultation",
    ["Underworld Breach", O], ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave",

@@ -146,7 +146,7 @@ def _blue_farm() -> list[Knowledge]:
         _k("Underworld Breach", "underworld_breach", "deck", "breach", "escape from the graveyard this turn"),
         _k("Brain Freeze", "brain_freeze", "deck", "brain_freeze", "storm mill; with Breach + LED the loop mills "
            "us into Oracle (or opponents out)"),
-        _k("Grinding Station", "grinding_station", "deck", "none", "self-mill with Breach and a free artifact"),
+        _k("Grinding Station", "grinding_station", "deck", "station", "self-mill with Breach and a free artifact"),
         _k("Wheel of Fortune", "wheel", "card", "wheel", "discard hands, draw seven"),
         _k("Final Fortune", "extra_turn", "card", "none", "an extra turn, then lose: only on a sure win"),
         _k("Flash Photography", "copy_spell", "card", "photo", "token copy of a permanent: a second Thassa's "

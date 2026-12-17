@@ -700,7 +700,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                        risk=1 - (1 - s.risk) * 0.97)
     if fx == "breach":
         s = replace(s, breach=True)
-        return _breach_loop(s)
+        return _station_loop(_breach_loop(s))
+    if fx == "station":
+        return _station_loop(s)
     if fx == "borne":
         s = replace(s, flash=2)
         return _draw(s, 1)
@@ -940,6 +942,39 @@ def _breach_loop(s: AState) -> AState:
     return s
 
 
+STATION = "Grinding Station"
+# artifacts that enter for {0} by escape and need nothing more (Mox Diamond needs a land each time)
+LOOP_ARTIFACTS = ("Lotus Petal", LED, "Mox Opal", "Chrome Mox")
+
+
+def station_loop_ready(s: AState) -> str | None:
+    """The 0-cost artifact the Breach + Grinding Station loop runs on, or None. Each cycle: the artifact enters
+    (untapping Station), Station sacrifices it to mill us 3, and Breach escapes it ({0}, exiling 3 of the milled
+    cards). The library empties, then Thassa's Oracle (cast, or escaped from the graveyard it was milled into) wins.
+    From the graveyard alone the first escape needs 3 other cards."""
+    if not s.breach or not s.main or STATION not in s.battlefield or ORACLE in s.exile:
+        return None
+    others = len(s.graveyard - {ORACLE} - set(LOOP_ARTIFACTS))
+    for art in LOOP_ARTIFACTS:
+        if art in s.battlefield or art in s.hand or (art in s.graveyard and others >= 3):
+            return art
+    return None
+
+
+def _station_loop(s: AState) -> AState:
+    """Breach + Grinding Station + a 0-cost artifact (lines.md B4; held-out g27 missed a turn-4 win with it): the
+    loop costs no mana, Thassa's Oracle {U}{U} finishes it (from hand, or escaped once milled)."""
+    if s.won or station_loop_ready(s) is None:
+        return s
+    # Thassa's Oracle in hand, graveyard or library (milled, then escaped); on the battlefield its trigger is spent
+    if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in s.library or ORACLE in s.top):
+        return s
+    paid = pay(s, parse("{U}{U}"))
+    if paid is None:
+        return s
+    return replace(paid, won="breach_grinding_station", library=frozenset(), library_size=0, top=())
+
+
 HAND_MANA = {"Lotus Petal": 1, "Chrome Mox": 1, "Mox Diamond": 1, "Mox Opal": 1, "Simian Spirit Guide": 1,
              "Dark Ritual": 2, "Cabal Ritual": 1, "Rite of Flame": 1, "Culling the Weak": 3, "Sol Ring": 1,
              "Mana Vault": 2, "Lion's Eye Diamond": 3}
@@ -1006,6 +1041,9 @@ def may_win(s: AState, catalogue: Any) -> bool:
     if best is not None and mm >= best:
         return True
     if reach(BREACH) + reach(LED) + reach(FREEZE) <= (1 if tutors else 0) and reach(ORACLE) < 9 and mm >= 2:
+        return True
+    if (STATION in s.battlefield or STATION in hand) and reach(BREACH) == 0 and mm >= 2 and ORACLE not in s.exile \
+            and any(reach(x) == 0 for x in LOOP_ARTIFACTS):
         return True
     return False
 

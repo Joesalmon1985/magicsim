@@ -117,3 +117,22 @@ def test_cavern_of_souls_pays_kraum_with_colourless():
     # each payment failed and Kraum's cast was rolled back
     d = _decide("cavern_kraum")
     assert d.params == {"choice": "0"}, d.rationale
+
+
+def test_breach_grinding_station_and_a_free_artifact_is_a_verified_win():
+    # lines.md B4 (held-out g27 missed a turn-4 win with it): Station in play, Breach and Lotus Petal in hand, the
+    # Oracle in the library (milled by the loop, then escaped)
+    from commander_lab.agents.csi.model import AState, Src
+    from commander_lab.agents.csi.planner import Params, Valuer
+    a = csi_agent()
+    lands = (Src("Volcanic Island", "UR", land=True), Src("Underground Sea", "UB", land=True),
+             Src("Badlands", "BR", land=True), Src("Tundra", "WU", land=True))
+    s = AState(hand=("Underworld Breach", "Lotus Petal"), sources=lands, library_size=80,
+               library=frozenset({"Thassa's Oracle", "Island", "Swamp"}),
+               battlefield=frozenset({"Grinding Station"} | {x.name for x in lands}), artifacts=1,
+               graveyard=frozenset({"Esper Sentinel", "Rhystic Study", "Mystic Remora"}))
+    r = Valuer(a.catalogue, Params()).win(s)
+    assert r.won == "breach_grinding_station", r
+    # no Breach, no loop
+    r2 = Valuer(a.catalogue, Params()).win(AState(**{**s.__dict__, "hand": ("Lotus Petal",)}))
+    assert r2.won != "breach_grinding_station", r2

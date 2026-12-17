@@ -1,0 +1,9 @@
+line = "breach_grinding_station"
+level = 3
+expect = "win"
+own_turns = 1
+note = "cast Grinding Station and Breach; Lion's Eye Diamond loops"
+[position.BlueFarm]
+hand = ["Grinding Station", "Underworld Breach", "Lion's Eye Diamond", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Underground Sea", "Badlands", "Tundra", "Watery Grave", "Scrubland"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora"]

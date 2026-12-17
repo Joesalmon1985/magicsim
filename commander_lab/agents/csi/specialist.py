@@ -20,7 +20,7 @@ from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from .knowledge import knowledge
-from .model import (replace, COMMANDER_CREATURES, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
 
@@ -50,6 +50,10 @@ class CsiSpecialist(Specialist):
         cavern = self._cavern_colour(ctx)
         if cavern:
             return cavern
+        if ctx.kind != "priority":
+            station = self._station_prompt(ctx)
+            if station:
+                return station
         if ctx.kind == "ask":
             rules = self._rules_prompt(ctx)       # needs no strategic context (asks do not build one)
             if rules:
@@ -66,6 +70,9 @@ class CsiSpecialist(Specialist):
             stop = self._stop_combo(ctx)
             if stop:
                 return stop
+            station = self._station_step(ctx, csi.state)
+            if station:
+                return station
             wheel = self._wheel_escape(ctx, csi.state)
             return wheel + self._necro(ctx, csi) + self._priority(ctx, csi)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
@@ -320,6 +327,73 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": choice_key(red)}, 1000.0,
                          "Wheel loop: red from Lion's Eye Diamond for Wheel of Fortune's escape (no Brain Freeze to loop)",
                          csi_level=2)]
+
+    def _station_step(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """The Breach + Grinding Station loop's executor (model.station_loop_ready): with our stack empty in our main
+        phase, sacrifice the loop artifact to Station (milling us 3), else cast it from hand, else escape it; once the
+        library is gone, Thassa's Oracle (cast, or escaped)."""
+        if not (ctx.view.my_turn and ctx.view.is_main_phase):
+            return []
+        mem = ctx.memory.__dict__.setdefault("csi_station", {})
+        running = mem.get("turn") == ctx.view.turn and s.breach and STATION in s.battlefield
+        art = station_loop_ready(s)
+        if art is None and not running:
+            return []
+        if ctx.view.stack:
+            # our loop step resolves first; nothing else is cast meanwhile (bench st2: with Station's ability on the
+            # stack the general adviser escaped a milled Brain Freeze, its copies milled the rest and spent the {U}{U}
+            # the Oracle's escape needed)
+            if all(_ours_item(ctx, it) for it in ctx.view.stack):
+                return [self.rec({"choice": "no"}, 1000.0, "Station loop: let our step resolve", csi_level=1)]
+            return []
+        if art is None:
+            return []
+        mem.update(turn=ctx.view.turn, art=art)
+
+        def rec(c, why):
+            return [self.rec({"choice": choice_key(c)}, 1000.0, f"Station loop: {why} ({s.library_size} cards left)",
+                             csi_level=1)]
+        if s.library_size == 0:
+            c = next((c for c in ctx.choices if _name(c) == ORACLE and (c.get("action") == "cast" or _escape(c))), None)
+            return rec(c, "Thassa's Oracle with the library gone") if c else []
+        station = next((c for c in ctx.choices if _name(c) == STATION and c.get("action") == "activate"), None)
+        arts_in_play = [x for x in LOOP_ARTIFACTS if x in s.battlefield]
+        if station is not None and arts_in_play:
+            mem["sacrifice"] = arts_in_play[0]
+            return rec(station, f"Grinding Station sacrifices {arts_in_play[0]}, mill ourselves 3")
+        for x in LOOP_ARTIFACTS:
+            c = next((c for c in ctx.choices if _name(c) == x and c.get("action") == "cast"), None)
+            if c is not None and x in s.hand:
+                return rec(c, f"cast {x}: it enters and untaps Station")
+        for x in LOOP_ARTIFACTS:
+            c = next((c for c in ctx.choices if _name(c) == x and _escape(c)), None)
+            if c is not None:
+                return rec(c, f"escape {x}: it enters and untaps Station")
+        return []
+
+    def _station_prompt(self, ctx: Context) -> list[Recommendation]:
+        """The loop's prompts: untap Station (yes), Station's target player (ourselves), the artifact to sacrifice
+        (the loop artifact, never Station), Chrome Mox's imprint (none)."""
+        mem = ctx.memory.__dict__.get("csi_station") or {}
+        if mem.get("turn") != ctx.view.turn:
+            return []
+        msg = (ctx.req.message or "")
+        low = msg.lower()
+        if ctx.kind == "ask" and "grinding station" in low and "untap" in low:
+            return [self.rec({"choice": "yes"}, 1000.0, "Station loop: untap Grinding Station", csi_level=1)]
+        if not ctx.choices:
+            return []
+        me = ctx.view.me.name
+        if "player" in low and any(_name(c) == me for c in ctx.choices):
+            c = next(c for c in ctx.choices if _name(c) == me)
+            return [self.rec({"choice": choice_key(c)}, 1000.0, "Station loop: mill ourselves", csi_level=1)]
+        if "sacrifice" in low:
+            want = mem.get("sacrifice") or mem.get("art")
+            c = next((c for c in ctx.choices if _name(c) == want), None) or next(
+                (c for c in ctx.choices if _name(c) in LOOP_ARTIFACTS), None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 1000.0, f"Station loop: sacrifice {_name(c)}", csi_level=1)]
+        return []
 
     def _wheel_escape(self, ctx: Context, s: AState) -> list[Recommendation]:
         """Escape Wheel of Fortune in the Wheel loop once the pool pays {2}{R}: seven new cards a cycle until Brain
