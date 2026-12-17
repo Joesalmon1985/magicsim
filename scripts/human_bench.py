@@ -285,14 +285,13 @@ def stop_leftovers() -> int:
     game's seats off ("Disconnecting another user instance"). Only processes whose command line names one of this
     benchmark's own play directories are touched."""
     import psutil
-    prog = _load(PROGRESS) if PROGRESS.exists() else {"games": {}}
-    dirs = {Path(a["game_dir"]).parts[1] for v in prog["games"].values() for a in v.get("attempts", [])
-            if a.get("game_dir") and len(Path(a["game_dir"]).parts) > 1}
     n = 0
     for proc in psutil.process_iter(["name", "cmdline"]):
         try:
-            cmd = " ".join(proc.info["cmdline"] or [])
-            if (proc.info["name"] or "").lower().startswith("java") and any(d in cmd for d in dirs if d.startswith("play-")):
+            cmd = " ".join(proc.info["cmdline"] or []).replace("/", "\\")
+            # every `lab play` game's server, spectator and bridges name its runs\play-* directory; a new game is only
+            # started once the previous `lab play` has exited, so any such process still alive is left over
+            if (proc.info["name"] or "").lower().startswith("java") and "runs\\play-" in cmd:
                 proc.terminate()
                 n += 1
         except (psutil.NoSuchProcess, psutil.AccessDenied):
