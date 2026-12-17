@@ -743,6 +743,11 @@ class CsiSpecialist(Specialist):
         # g74 T10: the Oracle was in play, the step never ran, LED was cracked for white without Brain Freeze)
         if not (v.my_turn and v.is_main_phase) or not s.breach or not (ORACLE in s.exile or ORACLE in s.battlefield):
             return []
+        if s.oracle_trigger or any(str(it.get("name")) == ORACLE for it in (v.stack or [])):
+            # the Oracle or its trigger still to resolve: that line is not spent, and Demonic Consultation or Tainted
+            # Pact goes in response (held-out 52817 g29: the mill step passed with the trigger on the stack and
+            # Consultation in hand, and the trigger resolved for nothing)
+            return []
         mem = ctx.memory.__dict__.setdefault("csi_mill", {})
         if mem.get("turn") != v.turn:
             if not {LED, FREEZE_CARD} <= (set(s.hand) | s.graveyard | s.battlefield):

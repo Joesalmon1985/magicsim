@@ -530,3 +530,27 @@ def test_plan_beseech_free_cast_follows_the_plan_after_its_pick():
         r, req = _row("held10-station-loop.json", f"g71-{i}")
         d = a.decide(req)
     assert d.params.get("choice") == "yes" and "plan" in d.rationale, d.rationale
+
+
+def test_commander_cast_names_a_pay_life_colour():
+    # held-out 52817 g06: Tymna's {1}{W}{B} from Chrome Mox (W/B imprint), Otawara and Starting Town's pay-1-life
+    # colour; with no mana plan auto-pay took Starting Town's {C} and the cast was undone on eight turns running
+    from tests.test_csi import _row
+    r, req = _row("held11-payments.json", "71")
+    d = csi_agent().decide(req)
+    assert d.params.get("choice") == "p6", d.rationale
+    plan = (d.params.get("mana_plan") or "").split(",")
+    assert "p45:1" in plan and len(plan) == 3, d.params
+
+
+def test_floating_mana_pays_the_oracle_and_the_mill_step_waits_for_its_trigger():
+    # held-out 52817 g29 T4: after Lion's Eye Diamond's {U}{U}{U}, the Oracle's escape tapped Underground Sea (the
+    # only {B}); then, with the Oracle's trigger on the stack, the mill step passed ('let our step resolve') and
+    # Demonic Consultation was never escaped in response
+    from tests.test_csi import _row
+    r, req = _row("held11-payments.json", "g29-75")
+    d = csi_agent().decide(req)
+    assert d.params.get("mana_plan") == "BLUE,BLUE", d.params
+    r, req = _row("held11-payments.json", "g29-80")
+    d = csi_agent().decide(req)
+    assert "mill loop" not in d.rationale, d.rationale

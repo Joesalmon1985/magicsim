@@ -449,16 +449,34 @@ class CsiPlayer(CompetitivePlayer):
         rain = self._rain_plan(ctx, st, action)
         if rain:
             return rain
+        floating = self._pool_plan(ctx, action)
+        if floating:
+            return floating
         plan = super()._mana_plan_for(ctx, st, action)
         if plan:
             plan = self._checked_plan(ctx, st, action, plan)
             return _tap_order(plan, mana_taps(ctx.view, st.mana))
         chosen = str(action.get("choice", ""))
         c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
-        if c is None or c.get("action") not in ("cast", "commander"):
+        # a commander from the command zone is offered as 'activate: Cast Tymna the Weaver' (held-out 52817 g06:
+        # Tymna's {W} needed Starting Town's pay-1-life ability, auto-pay took its {C}, and the cast was undone on
+        # eight turns running)
+        command = c is not None and c.get("action") == "activate" and any(
+            str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or [])
+        if c is None or (c.get("action") not in ("cast", "commander") and not command):
             return None
         e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
         cost = (e or {}).get("mana_cost") or str(c.get("mana_cost") or "")
+        if command:
+            # paid the model's way: the competitive mana model leaves out Chrome Mox's imprint and pay-life colours
+            from .specialist import _commander_cost
+            from .model import parse as model_parse
+            cost = _commander_cost(ctx, str(c.get("name") or ""))
+            trace: list = []
+            if pay(self._plan_state(ctx), model_parse(cost), trace=trace) is not None and trace:
+                plan = self._trace_plan(ctx, st, trace)
+                if plan:
+                    return _tap_order(plan, mana_taps(ctx.view, st.mana))
         if not cost:
             return None
         cost_p = parse_cost(cost)
@@ -475,6 +493,27 @@ class CsiPlayer(CompetitivePlayer):
             if t is not None and t.pain and any(not o.pain for o in opts):
                 return _tap_order(explicit, taps)
         return None
+
+    def _pool_plan(self, ctx: Context, action: dict[str, Any]) -> str | None:
+        """A cast or escape the floating mana pays in full is paid from the pool: the bridge's auto-pay taps sources
+        first (held-out 52817 g29: Thassa's Oracle's escape tapped Underground Sea with {U}{U}{U} from Lion's Eye
+        Diamond floating, and Demonic Consultation's escape in response to the trigger had no {B})."""
+        from ..competitive.combo import pool_mana_plan
+        if not dict(pool(ctx)):
+            return None
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None:
+            return None
+        escape = c.get("action") == "activate" and any("escape" in str(a).lower()
+                                                       for a in c.get("playable_abilities") or [])
+        if c.get("action") != "cast" and not escape:
+            return None
+        e = self.catalogue.get(str(c.get("name") or "")) if self.catalogue else None
+        cost = (e or {}).get("mana_cost") or str(c.get("mana_cost") or "")
+        if not cost or "X" in cost.upper() or "/" in cost:
+            return None
+        return pool_mana_plan(ctx, cost)
 
     def _rain_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """With Rain of Filth's sacrifice mana out, any cast whose model payment needs it is paid the model's way: the
