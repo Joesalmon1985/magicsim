@@ -151,15 +151,32 @@ class Move:
 DISRUPTIVE_ABILITIES = frozenset({"Ranger-Captain of Eos", "Spellskite", "Orcish Bowmasters"})
 
 
+def _harmless_trigger(it: dict, opp_permanents: frozenset[str], players: frozenset[str] = frozenset()) -> bool:
+    """An opponent's triggered or activated ability that cannot stop our line: a tax or draw trigger (Rhystic Study,
+    Mystic Remora, Esper Sentinel ...). Abilities carry ability_text or source_card in the live engine (pod round 3:
+    every Rhystic Study trigger did, and still dropped the plan); a nameless trigger is recognised by its source on
+    an opponent's battlefield. Not harmless: a known disruptive source, or an ability that targets anything but a
+    player (Spellskite's redirect, a counter of an ability, a bounce of our permanent)."""
+    name = str(it.get("source_card") or it.get("name"))
+    is_ability = it.get("ability_text") is not None or it.get("source_card") is not None or name in opp_permanents
+    if not is_ability or name in DISRUPTIVE_ABILITIES:
+        return False
+    for tg in it.get("targets") or []:
+        n = str(tg.get("name") or "")
+        if not (n.endswith("(you)") or n in players):
+            return False
+    return True
+
+
 def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict], me: str, catalogue: Any,
-                acts_for_choice, opp_permanents: frozenset[str] = frozenset()) -> Move:
+                acts_for_choice, opp_permanents: frozenset[str] = frozenset(),
+                players: frozenset[str] = frozenset()) -> Move:
     """The executor at priority: the script's next step, a pass while our own stack resolves into it, or abandon.
     `opp_permanents`: names on the opponents' battlefields (an opposing stack item named after one is its trigger
     or ability, not a spell: the observation does not mark abilities)."""
     ours = [it for it in stack if (it.get("controller") or it.get("owner")) in (None, me)]
     theirs = [it for it in stack if it not in ours]
-    harmless = [it for it in theirs if it.get("ability_text") is None and str(it.get("name")) in opp_permanents
-                and str(it.get("name")) not in DISRUPTIVE_ABILITIES]
+    harmless = [it for it in theirs if _harmless_trigger(it, opp_permanents, players)]
 
     on_stack = {str(it.get("name")) for it in ours}
     a = plan.issued

@@ -88,6 +88,17 @@ def test_an_opponents_tax_trigger_does_not_drop_a_verified_win():
     assert next_action(plan, s, [], fow, "Kinnan", None, lambda c, a, s: [], frozenset({"Mystic Remora"})).kind == "abandon"
     skite = [{"owner": "Sisay", "name": "Spellskite"}]
     assert next_action(plan, s, [], skite, "Kinnan", None, lambda c, a, s: [], frozenset({"Spellskite"})).kind == "abandon"
+    # the live engine's triggers carry ability_text and source_card (pod round 3: every Rhystic Study trigger still
+    # dropped Blue Farm's plan); one aimed at a player is harmless, one aimed at a spell or an ability is not
+    rhystic = [{"owner": "RogThras", "name": "Rhystic Study", "source_card": "Rhystic Study",
+                "ability_text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+                "targets": [{"name": "Kinnan (you)", "id": "p1"}]}]
+    players = frozenset({"Kinnan", "RogThras", "Sisay", "BlueFarm"})
+    assert next_action(plan, s, [], rhystic, "Kinnan", None, lambda c, a, s: [], frozenset(), players).kind == "pass"
+    aimed = [dict(rhystic[0], targets=[{"name": "Ability", "id": "p682"}])]
+    assert next_action(plan, s, [], aimed, "Kinnan", None, lambda c, a, s: [], frozenset(), players).kind == "abandon"
+    louisoix = [{"owner": "RogThras", "name": "Louisoix's Sacrifice", "targets": [{"name": "Ability", "id": "p682"}]}]
+    assert next_action(plan, s, [], louisoix, "Kinnan", None, lambda c, a, s: [], frozenset(), players).kind == "abandon"
 
 
 def test_an_opponents_intuition_gets_the_least_dangerous_card():

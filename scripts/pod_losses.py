@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -194,6 +195,9 @@ def attribute(x: dict, rs: list[dict], agent: dict, final_turn: int) -> tuple[st
     cause = x["cause"]
     if cause == "stalled":
         return "-", "stalled", ""
+    wm = win_mode_outcome(rs)
+    if wm and cause != "self-inflicted":
+        return "win", "selection", wm
     if cause == "self-inflicted" and "Pact of Negation" in x["detail"]:
         pact = [r for r in rs if chosen_name(r) == "Pact of Negation"]
         st = strategy_of(pact[-1]) if pact else None
@@ -357,6 +361,28 @@ def classify(d: Path) -> list[dict]:
         x["executioner"], x["verdict"], x["why"] = attribute(x, rows(d, seat) if seat is not None else [],
                                                              agents.get(str(seat)) or {}, final_turn)
     return out
+
+
+def win_mode_outcome(rs: list[dict]) -> str:
+    """Speed or protected win (Joe, 17 Dec 21:50): the loss read against the last win mode chosen. 'went unprotected
+    and was answered': a speed plan dropped for an opposing counterspell. 'waited for protection and was beaten':
+    a wait plan, and the game lost before our next turn."""
+    last = ""
+    last_turn = 0
+    for r in rs:
+        ev = str(((r.get("plan") or {}).get("turn_plan") or {}).get("event") or "")
+        m = re.search(r"\[(speed|protected|wait) r=([0-9.]+)", ev)
+        if m:
+            last, last_turn = ev, r.get("turn") or 0
+    if not last:
+        return ""
+    mode, risk = re.search(r"\[(speed|protected|wait) r=([0-9.]+)", last).groups()
+    final = max((r.get("turn") or 0) for r in rs)
+    if mode == "speed" and "abandoned: opponent interaction" in last:
+        return f"went unprotected (speed, answer risk {risk}) and was answered"
+    if mode == "wait" and final <= last_turn + 1:
+        return f"waited for protection (answer risk {risk}) and was beaten before the win"
+    return ""
 
 
 def held_counters(r: dict) -> set[str]:

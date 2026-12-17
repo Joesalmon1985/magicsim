@@ -231,6 +231,92 @@ development choice might have raced it; the checker cannot see that.
 **Competence evidence per executioner:** `scripts/exec_bench.py` collects every pod position where disrupt (stack or
 combat) or protect had to act, and replays each through that deck's current pilot.
 
+## Round 2 (seed 1714, build `7bb8cce`: round-1 fixes and combat threats)
+
+48 games, 39.3 minutes, 73 games/hour, 0 seat time-outs. One game ended at the decision cap and one in an engine
+stall. Reports: `runs/pod-r2-report.md`, `runs/pod-r2-losses.md`.
+
+| Deck | Wins (round 1) | Wins by seat 0/1/2/3 | Median game turn of its wins (round 1) |
+|---|---|---|---|
+| BlueFarm | **17** (19) | 4/3/6/4 | 22 (25) |
+| RogThras | **13** (19) | 1/4/4/4 | 32 |
+| Kinnan | **9** (4) | 1/2/4/2 | 33 (40) |
+| Sisay | **7** (6) | 1/3/2/1 | 36 |
+| No winner | 2 | | |
+
+Kinnan's wins more than doubled: the round-1 fixes (stall history per goal, artifact locks, Deafening Silence) removed
+its "step not offered" and "payment refused" plan drops (19 in round 1, 2 in round 2).
+
+**Turn plans (verified wins):**
+
+| Deck | Made | Done | Dropped: opponent interaction | Dropped: step not offered |
+|---|---|---|---|---|
+| BlueFarm (round 1) | 58 | 3 | 28 | 10 |
+| BlueFarm (round 2) | 85 | 6 | **63** | 2 |
+| Kinnan (round 1) | 40 | 10 | 10 | 16 |
+| Kinnan (round 2) | 25 | 6 | 17 | 2 |
+
+Most "opponent interaction" drops were harmless triggers of the opponents' permanents (Rhystic Study 23, Mystic Remora
+8, Lotho 5, The Cabbage Merchant 4, ...). From round 3, the plan waits for those to resolve. A real counterspell
+still drops it.
+
+**Selection versus misplay** (the loss checker as refined after round 2; round 1 re-scored with it):
+
+| Round | Misplay | Selection | Outmatched |
+|---|---|---|---|
+| Round 1 | 15 (BlueFarm 5, Kinnan 10) | 2 | 127 |
+| Round 2 | **4** (BlueFarm 1, Kinnan 2, RogThras 1) | 5 (conserve: RogThras 3, Kinnan 1, BlueFarm 1) | 129 |
+
+Round 2's misplays, each now fixed or named:
+
+| Game | Deck | Executioner | What happened | Status |
+|---|---|---|---|---|
+| g47-6ec4 | Kinnan | develop | With unlimited mana, the generic "draw with spare mana" rule stacked about 24 Thrasios activations; Kinnan drew from an empty library. | Fixed: a library floor of 8 for Thrasios (level-3 veto, and Kinnan's own loop). |
+| g43-59f7 | RogThras | conserve | The staple rule Pacted Kinnan's commander cast; the upkeep went unpaid. | Fixed: Pact of Negation only under protect or disrupt. |
+| g20-f73f | BlueFarm | win | A Breach line dropped twice: "crack Lion's Eye Diamond" was not offered. | Open: a model and engine mismatch. |
+| g35-9caf | Kinnan | win | "cast Tezzeret the Seeker" was not offered. | Open, as above. |
+
+The 5 selection losses are all one pattern: a deck held a counter that costs mana and had spent its mana developing
+when the win came. Weight training (conserve against develop) is the lever for these.
+
+**The refined checker:**
+- A death to the controller's own Pact of Negation upkeep is self-inflicted. It counts as outmatched when the Pact
+  stopped a win.
+- Decking is split three ways:
+  - milled by an opponent (Brain Freeze): outmatched;
+  - Commandeer taking the winner's Consultation, which then exiles our library: outmatched;
+  - our own draws or exile: a misplay.
+- A death with no reason logged after combat damage that turn counts as combat.
+- A win through abilities only (Mount Doom) counts as outmatched.
+- "Not seen" with no answer in hand counts as outmatched.
+
+## Joe's human games (read only, `..\CommanderAILab-play\runs\play-*`)
+
+Joe played Blue Farm against the three best pilots (BlueFarm csi-001, RogThras and Sisay csi-001-basic). The
+privileged records were used for this analysis only, never as input to a pilot.
+
+| Game | Winner | How | AI losses: misplay / selection / outmatched |
+|---|---|---|---|
+| play-20261217-212001 g01-e13e | Joe, game turn 20 | Voice of Victory, then Thassa's Oracle and Demonic Consultation | 0 / 0 / 3 |
+| play-20261217-212947 g01-7b6b | Joe, game turn 20 (round 5) | A long chain (Wheel, Brain Freeze, Mnemonic Betrayal, Intuition, Voice of Victory, Oracle and Consultation) | 0 / 0 / 3 |
+
+All six AI losses end under Joe's Voice of Victory: nobody can cast a spell on Joe's turn.
+
+What the games changed:
+
+| Finding | Change |
+|---|---|
+| Joe deploys Voice of Victory before the combo when opponents show counters. | **Win modes**: speed, protected or wait, weighed from public risk (Joe, 21:50: a decision, not a fixed rule). Weights `sw_<deck>_speed / protected / wait`, logged in the turn plan. |
+| An opponent's resolved Voice of Victory leaves no window on their turn. | **Shield threat**: an opposing Voice of Victory, Grand Abolisher, Myrel or Dosan raises their threat, and disrupt or conserve bounces it before their turn. |
+| Game 2: for Joe's Intuition, Sisay chose Voice of Victory out of Diabolic Intent, Into the Flood Maw and Voice of Victory. Its tutor scoring picked the card best for itself, and Voice then shielded Joe's win. | **An opponent's Intuition** gets the least dangerous card. Sisay's own record is a replay test; the pilot now gives Into the Flood Maw. |
+
+Two points checked in game 2's final round, from the AI seats' own records:
+- **Sisay's Deflecting Swat** was castable three times, with Tataru Taru, Smothering Tithe and Wheel of Fortune on the
+  stack. None of those has a target to redirect. Wheel of Fortune then discarded the Swat.
+- **RogThras's Chord of Calling** was offered 80 times. No creature it could fetch stops an Oracle win.
+
+Neither seat held a counterspell, so the window to stop Joe was on earlier turns.
+
 ROUNDS_PLACEHOLDER
 
 ## Decisions made without asking

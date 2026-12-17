@@ -425,7 +425,8 @@ class CsiPlayer(CompetitivePlayer):
             s = self._plan_state(ctx)
             opp_perms = frozenset(p.name for o in ctx.view.opponents for p in o.battlefield)
             mv = next_action(plan, s, ctx.choices, list(ctx.view.stack or []), ctx.view.me.name, self.catalogue,
-                             _acts_for_choice, opp_perms)
+                             _acts_for_choice, opp_perms,
+                             frozenset([ctx.view.me.name] + [o.name for o in ctx.view.opponents]))
             if mv.kind in ("abandon", "done"):
                 plan.log.append(mv.reason)
                 if mv.kind == "done":
