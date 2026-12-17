@@ -316,3 +316,20 @@ def test_reclamation_returns_the_oracle_and_a_partner_answers_its_trigger():
     s = _pkg_state(["Tainted Pact"], 7, gy=("Thassa's Oracle", "Sevinne's Reclamation"))
     w = V.win(s)
     assert w.sequence and w.sequence[0] == "flashback Sevinne's Reclamation -> Thassa's Oracle", w
+
+
+def test_wheel_under_necropotence_exiles_the_hand_and_tithe_makes_treasures():
+    # research notes 4 and 5: Necropotence exiles Wheel's discards; Smothering Tithe makes a Treasure per opponent
+    # draw at the observed rate (inert seats never pay: 21 per Wheel, 3 a round)
+    from commander_lab.agents.csi.model import Act, apply, next_turn
+    a = csi_agent()
+    s = _pkg_state(["Wheel of Fortune", "Thassa's Oracle", "Demonic Consultation"], 4,
+                   bf=["Necropotence", "Smothering Tithe"])
+    s = s.__class__(**{**s.__dict__, "tithe_rate": 1.0})
+    n = apply(s, Act("cast", "Wheel of Fortune"), a.catalogue)
+    assert {"Thassa's Oracle", "Demonic Consultation"} <= n.exile and "Thassa's Oracle" not in n.graveyard
+    assert sum(1 for x in n.sources if x.name == "Treasure") == 21
+    t = next_turn(s, None)
+    assert sum(1 for x in t.sources if x.name == "Treasure") == 3
+    half = s.__class__(**{**s.__dict__, "tithe_rate": 0.0})
+    assert not any(x.name == "Treasure" for x in next_turn(half, None).sources)

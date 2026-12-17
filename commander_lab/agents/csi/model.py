@@ -138,6 +138,7 @@ class AState:
     fail_next: float = 0.0            # when a risky win fails: the chance to win next turn instead (Ad Nauseam)
     fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
     sacrificed: frozenset = frozenset()   # lands sacrificed for Rain of Filth's {B} this turn (gone next turn)
+    tithe_rate: float = 0.0           # Treasures Smothering Tithe makes per opponent draw, as observed (state._tithe)
     trail: tuple[str, ...] = ()       # actions taken, for explanations
 
     def pool_counter(self) -> Counter:
@@ -824,8 +825,26 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                                fail_next=dig_probability(s, 0, catalogue, mana_now=False))
         return s
     if fx == "wheel":
-        return replace(s, graveyard=s.graveyard | set(s.hand), hand=(), dug=7,
-                       library_size=max(0, s.library_size - 7))
+        if NECRO in s.battlefield:
+            # Necropotence exiles every discarded card: the hand is lost to Breach and Reclamation (research note 4)
+            s = replace(s, exile=s.exile | set(s.hand), hand=(), dug=7, library_size=max(0, s.library_size - 7))
+        else:
+            s = replace(s, graveyard=s.graveyard | set(s.hand), hand=(), dug=7,
+                        library_size=max(0, s.library_size - 7))
+        return _tithe_treasures(s, 21)
+    return s
+
+
+TITHE = "Smothering Tithe"
+
+
+def _tithe_treasures(s: AState, draws: int) -> AState:
+    """Smothering Tithe: a Treasure for each opponent draw they do not pay {2} for, at the observed rate (inert
+    seats never pay: research note 5; three draws a round, twenty-one per Wheel of Fortune)."""
+    if TITHE not in s.battlefield or s.tithe_rate <= 0:
+        return s
+    n = int(round(draws * s.tithe_rate))
+    return replace(s, sources=s.sources + tuple(Src("Treasure", ANY, one_shot=True) for _ in range(n)))
     return s
 
 
@@ -1215,10 +1234,12 @@ def next_turn(s: AState, draw: str | None = None) -> AState:
     elif draw is not None and draw in lib:
         hand.append(draw)
         lib.discard(draw)
-    return replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
+    nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
+    # the opponents' three draw steps before our turn
+    return _tithe_treasures(nxt, 3)
 
 
 def relevant_cards(s: AState, catalogue: Any) -> set[str]:

@@ -106,8 +106,9 @@ def _blue_farm() -> list[Knowledge]:
         _k("Culling the Weak", "ritual", "competitive", "ritual_culling", "{B}, sacrifice a creature: {B}{B}{B}{B}",
            gives="BBBB"),
         _k("Rain of Filth", "ritual", "card", "rain_of_filth", "{B}: each land can be sacrificed for {B}"),
-        _k("Smothering Tithe", "treasure_engine", "competitive", "none", "treasure when opponents draw (idle "
-           "against inert seats beyond their draw step)", trigger="opponent_draw"),
+        _k("Smothering Tithe", "treasure_engine", "competitive", "none", "a Treasure per opponent draw unless they "
+           "pay {2}: the model counts the observed rate (inert seats never pay: 3 a round, 21 per Wheel)",
+           trigger="opponent_draw"),
         _k("Gleaming Splendor", "treasure_engine", "competitive", "none", "treasure off opponents' second draw",
            trigger="opponent_second_draw"),
         _k("Lotho, Corrupt Shirriff", "treasure_engine", "competitive", "none", "treasure off second spells",

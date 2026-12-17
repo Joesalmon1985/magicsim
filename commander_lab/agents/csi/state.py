@@ -103,7 +103,30 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                   life=int(me.life), sorcery=sorcery, my_turn=view.my_turn,
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,
-                  devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches))
+                  devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches),
+                  tithe_rate=_tithe(ctx, bf))
+
+
+TITHE_PRIOR = 0.5           # Treasures per opponent draw before three draws are seen with Smothering Tithe out
+
+
+def _tithe(ctx, bf: set[str]) -> float:
+    """Smothering Tithe's observed rate: Treasures gained per opponent draw since it entered (seat-visible: our
+    Treasure count and the opponents' library sizes). Inert goldfish seats never pay; real opponents often do."""
+    if "Smothering Tithe" not in bf:
+        return 0.0
+    view = ctx.view
+    mem = ctx.memory.__dict__.setdefault("csi_tithe", {})
+    treasures = sum(1 for p in view.me.battlefield if p.name in ("Treasure", "Treasure Token"))
+    lib = sum(int(getattr(o, "library_size", 0) or 0) for o in view.opponents)
+    if "lib0" not in mem:
+        mem.update(lib0=lib, gained=0, prev=treasures)
+    mem["gained"] += max(0, treasures - mem["prev"])
+    mem["prev"] = treasures
+    draws = mem["lib0"] - lib
+    if draws < 3:
+        return TITHE_PRIOR
+    return max(0.0, min(1.0, mem["gained"] / draws))
 
 
 def _ours(ctx, item: dict[str, Any]) -> bool:
