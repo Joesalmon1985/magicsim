@@ -83,3 +83,6 @@ Rules:
 | 1723 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
 | 1724 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
 | 1725 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1717 (A-G) | 48 | loss-driven round 5 with varied tables (brief addendum 2): composition k (A=1 ... G=7) uses run seed 1717*100+k, scripts/pod_round.py; later rounds the same from their seed | held-out |
+| 7100, 7200, 7300, 7400 | 24 each | goldfish regression seeds (brief addendum 4): the gate's per-deck seeds, games 1-24, reused every round | regression |
+| 181701-181712 | 24 a deck | fresh goldfish seeds, one per round in order (registered 17 Dec, 22:58, before any use) | held-out |
