@@ -87,24 +87,36 @@ sw_bluefarm_win = 1.5        # bluefarm: the win executioner: a verified win thi
 sw_bluefarm_conserve = 1.0        # bluefarm: hold an answer"s mana while an opponent is close (signal = threat 0.5-1.0)
 sw_bluefarm_develop_mana = 0.45       # bluefarm: development when the nearest route lacks mana
 sw_bluefarm_develop_cards = 0.4        # bluefarm: development otherwise (the valuer)
+sw_bluefarm_speed = 1.0        # bluefarm: win mode: go for the verified win now, unprotected (strategy.win_mode)
+sw_bluefarm_protected = 1.0        # bluefarm: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
+sw_bluefarm_wait = 1.0        # bluefarm: win mode: cast the shield now and win next turn under it
 sw_kinnan_protect = 3.0        # kinnan: win protection: counter their counter over our win
 sw_kinnan_disrupt = 2.0        # kinnan: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_kinnan_win = 1.5        # kinnan: the win executioner: a verified win this turn (turn plan and win search)
 sw_kinnan_conserve = 1.0        # kinnan: hold an answer"s mana while an opponent is close (signal = threat 0.5-1.0)
 sw_kinnan_develop_mana = 0.45       # kinnan: development when the nearest route lacks mana
 sw_kinnan_develop_cards = 0.4        # kinnan: development otherwise (the valuer)
+sw_kinnan_speed = 1.0        # kinnan: win mode: go for the verified win now, unprotected (strategy.win_mode)
+sw_kinnan_protected = 1.0        # kinnan: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
+sw_kinnan_wait = 1.0        # kinnan: win mode: cast the shield now and win next turn under it
 sw_rogthras_protect = 3.0        # rogthras: win protection: counter their counter over our win
 sw_rogthras_disrupt = 2.0        # rogthras: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_rogthras_win = 1.5        # rogthras: the win executioner: a verified win this turn (turn plan and win search)
 sw_rogthras_conserve = 1.0        # rogthras: hold an answer"s mana while an opponent is close (signal = threat 0.5-1.0)
 sw_rogthras_develop_mana = 0.45       # rogthras: development when the nearest route lacks mana
 sw_rogthras_develop_cards = 0.4        # rogthras: development otherwise (the valuer)
+sw_rogthras_speed = 1.0        # rogthras: win mode: go for the verified win now, unprotected (strategy.win_mode)
+sw_rogthras_protected = 1.0        # rogthras: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
+sw_rogthras_wait = 1.0        # rogthras: win mode: cast the shield now and win next turn under it
 sw_sisay_protect = 3.0        # sisay: win protection: counter their counter over our win
 sw_sisay_disrupt = 2.0        # sisay: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_sisay_win = 1.5        # sisay: the win executioner: a verified win this turn (turn plan and win search)
 sw_sisay_conserve = 1.0        # sisay: hold an answer"s mana while an opponent is close (signal = threat 0.5-1.0)
 sw_sisay_develop_mana = 0.45       # sisay: development when the nearest route lacks mana
 sw_sisay_develop_cards = 0.4        # sisay: development otherwise (the valuer)
+sw_sisay_speed = 1.0        # sisay: win mode: go for the verified win now, unprotected (strategy.win_mode)
+sw_sisay_protected = 1.0        # sisay: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
+sw_sisay_wait = 1.0        # sisay: win mode: cast the shield now and win next turn under it
 scs_enabled = 1
 # precedence bands: magnitude caps (framework.BANDS); the order itself is fixed
 scs_band_victory = 150.0

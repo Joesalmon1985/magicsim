@@ -337,7 +337,13 @@ class CsiPlayer(CompetitivePlayer):
             # step after the reveal is planned afresh (csi-dev40h g10: an Ad Nauseam plan would have replaced the
             # Breach loop already under way)
             return None, ""
-        plan = make_plan(csi.state, tuple(res.acts), self.catalogue, ctx.view.turn, f"verified win ({res.won})")
+        acts = tuple(res.acts)
+        self.win_mode_note = ""
+        shielded = self._shield_first(ctx, csi, acts)
+        if shielded is not None:
+            acts, res = shielded
+        plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn,
+                         f"verified win ({res.won})" + (f" {self.win_mode_note}" if self.win_mode_note else ""))
         if plan is None:
             return None, ""
         self.turn_plan = plan
@@ -345,6 +351,47 @@ class CsiPlayer(CompetitivePlayer):
         plan.log.append(f"T{ctx.view.turn} planned {plan.objective}: " + " ; ".join(plan.labels()))
         rec, event = self._plan_execute(ctx, "priority")
         return rec, (f"planned {plan.objective}; " + event) if event else f"planned {plan.objective}"
+
+    def _shield_first(self, ctx: Context, csi: StrategicContext, acts: tuple):
+        """Speed win or protected win (Joe, 17 Dec 21:50; strategy.win_mode): with Voice of Victory or Grand
+        Abolisher castable, decide from public information whether to go now, cast the shield first (when the win
+        still verifies after it), or cast the shield and win next turn. Returns (acts, result) for a changed plan,
+        or None to go now; the mode is logged in the plan's objective and counted in csi_stats['win_mode']."""
+        from .model import Act, apply
+        from .planner import SearchResult
+        from .strategy import SHIELDS, win_mode
+        view = ctx.view
+        res = csi.base.win_now
+        if not view.my_turn or any(p.name in SHIELDS for p in view.me.battlefield) or any(a.card in SHIELDS for a in acts):
+            return None
+        shield, after = None, None
+        for c in ctx.choices:
+            if c.get("action") != "cast" or str(c.get("name")) not in SHIELDS:
+                continue
+            first = Act("cast", str(c.get("name")))
+            s2 = apply(csi.state, first, self.catalogue)
+            if s2 is None:
+                continue
+            shield = first
+            r2 = self.csi_valuer.win(s2)
+            if r2.won and r2.risk <= 0:
+                after = r2
+                break
+        if shield is None:
+            return None
+        deck = self.deck or "any"
+        weights = {m: float(self._param(f"sw_{deck}_{m}", 1.0)) for m in ("speed", "protected", "wait")}
+        mode, info = win_mode(view, str(res.won), after is not None, after is None,
+                              self.memory.__dict__.get("csi_opp_spells"), weights)
+        modes = self.csi_stats.setdefault("win_mode", {})
+        modes[mode] = modes.get(mode, 0) + 1
+        self.win_mode_note = f"[{mode} r={info['risk']:.2f} " + " ".join(f"{k}={v:.2f}" for k, v in info["utilities"].items()) + "]"
+        if mode == "protected":
+            return (shield,) + tuple(after.acts), after
+        if mode == "wait":
+            # the shield now; the win is planned afresh next turn under it
+            return (shield,), SearchResult(won=f"protection first, win next turn ({res.won})")
+        return None
 
     def _plan_development(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
         from .planner import _tutor_relevance
@@ -376,8 +423,9 @@ class CsiPlayer(CompetitivePlayer):
             return None, ""
         if kind == "priority":
             s = self._plan_state(ctx)
+            opp_perms = frozenset(p.name for o in ctx.view.opponents for p in o.battlefield)
             mv = next_action(plan, s, ctx.choices, list(ctx.view.stack or []), ctx.view.me.name, self.catalogue,
-                             _acts_for_choice)
+                             _acts_for_choice, opp_perms)
             if mv.kind in ("abandon", "done"):
                 plan.log.append(mv.reason)
                 if mv.kind == "done":

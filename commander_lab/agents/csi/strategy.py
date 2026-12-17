@@ -16,6 +16,7 @@ untapped mana. Lines come from ``data/cedh/lines.toml`` (every pod deck). Determ
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -30,6 +31,10 @@ ENGINE_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclon
 FREE_ANSWERS = ("Pact of Negation", "Force of Negation", "Mental Misstep", "Mindbreak Trap")
 COMMANDER_FREE = ("Fierce Guardianship", "Deflecting Swat")
 
+# "opponents can't cast spells during your turn" permanents: with one in play our counters are dead on its owner's
+# turn (Joe's human pod game 17 Dec 21:20: Voice of Victory, then Thassa's Oracle and Consultation through Blue Farm's
+# Force of Negation). It is answered before its owner's turn, when it can still be answered
+SHIELDS = frozenset({"Voice of Victory", "Grand Abolisher", "Myrel, Shield of Argive", "Dosan the Falling Leaf"})
 # answers to a creature (pod round 1: most losses were combat: an 18-creature Kinnan swing, RogThras's squirrels)
 COMBAT_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Pongify", "Dismember",
                   "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization")
@@ -154,6 +159,13 @@ def board_threats(view: Any, catalogue: Any = None) -> list[Threat]:
             else:
                 continue
             if best is None or (t.score, t.why) > (best.score, best.why):
+                best = t
+        shield = sorted(bf & SHIELDS)
+        if shield:
+            # a shield in play: whatever they are building goes through our counters on their turn
+            score = 0.8 if (best is not None and best.score >= 0.5) or opp.hand_size >= 4 else 0.5
+            t = Threat(opp.name, score, f"shield: {shield[0]} (no spells on their turn)", shield[0])
+            if best is None or t.score > best.score:
                 best = t
         if "Underworld Breach" in bf and ORACLE in gy:
             t = Threat(opp.name, 0.7, "Underworld Breach with Thassa's Oracle in the graveyard", "Underworld Breach")
@@ -345,3 +357,56 @@ def _blue(name: str, view: Any) -> bool:
         if h.name == name:
             return "U" in str(h.mana_cost or "")
     return False
+
+
+# --- speed win or protected win (Joe, 17 Dec 21:50: "we have to have an AI player who can decide when it is safe to go
+# for the win without protection vs waiting until there is protection") ---
+WIN_MODES = ("speed", "protected", "wait")
+WIN_MODE_WEIGHTS = {"speed": 1.0, "protected": 1.0, "wait": 1.0}
+SHIELD_RESIDUAL = 0.15                # risk a shield leaves: abilities, a creature removal on the shield in response
+SHIELD_COST = 0.05                    # a card and its mana spent on protection
+WAIT_COST = 0.10                      # a turn given away (the hand may be broken up, a tax piece may land)
+
+
+def answer_risk(view: Any, seen: set | None = None) -> tuple[float, dict[str, float]]:
+    """The chance an opponent answers our win now, from public information: each opponent's cards in hand, untapped
+    mana, and the counters it has shown this game (`seen`: (turn, name, owner) of opposing noncreature spells)."""
+    per: dict[str, float] = {}
+    shown = defaultdict(int)
+    for _t, name, owner in seen or ():
+        if name in COUNTERS:
+            shown[owner] += 1
+    for o in view.opponents:
+        if not getattr(o, "alive", True) or o.hand_size <= 0:
+            continue
+        if any(p.name in SHIELDS for p in view.me.battlefield):
+            continue
+        mana = _untapped_mana(o)
+        p = 0.06 * min(o.hand_size, 7) + (0.15 if mana >= 1 else 0.0) + (0.15 if mana >= 2 else 0.0) + 0.15 * shown[o.name]
+        per[o.name] = round(min(0.9, p), 3)
+    keep = 1.0
+    for p in per.values():
+        keep *= 1.0 - p
+    return round(1.0 - keep, 3), per
+
+
+def win_mode(view: Any, line: str, shield_with_win: bool, shield_alone: bool, seen: set | None = None,
+             weights: dict[str, float] | None = None) -> tuple[str, dict[str, Any]]:
+    """Speed (go now), protected (a shield first, the win this turn) or wait (the shield now, the win next turn),
+    each valued as weight x chance the win lands - chance it is answered x what a failed attempt costs, less what
+    protection or waiting costs (waiting: the win is worth less by the opponents' clock). `line`: the verified win's line (an attempt that exiles our library and fails
+    loses the game: cost 1.0; others 0.5)."""
+    w = dict(WIN_MODE_WEIGHTS)
+    w.update(weights or {})
+    r, per = answer_risk(view, seen)
+    cost = 1.0 if any(x in line for x in ("oracle", "consultation", "pact", "tainted")) else 0.5
+    rp = r * SHIELD_RESIDUAL
+    clock = max([t.score for t in board_threats(view) + combat_threats(view)] or [0.0])
+    u = {"speed": w["speed"] * (1 - r) - r * cost}
+    if shield_with_win:
+        u["protected"] = w["protected"] * (1 - rp) - rp * cost - SHIELD_COST
+    if shield_alone and not shield_with_win:
+        u["wait"] = w["wait"] * (1 - rp) * (1 - 0.8 * clock) - rp * cost - WAIT_COST
+    mode = max(u, key=lambda k: (round(u[k], 6), -WIN_MODES.index(k)))
+    return mode, {"risk": r, "per_opponent": per, "fail_cost": cost, "clock": round(clock, 2),
+                  "utilities": {k: round(v, 3) for k, v in u.items()}}

@@ -70,3 +70,40 @@ def test_consultation_is_never_cast_under_an_opposing_spell():
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
     assert _pick(r, d) == "Force of Will" and "protect our win" in d.rationale, d.rationale
+
+
+def test_an_opponents_tax_trigger_does_not_drop_a_verified_win():
+    # pod round 2 g06/g12/g13: Kinnan's verified wins were dropped as 'opponent interaction' for an opposing Mystic
+    # Remora, Rhystic Study or The Queen of Dale trigger (the observation does not mark abilities: an item named
+    # after a permanent on its owner's battlefield is that permanent's trigger). A spell still stops the plan
+    from commander_lab.agents.csi.model import AState, Act
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan, next_action
+    s = AState(hand=("Basalt Monolith",), sources=(), my_turn=True, sorcery=False)
+    plan = TurnPlan(turn=4, objective="verified win", kind="victory",
+                    steps=[Step(Act("cast", "Basalt Monolith"), s, s)])
+    remora = [{"owner": "Sisay", "name": "Mystic Remora"}]
+    mv = next_action(plan, s, [], remora, "Kinnan", None, lambda c, a, s: [], frozenset({"Mystic Remora"}))
+    assert mv.kind == "pass" and "Mystic Remora" in mv.reason, mv
+    fow = [{"owner": "Sisay", "name": "Force of Will"}]
+    assert next_action(plan, s, [], fow, "Kinnan", None, lambda c, a, s: [], frozenset({"Mystic Remora"})).kind == "abandon"
+    skite = [{"owner": "Sisay", "name": "Spellskite"}]
+    assert next_action(plan, s, [], skite, "Kinnan", None, lambda c, a, s: [], frozenset({"Spellskite"})).kind == "abandon"
+
+
+def test_an_opponents_intuition_gets_the_least_dangerous_card():
+    # Joe's human pod game 2 (17 Dec 21:30, read-only play run): Sisay chose Voice of Victory for Joe's Intuition out
+    # of Diabolic Intent, Into the Flood Maw and Voice of Victory (its tutor-target logic picked the best card for
+    # itself); Voice then shielded Joe's Oracle win. The seat's own decision record, nothing privileged
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    r = json.loads((ROOT / "tests/fixtures/human-g2-sisay.json").read_text(encoding="utf-8"))["sisay-353"]
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+    cmd, decklist = deck_lines("sisay")
+    a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="Sisay", commander=" + ".join(cmd), decklist=decklist))
+    req = _replay(r)
+    req.player_name = "Sisay"
+    d = a.decide(req)
+    names = {c["id"]: c["name"] for c in r["legal"]["choices"]}
+    assert names[d.params["choice"]] == "Into the Flood Maw", d.rationale

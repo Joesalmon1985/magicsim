@@ -229,7 +229,7 @@ graveyard went to hand instead (a Gifts Ungiven pile can do this), the plan cast
 | Deviation | How the monitor spots it |
 |---|---|
 | The engine refused a payment, or a step did not happen | The spell the plan just cast is still in hand (or the escaped card is still in the graveyard) |
-| An opponent interrupts | An opponent's spell or ability is on the stack |
+| An opponent interrupts | An opponent's spell, or an ability that interferes (Ranger-Captain of Eos, Spellskite, Orcish Bowmasters), is on the stack. Since 17 December, other opponents' triggers (Rhystic Study, Mystic Remora, Esper Sentinel ...) only tax or draw: the plan waits for them to resolve and carries on. Before that fix they caused about two-thirds of dropped plans in the pods. |
 | A step is no longer available | XMage no longer offers the next step |
 | A step can no longer be paid for | The model can no longer pay for the next step (unless it is the last step and XMage offers it, since XMage only offers what can be paid) |
 | The Oracle's trigger never came | The step meant for "in response to the Oracle trigger" finds no trigger once our stack has resolved |
@@ -509,3 +509,49 @@ history on `cedh-agent-v1` has the detail.
   hand is sent back.
 - When no line is close, CSI casts a mana rock the horizon would otherwise count as already cast.
 - A look-ahead by expected winning turn exists but is off (`csi_look_ahead`), because it did not pay for itself.
+
+## 12. Four-player pods: executioners and their weights (17 December, evening)
+
+Brief: `docs/briefs/strategy-planner-pods-v1.md`, with Joe's addendum. Results: `docs/cedh/pods/REPORT.md`.
+
+In a four-player game, at every decision where the pilot could act (on opponents' turns too), it first asks: which job
+is this moment for? Each job has its own **executioner**: an expert built to do that one job well. A selector picks
+one.
+
+| Executioner | Its job | When it is called for |
+|---|---|---|
+| **protect** | Counter the opponent's counterspell over our winning spell | Our Oracle, Consultation, or a spell finishing one of our lines is on the stack under their counter, and we hold a counter we can cast. |
+| **disrupt** | Stop an opponent's win | Their winning spell is on the stack: counter it. Or an attack at us is lethal: bounce or kill the biggest attacker. Or an engine is assembled on their board: bounce or destroy a piece. |
+| **win** | Execute our own win | CSI has verified a win this turn. The turn plan runs it step by step. |
+| **conserve** | Keep an answer ready | An opponent is close to winning and we hold an answer. Spells that would leave the answer unaffordable are held back. |
+| **develop_mana** / **develop_cards** | Build towards a win | Nothing more urgent. The planner's valuer picks the best development play. |
+
+**How the selector picks.**
+- Each executioner gets a signal from 0 to 1: how strongly the position calls for it.
+  - An opponent's Thassa's Oracle on the stack is 1.0 for disrupt.
+  - An opponent one card from a combo with mana open is about 0.6 for conserve.
+  - A lethal attack is 0.9-1.0, scaled by 0.7, for disrupt.
+- The signal is multiplied by that executioner's **weight**, and the biggest product wins.
+- The weights are named per deck in the agent config: `sw_bluefarm_win`, `sw_kinnan_conserve`, and so on, 24 numbers.
+
+| Default weight (all decks) | protect | disrupt | win | conserve | develop_mana | develop_cards |
+|---|---|---|---|---|---|---|
+| | 3.0 | 2.0 | 1.5 | 1.0 | 0.45 | 0.4 |
+
+With these defaults, stopping an opponent's win on the stack beats taking our own (2.0 against 1.5), and taking our
+win beats answering an attack (1.5 against 1.4 at most).
+
+**Why weights.** Each executioner should be competent on its own. Then a deck can be trained by tuning only its six
+weights over many registered seeds with a deterministic search, and a loss means the wrong executioner was chosen,
+not that the chosen one played badly. The pod report counts both kinds for every round:
+- **misplay:** the executioner that had to act got it wrong. The goal is to drive this to zero.
+- **selection:** a different executioner should have been chosen (for example, development spent the mana a held
+  counter needed).
+
+**What it sees.** The same seat-visible information as everything else:
+- the stack;
+- each opponent's battlefield and graveyard;
+- each opponent's hand size and mana;
+- combat.
+
+Opponents' hands and libraries are never read.

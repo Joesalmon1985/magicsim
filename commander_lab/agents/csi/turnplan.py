@@ -146,11 +146,21 @@ class Move:
     reason: str = ""
 
 
+# opposing permanents whose abilities on the stack do interfere with a plan (a trigger or ability from any other
+# permanent, Mystic Remora, Rhystic Study, The Queen of Dale ..., only taxes or draws: the plan waits for it)
+DISRUPTIVE_ABILITIES = frozenset({"Ranger-Captain of Eos", "Spellskite", "Orcish Bowmasters"})
+
+
 def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict], me: str, catalogue: Any,
-                acts_for_choice) -> Move:
-    """The executor at priority: the script's next step, a pass while our own stack resolves into it, or abandon."""
+                acts_for_choice, opp_permanents: frozenset[str] = frozenset()) -> Move:
+    """The executor at priority: the script's next step, a pass while our own stack resolves into it, or abandon.
+    `opp_permanents`: names on the opponents' battlefields (an opposing stack item named after one is its trigger
+    or ability, not a spell: the observation does not mark abilities)."""
     ours = [it for it in stack if (it.get("controller") or it.get("owner")) in (None, me)]
     theirs = [it for it in stack if it not in ours]
+    harmless = [it for it in theirs if it.get("ability_text") is None and str(it.get("name")) in opp_permanents
+                and str(it.get("name")) not in DISRUPTIVE_ABILITIES]
+
     on_stack = {str(it.get("name")) for it in ours}
     a = plan.issued
     if a is not None:
@@ -165,6 +175,10 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         if undone:
             return Move("abandon", reason=f"payment or engine refused: {a.label()}")
         plan.issued = None
+    if theirs and len(harmless) == len(theirs):
+        # pod round 2 g06/g12/g13: Kinnan's verified wins were dropped for an opponent's Mystic Remora, Rhystic
+        # Study or The Queen of Dale trigger; let it resolve and go on with the plan
+        return Move("pass", reason=f"waiting for {theirs[-1].get('name')}'s trigger to resolve")
     if theirs:
         return Move("abandon", reason=f"opponent interaction: {theirs[0].get('name')} on the stack")
     if plan.idx >= len(plan.steps):

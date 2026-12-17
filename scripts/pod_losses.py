@@ -80,6 +80,7 @@ def deaths(d: Path) -> dict[str, dict]:
     last_loss: dict[str, str] = {}
     attack: dict[str, tuple[str, str]] = {}
     last_reason: dict[str, str] = {}
+    pact_turn: dict[str, int] = {}
     turn = 0
     for line in f.open(encoding="utf-8"):
         e = json.loads(line)
@@ -95,14 +96,23 @@ def deaths(d: Path) -> dict[str, dict]:
             last_loss[m.split(" loses ", 1)[0].strip()] = (turn, m)
         if " lost the game due " in m:
             last_reason[m.split(" lost the game")[0].strip()] = m
+        if "Ability triggers: Pact of Negation" in m:
+            pact_turn[m.split(" - ", 1)[0].strip()] = turn
         if m.endswith("has lost the game.") or " lost the game" in m:
             who = m.split(" lost the game")[0].split(" has")[0].strip()
             if who in out:
+                continue
+            if pact_turn.get(who) == turn and not (last_loss.get(who, (-1, ""))[0] == turn):
+                out[who] = {"turn": turn, "combat": False, "attacker": None, "last_loss": "", "pact": True}
                 continue
             lt, lm = last_loss.get(who, (-1, ""))
             # combat only when the last life loss came this turn and the death was for life ('life is 0 or less')
             out[who] = {"turn": turn, "combat": lt == turn and " at combat " in lm and "life is 0" in m + last_reason.get(who, ""),
                         "attacker": attack.get(who), "last_loss": lm}
+    for who, (lt, lm) in last_loss.items():
+        # the game ended in one combat: the last players' deaths are not logged, only their combat damage
+        if who not in out and lt == turn and " at combat " in lm:
+            out[who] = {"turn": turn, "combat": True, "attacker": attack.get(who), "last_loss": lm}
     return out
 
 
@@ -114,6 +124,7 @@ def winning_rows(rs: list[dict], winner: str) -> list[dict]:
                                  str(x.get("name")) in names for x in (r.get("observation") or {}).get("stack") or [])]
 
 
+HUMANS = {"Joe"}                      # human seats in play games: their losses are not attributed to a pilot
 COMBAT_ANSWERS = {"Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Pongify", "Dismember",
                   "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization"}
 ENGINE_ABORTS = ("step not offered", "payment or engine refused")
@@ -168,6 +179,12 @@ def attribute(x: dict, rs: list[dict], agent: dict, final_turn: int) -> tuple[st
     cause = x["cause"]
     if cause == "stalled":
         return "-", "stalled", ""
+    if cause == "self-inflicted" and "Pact of Negation" in x["detail"]:
+        pact = [r for r in rs if chosen_name(r) == "Pact of Negation"]
+        st = strategy_of(pact[-1]) if pact else None
+        if st and st.get("name") in ("stop_win", "disrupt"):
+            return "disrupt", "outmatched", "Pact of Negation stopped a win (" + str(st.get("reason"))[:80] + "); its upkeep could not be paid"
+        return "disrupt", "misplay", "Pact of Negation cast with its upkeep unpayable, not to stop a win"
     if cause == "self-inflicted":
         last = next((strategy_of(r) for r in reversed(rs) if strategy_of(r)), None) or {}
         return EXEC.get(last.get("name"), last.get("name") or "win"), "misplay", x["detail"]
@@ -183,6 +200,12 @@ def attribute(x: dict, rs: list[dict], agent: dict, final_turn: int) -> tuple[st
     if cause == "answered, still lost":
         return "disrupt", "outmatched", x["detail"]
     fin = [r for r in rs if (r.get("turn") or 0) == final_turn]
+    from commander_lab.agents.csi.strategy import SHIELDS
+    for r in reversed(fin or rs[-3:]):
+        wb = next((o for o in (r.get("observation") or {}).get("board") or [] if o.get("name") == x["winner"]), {})
+        sh = sorted({str(c.get("name")) for c in wb.get("battlefield") or []} & SHIELDS)
+        if sh and cause in ("no answer castable", "not seen"):
+            return "disrupt", "outmatched", f"{x['winner']}'s {sh[0]}: no spells on their turn (answer it a turn earlier)"
     hand = {str(h.get("name")) for h in me_obs(fin[-1] if fin else (rs[-1] if rs else {})).get("hand") or []}
     if cause == "no answer castable":
         held = sorted((hand & COUNTER_NAMES) - FREE_COUNTERS)
@@ -205,6 +228,8 @@ def attribute(x: dict, rs: list[dict], agent: dict, final_turn: int) -> tuple[st
             return "conserve", "selection", f"held {', '.join(held)} with no way to cast it in combat"
         return "disrupt", "outmatched", "no answer to the attack in hand"
     if cause == "not seen":
+        if "Ability" in str(x.get("how") or ""):
+            return "disrupt", "outmatched", "a win through activated or triggered abilities (no counter in these decks hits them)"
         return "disrupt", "misplay", "a win the strategy layer has no rule for: " + x["detail"]
     return "disrupt", "outmatched", x["detail"]
 
@@ -220,14 +245,22 @@ def classify(d: Path) -> list[dict]:
                         "detail": f"{g.get('status')} {g.get('termination_reason')}"})
         return out
     win_rows = rows(d, seats[winner])
-    final_turn = max((r.get("turn") or 0) for r in win_rows) if win_rows else 0
+    if win_rows:
+        final_turn = max((r.get("turn") or 0) for r in win_rows)
+    else:
+        # a human winner records no decisions (Joe's play games): the last turn any AI seat saw
+        final_turn = max(((r.get("turn") or 0) for n, s in seats.items() for r in rows(d, s)), default=0)
     how = winner_line(win_rows)
     dead = deaths(d)
     for name, seat in seats.items():
-        if name == winner:
+        if name == winner or name in HUMANS:
             continue
         rs = rows(d, seat)
         info = dead.get(name) or {}
+        if info.get("pact"):
+            out.append({"game": d.name, "deck": name, "winner": winner, "cause": "self-inflicted",
+                        "detail": "Pact of Negation's upkeep cost not paid", "how": how})
+            continue
         if info.get("combat") and rs:
             dturn = rs[-1].get("turn") or 0      # decision rows count rounds; the game log counts every turn
             seen = [strategy_of(r) for r in rs if (r.get("turn") or 0) == dturn]
@@ -298,14 +331,15 @@ def classify(d: Path) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("run")
+    ap.add_argument("runs", nargs="+", help="run folders (pod rounds, or Joe's play-* folders: read only)")
     ap.add_argument("--out")
     a = ap.parse_args()
-    run = Path(a.run)
+    run = Path(a.runs[0])
     losses = []
-    for d in sorted(run.glob("2026*")):
-        if (d / "game.json").exists() and json.loads((d / "game.json").read_text(encoding="utf-8")).get("finished_at"):
-            losses.extend(classify(d))
+    for r in a.runs:
+        for d in sorted(Path(r).glob("2026*")):
+            if (d / "game.json").exists() and json.loads((d / "game.json").read_text(encoding="utf-8")).get("finished_at"):
+                losses.extend(classify(d))
     by = defaultdict(Counter)
     for x in losses:
         by[x["deck"]][x["cause"]] += 1

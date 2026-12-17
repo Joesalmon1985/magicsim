@@ -150,3 +150,40 @@ def test_the_config_carries_every_decks_executioner_weights():
         p = AgentConfig.load(f).params
         for deck in ("bluefarm", "kinnan", "rogthras", "sisay"):
             assert {e: p[f"sw_{deck}_{e}"] for e in strat.EXECUTIONERS} == strat.DEFAULT_WEIGHTS
+
+
+def test_an_opponents_shield_raises_their_threat_and_calls_for_conserve():
+    # Joe's human pod game (17 Dec 21:20): Voice of Victory resolved, and on his next turn Thassa's Oracle and
+    # Consultation went through Blue Farm's Force of Negation. A shield with a full hand is a 0.8 threat
+    v = view(opp_bf=[perm("Voice of Victory")], hand=[("Chain of Vapor", "{U}")], opp_hand=5)
+    t = strat.board_threats(v)[0]
+    assert t.score == 0.8 and t.why.startswith("shield: Voice of Victory"), t
+    s = strat.choose(v, "priority", None, [])
+    assert s.name == "conserve" and "Voice of Victory" in s.reason
+
+
+def _opp_with(name, hand, untapped):
+    lands = [perm(f"L{i}", land=True, rules=["{T}: Add {U}."]) for i in range(untapped)]
+    return player(name, lands, hand_size=hand)
+
+
+def test_win_mode_goes_unprotected_when_nobody_can_answer():
+    # Joe (17 Dec 21:50): decide when it is safe to go for the win without protection
+    v = view()
+    v.opponents = [_opp_with("Kinnan", 0, 0), _opp_with("Sisay", 0, 3), _opp_with("RogThras", 0, 1)]
+    mode, info = strat.win_mode(v, "oracle_consultation", True, False)
+    assert mode == "speed" and info["risk"] == 0.0, info
+
+
+def test_win_mode_protects_an_oracle_win_against_open_mana_and_shown_counters():
+    v = view()
+    v.opponents = [_opp_with("Kinnan", 5, 2), _opp_with("Sisay", 4, 1), _opp_with("RogThras", 3, 0)]
+    seen = {(3, "Force of Will", "Kinnan"), (4, "Swan Song", "Sisay")}
+    mode, info = strat.win_mode(v, "oracle_consultation", True, False, seen)
+    assert mode == "protected" and info["risk"] > 0.5, info
+    # no shield castable with the win: wait a turn under it, unless an opponent's clock says the turn is too dear
+    assert strat.win_mode(v, "oracle_consultation", False, True, seen)[0] == "wait"
+    # at a moderate risk (one opponent, two cards, one open mana) a deck whose weights favour speed goes now
+    v.opponents = [_opp_with("Kinnan", 2, 1), _opp_with("Sisay", 0, 0), _opp_with("RogThras", 0, 0)]
+    assert strat.win_mode(v, "oracle_consultation", True, False)[0] == "protected"
+    assert strat.win_mode(v, "oracle_consultation", True, False, None, {"speed": 2.0})[0] == "speed"

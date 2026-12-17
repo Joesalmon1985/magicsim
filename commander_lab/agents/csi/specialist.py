@@ -80,7 +80,7 @@ class CsiSpecialist(Specialist):
             if ctx.kind == "priority":
                 return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
-                return self._stop_target(ctx)
+                return self._opp_choice(ctx) or self._stop_target(ctx)
             return []
         remora = self._remora_upkeep(ctx)
         if remora:
@@ -111,7 +111,7 @@ class CsiSpecialist(Specialist):
                 return stop
             guard = self._exile_guard(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
-            aim = self._stop_target(ctx) or self._lock_target(ctx)
+            aim = self._opp_choice(ctx) or self._stop_target(ctx) or self._lock_target(ctx)
             if aim:
                 return aim
         csi = getattr(ctx, "csi", None)
@@ -468,6 +468,18 @@ class CsiSpecialist(Specialist):
                 ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, t.target)
                 return out
             return self._stop_combo(ctx)
+        shield = next((t for t in st.threats if t.why.startswith("shield:") and t.score >= 0.8), None)
+        if shield is not None and str(ctx.view.active_player or "") != shield.opponent:
+            # bounce or remove the shield now: on its owner's turn nothing of ours can be cast
+            for c in ctx.choices:
+                if c.get("action") in ("cast", "activate") and (_name(c) in strat.ENGINE_ANSWERS
+                                                                or _name(c) in strat.COMBAT_ANSWERS):
+                    ctx.memory.__dict__["csi_shield_target"] = (ctx.view.turn, shield.opponent, shield.target)
+                    out.append(self.rec({"choice": choice_key(c)}, 380.0, f"disrupt: {shield.opponent}'s {shield.why}: "
+                                        f"{_name(c)} at {shield.target} before their turn", csi_level=2))
+                    break
+            if out:
+                return out
         engine = next((t for t in st.threats if t.score >= 1.0 and not t.on_stack), None)
         if engine is not None:
             for c in ctx.choices:
@@ -494,6 +506,56 @@ class CsiSpecialist(Specialist):
                                     f"{_name(c)} at {t.target}", csi_level=2))
         return out
 
+    # how much a card helps an opponent's win when it reaches their hand (an opponent's Intuition makes us choose)
+    TUTORS = frozenset({"Demonic Tutor", "Vampiric Tutor", "Imperial Seal", "Diabolic Intent", "Mystical Tutor",
+                        "Gamble", "Intuition", "Gifts Ungiven", "Beseech the Mirror", "Tainted Pact", "Wishclaw Talisman",
+                        "Green Sun's Zenith", "Chord of Calling", "Eladamri's Call", "Worldly Tutor", "Enlightened Tutor"})
+
+    def _danger(self, name: str) -> int:
+        if name == strat.ORACLE:
+            return 10
+        if name in strat.LIBRARY_EXILERS or name in ("Underworld Breach", "Brain Freeze"):
+            return 9
+        if name in strat.SHIELDS or any(name in pc for _i, pc, _o in strat.combo_lines()):
+            return 8
+        if name in self.TUTORS or name == "Lion's Eye Diamond":
+            return 6
+        if name in COUNTERS:
+            return 5
+        return 1
+
+    def _opp_choice(self, ctx: Context) -> list[Recommendation]:
+        """An opponent's Intuition on the stack makes us choose the card that goes to their hand: hand over the least
+        dangerous one (Joe's human pod game 2, 17 Dec 21:30: Sisay handed over Voice of Victory, which then shielded
+        Joe's Oracle win, out of Diabolic Intent, Into the Flood Maw and Voice of Victory)."""
+        stack = ctx.view.stack or []
+        if not any(str(it.get("name")) == "Intuition" and not _ours_item(ctx, it) for it in stack):
+            return []
+        cards = [c for c in ctx.choices if _name(c)]
+        if len(cards) < 2:
+            return []
+        c = min(cards, key=lambda c: (self._danger(_name(c)), _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 650.0, f"disrupt: give {_name(c)} to the Intuition's caster (least "
+                         f"dangerous of {', '.join(sorted(_name(x) for x in cards))})", csi_level=2)]
+
+    def _shield_target(self, ctx: Context) -> list[Recommendation]:
+        """Our answer's target: the opponent's shield (Voice of Victory, Grand Abolisher) the strategy named."""
+        mem = ctx.memory.__dict__.get("csi_shield_target")
+        if not mem or mem[0] != ctx.view.turn:
+            return []
+        answers = set(strat.ENGINE_ANSWERS) | set(strat.COMBAT_ANSWERS)
+        if not any(_ours_item(ctx, it) and str(it.get("name")) in answers for it in ctx.view.stack or []):
+            return []
+        opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
+        if opp is None:
+            return []
+        theirs = {str(p.id) for p in opp.battlefield if p.name == mem[2]}
+        cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
+        if not cands:
+            return []
+        return [self.rec({"choice": choice_key(cands[0])}, 600.0, f"disrupt: hit {mem[2]} ({mem[1]}'s shield)",
+                         csi_level=2)]
+
     def _combat_target(self, ctx: Context) -> list[Recommendation]:
         """Our creature answer's target: the opponent's biggest creature, attacking ones first."""
         mem = ctx.memory.__dict__.get("csi_combat_target")
@@ -517,7 +579,7 @@ class CsiSpecialist(Specialist):
     def _stop_target(self, ctx: Context) -> list[Recommendation]:
         """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:
         either stops the loop, and the artifact costs them a recast)."""
-        aim = self._combat_target(ctx)
+        aim = self._combat_target(ctx) or self._shield_target(ctx)
         if aim:
             return aim
         mem = ctx.memory.__dict__.get("csi_engine_target")

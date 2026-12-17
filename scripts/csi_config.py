@@ -62,9 +62,16 @@ EXECUTIONER_WHY = {
 }
 STRATEGY_DEFAULTS = {"protect": 3.0, "disrupt": 2.0, "win": 1.5, "conserve": 1.0, "develop_mana": 0.45,
                      "develop_cards": 0.4}
+WIN_MODE_WHY = {
+    "speed": "win mode: go for the verified win now, unprotected (strategy.win_mode)",
+    "protected": "win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it",
+    "wait": "win mode: cast the shield now and win next turn under it",
+}
 for _deck in ("bluefarm", "kinnan", "rogthras", "sisay"):
     for _e, _v in STRATEGY_DEFAULTS.items():
         CSI_PARAMS.append((f"sw_{_deck}_{_e}", _v, f"{_deck}: {EXECUTIONER_WHY[_e]}"))
+    for _m in ("speed", "protected", "wait"):
+        CSI_PARAMS.append((f"sw_{_deck}_{_m}", 1.0, f"{_deck}: {WIN_MODE_WHY[_m]}"))
 
 
 # reference genes CSI-001 sets differently (the reference keeps its own value)
