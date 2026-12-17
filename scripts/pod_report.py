@@ -109,11 +109,59 @@ def summarise(run: Path, per_game: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
+def deck_of(name: str) -> str:
+    import re
+    return re.sub(r"\d+$", "", name or "")
+
+
+def summarise_round(runs: list[Path]) -> str:
+    """A varied-table round (scripts/pod_round.py): by deck (a duplicated deck's seats counted apiece) and by table
+    composition (the run name's last letter)."""
+    seats_n: Counter = Counter()
+    wins: Counter = Counter()
+    turns: dict[str, list[int]] = defaultdict(list)
+    comp: dict[str, dict] = {}
+    none = 0
+    for run in runs:
+        games = [g for g in load(run) if g.get("finished_at")]
+        letter = run.name.rsplit("-", 1)[-1]
+        c = comp.setdefault(letter, {"tables": "+".join(deck_of(s["name"]) for s in games[0]["seats"]) if games else "",
+                                     "games": 0, "wins": Counter()})
+        for g in games:
+            c["games"] += 1
+            for s in g.get("seats", []):
+                seats_n[deck_of(s["name"])] += 1
+            w = g.get("winner")
+            if w:
+                wins[deck_of(w)] += 1
+                c["wins"][deck_of(w)] += 1
+                turns[deck_of(w)].append(int(g.get("turns") or 0))
+            else:
+                none += 1
+                c["wins"]["none"] += 1
+    lines = ["| Deck | Seats | Wins | Win rate per seat | Median winning game turn | Earliest | Latest |",
+             "|---|---|---|---|---|---|---|"]
+    for d in sorted(seats_n):
+        ts = turns[d]
+        lines.append(f"| {d} | {seats_n[d]} | {wins[d]} | {100 * wins[d] / seats_n[d]:.0f}% | "
+                     f"{statistics.median(ts) if ts else '-'} | {min(ts) if ts else '-'} | {max(ts) if ts else '-'} |")
+    lines.append(f"\nNo winner: {none}\n")
+    lines += ["| Composition | Tables | Games | Wins |", "|---|---|---|---|"]
+    for letter, c in sorted(comp.items()):
+        lines.append(f"| {letter} | {c['tables']} | {c['games']} | "
+                     + ", ".join(f"{k} {v}" for k, v in c["wins"].most_common()) + " |")
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--games", action="store_true", help="one row per game")
+    ap.add_argument("--round", action="store_true", help="one varied-table round over all the runs given")
     a = ap.parse_args()
+    if a.round:
+        print(summarise_round([Path(r) for r in a.runs]))
+        return
     print("\n".join(summarise(Path(r), a.games) for r in a.runs))
 
 

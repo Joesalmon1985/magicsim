@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -50,7 +51,7 @@ def request(row: dict, name: str) -> DecisionRequest:
 
 
 def decklist(name: str) -> list[str]:
-    cmd = COMMANDERS[name]
+    cmd = COMMANDERS[re.sub(r'\d+$', '', name)]
     cards = []
     for line in (ROOT / f"decks/benchmark/cedh-pod-v1/{DECKS[name]}.txt").read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -71,7 +72,7 @@ def make_agent(name: str, config: Path, seat: int):
     a = CsiPlayer(config=cfg) if cfg.params.get("csi_enabled") else CompetitivePlayer(config=cfg, config_path=config)
     if hasattr(a, "csi_params"):
         a.csi_params.decision_ms = 0
-    a.on_game_start(SeatInfo(game_id="bench", seat=seat, name=name, commander=" + ".join(COMMANDERS[name]),
+    a.on_game_start(SeatInfo(game_id="bench", seat=seat, name=name, commander=" + ".join(COMMANDERS[re.sub(r'\d+$', '', name)]),
                              decklist=decklist(name)))
     return a
 

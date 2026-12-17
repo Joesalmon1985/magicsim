@@ -159,7 +159,16 @@ class CsiPlayer(CompetitivePlayer):
         """The deck's executioner weights from the agent config: sw_<deck>_<executioner> (scripts/csi_config.py)."""
         from .strategy import DEFAULT_WEIGHTS
         deck = self.deck or "any"
-        return {e: float(self._param(f"sw_{deck}_{e}", v)) for e, v in DEFAULT_WEIGHTS.items()}
+        w = {e: float(self._param(f"sw_{deck}_{e}", v)) for e, v in DEFAULT_WEIGHTS.items()}
+        if self.goldfish:
+            # pure goldfish mode (brief addendum 1): no waiting for protection, preserving or disrupting
+            for e in ("protect", "disrupt", "conserve"):
+                w[e] = 0.0
+        return w
+
+    @property
+    def goldfish(self) -> bool:
+        return bool(self._param("csi_goldfish", 0))
 
     def decide(self, req: DecisionRequest) -> Decision:
         t0 = time.perf_counter()
@@ -362,6 +371,8 @@ class CsiPlayer(CompetitivePlayer):
         from .strategy import SHIELDS, win_mode
         view = ctx.view
         res = csi.base.win_now
+        if self.goldfish:
+            return None                       # goldfish mode: always the speed win
         if not view.my_turn or any(p.name in SHIELDS for p in view.me.battlefield) or any(a.card in SHIELDS for a in acts):
             return None
         shield, after = None, None

@@ -187,3 +187,19 @@ def test_win_mode_protects_an_oracle_win_against_open_mana_and_shown_counters():
     v.opponents = [_opp_with("Kinnan", 2, 1), _opp_with("Sisay", 0, 0), _opp_with("RogThras", 0, 0)]
     assert strat.win_mode(v, "oracle_consultation", True, False)[0] == "protected"
     assert strat.win_mode(v, "oracle_consultation", True, False, None, {"speed": 2.0})[0] == "speed"
+
+
+def test_goldfish_mode_turns_the_multiplayer_executioners_off():
+    # loss-driven brief addendum 1 (17 Dec 22:50): pure goldfish mode bypasses protect, disrupt and conserve and always
+    # takes the speed win; the same pilot code, switched by csi_goldfish in the agent config
+    from pathlib import Path
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    root = Path(__file__).resolve().parents[1]
+    for name, gold in (("csi-001", False), ("csi-001-goldfish", True), ("csi-001-basic-goldfish", True)):
+        a = CsiPlayer(config=AgentConfig.load(root / f"configs/agents/{name}.toml"))
+        a.deck = "bluefarm"
+        w = a.strategy_weights()
+        assert a.goldfish is gold, name
+        assert (w["protect"] == w["disrupt"] == w["conserve"] == 0.0) is gold, (name, w)
+        assert w["win"] > 0 and w["develop_cards"] > 0

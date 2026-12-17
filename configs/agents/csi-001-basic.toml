@@ -50,6 +50,7 @@ reservation = 1.0
 [params]
 # CSI-001 (commander_lab/agents/csi)
 csi_enabled = 1          # CSI-001 card-centric pilot on (0: the reference pilot, unchanged)
+csi_goldfish = 0          # pure goldfish mode (loss-driven brief addendum 1): the earliest reliable win, with the multiplayer executioners (protect, disrupt, conserve) at weight 0 and the speed win mode; the win engine is the same code
 csi_model = 0          # the card model (Blue Farm, Kinnan) on; 0 for a deck it does not model: the reference play with the shared strategy experts (csi-001-basic)
 csi_depth = 6          # planner: actions searched per turn
 csi_budget = 2500       # planner: nodes per search

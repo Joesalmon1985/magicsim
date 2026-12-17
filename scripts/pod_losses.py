@@ -146,6 +146,11 @@ def winning_rows(rs: list[dict], winner: str) -> list[dict]:
                                  str(x.get("name")) in names for x in (r.get("observation") or {}).get("stack") or [])]
 
 
+def deck_of(seat_name: str) -> str:
+    """The deck of a seat: a duplicated deck's second seat is <Deck>2 (scripts/pod_round.py)."""
+    return re.sub(r"\d+$", "", seat_name)
+
+
 HUMANS = {"Joe"}                      # human seats in play games: their losses are not attributed to a pilot
 COMBAT_ANSWERS = {"Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Pongify", "Dismember",
                   "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization"}
@@ -422,7 +427,7 @@ def main() -> None:
                 losses.extend(classify(d))
     by = defaultdict(Counter)
     for x in losses:
-        by[x["deck"]][x["cause"]] += 1
+        by[deck_of(x["deck"])][x["cause"]] += 1
     causes = ["self-inflicted", "answer not used", "answered, still lost", "no answer castable", "combat lethal",
               "not seen", "eliminated earlier", "stalled"]
     lines = [f"# Loss causes: {run.name}", "", "| Deck | " + " | ".join(causes) + " | Losses |",
@@ -433,8 +438,8 @@ def main() -> None:
     vd = defaultdict(Counter)
     ve = defaultdict(Counter)
     for x in losses:
-        vd[x["deck"]][x.get("verdict", "-")] += 1
-        ve[(x["deck"], x.get("executioner", "-"))][x.get("verdict", "-")] += 1
+        vd[deck_of(x["deck"])][x.get("verdict", "-")] += 1
+        ve[(deck_of(x["deck"]), x.get("executioner", "-"))][x.get("verdict", "-")] += 1
     lines += ["", "## Selection versus misplay", "",
               "misplay: the right executioner was selected (or had to act) and missed or misplayed (competence); "
               "selection: another executioner was selected when this one was needed (weights); outmatched: nothing "

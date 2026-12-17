@@ -32,6 +32,9 @@ PY = sys.executable
 DECKS = ("bluefarm", "kinnan", "sisay", "rogthras")
 PILOT = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "sisay": "Sisay", "rogthras": "RogThras"}
 SEEDS = {"bluefarm": 7100, "kinnan": 7200, "sisay": 7300, "rogthras": 7400}
+CSI_GOLDFISH = {"bluefarm": "configs/agents/csi-001-goldfish.toml", "kinnan": "configs/agents/csi-001-goldfish.toml",
+                "rogthras": "configs/agents/csi-001-basic-goldfish.toml",
+                "sisay": "configs/agents/csi-001-basic-goldfish.toml"}
 MAX_SHARDS = 4               # parallel XMage sessions at once (about 2.5 GB each)
 PORT_BASE = 17600            # 17600, 17640, ...: clear of the lab default (17171) and cedh_iterate (17400+)
 
@@ -39,6 +42,9 @@ PORT_BASE = 17600            # 17600, 17640, ...: clear of the lab default (1717
 def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games: int,
                 agent_config: str | None = None) -> Path:
     text = (ROOT / "configs" / "cedh" / f"goldfish-{deck}.toml").read_text(encoding="utf-8")
+    if agent_config == "csi-goldfish":
+        # loss-driven brief addendum 4: each deck's pod pilot in pure goldfish mode (configs/agents/*-goldfish.toml)
+        agent_config = CSI_GOLDFISH[deck]
     if agent_config:
         # the pilot's agent (e.g. configs/agents/cca-001-scs.toml, the Staple Card Specialist on)
         text = re.sub(r'^agent_config = "configs/agents/cca-001\.toml"', f'agent_config = "{agent_config}"', text,
@@ -240,7 +246,8 @@ def main() -> None:
     ap.add_argument("--own-turns", type=int, default=10)
     ap.add_argument("--max-decisions", type=int, default=6000)
     ap.add_argument("--label", default=time.strftime("%Y%m%d-%H%M"))
-    ap.add_argument("--agent-config", help="the pilot's agent config (default: the goldfish config's cca-001.toml)")
+    ap.add_argument("--agent-config", help="the pilot's agent config (default: the goldfish config's cca-001.toml); "
+                    "csi-goldfish: each deck's pod pilot in goldfish mode")
     ap.add_argument("--seed", type=int, help="run seed for every deck (default: the deck's fixed gate seed)")
     ap.add_argument("--summary-only", metavar="RUN", help="gate-<label>: re-read a finished run")
     ap.add_argument("--shards", type=int, default=1, help="processes per deck sharing its games (parallel batch)")

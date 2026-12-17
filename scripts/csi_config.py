@@ -16,6 +16,7 @@ OUT = ROOT / "configs" / "agents" / "csi-001.toml"
 # every CSI-001 heuristic weight and threshold, exposed for future optimisation (brief section 21)
 CSI_PARAMS = [
     ("csi_enabled", 1, "CSI-001 card-centric pilot on (0: the reference pilot, unchanged)"),
+    ("csi_goldfish", 0, "pure goldfish mode (loss-driven brief addendum 1): the earliest reliable win, with the multiplayer executioners (protect, disrupt, conserve) at weight 0 and the speed win mode; the win engine is the same code"),
     ("csi_model", 1, "the card model (Blue Farm, Kinnan) on; 0 for a deck it does not model: the reference play with the shared strategy experts (csi-001-basic)"),
     ("csi_depth", 6, "planner: actions searched per turn"),
     ("csi_budget", 2500, "planner: nodes per search"),
@@ -83,6 +84,8 @@ CSI_OVERRIDES = {
 
 
 BASIC = ROOT / "configs" / "agents" / "csi-001-basic.toml"
+GOLD = ROOT / "configs" / "agents" / "csi-001-goldfish.toml"
+BASIC_GOLD = ROOT / "configs" / "agents" / "csi-001-basic-goldfish.toml"
 
 
 def main() -> None:
@@ -90,6 +93,9 @@ def main() -> None:
     # RogThras and Sisay (pod brief phase 3): the reference genome untouched, the card model off, so the reference
     # specialists play their lines and CSI adds only the shared strategy experts (stop a win, conserve)
     write(BASIC, {}, {"csi_model": 0}, name="csi-001-basic")
+    # goldfish mode (brief addendum 1, 17 Dec 22:50): the same pilots, multiplayer executioners off
+    write(GOLD, CSI_OVERRIDES, {"csi_goldfish": 1}, name="csi-001-goldfish")
+    write(BASIC_GOLD, {}, {"csi_model": 0, "csi_goldfish": 1}, name="csi-001-basic-goldfish")
 
 
 def write(out, overrides, params, name="csi-001") -> None:
