@@ -247,3 +247,22 @@ def test_a_plan_step_that_draws_is_not_cast_into_an_empty_library():
     from commander_lab.agents.csi.player import _draws
     a = csi_agent()
     assert _draws(a.catalogue, "Borne Upon a Wind") and not _draws(a.catalogue, "Thassa's Oracle")
+
+
+def test_the_mulligan_asks_the_planner_for_an_executable_plan():
+    # research-notes heuristic 1 (Joe, 17 Dec): keep on a plan, not a source count. lel-dev40d g11 kept one land,
+    # Mox Diamond, Mox Opal and a spirit guide and never won; the planner's look-ahead sends it back
+    from commander_lab.agents.csi.planner import Params, Valuer, opening_hand_plan
+    a = csi_agent()
+    deck = [ln.strip().split(" ", 1)[1] for ln in open(ROOT / "decks/benchmark/cedh-pod-v1/bluefarm.txt", encoding="utf-8")
+            if ln.strip() and ln.strip()[0].isdigit()]
+    cmd = {"Tymna the Weaver", "Kraum, Ludevic's Opus"}
+    bad = ("Badlands", "Flash Photography", "Mox Diamond", "Mox Opal", "Opposition Agent", "Redirect Lightning",
+           "Simian Spirit Guide")
+    good = ("Thassa's Oracle", "Demonic Consultation", "Underground Sea", "Volcanic Island", "Badlands", "Sol Ring",
+            "Esper Sentinel")
+    V = Valuer(a.catalogue, a.csi_params)
+    pb = opening_hand_plan(V, bad, [n for n in deck if n not in bad and n not in cmd])
+    pg = opening_hand_plan(V, good, [n for n in deck if n not in good and n not in cmd])
+    assert pb["expected_turn"] >= 7.6 > pg["expected_turn"], (pb, pg)
+    assert pg["p_by4"] > 0.9, pg

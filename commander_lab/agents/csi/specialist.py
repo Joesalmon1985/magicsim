@@ -259,20 +259,36 @@ class CsiSpecialist(Specialist):
         return []
 
     def _land_mulligan(self, ctx: Context, msg: str) -> list[Recommendation]:
-        """Too few lands to keep: the free mulligan for a hand with one land and no Sol Ring or Mana Vault behind it,
-        any mulligan for none. lel-dev40d: one-land keeps counted Mox Opal, Lotus Petal, Rite of Flame or a spirit
-        guide as sources and sat on one or two permanents for turns (g11 never won; g03, g22, g38 won on turns 8-10).
-        Twenty-seven lands in 98 cards: three draws miss a second land about a third of the time."""
+        """Keep on an executable plan (research-notes heuristic 1, approved by Joe 17 Dec): the planner plays the hand
+        forward over random draws (planner.opening_hand_plan: a land a turn, permanent mana, Tymna, tutors for the
+        nearest pattern's missing piece) and estimates the winning turn. On 100 kept sevens (dev40g, held-out 60221)
+        the worst quarter by this estimate won on turn 8.5 on average, the rest on about 7.1. The free mulligan
+        redraws seven, so it is taken for a hand in that worst quarter; going down to six needs a hand that almost
+        never wins. A hand with no land is always sent back."""
         hand = [h.name for h in ctx.view.hand]
         if len(hand) < 6:
             return []
         lands = sum(1 for h in hand if "Land" in card_types(h, ctx.catalogue))
-        rocks = sum(1 for h in hand if h in ("Sol Ring", "Mana Vault", "Mana Crypt"))
         free = msg.startswith("Mulligan for free")
-        if lands == 0 or (free and lands == 1 and not rocks):
-            return [self.rec({"choice": "yes"}, 400.0, f"mulligan: {lands} land(s) and no Sol Ring or Mana Vault"
-                             + (" (the first mulligan is free)" if free else ""), csi_level=4)]
-        return []
+        if lands == 0:
+            return [self.rec({"choice": "yes"}, 400.0, "mulligan: no land", csi_level=4)]
+        deck = getattr(ctx, "csi_deck", None)
+        if not deck:
+            return []
+        from .planner import Params, Valuer, opening_hand_plan
+        cards, commanders = deck
+        V = getattr(ctx, "csi_valuer", None) or Valuer(ctx.catalogue, Params.from_config(self.params))
+        lib = [n for n in cards if n not in commanders]
+        for h in hand:
+            if h in lib:
+                lib.remove(h)
+        plan = opening_hand_plan(V, tuple(hand), lib)
+        limit = self.p("csi_mull_free", 7.6) if free else self.p("csi_mull_down", 7.95)
+        why = (f"planner: expected win on own turn {plan['expected_turn']:.1f} (by turn 4: {plan['p_by4']:.0%}), "
+               f"{lands} land(s)")
+        if plan["expected_turn"] >= limit:
+            return [self.rec({"choice": "yes"}, 400.0, f"mulligan: {why} (limit {limit})", csi_level=4)]
+        return [self.rec({"choice": "no"}, 400.0, f"keep: {why} (limit {limit})", csi_level=4)]
 
     def _loop_draw(self, ctx: Context) -> list[Recommendation]:
         """XMage's loop detector asks every player to agree to a draw; one "no" keeps the game going. It is not an

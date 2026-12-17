@@ -172,6 +172,7 @@ class CsiPlayer(CompetitivePlayer):
                 self.csi_stats["errors"] += 1
                 self.memory.unsupported[f"csi_error:{type(e).__name__}:{str(e)[:60]}"] += 1
         ctx.csi = csi  # type: ignore[attr-defined]
+        ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
         ctx.csi_valuer = self.csi_valuer  # type: ignore[attr-defined]
         if kind == "attackers":
             self._sync_declared(req)

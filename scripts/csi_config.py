@@ -28,6 +28,8 @@ CSI_PARAMS = [
     ("csi_win_next", 100.0, "value of a verified win next turn (times its probability)"),
     ("csi_progress_weight", 1.0, "weight of the early-turn progress term"),
     ("csi_tymna_draw", 1.5, "progress per card Tymna draws each turn after combat (her value before a draw can win)"),
+    ("csi_mull_free", 7.6, "free mulligan when the planner's expected winning turn for the seven is at least this (worst quarter of kept hands)"),
+    ("csi_mull_down", 7.95, "mulligan down to six only when the expected winning turn is at least this (almost never wins)"),
     ("csi_no_route", 6.0, "progress lost when every route has a piece in exile (a Gamble discard under Necropotence exiled the Oracle)"),
     ("csi_route_breadth", 0.5, "progress credit for pieces of the routes other than the best (shared pieces keep more ways to win)"),
     ("csi_decision_nodes", 15000, "search nodes one decision may spend on next-turn searches before they are cut short"),

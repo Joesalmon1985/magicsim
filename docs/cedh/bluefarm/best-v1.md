@@ -1,4 +1,9 @@
-# BlueFarm-Best-v1: CSI-001 on Blue Farm, frozen without meeting the stop condition
+# BlueFarm-Best-v1: a checkpoint of CSI-001 on Blue Farm (superseded: not the final freeze)
+
+> **Checkpoint, not a freeze (17 Dec, 12:05).** The tag was pushed before Joe's newer instruction arrived: Blue Farm
+> moves on only once three competence checks pass (it spots every available win, executes it, and develops sensibly
+> towards the nearest pattern), and the approved suggestions in `research-notes.md` are being worked in first. The
+> results below stand as a checkpoint of `8bb0beb`.
 
 The line-execution brief (`docs/briefs/line-execution-lab-v1.md`) sets a stop condition on a never-used held-out set
 of at least 100 games against three inert seats:

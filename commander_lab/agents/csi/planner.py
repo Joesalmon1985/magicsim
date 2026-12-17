@@ -33,7 +33,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from .model import (replace, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
+from .model import (replace, cast_from_command, parse, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
                     card_types, dig_probability, may_win, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
@@ -522,3 +522,114 @@ def _route_prefix(rid: str) -> str:
 __all__ = ["BLOCKED", "COMPLETE", "DRAWS", "MULTI_PREP", "ONE_PREP", "Params", "ROUTES", "RouteStatus",
            "SearchResult", "UNCERTAIN", "Valuer", "dig_probability", "route_status", "search_win", "where_is",
            "replace"]
+
+
+# ---- opening hands (research-notes heuristic 1: keep on an executable plan) ----------------------------------------
+def _develop(V: "Valuer", s: AState, steps: int = 8) -> AState:
+    """A development turn for the look-ahead, played greedily by the progress term (pieces, tutors, permanent mana,
+    colours, Tymna's draws): the land drop, fetches, permanent mana, creatures, tutors for the nearest pattern's
+    missing piece; then Tymna and Kraum from the command zone, and Necropotence. One-shot mana (rituals, Petal,
+    LED, spirit guides) is kept for a win, not spent on development."""
+    keep_for_win = ("ritual", "petal", "led", "guide", "ad_nauseam", "wheel", "oracle", "oracle_partner",
+                    "brain_freeze", "breach")
+    def prog(x: AState) -> float:
+        # a known top card is next turn's draw (as in value())
+        return V.progress(replace(x, hand=x.hand + x.top[:1], top=x.top[1:]) if x.top else x)
+
+    st = s
+    for _ in range(steps):
+        base = prog(st)
+        best = None
+        cands = []
+        for name, cost in ((TYMNA, "{1}{W}{B}"), ("Kraum, Ludevic's Opus", "{3}{U}{R}")):
+            if name not in st.battlefield:
+                nxt = cast_from_command(st, name, cost)
+                if nxt is not None:
+                    cands.append((nxt, 2.0 if name == TYMNA else 0.5))   # Tymna's draws, a body for them
+        if TYMNA in st.battlefield:
+            # a creature the model has no effect for is still a body for Tymna's draws (one per opponent it hits)
+            for h in sorted(set(st.hand)):
+                k = knowledge(h)
+                if "Creature" in card_types(h, V.catalogue) and (k is None or k.fx == "none") and tymna_draws(st) < 3:
+                    paid = pay(st, card_cost(h, V.catalogue))
+                    if paid is not None:
+                        hand = list(paid.hand)
+                        hand.remove(h)
+                        cands.append((replace(paid, hand=tuple(hand), battlefield=paid.battlefield | {h},
+                                              creatures=paid.creatures + 1), 0.0))
+        for act in actions(st, V.catalogue, relevant_cards(st, V.catalogue)):
+            if act.kind in ("crack", "guide", "escape"):
+                continue
+            k = knowledge(act.card)
+            if act.kind == "cast" and k is not None and k.fx in keep_for_win:
+                continue
+            nxt = apply(st, act, V.catalogue)
+            if nxt is None or nxt.won:
+                continue
+            bonus = 0.3 if act.kind == "cast" and "Creature" in card_types(act.card, V.catalogue) \
+                and TYMNA in st.battlefield else 0.0
+            cands.append((nxt, bonus))
+        for nxt, bonus in cands:
+            g = prog(nxt) - base + bonus
+            if g > 0.05 and (best is None or g > best[0]):
+                best = (g, nxt)
+        if best is None:
+            break
+        st = best[1]
+    if "Necropotence" in st.hand and "Necropotence" not in st.battlefield:
+        paid = pay(st, parse("{B}{B}{B}"))
+        if paid is not None:
+            hand = list(paid.hand)
+            hand.remove("Necropotence")
+            st = replace(paid, hand=tuple(hand), battlefield=paid.battlefield | {"Necropotence"})
+    return V._end_of_turn(st)
+
+
+def rollout_turns(V: "Valuer", s: AState, library: list[str], samples: int = 24, turns: int = 5,
+                  budget: int = 300, seed: int = 0) -> list[int | None]:
+    """Monte Carlo look-ahead: for each of `samples` random draw orders from `library`, develop each turn (_develop)
+    and search each turn for a verified win. Draws: one a turn, plus Tymna's (a creature each, up to three, from the
+    turn after she arrives), plus Necropotence's (ten cards a turn, life allowing). Returns each sample's first winning
+    turn (1 = this turn), None when none by `turns`. Deterministic for a seed."""
+    import random
+    rng = random.Random(seed)
+    out: list[int | None] = []
+    for _ in range(samples):
+        order = list(library)
+        rng.shuffle(order)
+        pos = 0
+        st = s
+        first = None
+        for t in range(1, turns + 1):
+            if V.win(st, budget).won:
+                first = t
+                break
+            tymna_ready = TYMNA in st.battlefield
+            e = _develop(V, st)
+            n = 1 + (tymna_draws(e) if tymna_ready else 0)
+            life = e.life
+            if "Necropotence" in e.battlefield:
+                k = max(0, min(10, life - V.p.necro_life_floor))
+                n += k
+                life -= k
+            drawn = order[pos:pos + n]
+            pos += n
+            st = next_turn(e, None)
+            st = replace(st, hand=st.hand + tuple(drawn), library=st.library - set(drawn),
+                         library_size=max(0, e.library_size - len(drawn)), life=life)
+        out.append(first)
+    return out
+
+
+def opening_hand_plan(V: "Valuer", hand: tuple[str, ...], library: list[str], samples: int = 16,
+                      turns: int = 7, budget: int = 1500) -> dict[str, Any]:
+    """The planner's view of an opening hand: the chance of a verified win by own turn 4 and the expected winning
+    turn (turns + 1 when none by `turns`) over random draws. The pilot does not draw on turn 1 in multiplayer."""
+    s = AState(hand=tuple(hand), sources=(), library=frozenset(library), library_size=len(library),
+               battlefield=frozenset(), land_drop=True, life=40, sorcery=True, my_turn=True, own_turn=1, main=True)
+    seed = sum(ord(c) for h in sorted(hand) for c in h)
+    firsts = rollout_turns(V, s, library, samples, turns, budget=budget, seed=seed)
+    by4 = sum(1 for f in firsts if f is not None and f <= 4) / len(firsts)
+    exp = sum((f if f is not None else turns + 1) for f in firsts) / len(firsts)
+    return {"p_by4": round(by4, 3), "expected_turn": round(exp, 2),
+            "lands": sum(1 for h in hand if "Land" in card_types(h, V.catalogue))}
