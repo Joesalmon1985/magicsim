@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 5
+expect = "win"
+own_turns = 1
+note = "Dark Ritual pays Demonic Tutor and Consultation"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Tutor", "Dark Ritual"]
+battlefield = ["Volcanic Island", "Tundra", "Badlands"]

@@ -1,0 +1,8 @@
+line = "gifts_intuition"
+level = 3
+expect = "win"
+own_turns = 2
+note = "Gifts Ungiven with nothing else; adversarial opponent"
+[position.BlueFarm]
+hand = ["Gifts Ungiven"]
+battlefield = ["Underground Sea", "Watery Grave", "Badlands", "Tundra", "Volcanic Island", "Scrubland", "Plateau", "Sol Ring"]

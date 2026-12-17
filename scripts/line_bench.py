@@ -223,13 +223,13 @@ def summarise(deck: str, label: str) -> list[dict]:
             ok = not lost
             why = "did not lose" if ok else f"lost ({_loss(g, pilot)})"
         else:
-            ok, why = check_setup(sc, rows, winner == pilot)
+            ok, why = check_setup(sc, rows, winner == pilot, row)
         row.update(result="PASS" if ok else "FAIL", why=why)
         res.append(row)
     return res
 
 
-def check_setup(sc: dict, rows: list[dict], won: bool) -> tuple[bool, str]:
+def check_setup(sc: dict, rows: list[dict], won: bool, row: dict | None = None) -> tuple[bool, str]:
     if won:
         return True, "won (setup exceeded)"
     chk = sc.get("check") or {}
@@ -245,6 +245,8 @@ def check_setup(sc: dict, rows: list[dict], won: bool) -> tuple[bool, str]:
         fails.append(f"hand {hand_n} < {chk['hand_min']}")
     if "life_min" in chk and (life is None or life < chk["life_min"]):
         fails.append(f"life {life} < {chk['life_min']}")
+    if "refused_max" in chk and len((row or {}).get("refused") or []) > chk["refused_max"]:
+        fails.append(f"{len(row['refused'])} refused payments or engine errors")
     for name in chk.get("battlefield_has", []):
         if name not in bf:
             fails.append(f"{name} not on the battlefield")

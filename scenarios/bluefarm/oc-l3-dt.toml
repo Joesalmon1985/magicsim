@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Consultation in library, Demonic Tutor in hand"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Tutor"]
+battlefield = ["Underground Sea", "Watery Grave", "Badlands", "Scrubland", "Volcanic Island"]

@@ -1,0 +1,10 @@
+line = "bug"
+level = 0
+expect = "setup"
+own_turns = 1
+note = "Rain of Filth sacrificing lands pays for Necropotence"
+[position.BlueFarm]
+hand = ["Rain of Filth", "Necropotence"]
+battlefield = ["Badlands", "Volcanic Island", "Tundra"]
+[check]
+battlefield_has = ["Necropotence"]

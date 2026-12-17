@@ -1,0 +1,8 @@
+line = "necropotence"
+level = 5
+expect = "win"
+own_turns = 2
+note = "Dark Ritual into Necropotence; win the next turn"
+[position.BlueFarm]
+hand = ["Necropotence", "Dark Ritual"]
+battlefield = ["Badlands", "Volcanic Island", "Tundra", "Plateau"]

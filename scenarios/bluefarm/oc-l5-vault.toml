@@ -1,0 +1,8 @@
+line = "oracle_pact"
+level = 5
+expect = "win"
+own_turns = 1
+note = "Mana Vault burst pays the Pact's generic"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Tainted Pact", "Mana Vault"]
+battlefield = ["Volcanic Island", "Tundra", "Badlands"]

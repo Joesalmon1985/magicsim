@@ -1,0 +1,9 @@
+line = "breach_led_brainfreeze"
+level = 3
+expect = "win"
+own_turns = 2
+note = "Enlightened Tutor for Breach (to top; win next turn)"
+[position.BlueFarm]
+hand = ["Enlightened Tutor", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Underground Sea", "Plateau"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]

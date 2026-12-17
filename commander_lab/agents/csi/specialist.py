@@ -18,6 +18,7 @@ from typing import Any
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
+from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from .knowledge import knowledge
 from .model import (replace, COMMANDER_CREATURES, cast_from_command, LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, pay, resolve_stack,
@@ -25,6 +26,9 @@ from .model import (replace, COMMANDER_CREATURES, cast_from_command, LED, ORACLE
 
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
 LOSE_WORDS = ("discard", "bottom", "imprint", "exile", "sacrifice", "put")
+COMMAND_ZONE = re.compile(r"Move (.+?) to (?:the )?command zone (?:or leave it in current zone \((\w+)\)|instead of "
+                          r"(?:your |its owner's )?(\w+))", re.I)
+BOUNCE = ("Chain of Vapor", "Into the Flood Maw", "Snapback", "Otawara, Soaring City", "Cyclonic Rift")
 
 
 def _name(c: dict[str, Any]) -> str:
@@ -42,6 +46,10 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        if ctx.kind == "ask":
+            rules = self._rules_prompt(ctx)       # needs no strategic context (asks do not build one)
+            if rules:
+                return rules
         csi = getattr(ctx, "csi", None)
         if csi is None:
             return []
@@ -51,6 +59,9 @@ class CsiSpecialist(Specialist):
             # decision's (csi-dev40a g09 row 331: the Flash Photography win was searched with 40 nodes)
             V.start_decision(whole=False)
         if ctx.kind == "priority":
+            stop = self._stop_combo(ctx)
+            if stop:
+                return stop
             wheel = self._wheel_escape(ctx, csi.state)
             return wheel + self._necro(ctx, csi) + self._priority(ctx, csi)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
@@ -85,8 +96,103 @@ class CsiSpecialist(Specialist):
             if all(n in s.graveyard for n in names) and "exile" in msg:
                 return self._lose_from(ctx, csi, "graveyard")
             if all(n in s.battlefield for n in names) and "sacrifice" in msg:
+                optional = self._optional_land_sacrifice(ctx, csi, names)
+                if optional is not None:
+                    return optional
                 return self._sacrifice(ctx, csi, names)
         return []
+
+    # ---- rules prompts shared by every deck (16 Dec pod games, brief LEL-001) ------------------------------
+    def _rules_prompt(self, ctx: Context) -> list[Recommendation]:
+        msg = ctx.req.message or ""
+        if msg.startswith("Draw game because of infinite looping"):
+            return self._loop_draw(ctx)
+        m = COMMAND_ZONE.match(msg)
+        if m:
+            return self._commander_zone(ctx, m)
+        return []
+
+    def _loop_draw(self, ctx: Context) -> list[Recommendation]:
+        """XMage's loop detector asks every player to agree to a draw; one "no" keeps the game going. It is not an
+        optional beneficial effect (pod game 2, 16 Dec: every pilot said yes to Kinnan's own winning Basalt loop and
+        the game was drawn). Refuse unless we are about to lose on an opponent's turn."""
+        v = ctx.view
+        losing = (not v.my_turn) and v.me.life <= 3
+        choice = "yes" if losing else "no"
+        why = ("accept the draw: an opponent's loop and we are at {} life".format(v.me.life) if losing else
+               "refuse the loop draw: a draw is no result for us; whoever loops must finish it")
+        return [self.rec({"choice": choice}, 200.0, why, csi_level=2)]
+
+    def _commander_zone(self, ctx: Context, m: "re.Match") -> list[Recommendation]:
+        """The commander-zone replacement. Leave the commander where it is when that is better than recasting with
+        tax: in exile that returns it (pod game 1, 16 Dec: Touch the Spirit Realm's channel exiles until the next end
+        step; moving Tymna to the command zone cost her free return and two more mana), or in hand (a cast from hand
+        pays no tax). Otherwise (graveyard, library, permanent exile) move it."""
+        name = m.group(1)
+        zone = (m.group(2) or m.group(3) or "").upper()
+        v = ctx.view
+        texts: list[str] = []
+        for pl in [v.me] + list(v.opponents):
+            for c in pl.graveyard:
+                texts.append(" ".join(c.get("rules") or []) if isinstance(c, dict) else "")
+            for perm in pl.battlefield:
+                if not pl.is_you:
+                    texts.append(" ".join(getattr(perm, "rules", None) or []))
+        for it in v.stack or []:
+            texts.append(str(it.get("ability_text") or "") + " " + " ".join(it.get("rules") or []))
+        blob = " ".join(texts).lower()
+        end_step = bool(re.search(r"return (it|that card|the exiled card|them)[^.]*to the battlefield[^.]*"
+                                  r"(next end step|end of turn|beginning of the next)", blob))
+        until_leaves = "until {this} leaves the battlefield" in blob or "until this leaves the battlefield" in blob
+        bounce = any(h.name in BOUNCE for h in v.hand)
+        if zone in ("HAND",):
+            return [self.rec({"choice": "no"}, 200.0, f"keep {name} in hand: a cast from hand pays no commander tax",
+                             csi_level=2)]
+        if zone == "EXILED" and (end_step or (until_leaves and bounce)):
+            why = "it returns at the next end step" if end_step else "it returns when we bounce the exiling permanent"
+            return [self.rec({"choice": "no"}, 200.0, f"leave {name} in exile: {why}", csi_level=2)]
+        return [self.rec({"choice": "yes"}, 200.0, f"move {name} to the command zone from {zone.lower() or 'there'}",
+                         csi_level=2)]
+
+    def _optional_land_sacrifice(self, ctx: Context, csi, names: list[str]) -> list[Recommendation] | None:
+        """An optional land sacrifice (Chain of Vapor's copy, pod game 1, 16 Dec: Blue Farm sacrificed Badlands on
+        three lands to bounce a cheap creature and stayed on two lands until turn 10). Decline unless the land is
+        spare: the plan value without it is no lower, and we keep five lands or more."""
+        legal = ctx.req.legal
+        msg = (ctx.req.message or "").lower()
+        if not ("up to" in msg or legal.required is False or legal.can_pass):
+            return None
+        s: AState = csi.state
+        cat = getattr(ctx, "catalogue", None)
+        if not all("Land" in card_types(n, cat) for n in names):
+            return None
+        V = ctx.csi_valuer  # type: ignore[attr-defined]
+        keep = V.value(s, horizon=True).value
+        lands = [p for p in ctx.view.me.battlefield if getattr(p, "is_land", False)]
+        best = max(names, key=lambda n: (V.value(_without(s, n, "battlefield"), horizon=True).value, n))
+        after = V.value(_without(s, best, "battlefield"), horizon=True).value
+        if len(lands) >= 5 and after >= keep:
+            return None
+        return [self.rec({"choice": "no"}, 200.0, f"keep our lands: {len(lands)} lands, plan value {keep:.1f} "
+                         f"against {after:.1f} without {best}", csi_level=4)]
+
+    def _stop_combo(self, ctx: Context) -> list[Recommendation]:
+        """Counter an opposing spell that completes a visible combination (interaction.py). Level 2: it overrides
+        the staple layer's reservation of the counter for our own line and the guard on pitching a combo piece."""
+        found = opposing_combo_on_stack(ctx.view)
+        if not found:
+            return []
+        spell, owner, lid = found
+        cat = getattr(ctx, "catalogue", None)
+        out = []
+        for c in ctx.choices:
+            n = _name(c)
+            if n in COUNTERS and can_counter(n, spell, cat):
+                out.append(self.rec({"choice": choice_key(c)}, 500.0 - len(out),
+                                    f"stop {owner}'s {lid}: counter {spell} with {n}", csi_level=2))
+        if out:
+            ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, spell)
+        return out
 
     def _photo_target(self, ctx: Context) -> list[Recommendation]:
         """Flash Photography's target, cast for the win: our Thassa's Oracle, whose token copy's trigger finds the

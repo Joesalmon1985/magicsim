@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 3
+expect = "win"
+own_turns = 2
+note = "Imperial Seal: piece on top, win next turn"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Imperial Seal"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands"]

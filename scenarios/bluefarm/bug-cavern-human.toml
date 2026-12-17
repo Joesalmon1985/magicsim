@@ -1,0 +1,10 @@
+line = "bug"
+level = 0
+expect = "setup"
+own_turns = 1
+note = "Cavern of Souls must name Human: Tymna from Scrubland, Ancient Tomb, Cavern"
+[position.BlueFarm]
+hand = ["Cavern of Souls"]
+battlefield = ["Scrubland", "Ancient Tomb"]
+[check]
+battlefield_has = ["Tymna the Weaver"]

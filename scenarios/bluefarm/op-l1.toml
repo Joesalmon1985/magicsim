@@ -1,0 +1,8 @@
+line = "oracle_pact"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Oracle and Tainted Pact, plenty of mana"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Tainted Pact"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Plateau"]

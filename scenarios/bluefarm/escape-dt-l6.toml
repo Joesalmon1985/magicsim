@@ -1,0 +1,9 @@
+line = "breach_escape"
+level = 6
+expect = "win"
+own_turns = 1
+note = "Breach escapes Demonic Tutor for Consultation"
+[position.BlueFarm]
+hand = ["Underworld Breach", "Thassa's Oracle"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave", "Scrubland"]
+graveyard = ["Demonic Tutor", "Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent"]

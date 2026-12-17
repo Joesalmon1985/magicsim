@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 2
+expect = "win"
+own_turns = 1
+note = "exact UUB: Oracle must leave Badlands for Consultation"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Volcanic Island", "Tundra", "Badlands"]

@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 5
+expect = "win"
+own_turns = 1
+note = "needs Lotus Petal for the second blue"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Lotus Petal"]
+battlefield = ["Tundra", "Badlands"]

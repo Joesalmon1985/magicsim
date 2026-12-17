@@ -1,0 +1,9 @@
+line = "breach_led_brainfreeze"
+level = 6
+expect = "win"
+own_turns = 1
+note = "Brain Freeze and Oracle in the graveyard"
+[position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond"]
+battlefield = ["Volcanic Island", "Underground Sea", "Badlands"]
+graveyard = ["Brain Freeze", "Thassa's Oracle", "Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]

@@ -1,0 +1,9 @@
+line = "breach_grinding_station"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Grinding Station in play, Breach and Lotus Petal in hand, Oracle in hand"
+[position.BlueFarm]
+hand = ["Underworld Breach", "Lotus Petal", "Thassa's Oracle"]
+battlefield = ["Grinding Station", "Volcanic Island", "Underground Sea", "Badlands"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora"]

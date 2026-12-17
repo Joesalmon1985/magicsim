@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Gamble for Consultation (random discard: one other card in hand)"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Gamble", "Esper Sentinel", "Rhystic Study", "Mystic Remora"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands"]

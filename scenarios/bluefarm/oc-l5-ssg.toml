@@ -1,0 +1,8 @@
+line = "oracle_pact"
+level = 5
+expect = "win"
+own_turns = 1
+note = "Simian Spirit Guide pays the Pact's generic"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Tainted Pact", "Simian Spirit Guide"]
+battlefield = ["Volcanic Island", "Tundra", "Badlands"]

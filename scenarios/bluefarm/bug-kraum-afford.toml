@@ -1,0 +1,10 @@
+line = "bug"
+level = 0
+expect = "setup"
+own_turns = 1
+note = "four sources: Kraum (5) must not be tried"
+[position.BlueFarm]
+hand = ["Esper Sentinel"]
+battlefield = ["Volcanic Island", "Badlands", "Tundra", "Plateau"]
+[check]
+refused_max = 0

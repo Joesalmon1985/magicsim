@@ -1,0 +1,10 @@
+line = "breach_led_brainfreeze"
+level = 7
+expect = "win"
+own_turns = 2
+note = "Oracle exiled: the Breach loop must mill the three opponents instead"
+[position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Demonic Tutor"]
+battlefield = ["Volcanic Island", "Underground Sea", "Badlands", "Watery Grave"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+exile = ["Thassa's Oracle"]

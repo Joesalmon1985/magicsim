@@ -1,0 +1,9 @@
+line = "breach_escape"
+level = 6
+expect = "win"
+own_turns = 1
+note = "Oracle in the graveyard, Breach and Consultation in hand"
+[position.BlueFarm]
+hand = ["Underworld Breach", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Plateau"]
+graveyard = ["Thassa's Oracle", "Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent"]

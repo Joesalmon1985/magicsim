@@ -1,0 +1,10 @@
+line = "bug"
+level = 0
+expect = "setup"
+own_turns = 1
+note = "Tymna from Command Tower, City of Brass, Mana Confluence (any-colour picks)"
+[position.BlueFarm]
+hand = ["Esper Sentinel"]
+battlefield = ["Command Tower", "City of Brass", "Mana Confluence"]
+[check]
+battlefield_has = ["Tymna the Weaver"]

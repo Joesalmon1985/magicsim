@@ -1,0 +1,8 @@
+line = "beseech_bargain"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Beseech bargaining a Treasure-less Sol Ring: free Oracle, Consultation in hand"
+[position.BlueFarm]
+hand = ["Beseech the Mirror", "Demonic Consultation"]
+battlefield = ["Badlands", "Scrubland", "Underground Sea", "Watery Grave", "Sol Ring"]

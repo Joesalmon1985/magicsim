@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 5
+expect = "win"
+own_turns = 1
+note = "Chrome Mox imprinting a blue non-piece"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Chrome Mox", "Mystic Remora"]
+battlefield = ["Tundra", "Badlands"]

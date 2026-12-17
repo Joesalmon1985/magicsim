@@ -1,0 +1,8 @@
+line = "ad_nauseam"
+level = 5
+expect = "win"
+own_turns = 2
+note = "Ad Nauseam through Dark Ritual and Mana Vault; win by next turn"
+[position.BlueFarm]
+hand = ["Ad Nauseam", "Dark Ritual", "Mana Vault"]
+battlefield = ["Badlands", "Volcanic Island", "Tundra"]
