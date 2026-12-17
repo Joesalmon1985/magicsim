@@ -81,6 +81,13 @@ class CsiSpecialist(Specialist):
                 sac = self._sac_or_pay(ctx, m)
                 if sac:
                     return sac
+            keep = self._keep_for_pact(ctx)
+            if keep:
+                return keep
+        if ctx.kind in ("choose_choice", "text") and (ctx.req.message or "").lower().startswith("choose a card name"):
+            named = self._consultation_name(ctx)
+            if named:
+                return named
         if not getattr(ctx, "csi_model_enabled", True):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
@@ -603,10 +610,104 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s attack)",
                          csi_level=2)]
 
+    def _keep_for_pact(self, ctx: Context) -> list[Recommendation]:
+        """Pact of Negation's upkeep trigger of ours waits on the stack: an optional payment above it (Mystic
+        Remora's upkeep, Mana Vault's untap, an opponent's tax) is declined unless the untapped mana sources cover it
+        and {3}{U}{U} too (pod round 4 g43, Sisay: Remora's {3} and Mana Vault's {4} were paid first, and the Pact's
+        upkeep could not be; the game was lost)."""
+        m = re.match(r"^Pay (\{[^?]*\})", ctx.req.message or "")
+        stack = list(ctx.view.stack or [])          # top last
+        if not m or len(stack) < 2 or str(stack[-1].get("name")) == "Pact of Negation":
+            return []
+        if not any(_ours_item(ctx, it) and str(it.get("name")) == "Pact of Negation" for it in stack[:-1]):
+            return []
+        need = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", m.group(1))) + 5
+        cat = getattr(ctx, "catalogue", None) or {}
+        sources = sum(1 for p in ctx.view.me.battlefield if not p.tapped and any(
+            "add {" in str(r).lower() or "add one mana" in str(r).lower() for r in ((cat.get(p.name) or {}).get("rules") or [])))
+        if sources >= need:
+            return []
+        return [self.rec({"choice": "no"}, 500.0, f"keep the mana for Pact of Negation's upkeep: {sources} untapped "
+                         f"source(s) for this and {{3}}{{U}}{{U}}", csi_level=2)]
+
+    def _consultation_name(self, ctx: Context) -> list[Recommendation]:
+        """Our Demonic Consultation with no Thassa's Oracle trigger of ours on the stack is a tutor: name a card that
+        is still in the library, never one that exiles all of it (pod round 4 g22-3fda: RogThras's Ragavan cast
+        BlueFarm's Consultation, the reference rule found nothing it wanted, fell back to 'Thrasios: not in our
+        library' and exiled all 85 cards). A verified plan that needs the library gone names its own card first
+        (the turn plan, level 1)."""
+        stack = list(ctx.view.stack or [])          # top last
+        if not stack or not _ours_item(ctx, stack[-1]) or str(stack[-1].get("name")) != "Demonic Consultation":
+            return []
+        if any(_ours_item(ctx, it) and str(it.get("name")) == strat.ORACLE
+               and (it.get("ability_text") or it.get("source_card")) for it in stack):
+            return []                               # the Oracle's trigger waits: the reference names a card out
+        csi = getattr(ctx, "csi", None)
+        won = str(getattr(getattr(getattr(csi, "base", None), "win_now", None), "won", "") or "")
+        mem = ctx.memory.__dict__.get("csi_stack_win")
+        if not won and mem and mem[0] == ctx.view.turn and "Demonic Consultation" in mem[2]:
+            won = mem[1]                            # this prompt has no search: the last one's verified win
+            ctx.memory.__dict__.pop("csi_stack_win", None)
+        if "library exiled" in won:
+            # the verified win needs the library gone, the Oracle coming later in the line (pod round 4 g19-9928:
+            # Consultation, then Lion's Eye Diamond and Sevinne's Reclamation for the Oracle; the reference rule saw
+            # no Oracle win before the next draw and named Underworld Breach, 53 cards stayed)
+            out = [n for n in ((getattr(ctx, "csi_deck", None) or ((), ()))[1] or []) if n] + \
+                  [str(n) for n in sorted(getattr(getattr(getattr(ctx, "cedh", None), "zones", None), "command", ()) or ())] + \
+                  [p.name for p in ctx.view.me.battlefield]
+            by = {str(c.get("description") or c.get("name") or ""): c for c in ctx.choices or []}
+            nm = next((n for n in out if n in by), out[0] if out else None)
+            if nm:
+                why = f"Demonic Consultation for the verified win ({won}): name {nm}, not in the library"
+                return [self.rec({"choice": choice_key(by[nm])} if nm in by else {"text": nm}, 950.0, why,
+                                 csi_level=2)]
+        st = getattr(ctx, "cedh", None)
+        lib = set(getattr(getattr(st, "zones", None), "library_assumed", ()) or ())
+        if not lib:
+            return []
+        want = ("Thassa's Oracle", "Underworld Breach", "Demonic Tutor", "Vampiric Tutor", "Imperial Seal",
+                "Tainted Pact", "Finale of Devastation", "Green Sun's Zenith", "Chord of Calling")
+        order = [n for n in want if n in lib] + sorted(lib)
+        by = {str(c.get("description") or c.get("name") or ""): c for c in ctx.choices or []}
+        nm = next((n for n in order if n in by), None)
+        why = "Demonic Consultation as a tutor: name {}, still in the library (no Oracle trigger of ours waits)"
+        if nm is None:
+            # the engine may list only a few names and take the rest as text (pod round 4 g22: 'Illusion',
+            # 'Shapeshifter', answered with text=Thrasios)
+            return [self.rec({"text": order[0]}, 900.0, why.format(order[0]), csi_level=2)]
+        return [self.rec({"choice": choice_key(by[nm])}, 900.0, why.format(nm), csi_level=2)]
+
+    def _counter_target(self, ctx: Context) -> list[Recommendation]:
+        """A second counter of ours never aims at what our first already answers (pod round 4 g11-63d4, Kinnan:
+        Sisay's and RogThras's Pacts of Negation both over our Basalt Monolith; Dispel took one, then our Pact of
+        Negation took the same one, by name, and the other countered the Monolith). With a counter of ours awaiting
+        its target and another of ours already on a stack object, aim at an opposing object of the same name over
+        one of ours that nothing of ours covers yet."""
+        stack = list(ctx.view.stack or [])         # top last
+        if len(stack) < 2:
+            return []
+        top = stack[-1]
+        if not _ours_item(ctx, top) or str(top.get("name")) not in COUNTERS or top.get("targets"):
+            return []
+        covered = {str(tg.get("id")) for it in stack[:-1] if _ours_item(ctx, it) for tg in it.get("targets") or []}
+        free = [c for c in ctx.choices if str(choice_key(c)) not in covered]
+        if len(free) == len(ctx.choices):
+            return []                               # nothing of ours is answered yet: the other rules aim
+        ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
+        threats = [it for it in stack[:-1] if not _ours_item(ctx, it) and not it.get("ability_text")
+                   and any(str(tg.get("name")) in ours for tg in it.get("targets") or [])]
+        names = {str(it.get("name")) for it in threats}
+        pick = [c for c in free if _name(c) in names]
+        if not pick:
+            return []
+        c = pick[0]
+        return [self.rec({"choice": choice_key(c)}, 700.0, f"aim at the {_name(c)} our other counter does not "
+                         f"cover yet", csi_level=2)]
+
     def _stop_target(self, ctx: Context) -> list[Recommendation]:
         """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:
         either stops the loop, and the artifact costs them a recast)."""
-        aim = self._combat_target(ctx) or self._shield_target(ctx)
+        aim = self._counter_target(ctx) or self._combat_target(ctx) or self._shield_target(ctx)
         if aim:
             return aim
         mem = ctx.memory.__dict__.get("csi_engine_target")
@@ -1520,6 +1621,9 @@ class CsiSpecialist(Specialist):
         # the Consultation was about to exile)
         stack_wins = own_stack and base.win_now.won
         if stack_wins:
+            # the prompts of our resolving spells come without a search (Consultation's ~33,000 names): they read it
+            ctx.memory.__dict__["csi_stack_win"] = (ctx.view.turn, str(base.win_now.won),
+                                                    tuple(str(it.get("name")) for it in ctx.view.stack or []))
             out.append(self.rec({"choice": "no"}, 330.0, f"let our stack resolve: a verified win follows "
                                 f"({base.win_now.won}, {len(base.win_now.acts)} step(s))", csi_level=3))
         for v, c, a, val in scored:

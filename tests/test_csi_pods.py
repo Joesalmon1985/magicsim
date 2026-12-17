@@ -233,3 +233,85 @@ def test_an_answer_goes_with_a_mana_plan_that_pays_it():
         ids = {p["id"]: p["name"] for o in r["observation"]["board"] if o.get("is_you") for p in o["battlefield"]}
         used = [ids.get(e.split(":")[0]) for e in str(d.params.get("mana_plan") or "").split(",") if e]
         assert len(used) == 5 and sum(1 for n in used if n in blue) >= 2, (key, used, d.rationale)
+
+
+def test_a_second_counter_takes_the_counter_the_first_does_not_cover():
+    # pod round 4 g11-63d4, Kinnan's own record (row 319): Sisay's and RogThras's Pacts of Negation (p590, p587) both
+    # over our Basalt Monolith, our Dispel already on p587; our Pact of Negation also took p587 (by name), and p590
+    # countered the Monolith in the middle of a verified win
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    r = json.loads((ROOT / "tests/fixtures/pod-r4-kinnan.json").read_text(encoding="utf-8"))["g11-319"]
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001.toml"))
+    cmd, decklist = deck_lines("kinnan")
+    a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="Kinnan", commander=" + ".join(cmd), decklist=decklist))
+    req = _replay(r)
+    req.player_name = "Kinnan"
+    d = a.decide(req)
+    assert d.params.get("choice") == "p590", d.rationale
+
+
+def test_a_consultation_with_no_oracle_trigger_names_a_card_in_the_library():
+    # pod round 4 g22-3fda, RogThras's own record (row 138): Ragavan cast BlueFarm's Demonic Consultation; with no
+    # Oracle anywhere the reference rule named Thrasios ('not in our library') and the whole library was exiled
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    r = json.loads((ROOT / "tests/fixtures/pod-r4-rogthras.json").read_text(encoding="utf-8"))["g22-138"]
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+    cmd, decklist = deck_lines("rogthras")
+    a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="RogThras", commander=" + ".join(cmd), decklist=decklist))
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = a.decide(req)
+    named = d.params.get("text")
+    me = next(p for p in r["observation"]["board"] if p.get("is_you"))
+    seen = {c["name"] for z in ("hand", "battlefield", "graveyard", "exile") for c in me.get(z) or []} | set(cmd)
+    assert named and named not in seen, (named, d.rationale)
+
+
+def test_a_planned_consultation_names_a_card_out_of_the_library():
+    # pod round 4 g19-9928, BlueFarm's own records (rows 60-83): the verified win cast Demonic Consultation first,
+    # then Lion's Eye Diamond and Sevinne's Reclamation for the Oracle; the reference naming rule saw no Oracle win
+    # before the next draw and named Underworld Breach, still in the library (53 cards left)
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    rows = json.loads((ROOT / "tests/fixtures/pod-r4-bluefarm.json").read_text(encoding="utf-8"))
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001.toml"))
+    cmd, decklist = deck_lines("bluefarm")
+    first = rows["g19-60"]
+    a.on_game_start(SeatInfo(game_id="t", seat=first["seat"], name="BlueFarm", commander=" + ".join(cmd),
+                             decklist=decklist))
+    d = None
+    for i in range(60, 84):
+        req = _replay(rows[f"g19-{i}"])
+        req.player_name = "BlueFarm"
+        d = a.decide(req)
+    names = {str(c.get("id", c.get("index"))): str(c.get("name") or c.get("description"))
+             for c in rows["g19-83"]["legal"]["choices"]}
+    named = names.get(str(d.params.get("choice"))) or d.params.get("text")
+    assert named in cmd, (named, d.rationale)
+
+
+def test_optional_upkeep_payments_wait_for_pact_of_negation():
+    # pod round 4 g43, Sisay's own records (rows 458, 460): with its Pact of Negation upkeep trigger on the stack it
+    # paid Mystic Remora's {3} and Mana Vault's {4} untap first, and then could not pay {3}{U}{U}: the game was lost
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    rows = json.loads((ROOT / "tests/fixtures/pod-r4-sisay.json").read_text(encoding="utf-8"))
+    cmd, decklist = deck_lines("sisay")
+    for key in ("g43-458", "g43-460"):
+        r = rows[key]
+        a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+        a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="Sisay", commander=" + ".join(cmd), decklist=decklist))
+        req = _replay(r)
+        req.player_name = "Sisay"
+        d = a.decide(req)
+        assert d.params.get("choice") == "no", (key, d.rationale)
