@@ -92,7 +92,7 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx)
+                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
                 return self._opp_choice(ctx) or self._stop_target(ctx)
             return []
@@ -123,7 +123,7 @@ class CsiSpecialist(Specialist):
             stop = self._protect_win(ctx) or self._stop_win(ctx)
             if stop:
                 return stop
-            guard = self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx)
+            guard = self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             aim = self._opp_choice(ctx) or self._stop_target(ctx) or self._lock_target(ctx)
             if aim:
@@ -609,6 +609,31 @@ class CsiSpecialist(Specialist):
                                       _name(c)))
         return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s attack)",
                          csi_level=2)]
+
+    def _lethal_hold(self, ctx: Context) -> list[Recommendation]:
+        """A lethal attack is on the board before our combat: no main-phase spell or activation that can tap the
+        attackers for mana first (pod round 4 g47-9bf7, RogThras: 32 untapped Squirrels against Sisay at 7 life
+        with two untapped creatures; about 36 Talon Gates activations were paid with the Squirrels' mana, and the
+        combat came with every Squirrel tapped; each one in response to its own last activation). Land drops stay
+        open; spending waits until after combat. An opposing item on the stack is left to the other experts."""
+        if any(not _ours_item(ctx, it) for it in ctx.view.stack or []):
+            return []
+        hit = strat.our_lethal_attack(ctx.view)
+        if hit is None:
+            return []
+        opp, dmg, life = hit
+        cat = getattr(ctx, "catalogue", None) or {}
+
+        def paid(c: dict) -> bool:
+            if c.get("action") in ("cast", "activate"):
+                return True
+            # a land 'played' by its own paid ability (Talon Gates of Madara: {4}: put it from your hand onto the
+            # battlefield; the 36 activations in g47 were that)
+            return c.get("action") == "land" and any("from your hand onto the battlefield" in str(r) and
+                                                     str(r).startswith("{") for r in (cat.get(_name(c)) or {}).get("rules") or [])
+        return [self.rec({"choice": choice_key(c)}, -300.0, f"hold {_name(c)} until after combat: the attack is "
+                         f"lethal on {opp} ({dmg} through against life {life})", csi_level=3)
+                for c in ctx.choices if paid(c)]
 
     def _keep_for_pact(self, ctx: Context) -> list[Recommendation]:
         """Pact of Negation's upkeep trigger of ours waits on the stack: an optional payment above it (Mystic

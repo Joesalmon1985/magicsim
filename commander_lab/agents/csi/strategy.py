@@ -192,6 +192,28 @@ def _through(powers: list[int], blockers: int) -> int:
     return sum(sorted(powers, reverse=True)[blockers:])
 
 
+def our_lethal_attack(view: Any) -> tuple[str, int, int] | None:
+    """Before our combat: an opponent our untapped creatures able to attack now would kill, each of their untapped
+    creatures blocking our biggest attacker left (no evasion or trample counted). (opponent, damage, life) or None."""
+    if not getattr(view, "my_turn", False) or not getattr(view, "precombat", False):
+        return None
+    ready = [_power(p) for p in view.me.battlefield if getattr(p, "is_creature", False) and not p.tapped
+             and "defender" not in getattr(p, "keywords", set())
+             and (not getattr(p, "summoning_sick", False) or "haste" in getattr(p, "keywords", set()))]
+    if not ready:
+        return None
+    best = None
+    for opp in view.opponents:
+        life = int(getattr(opp, "life", 0) or 0)
+        if not getattr(opp, "alive", True) or life <= 0:
+            continue
+        blockers = sum(1 for p in opp.battlefield if getattr(p, "is_creature", False) and not p.tapped)
+        dmg = _through(ready, blockers)
+        if dmg >= life and (best is None or life < best[2]):
+            best = (opp.name, dmg, life)
+    return best
+
+
 def combat_threats(view: Any) -> list[Threat]:
     """Combat damage that kills us, from what the seat sees: attackers declared at us now (1.0), an opponent whose
     untapped creatures, able to attack this turn, are lethal before their combat (0.9), or whose creatures are

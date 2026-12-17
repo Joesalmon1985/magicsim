@@ -315,3 +315,21 @@ def test_optional_upkeep_payments_wait_for_pact_of_negation():
         req.player_name = "Sisay"
         d = a.decide(req)
         assert d.params.get("choice") == "no", (key, d.rationale)
+
+
+def test_a_lethal_attack_is_not_tapped_for_mana_before_combat():
+    # pod round 4 g47-9bf7, RogThras's own record (row 1067): 32 untapped Squirrels against Sisay at 7 life with two
+    # untapped creatures; Talon Gates of Madara's {4} put-onto-the-battlefield ability was activated about 36 times,
+    # paid with the Squirrels, and the combat came with every Squirrel tapped
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import _replay, deck_lines
+    r = json.loads((ROOT / "tests/fixtures/pod-r4-rogthras.json").read_text(encoding="utf-8"))["g47-1067"]
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+    cmd, decklist = deck_lines("rogthras")
+    a.on_game_start(SeatInfo(game_id="t", seat=r["seat"], name="RogThras", commander=" + ".join(cmd), decklist=decklist))
+    req = _replay(r)
+    req.player_name = "RogThras"
+    d = a.decide(req)
+    assert d.params.get("choice") == "no", d.rationale
