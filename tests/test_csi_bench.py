@@ -45,11 +45,12 @@ def test_a_ritual_is_valued_with_the_setup_it_pays_for():
     assert _pick(FX["necro_ritual"], d) == "Dark Ritual", d.rationale
 
 
-def test_rain_of_filth_is_not_cast_for_a_setup_its_mana_cannot_pay():
+def test_rain_of_filth_is_cast_for_the_necropotence_its_sacrifices_pay():
     # bench b2 bug-rain-of-filth: Rain resolved, then Necropotence's {B}{B}{B} could not be paid with the lands'
-    # sacrifice ability (a mana plan cannot name one), and the cast was refused
+    # sacrifice ability. The mana plan now names the sacrifices (bench rn1 passed: 'p5,p6:2,p7:2'); Rain is valued
+    # with the Necropotence it pays for
     d = _decide("rain_necro")
-    assert _pick(FX["rain_necro"], d) != "Rain of Filth", d.rationale
+    assert _pick(FX["rain_necro"], d) == "Rain of Filth" and "[csi]" in d.rationale, d.rationale
 
 
 def test_necropotence_counts_the_tutors_among_its_cards():
@@ -136,3 +137,19 @@ def test_breach_grinding_station_and_a_free_artifact_is_a_verified_win():
     # no Breach, no loop
     r2 = Valuer(a.catalogue, Params()).win(AState(**{**s.__dict__, "hand": ("Lotus Petal",)}))
     assert r2.won != "breach_grinding_station", r2
+
+
+def test_necropotence_after_rain_of_filth_names_the_land_sacrifices_in_its_mana_plan():
+    # bench rn1 bug-rain-of-filth: Badlands tapped for Rain, Volcanic Island and Tundra untapped; {B}{B}{B} is three
+    # sacrifices: Badlands by id (tapped, the sacrifice is its only mana ability), the others by the sacrifice's index
+    d = _decide("rain_necro_pay")
+    assert _pick(FX["rain_necro_pay"], d) == "Necropotence", d.rationale
+    assert d.params.get("mana_plan") == "p5,p6:2,p7:2", d.params
+
+
+def test_rain_of_filth_mana_taps_first_and_sacrifices_a_tapped_land():
+    # bench rn2: Necropotence sacrificed Volcanic Island and Tundra while Underground Sea and Watery Grave could tap
+    # for {B}. Now: both taps, then the sacrifice of Badlands, already tapped for Rain
+    d = _decide("rain_necro_one_sac")
+    assert _pick(FX["rain_necro_one_sac"], d) == "Necropotence", d.rationale
+    assert d.params.get("mana_plan") == "p8:1,p36:1,p7", d.params

@@ -306,7 +306,10 @@ class Valuer:
         score += self.p.route_breadth * (sum(fractions) - best_route)
         tutors = sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
         digs = sum(1 for h in hand if h in DIG)
-        mana = len(s.sources) + len(s.tapped) + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
+        # Rain of Filth's sacrifice sources last the turn, and a land sacrificed to one is gone: neither is a source
+        mana = sum(1 for x in s.sources + s.tapped if not x.name.endswith(" (sacrifice)")
+                   and not (x.land and x.name in s.sacrificed)) \
+            + sum(1 for h in hand if "Land" in card_types(h, self.catalogue))
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
         score += 1.5 * colour_fit(s)
         # Tymna's draws each turn: p_next counts them only when one draw can already win, so with no piece in hand
@@ -454,7 +457,8 @@ def uncastable_next(s: AState, catalogue: Any) -> int:
     """How many setup spells in hand (tutors, Ad Nauseam, Necropotence, Wheel of Fortune) next turn's sources could not pay
     for, each alone (csi-dev40e g37: Arid Mesa fetched Volcanic Island with Necropotence and Enlightened Tutor in
     hand and one {B} source; Scrubland covered both)."""
-    nt = replace(s, sources=s.sources + s.tapped, tapped=(), pool=())
+    nt = replace(s, sources=tuple(x for x in s.sources + s.tapped if not x.name.endswith(" (sacrifice)")), tapped=(),
+                 pool=())
     n = 0
     for h in set(s.hand):
         k = knowledge(h)

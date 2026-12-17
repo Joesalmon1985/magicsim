@@ -20,7 +20,7 @@ from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from .knowledge import knowledge
-from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
 
@@ -120,11 +120,11 @@ class CsiSpecialist(Specialist):
         """A ritual is worth what its mana casts this step: valued as the best cast it pays for, when that is better
         than the floating mana alone (bench b1 necro-l5: Dark Ritual into Necropotence was valued as Dark Ritual
         alone, mana that empties at the end of the step, and Tymna was cast instead). A win search already sees the
-        whole turn; this is for setup lines. Rain of Filth is left out: once it resolves its lands' sacrifice mana
-        cannot be paid (a mana plan cannot name a sacrifice; bench b2 bug-rain-of-filth cast Rain, then could not
-        cast Necropotence), so a setup bought with it never arrives."""
+        whole turn; this is for setup lines. Rain of Filth counts too: its lands' sacrifice mana is paid by a mana
+        plan naming each sacrifice ability (player._rain_plan; bench rn1 bug-rain-of-filth cast Necropotence with
+        three sacrifices). The lands it costs are gone next turn, which the valuation sees."""
         k = knowledge(a.card)
-        if a.kind != "cast" or k is None or not k.fx.startswith("ritual"):
+        if a.kind != "cast" or k is None or not (k.fx.startswith("ritual") or k.fx == "rain_of_filth"):
             return nxt
         follow = []
         for a2 in actions(nxt, cat):
@@ -573,6 +573,13 @@ class CsiSpecialist(Specialist):
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
         endorsed = {id(c) for v, c, _a, _val in scored if v >= win_v or v - base_v >= margin}
         early = ctx.view.my_turn and (ctx.view.step or "") in ("UPKEEP", "DRAW") and not base.win_now.won
+        rain = any(x.name.endswith(SACRIFICE) for x in s.sources)
+
+        def _sacrifices(c) -> bool:
+            trace: list = []
+            if pay(s, card_cost(_name(c), cat), trace=trace) is None:
+                return False
+            return any(n.endswith(SACRIFICE) for n, _c in trace)
         for c in ctx.choices:
             k = knowledge(_name(c))
             # a tutor to the top in our upkeep is drawn this turn (the model draws it only next turn)
@@ -583,6 +590,13 @@ class CsiSpecialist(Specialist):
                 # Borne Upon a Wind, Valley Floodcaller and Diabolic Intent, and the main phase had nothing left)
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} waits for "
                                     "the main phase (no gain now)", csi_level=4))
+                continue
+            if rain and c.get("action") in ("cast", "commander") and id(c) not in endorsed and _sacrifices(c):
+                # a play the model does not value, paid by sacrificing lands to Rain of Filth (bench rn3: after
+                # Necropotence, the general advisers sacrificed Tundra, Volcanic Island and Watery Grave for Valley
+                # Floodcaller and rituals that cast nothing)
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} would "
+                                    "sacrifice lands to Rain of Filth for no gain", csi_level=4))
                 continue
             if c.get("action") == "cast" and _name(c) in FINISHER_ONLY and id(c) not in winning:
                 # a finisher cast outside a verified win is the piece spent (lel-dev40a: Flash Photography was cast

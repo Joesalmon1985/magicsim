@@ -476,9 +476,7 @@ def test_a_decision_stays_within_its_search_allowances():
 def test_a_response_to_our_own_spell_is_valued_with_that_spell_resolving():
     # csi-dev40c g01: CSI cast Rain of Filth for its Ad Nauseam line; the model left the sorcery on the stack
     # unresolved, so its mana was missing from 'pass' and the staple's Intuition in response spent the line's mana.
-    # Rain's sacrifice mana is no longer counted at all (bench b2), so that line is gone and Intuition (CSI's own
-    # pick one decision earlier, a next-turn Oracle pile) is right; what stays is that the stacked Rain is valued as
-    # resolved, not as a card in hand
+    # The stacked Rain is valued as resolved, not as a card in hand, and the line's mana is kept for the line
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40c-g01-rain.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
     a = csi_agent()
@@ -487,7 +485,7 @@ def test_a_response_to_our_own_spell_is_valued_with_that_spell_resolving():
         req.player_name = "BlueFarm"
         d = a.decide(req)
         if key == "g01c:124":
-            assert _pick(fx[key], d) == "Intuition" and "[csi]" in d.rationale, d.rationale
+            assert _pick(fx[key], d) != "Intuition" and "[csi]" in d.rationale, d.rationale
     assert "Rain of Filth" not in a.csi_last.state.hand, a.csi_last.state.hand
 
 
@@ -1095,17 +1093,21 @@ def test_the_breach_loop_wins_only_in_our_main_phase():
     assert not _breach_loop(replace(s, main=False)).won
 
 
-def test_lands_under_rain_of_filth_are_not_counted_as_black_sources():
-    # b544ec2 counted each land's 'Sacrifice this land: Add {B}.' once Rain of Filth resolved; csi-clean4 then lost
-    # 11 plans to it (g09: Gifts Ungiven cast with no mana plan, since a sacrifice cannot be named in one, and the
-    # bridge's automatic payment, which only taps, could not pay). Mana the payment cannot deliver is not counted
+def test_lands_under_rain_of_filth_are_black_sources_the_mana_plan_names():
+    # b544ec2 counted each land's 'Sacrifice this land: Add {B}.' once Rain of Filth resolved, with no way to pay it
+    # (csi-clean4 lost 11 plans: the bridge's automatic payment only taps), and 7185b5a took it out. The mana plan now
+    # names the sacrifice ability (player._trace_plan: by index while the land is untapped, by id once tapped), so
+    # the sources are back, and fresh g86 turn's Ad Nauseam win is found
     from tests.test_competitive import _replay
     fx = json.loads((ROOT / "tests/fixtures/csi-fresh-g86-rain.json").read_text(encoding="utf-8"))
     agent = csi_agent()
     req = _replay(fx["g86f:263"])
     req.player_name = "BlueFarm"
-    agent.decide(req)
-    assert not [x for x in agent.csi_last.state.sources if "sacrifice" in x.name], agent.csi_last.state.sources
+    d = agent.decide(req)
+    sac = [x.name for x in agent.csi_last.state.sources if x.name.endswith(" (sacrifice)")]
+    assert "Badlands (sacrifice)" in sac and len(sac) == 8, sac
+    assert "verified win (ad_nauseam)" in d.rationale, d.rationale
+
 
 
 def test_a_running_plan_leaves_a_pool_payment_to_the_mana_adviser():

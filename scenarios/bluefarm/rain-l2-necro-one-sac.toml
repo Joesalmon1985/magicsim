@@ -1,0 +1,10 @@
+line = "rain_of_filth"
+level = 2
+expect = "setup"
+own_turns = 1
+note = "Rain of Filth, then Necropotence with taps first and one sacrifice"
+[position.BlueFarm]
+hand = ["Rain of Filth", "Necropotence"]
+battlefield = ["Badlands", "Underground Sea", "Watery Grave", "Volcanic Island", "Tundra"]
+[check]
+battlefield_has = ["Necropotence"]

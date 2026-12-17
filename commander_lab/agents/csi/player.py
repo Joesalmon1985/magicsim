@@ -34,7 +34,7 @@ from .planner import Params, Valuer
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
-from .model import HAND_GUIDES, POOL, card_cost, pay
+from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, pay
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
@@ -351,9 +351,16 @@ class CsiPlayer(CompetitivePlayer):
         (csi-dev40a g09: Starting Town made {C} for Tainted Pact's {B}, the cast was undone and Oracle's trigger
         resolved for nothing). The reference keeps the shared code unchanged. A cast CSI verified as part of a
         win this turn is paid the way the model paid it (csi_payment)."""
+        self._sac_entries = set()
         modelled = self._modelled_plan(ctx, st, action)
         if modelled:
-            return _tap_order(modelled, mana_taps(ctx.view, st.mana))
+            ordered = _tap_order(modelled, mana_taps(ctx.view, st.mana)).split(",")
+            # Rain of Filth sacrifices after every tap: a land the plan also taps is tapped first
+            sac = [e for e in ordered if e in self._sac_entries]
+            return ",".join([e for e in ordered if e not in self._sac_entries] + sac)
+        rain = self._rain_plan(ctx, st, action)
+        if rain:
+            return rain
         plan = super()._mana_plan_for(ctx, st, action)
         if plan:
             plan = self._checked_plan(ctx, st, action, plan)
@@ -380,6 +387,31 @@ class CsiPlayer(CompetitivePlayer):
             if t is not None and t.pain and any(not o.pain for o in opts):
                 return _tap_order(explicit, taps)
         return None
+
+    def _rain_plan(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
+        """With Rain of Filth's sacrifice mana out, any cast whose model payment needs it is paid the model's way: the
+        competitive plan and XMage's auto-pay only tap (bench b2 bug-rain-of-filth: Necropotence's third {B} went
+        unpaid and the cast was refused)."""
+        s = self._plan_state(ctx)
+        if not any(x.name.endswith(SACRIFICE) for x in s.sources):
+            return None
+        chosen = str(action.get("choice", ""))
+        c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+        if c is None or c.get("action") not in ("cast", "commander", "activate"):
+            return None
+        name = str(c.get("name") or "")
+        if c.get("action") == "activate" and not any("escape" in str(t).lower() for t in c.get("playable_abilities") or []):
+            return None
+        trace: list = []
+        if pay(s, card_cost(name, self.catalogue), trace=trace) is None or not any(n.endswith(SACRIFICE) for n, _c in trace):
+            return None
+        self._sac_entries = set()
+        plan = self._trace_plan(ctx, st, trace)
+        if not plan:
+            return None
+        ordered = _tap_order(plan, mana_taps(ctx.view, st.mana)).split(",")
+        sac = [e for e in ordered if e in self._sac_entries]
+        return ",".join([e for e in ordered if e not in self._sac_entries] + sac)
 
     def _checked_plan(self, ctx: Context, st: CedhState, action: dict[str, Any], plan: str) -> str:
         """The competitive plan when its taps can pay the spell; otherwise the model's own payment, when that can
@@ -436,7 +468,23 @@ class CsiPlayer(CompetitivePlayer):
         out = []
         floating = dict(pool(ctx))
         in_hand = list(ctx.view.hand)
+        sac = []
         for name, colour in trace:
+            if name.endswith(SACRIFICE):
+                # Rain of Filth: the land's 'Sacrifice this land: Add {B}.' by its index among the land's mana
+                # abilities while it is untapped (XMage offers its tap abilities too), by id alone once tapped (the
+                # sacrifice is its only one). After every tap in the plan, so a land is tapped before it goes
+                land = name[:-len(SACRIFICE)]
+                perm = next((p for p in ctx.view.me.battlefield if p.name == land and p.is_land), None)
+                if perm is None:
+                    return None
+                adds = [str(r) for r in (perm.rules or []) if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()]
+                idx = next((i for i, r in enumerate(adds) if r.lower().startswith("sacrifice this land")), None)
+                if idx is None:
+                    return None
+                tapped_now = perm.tapped or perm not in free
+                sac.append(str(perm.id) if tapped_now or len(adds) == 1 else f"{perm.id}:{idx}")
+                continue
             if name in HAND_GUIDES:
                 # a spirit guide by its card id in hand: XMage activates its mana ability from the hand zone
                 card = next((h for h in in_hand if h.name == name and h.id), None)
@@ -474,7 +522,8 @@ class CsiPlayer(CompetitivePlayer):
                 return None
             t = min(fit, key=lambda t: (t.pain, t.index))
             out.append(f"{perm.id}:{t.index}" if len(opts) > 1 else str(perm.id))
-        return ",".join(out)
+        self._sac_entries = set(sac)
+        return ",".join(out + sac)
 
     def _guide_trace(self, ctx: Context, action: dict[str, Any]) -> list | None:
         """The model's payment for a cast that needs a spirit guide in hand: the bridge's auto-pay never exiles one,

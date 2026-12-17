@@ -145,6 +145,11 @@ sc("bug-cavern-human", "bug", 0, "Cavern of Souls must name Human: Tymna from Sc
 sc("bug-rain-of-filth", "bug", 0, "Rain of Filth sacrificing lands pays for Necropotence",
    ["Rain of Filth", "Necropotence"], ["Badlands", "Volcanic Island", "Tundra"], expect="setup",
    check={"battlefield_has": ["Necropotence"]})
+# two {B} taps after Rain's own: Necropotence needs one sacrifice, of a land already tapped (the payment itself is
+# checked in tests/test_csi_bench.py; later in the turn CSI may sacrifice more for a valued line, rn4 did for Beseech)
+sc("rain-l2-necro-one-sac", "rain_of_filth", 2, "Rain of Filth, then Necropotence with taps first and one sacrifice",
+   ["Rain of Filth", "Necropotence"], ["Badlands", "Underground Sea", "Watery Grave", "Volcanic Island", "Tundra"],
+   expect="setup", check={"battlefield_has": ["Necropotence"]})
 sc("bug-kraum-afford", "bug", 0, "four sources: Kraum (5) must not be tried", ["Esper Sentinel"],
    ["Volcanic Island", "Badlands", "Tundra", "Plateau"], expect="setup", check={"refused_max": 0})
 print("written", len(list(OUT.glob("*.toml"))))

@@ -12,7 +12,7 @@ import hashlib
 from typing import Any
 
 from .knowledge import knowledge
-from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, Src, blue_pips, card_types, source_for_permanent
+from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
 
 
 def opponent_colours(view) -> str:
@@ -63,6 +63,12 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         if p.name == "Mana Vault" and p.tapped:
             continue                          # it does not untap
         (tapped if p.tapped else sources).append(src)
+    for p in me.battlefield:
+        if p.is_land and any(str(r).lower().startswith("sacrifice this land: add {b}") for r in (p.rules or [])):
+            # Rain of Filth resolved this turn: each land, tapped or not, also sacrifices for {B}. The mana plan names
+            # the sacrifice ability (player._trace_plan), after the land's own tap (b544ec2 counted this with no way
+            # to pay it and was reverted in 7185b5a)
+            sources.append(Src(f"{p.name}{SACRIFICE}", "B", 1, one_shot=True, land=False))
     if GUIDE_PAYS:
         for h in hand:
             if h in HAND_GUIDES:

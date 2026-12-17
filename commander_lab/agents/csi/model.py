@@ -133,6 +133,7 @@ class AState:
     dug: int = 0                      # unknown cards Ad Nauseam / Wheel of Fortune put in hand (not modelled one by one)
     fail_next: float = 0.0            # when a risky win fails: the chance to win next turn instead (Ad Nauseam)
     fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
+    sacrificed: frozenset = frozenset()   # lands sacrificed for Rain of Filth's {B} this turn (gone next turn)
     trail: tuple[str, ...] = ()       # actions taken, for explanations
 
     def pool_counter(self) -> Counter:
@@ -205,7 +206,12 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
             ok = any(can_make(src, c, opp) for c in colours) if colours != "C" else True
             if not ok or not cols:
                 continue
-            k = (len(cols), src.pain, src.one_shot, -src.amount, _keep_worth(cols), src.name)
+            # a Rain of Filth sacrifice last: it costs the land (bench rn2: Necropotence sacrificed Volcanic Island and
+            # Tundra while Underground Sea and Watery Grave could tap for {B})
+            sac = src.name.endswith(SACRIFICE)
+            # and of a land already tapped before one that could still tap
+            live = sac and any(x.land and x.name == src.name[:-len(SACRIFICE)] for x in sources)
+            k = (sac, live, len(cols), src.pain, src.one_shot, -src.amount, _keep_worth(cols), src.name)
             if best is None or k < best[0]:
                 best = (k, i)
         if best is None:
@@ -244,7 +250,8 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         # generic: the source whose colours matter least (colourless first, then the most flexible amount, then the
         # colours least worth keeping: csi-dev40a g36 paid Diabolic Intent's {1} with Otawara, the only mono-blue
         # source, and Thassa's Oracle then took the last {B} Demonic Consultation needed)
-        i = min(range(len(sources)), key=lambda j: (src_colours(sources[j], opp) != "C", sources[j].one_shot,
+        i = min(range(len(sources)), key=lambda j: (sources[j].name.endswith(SACRIFICE),
+                                                    src_colours(sources[j], opp) != "C", sources[j].one_shot,
                                                     -sources[j].amount, _keep_worth(src_colours(sources[j], opp)),
                                                     len(src_colours(sources[j], opp))))
         src = sources.pop(i)
@@ -256,6 +263,15 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         c = max(pool, key=lambda k: pool[k])
         pool[c] -= 1
     tapped = s.tapped + tuple(u for u in used if not u.one_shot)
+    gone = [u.name[:-len(SACRIFICE)] for u in used if u.name.endswith(SACRIFICE)]
+    if gone:
+        # a land sacrificed for Rain of Filth's {B}: gone. Still untapped, its own tap is lost too (the payment taps a
+        # land before sacrificing it only when the plan used both; the greedy payer reaches sacrifices last)
+        for n in gone:
+            i = next((j for j, x in enumerate(sources) if x.name == n and x.land), None)
+            if i is not None:
+                sources.pop(i)
+        s = replace(s, sacrificed=s.sacrificed | set(gone))
     guides = [u.name for u in used if u.name in HAND_GUIDES]
     if guides:
         # a spirit guide paid from hand is exiled
@@ -677,10 +693,10 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
             c[ch] += 1
         return s.with_pool(c)
     if fx == "rain_of_filth":
-        # each land could then be sacrificed for {B}, but a mana plan cannot name a sacrifice and the bridge's
-        # automatic payment only taps, so that mana is not counted (7185b5a took it out of the observed state;
-        # bench b2 necro-l5 still planned 'Rain of Filth, then Cabal Ritual, Gifts Ungiven' with it from here)
-        return s.with_pool(c)
+        # each land, tapped or not, can then be sacrificed for {B} (the mana plan names the sacrifice ability after
+        # the land's own tap: player._trace_plan); the observed state after Rain resolves holds the same sources
+        lands = [x.name for x in s.sources + s.tapped if x.land]
+        return replace(s, sources=s.sources + tuple(Src(f"{n}{SACRIFICE}", "B", 1, one_shot=True) for n in lands))
     if fx == "tutor":
         return _tutor(s, a, k, catalogue)
     if fx == "oracle":
@@ -942,6 +958,7 @@ def _breach_loop(s: AState) -> AState:
     return s
 
 
+SACRIFICE = " (sacrifice)"        # a land's Rain of Filth sacrifice ability, as a one-shot {B} source
 STATION = "Grinding Station"
 # artifacts that enter for {0} by escape and need nothing more (Mox Diamond needs a land each time)
 LOOP_ARTIFACTS = ("Lotus Petal", LED, "Mox Opal", "Chrome Mox")
@@ -1078,7 +1095,9 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
 def next_turn(s: AState, draw: str | None = None) -> AState:
     """Our next turn: everything untaps (one-shots stay spent), a new land drop, and one draw (the known top card,
     or `draw` when the planner enumerates library cards)."""
-    sources = s.sources + s.tapped
+    # Rain of Filth's sacrifice sources end with the turn, and the lands sacrificed to them are gone
+    sources = tuple(x for x in s.sources + s.tapped if not x.name.endswith(SACRIFICE)
+                    and not (x.land and x.name in s.sacrificed))
     hand = list(s.hand)
     lib = set(s.library)
     top = list(s.top)
@@ -1090,6 +1109,7 @@ def next_turn(s: AState, draw: str | None = None) -> AState:
         hand.append(draw)
         lib.discard(draw)
     return replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
+                   sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
 
