@@ -1,0 +1,98 @@
+"""Fixes from the first Blue Farm line bench (LEL-001, bench b1, b2) and the lel-dev40a gate, replayed from the recorded
+decisions (tests/fixtures/bench-b1-bluefarm.json)."""
+
+import json
+
+from tests.test_csi import ROOT, _pick, csi_agent
+
+FX = json.loads((ROOT / "tests/fixtures/bench-b1-bluefarm.json").read_text(encoding="utf-8"))
+
+
+def _decide(key, agent=None):
+    from tests.test_competitive import _replay
+    req = _replay(FX[key])
+    req.player_name = "BlueFarm"
+    return (agent or csi_agent()).decide(req)
+
+
+def test_a_bargained_beseech_is_paid_with_the_rock_it_sacrifices():
+    # beseech-l1-oracle: the engine paid Beseech with four lands, the bargain sacrificed Sol Ring untapped and the free
+    # Oracle had no {B} for Consultation behind it. The cast now carries the model's payment, Sol Ring included
+    d = _decide("beseech_cast")
+    assert _pick(FX["beseech_cast"], d) == "Beseech the Mirror", d.rationale
+    plan = str(d.params.get("mana_plan") or "")
+    sol = next(c["id"] for c in FX["beseech_cast"]["observation"]["board"][0]["battlefield"] if c["name"] == "Sol Ring")
+    assert sol in plan.split(","), (plan, d.rationale)
+
+
+def test_enlightened_tutor_for_breach_counts_the_loop_fuel_lion_s_eye_diamond_makes():
+    # bf-l3-et: seven other cards in the graveyard and hand were under the old bar of eight, so Breach on top was
+    # valued as no win next turn and Tymna was cast instead
+    d = _decide("et_breach")
+    assert _pick(FX["et_breach"], d) == "Enlightened Tutor", d.rationale
+
+
+def test_mana_vault_is_not_untapped_with_the_win_s_lands():
+    # adn-l1: four lands paid Mana Vault's upkeep untap and Demonic Consultation, the verified win's last step, had
+    # no mana
+    d = _decide("vault_untap")
+    assert d.params == {"choice": "no"}, d.rationale
+
+
+def test_a_ritual_is_valued_with_the_setup_it_pays_for():
+    # necro-l5: Dark Ritual alone was worth nothing, so Tymna was cast instead
+    d = _decide("necro_ritual")
+    assert _pick(FX["necro_ritual"], d) == "Dark Ritual", d.rationale
+
+
+def test_rain_of_filth_is_not_cast_for_a_setup_its_mana_cannot_pay():
+    # bench b2 bug-rain-of-filth: Rain resolved, then Necropotence's {B}{B}{B} could not be paid with the lands'
+    # sacrifice ability (a mana plan cannot name one), and the cast was refused
+    d = _decide("rain_necro")
+    assert _pick(FX["rain_necro"], d) != "Rain of Filth", d.rationale
+
+
+def test_necropotence_counts_the_tutors_among_its_cards():
+    # necro-l1: counting only Oracle and its partners, Necropotence's cards were a 2% win next turn
+    d = _decide("necro_cast")
+    assert _pick(FX["necro_cast"], d) == "Necropotence", d.rationale
+    assert "nan" not in d.rationale
+
+
+def test_a_free_tutor_from_beseech_is_valued_with_its_best_target():
+    d = _decide("dt_free")
+    assert "nan" not in d.rationale, d.rationale
+
+
+def test_flash_photography_is_cast_only_in_a_verified_win():
+    # lel-dev40a g13: the general 'develop' adviser cast Flash Photography with no Oracle to copy
+    d = _decide("photo_develop")
+    assert _pick(FX["photo_develop"], d) != "Flash Photography", d.rationale
+
+
+def test_piles_are_built_from_the_line_s_pieces_first():
+    from commander_lab.agents.csi.model import piles
+    cands = sorted(["Ad Nauseam", "Brain Freeze", "Dark Ritual", "Demonic Consultation", "Demonic Tutor",
+                    "Lion's Eye Diamond", "Lotus Petal", "Necropotence", "Tainted Pact", "Underworld Breach"])
+    got = piles(cands, 3)
+    assert ("Demonic Consultation", "Tainted Pact", "Demonic Tutor") in got
+
+
+def test_breach_escapes_a_tutor_for_the_missing_partner():
+    # bench b2 escape-dt-l6: Breach and Oracle in hand, Demonic Tutor in the graveyard. The escaped tutor had no
+    # target and the cheap win check counted only tutors in hand, so Tymna was cast instead of the win
+    d = _decide("escape_dt")
+    assert _pick(FX["escape_dt"], d) == "Underworld Breach", d.rationale
+    assert "verified win" in d.rationale
+
+
+def test_an_opponent_bins_the_pile_cards_that_end_the_line():
+    # bench b3 adn-l1: Gifts Ungiven [Consultation, Oracle, Breach, LED] was 'verified' by a static ranking that put
+    # LED and Breach in our hand; the adversarial seat binned Oracle and Breach (a binned Breach cannot escape itself)
+    from commander_lab.agents.csi.model import AState, Src, apply, Act
+    cat = csi_agent().catalogue
+    pile = ("Demonic Consultation", "Thassa's Oracle", "Underworld Breach", "Lion's Eye Diamond")
+    s = AState(hand=("Gifts Ungiven", "Brain Freeze"), sources=tuple(Src(f"L{i}", "UBR", 1, land=True) for i in range(10)),
+               library=frozenset(pile + ("Island",)), library_size=60, graveyard=frozenset("abcdef"))
+    out = apply(s, Act("cast", "Gifts Ungiven", "pile", pile), cat)
+    assert {"Thassa's Oracle", "Underworld Breach"} <= out.graveyard, (out.hand, out.graveyard)

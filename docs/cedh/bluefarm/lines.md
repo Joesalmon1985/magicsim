@@ -227,10 +227,10 @@ flashed back): a small enabler, not a line.
 | 3 | Rain of Filth's sacrifice mana cannot be paid | `bug-rain-of-filth` |
 | 4 | Kraum (5) chosen with 4 sources | `bug-kraum-afford` |
 | 5 | Gemstone Caverns exile prompt read backwards | `bug-gemstone` (needs not-first start; not testable with the scenario start: noted) |
-| 6 | illegal tutor targets in dependency notes (Enlightened for Consultation; Ranger-Captain for Oracle) | `bug-tutor-targets` |
-| 7 | cleanup discard keeps dead cards over the next turn's colours | `bug-cleanup-discard` |
-| 8 | Valley Floodcaller trigger over our own Consultation | `bug-floodcaller` |
-| 9 | Chain of Vapor copy sacrificing a needed land (pod game 1) | `pod-chain-of-vapor` |
-| 10 | temporarily exiled commander moved to the command zone (pod game 1) | `pod-commander-exile` |
-| 11 | accepting "draw the game because of infinite looping?" while winning (pod game 2) | `pod-loop-draw` |
-| 12 | not countering a visible combo to keep a combo piece (pod game 2) | `pod-counter-combo` |
+| 6 | illegal tutor targets in dependency notes (Enlightened for Consultation; Ranger-Captain for Oracle) | not yet a scenario (Ranger-Captain case has a replay test in `tests/test_csi.py`) |
+| 7 | cleanup discard keeps dead cards over the next turn's colours | not yet a scenario (needs an end-of-turn hand over 7) |
+| 8 | Valley Floodcaller trigger over our own Consultation | not yet a scenario |
+| 9 | Chain of Vapor copy sacrificing a needed land (pod game 1) | replay test `tests/test_csi_pod.py` (needs an opponent seat that acts: not a goldfish scenario) |
+| 10 | temporarily exiled commander moved to the command zone (pod game 1) | replay test `tests/test_csi_pod.py`; scenarios `oc-l7-consult-exiled`, `bf-l7-oracle-exiled` |
+| 11 | accepting "draw the game because of infinite looping?" while winning (pod game 2) | replay test `tests/test_csi_pod.py` |
+| 12 | not countering a visible combo to keep a combo piece (pod game 2) | replay test `tests/test_csi_pod.py` (needs an opponent seat that acts) |

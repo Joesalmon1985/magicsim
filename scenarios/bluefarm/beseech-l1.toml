@@ -5,4 +5,4 @@ own_turns = 1
 note = "Beseech bargaining Lotus Petal: free Consultation, then Oracle"
 [position.BlueFarm]
 hand = ["Beseech the Mirror", "Thassa's Oracle", "Lotus Petal"]
-battlefield = ["Badlands", "Scrubland", "Underground Sea", "Volcanic Island", "Tundra"]
+battlefield = ["Badlands", "Scrubland", "Underground Sea", "Volcanic Island", "Tundra", "Watery Grave"]

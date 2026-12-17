@@ -1,8 +1,9 @@
 line = "gifts_intuition"
 level = 3
 expect = "win"
-own_turns = 2
-note = "Intuition with Oracle in hand; adversarial opponent"
+own_turns = 1
+note = "Intuition with Breach in play: Oracle, Consultation, Pact; the binned two escape"
 [position.BlueFarm]
-hand = ["Thassa's Oracle", "Intuition"]
-battlefield = ["Underground Sea", "Watery Grave", "Badlands", "Tundra", "Volcanic Island", "Scrubland", "Plateau"]
+hand = ["Intuition"]
+battlefield = ["Underground Sea", "Watery Grave", "Badlands", "Tundra", "Volcanic Island", "Scrubland", "Plateau", "Underworld Breach"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]

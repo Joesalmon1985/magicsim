@@ -63,7 +63,8 @@ class Params:
     win_now: float = 1000.0
     win_next: float = 100.0
     dig_life_floor: int = 12
-    necro_cards: int = 10              # Necropotence cards paid for in one turn
+    necro_hand: int = 18               # Necropotence pays for cards up to this hand size (Joe, 16 Dec: 15-20)
+    necro_life_floor: int = 10         # ... while life stays at this or more (Joe: not below 10)
     route_breadth: float = 0.5
     decision_nodes: int = 15000        # search nodes one decision may spend before searches are cut short
     decision_ms: int = 0               # wall time (ms) a decision's next-turn searches may take (win-now: uncut);
@@ -73,7 +74,7 @@ class Params:
     @classmethod
     def from_config(cls, get) -> "Params":
         p = cls()
-        for f in ("depth", "budget", "draw_budget", "dig_life_floor", "necro_cards", "decision_nodes", "spent_budget", "decision_ms"):
+        for f in ("depth", "budget", "draw_budget", "dig_life_floor", "necro_hand", "necro_life_floor", "decision_nodes", "spent_budget", "decision_ms"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
         for f in ("progress_weight", "win_now", "win_next", "route_breadth"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
@@ -282,7 +283,7 @@ class Valuer:
         n = 0
         if "Necropotence" in s.battlefield:
             # the cards the specialist pays for this turn (specialist._necro), not every life point above the floor
-            n = max(0, min(s.life - self.p.dig_life_floor, self.p.necro_cards, s.library_size))
+            n = max(0, min(s.life - self.p.necro_life_floor, self.p.necro_hand - len(s.hand), s.library_size))
         if n == 0 and s.dug == 0:
             return None
         return dig_probability(s, n, self.catalogue)

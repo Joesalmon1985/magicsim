@@ -385,8 +385,9 @@ def test_a_tutor_cast_branches_on_relevant_targets_not_the_whole_library():
     req = _replay(fx["g09:331"])
     req.player_name = "BlueFarm"
     a.decide(req)
-    assert a.csi_valuer.exhausted < 120, a.csi_valuer.exhausted     # 436 on the whole library; 163 sharing
-    # the decision budget with the card evaluations; 87 with its own
+    # 436 on the whole library; 163 sharing the decision budget with the card evaluations; 87 with its own; 126
+    # since escaped tutors name a target (bench escape-dt-l6)
+    assert a.csi_valuer.exhausted < 135, a.csi_valuer.exhausted
 
 
 def test_generic_mana_is_paid_with_the_colours_least_worth_keeping():
@@ -474,7 +475,10 @@ def test_a_decision_stays_within_its_search_allowances():
 
 def test_a_response_to_our_own_spell_is_valued_with_that_spell_resolving():
     # csi-dev40c g01: CSI cast Rain of Filth for its Ad Nauseam line; the model left the sorcery on the stack
-    # unresolved, so its mana was missing from 'pass' and the staple's Intuition in response spent the line's mana
+    # unresolved, so its mana was missing from 'pass' and the staple's Intuition in response spent the line's mana.
+    # Rain's sacrifice mana is no longer counted at all (bench b2), so that line is gone and Intuition (CSI's own
+    # pick one decision earlier, a next-turn Oracle pile) is right; what stays is that the stacked Rain is valued as
+    # resolved, not as a card in hand
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40c-g01-rain.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
     a = csi_agent()
@@ -482,7 +486,9 @@ def test_a_response_to_our_own_spell_is_valued_with_that_spell_resolving():
         req = _replay(fx[key])
         req.player_name = "BlueFarm"
         d = a.decide(req)
-    assert _pick(fx["g01c:125"], d) != "Intuition", d.rationale
+        if key == "g01c:124":
+            assert _pick(fx[key], d) == "Intuition" and "[csi]" in d.rationale, d.rationale
+    assert "Rain of Filth" not in a.csi_last.state.hand, a.csi_last.state.hand
 
 
 def test_a_pile_prompt_builds_the_pile_the_cast_was_valued_with():
@@ -981,7 +987,7 @@ def test_necropotence_pays_for_the_cards_the_next_turn_chance_counts():
     # csi-dev40m g27: Necropotence on the battlefield, the Oracle in hand with no partner and a hand of dead cards.
     # The next-turn chance counted Necropotence's cards (p=0.51) but nothing paid for them on turn 9; on turn 10
     # the staple stacked 23 activations, each seeing none resolved. CSI pays in our main phase up to
-    # csi_necro_cards a turn and holds past that
+    # a hand of csi_necro_hand (life at csi_necro_life_floor or more) and holds past that
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40m-g27-necro.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
     agent = csi_agent()

@@ -20,10 +20,11 @@ from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from .knowledge import knowledge
-from .model import (replace, COMMANDER_CREATURES, cast_from_command, LED, ORACLE, PARTNERS, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
-                    card_cost, card_types, pay, resolve_stack,
+from .model import (replace, COMMANDER_CREATURES, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+                    card_cost, card_types, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
 
+FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
 LOSE_WORDS = ("discard", "bottom", "imprint", "exile", "sacrifice", "put")
 COMMAND_ZONE = re.compile(r"Move (.+?) to (?:the )?command zone (?:or leave it in current zone \((\w+)\)|instead of "
@@ -70,6 +71,8 @@ class CsiSpecialist(Specialist):
             return self._free_cast(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("bargain"):
             return self._bargain(ctx, csi)
+        if ctx.kind == "ask" and (ctx.req.message or "").startswith("Pay {4} to untap Mana Vault"):
+            return self._vault_untap(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("discard land"):
             return self._mox_diamond(ctx)
         if ctx.kind == "ask" and PACT_TAKE.match(ctx.req.message or ""):
@@ -101,6 +104,56 @@ class CsiSpecialist(Specialist):
                     return optional
                 return self._sacrifice(ctx, csi, names)
         return []
+
+    @staticmethod
+    def _ritual_follow_up(a: Act, nxt: AState, V, cat) -> AState:
+        """A ritual is worth what its mana casts this step: valued as the best cast it pays for, when that is better
+        than the floating mana alone (bench b1 necro-l5: Dark Ritual into Necropotence was valued as Dark Ritual
+        alone, mana that empties at the end of the step, and Tymna was cast instead). A win search already sees the
+        whole turn; this is for setup lines. Rain of Filth is left out: once it resolves its lands' sacrifice mana
+        cannot be paid (a mana plan cannot name a sacrifice; bench b2 bug-rain-of-filth cast Rain, then could not
+        cast Necropotence), so a setup bought with it never arrives."""
+        k = knowledge(a.card)
+        if a.kind != "cast" or k is None or not k.fx.startswith("ritual"):
+            return nxt
+        follow = []
+        for a2 in actions(nxt, cat):
+            k2 = knowledge(a2.card)
+            if a2.kind != "cast" or k2 is None or k2.fx not in ("necro", "ad_nauseam", "wheel", "tutor"):
+                continue
+            n2 = apply(nxt, a2, cat)
+            if n2 is not None:
+                follow.append((V.value(n2, horizon=False).value, n2))
+        if not follow:
+            return nxt
+        # the next-turn horizon is what setup is for, and it is dear: the three best by the cheap value only
+        best, best_v = nxt, V.value(nxt).value
+        for _cheap, n2 in sorted(follow, key=lambda t: -t[0])[:3]:
+            v2 = V.value(n2).value
+            if v2 > best_v:
+                best, best_v = n2, v2
+        return best
+
+    def _vault_untap(self, ctx: Context, csi) -> list[Recommendation]:
+        """Mana Vault's upkeep offer: {4} now (the lands' mana empties before the main phase) for its {C}{C}{C} later,
+        one mana less this turn. Taken only when the model values it higher (bench b1 adn-l1: the staple paid with
+        four lands at upkeep and Demonic Consultation, the verified win's last step, had no mana)."""
+        s: AState = csi.state
+        V = ctx.csi_valuer  # type: ignore[attr-defined]
+        if csi.base.win_now.won:
+            return [self.rec({"choice": "no"}, 200.0, f"keep the lands for the verified win ({csi.base.win_now.won})",
+                             csi_level=2)]
+        paid = pay(s, parse("{4}"))
+        vault = rock_source("Mana Vault")
+        if paid is None or vault is None:
+            return [self.rec({"choice": "no"}, 80.0, "cannot pay {4} for Mana Vault", csi_level=4)]
+        after = replace(paid, sources=paid.sources + (vault,),
+                        tapped=tuple(x for x in paid.tapped if x.name != "Mana Vault"))
+        v0, v1 = V.value(s).value, V.value(after).value
+        if v1 > v0 + self.p("csi_progress_margin", 1.0):
+            return [self.rec({"choice": "yes"}, 60.0, f"untap Mana Vault: {v1:.1f} vs {v0:.1f}", csi_level=5)]
+        return [self.rec({"choice": "no"}, 80.0, f"leave Mana Vault tapped: {v0:.1f} vs untapped {v1:.1f}",
+                         csi_level=4)]
 
     # ---- rules prompts shared by every deck (16 Dec pod games, brief LEL-001) ------------------------------
     def _rules_prompt(self, ctx: Context) -> list[Recommendation]:
@@ -237,8 +290,9 @@ class CsiSpecialist(Specialist):
 
     # -- Necropotence -----------------------------------------------------------------------------------------
     def _necro(self, ctx: Context, csi) -> list[Recommendation]:
-        """Necropotence's 'pay 1 life' in our main phase with no win this turn: up to `csi_necro_cards` cards a turn,
-        down to the dig floor. The next-turn chance counts those cards (planner._dig), so they are paid for; past
+        """Necropotence's 'pay 1 life' in our main phase with no win this turn: cards up to a hand of `csi_necro_hand`
+        while life stays at `csi_necro_life_floor` or more (Joe, 16 Dec: a hand of 15-20, life not below 10; cleanup
+        keeps the best 7, so more cards are more choice). The next-turn chance counts those cards (planner._dig), so they are paid for; past
         the count the activation is held (csi-dev40m g27: Necropotence on the battlefield with the Oracle in hand
         and no partner, a full hand of dead cards: the staple paid for nothing on turn 9, then stacked 23
         activations on turn 10, each one seeing none resolved yet)."""
@@ -255,14 +309,18 @@ class CsiSpecialist(Specialist):
                 exiled = sum(1 for x in pl.get("exile") or [] if isinstance(x, dict) and
                              (x.get("face_down") or str(x.get("name") or "").lower().startswith("face down")))
         paid = queued + exiled
-        cap = int(self.p("csi_necro_cards", 10))
-        floor = self.p("csi_dig_life_floor", 12)
+        cap = max(0, int(self.p("csi_necro_hand", 18)) - len(s.hand))
+        floor = self.p("csi_necro_life_floor", 10)
         key = {"choice": choice_key(c)}
         if paid >= cap or s.life - 1 < floor:
             return [self.rec(key, -150.0, f"Necropotence: hold ({paid} card(s) paid for this turn, at most {cap}; "
                              f"life {s.life}, floor {floor:g})", csi_level=4)]
         if csi.base.win_now.won or len(stack) > queued:
-            return []
+            # a verified win does not pay for cards, and with another spell on the stack a payment waits until it
+            # resolves (bench b2 necro-l5: with Mox Diamond on the stack this returned nothing and the staple
+            # stacked nine activations, life 29 to 11)
+            why = "a verified win this turn" if csi.base.win_now.won else "a spell on the stack resolves first"
+            return [self.rec(key, -150.0, f"Necropotence: hold ({why})", csi_level=4)]
         return [self.rec(key, 22.0, f"Necropotence: pay 1 life for card {paid + 1} of {cap} (life {s.life}, floor "
                          f"{floor:g}); no win this turn, the cards arrive at our end step", csi_level=5)]
 
@@ -312,6 +370,7 @@ class CsiSpecialist(Specialist):
             for a in _acts_for_choice(c, opts, s):
                 nxt = apply(s, a, cat)
                 if nxt is not None:
+                    nxt = self._ritual_follow_up(a, nxt, V, cat)
                     # a response is valued as it stands: it resolves first, before our stack's spells
                     pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
@@ -340,9 +399,18 @@ class CsiSpecialist(Specialist):
         top = max((v for v, *_ in scored), default=base_v)
         out.extend(self._hold_interaction(ctx))
         index_of = {id(c): i for i, c in enumerate(ctx.choices)}
+        # our own stack resolving already wins: a response is at best another way to the same win (csi-clean5 g46:
+        # with our Consultation on the stack, a Gifts Ungiven 'verified win' was a longer line through the library
+        # the Consultation was about to exile)
+        stack_wins = own_stack and base.win_now.won
+        if stack_wins:
+            out.append(self.rec({"choice": "no"}, 330.0, f"let our stack resolve: a verified win follows "
+                                f"({base.win_now.won}, {len(base.win_now.acts)} step(s))", csi_level=3))
         for v, c, a, val in scored:
             i = index_of.get(id(c))
             key = {"choice": choice_key(c)}
+            if v >= win_v and stack_wins and val.win_now.risk >= base.win_now.risk:
+                continue
             if v >= win_v:
                 _note_payment(ctx, key["choice"], s, a)
                 first = win_first is not None and win_first.card == a.card and win_first.kind == a.kind
@@ -374,8 +442,15 @@ class CsiSpecialist(Specialist):
                 # the dev40f turn-5 win lost)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
+        winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
         for c in ctx.choices:
             k = knowledge(_name(c))
+            if c.get("action") == "cast" and _name(c) in FINISHER_ONLY and id(c) not in winning:
+                # a finisher cast outside a verified win is the piece spent (lel-dev40a: Flash Photography was cast
+                # by the general 'develop' adviser in 6 of 40 games, copying nothing)
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} is cast only "
+                                    "as part of a verified win", csi_level=4))
+                continue
             if c.get("action") == "cast" and k is not None and k.fx == "guide":
                 # cast as a creature for a line's mana it cannot give: the engine never offers the exile-for-mana
                 # (csi-dev40f g18: the win planner cast Simian Spirit Guide 'for the line's mana')
@@ -416,6 +491,15 @@ class CsiSpecialist(Specialist):
         free = beseech_free(held, card, ctx.catalogue)
         vh = V.value(held)
         vf = V.value(free) if free is not None else None
+        if free is None and knowledge(card).fx == "tutor":
+            # a tutor cast free is valued with its best target (bench b1 necro-l1: Demonic Tutor went to hand,
+            # 'cast free now nan', and was then cast with two of the turn's mana)
+            for tgt, _gain in csi.tutor_targets[:8]:
+                f = beseech_free(held, card, ctx.catalogue, tgt)
+                if f is not None:
+                    v = V.value(f)
+                    if vf is None or v.value > vf.value:
+                        vf = v
         ctx.csi_candidates = [(round(vh.value, 2), f"{card} to hand")] + (  # type: ignore[attr-defined]
             [(round(vf.value, 2), f"cast {card} free")] if vf is not None else [])
         if vf is not None and vf.win_now.won:
@@ -504,13 +588,22 @@ class CsiSpecialist(Specialist):
         if now.win_now.won:
             return [self.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, verified win ({now.win_now.won}) "
                              + " ; ".join(now.win_now.sequence[:4]), csi_level=3)]
+        # Joe, 16 Dec: draw most of the deck. Above the floor (10) reveal on; at or below it, down to the minimum (3),
+        # only while a win is likely but not yet assembled; never reveal a card that could take life under the minimum
         dearest = max((card_cost(n, ctx.catalogue).total for n in s.library), default=0)
-        floor = self.p("csi_dig_life_floor", 12)
-        if s.life - dearest > floor:
-            return [self.rec({"choice": "yes"}, 60.0, f"Ad Nauseam: reveal on at {s.life} life (dearest card left "
-                             f"{dearest}, floor {floor:g}); no win this turn yet", csi_level=3)]
-        return [self.rec({"choice": "no"}, 40.0, f"Ad Nauseam: stop at {s.life} life (the next card could cost "
-                         f"{dearest}, floor {floor:g})", csi_level=4)]
+        floor = self.p("csi_adn_life_floor", 10)
+        least = self.p("csi_adn_life_min", 3)
+        if s.life - dearest < least:
+            return [self.rec({"choice": "no"}, 40.0, f"Ad Nauseam: stop at {s.life} life (the next card could cost "
+                             f"{dearest}; minimum {least:g})", csi_level=4)]
+        if s.life > floor:
+            return [self.rec({"choice": "yes"}, 60.0, f"Ad Nauseam: reveal on at {s.life} life (above {floor:g}; "
+                             f"dearest card left {dearest}); no win this turn yet", csi_level=3)]
+        if 0.3 <= now.p_next < 0.99:
+            return [self.rec({"choice": "yes"}, 50.0, f"Ad Nauseam: reveal on at {s.life} life: a win is likely "
+                             f"(next-turn p={now.p_next:.2f}) but not assembled", csi_level=3)]
+        return [self.rec({"choice": "no"}, 40.0, f"Ad Nauseam: stop at {s.life} life (floor {floor:g}; next-turn "
+                         f"win p={now.p_next:.2f})", csi_level=4)]
 
     def _bargain(self, ctx: Context, csi) -> list[Recommendation]:
         """Beseech the Mirror's bargain: sacrifice a permanent so the found card (mana value 4 or less) may be cast
@@ -521,6 +614,11 @@ class CsiSpecialist(Specialist):
         s: AState = csi.state
         if bargain_victim(s) is None:
             return []
+        # XMage asks for the bargain before Beseech's mana is paid: value both answers with it paid (lel-dev40a g20:
+        # 'Consultation to hand' was a win only with the four mana Beseech was about to take)
+        paid = pay(s, card_cost("Beseech the Mirror", ctx.catalogue))
+        if paid is not None:
+            s = paid
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         from .planner import ROUTES
         names = [n for n in dict.fromkeys([p for r in ROUTES for p in r.pieces] + [n for n, _v in csi.tutor_targets])
@@ -638,23 +736,31 @@ class CsiSpecialist(Specialist):
         key = (ctx.view.turn, k.name, s.library_size)
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(k.name)
         planned = list(pend[2]) if pend and pend[0] == ctx.view.turn and pend[1] == "pile" else []
+        def worst_of(pile) -> tuple[float, float]:
+            vals = []
+            for hand_part in combinations(pile, get):
+                gy_part = [x for x in pile if x not in hand_part]
+                s2 = replace(s, hand=s.hand + tuple(hand_part), graveyard=s.graveyard | set(gy_part),
+                             library=s.library - set(pile), library_size=s.library_size - len(pile))
+                vals.append(V.value(s2, horizon=False).value)
+            return (min(vals), sum(vals) / len(vals)) if vals else (0.0, 0.0)
+
         if mem.get("key") != key and planned and set(planned) <= set(names):
-            mem.update(key=key, pile=planned, worst=V.p.win_next)
+            # the planned pile, with its true worst case reported (it was reported as win_next unchecked)
+            mem.update(key=key, pile=planned, worst=worst_of(planned)[0])
         if mem.get("key") != key:
-            cands = [n for n in sorted(set(names)) if knowledge(n) and (knowledge(n).layer == "deck" or knowledge(n).fx in
-                     ("tutor", "ritual", "petal", "led", "ad_nauseam", "necro"))][:10]
+            # the line's pieces first, then the other candidates (bench b1: alphabetical order cut the pieces off)
+            rank = {n: i for i, n in enumerate(PILE_ORDER)}
+            cands = sorted((n for n in set(names) if knowledge(n) and (knowledge(n).layer == "deck" or knowledge(n).fx
+                            in ("tutor", "ritual", "petal", "led", "ad_nauseam", "necro"))),
+                           key=lambda n: (rank.get(n, len(rank)), n))[:10]
             best = None
             for pile in combinations(cands, min(size, len(cands))):
-                worst = None
-                for hand_part in combinations(pile, get):
-                    gy_part = [x for x in pile if x not in hand_part]
-                    s2 = replace(s, hand=s.hand + tuple(hand_part), graveyard=s.graveyard | set(gy_part),
-                                 library=s.library - set(pile), library_size=s.library_size - len(pile))
-                    v = V.value(s2, horizon=False).value
-                    worst = v if worst is None else min(worst, v)
-                if worst is not None and (best is None or worst > best[0]):
-                    best = (worst, pile)
-            mem.update(key=key, pile=list(best[1]) if best else [], worst=best[0] if best else 0.0)
+                # the worst opponent choice first; between equal worsts, the better average
+                score = worst_of(pile)
+                if best is None or score > best[0]:
+                    best = (score, pile)
+            mem.update(key=key, pile=list(best[1]) if best else [], worst=best[0][0] if best else 0.0)
         pile = mem.get("pile") or []
         out = []
         for c in ctx.choices:
@@ -825,7 +931,10 @@ def payment_prompt(ctx: Context) -> tuple:
 def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
     """The model's payment for a cast in a verified win, for the player's mana plan (csi-dev40a g36: the engine's
     auto-pay spent Watery Grave, the last {B}, on Thassa's Oracle, and Demonic Consultation could not follow)."""
-    if a.kind not in ("cast", "escape") or "free" in a.extra:
+    if a.kind not in ("cast", "escape") or ("free" in a.extra and a.card != "Beseech the Mirror"):
+        # Beseech's 'free' is its bargain (the find is cast free), not Beseech itself: it is paid, and the bargain
+        # sacrifices the mana artifact the model spent (bench b1 beseech-l1-oracle: the engine paid with Watery
+        # Grave, Sol Ring was sacrificed untapped, and the free Oracle had no Consultation mana behind it)
         return
     trace: list = []
     if pay(s, card_cost(a.card, ctx.catalogue), trace=trace) is None or not trace:

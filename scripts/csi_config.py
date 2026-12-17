@@ -19,8 +19,11 @@ CSI_PARAMS = [
     ("csi_depth", 6, "planner: actions searched per turn"),
     ("csi_budget", 2500, "planner: nodes per search"),
     ("csi_draw_budget", 400, "planner: nodes per enumerated next-turn draw"),
-    ("csi_dig_life_floor", 12, "Ad Nauseam / Necropotence stop paying life at this total"),
-    ("csi_necro_cards", 10, "Necropotence cards paid for in one turn (with no win this turn, in our main phase)"),
+    ("csi_dig_life_floor", 12, "planner: dig life floor (Ad Nauseam and Necropotence use the values below)"),
+    ("csi_necro_hand", 18, "Necropotence pays for cards up to this hand size (no win this turn, our main phase; Joe, 16 Dec: 15-20)"),
+    ("csi_necro_life_floor", 10, "... while life stays at this or more (Joe, 16 Dec: not below 10)"),
+    ("csi_adn_life_floor", 10, "Ad Nauseam reveals on above this life (Joe, 16 Dec)"),
+    ("csi_adn_life_min", 3, "... and at or below it, while a win is likely but not assembled, down to this"),
     ("csi_win_now", 1000.0, "value of a verified win this turn"),
     ("csi_win_next", 100.0, "value of a verified win next turn (times its probability)"),
     ("csi_progress_weight", 1.0, "weight of the early-turn progress term"),
@@ -38,8 +41,19 @@ CSI_PARAMS = [
 ]
 
 
+# reference genes CSI-001 sets differently (the reference keeps its own value)
+CSI_OVERRIDES = {
+    # LEL-001 (lel-dev40a): 2-land sevens with three tutors, or with Demonic Tutor and Necropotence, were shipped
+    # as "too few mana sources"; 7 of 40 games went to two mulligans
+    "cedh_mull_min_sources": (2, "lands + fast mana + dorks a seven-card hand needs (reference: 3)"),
+}
+
+
 def main() -> None:
     text = SRC.read_text(encoding="utf-8")
+    for k, (v, why) in CSI_OVERRIDES.items():
+        text, n = re.subn(rf"^{k} = .*$", f"{k} = {v!r:<10} # {why}".replace("'", '"'), text, count=1, flags=re.M)
+        assert n == 1, k
     text = re.sub(r"^# GENERATED.*\n", "", text, count=1, flags=re.M)
     text = re.sub(r'^name = "cca-001-scs"', 'name = "csi-001"', text, count=1, flags=re.M)
     block = "".join(f"{k} = {v!r:<10} # {why}\n".replace("'", '"') for k, v, why in CSI_PARAMS)

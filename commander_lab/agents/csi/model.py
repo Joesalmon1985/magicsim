@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from math import comb
+from itertools import combinations
 from dataclasses import dataclass, field, fields
 from dataclasses import replace as _dc_replace
 from typing import Any, Iterable
@@ -416,13 +417,27 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             continue
         out.extend(_cast_options(s, name, k, catalogue, relevant))
     if s.breach:
+        # one escaped tutor is enough: the cheapest to-hand one in the graveyard, else the cheapest
+        gy_tutors = sorted((knowledge(g).params.get("kind") != "direct", card_cost(g, catalogue).total, g)
+                           for g in s.graveyard if (knowledge(g) is not None and knowledge(g).fx == "tutor"))
+        escape_tutor = gy_tutors[0][2] if gy_tutors else None
         for name in sorted(s.graveyard):
             k = knowledge(name)
             if k is None or "Land" in card_types(name, catalogue) or not _timing_ok(s, name, catalogue):
                 continue
             if len(s.graveyard) - 1 >= 3 and k.fx in ("oracle", "oracle_partner", "led", "brain_freeze", "ritual",
                                                        "petal", "tutor"):
-                out.append(Act("escape", name))
+                if k.fx == "tutor":
+                    if name != escape_tutor:
+                        continue
+                    # an escaped tutor names its target like a cast one (bench escape-dt-l6: escaping Demonic
+                    # Tutor with no target found nothing, so Breach -> Demonic Tutor -> Consultation was never seen).
+                    # Only for a win piece: every target again would double the tutor's branching
+                    out.extend(Act("escape", name, o.target, o.extra) for o in _cast_options(s, name, k, catalogue, relevant)
+                               if "free" not in o.extra and o.target in (ORACLE, CONSULT, PACT, LED, FREEZE)
+                               and o.target not in s.hand)
+                else:
+                    out.append(Act("escape", name))
     if LED in s.battlefield:
         out.append(Act("crack", LED))
     for f in sorted(set(s.fetches)):
@@ -475,16 +490,21 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
     return [Act("cast", name)]
 
 
+PILE_ORDER = (CONSULT, PACT, ORACLE, BREACH, LED, FREEZE, "Demonic Tutor", "Lotus Petal", "Dark Ritual",
+              "Necropotence", "Ad Nauseam")
+
+
 def piles(cands: list[str], size: int) -> list[tuple[str, ...]]:
-    """Candidate piles: the planner offers piles of combination pieces and their tutors (bounded)."""
-    pieces = [c for c in cands if c in (ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, "Demonic Tutor",
-                                        "Ad Nauseam", "Necropotence", "Dark Ritual", "Lotus Petal")]
+    """Candidate piles: the planner offers piles of combination pieces and their tutors (bounded), the line's own
+    pieces first (bench b1 oc-l3-intuition: taken alphabetically, the first 12 piles all held Ad Nauseam and the
+    Consultation + Pact + Demonic Tutor pile, a win from every opponent choice, was never valued)."""
+    pieces = sorted((c for c in cands if c in PILE_ORDER), key=PILE_ORDER.index)
     out = []
     if len(pieces) >= size:
         from itertools import combinations
         for combo in combinations(pieces, size):
             out.append(combo)
-            if len(out) >= 12:
+            if len(out) >= 20:
                 break
     return out
 
@@ -657,10 +677,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
             c[ch] += 1
         return s.with_pool(c)
     if fx == "rain_of_filth":
-        lands = [x for x in s.sources if x.land]
-        tapped_lands = [x for x in s.tapped if x.land]
-        # each land is tapped for its own mana first (the payer still may), then sacrificed for {B}
-        c["B"] += len(lands) + len(tapped_lands)
+        # each land could then be sacrificed for {B}, but a mana plan cannot name a sacrifice and the bridge's
+        # automatic payment only taps, so that mana is not counted (7185b5a took it out of the observed state;
+        # bench b2 necro-l5 still planned 'Rain of Filth, then Cabal Ritual, Gifts Ungiven' with it from here)
         return s.with_pool(c)
     if fx == "tutor":
         return _tutor(s, a, k, catalogue)
@@ -711,7 +730,8 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
 
 
 AVG_MV = 1.3                     # Blue Farm's mean mana value over the whole list (lands count 0)
-# Ad Nauseam as the executing layer plays it (SCS-001's reveal answers): it stops near 20 life or at a 14-card hand
+# Ad Nauseam's cards, a conservative estimate: CSI reveals on above 10 life (specialist._ad_nauseam, Joe, 16 Dec);
+# valuing the dig at that depth changed pile and tutor choices (tests/test_csi.py pile prompt), so the model keeps 20
 AD_NAUSEAM_FLOOR = 20
 AD_NAUSEAM_HAND_CAP = 14
 
@@ -735,22 +755,37 @@ def dig_probability(s: AState, n: int, catalogue: Any, *, mana_now: bool = False
         return 0.0
     reach = set(s.hand) | s.battlefield
 
-    def p_any(cards: list[str]) -> float:
-        k = sum(1 for c in cards if c in s.library)
-        if k == 0:
-            return 0.0
-        return 1.0 - comb(L - k, n) / comb(L, n) if L - k >= n else 1.0
-
-    p = 1.0
-    if ORACLE not in reach:
-        p *= p_any([ORACLE])
-    if not any(x in reach for x in PARTNERS):
-        p *= p_any([CONSULT, PACT])
     srcs = list(s.sources) + ([] if mana_now else list(s.tapped))
     mana = sum(x.amount for x in srcs) + (sum(v for _k, v in s.pool) if mana_now else 0)
     blue = sum(x.amount for x in srcs if "U" in src_colours(x, s.opp_colours)) + (dict(s.pool).get("U", 0) if mana_now else 0)
     black = sum(x.amount for x in srcs if "B" in src_colours(x, s.opp_colours)) + (dict(s.pool).get("B", 0) if mana_now else 0)
-    need = 3 - mana
+    # a missing piece is found itself or by a direct tutor among the cards (bench b1 necro-l1: counting the pieces
+    # alone, ten Necropotence cards were a 2% win; the deck's tutors make it several times that). Multivariate
+    # hypergeometric over (Oracle, partners, tutors, the rest); each tutor used costs about two more mana.
+    need_o = ORACLE not in reach
+    need_p = not any(x in reach for x in PARTNERS)
+    n_o = 1 if ORACLE in s.library else 0
+    n_p = sum(1 for c in PARTNERS if c in s.library)
+    n_t = sum(1 for c in DIRECT_TUTOR_COST if c in s.library and c not in ("Intuition", "Gifts Ungiven"))
+    n_r = max(0, L - n_o - n_p - n_t)
+    total = comb(L, n)
+    p = 0.0
+    tutors_used = 0.0
+    for a in range(0, min(n_o, n) + 1):
+        for b in range(0, min(n_p, n - a) + 1):
+            for t in range(0, min(n_t, n - a - b) + 1):
+                r = n - a - b - t
+                if r > n_r:
+                    continue
+                deficit = (need_o and a == 0) + (need_p and b == 0)
+                if t < deficit:
+                    continue
+                w = comb(n_o, a) * comb(n_p, b) * comb(n_t, t) * comb(n_r, r) / total
+                p += w
+                tutors_used += w * deficit
+    if p <= 0:
+        return 0.0
+    need = 3 + 2 * (tutors_used / p) - mana
     expected_free = sum(v for c, v in FREE_MANA.items() if c in s.library) * n / L
     colour_ok = blue >= 2 and black >= 1 or mana >= 5
     if need > 0:
@@ -782,12 +817,18 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
             return None
         get = int(k.params.get("get", 1))
         # an opponent hands us the cards worst for us; the planner scores piles by that worst case (csi-dev40a g04:
-        # the ranking was reversed and Gifts Ungiven 'verified' a win with Oracle and Consultation in hand)
-        ranked = sorted(pile, key=lambda c: (_piece_rank(c, s), c))
-        to_hand = ranked[:get]
-        to_gy = ranked[get:]
-        return replace(s, hand=s.hand + tuple(to_hand), graveyard=s.graveyard | set(to_gy),
-                       library=s.library - set(pile), library_size=s.library_size - len(pile), life=life)
+        # the ranking was reversed and Gifts Ungiven 'verified' a win with Oracle and Consultation in hand). The
+        # worst split is the one that leaves no win possible this turn (may_win: a binned card counts only with
+        # Breach to escape it, and a binned Breach never does); between those, the static piece ranking. Bench b3
+        # adn-l1: [Consultation, Oracle, Breach, LED] was 'verified' by ranking alone (LED and Breach to hand); the
+        # opponent binned Oracle and Breach and the line was dead
+        def split(to_hand: tuple[str, ...]) -> AState:
+            return replace(s, hand=s.hand + to_hand, graveyard=s.graveyard | (set(pile) - set(to_hand)),
+                           library=s.library - set(pile), library_size=s.library_size - len(pile), life=life)
+
+        def worst_first(to_hand: tuple[str, ...]) -> tuple:
+            return (may_win(split(to_hand), catalogue), sum(_piece_rank(c, s) for c in to_hand), to_hand)
+        return split(min(combinations(sorted(pile), get), key=worst_first))
     if a.target not in s.library:
         return None
     lib = s.library - {a.target}
@@ -852,10 +893,14 @@ def bargained(s: AState) -> AState:
                    graveyard=s.graveyard if v.endswith("Token") else s.graveyard | {v})
 
 
-def beseech_free(s: AState, card: str, catalogue: Any) -> AState | None:
+def beseech_free(s: AState, card: str, catalogue: Any, target: str | None = None) -> AState | None:
     """Beseech the Mirror cast `card` (already in hand in `s`) without paying its mana cost: the stack is not
-    empty while it resolves, so what follows is at instant speed."""
-    return _resolve_cast(replace(s, sorcery=False), Act("cast", card), catalogue, s.trail)
+    empty while it resolves, so the free spell is cast at instant speed. A tutor cast free needs its `target`. Once
+    it has resolved the stack is as before: sorcery speed comes back in our main phase (lel-dev40a g20: a free
+    Demonic Consultation left Thassa's Oracle uncastable in the model for the rest of the turn, so the bargain was
+    declined and the win waited a turn)."""
+    out = _resolve_cast(replace(s, sorcery=False), Act("cast", card, target), catalogue, s.trail)
+    return replace(out, sorcery=s.sorcery) if out is not None and not out.oracle_trigger else out
 
 
 def _piece_rank(card: str, s: AState) -> int:
@@ -885,8 +930,12 @@ def _breach_loop(s: AState) -> AState:
     if not ({LED, FREEZE} <= reach and ORACLE in (kept | s.graveyard)) or ORACLE in s.exile:
         return s
     fuel = len(s.graveyard | kept) - len({LED, FREEZE, ORACLE} & (s.graveyard | kept))
-    # each cycle exiles 6 (LED and Brain Freeze escapes) and mills 3 x storm; ~4 cycles empty a 90-card library
-    if fuel >= 8 or (fuel >= 3 and s.library_size <= 30):
+    # each cycle exiles 6 (LED and Brain Freeze escapes) and mills 3 x (storm + 1). Lion's Eye Diamond cast from the
+    # hand makes the first Brain Freeze mill at least 6, which pays the next cycle's 6, and every later mill is
+    # larger: 3 other cards pay the first escape. From the graveyard LED's own escape needs 3 more (bench b1
+    # bf-l3-et: with 7 the old bar of 8 refused Enlightened Tutor for Breach, a win next turn)
+    need = 3 if LED in kept and LED not in s.battlefield else 6
+    if fuel >= need:
         return replace(s, won="breach_led_brainfreeze")
     return s
 
@@ -894,7 +943,7 @@ def _breach_loop(s: AState) -> AState:
 HAND_MANA = {"Lotus Petal": 1, "Chrome Mox": 1, "Mox Diamond": 1, "Mox Opal": 1, "Simian Spirit Guide": 1,
              "Dark Ritual": 2, "Cabal Ritual": 1, "Rite of Flame": 1, "Culling the Weak": 3, "Sol Ring": 1,
              "Mana Vault": 2, "Lion's Eye Diamond": 3}
-DIRECT_TUTOR_COST = {"Demonic Tutor": 2, "Diabolic Intent": 2, "Gamble": 1, "Beseech the Mirror": 4,
+DIRECT_TUTOR_COST: dict[str, int] = {"Demonic Tutor": 2, "Diabolic Intent": 2, "Gamble": 1, "Beseech the Mirror": 4,
                      "Intuition": 3, "Gifts Ungiven": 4}
 
 
@@ -919,6 +968,9 @@ def may_win(s: AState, catalogue: Any) -> bool:
     hand = set(s.hand)
     gy_ok = s.breach or BREACH in hand
     tutors = [h for h in hand if h in DIRECT_TUTOR_COST]
+    if gy_ok and len(s.graveyard) >= 4:
+        # a tutor Breach can escape (bench escape-dt-l6: Breach in hand, Demonic Tutor in the graveyard)
+        tutors += [g for g in sorted(s.graveyard) if g in DIRECT_TUTOR_COST and g not in ("Intuition", "Gifts Ungiven")]
     draws_top = bool(s.top) and ("Borne Upon a Wind" in hand)
 
     def reach(card: str) -> int:

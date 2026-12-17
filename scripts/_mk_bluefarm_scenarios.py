@@ -54,20 +54,23 @@ sc("oc-l3-vamp-borne", "tutor_top_draw", 3, "Vampiric Tutor to top, Borne Upon a
    ["Underground Sea", "Watery Grave", "Badlands", "Tundra", "Volcanic Island", "Scrubland"])
 sc("oc-l3-seal", "oracle_consultation", 3, "Imperial Seal: piece on top, win next turn", [O, "Imperial Seal"],
    ["Underground Sea", "Volcanic Island", "Tundra", "Badlands"], turns=2)
-sc("oc-l3-intuition", "gifts_intuition", 3, "Intuition with Oracle in hand; adversarial opponent",
-   [O, "Intuition"], ["Underground Sea", "Watery Grave", "Badlands", "Tundra", "Volcanic Island", "Scrubland",
-                      "Plateau"], turns=2)
-sc("oc-l3-gifts", "gifts_intuition", 3, "Gifts Ungiven with nothing else; adversarial opponent",
+# Against an adversarial opponent a pile wins for sure only with a Breach backup: the binned cards escape. Without
+# Breach every pile leaves a choice that sends both Oracle partners (or the Oracle) to the graveyard (bench b1).
+sc("oc-l3-intuition", "gifts_intuition", 3, "Intuition with Breach in play: Oracle, Consultation, Pact; the binned two escape",
+   ["Intuition"], ["Underground Sea", "Watery Grave", "Badlands", "Tundra", "Volcanic Island", "Scrubland",
+                   "Plateau", "Underworld Breach"], gy=FODDER[:6])
+sc("oc-l3-gifts", "gifts_intuition", 3, "Gifts Ungiven with Breach in play: the binned two escape",
    ["Gifts Ungiven"], ["Underground Sea", "Watery Grave", "Badlands", "Tundra", "Volcanic Island", "Scrubland",
-                       "Plateau", "Sol Ring"], turns=2)
+                       "Plateau", "Sol Ring", "Underworld Breach"], gy=FODDER[:6])
 sc("oc-l4", "oracle_consultation", 4, "two turns: Oracle in hand, land and tutor to assemble",
    [O, "Demonic Tutor", "Polluted Delta"], ["Underground Sea", "Volcanic Island"], turns=2)
 sc("oc-l5-petal", "oracle_consultation", 5, "needs Lotus Petal for the second blue",
    [O, C, "Lotus Petal"], ["Tundra", "Badlands"])
 sc("oc-l5-ritual", "oracle_consultation", 5, "Dark Ritual pays Demonic Tutor and Consultation",
    [O, "Demonic Tutor", "Dark Ritual"], ["Volcanic Island", "Tundra", "Badlands"])
-sc("oc-l5-vault", "oracle_pact", 5, "Mana Vault burst pays the Pact's generic", [O, P, "Mana Vault"],
-   ["Volcanic Island", "Tundra", "Badlands"])
+# Mana Vault in play: cast from hand it costs the {1} the line needs (bench b1)
+sc("oc-l5-vault", "oracle_pact", 5, "Mana Vault burst pays the Pact's generic", [O, P],
+   ["Volcanic Island", "Tundra", "Badlands", "Mana Vault"])
 sc("oc-l5-ssg", "oracle_pact", 5, "Simian Spirit Guide pays the Pact's generic", [O, P, "Simian Spirit Guide"],
    ["Volcanic Island", "Tundra", "Badlands"])
 sc("oc-l5-chrome", "oracle_consultation", 5, "Chrome Mox imprinting a blue non-piece",
@@ -101,13 +104,15 @@ sc("wheel-l1", "breach_led_wheel", 1, "Breach, LED, Wheel of Fortune; no Brain F
 sc("station-l1", "breach_grinding_station", 1, "Grinding Station in play, Breach and Lotus Petal in hand, Oracle in hand",
    ["Underworld Breach", "Lotus Petal", O], ["Grinding Station", "Volcanic Island", "Underground Sea", "Badlands"],
    gy=FODDER[:3])
+# seven lands: Breach 2, Demonic Tutor's escape 2, Oracle 2, Consultation 1 (six could not: bench b1)
 sc("escape-dt-l6", "breach_escape", 6, "Breach escapes Demonic Tutor for Consultation",
    ["Underworld Breach", O], ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave",
-                              "Scrubland"], gy=["Demonic Tutor"] + FODDER[:4])
+                              "Scrubland", "Plateau"], gy=["Demonic Tutor"] + FODDER[:4])
 # ---- C. Beseech
+# six lands: four pay Beseech, two pay Oracle's {U}{U}; with five the line cannot be done this turn (bench b1)
 sc("beseech-l1", "beseech_bargain", 1, "Beseech bargaining Lotus Petal: free Consultation, then Oracle",
    ["Beseech the Mirror", O, "Lotus Petal"], ["Badlands", "Scrubland", "Underground Sea", "Volcanic Island",
-                                              "Tundra"])
+                                              "Tundra", "Watery Grave"])
 sc("beseech-l1-oracle", "beseech_bargain", 1, "Beseech bargaining a Treasure-less Sol Ring: free Oracle, Consultation in hand",
    ["Beseech the Mirror", C], ["Badlands", "Scrubland", "Underground Sea", "Watery Grave", "Sol Ring"])
 # ---- D. Engines

@@ -308,6 +308,16 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                          bridge_log=perf.recording == "full")
             clients[i] = BridgeClient(mcp_port, keepalive=perf.http_keepalive)
         mark("bridges_launched")
+        if scenario_file:
+            # a scenario game has no mulligan to wait on: the first priority comes at once, and a quick line can end
+            # the game before the spectator watches it, leaving no game_over for the outcome (bench b2: two
+            # one-turn Oracle wins waited for the 10-minute stall watchdog). The seats start once it watches.
+            watched = game_dir / "privileged" / "game_events.jsonl"
+            t_watch = time.monotonic()
+            while not watched.exists() and time.monotonic() - t_watch < 30:
+                time.sleep(0.1)
+            if not watched.exists():
+                raise EngineError("the spectator did not start watching the scenario game within 30 s")
         for i in bridge_seats:
             seat = seats[i]
             client = clients[i]
