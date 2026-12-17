@@ -75,3 +75,11 @@ Rules:
 | 1715 | 48 | pod round 3 (17 Dec, build 7fe4632: trigger waits, shields, win modes; stopped at 32 finished games, 22:24) | spent |
 | 1716 | 48 | pod round 4 (17 Dec, build fcf679c: live trigger shape, exile and library guards, Pact guard) | spent |
 | 1717 | 48 | pod round 5 (registered 17 Dec, 21:05) | held-out |
+| 1718 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1719 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1720 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1721 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1722 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1723 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1724 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
+| 1725 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
