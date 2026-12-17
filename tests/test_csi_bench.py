@@ -442,3 +442,60 @@ def test_execution_fixes_from_held_out_41421():
     s = replace(s, creatures=0)
     assert apply(s, Act("escape", "Diabolic Intent", "Demonic Consultation"), a.catalogue) is None
     assert apply(replace(s, creatures=1), Act("escape", "Diabolic Intent", "Demonic Consultation"), a.catalogue) is not None
+
+
+def _kinnan_agent():
+    from tests.test_competitive import deck_lines
+    from tests.test_csi import _catalogue
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.players.base import SeatInfo
+    a = CsiPlayer(catalogue=_catalogue())
+    a.csi_params.decision_ms = 0
+    cmd, decklist = deck_lines("kinnan")
+    a.on_game_start(SeatInfo(game_id="t", seat=1, name="Kinnan", commander=" + ".join(cmd), decklist=decklist))
+    return a
+
+
+def test_csi_runs_the_kinnan_loop_to_finale_keeping_the_attackers():
+    # bench k2 kb-l1-finale: the reference's executor stopped the loop at 32 of 39, Finale X=39 tapped both dorks
+    # and two attackers killed two of three opponents. CSI loops to X=40 and pays {G}{G} from lands.
+    import copy
+    rows = json.loads((ROOT / "tests/fixtures/k2-kinnan-finale.json").read_text(encoding="utf-8"))
+
+    def decide(key, pool=None):
+        r = copy.deepcopy(rows[key])
+        if pool is not None:
+            me = next(p for p in r["observation"]["board"] if p.get("is_you"))
+            me["mana_pool"] = pool
+            for c in me["battlefield"]:
+                if c["name"] == "Basalt Monolith":
+                    c["tapped"] = False
+        req = _replay(r)
+        req.player_name = "Kinnan"
+        return _kinnan_agent().decide(req)
+    d = decide("1")
+    assert d.params == {"choice": "p15"} and "tap Basalt Monolith" in d.rationale, d.rationale
+    d = decide("3")
+    assert d.params.get("mana_plan") == "COLORLESS,COLORLESS,COLORLESS" and "untap" in d.rationale, d.rationale
+    d = decide("89", {"C": 39})
+    assert d.params["choice"] == "p15", d.rationale          # one short of X=40: the loop goes on
+    d = decide("89", {"C": 40})
+    plan = d.params["mana_plan"].split(",")
+    assert d.params["choice"] == "p39" and plan.count("COLORLESS") == 40 and len(plan) == 42, d.params
+    rows89 = rows["89"]["observation"]["board"]
+    me = next(p for p in rows89 if p.get("is_you"))
+    ids = {c["name"]: c["id"] for c in me["battlefield"]} if all("id" in c for c in me["battlefield"]) else {}
+    if ids:
+        dorks = {ids.get("Llanowar Elves"), ids.get("Birds of Paradise")}
+        assert not any(e.split(":")[0] in dorks for e in plan), plan
+
+
+def test_mill_loop_runs_with_the_oracle_already_in_play():
+    # held-out 41421 g18 T7: Breach, LED and Brain Freeze with Thassa's Oracle on the battlefield (its trigger
+    # spent): the model's breach_mill_opponents, but the mill step waited for an exiled Oracle; LED was cracked for
+    # white and Brain Freeze never cast
+    from tests.test_csi import _row
+    for key in ("199", "205"):
+        r, req = _row("held9-g18-mill-oracle-in-play.json", key)
+        d = csi_agent().decide(req)
+        assert "mill loop" in d.rationale, (key, d.rationale)

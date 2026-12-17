@@ -54,6 +54,6 @@ sc("nb-l1-grim", "nyxbloom_grim", 1, "Nyxbloom and Grim Monolith, Finale in hand
 sc("nb-l1-basalt", "nyxbloom_basalt", 1, "Nyxbloom and Basalt Monolith, Finale in hand", [F],
    [N, B] + DORKS + LANDS[:4])
 # ---- C. Finale without the engine: X from lands only is too small to kill; only a setup check
-sc("fin-l4-gsz-thrasios", "kinnan_basalt", 4, "engine on board, Green Sun's Zenith for Thrasios, Finale on top",
-   ["Green Sun's Zenith"], [K, B] + DORKS + LANDS[:4], top=["Hedge Maze", "Gaea's Cradle", F])
+sc("fin-l4-gsz-thrasios", "kinnan_basalt", 4, "engine on board, Green Sun's Zenith for Thrasios, who digs for Finale "
+   "(the search shuffles the library: no stacked top)", ["Green Sun's Zenith"], [K, B] + DORKS + LANDS[:4])
 print("wrote", len(list(OUT.glob("*.toml"))), "scenarios")

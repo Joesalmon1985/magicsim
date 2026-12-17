@@ -2,8 +2,7 @@ line = "kinnan_basalt"
 level = 4
 expect = "win"
 own_turns = 1
-note = "engine on board, Green Sun's Zenith for Thrasios, Finale on top"
+note = "engine on board, Green Sun's Zenith for Thrasios, who digs for Finale (the search shuffles the library: no stacked top)"
 [position.Kinnan]
 hand = ["Green Sun's Zenith"]
 battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island", "Breeding Pool"]
-library_top = ["Hedge Maze", "Gaea's Cradle", "Finale of Devastation"]

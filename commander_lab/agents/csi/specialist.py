@@ -30,6 +30,7 @@ FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
 LOSE_WORDS = ("discard", "bottom", "imprint", "exile", "sacrifice", "put")
 COMMAND_ZONE = re.compile(r"Move (.+?) to (?:the )?command zone (?:or leave it in current zone \((\w+)\)|instead of "
                           r"(?:your |its owner's )?(\w+))", re.I)
+POOL_WORDS = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
 BOUNCE = ("Chain of Vapor", "Into the Flood Maw", "Snapback", "Otawara, Soaring City", "Cyclonic Rift")
 
 
@@ -76,6 +77,9 @@ class CsiSpecialist(Specialist):
         if cavern:
             return cavern
         if ctx.kind != "priority":
+            kinnan = self._kinnan_prompt(ctx)
+            if kinnan:
+                return kinnan
             station = self._station_prompt(ctx)
             if station:
                 return station
@@ -96,10 +100,16 @@ class CsiSpecialist(Specialist):
             # the action valuation gets its own node budget: the card evaluations ran first and may have spent the
             # decision's (csi-dev40a g09 row 331: the Flash Photography win was searched with 40 nodes)
             V.start_decision(whole=False)
+        if ctx.kind == "priority" and csi.state.deck == "kinnan" and (
+                (ctx.memory.__dict__.get("csi_kinnan") or {}).get("turn") == ctx.view.turn
+                and ctx.memory.__dict__["csi_kinnan"].get("finale_cast")):
+            # Finale cast this turn: it resolves, then straight to combat (bench k4 kb-l1-finale: with Finale gone
+            # the engine no longer proved a win, the general advisers cast Mirage Mirror with both dorks)
+            return self._kinnan_step(ctx, csi.state)
         if ctx.kind == "priority" and csi.state.deck == "kinnan" and kn.check_win(csi.state, None).won:
-            # Kinnan's engine and outlet are in place: the reference's loop executor runs the loop with an exact
-            # count for its outlet (LoopExecutionSpecialist); CSI has no step to add
-            return []
+            # Kinnan's engine and outlet are in place: CSI runs the loop to its outlet with an exact goal
+            # (_kinnan_step); where it has no step, the reference's loop executor runs (LoopExecutionSpecialist)
+            return self._kinnan_step(ctx, csi.state)
         if ctx.kind == "priority":
             stop = self._stop_combo(ctx)
             if stop:
@@ -139,6 +149,15 @@ class CsiSpecialist(Specialist):
                 return []
             s: AState = csi.state
             msg = (ctx.req.message or "").lower()
+            if s.deck == "kinnan" and "bottom" in msg and "scry" in msg and all(n in s.library or n in s.top
+                                                                            for n in names):
+                # Thrasios's scry: choosing the card puts it on the bottom (bench k4 fin-l4: the library pick read it
+                # as a tutor's choice and bottomed Finale of Devastation, the one card the draws were for)
+                if kn.FINALE in names:
+                    return [self.rec({"choice": "no"}, 1000.0, "scry: keep Finale of Devastation on top", csi_level=1)]
+                c = ctx.choices[0]
+                return [self.rec({"choice": choice_key(c)}, 1000.0, f"scry: {_name(c)} to the bottom (Thrasios digs "
+                                 "for Finale)", csi_level=1)]
             if all(n in s.library or n in s.top for n in names):
                 return self._library_pick(ctx, csi)
             if all(n in s.hand for n in names) and msg == "select a card" and not ctx.view.step \
@@ -468,6 +487,183 @@ class CsiSpecialist(Specialist):
         return out or [self.rec({"choice": "no"}, 5.0, "the Breach loop is under way: let Brain Freeze resolve",
                                 csi_level=6)]
 
+    def _kinnan_step(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """Kinnan's engine run to its outlet, every count exact (bench k2: the reference's executor stopped the Basalt
+        loop at 32 of its 39, Finale's X=39 then tapped both dorks, two hasty attackers killed two of three
+        opponents; with Thrasios it drew twice a turn and stalled).
+
+        Finale of Devastation in hand: X = the highest opposing life (10 at least), {G}{G} from untapped lands (or
+        floating green) so the dorks stay untapped to attack, one hasty attacker per opponent (Finale's creature
+        counts). The monolith is tapped for mana and untapped from the pool until the pool holds X; then Finale is cast
+        with a plan paying X from the pool and {G}{G} from those lands. Thrasios without Finale: each draw ({4}) from
+        the pool until Finale is drawn, never past the last two cards of the library. Nothing of ours resolves out
+        of order: with our own ability on the stack we pass. No step (an untap the pool cannot pay, too few
+        attackers): the reference's executor runs."""
+        from ..competitive.combo import pool, pool_mana_plan
+        v = ctx.view
+        if not (v.my_turn and v.is_main_phase):
+            return []
+        mem = ctx.memory.__dict__.setdefault("csi_kinnan", {})
+        if mem.get("turn") != v.turn:
+            mem.clear()
+            mem.update(turn=v.turn, pools=[], draws=0, steps=0)
+        lid = kn.engine(s)
+        if mem.get("finale_cast"):
+            if v.stack and all(_ours_item(ctx, it) for it in v.stack):
+                return [self.rec({"choice": "no"}, 1000.0, "Kinnan loop: let Finale resolve", csi_level=1)]
+            if not v.stack and getattr(v, "precombat", False) and kn.FINALE not in s.hand:
+                # Finale has resolved: straight to combat, every creature untapped (bench k3 nb-l1-grim: the commander
+                # was cast after Finale with the dorks' mana, two of four attackers were left and one opponent lived)
+                return [self.rec({"choice": "no"}, 1000.0, "Kinnan loop: Finale resolved, to combat with every "
+                                 "creature", csi_level=1)]
+            return []
+        if not lid:
+            return []
+        finale = kn.FINALE in s.hand
+        if not finale and (kn.THRASIOS not in s.battlefield or kn.FINALE not in s.library):
+            return []
+        if v.stack:
+            if all(_ours_item(ctx, it) for it in v.stack):
+                return [self.rec({"choice": "no"}, 1000.0, "Kinnan loop: let our step resolve", csi_level=1)]
+            return []
+        mem["steps"] += 1
+        if mem["steps"] > 3000:
+            return []
+        rock = kn.GRIM if lid == "nyxbloom_grim" else kn.BASALT
+        untap = 4 if rock == kn.GRIM else 3
+        fl = pool(ctx)
+        total = sum(fl.values())
+        lives = [o.life for o in v.opponents if o.alive and o.life > 0]
+        if not lives:
+            return []
+
+        def rec(c, why, plan=None):
+            key = {"choice": choice_key(c)}
+            if plan:
+                key["mana_plan"] = plan
+            return [self.rec(key, 1000.0, f"Kinnan loop ({lid}): {why} (pool {total})", csi_level=1)]
+        goal, why = None, ""
+        if finale:
+            pay_plan = self._finale_plan(ctx, s, lives, fl)
+            if pay_plan is None:
+                return []
+            x, lands, g_pool, attackers = pay_plan
+            if total - g_pool >= x:
+                c = next((c for c in ctx.choices if _name(c) == kn.FINALE and c.get("action") == "cast"), None)
+                if c is None:
+                    return []
+                words = []
+                left = {k: n for k, n in fl.items()}
+                left["G"] = left.get("G", 0) - g_pool
+                for _ in range(x):
+                    k = "C" if left.get("C", 0) > 0 else max((k for k in "WUBRG" if left.get(k, 0) > 0),
+                                                             key=lambda k: left[k], default=None)
+                    if k is None:
+                        return []
+                    left[k] -= 1
+                    words.append(POOL_WORDS[k])
+                words += ["GREEN"] * g_pool
+                mem.update(finale_cast=True, x=x)
+                return rec(c, f"cast Finale of Devastation, X={x} from the pool, {{G}}{{G}} from "
+                              f"{g_pool} floating and {len(lands)} land(s); {attackers} hasty attackers for "
+                              f"{len(lives)} opponents", ",".join(words + lands))
+            goal, why = x + g_pool, f"for Finale X={x}"
+        else:
+            if s.library_size <= 2:
+                return []
+            perm = next((p for p in v.me.battlefield if p.name == rock), None)
+            # each draw leaves the monolith's untap in the pool when it is tapped (bench k3 kb-l1-thrasios: the first
+            # draw spent the 4 the tap made, the monolith stayed tapped and the loop died)
+            if total >= 4 + (untap if perm is not None and perm.tapped else 0):
+                c = next((c for c in ctx.choices if _name(c) == kn.THRASIOS and c.get("action") == "activate"), None)
+                if c is not None:
+                    plan = pool_mana_plan(ctx, "{4}")
+                    if plan:
+                        mem["draws"] += 1
+                        return rec(c, f"Thrasios draw {mem['draws']} for Finale of Devastation", plan)
+            goal, why = 4, "for a Thrasios draw"
+        perm = next((p for p in v.me.battlefield if p.name == rock), None)
+        c = next((c for c in ctx.choices if _name(c) == rock and c.get("action") == "activate"), None)
+        if perm is None or c is None:
+            return []
+        if not perm.tapped:
+            mem["tap"] = True
+            return rec(c, f"tap {rock} for mana ({why}, goal {goal})")
+        if total < untap:
+            return []
+        hist = mem["pools"]
+        hist.append(total)
+        if len(hist) >= 4 and max(hist[-3:]) <= hist[-4]:
+            return []           # three untaps without the pool growing: the engine is not what the model thinks
+        plan = pool_mana_plan(ctx, "{%d}" % untap)
+        if not plan:
+            return []
+        mem["tap"] = False
+        return rec(c, f"untap {rock} from the pool ({why}, goal {goal})", plan)
+
+    def _finale_plan(self, ctx: Context, s: AState, lives: list[int], fl: dict) -> tuple | None:
+        """Finale of Devastation's payment that keeps the attackers: (X, land plan entries for the {G}{G}, green
+        taken from the pool, hasty attackers), or None when one attacker per opponent cannot be kept."""
+        from ..competitive.mana import _taps as mana_taps
+        from ..competitive.specialists import cedh
+        st = cedh(ctx)
+        if st is None:
+            return None
+        v = ctx.view
+        x = max(10, max(lives))
+        g_pool = min(2, fl.get("G", 0))
+        need = 2 - g_pool
+        taps = mana_taps(v, st.mana)
+        lands = []
+        cands = []
+        for p in v.me.battlefield:
+            if not p.is_land or p.tapped:
+                continue
+            opts = taps.get(p.id) or []
+            green = [o for o in opts if any("G" in u.colors for u in o.units)]
+            if not green:
+                continue
+            o = min(green, key=lambda o: (o.pain, len(set().union(*(u.colors for u in o.units)))))
+            cands.append((o.pain, len(opts) > 1 or len(set().union(*(u.colors for u in o.units))) > 1,
+                          f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id)))
+        cands.sort()
+        per_land = 3 if kn.NYX in s.battlefield else 1
+        while need > 0 and cands:
+            lands.append(cands.pop(0)[2])
+            need -= per_land
+        if need > 0:
+            return None
+        attackers = sum(1 for p in v.me.battlefield if p.is_creature and not p.tapped) + 1
+        if attackers < len(lives):
+            return None
+        return x, lands, g_pool, attackers
+
+    def _kinnan_prompt(self, ctx: Context) -> list[Recommendation]:
+        """The Kinnan loop's prompts: the monolith's mana ability when tapping it, Finale's X, green from a dual
+        land paying Finale's {G}{G}."""
+        mem = ctx.memory.__dict__.get("csi_kinnan") or {}
+        if mem.get("turn") != ctx.view.turn:
+            return []
+        msg = ctx.req.message or ""
+        low = msg.lower()
+        if ctx.kind == "amount" and "source: finale of devastation" in low and mem.get("finale_cast"):
+            return [self.rec({"amount": int(mem["x"])}, 1000.0, f"Kinnan loop: Finale X={mem['x']}", csi_level=1)]
+        if not ctx.choices:
+            return []
+        if low.startswith("choose spell or ability to play: ") and any(r in msg for r in (kn.BASALT, kn.GRIM)):
+            want = "add" if mem.get("tap") else "untap"
+            c = next((c for c in ctx.choices if want in str(c.get("description") or "").lower()), None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 1000.0, f"Kinnan loop: the monolith's {want} ability",
+                                 csi_level=1)]
+        if low.startswith("choose which mana to produce") and mem.get("finale_cast") and "finale" in low:
+            c = next((c for c in ctx.choices if "green" in str(c.get("description") or c.get("name") or "").lower()
+                      or "{g}" in str(c.get("description") or c.get("name") or "").lower()), None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 1000.0, "Kinnan loop: green for Finale's {G}{G}",
+                                 csi_level=1)]
+        return []
+
     def _station_step(self, ctx: Context, s: AState) -> list[Recommendation]:
         """The Breach + Grinding Station loop's executor (model.station_loop_ready): with our stack empty in our main
         phase, sacrifice the loop artifact to Station (milling us 3), else cast it from hand, else escape it; once the
@@ -531,12 +727,14 @@ class CsiSpecialist(Specialist):
         return []
 
     def _mill_step(self, ctx: Context, s: AState) -> list[Recommendation]:
-        """The Breach + Lion's Eye Diamond + Brain Freeze loop with Thassa's Oracle exiled (model: breach_mill_opponents;
+        """The Breach + Lion's Eye Diamond + Brain Freeze loop with Thassa's Oracle exiled or in play (model: breach_mill_opponents;
         bench bf-l7): CSI runs it. Each cycle: Brain Freeze (cast, or escaped once {1}{U} floats), LED cracked for
         blue, LED cast or escaped; the copies' targets are _freeze_target's. Until every opponent's library is gone
         (they lose at their draws, all before ours)."""
         v = ctx.view
-        if not (v.my_turn and v.is_main_phase) or not s.breach or ORACLE not in s.exile:
+        # the Oracle exiled or already on the battlefield, as the model's breach_mill_opponents (held-out 41421 g18 T7,
+        # g74 T10: the Oracle was in play, the step never ran, LED was cracked for white without Brain Freeze)
+        if not (v.my_turn and v.is_main_phase) or not s.breach or not (ORACLE in s.exile or ORACLE in s.battlefield):
             return []
         mem = ctx.memory.__dict__.setdefault("csi_mill", {})
         if mem.get("turn") != v.turn:
@@ -668,7 +866,7 @@ class CsiSpecialist(Specialist):
             return []
         hand = {h.name for h in v.hand}
         gy = [str(g.get("name")) for g in me.graveyard]
-        if ORACLE in hand or ORACLE in gy or not _oracle_exiled(ctx):
+        if ORACLE in hand or ORACLE in gy or not (_oracle_exiled(ctx) or any(p.name == ORACLE for p in me.battlefield)):
             return []
         opp = {o.name: o.library_size for o in v.opponents}
         if not opp:

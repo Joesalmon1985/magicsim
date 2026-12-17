@@ -61,7 +61,7 @@ def engine(s) -> str:
 
 def check_win(s, catalogue: Any):
     """A win once an engine is live and an outlet is in play or castable with mana besides the engine's colourless.
-    Thrasios draws the library (Finale and the rest come with it); Finale in hand needs {G}{G} and two creatures
+    Thrasios draws until Finale while Finale is in the library; Finale in hand needs {G}{G} and two creatures
     besides the one it fetches (three opponents, one attacker each)."""
     from .model import pay, parse, replace
     if s.won:
@@ -69,7 +69,9 @@ def check_win(s, catalogue: Any):
     lid = engine(s)
     if not lid:
         return s
-    if THRASIOS in s.battlefield:
+    if THRASIOS in s.battlefield and FINALE in s.library:
+        # Thrasios draws until Finale (the deck's one modelled finisher: bench k3 kb-l2 spent Finale at X=8 on
+        # Thrasios, and a Thrasios with no Finale left to draw only decks us)
         return replace(s, won=f"{lid}_thrasios")
     rest = replace(s, sources=tuple(x for x in s.sources if x.name not in (BASALT, GRIM)))
     if FINALE in s.hand and s.sorcery and pay(rest, parse("{G}{G}")) is not None:

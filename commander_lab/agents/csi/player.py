@@ -387,6 +387,19 @@ class CsiPlayer(CompetitivePlayer):
             tp["prompts"] += 1
             return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: plan does not copy Sevinne's "
                                 "Reclamation", csi_level=1), "no copy"
+        if kind == "amount" and plan.issued is not None and plan.issued.target and \
+                f"(source: {plan.issued.card.lower()})" in msg:
+            # an X tutor the plan issued (Finale of Devastation, Green Sun's Zenith, Chord of Calling, Nature's
+            # Rhythm): X is its target's mana value, as the model paid it (bench k3 kb-l2: the reference announced
+            # X=8 from all our mana for Finale -> Thrasios and Basalt Monolith could not be cast after)
+            e = self.catalogue.get(plan.issued.target) if self.catalogue else None
+            mv = (e or {}).get("mana_value")
+            if mv is not None:
+                lo = ctx.req.legal.min or 0
+                x = max(int(lo), int(mv))
+                tp["prompts"] += 1
+                return self.csi.rec({"amount": x}, 1000.0, f"{plan.objective}: plan {plan.issued.label()} X={x}",
+                                    csi_level=1), f"X={x}"
         if msg.startswith("select a color of mana to add 3") and plan.issued is not None \
                 and plan.issued.kind == "crack" and ctx.choices:
             # the plan's own Lion's Eye Diamond: the colour its remaining steps can be paid with (held-out 41421
