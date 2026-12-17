@@ -5,7 +5,51 @@ own seat's information; decklists untouched.
 
 ## Summary for Joe
 
-SUMMARY_PLACEHOLDER
+Checkpoint written at 23:30 on 17 Dec for 00:00. The round loop carries on after it under the loss-driven brief
+(`docs/briefs/loss-driven-development-v1.md` and its addendum) until you say stop.
+
+**Where the four decks stand** (each round 48 games, one of each deck, seats rotated; wins):
+
+| Round (build) | BlueFarm | RogThras | Sisay | Kinnan | No winner | Checker: misplay / selection / outmatched |
+|---|---|---|---|---|---|---|
+| 1 (`6faad59`, strategy layer) | 19 | 19 | 6 | 4 | 0 | 15 / 2 / 127 |
+| 2 (`7bb8cce`) | 17 | 13 | 7 | 9 | 2 | 4 / 5 / 129 |
+| 3 (`7fe4632`, 32 games) | 10 | 11 | 2 | 7 | 2 | 4 / 1 / 85 |
+| 4 (`fcf679c`) | 13 | 20 | 8 | 5 | 2 | 9 / 7 / 122 |
+
+Misplays per round fell from 15 to 4 after round 1. Round 4's 9 include 3 that replay correctly on the current build
+and one bench false positive (two counters on one spell, one answer). Win counts swing a lot round to round; per the
+new brief, the headline is avoidable mistakes, not win rate.
+
+**What changed tonight** (each with a replay test or scenario from the game that showed it):
+- **Win modes (your 21:50 direction):** speed, protected or wait, weighed from public answer risk. Blue Farm waited
+  for Grand Abolisher and won (round 3 g02); it waited once at risk 0.90 and was beaten first (round 4 g26).
+- **Shields:** an opposing Voice of Victory or Grand Abolisher raises that player's threat, and an answer goes at it
+  before their turn.
+- **Library safety:** no library exiler while any opposing item would resolve before our Oracle trigger (a level-2
+  veto); the Thrasios library floor; Pact of Negation only to stop or protect a win.
+- **Answer casting (your game 3):** an answer always goes with an explicit mana plan (Sisay's Force of Will was
+  auto-paid wrongly three times), and "Sacrifice a legendary creature or {N}?" sacrifices when the mana is not there
+  (RogThras's Louisoix's Sacrifice). In your game 4, RogThras's Louisoix's Sacrifice was cast at Emiel's activation.
+- **Your games 4 and 5 as Sisay** (loop wins): the AIs had no answer that stops a repeatable activated loop at the end
+  (case 5). One plausible earlier miss, Kinnan holding Pact of Negation through Cryptolith Rite (your Sisay's
+  five-colour enabler, twice uncontested), is on the watch list. It cannot be tested from a human game.
+
+**The new brief, as set up** (all pushed, tag `ldd-b5` = 983579d):
+- **Goldfish mode:** one switch (`csi_goldfish`) turns off protect, disrupt and conserve and always takes the speed
+  win. It is the same win engine; there is no second implementation.
+- **Varied tables:** 48 games in seven compositions (one of each x16; 2 BlueFarm + 2 Kinnan x8; 2 RogThras + 2 Sisay
+  x8; four with one deck doubled x4 each), every deck 48 seats. Every game's seed and seating is in a manifest, so
+  you can be seated in exactly an AI's seat (`scripts/human_seat.py`, built by the coordinator).
+- **Goldfish gate:** 48 a deck after each round's fixes (24 fixed regression seeds + 24 fresh), compared seed by seed
+  with the previous accepted build.
+- **Loss review:** every losing seat gets a digest (`scripts/loss_review.py`) and Questions A and B, with subagents
+  doing the first pass and every finding that leads to code verified against the records. Round 4's 144 losses are
+  in review now.
+- **Round 5** (the first loss-driven round, build b5, varied tables) started at 23:15.
+
+**A tooling idea from your Sisay games (not for now):** let a human seat declare a loop and have the remaining
+iterations resolved, or shortcut an ability win like Mount Doom, so you need not play it out by hand.
 
 ## Phase 0: the human-benchmark fixes
 
@@ -300,8 +344,18 @@ privileged records were used for this analysis only, never as input to a pilot.
 | play-20261217-212001 g01-e13e | Joe, game turn 20 | Voice of Victory, then Thassa's Oracle and Demonic Consultation | 0 / 0 / 3 |
 | play-20261217-212947 g01-7b6b | Joe, game turn 20 (round 5) | A long chain (Wheel, Brain Freeze, Mnemonic Betrayal, Intuition, Voice of Victory, Oracle and Consultation) | 0 / 0 / 3 |
 | play-20261217-215105 g01-097a | Joe, game turn 24 | Snapback on RogThras's Collector Ouphe, Intuition twice (the second escaped), Brain Freeze on himself, then Thassa's Oracle and an escaped Demonic Consultation | 2 / 0 / 1 (corrected) |
+| play-20261217-225020 g01-c64c (Joe as Sisay) | Joe, game turn 20 (loop conceded by hand, not played out) | Sisay fetched Lotho, Samut, Selvala and Emiel; Emiel blinks Selvala for net mana; Mount Doom. RogThras's Louisoix's Sacrifice at Emiel's activation was countered by Joe's Pact | 0 / 0 / 3 (one plausible earlier miss, below) |
+| play-20261217-230240 g01-8abc (Joe as Sisay) | Joe, game turn 36 (loop, conceded by hand) | Silence, a Sisay fetch, then the same Emiel and Selvala loop. Kinnan answered three spells (Mental Misstep, Legolas's Quick Reflexes, Dispel) | not yet reviewed |
 
 Six of the nine AI losses end under Joe's Voice of Victory: nobody can cast a spell on Joe's turn.
+
+**Game 4 (Joe as Sisay), Question B.** At the end, Kinnan (Pact of Negation) and BlueFarm (Red Elemental Blast) could
+have countered Joe's Pact over RogThras's Louisoix's Sacrifice. That would only have delayed him: Joe had 5 mana
+floating plus Cryptolith Rite with five untapped creatures, and Emiel's {3} activation repeats. Case 5, proven from
+public state. Earlier windows: Kinnan held Pact of Negation through Joe's Cryptolith Rite (round 4), the enabler for
+Sisay's five-colour fetches. Plausible case 4 (the threat model does not see "Sisay + a five-colour enabler" as an
+engine). It cannot be replayed from a human game, so it is on the watch list, not fixed. Game 5 repeated the
+uncontested Rite.
 
 **Game 3, corrected (17 Dec, 22:30).** The first reading ("Force of Will never offered") was wrong. The parent session
 showed it from the AI seats' own records, and I verified it:
@@ -381,7 +435,48 @@ asking"). Reports: `runs/pod-r3-report.md`, `runs/pod-r3-losses.md`.
   item would resolve before our Oracle trigger.
 - The library floor (Thrasios) and the Pact of Negation guard, both from round 2.
 
-ROUNDS_PLACEHOLDER
+## Round 4 (seed 1716, build `fcf679c`: live trigger shape, exile guard as a level-2 veto, library and Pact guards)
+
+48 games in 45 minutes (64 games/hour), 0 seat time-outs. 46 had a winner; 2 reached the decision cap. Reports:
+`runs/pod-r4-report.md`, `runs/pod-r4-losses.md`, per-loss digests in `runs/pod-r4/reviews/`.
+
+| Deck | Wins of 48 | Win rate (round 3, round 2) | Median winning game turn | Earliest | Latest |
+|---|---|---|---|---|---|
+| RogThras | 20 | 42% (34%, 27%) | 31 | 24 | 42 |
+| BlueFarm | 13 | 27% (31%, 35%) | 25 | 12 | 40 |
+| Sisay | 8 | 17% (6%, 15%) | 37 | 30 | 41 |
+| Kinnan | 5 | 10% (22%, 19%) | 31 | 29 | 37 |
+| No winner | 2 | | | | |
+
+The loss checker's first pass (144 losing performances):
+
+| Deck | Misplay | Selection | Outmatched | Stalled |
+|---|---|---|---|---|
+| BlueFarm | 3 | 2 | 28 | 2 |
+| Kinnan | 3 | 1 | 37 | 2 |
+| RogThras | 1 | 2 | 23 | 2 |
+| Sisay | 2 | 2 | 34 | 2 |
+
+The checker's misplays:
+- **Our win countered with a counter castable**, 3 cases (Kinnan g11 and g48, Sisay g26): protect did not answer the
+  counter.
+- **Drew from an empty library after its own Demonic Consultation**, 2 cases (BlueFarm g18, RogThras g22).
+- **A verified win dropped**, 2 cases: Kinnan g08 (payment refused) and BlueFarm g46 (a step the engine did not
+  offer).
+- **Pact of Negation cast with its upkeep unpayable**, not to stop a win (Sisay g43).
+- **A win with no stack signal** (BlueFarm g28, Sisay's win).
+
+Selection: held an answer it could not cast (four cases of combat with no instant-speed answer castable, three
+of development over conserve). Blue Farm waited for protection once (risk 0.90) and was beaten first (g26).
+
+Round 4 is the last round under the first brief. Its losses go through the loss-driven review (Questions A and B,
+below) alongside round 5's, since b5 is the build they test.
+
+## Loss-driven rounds (brief `loss-driven-development-v1` with the goldfish-tables addendum)
+
+Round 5 (build `ldd-b5`, seed 1717, varied tables) started at 23:15. Results, the per-deck review metrics (brief
+section 7) and the goldfish gate follow per round, with a cumulative history kept separately for multiplayer and
+goldfish.
 
 ## Decisions made without asking
 
@@ -405,3 +500,22 @@ ROUNDS_PLACEHOLDER
   port base.
 - **The CSI arbiter gained a level-2 veto.** The exile guard has to stand over the reference win planner's level-2
   support. Only CSI's own arbiter changed; the reference is untouched (`test_reference_freeze` passes).
+- **22:40, answer casting fixed for every deck before the loss-driven rounds.** The parent session showed that Joe's
+  game 3 losses were competence bugs. They were fixed with replay tests from the seats' own records that fail on the
+  old build. A first attempt, an affordability veto, was dropped: the records showed those casts were payable, so it
+  would not have fired.
+- **22:55, build b5 is the first goldfish baseline.** The goldfish-mode switch is new in b5, so no earlier build can
+  play pure goldfish. Round 5's goldfish gate runs b5 itself on the fixed and fresh seeds; later builds are compared
+  with it.
+- **22:55, a frozen worktree per accepted build** (`..\CommanderAILab-ldd`, detached at the round's tag). Pods and
+  baseline goldfish run from it while fixes are made in the main checkout. Its `runs`, `upstream` and
+  `engine-tools\target` are junctions to the main checkout (gitignored), so results land in one place. Round 5's first
+  start failed on the missing engine tools; the empty run folders were removed and it was restarted at 23:15.
+- **23:05, no counter-war rule from Joe's game 4.** Countering Joe's Pact would not have stopped a repeatable loop, so
+  under the brief there is no rule without a demonstrated misplay. It stays a candidate.
+- **23:20, round 4's losses reviewed under the new method** (four subagents, one per deck, verified before any code
+  change), although round 4 ran under the first brief. Its build is close to b5, and the reviews are ready while
+  round 5 plays.
+- **Round 4's one exec-bench failure (BlueFarm g44) is a false positive.** Two opposing counters targeted its
+  Consultation, it had one castable counter, and a Pact of Negation there would have lost the game on the upkeep.
+  Passing was right.

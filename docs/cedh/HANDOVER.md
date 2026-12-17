@@ -1,13 +1,32 @@
-# Hand-over (2026-12-17, 23:55): four-deck pods, executioners and weights
+# Hand-over (2026-12-17, 23:30, for 00:00): four-deck pods, executioners and weights; loss-driven rounds under way
 
 Branch `cedh-agent-v1` (never `main`). Everything is pushed. Brief: `docs/briefs/strategy-planner-pods-v1.md`
 (with Joe's addendum). Results and every decision: `docs/cedh/pods/REPORT.md`. How it decides:
-`docs/cedh/HOW-THE-AI-DECIDES.md` (section 12). HANDOVER_STATE_PLACEHOLDER
+`docs/cedh/HOW-THE-AI-DECIDES.md` (section 12). **Since 23:15 the work follows `docs/briefs/loss-driven-development-v1.md`
+and its addendum (goldfish tables).** Each round: a 48-game varied-table pod round on a frozen build, a review of every
+losing seat (Questions A and B), fixes only for demonstrated mistakes (each with a regression test or scenario that
+fails on the old build), the goldfish gate (48 a deck, compared with the previous accepted build), then the next round.
+It runs until Joe says stop.
+
+**State at 23:30:** round 5 (build `ldd-b5` = 983579d, seed 1717) is running from the frozen worktree
+`..\CommanderAILab-ldd`. Round 4's 144 losses are being reviewed. The goldfish baseline for b5 runs after round 5
+(pods and goldfish do not fit in memory together).
+
+**Round procedure:**
+1. Tag the accepted build `ldd-bN`; point the frozen worktree at it (`git -C ..\CommanderAILab-ldd checkout --detach ldd-bN`).
+2. Pods: from the frozen worktree, `$env:COMMANDER_LAB_PORT_BASE="23000"; python scripts\pod_round.py --round pod-rN --seed <registered seed>`.
+3. Reports: `pod_report.py --round runs\pod-rN-?`, `pod_losses.py runs\pod-rN-? --out ...`, `exec_bench.py`,
+   `loss_review.py` (one digest per losing seat), then the reviews.
+4. Fixes in the main checkout, each with its failing-then-passing test; suites green.
+5. Goldfish: `goldfish_round.py run --build bN+1 --fresh-seed <next 1817xx>` (main checkout), the same for the
+   previous build from the frozen worktree on the fresh seed, then `goldfish_round.py compare old... -- new...`.
+   Investigate every regression.
+6. Accept: tag, report, push, and tell the coordinator the validated build.
 
 ## What exists now
 
 - **Pods:** all four decks, 4 games at once (`configs/cedh/pod-csi-v1.toml`, about 70-80 games/hour, full
-  recording, port base 23000). BlueFarm runs CSI-001 (`csi-001.toml`); Kinnan, RogThras and Sisay run CSI-001 with
+  recording, port base 23000). BlueFarm and Kinnan run CSI-001 (`csi-001.toml`); RogThras and Sisay run CSI-001 with
   the basic config (`csi-001-basic.toml`).
 - **Executioners** (`commander_lab/agents/csi/strategy.py`, `specialist.py`): protect, disrupt, win, conserve,
   develop_mana and develop_cards. The selector picks the highest weight x signal; the weights are per deck in config
