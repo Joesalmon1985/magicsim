@@ -22,6 +22,7 @@ CSI_PARAMS = [
     ("csi_dig_life_floor", 12, "planner: dig life floor (Ad Nauseam and Necropotence use the values below)"),
     ("csi_necro_hand", 15, "Necropotence pays for cards up to this hand size with no end-step enabler open (Joe, 16 Dec: 15-20; research note 6: 7-15 cards)"),
     ("csi_necro_closed", 15, "... and at most this many cards in a turn with no end-step enabler (cleanup keeps the best seven; Joe 15-20, note 6 up to 15)"),
+    ("csi_rain_risk", 0.35, "Rain of Filth (its mana sacrifices lands) is never cast for a win this turn riskier than this (held-out 70711 g01)"),
     ("csi_necro_hand_open", 25, "with Borne Upon a Wind or Valley Floodcaller held open: pay up to this hand size (the cards are used at our end step)"),
     ("csi_necro_life_floor", 10, "... while life stays at this or more (Joe, 16 Dec: not below 10)"),
     ("csi_adn_life_floor", 10, "Ad Nauseam reveals on above this life (Joe, 16 Dec)"),

@@ -45,10 +45,13 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--budget", type=int, default=20000)
     ap.add_argument("--games", type=int, default=0, help="at most this many games (0: all)")
+    ap.add_argument("--shard", default="0/1", help="k/n: this process audits every n-th game from the k-th")
     args = ap.parse_args()
-    games = sorted(glob.glob(os.path.join(args.run, "*-g*")))
+    games = sorted(g for g in glob.glob(os.path.join(args.run, "*-g*")) if os.path.exists(os.path.join(g, "game.json")))
     if args.games:
         games = games[:args.games]
+    k, n = (int(x) for x in args.shard.split("/"))
+    games = games[k::n]
     lines = [f"# Missed-win audit: {args.run}", "", f"Deep search budget {args.budget} nodes, first and last priority "
              "of each own main phase.", "", "| Game | Turn | Decision | Deep search | CSI's choice |", "|---|---|---|---|---|"]
     checked = missed = 0

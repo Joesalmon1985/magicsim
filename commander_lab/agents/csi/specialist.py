@@ -456,9 +456,28 @@ class CsiSpecialist(Specialist):
         def rec(c, why):
             return [self.rec({"choice": choice_key(c)}, 1000.0, f"Station loop: {why} ({s.library_size} cards left)",
                              csi_level=1)]
+        # Thassa's Oracle's {U}{U} at the end: when the sources cannot make it, the last Lion's Eye Diamond is
+        # cracked for blue rather than sacrificed (held-out 70711 g31: milled to 0 with one blue source, the Oracle
+        # never escaped and the pilot decked the next turn)
+        cat = getattr(ctx, "catalogue", None)
+        oracle_ok = cat is None or pay(s, card_cost(ORACLE, cat)) is not None
+
+        def led(how):
+            return next((c for c in ctx.choices if _name(c) == LED and (
+                (how == "activate" and c.get("action") == "activate" and not _escape(c))
+                or (how == "cast" and c.get("action") == "cast") or (how == "escape" and _escape(c)))), None)
+        if s.library_size <= 3 and not oracle_ok and LED in s.battlefield and led("activate") is not None:
+            mem["colour"] = "blue"
+            return rec(led("activate"), "crack Lion's Eye Diamond for blue: the Oracle's {U}{U} at the end")
         if s.library_size == 0:
             c = next((c for c in ctx.choices if _name(c) == ORACLE and (c.get("action") == "cast" or _escape(c))), None)
-            return rec(c, "Thassa's Oracle with the library gone") if c else []
+            if c is not None:
+                return rec(c, "Thassa's Oracle with the library gone")
+            for how in ("cast", "escape"):
+                c = led(how)
+                if c is not None and not oracle_ok:
+                    return rec(c, f"{how} Lion's Eye Diamond for the Oracle's blue")
+            return []
         station = next((c for c in ctx.choices if _name(c) == STATION and c.get("action") == "activate"), None)
         arts_in_play = [x for x in LOOP_ARTIFACTS if x in s.battlefield]
         if station is not None and arts_in_play:
@@ -571,6 +590,21 @@ class CsiSpecialist(Specialist):
         if "player" in low and any(_name(c) == me for c in ctx.choices):
             c = next(c for c in ctx.choices if _name(c) == me)
             return [self.rec({"choice": choice_key(c)}, 1000.0, "Station loop: mill ourselves", csi_level=1)]
+        if low.startswith("select a color of mana to add 3") and mem.get("colour") == "blue":
+            c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == "blue"),
+                     None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 1000.0, "Station loop: blue from Lion's Eye Diamond",
+                                 csi_level=1)]
+        if "exile" in low and any(_name(c) == ORACLE for c in ctx.choices):
+            # an escape's exile cost never takes the Oracle the loop finishes with
+            out = [self.rec({"choice": choice_key(c)}, -1000.0, "Station loop: the Oracle finishes the loop",
+                            csi_level=1) for c in ctx.choices if _name(c) == ORACLE]
+            ok = [c for c in ctx.choices if _name(c) != ORACLE]
+            if ok:
+                out.append(self.rec({"choice": choice_key(ok[0])}, 500.0, f"Station loop: exile {_name(ok[0])}",
+                                    csi_level=1))
+            return out
         if "sacrifice" in low:
             want = mem.get("sacrifice") or mem.get("art")
             c = next((c for c in ctx.choices if _name(c) == want), None) or next(
@@ -808,6 +842,12 @@ class CsiSpecialist(Specialist):
                     line.clear()
                     line.update(turn=ctx.view.turn, cards=set())
                 line["cards"] |= {a.card} | {x.card for x in val.win_now.acts}
+            elif _rain_long_shot(a, val, self.p("csi_rain_risk", 0.35)):
+                # Rain of Filth's mana sacrifices our lands: never for a long shot (held-out 70711 g01: Rain for an
+                # Ad Nauseam 'win' with risk 0.76; the risk rose to 0.85, Necropotence took three lands instead and
+                # the game ended on one land)
+                out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} sacrifices lands for a win with "
+                                    f"risk {val.win_now.risk:.2f}", csi_level=4, csi_value=round(v, 1)))
             elif v - base_v >= margin and v >= top - 1e-6:
                 gain = v - base_v
                 level = 3 if val.p_next >= self.p("csi_next_turn_execution", 0.6) and base.p_next < val.p_next - 0.2 else 5
@@ -817,7 +857,7 @@ class CsiSpecialist(Specialist):
             elif v - base_v >= margin:
                 out.append(self.rec(key, min(20.0, 4.0 + 2.0 * (v - base_v)), f"progress: {a.label()} "
                                     f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1)))
-            elif base_v - v >= veto_margin and not _mana_neutral(a):
+            elif base_v - v >= veto_margin and not (_mana_neutral(a) and not (s.top and _shuffles(a))):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
             elif _temporary_mana(a) and v <= base_v + 1e-6 and not _newly_castable(s, nxt_of.get(i), cat):
@@ -1313,6 +1353,21 @@ def _temporary_mana(a: Act) -> bool:
     k = knowledge(a.card)
     return bool(k and k.fx in ("ritual", "ritual_cabal", "ritual_culling", "rain_of_filth") or
                 (k and k.fx == "led" and a.kind != "cast"))
+
+
+def _rain_long_shot(a: Act, val, limit: float) -> bool:
+    """Rain of Filth cast for a win this turn that fails more often than `limit` allows."""
+    k = knowledge(a.card)
+    return bool(k and k.fx == "rain_of_filth" and a.kind == "cast" and val.win_now.won and val.win_now.risk > limit)
+
+
+def _shuffles(a: Act) -> bool:
+    """The action searches our library (a fetch land cracked, a tutor): a card a tutor put on top is shuffled away."""
+    k = knowledge(a.card)
+    if k is None:
+        return False
+    return a.kind == "fetch" or (a.kind == "land" and k.fx == "fetch" and bool(a.target)) or \
+        (a.kind == "cast" and k.fx in ("tutor", "pile_tutor"))
 
 
 def _mana_neutral(a: Act) -> bool:

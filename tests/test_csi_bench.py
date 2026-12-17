@@ -342,3 +342,41 @@ def test_necropotence_is_sized_by_the_end_step_window():
     assert _end_step_enabler(_pkg_state(["Borne Upon a Wind"], 2), a.catalogue).startswith("Borne Upon a Wind")
     assert _end_step_enabler(_pkg_state(["Borne Upon a Wind"], 0), a.catalogue) == ""
     assert _end_step_enabler(_pkg_state([], 0, bf=["Valley Floodcaller"]), a.catalogue)
+
+
+def test_a_library_search_shuffles_away_the_card_a_tutor_put_on_top():
+    # held-out 70711 g06: Vampiric Tutor put Thassa's Oracle on top, then Gamble searched and shuffled it away
+    from commander_lab.agents.csi.model import Act, apply
+    from commander_lab.agents.csi.planner import Valuer
+    from commander_lab.agents.csi.specialist import _shuffles
+    a = csi_agent()
+    V = Valuer(a.catalogue, a.csi_params)
+    s = _pkg_state(["Gamble", "Demonic Consultation"], 4)
+    s = s.__class__(**{**s.__dict__, "top": ("Thassa's Oracle",), "fetches": ("Polluted Delta",),
+                       "battlefield": s.battlefield | {"Polluted Delta"}})
+    g = apply(s, Act("cast", "Gamble", "Lion's Eye Diamond"), a.catalogue)
+    assert g is not None and g.top == () and "Thassa's Oracle" in g.library
+    f = apply(s, Act("fetch", "Polluted Delta", "Island"), a.catalogue)
+    assert f is not None and f.top == () and "Thassa's Oracle" in f.library
+    assert _shuffles(Act("fetch", "Polluted Delta", "Island")) and _shuffles(Act("cast", "Gamble", "x"))
+    # with no win this turn, the shuffle costs the next-turn win the top card promised: the plan protection vetoes it
+    s = s.__class__(**{**s.__dict__, "hand": ("Demonic Consultation",)})
+    f = apply(s, Act("fetch", "Polluted Delta", "Island"), a.catalogue)
+    assert V.value(f).value < V.value(s).value - 4.0
+
+
+def test_the_station_loop_finishes_with_lions_eye_diamond_blue_and_spent_partners_as_fuel():
+    # held-out 70711 g31: milled to 0 with one blue source; LED's escape (fuel: the spent partners) and crack for
+    # blue pay the Oracle's escape
+    from commander_lab.agents.csi.model import AState, Src
+    from commander_lab.agents.csi.planner import Valuer
+    a = csi_agent()
+    V = Valuer(a.catalogue, a.csi_params)
+    gy = frozenset({"Brain Freeze", "Demonic Consultation", "Exotic Orchard", "Lion's Eye Diamond", "Tainted Pact",
+                    "Thassa's Oracle", "Vampiric Tutor"})
+    s = AState(hand=(), sources=(Src("Command Tower", "WUBR", land=True),), pool=(("R", 9),), graveyard=gy,
+               library=frozenset(), library_size=0, breach=True, land_drop=False, life=30, sorcery=True,
+               battlefield=frozenset({"Command Tower", "Underworld Breach", "Grinding Station", "Badlands"}),
+               my_turn=True, own_turn=5, main=True)
+    w = V.win(s)
+    assert w.won and w.sequence[0] == "escape Lion's Eye Diamond" and w.sequence[-1] == "escape Thassa's Oracle", w

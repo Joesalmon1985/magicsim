@@ -345,6 +345,18 @@ class CsiPlayer(CompetitivePlayer):
             why = f"{plan.objective}: plan {mv.reason} {a.label()}"
             plan.log.append(why)
             return self.csi.rec({"choice": key}, 1000.0, why, csi_level=1), f"{mv.reason}: {a.label()}"
+        msg = (ctx.req.message or "").lower()
+        beseech = next((x for x in (plan.picking, plan.issued) if x is not None and x.card == "Beseech the Mirror"),
+                       None)
+        if kind == "ask" and beseech is not None and (msg.startswith("bargain") or (
+                "without paying" in msg and beseech.target and beseech.target.lower() in msg)):
+            # the plan's Beseech says whether its card is cast free: the bargain and the free cast follow it
+            # (held-out 70711 g94: '[free] Underworld Breach' was planned, the bargain declined by the value
+            # comparison, Breach went to hand and the Oracle's trigger resolved with no Consultation to escape)
+            ans = "yes" if "free" in beseech.extra else "no"
+            tp["prompts"] += 1
+            return self.csi.rec({"choice": ans}, 1000.0, f"{plan.objective}: plan {beseech.label()} answers {ans}",
+                                csi_level=1), f"beseech {ans}"
         if kind in ("target", "choose_choice") and ctx.choices:
             names = [str(c.get("name")) for c in ctx.choices if c.get("name")]
             pick = prompt_pick(plan, names, ctx.req.message or "")

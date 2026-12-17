@@ -621,6 +621,15 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
 CITY = "City of Traitors"
 
 
+def shuffled(s: AState) -> AState:
+    """A library search shuffles: cards a tutor put on top go back into the random library (held-out 70711 g06:
+    Vampiric Tutor put Thassa's Oracle on top, then Gamble searched and shuffled it away; g85 cracked a fetch land
+    over a Vampiric Tutor)."""
+    if not s.top:
+        return s
+    return replace(s, top=(), library=s.library | set(s.top))
+
+
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
     k = knowledge(a.card)
@@ -628,6 +637,7 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     if a.kind == "fetch":
         if a.target not in s.library or a.card not in s.fetches:
             return None
+        s = shuffled(s)
         f = list(s.fetches)
         f.remove(a.card)
         src = land_source(a.target)
@@ -647,8 +657,9 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         if k is not None and k.fx == "fetch":
             if a.target not in s.library:
                 return None
+            s2 = shuffled(s2)
             src = land_source(a.target)
-            lib = s.library - {a.target}
+            lib = s2.library - {a.target}
             return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=s.life - 1,
                            library=lib, library_size=s.library_size - 1, battlefield=s2.battlefield | {a.target},
                            trail=trail)
@@ -698,6 +709,13 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         if s2 is None:
             return None
         fuel = sorted(n for n in s2.graveyard if n != a.card and n not in (ORACLE, CONSULT, PACT, LED, FREEZE))[:3]
+        if len(fuel) < 3:
+            # short of other cards, the pieces no longer needed are fuel too: with the library gone a partner does
+            # nothing (held-out 70711 g31: the Station loop milled to 0 with only Consultation, Pact, Brain Freeze
+            # and two others beside LED and the Oracle; LED's escape for blue was never seen and the pilot decked)
+            spare = [n for n in (FREEZE, PACT, CONSULT, LED) if n in s2.graveyard and n != a.card
+                     and (s2.library_size == 0 or n in (FREEZE,))]
+            fuel = (fuel + spare)[:3]
         if len(fuel) < 3:
             return None
         s2 = replace(s2, graveyard=s2.graveyard - {a.card} - set(fuel), exile=s2.exile | set(fuel),
@@ -931,6 +949,7 @@ def _draw(s: AState, n: int) -> AState:
 
 def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
     kind = k.params.get("kind")
+    s = shuffled(s)              # every tutor searches and shuffles (a top tutor then puts its card on top)
     life = s.life - int(k.params.get("life", 0))
     if kind == "pile":
         pile = list(a.extra)
@@ -1105,12 +1124,16 @@ def station_loop_ready(s: AState) -> str | None:
 def _station_loop(s: AState) -> AState:
     """Breach + Grinding Station + a 0-cost artifact (lines.md B4; held-out g27 missed a turn-4 win with it): the
     loop costs no mana, Thassa's Oracle {U}{U} finishes it (from hand, or escaped once milled)."""
-    if s.won or station_loop_ready(s) is None:
+    art = station_loop_ready(s)
+    if s.won or art is None:
         return s
     # Thassa's Oracle in hand, graveyard or library (milled, then escaped); on the battlefield its trigger is spent
     if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in s.library or ORACLE in s.top):
         return s
     paid = pay(s, parse("{U}{U}"))
+    if paid is None and art == LED:
+        # the last Lion's Eye Diamond is cracked for {U}{U}{U} instead of sacrificed (held-out 70711 g31)
+        paid = s
     if paid is None:
         return s
     return replace(paid, won="breach_grinding_station", library=frozenset(), library_size=0, top=())
