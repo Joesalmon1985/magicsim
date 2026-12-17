@@ -279,10 +279,36 @@ def _outcome(play_dir: Path | None) -> dict:
     return {"game_dir": str(play_dir.relative_to(REPO)).replace("\\", "/")}
 
 
+def stop_leftovers() -> int:
+    """End processes left running by an earlier benchmark game (an XMage spectator or bridge of a game whose client
+    disconnected or was abandoned). Left alive, they reconnect under the same seat names and keep knocking the next
+    game's seats off ("Disconnecting another user instance"). Only processes whose command line names one of this
+    benchmark's own play directories are touched."""
+    import psutil
+    prog = _load(PROGRESS) if PROGRESS.exists() else {"games": {}}
+    dirs = {Path(a["game_dir"]).parts[1] for v in prog["games"].values() for a in v.get("attempts", [])
+            if a.get("game_dir") and len(Path(a["game_dir"]).parts) > 1}
+    n = 0
+    for proc in psutil.process_iter(["name", "cmdline"]):
+        try:
+            cmd = " ".join(proc.info["cmdline"] or [])
+            if (proc.info["name"] or "").lower().startswith("java") and any(d in cmd for d in dirs if d.startswith("play-")):
+                proc.terminate()
+                n += 1
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    if n:
+        print(f"[human-bench] stopped {n} leftover process(es) from an earlier benchmark game.", flush=True)
+    return n
+
+
 def play(gid: str) -> str:
     """Play one game; returns 'completed', 'abandoned' or 'failed'."""
     cfg = CONFIGS / f"{gid}.toml"
-    env = dict(os.environ, COMMANDER_LAB_PORT_BASE=PORT_BASE)
+    stop_leftovers()
+    # each game on its own port range, so nothing from an earlier game can reconnect to it
+    port = int(PORT_BASE) + 40 * int(gid[1:])
+    env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(port))
     started = time.time()
     stop, verdict = threading.Event(), {}
     watcher = threading.Thread(target=_watch_deal, args=(gid, started, stop, verdict), daemon=True)
