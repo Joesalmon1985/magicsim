@@ -96,7 +96,9 @@ recognition failure. All 10 are execution failures (below).
 | g82 T5 | Cabal, LED, crack, flashback Reclamation -> Breach, escape Oracle, escape Consultation | Reclamation's copy (accepted by the generic 'beneficial' rule) returned the Oracle early; its trigger resolved alone | the turn plan declines the copy it did not plan |
 | g34 T6 | Dark Ritual, Beseech -> Consultation [free], Oracle | the bargain was valued afresh and declined (Ad Nauseam to hand looked better) | the bargain follows the bargain the cast was chosen with (as the turn plan already did, g94) |
 | g14 T9 | escape DT -> Consultation, escape DT -> Oracle, escape Petal, Oracle, Consultation | the first escape's fuel exiled Lotus Petal, the plan's next escape; won a turn later | escape fuel, discards and sacrifices never take a card the turn plan's remaining steps use (`TurnPlan.reserved`, written earlier and never wired) |
-| g18 T7, g74 T10 | Reclamation/Breach, then the mill-opponents loop | the staple's LED loop ran (white mana, no Brain Freeze) instead of the mill loop | not fixed yet |
+| g18 T7, g74 T10 | Reclamation/Breach, then the mill-opponents loop | the Oracle was on the battlefield (its trigger spent): the model proved breach_mill_opponents, but the mill step and Brain Freeze's targeting waited for an exiled Oracle, so the staple's LED loop ran (white mana, no Brain Freeze) | the mill step and the targets run with the Oracle exiled or in play, as the model (`8451b6c`) |
+
+Fixes in `0770793` and `8451b6c`, each with a replay test; bench b9 45/47, b10 below.
 
 ### 3. Works towards wins sensibly (the first 10 games not won by turn 6)
 

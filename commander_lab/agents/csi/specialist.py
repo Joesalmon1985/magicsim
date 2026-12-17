@@ -1740,7 +1740,13 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
         # Grave, Sol Ring was sacrificed untapped, and the free Oracle had no Consultation mana behind it)
         return
     trace: list = []
-    if pay(s, card_cost(a.card, ctx.catalogue), trace=trace) is None or not trace:
+    cost = card_cost(a.card, ctx.catalogue)
+    k = knowledge(a.card)
+    if k is not None and k.params.get("kind") == "x_battlefield" and a.target and not k.params.get("sacrifice"):
+        # an X tutor pays X (its target's mana value) with the cast: the plan pays all of it (bench k5
+        # kb-l1-no-outlet: Nature's Rhythm's plan paid only {G}{G}, X=2 was left and the engine dropped the cast)
+        cost = replace(cost, generic=cost.generic + card_cost(a.target, ctx.catalogue).total)
+    if pay(s, cost, trace=trace) is None or not trace:
         return
     book = ctx.memory.__dict__.get("csi_payment")
     if not book or book[0] != payment_prompt(ctx):
