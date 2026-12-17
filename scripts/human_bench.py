@@ -363,6 +363,10 @@ def cmd_verify(args) -> int:
             players = {i: p for i, s in enumerate(cfg.seats)
                        if (p := make_player(cfg, s, i, run_dir / game_id, cfg.sim.seed)) is not None}
             out = run_game(cfg, cfg.seats, players, run_dir, game_id, server, run_dir.name, cfg.sim.seed)
+        except Exception as exc:                      # a start failure (a bridge that never came up) is not a deal
+            print(f"{gid}: START FAILED ({type(exc).__name__}); run verify {gid} again", flush=True)
+            results[gid] = None
+            continue
         finally:
             server.stop()
         hand = opening_hand(out.game_dir) or first_board_hand(out.game_dir)
