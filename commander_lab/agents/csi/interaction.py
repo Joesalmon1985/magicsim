@@ -65,6 +65,60 @@ def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
     return False
 
 
+def names_target(item: dict, name: str) -> bool:
+    """A stack item's targets include an object called `name` (a permanent's target name carries a suffix:
+    'Kinnan, Bonder Prodigy (2/2) (Kinnan2's)'; a spell's is its plain name)."""
+    for tg in item.get("targets") or []:
+        n = str(tg.get("name") or "")
+        if n == name or n.startswith(name + " ("):
+            return True
+    return False
+
+
+# how an answer is paid, best first: free alternatives keep the mana a verified win still needs (Pact of Negation's
+# place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
+_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "mana": 5}
+
+
+def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict, str, str]]:
+    """(choice, card, how) for every offered cast that answers the opposing stack `item`, best first: counters whose
+    scope covers it, bounce-as-counter (Sink into Stupor), theft (Commandeer) and redirects of a spell with a single
+    target (Misdirection, Deflecting Swat). Card knowledge is the competitive role table (roles.COUNTERS and
+    REDIRECTS: scope, free alternative, cost) and its payability check (counter_castable: the seat's untapped mana,
+    a pitch card, the commander out, life); the engine's offer is the legality check. Pact of Negation only when the
+    win completes this turn or its upkeep is payable now (the competitive rule)."""
+    from ..competitive.mana import parse_cost
+    from ..competitive.roles import role_of
+    from ..competitive.specialists import counter_applies, counter_castable
+    st = getattr(ctx, "cedh", None)
+    if st is None:
+        return []
+    cat = getattr(ctx, "catalogue", None)
+    out = []
+    for c in ctx.choices:
+        if c.get("action") != "cast":
+            continue
+        cn = str(c.get("name") or "")
+        role = role_of(cn, cat)
+        if role.adviser == "counterspell":
+            if not counter_applies(ctx, cn, item):
+                continue
+        elif role.adviser == "redirect":
+            if role.get("body") or len(item.get("targets") or []) != 1:
+                continue                    # Spellskite's cast is a body; a redirect needs a single-target spell
+        else:
+            continue
+        ok, how = counter_castable(ctx, st, cn)
+        if not ok:
+            continue
+        if how == "pact" and not win_this_turn and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))):
+            continue
+        cost = float(parse_cost(role.get("cost", "")).total) if how == "mana" else 0.0
+        out.append((_HOW_ORDER.get(how, 9), cost, cn, c, how))
+    out.sort(key=lambda t: (t[0], t[1], t[2]))
+    return [(c, cn, how) for _o, _cost, cn, c, how in out]
+
+
 def opposing_combo_on_stack(view: Any) -> tuple[str, str, str] | None:
     """(spell name, controller, line id) for the topmost opposing spell on the stack that completes a line."""
     me = view.me.name
