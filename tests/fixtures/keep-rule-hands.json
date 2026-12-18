@@ -1,0 +1,2345 @@
+{
+ "rog-58eb-colourless-six": {
+  "deck": "rogthras",
+  "game": "20261218-093108-g03-58eb",
+  "run": "tr-r02-ia-fresh-single",
+  "seat": 0,
+  "player": "RogThras",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-failed",
+  "note": "tr-r02 g03-58eb: Ancient Tomb, Emergence Zone and Sol Ring under cards that need G and U; nothing cast by turn 3",
+  "seat_outcome": {
+   "won": false,
+   "land2": 2,
+   "land3": null,
+   "mv4": 3,
+   "cmd_turn": 1
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 5 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 0,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 6,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "name": "RogThras",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "name": "Ancient Tomb",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}{C}. {this} deals 2 damage to you."
+        ],
+        "id": "p58"
+       },
+       {
+        "mana_cost": "{G}{U}",
+        "name": "Biomancer's Familiar",
+        "rules": [
+         "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.",
+         "{T}: The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it."
+        ],
+        "power": "2",
+        "id": "p59",
+        "toughness": "2"
+       },
+       {
+        "name": "Emergence Zone",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}.",
+         "{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+        ],
+        "id": "p60"
+       },
+       {
+        "mana_cost": "{1}",
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p62"
+       },
+       {
+        "mana_cost": "{1}",
+        "name": "Springleaf Drum",
+        "rules": [
+         "{T}, Tap an untapped creature you control: Add one mana of any color."
+        ],
+        "id": "p63"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Wild Growth",
+        "rules": [
+         "Enchant land",
+         "Whenever enchanted land is tapped for mana, its controller adds an additional {G}."
+        ],
+        "id": "p64"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Kinnan",
+      "life": 40,
+      "hand_size": 6,
+      "library_size": 93,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "rog-one-land-petal": {
+  "deck": "rogthras",
+  "game": "20261218-081004-g01-3e28",
+  "run": "tr-r01-ia-fresh-dup-BlueFarm+RogThras",
+  "seat": 0,
+  "player": "RogThras1",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-failed",
+  "note": "one land, Lotus Petal and Springleaf Drum: no second source",
+  "seat_outcome": {
+   "won": false,
+   "land2": 3,
+   "land3": 6,
+   "mv4": 12,
+   "cmd_turn": 1
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 0,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras1",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{1}{G}{G}",
+        "name": "Eternal Witness",
+        "rules": [
+         "When {this} enters, you may return target card from your graveyard to your hand."
+        ],
+        "power": "2",
+        "id": "p27",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{3}{U}{U}",
+        "name": "Force of Will",
+        "rules": [
+         "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+         "Counter target spell."
+        ],
+        "id": "p28"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Lotus Petal",
+        "rules": [
+         "{T}, Sacrifice {this}: Add one mana of any color."
+        ],
+        "id": "p29"
+       },
+       {
+        "mana_cost": "{2}{U}{U}",
+        "name": "Mindbreak Trap",
+        "rules": [
+         "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+         "Exile any number of target spells."
+        ],
+        "id": "p30"
+       },
+       {
+        "name": "Misty Rainforest",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p31"
+       },
+       {
+        "mana_cost": "{1}",
+        "name": "Springleaf Drum",
+        "rules": [
+         "{T}, Tap an untapped creature you control: Add one mana of any color."
+        ],
+        "id": "p32"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Swan Song",
+        "rules": [
+         "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+        ],
+        "id": "p33"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "BlueFarm2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "rog-colourless-six": {
+  "deck": "rogthras",
+  "game": "20261218-095017-g01-41bd",
+  "run": "tr-r02-ia-fresh-dup-BlueFarm+RogThras",
+  "seat": 3,
+  "player": "RogThras1",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-failed",
+  "note": "red and colourless lands under blue and green spells",
+  "seat_outcome": {
+   "won": false,
+   "land2": 2,
+   "land3": 3,
+   "mv4": 2,
+   "cmd_turn": 1
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 5 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 3,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 6,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras1",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{X}{U}",
+        "name": "Mockingbird",
+        "rules": [
+         "Flying",
+         "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+        ],
+        "power": "1",
+        "id": "p61",
+        "toughness": "1"
+       },
+       {
+        "name": "Sokenzan, Crucible of Defiance",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {R}.",
+         "Channel &mdash; {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. This ability costs {1} less to activate for each legendary creature you control."
+        ],
+        "id": "p62"
+       },
+       {
+        "mana_cost": "{1}{G}",
+        "name": "Springheart Nantuko",
+        "rules": [
+         "Bestow {1}{G} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached to a creature.)",
+         "Enchanted creature gets +1/+1.",
+         "Landfall &mdash; Whenever a land you control enters, you may pay {1}{G} if {this} is attached to a creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this way, create a 1/1 green Insect creature token."
+        ],
+        "power": "1",
+        "id": "p63",
+        "toughness": "1"
+       },
+       {
+        "name": "Talon Gates of Madara",
+        "is_land": true,
+        "rules": [
+         "When {this} enters, up to one target creature phases out.",
+         "{T}: Add {C}.",
+         "{1}, {T}: Add one mana of any color.",
+         "{4}: Put {this} from your hand onto the battlefield."
+        ],
+        "id": "p64"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Training Grounds",
+        "rules": [
+         "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+        ],
+        "id": "p65"
+       },
+       {
+        "mana_cost": "{X}{U}{U}",
+        "name": "Wan Shi Tong, Librarian",
+        "rules": [
+         "Flash",
+         "Flying",
+         "Vigilance",
+         "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+         "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+        ],
+        "power": "1",
+        "id": "p66",
+        "toughness": "1"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "BlueFarm2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 6,
+      "library_size": 92,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "sisay-one-land-diamond": {
+  "deck": "sisay",
+  "game": "20261218-081349-g01-f131",
+  "run": "tr-r01-ia-fresh-dup-RogThras+Sisay",
+  "seat": 0,
+  "player": "Sisay1",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-failed",
+  "note": "one land, Mox Diamond with no land to discard",
+  "seat_outcome": {
+   "won": false,
+   "land2": 4,
+   "land3": 8,
+   "mv4": 14,
+   "cmd_turn": 4
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 0,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay1",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{G}",
+        "name": "Avacyn's Pilgrim",
+        "rules": [
+         "{T}: Add {W}."
+        ],
+        "power": "1",
+        "id": "p25",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{1}{G}",
+        "name": "Bloom Tender",
+        "rules": [
+         "Vivid &mdash; {T}: For each color among permanents you control, add one mana of that color."
+        ],
+        "power": "1",
+        "id": "p26",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{1}{B/P}{B/P}",
+        "name": "Dismember",
+        "rules": [
+         "Target creature gets -5/-5 until end of turn."
+        ],
+        "id": "p27"
+       },
+       {
+        "mana_cost": "{1}{W}",
+        "name": "Gleaming Splendor",
+        "rules": [
+         "Whenever an opponent draws their second card each turn, you create a Treasure token.",
+         "{2}{W}: Two target players each draw a card."
+        ],
+        "id": "p28"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Lotus Petal",
+        "rules": [
+         "{T}, Sacrifice {this}: Add one mana of any color."
+        ],
+        "id": "p29"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Mox Diamond",
+        "rules": [
+         "If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+         "{T}: Add one mana of any color."
+        ],
+        "id": "p30"
+       },
+       {
+        "name": "Tarnished Citadel",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}.",
+         "{T}: Add one mana of any color. {this} deals 3 damage to you."
+        ],
+        "id": "p31"
+       }
+      ]
+     },
+     {
+      "name": "RogThras1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "sisay-four-lands-kept": {
+  "deck": "sisay",
+  "game": "20261218-093108-g03-58eb",
+  "run": "tr-r02-ia-fresh-single",
+  "seat": 1,
+  "player": "Sisay",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-and-worked",
+  "note": "four lands, left to the reference score",
+  "seat_outcome": {
+   "won": false,
+   "land2": 2,
+   "land3": 3,
+   "mv4": 14,
+   "cmd_turn": 3
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 1,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Fierce Guardianship",
+        "rules": [
+         "If you control a commander, you may cast this spell without paying its mana cost.",
+         "Counter target noncreature spell."
+        ],
+        "id": "p32"
+       },
+       {
+        "mana_cost": "{G}{U}",
+        "name": "Kinnan, Bonder Prodigy",
+        "rules": [
+         "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+         "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order."
+        ],
+        "power": "2",
+        "id": "p33",
+        "toughness": "2"
+       },
+       {
+        "name": "Otawara, Soaring City",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {U}.",
+         "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control."
+        ],
+        "id": "p34"
+       },
+       {
+        "name": "Polluted Delta",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p35"
+       },
+       {
+        "mana_cost": "{1}{R}",
+        "name": "Samut, Hazoret's Champion",
+        "rules": [
+         "Creatures you control have haste."
+        ],
+        "power": "2",
+        "id": "p36",
+        "toughness": "2"
+       },
+       {
+        "name": "Starting Town",
+        "is_land": true,
+        "rules": [
+         "{this} enters tapped unless it's your first, second, or third turn of the game.",
+         "{T}: Add {C}.",
+         "{T}, Pay 1 life: Add one mana of any color."
+        ],
+        "id": "p37"
+       },
+       {
+        "name": "Windswept Heath",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p38"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Kinnan",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "kinnan-one-land-colour-clash": {
+  "deck": "kinnan",
+  "game": "20261218-073007-g04-29ce",
+  "run": "tr-r01-gf-seen-single",
+  "seat": 2,
+  "player": "Kinnan",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-failed",
+  "note": "one blue land under three green dorks; Sol Ring only makes colourless",
+  "seat_outcome": {
+   "won": false,
+   "land2": 4,
+   "land3": 6,
+   "mv4": 7,
+   "cmd_turn": 4
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{G}",
+        "name": "Elvish Mystic",
+        "rules": [
+         "{T}: Add {G}."
+        ],
+        "power": "1",
+        "id": "p18",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Fyndhorn Elves",
+        "rules": [
+         "{T}: Add {G}."
+        ],
+        "power": "1",
+        "id": "p19",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Llanowar Elves",
+        "rules": [
+         "{T}: Add {G}."
+        ],
+        "power": "1",
+        "id": "p20",
+        "toughness": "1"
+       },
+       {
+        "name": "Otawara, Soaring City",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {U}.",
+         "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control."
+        ],
+        "id": "p21"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Prophet of Distortion",
+        "rules": [
+         "Devoid (This card has no color.)",
+         "{3}{C}: Draw a card."
+        ],
+        "power": "1",
+        "id": "p22",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{1}",
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p23"
+       },
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Valley Floodcaller",
+        "rules": [
+         "Flash",
+         "You may cast noncreature spells as though they had flash.",
+         "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+        ],
+        "power": "2",
+        "id": "p24",
+        "toughness": "2"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "kinnan-one-land-signets": {
+  "deck": "kinnan",
+  "game": "20261218-092637-g04-a9eb",
+  "run": "tr-r02-gf-fresh-single",
+  "seat": 2,
+  "player": "Kinnan",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-rule-passes",
+  "note": "one fetch, Arcane Signet, Chrome Mox and a dork: two sources and plays (this seat lost; the rule does not refuse it)",
+  "seat_outcome": {
+   "won": false,
+   "land2": 3,
+   "land3": null,
+   "mv4": 14,
+   "cmd_turn": 1
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{2}",
+        "name": "Arcane Signet",
+        "rules": [
+         "{T}: Add one mana of any color in your commander's color identity."
+        ],
+        "id": "p39"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Chrome Mox",
+        "rules": [
+         "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+         "{T}: Add one mana of any of the exiled card's colors."
+        ],
+        "id": "p40"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Elvish Mystic",
+        "rules": [
+         "{T}: Add {G}."
+        ],
+        "power": "1",
+        "id": "p41",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Flusterstorm",
+        "rules": [
+         "Counter target instant or sorcery spell unless its controller pays {1}.",
+         "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)"
+        ],
+        "id": "p42"
+       },
+       {
+        "mana_cost": "{1}{U}{U}",
+        "name": "Mirrormade",
+        "rules": [
+         "You may have {this} enter as a copy of any artifact or enchantment on the battlefield."
+        ],
+        "id": "p43"
+       },
+       {
+        "mana_cost": "{X}{U}{U}",
+        "name": "Reshape",
+        "rules": [
+         "As an additional cost to cast this spell, sacrifice an artifact.: ",
+         "Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p44"
+       },
+       {
+        "name": "Verdant Catacombs",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p45"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-one-land-vault": {
+  "deck": "bluefarm",
+  "game": "20261218-074301-g01-f6e4",
+  "run": "tr-r01-gf-fresh-single",
+  "seat": 2,
+  "player": "BlueFarm",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-failed",
+  "note": "one land and Mana Vault",
+  "seat_outcome": {
+   "won": false,
+   "land2": 4,
+   "land3": null,
+   "mv4": 13,
+   "cmd_turn": null
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{3}{B}{B}",
+        "name": "Ad Nauseam",
+        "rules": [
+         "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times."
+        ],
+        "id": "p39"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Chain of Vapor",
+        "rules": [
+         "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land of their choice. If the player does, they may copy this spell and may choose a new target for that copy."
+        ],
+        "id": "p40"
+       },
+       {
+        "mana_cost": "{1}",
+        "name": "Mana Vault",
+        "rules": [
+         "{this} doesn't untap during your untap step.",
+         "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+         "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+         "{T}: Add {C}{C}{C}."
+        ],
+        "id": "p41"
+       },
+       {
+        "name": "Marsh Flats",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p14"
+       },
+       {
+        "mana_cost": "{2}{U}{U}",
+        "name": "Mindbreak Trap",
+        "rules": [
+         "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+         "Exile any number of target spells."
+        ],
+        "id": "p42"
+       },
+       {
+        "mana_cost": "{R}",
+        "name": "Redirect Lightning",
+        "rules": [
+         "As an additional cost to cast this spell, pay 5 life or pay {2}.: ",
+         "Change the target of target spell or ability with a single target."
+        ],
+        "id": "p43"
+       },
+       {
+        "mana_cost": "{W}",
+        "name": "Silence",
+        "rules": [
+         "Your opponents can't cast spells this turn. (Spells cast before this resolves are unaffected.)"
+        ],
+        "id": "p17"
+       }
+      ]
+     },
+     {
+      "name": "Kinnan",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-one-land-moxes": {
+  "deck": "bluefarm",
+  "game": "20261218-084228-g03-b0c4",
+  "run": "tr-r01g-gf-seen-single",
+  "seat": 2,
+  "player": "BlueFarm",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-and-worked",
+  "note": "one land with Chrome Mox and Fellwar Stone",
+  "seat_outcome": {
+   "won": true,
+   "land2": 4,
+   "land3": null,
+   "mv4": 9,
+   "cmd_turn": 3
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{0}",
+        "name": "Chrome Mox",
+        "rules": [
+         "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+         "{T}: Add one mana of any of the exiled card's colors."
+        ],
+        "id": "p11"
+       },
+       {
+        "mana_cost": "{2}",
+        "name": "Fellwar Stone",
+        "rules": [
+         "{T}: Add one mana of any color that a land an opponent controls could produce."
+        ],
+        "id": "p12"
+       },
+       {
+        "mana_cost": "{2}{U}{U}",
+        "name": "Flash Photography",
+        "rules": [
+         "You may cast this spell as though it had flash if it targets a permanent you control.",
+         "Create a token that's a copy of target permanent.",
+         "Flashback {4}{U}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+        ],
+        "id": "p13"
+       },
+       {
+        "mana_cost": "{2}{W}",
+        "name": "Sevinne's Reclamation",
+        "rules": [
+         "Return target permanent card with mana value 3 or less from your graveyard to the battlefield. If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy.",
+         "Flashback {4}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+        ],
+        "id": "p14"
+       },
+       {
+        "mana_cost": "{1}{U}",
+        "name": "Snapback",
+        "rules": [
+         "You may exile a blue card from your hand rather than pay this spell's mana cost.",
+         "Return target creature to its owner's hand."
+        ],
+        "id": "p15"
+       },
+       {
+        "mana_cost": "{1}{R}",
+        "name": "Underworld Breach",
+        "rules": [
+         "Each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard.",
+         "At the beginning of the end step, sacrifice {this}."
+        ],
+        "id": "p16"
+       },
+       {
+        "name": "Watery Grave",
+        "is_land": true,
+        "rules": [
+         "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+         "{T}: Add {U}.",
+         "{T}: Add {B}."
+        ],
+        "id": "p17"
+       }
+      ]
+     },
+     {
+      "name": "Kinnan",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-one-land-signet-mox": {
+  "deck": "bluefarm",
+  "game": "20261218-092746-g05-c965",
+  "run": "tr-r02-gf-fresh-single",
+  "seat": 0,
+  "player": "BlueFarm",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-and-worked",
+  "note": "one land with Chrome Mox and Arcane Signet",
+  "seat_outcome": {
+   "won": true,
+   "land2": 4,
+   "land3": null,
+   "mv4": 8,
+   "cmd_turn": null
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 0,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "name": "BlueFarm",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{2}",
+        "name": "Arcane Signet",
+        "rules": [
+         "{T}: Add one mana of any color in your commander's color identity."
+        ],
+        "id": "p11"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Chrome Mox",
+        "rules": [
+         "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+         "{T}: Add one mana of any of the exiled card's colors."
+        ],
+        "id": "p12"
+       },
+       {
+        "mana_cost": "{R}",
+        "name": "Gamble",
+        "rules": [
+         "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+        ],
+        "id": "p13"
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Imperial Seal",
+        "rules": [
+         "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+        ],
+        "id": "p14"
+       },
+       {
+        "mana_cost": "{1}{B}{R}",
+        "name": "Mayhem Devil",
+        "rules": [
+         "Whenever a player sacrifices a permanent, {this} deals 1 damage to any target."
+        ],
+        "power": "3",
+        "id": "p15",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{2}{R}",
+        "name": "Professional Face-Breaker",
+        "rules": [
+         "Menace",
+         "Whenever one or more creatures you control deal combat damage to a player, create a Treasure token.",
+         "Sacrifice a Treasure: Exile the top card of your library. You may play that card this turn."
+        ],
+        "power": "2",
+        "id": "p16",
+        "toughness": "3"
+       },
+       {
+        "name": "Watery Grave",
+        "is_land": true,
+        "rules": [
+         "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+         "{T}: Add {U}.",
+         "{T}: Add {B}."
+        ],
+        "id": "p17"
+       }
+      ]
+     },
+     {
+      "name": "Kinnan",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-one-land-won-but-refused": {
+  "deck": "bluefarm",
+  "game": "20261218-080339-g01-d053",
+  "run": "tr-r01-gf-fresh-dup-BlueFarm+Kinnan",
+  "seat": 1,
+  "player": "BlueFarm2",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-won-rule-refuses",
+  "note": "one fetch land, no mana piece: the rule sends it back although this seat won (the rule has a cost)",
+  "seat_outcome": {
+   "won": true,
+   "land2": 2,
+   "land3": 4,
+   "mv4": 8,
+   "cmd_turn": 4
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 1,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "name": "BlueFarm2",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{1}{B}",
+        "name": "Demonic Tutor",
+        "rules": [
+         "Search your library for a card, put that card into your hand, then shuffle."
+        ],
+        "id": "p39"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Flusterstorm",
+        "rules": [
+         "Counter target instant or sorcery spell unless its controller pays {1}.",
+         "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)"
+        ],
+        "id": "p40"
+       },
+       {
+        "mana_cost": "{1}{B}{R}",
+        "name": "Mayhem Devil",
+        "rules": [
+         "Whenever a player sacrifices a permanent, {this} deals 1 damage to any target."
+        ],
+        "power": "3",
+        "id": "p41",
+        "toughness": "3"
+       },
+       {
+        "name": "Misty Rainforest",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p42"
+       },
+       {
+        "mana_cost": "{1}{B}",
+        "name": "Orcish Bowmasters",
+        "rules": [
+         "Flash",
+         "When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+        ],
+        "power": "1",
+        "id": "p43",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Swan Song",
+        "rules": [
+         "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+        ],
+        "id": "p44"
+       },
+       {
+        "mana_cost": "{1}{R}",
+        "name": "Underworld Breach",
+        "rules": [
+         "Each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard.",
+         "At the beginning of the end step, sacrifice {this}."
+        ],
+        "id": "p45"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Kinnan1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Kinnan2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "kinnan-zero-land-cradle": {
+  "deck": "kinnan",
+  "game": "20261218-095212-g01-5903",
+  "run": "tr-r02-ia-fresh-dup-Kinnan+RogThras",
+  "seat": 2,
+  "player": "Kinnan1",
+  "recorded": "no",
+  "expect": "yes",
+  "role": "kept-and-failed",
+  "note": "Gaea's Cradle is the only land and makes no mana without a creature",
+  "seat_outcome": {
+   "won": false,
+   "land2": 5,
+   "land3": null,
+   "mv4": 0,
+   "cmd_turn": null
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan1",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{3}",
+        "name": "Basalt Monolith",
+        "rules": [
+         "{this} doesn't untap during your untap step.",
+         "{T}: Add {C}{C}{C}.",
+         "{3}: Untap {this}."
+        ],
+        "id": "p11"
+       },
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Fierce Guardianship",
+        "rules": [
+         "If you control a commander, you may cast this spell without paying its mana cost.",
+         "Counter target noncreature spell."
+        ],
+        "id": "p12"
+       },
+       {
+        "name": "Gaea's Cradle",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {G} for each creature you control."
+        ],
+        "id": "p13"
+       },
+       {
+        "mana_cost": "{2}",
+        "name": "Grim Monolith",
+        "rules": [
+         "{this} doesn't untap during your untap step.",
+         "{T}: Add {C}{C}{C}.",
+         "{4}: Untap {this}."
+        ],
+        "id": "p14"
+       },
+       {
+        "mana_cost": "{5}{U}{U}",
+        "name": "Hullbreaker Horror",
+        "rules": [
+         "Flash",
+         "This spell can't be countered.",
+         "Whenever you cast a spell, choose up to one &mdash;: &bull Return target spell you don't control to its owner's hand.: &bull Return target nonland permanent to its owner's hand.: "
+        ],
+        "power": "7",
+        "id": "p15",
+        "toughness": "8"
+       },
+       {
+        "mana_cost": "{1}",
+        "name": "Mana Vault",
+        "rules": [
+         "{this} doesn't untap during your untap step.",
+         "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+         "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+         "{T}: Add {C}{C}{C}."
+        ],
+        "id": "p16"
+       },
+       {
+        "mana_cost": "{X}{U}{U}",
+        "name": "Reshape",
+        "rules": [
+         "As an additional cost to cast this spell, sacrifice an artifact.: ",
+         "Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p17"
+       }
+      ]
+     },
+     {
+      "name": "Kinnan2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-three-lands-won": {
+  "deck": "bluefarm",
+  "game": "20261218-073213-g05-54e5",
+  "run": "tr-r01-gf-seen-single",
+  "seat": 0,
+  "player": "BlueFarm",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-and-worked",
+  "note": "a seven with three mana lands that went on to win",
+  "seat_outcome": {
+   "won": true,
+   "land2": 2,
+   "land3": 3,
+   "mv4": 16,
+   "cmd_turn": null
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 0,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{3}{B}{B}",
+        "name": "Ad Nauseam",
+        "rules": [
+         "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times."
+        ],
+        "id": "p11"
+       },
+       {
+        "name": "Ancient Tomb",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}{C}. {this} deals 2 damage to you."
+        ],
+        "id": "p12"
+       },
+       {
+        "name": "Bloodstained Mire",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p13"
+       },
+       {
+        "mana_cost": "{W}",
+        "name": "Esper Sentinel",
+        "rules": [
+         "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+        ],
+        "power": "1",
+        "id": "p14",
+        "toughness": "1"
+       },
+       {
+        "name": "Mana Confluence",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life: Add one mana of any color."
+        ],
+        "id": "p15"
+       },
+       {
+        "mana_cost": "{2}{U}{U}",
+        "name": "Mindbreak Trap",
+        "rules": [
+         "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+         "Exile any number of target spells."
+        ],
+        "id": "p16"
+       },
+       {
+        "mana_cost": "{2}{R}",
+        "name": "Professional Face-Breaker",
+        "rules": [
+         "Menace",
+         "Whenever one or more creatures you control deal combat damage to a player, create a Treasure token.",
+         "Sacrifice a Treasure: Exile the top card of your library. You may play that card this turn."
+        ],
+        "power": "2",
+        "id": "p17",
+        "toughness": "3"
+       }
+      ]
+     },
+     {
+      "name": "Kinnan",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "kinnan-three-lands-won": {
+  "deck": "kinnan",
+  "game": "20261218-080747-g01-ef34",
+  "run": "tr-r01-ia-fresh-dup-BlueFarm+Kinnan",
+  "seat": 0,
+  "player": "Kinnan1",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-and-worked",
+  "note": "a seven with three mana lands that went on to win",
+  "seat_outcome": {
+   "won": true,
+   "land2": 2,
+   "land3": 3,
+   "mv4": 24,
+   "cmd_turn": 1
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 0,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan1",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "name": "Ancient Tomb",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}{C}. {this} deals 2 damage to you."
+        ],
+        "id": "p25"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Lotus Petal",
+        "rules": [
+         "{T}, Sacrifice {this}: Add one mana of any color."
+        ],
+        "id": "p26"
+       },
+       {
+        "mana_cost": "{2}{U}{U}",
+        "name": "Mindbreak Trap",
+        "rules": [
+         "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+         "Exile any number of target spells."
+        ],
+        "id": "p27"
+       },
+       {
+        "mana_cost": "{X}{U}{U}",
+        "name": "Reshape",
+        "rules": [
+         "As an additional cost to cast this spell, sacrifice an artifact.: ",
+         "Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p28"
+       },
+       {
+        "mana_cost": "{2}",
+        "name": "Simic Signet",
+        "rules": [
+         "{1}, {T}: Add {G}{U}."
+        ],
+        "id": "p29"
+       },
+       {
+        "name": "Treasure Vault",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}.",
+         "{X}{X}, {T}, Sacrifice {this}: Create X Treasure tokens."
+        ],
+        "id": "p30"
+       },
+       {
+        "name": "Tropical Island",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p31"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "BlueFarm2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Kinnan2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "rogthras-three-lands-won": {
+  "deck": "rogthras",
+  "game": "20261218-080723-g01-3ac3",
+  "run": "tr-r01-gf-fresh-dup-RogThras+Sisay",
+  "seat": 1,
+  "player": "RogThras2",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-and-worked",
+  "note": "a seven with three mana lands that went on to win",
+  "seat_outcome": {
+   "won": true,
+   "land2": 2,
+   "land3": 4,
+   "mv4": 7,
+   "cmd_turn": 1
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 1,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "name": "RogThras2",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "name": "Boseiju, Who Endures",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {G}.",
+         "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control."
+        ],
+        "id": "p18"
+       },
+       {
+        "mana_cost": "{1}{G}{G}",
+        "name": "Enduring Vitality",
+        "rules": [
+         "Vigilance",
+         "Creatures you control have \"{T}: Add one mana of any color.\"",
+         "When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+        ],
+        "power": "3",
+        "id": "p19",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{R}",
+        "name": "Gamble",
+        "rules": [
+         "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+        ],
+        "id": "p20"
+       },
+       {
+        "mana_cost": "{U/P}",
+        "name": "Mental Misstep",
+        "rules": [
+         "Counter target spell with mana value 1."
+        ],
+        "id": "p21"
+       },
+       {
+        "name": "Otawara, Soaring City",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {U}.",
+         "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control."
+        ],
+        "id": "p22"
+       },
+       {
+        "mana_cost": "{1}",
+        "name": "Sol Ring",
+        "rules": [
+         "{T}: Add {C}{C}."
+        ],
+        "id": "p23"
+       },
+       {
+        "name": "Talon Gates of Madara",
+        "is_land": true,
+        "rules": [
+         "When {this} enters, up to one target creature phases out.",
+         "{T}: Add {C}.",
+         "{1}, {T}: Add one mana of any color.",
+         "{4}: Put {this} from your hand onto the battlefield."
+        ],
+        "id": "p24"
+       }
+      ]
+     },
+     {
+      "name": "RogThras1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "sisay-three-lands-won": {
+  "deck": "sisay",
+  "game": "20261218-075327-g01-5243",
+  "run": "tr-r01-gf-seen-dup-BlueFarm+Sisay",
+  "seat": 1,
+  "player": "Sisay1",
+  "recorded": "no",
+  "expect": "no",
+  "role": "kept-and-worked",
+  "note": "a seven with three mana lands that went on to win",
+  "seat_outcome": {
+   "won": true,
+   "land2": 2,
+   "land3": 3,
+   "mv4": 12,
+   "cmd_turn": 4
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 1,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay1",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "name": "City of Brass",
+        "is_land": true,
+        "rules": [
+         "Whenever {this} becomes tapped, it deals 1 damage to you.",
+         "{T}: Add one mana of any color."
+        ],
+        "id": "p25"
+       },
+       {
+        "mana_cost": "{1}{R}",
+        "name": "Samut, Hazoret's Champion",
+        "rules": [
+         "Creatures you control have haste."
+        ],
+        "power": "2",
+        "id": "p26",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{W}",
+        "name": "Silence",
+        "rules": [
+         "Your opponents can't cast spells this turn. (Spells cast before this resolves are unaffected.)"
+        ],
+        "id": "p27"
+       },
+       {
+        "mana_cost": "{1}{W/U}",
+        "name": "Spider-Woman, Stunning Savior",
+        "rules": [
+         "Flying",
+         "Artifacts and creatures your opponents control enter tapped."
+        ],
+        "power": "2",
+        "id": "p28",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Swan Song",
+        "rules": [
+         "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+        ],
+        "id": "p29"
+       },
+       {
+        "name": "Taiga",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p30"
+       },
+       {
+        "name": "Tropical Island",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p31"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "BlueFarm2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "Sisay2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 92,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ }
+}
