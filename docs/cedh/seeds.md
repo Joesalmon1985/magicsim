@@ -92,3 +92,4 @@ Rules:
 | 1718 | 24 | training round 1 fresh half (tr-r01): cells 171801, 171802, 171811-171816, 171821-171826 (assigned 18 Dec before any use) | held-out |
 | 1718 (replay) | 24 | tr-r01g: the goldfish half of training round 1 replayed on build tp-b1g (goldfish guard), 18 Dec; these 24 deals are now seen | spent |
 | 1719 | 24 | training round 2 fresh half (tr-r02, build tp-b2): cells 171901, 171902, 171911-171916, 171921-171926 (assigned 18 Dec before any use) | held-out |
+| 1720 | 24 | training round 3 fresh half (tr-r03, build tp-b4): cells 172001, 172002, 172011-172016, 172021-172026 (assigned 18 Dec before any use) | held-out |
