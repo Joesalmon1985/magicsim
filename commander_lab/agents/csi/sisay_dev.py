@@ -41,10 +41,15 @@ Behaviour (own turn, main phase, empty stack)
 ---------------------------------------------
 (a) Sisay is cast as soon as the engine offers her, unless a mana source in hand, cast first, makes Sisay on the
     battlefield AND a fetch payable on an earlier turn than casting Sisay now does (then that source is cast).
-    While a land play is offered and the land drop is unused, the land comes first.
-(b) The search is activated whenever the plan's next step is a fetch and the engine offers it; the plan's piece is
-    chosen at "Select a legendary permanent card with mana value less than N" (overrides the tutor-target advisers,
-    also for searches the reference pilot started).
+    While a land play is offered and the land drop is unused, the land comes first unless the plan's step is
+    payable without it.
+(b) The search is activated whenever the plan's next step is a fetch and the engine offers it, and also when the
+    plan takes no step this turn but the search is payable (its next piece is fetched early). At "Select a
+    legendary permanent card with mana value less than N" (also for searches the reference pilot started) every
+    candidate is put on the board in turn and the search run from there: the shortest plan wins (ties: Mount Doom
+    once the loop board is reachable). With no loop board in sight, power counts up to 5 (Emiel's mana value is 4),
+    then loop pieces, Gaea's Cradle, Mount Doom, other legends, Deadpool and Ertai last. Bodies from hand are only
+    pushed when the plan reaches the loop board.
 (c) With the plan's next step not available now, mana goes to plan pieces in hand, then to a tutor (Demonic Tutor,
     Eladamri's Call, Worldly Tutor) for the plan's next piece, before bodies or digs.
 (d) In our upkeep and draw step a tutor that would leave the plan's main-phase step (Sisay's cast or her search)
@@ -86,6 +91,7 @@ TUTORS = {"Demonic Tutor": "any", "Eladamri's Call": "creature", "Worldly Tutor"
           "Vampiric Tutor": "any", "Enlightened Tutor": "artifact_enchantment", "Chord of Calling": "creature",
           "Green Sun's Zenith": "green_creature"}
 CAST_TUTORS = ("Demonic Tutor", "Eladamri's Call", "Worldly Tutor")   # (c): fixed cost, the piece by name
+LOW_VALUE = ("Deadpool, Trading Card", "Ertai Resurrected")      # competitive/sisay.py LOW_VALUE_FETCHES
 MEM = "sisay_dev"
 HORIZON = 4
 NODE_CAP = 6000
@@ -888,8 +894,16 @@ def best_fetch(b: Board) -> tuple[str | None, Plan]:
     best = None
     for i, c in enumerate(cands):
         plan = search(b, first_fetch=c, cap=NODE_CAP // 3)
-        key = ((0, plan.turns, len(plan.steps)) if plan.goal else (1, -plan.power, len(plan.steps)),
-               0 if (c.name == DOOM and plan.goal) else 1, i)
+        if plan.goal:
+            key = (0, plan.turns, len(plan.steps), 0 if c.name == DOOM else 1, i)
+        else:
+            # no loop board in sight: power matters only up to 5 (Emiel, mana value 4, is the deck's dearest
+            # legend); then loop pieces, Gaea's Cradle, Mount Doom, other legends, the reference pilot's
+            # low-value pair (Deadpool, Ertai) last
+            rank = 0 if c.name in LOOP else 1 if c.name == CRADLE else 2 if c.name == DOOM else \
+                4 if c.name in LOW_VALUE else 3
+            after = b.power(b.colours | (c.colours if c.legendary else frozenset()))
+            key = (1, -min(after, 5), -min(plan.power, 5), rank, i)
         if best is None or key < best[0]:
             best = (key, c.name, plan)
     if best is None:
