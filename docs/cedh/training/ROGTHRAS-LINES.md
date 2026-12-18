@@ -125,3 +125,24 @@ happened there: the explicit first payment is what prevents them.
 * Whether the bridge offers a pool word plus tap entries in the mana_plan order the executor sends for every
   source (taken from Sisay's working pattern).
 * Decision counts per iteration are estimates from the records.
+
+## Size (replay of the records, decision by decision)
+
+Every RogThras seat in runs/tr-r01g-gf-* and runs/tr-r02-* (72 seats) replayed in order through the new pilot, own
+main-phase priority rows with an empty stack. A turn counts once per seat. "Diverged" means the new pilot chose
+differently from the recorded one on at least one such row; later rows still show the recorded board, so these are
+first-step counts, not finished lines.
+
+| line | turns with a step | diverged |
+|---|---|---|
+| win: Squirrel Girl engine | 4 | 3 |
+| win: Oboro + Talon + Cradle | 3 | 3 |
+| win: Samut + Squirrel army | 3 | 1 |
+| win: Witness + Snap + Cradle | 1 | 1 |
+| win: Finale | 1 | 0 |
+| dig: Squirrel Girl engine | 13 | 10 |
+| dig: Witness + Snap + Cradle | 6 | 2 |
+| dig: Oboro + Talon + Cradle | 5 | 5 |
+| planner (piece or tutor castable, recorded pilot did something else): Oboro line | | 27 |
+| planner: Squirrel Girl line | | 11 |
+| planner: Witness line | | 10 |
