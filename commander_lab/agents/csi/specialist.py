@@ -92,6 +92,11 @@ class CsiSpecialist(Specialist):
             named = self._consultation_name(ctx)
             if named:
                 return named
+        if ctx.kind == "mulligan":
+            # the opening-hand keep rule (keep.py): all four decks, with or without the card model
+            kept = self._keep_rule(ctx)
+            if kept:
+                return kept
         if not getattr(ctx, "csi_model_enabled", True):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
@@ -376,6 +381,19 @@ class CsiSpecialist(Specialist):
             return [self.rec({"choice": "yes"}, 500.0, f"sacrifice {what} ({fodder[0].name}): only {untapped} untapped "
                              f"mana source(s) for {{{n}}}", csi_level=2)]
         return []
+
+    def _keep_rule(self, ctx: Context) -> list[Recommendation]:
+        """keep.py's verdict on the opening hand (a mulligan, or a keep the reference's score would throw back); empty
+        when the pilot's own logic should decide. Switched off by csi_keep = 0."""
+        if not self.p("csi_keep", 1):
+            return []
+        from .keep import KeepRule
+        cards, commanders = getattr(ctx, "csi_deck", None) or ([], [])
+        hand = [h.name for h in ctx.view.hand]
+        v = KeepRule(ctx.catalogue, cards, commanders, self.params).decide(hand, (ctx.req.message or "").startswith("Mulligan for free"))
+        if v is None:
+            return []
+        return [self.rec({"choice": "yes" if v.mulligan else "no"}, 450.0, f"keep rule [{v.level}]: {v.why}", csi_level=4)]
 
     def _land_mulligan(self, ctx: Context, msg: str) -> list[Recommendation]:
         """Keep on an executable plan (research-notes heuristic 1, approved by Joe 17 Dec): the planner plays the hand
