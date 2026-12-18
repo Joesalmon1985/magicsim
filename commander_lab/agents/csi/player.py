@@ -674,6 +674,10 @@ class CsiPlayer(CompetitivePlayer):
         resolved for nothing). The reference keeps the shared code unchanged. A cast CSI verified as part of a
         win this turn is paid the way the model paid it (csi_payment)."""
         self._sac_entries = set()
+        if action.get("mana_plan") and action["mana_plan"] == ctx.memory.__dict__.get("csi_ordered_plan"):
+            # a plan whose order is its meaning: a pool filter's activation followed by its own payment from the pool
+            # (Kinnan's Finale with Stonework Packbeast); _tap_order would put the pool words first
+            return str(action["mana_plan"])
         if not self.model_enabled:
             return super()._mana_plan_for(ctx, st, action) or self._autotap_rescue(ctx, st, action)
         modelled = self._modelled_plan(ctx, st, action)

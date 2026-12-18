@@ -30,7 +30,10 @@ def try_resolve(req: DecisionRequest) -> Decision | None:
                                   "an activation (a channel land is offered as 'activate' once no land can be played)")
 
     if rt in (SELECT, INDEX) and legal.combat_phase is None:
-        if len(legal.choices) == 1 and not legal.can_pass:
+        # a name prompt that takes free text is not forced by its one listed name (tr-r03 g05-20cc: a stolen Demonic
+        # Consultation, the one listed name 'Shapeshifter' was chosen here and Kinnan's 86-card library was exiled)
+        free_text = "text=" in str(legal.respond_with or "")
+        if len(legal.choices) == 1 and not legal.can_pass and not free_text:
             only = legal.choices[0]
             key = only.get("id", only.get("index"))
             if key is not None:
