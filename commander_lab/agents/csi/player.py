@@ -312,6 +312,10 @@ class CsiPlayer(CompetitivePlayer):
                                "mana": st.mana.total}
         if getattr(ctx, "sisay_dev", None):
             details["sisay_dev"] = ctx.sisay_dev  # type: ignore[attr-defined]   (sisay_dev.py's plan)
+        rog = self.memory.__dict__.pop("rog_record", None)
+        if rog:
+            # RogThras's line planner (rogthras.py): the chosen line, its missing pieces, the step or the abandonment
+            details["rog_lines"] = rog
         if plan_event or self.turn_plan is not None:
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if strategy is not None:
@@ -334,6 +338,14 @@ class CsiPlayer(CompetitivePlayer):
                 verdict.action = {k: v for k, v in verdict.action.items() if k != "mana_plan"}
             if not mp and self._picker_takes_mana_ability(ctx, verdict.action):
                 verdict.action = dict(verdict.action, auto_tap=True)
+            if "Rograkh, Son of Rohgahh" in (self.commander_names or ()):
+                # RogThras X tutors (F-079): an explicit payment and the X it pays, so the engine cannot roll back
+                from .rogthras import guard_x_cast
+                gx = guard_x_cast(ctx, verdict.action)
+                if gx:
+                    verdict.action = {k: v for k, v in dict(verdict.action, mana_plan=gx[0]).items() if k != "auto_tap"}
+                    details["mana_plan"] = gx[0]
+                    details["rog_lines"] = dict(details.get("rog_lines") or {}, x_cast=gx[1])
         tag = f"[{strategy.name}] " if strategy is not None else ("[win] " if plan_rec is not None and kind == "priority" else "")
         return Decision(params=verdict.action, source=source, rationale=f"{tag}{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,

@@ -101,11 +101,13 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx)
+                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx)
             if ctx.kind == "ask":
-                return self._sisay_convert(ctx)
+                return self._sisay_convert(ctx) or self._rog_lines(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
-                return self._answer_target(ctx) or self._sisay_convert(ctx) or self._sisay_dev(ctx) or self._opp_choice(ctx) or self._stop_target(ctx)
+                return self._answer_target(ctx) or self._sisay_convert(ctx) or self._sisay_dev(ctx) or self._rog_lines(ctx) or self._opp_choice(ctx) or self._stop_target(ctx)
+            if ctx.kind in ("amount", "choose_ability"):
+                return self._rog_lines(ctx)
             return []
         remora = self._remora_upkeep(ctx)
         if remora:
@@ -655,6 +657,15 @@ class CsiSpecialist(Specialist):
             return []
         return [self.rec({"choice": choice_key(c)}, 400.0, f"cast Sisay from the command zone with {floating} "
                          f"floating: the engine's outlet (she fetches Mount Doom)", csi_level=3)]
+
+    def _rog_lines(self, ctx: Context) -> list[Recommendation]:
+        """RogThras's goal-directed lines (rogthras.py: line table, loop executor, development planner, X tutors);
+        nothing for the other decks."""
+        deck = getattr(ctx, "csi_deck", None)
+        if not deck or "Rograkh, Son of Rohgahh" not in (deck[1] or ()):
+            return []
+        from . import rogthras
+        return rogthras.evaluate(self, ctx)
 
     def _sisay_convert(self, ctx: Context) -> list[Recommendation]:
         """A running Derevi + Emiel loop converted to a Mount Doom kill with the arithmetic done first
