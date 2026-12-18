@@ -310,6 +310,8 @@ class CsiPlayer(CompetitivePlayer):
                                "stage": st.plan.stage if st.plan else None,
                                "lines": {s.line.id: s.stage for s in st.statuses if s.stage != "dormant"},
                                "mana": st.mana.total}
+        if getattr(ctx, "sisay_dev", None):
+            details["sisay_dev"] = ctx.sisay_dev  # type: ignore[attr-defined]   (sisay_dev.py's plan)
         if plan_event or self.turn_plan is not None:
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if strategy is not None:

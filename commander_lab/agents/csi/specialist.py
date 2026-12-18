@@ -101,11 +101,11 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx)
+                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx)
             if ctx.kind == "ask":
                 return self._sisay_convert(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
-                return self._answer_target(ctx) or self._sisay_convert(ctx) or self._opp_choice(ctx) or self._stop_target(ctx)
+                return self._answer_target(ctx) or self._sisay_convert(ctx) or self._sisay_dev(ctx) or self._opp_choice(ctx) or self._stop_target(ctx)
             return []
         remora = self._remora_upkeep(ctx)
         if remora:
@@ -661,6 +661,13 @@ class CsiSpecialist(Specialist):
         (sisay_convert.py; training round 1, Sisay 29ce, c617, 7e00, 3ac3)."""
         from . import sisay_convert
         return sisay_convert.evaluate(self, ctx)
+
+    def _sisay_dev(self, ctx: Context) -> list[Recommendation]:
+        """Sisay's development plan towards the loop board (sisay_dev.py; training round 2 F-061, F-062, F-067)."""
+        from . import sisay_dev
+        if getattr(getattr(ctx, "cedh", None), "deck", None) != "sisay" or not self.p("csi_sisay_dev", 1.0):
+            return []
+        return sisay_dev.evaluate(self, ctx)
 
     def _lethal_hold(self, ctx: Context) -> list[Recommendation]:
         """A lethal attack is on the board before our combat: no main-phase spell or activation that can tap the

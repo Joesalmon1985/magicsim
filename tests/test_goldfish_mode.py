@@ -27,6 +27,9 @@ def _agent(deck, name, cfg_name, goldfish=None):
     cfg = AgentConfig.load(ROOT / "configs/agents" / f"{cfg_name}.toml")
     if goldfish is not None:
         cfg.params["csi_goldfish"] = goldfish
+    # the rows probe the goldfish guard: Sisay's development planner (sisay_dev.py) is off, or it casts Sisay
+    # first on sisay-abrupt-decay (she is affordable there), which says nothing about the guard
+    cfg.params["csi_sisay_dev"] = 0
     a = CsiPlayer(config=cfg, catalogue=_catalogue())
     a.csi_params.decision_ms = 0
     cmd, decklist = deck_lines(deck)
