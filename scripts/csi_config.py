@@ -16,6 +16,7 @@ OUT = ROOT / "configs" / "agents" / "csi-001.toml"
 # every CSI-001 heuristic weight and threshold, exposed for future optimisation (brief section 21)
 CSI_PARAMS = [
     ("csi_enabled", 1, "CSI-001 card-centric pilot on (0: the reference pilot, unchanged)"),
+    ("sisay_convert_budget", 2990, "decisions Sisay's loop-to-win executor may plan for in one turn: just under the bridge's per-turn cut-off (bridge_max_interactions_per_turn, 3000 in the training configs)"),
     ("csi_goldfish", 0, "pure goldfish mode (loss-driven brief addendum 1): the earliest reliable win, with the multiplayer executioners (protect, disrupt, conserve) at weight 0 and the speed win mode; the win engine is the same code"),
     ("csi_model", 1, "the card model (Blue Farm, Kinnan) on; 0 for a deck it does not model: the reference play with the shared strategy experts (csi-001-basic)"),
     ("csi_depth", 6, "planner: actions searched per turn"),
