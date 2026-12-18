@@ -79,15 +79,33 @@ veto's existing exemption, so the loop can run in goldfish games without changin
 
 ## What the planner does
 
-With no win or dig, the planner ranks the engine lines by missing pieces (then line priority) and, for the nearest
-line with at most two missing, biases the turn at progress level (CSI level 5): play the missing land, cast the
-missing piece, or cast the tutor that finds it (X = the piece's mana value), and pick that piece at the tutor's
-prompt. Land searches (Crop Rotation, Sylvan Scrying, fetch lands) pick the line's missing land. The chosen line,
-its missing pieces and options go into `rog_lines.develop` in the plan JSON.
+With no win or dig and no engine assembled, the planner ranks the engine lines by missing pieces (then line
+priority) and, for the nearest line with at most two missing, biases the turn at progress level (CSI level 5): play
+the missing land, cast the missing piece, or cast the tutor that finds it (X = the piece's mana value), and pick that
+piece at the tutor's prompt. Finale of Devastation is kept as the finisher and never cast as a development tutor.
+On any library search during our turn (a tutor the reference cast, Crop Rotation, Sylvan Scrying, a fetch land)
+the nearest line's missing piece is picked if offered; with an engine already assembled, a finisher first. The
+chosen line, its missing pieces and options go into `rog_lines.develop` in the plan JSON.
 
-An X tutor that the engine rolls back (tr-r02 g01-ca4a seat 2 rows 81-83 and g01-93e0 seat 3 rows 268-270: the
-automatic payer tapped Shang-Chi's creature-only mana for the spell) is retried once on the same turn with a fresh
-explicit payment that leaves out the suspect sources (Shang-Chi, Mox Amber); never a second time.
+With Squirrel Girl on the battlefield, Samut, Hazoret's Champion can also arrive through Chord of Calling, Nature's
+Rhythm or Finale with X = 2; the simulation counts that route's mana and, when Enduring Vitality or Cryptolith Rite
+is the mana source, one lost attacker per mana spent.
+
+## X-cost tutors (F-079)
+
+Every X tutor cast on our turn carries an explicit mana_plan and the X it pays is announced at the X prompt
+(`guard_x_cast` in rogthras.py, called from csi/player.py), whether the planner or the reference chose the cast. The
+payment leaves out Shang-Chi (its two mana are for creature abilities) and Mox Amber, and any source the engine marks
+"Can't use activated abilities". The two rollbacks in the records:
+* tr-r02 g01-ca4a seat 2 rows 81-83: Chord of Calling X = 4 "mana 7" counted Shang-Chi's creature-only mana; the
+  explicit payment covers X = 2.
+* tr-r02 g01-93e0 seat 3 rows 268-270: Finale X = 11 "from exact mana (13 available)" counted Mox Diamond, switched
+  off by an opponent's Collector Ouphe; the explicit payment covers X = 10 (Gaea's Cradle counted as its 7 creatures).
+
+If the engine still rolls an X tutor back (it is back in hand on the same turn after its X was announced), it is
+recast once with a fresh payment; a second rollback ends it for the turn and the planner does not cast it again.
+In both recorded rollbacks the engine stopped listing the tutor as castable afterwards, so the retry could not have
+happened there: the explicit first payment is what prevents them.
 
 ## Reviewer claims checked against the records
 
