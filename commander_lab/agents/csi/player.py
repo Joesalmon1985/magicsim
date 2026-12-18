@@ -242,6 +242,10 @@ class CsiPlayer(CompetitivePlayer):
                 self.memory.unsupported[f"specialist_error:{sp.id}:{type(e).__name__}"] += 1
         if plan_rec is not None:
             recs = [plan_rec]
+        kab = (self.memory.__dict__.get("csi_kinnan") or {}).pop("abandoned", None)
+        if kab:
+            # the Kinnan loop executor had no step for the model's win: logged, not a silent hand-over
+            plan_event = "; ".join(x for x in (plan_event, f"Kinnan loop abandoned: {kab}") if x)
         recs = _prune_bulk(recs)
         if self.goldfish and plan_rec is None:
             # active goldfish: no counters, removal, bounce, theft or hate against opponents (goldfish.py); a line
@@ -443,8 +447,12 @@ class CsiPlayer(CompetitivePlayer):
             mv = next_action(plan, s, ctx.choices, list(ctx.view.stack or []), ctx.view.me.name, self.catalogue,
                              _acts_for_choice, opp_perms,
                              frozenset([ctx.view.me.name] + [o.name for o in ctx.view.opponents]))
-            if mv.kind in ("abandon", "done"):
+            if mv.kind in ("abandon", "done", "handover"):
                 plan.log.append(mv.reason)
+                if mv.kind == "handover":
+                    tp["handover"] = tp.get("handover", 0) + 1
+                    self.turn_plan = None
+                    return None, f"plan handed over: {mv.reason}"
                 if mv.kind == "done":
                     tp["done"] += 1
                     self.turn_plan = None

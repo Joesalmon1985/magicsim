@@ -140,7 +140,7 @@ def plan_development(s: AState, valuer: Any, catalogue: Any, relevant: set[str] 
 @dataclass
 class Move:
     """What the executor wants: take a choice, pass priority, or give the decision back (abandon / done)."""
-    kind: str                           # choice | pass | abandon | done
+    kind: str                           # choice | pass | abandon | done | handover (a loop executor finishes)
     choice: dict | None = None
     act: Act | None = None
     reason: str = ""
@@ -205,6 +205,12 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         if plan.steps and plan.steps[-1].act.card == "Underworld Breach":
             # the model counts the Breach loop as one action: the loop executor (breach_loop) runs it from here
             return Move("done", reason="Underworld Breach resolved: the loop executor takes over")
+        if plan.kind == "victory" and "kinnan_" in plan.objective:
+            # the model counts Kinnan's assembled engine as the win; the loop, the outlet and Finale are the Kinnan
+            # loop executor's (specialist._kinnan_step). The plan is handed over, not 'done' (tr-r01 g05-0fa8: three
+            # such plans read 'all steps taken' and the last one's Finale was never cast)
+            return Move("handover", reason=f"the engine is assembled, the win is not yet made: the Kinnan loop "
+                                           f"executor takes over ({plan.objective})")
         return Move("done", reason="all steps taken")
     st = plan.steps[plan.idx]
     trigger = any(str(it.get("name")) == ORACLE and it.get("ability_text") for it in ours)

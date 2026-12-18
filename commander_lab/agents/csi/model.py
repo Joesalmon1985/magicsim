@@ -116,6 +116,7 @@ class AState:
     library_size: int = 0
     battlefield: frozenset[str] = frozenset()   # names of our permanents (non-mana ones included)
     creatures: int = 0
+    tapped_bodies: int = 0            # our creatures that are tapped (they cannot attack: Kinnan's Finale attackers)
     artifacts: int = 0
     land_drop: bool = True
     life: int = 40
