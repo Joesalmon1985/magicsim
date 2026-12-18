@@ -19,6 +19,7 @@ Mana creatures cast this turn are summoning sick: their source untaps next turn.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 KINNAN = "Kinnan, Bonder Prodigy"
@@ -95,7 +96,12 @@ def check_win(s, catalogue: Any):
 
 # rocks the engine's colourless casts that tap for green at once (with Kinnan: two green, Finale's {G}{G}); Arcane
 # Signet makes the commander's colours, Mox Amber needs a legendary creature (Kinnan, Thrasios)
-GREEN_ROCKS = {"Arcane Signet": 2, "Talisman of Curiosity": 2, "Fellwar Stone": 2, "Mox Amber": 0, "Lotus Petal": 0}
+GREEN_ROCKS = {"Arcane Signet": 2, "Talisman of Curiosity": 2, "Fellwar Stone": 2, "Mox Amber": 0, "Lotus Petal": 0,
+               # colour converters of the list (decks/benchmark/cedh-pod-v1/kinnan.txt) the engine's colourless casts:
+               # Stonework Packbeast ('{2}: Add one mana of any color', no tap: any number of green), Simic Signet
+               # ('{1}, {T}: Add {G}{U}'), Springleaf Drum ('{T}, Tap an untapped creature you control: any color').
+               # Enduring Vitality needs {G}{G} itself; Birds of Paradise and Delighted Halfling need {G}
+               "Stonework Packbeast": 2, "Simic Signet": 2, "Springleaf Drum": 1}
 # creatures the engine's colourless casts: one more hasty attacker for Finale
 GENERIC_BODIES = {"Spellskite": 2, "Stonework Packbeast": 2}
 
@@ -107,7 +113,26 @@ def green_rock(s, name: str) -> bool:
         return "G" in (s.opp_colours or "")
     if name == "Mox Amber":
         return KINNAN in s.battlefield or THRASIOS in s.battlefield
+    if name == "Springleaf Drum":
+        return s.creatures - getattr(s, "tapped_bodies", 0) >= 1
     return True
+
+
+_POOL_FILTER = re.compile(r"^\s*\{(\d+)\}\s*(,\s*\{t\}\s*)?:\s*add (one mana of any colou?r|\{g\})", re.I)
+
+
+def pool_filter_cost(rules) -> int:
+    """The pool mana one green from this permanent's filter ability costs (0: none): '{2}: Add one mana of any color'
+    (Stonework Packbeast, no tap: repeatable) or '{1}, {T}: Add {G}{U}' (Simic Signet, once while untapped)."""
+    for r in rules or []:
+        m = _POOL_FILTER.match(str(r))
+        if m:
+            return int(m.group(1))
+    return 0
+
+
+def pool_filter_repeats(rules) -> bool:
+    return any(_POOL_FILTER.match(str(r)) and not _POOL_FILTER.match(str(r)).group(2) for r in rules or [])
 
 
 def attackers(s) -> int:

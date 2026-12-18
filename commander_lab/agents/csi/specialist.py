@@ -101,7 +101,7 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx)
+                return self._cast_guards(ctx) + self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx)
             if ctx.kind == "ask":
                 return self._sisay_convert(ctx) or self._rog_lines(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
@@ -135,8 +135,8 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "priority":
             stop = self._protect_win(ctx) or self._stop_win(ctx)
             if stop:
-                return stop
-            guard = self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
+                return self._cast_guards(ctx) + stop
+            guard = self._cast_guards(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             aim = self._answer_target(ctx) or self._opp_choice(ctx) or self._stop_target(ctx) or self._lock_target(ctx)
             if aim:
@@ -731,8 +731,11 @@ class CsiSpecialist(Specialist):
         BlueFarm's Consultation, the reference rule found nothing it wanted, fell back to 'Thrasios: not in our
         library' and exiled all 85 cards). A verified plan that needs the library gone names its own card first
         (the turn plan, level 1)."""
-        stack = list(ctx.view.stack or [])          # top last
-        if not stack or not _ours_item(ctx, stack[-1]) or str(stack[-1].get("name")) != "Demonic Consultation":
+        stack = list(ctx.view.stack or [])
+        # the resolving Consultation is at one end of the observed stack (the bridge lists it top first: tr-r03
+        # g05-20cc row 153, our stolen Consultation over BlueFarm's Oracle trigger)
+        ends = [stack[0], stack[-1]] if stack else []
+        if not any(_ours_item(ctx, it) and str(it.get("name")) == "Demonic Consultation" for it in ends):
             return []
         if any(_ours_item(ctx, it) and str(it.get("name")) == strat.ORACLE
                and (it.get("ability_text") or it.get("source_card")) for it in stack):
@@ -937,6 +940,54 @@ class CsiSpecialist(Specialist):
                          f"(executioner: {st.name})", csi_level=3)
                 for c in ctx.choices if c.get("action") == "cast" and _name(c) == "Pact of Negation"]
 
+    STEALS = frozenset({"Commandeer", "Misdirection", "Deflecting Swat", "Redirect Lightning", "Imp's Mischief"})
+    SELF_EXILE = frozenset({"Demonic Consultation", "Tainted Pact"})
+
+    def _cast_guards(self, ctx: Context) -> list[Recommendation]:
+        """Level-2 vetoes ('never') on casts that cannot work for us:
+        - stealing or redirecting an opposing Demonic Consultation or Tainted Pact without a Thassa's Oracle of ours
+          to win with: it exiles our library (tr-r03 g05-20cc rows 148-153: Commandeer took BlueFarm's
+          Consultation, the name prompt was forced and Kinnan's 86 cards went);
+        - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
+          'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
+          gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
+        out: list[Recommendation] = []
+        v = ctx.view
+        casts = [c for c in ctx.choices if c.get("action") == "cast"]
+        if not casts:
+            return out
+        stack = list(v.stack or [])
+        theirs = [it for it in stack if not _ours_item(ctx, it) and not it.get("ability_text")]
+        oracle = strat.ORACLE in {p.name for p in v.me.battlefield} or strat.ORACLE in {h.name for h in v.hand}
+        if any(str(it.get("name")) in self.SELF_EXILE for it in theirs) and not oracle:
+            cat = ctx.catalogue or {}
+            others = [it for it in theirs if str(it.get("name")) not in self.SELF_EXILE
+                      and "Creature" not in set((cat.get(str(it.get("name"))) or {}).get("types") or [])]
+            for c in casts:
+                # with another opposing noncreature spell to take, the target prompt can choose it (_answer_target)
+                if _name(c) in self.STEALS and not others:
+                    out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would hand us the opposing "
+                                        "Demonic Consultation / Tainted Pact: it exiles our library and we have no "
+                                        "Thassa's Oracle to win with", csi_level=2))
+        if any(any("no mana was spent to cast it, counter that spell" in str(r).lower() for r in (p.rules or []))
+               for o in v.opponents for p in o.battlefield):
+            from ..competitive.mana import parse_cost
+            from ..competitive.roles import role_of
+            from ..competitive.specialists import cedh
+            st = cedh(ctx)
+            for c in casts:
+                role = role_of(_name(c), ctx.catalogue)
+                free = role.get("free", "none")
+                if free in (None, "none", ""):
+                    continue
+                cost = role.get("cost") or str(c.get("mana_cost") or "")
+                if st is not None and cost and st.mana.can_pay(parse_cost(cost)):
+                    continue                        # paid with mana: Lavinia lets it be
+                out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} for its free alternative cost "
+                                    "is countered by an opponent's Lavinia-style trigger (no mana spent)",
+                                    csi_level=2))
+        return out
+
     DRAW_ACTIVATORS = frozenset({"Thrasios, Triton Hero"})
     LIBRARY_FLOOR = 8                     # cards left after every queued draw resolves
 
@@ -1138,7 +1189,7 @@ class CsiSpecialist(Specialist):
                 if total >= cost + reserve:
                     plan = pool_mana_plan(ctx, "{%d}" % cost) if cost else None
                     if cost and not plan:
-                        return self._kinnan_abandon(mem, f"{pay_plan}; {_name(c)} cannot be paid from the pool")
+                        return self._kinnan_abandon(mem, f"{pay_plan}; {_name(c)} cannot be paid from the pool", ctx)
                     mem["pools"] = []
                     return rec(c, f"cast {_name(c)} from the pool for Finale of Devastation ({pay_plan})", plan)
                 goal, why = cost + reserve, f"for {_name(c)} ({pay_plan})"
@@ -1146,12 +1197,12 @@ class CsiSpecialist(Specialist):
                     and any(kn.green_rock(s, n) for n in s.library):
                 finale = False                    # Thrasios digs for a green rock the engine casts
             else:
-                return self._kinnan_abandon(mem, pay_plan)
+                return self._kinnan_abandon(mem, pay_plan, ctx)
         if goal is not None:
             pass
         elif finale:
-            x, lands, g_pool, attackers = pay_plan
-            if total - g_pool >= x:
+            x, lands, g_pool, attackers, fcost = pay_plan
+            if total - g_pool >= x + fcost:
                 c = next((c for c in ctx.choices if _name(c) == kn.FINALE and c.get("action") == "cast"), None)
                 if c is None:
                     return []
@@ -1166,11 +1217,31 @@ class CsiSpecialist(Specialist):
                     left[k] -= 1
                     words.append(POOL_WORDS[k])
                 words += ["GREEN"] * g_pool
+                # a pool filter's activations (Stonework Packbeast, '{2}: Add one mana of any color'; tr-r03 g01-a31a:
+                # 32 colourless floating, Finale offered, the loop abandoned for 'no green') come first: each is the
+                # filter's id, then its cost from the pool for the nested payment; the colour prompt picks green
+                filt = [e for e in lands if e.startswith("filter:")]
+                rest = [e for e in lands if not e.startswith("filter:")]
+                pre: list[str] = []
+                for e in filt:
+                    _f, pid, n = e.split(":")
+                    for _ in range(int(n)):
+                        k = "C" if left.get("C", 0) > 0 else max((k for k in "WUBRG" if left.get(k, 0) > 0),
+                                                                 key=lambda k: left[k], default=None)
+                        if k is None:
+                            return []
+                        left[k] -= 1
+                        pre.append(POOL_WORDS[k])
+                    pre.insert(len(pre) - int(n), pid)
                 mem.update(finale_cast=True, x=x)
+                # X from the pool first, then the {G}{G}: each filter activation with its cost right after it
+                plan = ",".join(words + pre + rest)
+                if filt:
+                    ctx.memory.__dict__["csi_ordered_plan"] = plan
                 return rec(c, f"cast Finale of Devastation, X={x} from the pool, {{G}}{{G}} from "
-                              f"{g_pool} floating and {len(lands)} land(s); {attackers} hasty attackers for "
-                              f"{len(lives)} opponents", ",".join(words + lands))
-            goal, why = x + g_pool, f"for Finale X={x}"
+                              f"{g_pool} floating, {len(rest)} source(s) and {len(filt)} pool filter activation(s); "
+                              f"{attackers} hasty attackers for {len(lives)} opponents", plan)
+            goal, why = x + g_pool + fcost, f"for Finale X={x}"
         else:
             if s.library_size <= 2:
                 return []
@@ -1192,7 +1263,7 @@ class CsiSpecialist(Specialist):
         perm = next((p for p in v.me.battlefield if p.name == rock), None)
         c = next((c for c in ctx.choices if _name(c) == rock and c.get("action") == "activate"), None)
         if perm is None or c is None:
-            return self._kinnan_abandon(mem, f"{rock}'s ability is not offered ({why})")
+            return self._kinnan_abandon(mem, f"{rock}'s ability is not offered ({why})", ctx)
         if not perm.tapped:
             mem["tap"] = True
             return rec(c, f"tap {rock} for mana ({why}, goal {goal})")
@@ -1205,7 +1276,18 @@ class CsiSpecialist(Specialist):
             if op is not None and not op.tapped and oc is not None:
                 mem["tap"] = True
                 return rec(oc, f"tap {other} for mana to untap {rock} ({why}, goal {goal})")
-            return self._kinnan_abandon(mem, f"{rock} is tapped and the pool ({total}) cannot pay its untap")
+            # the first untap from our other sources, Simic Signet's filter included, keeping Finale's {G}{G}
+            # (tr-r03 g01-20b5 row 215: Transmute Artifact put Basalt in tapped, the reference's untap auto-paid with
+            # Shifting Woodland and Mana Confluence, skipped the Signet, the payment failed and the ability was gone)
+            keep = set(e.split(":")[1] if e.startswith("filter:") else e.split(":")[0] for e in pay_plan[1]) if isinstance(pay_plan, tuple) else set()
+            up = self._untap_plan(ctx, untap - total, keep, fl, reserve_green=kn.FINALE in s.hand
+                                  and not isinstance(pay_plan, tuple))
+            if up:
+                mem["tap"] = False
+                mem["pools"] = []
+                ctx.memory.__dict__["csi_ordered_plan"] = up
+                return rec(c, f"untap {rock} paying from the pool and other sources ({why}, goal {goal})", up)
+            return self._kinnan_abandon(mem, f"{rock} is tapped and the pool ({total}) cannot pay its untap", ctx)
         if mem.get("goal") != (goal, why):
             # a new goal (Finale found after the Thrasios draws): the pool's growth is measured afresh (pod round 1
             # g02-230e: the draws had held the pool at 6-7, Finale's build-up from 3 read as 'three untaps without
@@ -1216,7 +1298,7 @@ class CsiSpecialist(Specialist):
         hist.append(total)
         if len(hist) >= 4 and max(hist[-3:]) <= hist[-4]:
             # three untaps without the pool growing: the engine is not what the model thinks
-            return self._kinnan_abandon(mem, f"three untaps of {rock} without the pool growing ({why})")
+            return self._kinnan_abandon(mem, f"three untaps of {rock} without the pool growing ({why})", ctx)
         plan = pool_mana_plan(ctx, "{%d}" % untap)
         if not plan:
             return []
@@ -1242,6 +1324,7 @@ class CsiSpecialist(Specialist):
         cands = []
         nyx = 3 if kn.NYX in s.battlefield else 1
         bonus = 1 if kn.KINNAN in s.battlefield else 0
+        vitality = any(p.name == "Enduring Vitality" for p in v.me.battlefield)
         for p in v.me.battlefield:
             if p.tapped or p.name in (kn.BASALT, kn.GRIM):
                 continue
@@ -1255,24 +1338,47 @@ class CsiSpecialist(Specialist):
                 continue
             opts = taps.get(p.id) or []
             green = [o for o in opts if any("G" in u.colors for u in o.units)]
-            if not green:
+            if green:
+                o = min(green, key=lambda o: (o.pain, len(set().union(*(u.colors for u in o.units)))))
+                entry = f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id)
+                flex = len(opts) > 1 or len(set().union(*(u.colors for u in o.units))) > 1
+                pain = o.pain
+            elif kind == 2 and vitality:
+                # Enduring Vitality: our creatures have '{T}: Add one mana of any color'
+                entry, flex, pain = str(p.id), True, False
+            else:
                 continue
-            o = min(green, key=lambda o: (o.pain, len(set().union(*(u.colors for u in o.units)))))
-            cands.append((kind, o.pain, len(opts) > 1 or len(set().union(*(u.colors for u in o.units))) > 1,
-                          f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id), per))
+            # Springleaf Drum taps one of our creatures too: an attacker fewer
+            body = kind == 2 or p.name == "Springleaf Drum"
+            cands.append((kind, pain, flex, entry, per, body))
         cands.sort()
         bodies = 0
         while need > 0 and cands:
-            kind, _pain, _flex, entry, per = cands.pop(0)
+            kind, _pain, _flex, entry, per, body = cands.pop(0)
             lands.append(entry)
             need -= per
-            bodies += kind == 2
+            bodies += body
+        fcost = 0
+        if need > 0:
+            # a pool filter turns the engine's colourless into green, one activation a pip, untapped or not
+            for p in v.me.battlefield:
+                rules = p.rules or (p.card or {}).get("rules") or []
+                n = kn.pool_filter_cost(rules)
+                repeat = kn.pool_filter_repeats(rules)
+                if not n or (not repeat and (p.tapped or any(e.endswith(str(p.id)) for e in lands))):
+                    continue
+                while need > 0:
+                    lands.append(f"filter:{p.id}:{n}")
+                    fcost += n
+                    need -= 1
+                    if not repeat:
+                        break
         if need > 0:
             return "no green for Finale's {G}{G} besides the engine"
         attackers = sum(1 for p in v.me.battlefield if p.is_creature and not p.tapped) + 1 - bodies
         if attackers < len(lives):
             return f"attackers: {attackers} hasty attacker(s) for {len(lives)} opponents"
-        return x, lands, g_pool, attackers
+        return x, lands, g_pool, attackers, fcost
 
     def _finale_prep(self, ctx: Context, s: AState, why: str):
         """What the engine's colourless casts so Finale can be paid or kill: a green rock for 'no green', a body for
@@ -1288,12 +1394,76 @@ class CsiSpecialist(Specialist):
                 return c, table[_name(c)]
         return None
 
-    def _kinnan_abandon(self, mem: dict, reason: str) -> list[Recommendation]:
+    def _kinnan_abandon(self, mem: dict, reason: str, ctx: Context | None = None) -> list[Recommendation]:
         """The Kinnan loop has no step while the model says the engine wins: the reason is kept for the decision
-        record (player: turn_plan event), never a silent hand-over to the advisers."""
+        record (player: turn_plan event), never a silent hand-over to the advisers. An abandoned loop makes no more
+        mana: the monoliths' activations are vetoed while mana floats (tr-r03 g01-a31a: CSI abandoned at row 178,
+        the reference's loop executor kept untapping Basalt to a pool of 32 that nothing spent)."""
         mem["abandoned"] = reason
         mem.setdefault("log", []).append(reason)
-        return []
+        if ctx is None:
+            return []
+        from ..competitive.combo import pool
+        if not sum(pool(ctx).values()):
+            return []
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"Kinnan loop abandoned ({reason}): no more mana from "
+                         f"{_name(c)}", csi_level=3)
+                for c in ctx.choices if c.get("action") == "activate" and _name(c) in (kn.BASALT, kn.GRIM)]
+
+    def _untap_plan(self, ctx: Context, need: int, keep: set, fl: dict, reserve_green: bool) -> str | None:
+        """A mana_plan paying a monolith's untap: the pool first, then other untapped sources (each filter with the
+        land that pays its {1} right after it), never the monoliths, the sources in `keep` (Finale's {G}{G}), or,
+        with `reserve_green`, the first two green sources. None when they cannot pay."""
+        from ..competitive.mana import _taps as mana_taps, is_filter_source
+        from ..competitive.specialists import cedh
+        st = cedh(ctx)
+        if st is None:
+            return None
+        v = ctx.view
+        taps = mana_taps(v, st.mana)
+        bonus = 1 if any(p.name == kn.KINNAN for p in v.me.battlefield) else 0
+        nyx = 3 if any(p.name == kn.NYX for p in v.me.battlefield) else 1
+        words = [POOL_WORDS[k] for k, n in fl.items() for _ in range(n)]
+        lands, others, filters = [], [], []
+        greens_kept = 0
+        for p in v.me.battlefield:
+            if p.tapped or p.name in (kn.BASALT, kn.GRIM) or str(p.id) in keep:
+                continue
+            if p.is_creature and p.summoning_sick:
+                continue
+            rules = p.rules or (p.card or {}).get("rules") or []
+            per = nyx + (0 if p.is_land else bonus)
+            if is_filter_source(rules):
+                m = re.search(r"add ((?:\{[wubrgc]\})+)", " ".join(rules), re.I)
+                filters.append((str(p.id), per * (len(re.findall(r"\{", m.group(1))) if m else 1)))
+                continue
+            opts = taps.get(p.id) or []
+            if not opts:
+                continue
+            if reserve_green and greens_kept < 2 and any("G" in u.colors for o in opts for u in o.units):
+                greens_kept += 1
+                continue
+            o = min(opts, key=lambda o: (o.pain, -len(o.units)))
+            entry = f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id)
+            (lands if p.is_land and not p.is_creature else others).append((o.pain, entry, per * len(o.units)))
+        lands.sort()
+        others.sort(key=lambda t: (t[0], -t[2]))
+        plan: list[str] = []
+        left = need
+        for fid, out in filters:
+            if left <= 0 or not lands:
+                break
+            payer = lands.pop(0)                 # the filter's {1}
+            plan += [fid, payer[1]]
+            left -= out
+        for _pain, entry, n in lands + others:
+            if left <= 0:
+                break
+            plan.append(entry)
+            left -= n
+        if left > 0:
+            return None
+        return ",".join(words + plan)
 
     def _kinnan_prompt(self, ctx: Context) -> list[Recommendation]:
         """The Kinnan loop's prompts: the monolith's mana ability when tapping it, Finale's X, green from a dual
@@ -1313,6 +1483,14 @@ class CsiSpecialist(Specialist):
             if c is not None:
                 return [self.rec({"choice": choice_key(c)}, 1000.0, f"Kinnan loop: the monolith's {want} ability",
                                  csi_level=1)]
+        if mem.get("finale_cast") and ctx.kind != "amount" and (low.startswith("pick a mana color")
+                                                               or low.startswith("select a color of mana")):
+            # the filter's colour (Stonework Packbeast) while Finale's {G}{G} is being paid
+            c = next((c for c in ctx.choices if str(c.get("name") or c.get("description") or "").lower() == "green"),
+                     None)
+            if c is not None:
+                return [self.rec({"choice": choice_key(c)}, 1000.0, "Kinnan loop: green from the filter for Finale's "
+                                 "{G}{G}", csi_level=1)]
         if low.startswith("choose which mana to produce") and mem.get("finale_cast") and "finale" in low:
             c = next((c for c in ctx.choices if "green" in str(c.get("description") or c.get("name") or "").lower()
                       or "{g}" in str(c.get("description") or c.get("name") or "").lower()), None)
