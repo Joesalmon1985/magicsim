@@ -129,3 +129,81 @@ def test_plan_raises_power_before_the_loop_pieces_when_sisay_is_small():
     assert plan.steps[0] == (0, "cast", SISAY)
     assert fetched == ["Ragavan, Nimble Pilferer", "Lotho, Corrupt Shirriff", "Derevi, Empyrial Tactician",
                        "Emiel the Blessed"], plan.summary()
+
+
+# ---- stage 2: fetch targets and search activation -------------------------------------------------------------------
+
+@pytest.mark.parametrize("key,recorded,planned", [
+    ("7d53-1072", "Ioreth of the Healing House", "Mount Doom"),   # Derevi in hand, Emiel and Cradle out
+    ("9d37-493", "Tyvar, Jubilant Brawler", "Gaea's Cradle"),     # Derevi, Emiel out; no net-positive source
+    ("6265-246", "Emiel the Blessed", "Gaea's Cradle"),
+])
+def test_search_prompt_takes_the_plans_piece(key, recorded, planned):
+    row = ROWS[key]
+    assert row["message"].startswith("Select a legendary permanent card with mana value less than")
+    assert _picked(row, type("D", (), {"params": row["decision"]})()).get("name") == recorded
+    d, plan = _decide(row)
+    assert _picked(row, d).get("name") == planned, d.rationale
+    assert plan and plan["target"] == planned and plan["next"].startswith("fetch "), plan
+
+
+def test_search_prompt_keeps_emiel_when_it_is_the_plans_piece():
+    """a67a row 272: the recorded priority rationale named Tyvar (row 269) but the prompt took Emiel, which is also
+    the plan's piece (reviewer's F-062 claim not borne out at the prompt)."""
+    d, plan = _decide(ROWS["a67a-272"])
+    assert _picked(ROWS["a67a-272"], d).get("name") == "Emiel the Blessed"
+    assert plan["target"] == "Emiel the Blessed"
+
+
+def test_payable_search_is_activated_for_the_plans_piece():
+    """1fb4 row 143 (gf; the first turn the engine offers the search): the record played a land and the search went
+    unused all turn; now Sisay fetches Derevi with an intent naming it, and the plan is in the record."""
+    row = ROWS["1fb4-143"]
+    assert not _is_search(_picked(row, type("D", (), {"params": row["decision"]})()))
+    d, plan = _decide(row)
+    assert _is_search(_picked(row, d)), d.rationale
+    assert "Sisay fetches Derevi, Empyrial Tactician" in d.rationale
+    assert plan["next"] == "fetch Derevi, Empyrial Tactician" and plan["turns_to_loop"] == 1, plan
+
+
+def test_a67a_search_names_emiel_one_fetch_from_the_loop():
+    """a67a row 269: Derevi and Mount Doom out, Emiel the missing piece."""
+    d, plan = _decide(ROWS["a67a-269"])
+    assert _is_search(_picked(ROWS["a67a-269"], d))
+    assert plan["next"] == "fetch Emiel the Blessed", plan
+
+
+def test_no_activation_when_the_search_is_not_offered():
+    """1fb4 row 95 (gf): Sisay out, four mana, the engine offers no search. No activation, and with no loop board
+    in sight the planner leaves the hand's bodies to the reference pilot (it chose Rhystic Study)."""
+    row = ROWS["1fb4-95"]
+    d, plan = _decide(row)
+    assert not _is_search(_picked(row, d))
+    assert d.params == row["decision"], d.rationale
+    assert plan is not None and plan["goal"] is False
+
+
+def test_loop_board_is_handed_to_sisay_convert_unchanged():
+    """29ce row 254 (training round 1): Derevi and Emiel out, the executor fetches Mount Doom. The planner adds
+    nothing."""
+    from commander_lab.agents.csi import sisay_dev as sd
+    row = dict(LOOP_ROWS["29ce-254"], _source="tr-r01-gf-seen-single")
+    real = sd.evaluate
+    calls = []
+
+    def spy(spec, ctx):
+        out = real(spec, ctx)
+        calls.append(out)
+        return out
+    sd.evaluate = spy
+    try:
+        d, plan = _decide(row)
+    finally:
+        sd.evaluate = real
+    assert "sisay convert: Sisay finds Mount Doom" in d.rationale
+    assert plan is None and all(c == [] for c in calls)
+
+
+def test_nothing_on_an_opponents_turn():
+    d, plan = _decide(ROWS["a67a-266"])
+    assert plan is None and d.params == {"choice": "no"}
