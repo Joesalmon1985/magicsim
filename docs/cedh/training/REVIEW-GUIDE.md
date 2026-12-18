@@ -1,0 +1,49 @@
+# Guide for game review agents
+
+You review losing seats of one training round, one batch at a time. You change no code, run no games, and write
+only the verdict file you are given. Read `PROGRAMME.md` (the three questions and the verdict format) and
+`FINDINGS.md` (known root causes: reuse a row's ID in `root_cause` when a loss shows the same thing) first.
+
+## Inputs for each losing seat
+
+- Its entry in `runs/<round>/losses.json`: cell, mode, game folder, seat number, digest path.
+- The digest (`runs/<round>-<cell>/reviews/<game>-<seat>.md`): opening hand, each own turn's hand, untapped
+  sources, what it did and why, every opposing spell it held priority over, and the winner's last plays.
+- The deck's list in `decks/benchmark/cedh-pod-v1/<deck>.txt`. **Never assume a card that is not in the list.**
+- The deck's lines: `data/cedh/lines.toml`, `docs/cedh/strategy-guides.md`, `docs/cedh/combination-catalogue.md`.
+- When the digest is not enough, the seat's own records, compactly:
+  `.venv\Scripts\python.exe scripts\rec_view.py <game folder> <seat name> --turn A-B [--full]`
+  (`--turn` is the round number shown in the digest; `--rows A-B` picks record lines; `--full` adds the opponents'
+  boards and graveyards as the seat saw them). Do not load whole `.jsonl` files.
+- A readable whole-game timeline, only when needed: `scripts\game_timeline.py <game folder> --out <file>`.
+
+## How to work a seat
+
+1. **Question 1.** Go turn by turn from the opening hand. At each own turn ask: with this hand, battlefield,
+   graveyard and mana, is there a win this turn through any line the list supports? If not, was the turn's
+   development the fastest way to one (land choice, mana order, tutor target, what was left uncast, mana left
+   unspent)? Note the earliest turn a win could realistically have been attempted and the exact sequence.
+2. **Question 2.** Check that sequence: every cost payable from the sources shown, timing legal, cards where you
+   say they are. In interactive games say what the opponents could visibly do about it. Label it demonstrated
+   (the records show every step was available), plausible, or unsupported.
+3. **Question 3** (interactive games only; `n/a` in goldfish). Go through every opposing spell the seat held
+   priority over, not just the last. Was the winner's engine, tutor, shield or finisher answerable with what the
+   seat held or could have held? Which of the four: threat not recognised, answer not identified, answer not
+   executed, resources spent earlier.
+4. One verdict line per seat, in the format in `PROGRAMME.md`. Cite record rows for anything you call a mistake.
+
+## Standards
+
+- Judge the pilot only by what its seat could see. You may read everything, but a proposed rule that needs an
+  opponent's hand, a library's order, a future draw or a seed is not a finding.
+- Prefer "uncertain" and `escalate: true` to a confident guess. Escalate anything about a multi-step combo line,
+  a rules question, or a loss where two specialists seem to disagree.
+- Write `root_cause` as a general capability gap ("does not count Treasure tokens as mana for the win search"),
+  never as a description of one game.
+- A loss with nothing to improve is a valid verdict (`category: none`). Do not invent mistakes.
+- Drawn, stalled and failed games are not losses: skip them.
+
+## What to return to the overseer
+
+A message of at most 300 words: seats reviewed, counts by category, the root causes seen more than once (with the
+number of seats each), and the escalated seats with one line each. The detail lives in the verdict file.
