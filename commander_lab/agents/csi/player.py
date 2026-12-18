@@ -185,7 +185,11 @@ class CsiPlayer(CompetitivePlayer):
             ctx.cedh = None  # type: ignore[attr-defined]
             self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
         csi = None
+        if kind == "priority":
+            self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
         plan_rec, plan_event = self._plan_execute(ctx, kind)
+        if kind == "priority" and plan_rec is None and "csi_defend" not in self.memory.__dict__:
+            self._loop_defence(ctx)
         if self.csi_valuer is not None:
             self.csi_valuer.start_decision()
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
@@ -204,7 +208,8 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority" and plan_rec is None:
             # the strategy layer (strategy.py): one overall strategy for this decision, from public information
             try:
-                strategy = choose_strategy(view, kind, csi, ctx.choices, self.catalogue, self.strategy_weights())
+                strategy = choose_strategy(view, kind, csi, ctx.choices, self.catalogue, self.strategy_weights(),
+                                           defend=self.memory.__dict__.get("csi_defend"))
                 ss = self.csi_stats.setdefault("strategies", {})
                 ss[strategy.name] = ss.get(strategy.name, 0) + 1
             except Exception as e:  # noqa: BLE001
@@ -259,6 +264,16 @@ class CsiPlayer(CompetitivePlayer):
         if verdict.fallback or kind == "unknown":
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
         self._remember(ctx, verdict.action)
+        if kind == "priority":
+            self._note_answer_intent(ctx, verdict)
+            ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
+            if ch is not None and ch.get("action") == "cast" and decided_level(verdict) == 1 and verdict.lead == "csi":
+                # a win step's cast (a plan step, the Kinnan loop's Finale ...): defended if an opponent aims at it
+                wc = self.memory.__dict__.get("csi_win_casts")
+                if not wc or wc[0] != view.turn:
+                    wc = (view.turn, set())
+                    self.memory.__dict__["csi_win_casts"] = wc
+                wc[1].add(str(ch.get("name")))
         if kind == "priority" and verdict.action.get("choice") not in (None, "no"):
             # our noncreature casts this turn, for Deafening Silence (state.build_state)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
@@ -316,6 +331,73 @@ class CsiPlayer(CompetitivePlayer):
         return Decision(params=verdict.action, source=source, rationale=f"{tag}{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
+
+    def _loop_defence(self, ctx: Context) -> None:
+        """A win step cast this turn outside a turn plan (the Kinnan loop executor's Finale of Devastation) with an
+        opposing spell aimed at it: the same defence as a plan's (turnplan.win_spell_defence), for the protect
+        executioner. Never in goldfish mode."""
+        wc = self.memory.__dict__.get("csi_win_casts")
+        if self.goldfish or not wc or wc[0] != ctx.view.turn or not ctx.view.stack:
+            return
+        from .interaction import answer_options
+        from .turnplan import win_spell_defence
+        opp_perms = frozenset(p.name for o in ctx.view.opponents for p in o.battlefield)
+        g = win_spell_defence(list(ctx.view.stack), ctx.view.me.name, set(wc[1]), opp_perms,
+                              frozenset([ctx.view.me.name] + [o.name for o in ctx.view.opponents]))
+        if g is None or g[0] != "open":
+            return
+        opts = answer_options(ctx, g[1], True)
+        if opts:
+            self.memory.__dict__["csi_defend"] = (ctx.view.turn, g[2], dict(g[1]), [cn for _c, cn, _h in opts])
+
+    def _note_answer_intent(self, ctx: Context, verdict) -> None:
+        """A counter, bounce-as-counter, theft or redirect cast while an opposing spell is on the stack: remember the
+        stack object it was cast for, so its target prompt(s) choose that object (tr-r02 g01-3c87 row 323: Sink into
+        Stupor was cast to 'counter Commandeer (danger 9.0)', and the target prompt that followed took Kinnan, Bonder
+        Prodigy, the reference's most dangerous permanent). The object is the one the deciding recommendation names
+        (a 'target' feature: the stack specialist, the protect / stop-win experts), else the defended threat, else
+        the topmost opposing spell the card can answer. Seat-visible stack only; kept for this turn."""
+        from ..competitive.roles import role_of
+        from ..competitive.specialists import counter_applies
+        from .specialist import _ours_item
+        mem = self.memory.__dict__
+        ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
+        if ch is None or ch.get("action") != "cast":
+            return
+        card = str(ch.get("name") or "")
+        role = role_of(card, self.catalogue)
+        if role.adviser not in ("counterspell", "redirect"):
+            return
+        stack = list(ctx.view.stack or [])          # top last
+        theirs = [it for it in stack if not _ours_item(ctx, it)]
+        if not theirs:
+            return
+        named = [str(c.get("features", {}).get("target")) for c in verdict.contributions
+                 if isinstance(c.get("features"), dict) and c["features"].get("target")]
+        d = mem.get("csi_defend")
+        if d and d[0] == ctx.view.turn:
+            named.append(str(d[2].get("name")))
+        for key in ("csi_counter_target",):
+            m = mem.get(key)
+            if m and m[0] == ctx.view.turn:
+                named.append(str(m[1]))
+        m = (mem.get("cedh_counter_target") or {}).get(ctx.view.turn)
+        if m:
+            named.append(str(m))
+        target = None
+        for n in named:
+            target = next((it for it in reversed(theirs) if str(it.get("name")) == n), None)
+            if target is not None:
+                break
+        if target is None and not named:
+            redirect = role.adviser == "redirect"
+            target = next((it for it in reversed(theirs) if (len(it.get("targets") or []) == 1 if redirect
+                                                             else counter_applies(ctx, card, it))), None)
+        if target is None:
+            mem.pop("csi_answer_intent", None)
+            return
+        mem["csi_answer_intent"] = {"turn": ctx.view.turn, "card": card, "target": str(target.get("name")),
+                                    "redirect": role.adviser == "redirect", "picked": False}
 
     # -- the committed turn plan (turnplan.py) -----------------------------------------------------------------------
     def _plan_state(self, ctx: Context):
@@ -447,6 +529,21 @@ class CsiPlayer(CompetitivePlayer):
             mv = next_action(plan, s, ctx.choices, list(ctx.view.stack or []), ctx.view.me.name, self.catalogue,
                              _acts_for_choice, opp_perms,
                              frozenset([ctx.view.me.name] + [o.name for o in ctx.view.opponents]))
+            if mv.kind == "defend":
+                # an opposing spell aimed at the plan's spell: the plan is kept while an answer can be cast now, and
+                # the protect executioner (strategy.our_win_under_counter, specialist._protect_win) casts it; the
+                # plan resumes when our spell resolves. Goldfish mode never defends (its opponents cast nothing:
+                # the plan is abandoned as before, and the goldfish veto on counters is untouched)
+                from .interaction import answer_options
+                opts = [] if self.goldfish else answer_options(ctx, mv.threat or {}, plan.kind == "victory")
+                if not opts:
+                    plan.log.append(mv.fallback)
+                    return None, self._plan_abandon(mv.fallback)
+                names = [cn for _c, cn, _how in opts]
+                self.memory.__dict__["csi_defend"] = (ctx.view.turn, mv.guarded, dict(mv.threat or {}), names)
+                tp["defended"] = tp.get("defended", 0) + 1
+                plan.log.append(f"defend: {mv.reason}")
+                return None, f"plan kept: {mv.reason}; answers castable: {', '.join(names)}"
             if mv.kind in ("abandon", "done", "handover"):
                 plan.log.append(mv.reason)
                 if mv.kind == "handover":

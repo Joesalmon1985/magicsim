@@ -14,7 +14,9 @@ this turn, and which sequence of actions does it?" once, at a planning point, an
 * the **monitor** checks before each step that the game still matches the plan: the previous cast was not undone
   (a refused payment), no opponent's spell or ability waits on the stack, the step is offered and the model can
   still pay for it and time it. Any mismatch abandons the plan with its reason, and the decision is planned
-  afresh from the state the game is actually in.
+  afresh from the state the game is actually in. One exception: opposing spells aimed at the plan's own spell on
+  the stack (a counter, a theft) are defended, not abandoned to, while an answer can be cast (Move 'defend': the
+  protect executioner casts it, and the plan waits for it and resumes; tr-r02 g04-2cec, g01-3c87).
 
 Nothing here reads hidden information: plans are built from the seat-visible model state (state.build_state).
 """
@@ -144,6 +146,9 @@ class Move:
     choice: dict | None = None
     act: Act | None = None
     reason: str = ""
+    threat: dict | None = None          # defend: the opposing stack item aimed at the plan's spell
+    guarded: str = ""                   # defend: our spell it is aimed at
+    fallback: str = ""                  # defend: the abandon reason if no answer can be cast
 
 
 # opposing permanents whose abilities on the stack do interfere with a plan (a trigger or ability from any other
@@ -166,6 +171,57 @@ def _harmless_trigger(it: dict, opp_permanents: frozenset[str], players: frozens
         if not (n.endswith("(you)") or n in players):
             return False
     return True
+
+
+def _defence(plan: TurnPlan, stack: list[dict], ours: list[dict], threats: list[dict]):
+    """A victory plan's spell on the stack with opposing spells aimed at it (tr-r02 g04-2cec: Flare of Denial on
+    our Green Sun's Zenith for Thrasios; g01-3c87: Commandeer on our Basalt Monolith; the plan was abandoned with
+    Pact of Negation, Force of Negation, Sink into Stupor in hand). The targets are read from the stack (public).
+    ('open', threat, our spell) for the topmost opposing spell aimed at the plan's spell, or at an answer of ours
+    above it (a counter war), that no answer of ours covers yet; ('covered', threat, '') when every such spell
+    has an answer of ours above it; None when any opposing item is not aimed at them (the plan is abandoned, as
+    before)."""
+    if plan.kind != "victory" or not threats:
+        return None
+    issued = {st.act.card for st in plan.steps[:plan.idx] if st.act.kind in ("cast", "escape", "flashback")}
+    return _defence_of(issued, stack, ours, threats)
+
+
+def win_spell_defence(stack: list[dict], me: str, issued: set[str], opp_permanents: frozenset[str] = frozenset(),
+                      players: frozenset[str] = frozenset()):
+    """_defence for a win step cast outside a turn plan (the Kinnan loop executor's Finale of Devastation, tr-r01
+    g01-997c row 854: An Offer You Can't Refuse on it with Pact of Negation and Sink into Stupor offered, and the
+    pilot passed). `issued`: the names of our spells cast this turn as a win step; stack top last."""
+    ours = [it for it in stack if (it.get("controller") or it.get("owner")) in (None, me)]
+    theirs = [it for it in stack if not any(it is o for o in ours)]
+    threats = [it for it in theirs if not _harmless_trigger(it, opp_permanents, players)]
+    if not threats:
+        return None
+    return _defence_of(issued, stack, ours, threats)
+
+
+def _defence_of(issued: set[str], stack: list[dict], ours: list[dict], threats: list[dict]):
+    from .interaction import names_target
+    mine = {id(it) for it in ours}
+    pos = [i for i, it in enumerate(stack) if id(it) in mine and not it.get("ability_text")
+           and str(it.get("name")) in issued]
+    if not pos:
+        return None
+    guarded = [str(it.get("name")) for i, it in enumerate(stack) if i >= min(pos) and id(it) in mine
+               and not it.get("ability_text")]
+    idx = {id(it): i for i, it in enumerate(stack)}
+    open_ = []
+    for it in threats:
+        if not any(names_target(it, n) for n in guarded):
+            return None
+        i = idx.get(id(it), -1)
+        if not any(j > i and id(stack[j]) in mine and names_target(stack[j], str(it.get("name")))
+                   for j in range(len(stack))):
+            open_.append(it)
+    if not open_:
+        return "covered", threats[-1], ""
+    t = max(open_, key=lambda it: idx.get(id(it), -1))   # the topmost resolves first
+    return "open", t, next(n for n in guarded if names_target(t, n))
 
 
 def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict], me: str, catalogue: Any,
@@ -197,7 +253,16 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         # Study or The Queen of Dale trigger; let it resolve and go on with the plan
         return Move("pass", reason=f"waiting for {theirs[-1].get('name')}'s trigger to resolve")
     if theirs:
-        return Move("abandon", reason=f"opponent interaction: {theirs[0].get('name')} on the stack")
+        reason = f"opponent interaction: {theirs[0].get('name')} on the stack"
+        guard = _defence(plan, stack, ours, [it for it in theirs if it not in harmless])
+        if guard is not None:
+            kind, threat, guarded = guard
+            if kind == "covered":
+                # our answer is on the stack above every opposing spell aimed at the plan: let it resolve
+                return Move("pass", reason=f"waiting for our answer to {threat.get('name')} to resolve")
+            return Move("defend", reason=f"{threat.get('name')} on the stack aimed at our {guarded}", threat=threat,
+                        guarded=guarded, fallback=reason)
+        return Move("abandon", reason=reason)
     if plan.idx >= len(plan.steps):
         if ours:
             # the last step still on the stack: its search, pile or loop follows the plan once it resolves
@@ -281,4 +346,4 @@ def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
 
 
 __all__ = ["Move", "REVEALS", "SCRIPTABLE", "Step", "TurnPlan", "make_plan", "next_action", "plan_development",
-           "prompt_pick", "ORACLE"]
+           "prompt_pick", "win_spell_defence", "ORACLE"]

@@ -274,9 +274,14 @@ def _wins_now(spell: str, battlefield: set[str]) -> bool:
                for _i, pc, _o in combo_lines())
 
 
-def our_win_under_counter(view: Any, choices: list[dict[str, Any]], catalogue: Any = None):
+def our_win_under_counter(view: Any, choices: list[dict[str, Any]], catalogue: Any = None, defend: Any = None):
     """(our spell, their counter, castable counters) when one of our line's spells is on the stack under an opposing
-    counterspell, else None."""
+    counterspell, else None. `defend`: the plan monitor's (turn, our spell, their stack item, castable answers) for
+    this decision: a verified-win plan's spell on the stack with an opposing spell aimed at it (turnplan._defence).
+    Round tr-r02 g04-2cec: Flare of Denial on the plan's Green Sun's Zenith matched neither test below (a tutor is
+    no line piece, Flare is not in the counters table) and the plan was abandoned to 'conserve'."""
+    if defend and defend[0] == getattr(view, "turn", None):
+        return str(defend[1]), str((defend[2] or {}).get("name")), sorted(defend[3])
     me = view.me.name
     stack = list(view.stack or [])    # the pilot's view: top LAST (player.decide reverses the observation's order)
     pieces = {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
@@ -298,7 +303,7 @@ def our_win_under_counter(view: Any, choices: list[dict[str, Any]], catalogue: A
 
 
 def signals(view: Any, kind: str, csi: Any | None, choices: list[dict[str, Any]],
-            catalogue: Any = None) -> dict[str, Strategy]:
+            catalogue: Any = None, defend: Any = None) -> dict[str, Strategy]:
     """Each executioner's case for this decision: a Strategy whose `signal` (0-1) says how much the position calls
     for it. Read from public information only."""
     answers = held_answers(view)
@@ -307,7 +312,7 @@ def signals(view: Any, kind: str, csi: Any | None, choices: list[dict[str, Any]]
     board = board_threats(view, catalogue)
     combat = combat_threats(view)
     allt = threats + board + combat
-    prot = our_win_under_counter(view, choices, catalogue)
+    prot = our_win_under_counter(view, choices, catalogue, defend)
     if prot is not None:
         spell, counter, castable = prot
         out["protect"] = Strategy("protect", f"our {spell} under {counter}" + (
@@ -346,12 +351,12 @@ def signals(view: Any, kind: str, csi: Any | None, choices: list[dict[str, Any]]
 
 
 def choose(view: Any, kind: str, csi: Any | None, choices: list[dict[str, Any]], catalogue: Any = None,
-           weights: dict[str, float] | None = None) -> Strategy:
+           weights: dict[str, float] | None = None, defend: Any = None) -> Strategy:
     """The executioner for this decision: the highest weight x signal (ties: the order of EXECUTIONERS). `csi` is
     the strategic context (None for a deck CSI does not model); `weights` the deck's sw_* values from its config."""
     w = dict(DEFAULT_WEIGHTS)
     w.update(weights or {})
-    cands = signals(view, kind, csi, choices, catalogue)
+    cands = signals(view, kind, csi, choices, catalogue, defend)
     best = max(cands.values(), key=lambda s: (w.get(s.name, 0.0) * s.signal, -EXECUTIONERS.index(s.name)))
     best.utilities = {k: round(w.get(k, 0.0) * s.signal, 3) for k, s in cands.items()}
     return best
