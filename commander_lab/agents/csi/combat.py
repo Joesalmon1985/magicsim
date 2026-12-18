@@ -19,6 +19,16 @@ ignored):
     menace attackers need two blockers; a trampler passes its power minus the blocker's toughness;
     double strike counts double;
   * combat tricks, removal, fogs and flash blockers are not predicted.
+Declaring costs two engine prompts per attacker (select + defender, 3-5 s each), so the plan is built to be short
+(training round 4: 500-token turns of 160 attackers per opponent ran 17 minutes and were killed): each chosen
+opponent gets the FEWEST attackers that are lethal after blocks (biggest power first is not needed: smallest run of
+the power-sorted pool); the opponent needing the most is not declared at all: after the others are declared one by
+one, a single "All attack" sends every remaining untapped creature at that opponent (HumanPlayer.java 1888: it
+declares every untapped creature that can attack; attackers already declared are tapped, so only the rest move).
+Creatures not needed simply ride along with that sweep. With a vigilance attacker among the individual ones the
+sweep would declare it twice, so then every attacker is declared one by one. If the individual declarations would
+exceed the budget (csi_split_budget, default 40) the plan falls back to the most kills that fit (down to one kill
+with a bare All attack, zero individual declarations) and says so in the rationale.
 Attackers are assigned in contiguous runs of the power-sorted pool (the smallest run that is lethal for that
 opponent), a heuristic, not an exhaustive search; leftover attackers go as margin at the lowest-life survivor, or,
 when every living opponent is a kill, as extra margin over the kills.
@@ -54,6 +64,10 @@ def blockers_of(opp) -> list:
 
 def through(attackers: list, blockers: list) -> int:
     """Damage that reaches the player when each blocker stops the biggest attacker it legally can."""
+    if not any(a.has("flying") or a.has("shadow") or a.has("menace") or a.has("trample") or a.has("can't be blocked")
+               for a in attackers):
+        d = sorted((_dmg(a) for a in attackers), reverse=True)        # plain ground attackers: any blocker stops any
+        return sum(d[len(blockers):])
     free = sorted(blockers, key=lambda b: (b.has("flying") or b.has("reach"), -int(b.toughness or 0)))
     total = 0
     for a in sorted(attackers, key=_dmg, reverse=True):
@@ -115,8 +129,21 @@ def _allocate(pool: list, group: tuple) -> dict[str, list] | None:
     return None
 
 
-def plan_split(ctx) -> dict[str, Any] | None:
-    """{"order": [attacker ids], "assign": {id: opponent}, "kills": [names], "text": str, "all": bool} or None."""
+def _finish(group: tuple, alloc: dict[str, list]) -> dict[str, Any]:
+    """Which opponent takes the All attack sweep and how many individual declarations the allocation costs."""
+    counts = {o.name: len(alloc[o.name]) for o in group}
+    sweep = None
+    for o in sorted(group, key=lambda o: (-counts[o.name], -o.life)):
+        if not any(p.has("vigilance") for x in group if x.name != o.name for p in alloc[x.name]):
+            sweep = o.name
+            break
+    individual = sum(c for n, c in counts.items() if n != sweep)
+    return {"group": group, "alloc": alloc, "counts": counts, "sweep": sweep, "cost": individual}
+
+
+def plan_split(ctx, budget: int = 40) -> dict[str, Any] | None:
+    """{"order": [individually declared attacker ids], "assign": {id: opponent}, "sweep": opponent taking All attack
+    or None, "kills": [names], "text": str, "all": bool, "cost": int} or None (fewer than two kills possible)."""
     view = ctx.view
     pool = []
     for c in ctx.choices:
@@ -131,47 +158,47 @@ def plan_split(ctx) -> dict[str, Any] | None:
         return None
     pool.sort(key=_dmg, reverse=True)
     cand = opps[:MAX_OPPONENTS]
-    best = None
-    for size in range(len(cand), 1, -1):
-        found = []
+    plans: list[dict[str, Any]] = []
+    for size in range(len(cand), 0, -1):
         for group in combinations(cand, size):
             alloc = _allocate(pool, group)
             if alloc is not None:
-                found.append((sum(o.life for o in group), group, alloc))
-        if found:
-            best = min(found, key=lambda t: t[0])
-            break
-    if best is None:
+                alloc.pop("__left__")
+                plans.append(_finish(group, alloc))
+    multi = [x for x in plans if len(x["group"]) >= 2]
+    if not multi:
         return None
-    _, group, alloc = best
-    left = alloc.pop("__left__")
+    top = max(len(x["group"]) for x in multi)
+    best_all = min((x for x in multi if len(x["group"]) == top), key=lambda x: sum(o.life for o in x["group"]))
+    note = ""
+    chosen = best_all
+    if best_all["cost"] > budget:
+        fit = [x for x in plans if x["cost"] <= budget]
+        chosen = max(fit, key=lambda x: (len(x["group"]), -sum(o.life for o in x["group"]) )) if fit else None
+        if chosen is None:
+            return None
+        note = (f"; budget: {top} kills need {best_all['cost']} individual declarations (csi_split_budget {budget}), "
+                f"so {len(chosen['group'])} kill{'s' if len(chosen['group']) != 1 else ''} with {chosen['cost']}")
+    group, alloc, counts, sweep = chosen["group"], chosen["alloc"], chosen["counts"], chosen["sweep"]
     assign: dict[str, str] = {}
-    counts: dict[str, int] = {}
-    for opp in group:
-        for p in alloc[opp.name]:
-            assign[p.id] = opp.name
-        counts[opp.name] = len(alloc[opp.name])
-    killed = [o.name for o in group]
-    survivors = [o for o in opps if o.name not in killed]
-    margin = {o.name: through(alloc[o.name], blockers_of(o)) - o.life for o in group}
-    for p in left:
-        if survivors:
-            tgt = survivors[0].name
-        else:
-            tgt = min(killed, key=lambda n: margin[n])
-            margin[tgt] += _dmg(p)
-        assign[p.id] = tgt
-        counts[tgt] = counts.get(tgt, 0) + 1
-    by_name = {o.name: o for o in opps}
     order: list[str] = []
-    for name in [o.name for o in opps if o.name in counts]:
-        order += [p.id for p in sorted(pool, key=_dmg, reverse=True) if assign.get(p.id) == name]
-    parts = ", ".join(f"{counts[n]} at {n} ({by_name[n].life})" for n in sorted(counts, key=lambda n: by_name[n].life))
+    by_name = {o.name: o for o in opps}
+    for o in sorted(group, key=lambda o: o.life):
+        if o.name == sweep:
+            continue
+        for p in alloc[o.name]:
+            assign[p.id] = o.name
+            order.append(p.id)
+    killed = [o.name for o in group]
     alive_all = len(group) == len(opps)
+    parts = []
+    for o in sorted(group, key=lambda o: o.life):
+        parts.append(f"All attack at {o.name} ({o.life}, needs {counts[o.name]})" if o.name == sweep
+                     else f"{counts[o.name]} at {o.name} ({o.life})")
     tail = "kills every living opponent" if alive_all else \
         f"kills {len(group)} of {len(opps)} ({', '.join(o.name for o in opps if o.name not in killed)} survives)"
-    return {"order": order, "assign": assign, "kills": killed, "all": alive_all,
-            "text": f"lethal split: {parts}; {tail} after blocks"}
+    return {"order": order, "assign": assign, "sweep": sweep, "kills": killed, "all": alive_all, "cost": chosen["cost"],
+            "text": f"lethal split: {', '.join(parts)}; {tail} after blocks; {chosen['cost']} individual declarations{note}"}
 
 
 def _state(ctx) -> dict[str, Any]:
@@ -185,23 +212,38 @@ def evaluate(spec, ctx) -> list[Recommendation]:
         if ctx.req.legal.response_type == "boolean" or not ctx.choices or not view.my_turn:
             return []
         if st.get("turn") == view.turn:
-            return []                         # planned this turn: the declaration continues from memory
-        plan = plan_split(ctx)
+            # planned this turn: after the individual declarations, one All attack at the sweep opponent
+            if st.get("sweep") and not st.get("swept") and st["asked"] >= len(st["order"]) \
+                    and any(choice_key(c) == "all" for c in ctx.choices):
+                st["swept"] = True
+                return [spec.rec({"attackers": "all"}, SCORE, f"lethal split: All attack at {st['sweep']} for the rest",
+                                 csi_level=2 if st.get("all") else 5)]
+            return []
+        plan = plan_split(ctx, int(spec.p("csi_split_budget", 40)))
         if plan is None:
             return []
         st.clear()
-        st.update(turn=view.turn, order=list(plan["order"]), assign=dict(plan["assign"]), asked=0, all=plan["all"])
+        st.update(turn=view.turn, order=list(plan["order"]), assign=dict(plan["assign"]), asked=0, all=plan["all"],
+                  sweep=plan["sweep"], swept=False)
         ctx.memory.attack_plan = {"turn": view.turn, "order": list(plan["order"]), "declared": [],
-                                  "defender_by_attacker": dict(plan["assign"]), "primary": plan["assign"][plan["order"][0]],
+                                  "defender_by_attacker": dict(plan["assign"]), "primary": plan["sweep"] or plan["kills"][0],
                                   "split": True}
         ctx.memory.attack_turns.add(view.turn)
-        return [spec.rec({"attackers": ",".join(plan["order"])}, SCORE, plan["text"],
-                          csi_level=2 if plan["all"] else 5)]
+        level = 2 if plan["all"] else 5
+        if plan["order"]:
+            return [spec.rec({"attackers": ",".join(plan["order"])}, SCORE, plan["text"], csi_level=level)]
+        st["swept"] = True
+        return [spec.rec({"attackers": "all"}, SCORE, plan["text"], csi_level=level)]
     if ctx.kind == "attack_target":
-        if st.get("turn") != view.turn or st.get("asked", 0) >= len(st.get("order", [])):
+        if st.get("turn") != view.turn:
             return []
-        attacker = st["order"][st["asked"]]
-        want = st["assign"].get(attacker)
+        order = st.get("order", [])
+        if st["asked"] < len(order):
+            want = st["assign"].get(order[st["asked"]])
+        elif st.get("swept"):
+            want = st.get("sweep")
+        else:
+            return []
         st["asked"] += 1
         out = []
         for c in ctx.choices:

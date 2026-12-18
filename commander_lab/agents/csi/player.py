@@ -239,8 +239,8 @@ class CsiPlayer(CompetitivePlayer):
         recs: list[Recommendation] = []
         bulk = len(ctx.choices) > BULK
         for sp in ([] if plan_rec is not None else self.specialists):
-            if bulk and sp.id in ("sequencing", "csi"):
-                continue
+            if bulk and sp.id in ("sequencing", "csi") and kind not in ("attackers", "attack_target"):
+                continue            # (a 500-token army is a bulk prompt, and the lethal split needs the csi specialist)
             try:
                 recs.extend(sp.recommend(ctx))
             except Exception as e:  # noqa: BLE001
