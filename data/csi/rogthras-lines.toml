@@ -1,0 +1,182 @@
+# RogThras (Rograkh, Son of Rohgahh + Thrasios, Triton Hero) goal-directed lines: the CSI-side table read by
+# commander_lab/agents/csi/rogthras.py. data/cedh/lines.toml and competitive/plans.py are hash-frozen
+# (tests/test_reference_freeze.py), so this table lives on the CSI side. Design note: docs/cedh/training/ROGTHRAS-LINES.md.
+#
+# Every card is in decks/benchmark/cedh-pod-v1/rogthras.txt. Card text is the engine's (records' observation
+# `rules`, upstream/mage-bench Mage.Sets), quoted in the notes where the arithmetic depends on it.
+#
+# Fields
+#   id, kind        kind: "engine" (repeatable mana or tokens; needs a finisher), "finisher" (turns the engine's
+#                   output into a win this turn), "dig" (unbounded mana into library draws: not a verified win)
+#   pieces          card names; `roles` gives each piece's role (engine / mana / outlet / finisher / enabler)
+#   zones           where each piece may be when the line starts: "battlefield", "hand", "graveyard", "command"
+#                   (a list per piece: any of them)
+#   alternatives    piece -> other cards that fill the same slot (e.g. the blue land Snap untaps)
+#   net             mana one loop iteration nets, as a formula of N (creatures we control) or S (Squirrels we
+#                   control); `cost` the decisions one iteration takes at the bridge (estimate)
+#   needs           what must be true (text, for the record and the design note)
+#   steps           the executable step order (the executor in rogthras.py plays these)
+#   finishers       ids of finisher lines this engine feeds
+#   priority        tie-break between lines at the same distance (higher first)
+
+[[lines]]
+id = "witness_snap_cradle"
+kind = "engine"
+pieces = ["Eternal Witness", "Snap", "Gaea's Cradle", "blue land"]
+roles = { "Eternal Witness" = "engine", "Snap" = "engine", "Gaea's Cradle" = "mana", "blue land" = "mana" }
+zones = { "Eternal Witness" = ["battlefield", "hand"], "Snap" = ["hand", "graveyard"], "Gaea's Cradle" = ["battlefield"], "blue land" = ["battlefield"] }
+alternatives = { "blue land" = ["Island", "Tropical Island", "Volcanic Island", "Breeding Pool", "Command Tower", "City of Brass", "Minamo, School at Water's Edge", "Otawara, Soaring City"] }
+net = "N - 4 green per iteration (Cradle tapped while Witness is on the battlefield: +N; blue land +U; Snap {1}{U}; Witness {1}{G}{G}); storm +2"
+cost = 9
+needs = "N >= 5 for net mana (N = 4 loops for storm and Witness triggers only); a land that makes U, untapped by each Snap; U for the first Snap; Snap is an interaction card in goldfish mode, allowed as a line step aimed at our own Witness"
+steps = ["cast:Snap -> Eternal Witness (pay U from the blue land, the rest by tapping Gaea's Cradle)", "untap: Gaea's Cradle + the blue land", "cast:Eternal Witness (from the pool)", "trigger: return Snap"]
+finishers = ["finale_haste", "samut_squirrel_army", "thrasios_dig"]
+priority = 3
+
+[[lines]]
+id = "oboro_talon_cradle"
+kind = "engine"
+pieces = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle"]
+roles = { "Oboro Breezecaller" = "engine", "Talon Gates of Madara" = "engine", "Gaea's Cradle" = "mana" }
+zones = { "Oboro Breezecaller" = ["battlefield"], "Talon Gates of Madara" = ["battlefield", "hand"], "Gaea's Cradle" = ["battlefield"] }
+net = "N - 5 per iteration (Cradle +N green, Talon {T}: +{C}; Oboro {2} returning Talon untaps Cradle; Talon's '{4}: put from your hand onto the battlefield'); N - 4 with Training Grounds or Biomancer's Familiar (Oboro's {2} costs {1}); the first replay is free with the land drop unused"
+cost = 9
+needs = "N >= 6 (N >= 5 with a cost reducer); Oboro's ability has no {T}, so summoning sickness does not matter; Talon's enter trigger ('up to one target creature phases out') takes no target; each entry is landfall (Springheart Nantuko as a creature: +1 Insect, so N grows by one each iteration)"
+steps = ["activate:Oboro Breezecaller (pay by tapping Talon Gates for {C} and Gaea's Cradle; target Gaea's Cradle; return Talon Gates)", "land:Talon Gates of Madara (the land drop, else its {4} hand ability: the bridge lists it as action 'land')", "trigger: Talon Gates takes no target"]
+finishers = ["finale_haste", "samut_squirrel_army", "thrasios_dig"]
+priority = 2
+
+[[lines]]
+id = "squirrel_vitality_shangchi"
+kind = "engine"
+pieces = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu"]
+roles = { "The Unbeatable Squirrel Girl" = "engine", "Enduring Vitality" = "mana", "Shang-Chi, Master of Kung Fu" = "enabler" }
+zones = { "The Unbeatable Squirrel Girl" = ["battlefield"], "Enduring Vitality" = ["battlefield"], "Shang-Chi, Master of Kung Fu" = ["battlefield"] }
+alternatives = { "Enduring Vitality" = ["Cryptolith Rite"], "Shang-Chi, Master of Kung Fu" = ["Samut, Hazoret's Champion"] }
+net = "S - 4 per activation ({1}{G}{G}{G}: create X Squirrels, X = Squirrels we control, Squirrel Girl included); each new Squirrel taps for one mana of any colour; S doubles"
+cost = 4
+needs = "S >= 4 to net mana; the new Squirrels tap only under Shang-Chi ('activate abilities ... as though those creatures had haste') or Samut, Hazoret's Champion (haste); Shang-Chi's own {T}: two mana is spendable on creature abilities (this activation, Thrasios, Oboro)"
+steps = ["activate:The Unbeatable Squirrel Girl (pay from Squirrels and other sources)"]
+finishers = ["finale_haste", "samut_squirrel_army", "thrasios_dig"]
+priority = 4
+
+[[lines]]
+id = "squirrel_earthcraft"
+kind = "engine"
+pieces = ["The Unbeatable Squirrel Girl", "Earthcraft", "basic land"]
+roles = { "The Unbeatable Squirrel Girl" = "engine", "Earthcraft" = "mana", "basic land" = "mana" }
+zones = { "The Unbeatable Squirrel Girl" = ["battlefield"], "Earthcraft" = ["battlefield"], "basic land" = ["battlefield"] }
+alternatives = { "basic land" = ["Forest", "Island"] }
+net = "S - 4 per activation: each Squirrel taps (Earthcraft's cost, no haste needed) to untap the basic land (Forest: G; Island: U pays only the generic {1})"
+cost = 4
+needs = "a basic Forest (the list has one; Dryad Arbor is not basic); every mana is one Earthcraft activation (about 3 decisions), so the line is budget-bound; not executed by rogthras.py (the reference plays it)"
+steps = []
+finishers = ["samut_squirrel_army"]
+priority = 1
+
+[[lines]]
+id = "finale_haste"
+kind = "finisher"
+pieces = ["Finale of Devastation"]
+roles = { "Finale of Devastation" = "finisher" }
+zones = { "Finale of Devastation" = ["hand"] }
+net = "{X}{G}{G}; X >= 10: creatures we control get +X/+X and haste until end of turn (and Finale puts a creature with mana value X or less onto the battlefield from library or graveyard)"
+cost = 6
+needs = "X >= 10 and X >= the highest opposing life, so any unblocked creature kills; enough untapped creatures to reach every living opponent past their untapped blockers (Squirrel Girl's tokens count: Finale gives them haste)"
+steps = ["cast:Finale of Devastation X (G G from coloured sources, X from the engine)", "target: the creature (Samut, Hazoret's Champion, Squirrel Girl, ...)", "combat: lethal split (csi/combat.py)"]
+priority = 5
+
+[[lines]]
+id = "samut_squirrel_army"
+kind = "finisher"
+pieces = ["Samut, Hazoret's Champion", "The Unbeatable Squirrel Girl"]
+roles = { "Samut, Hazoret's Champion" = "enabler", "The Unbeatable Squirrel Girl" = "finisher" }
+zones = { "Samut, Hazoret's Champion" = ["battlefield", "hand"], "The Unbeatable Squirrel Girl" = ["battlefield"] }
+net = "Samut ({1}{R}): creatures we control have haste; each Squirrel Girl activation doubles the Squirrels, all of which can attack this turn"
+cost = 4
+needs = "untapped attackers whose power reaches every living opponent past their untapped blockers (1/1 Squirrels: about the sum of life totals plus blockers); Squirrels tapped for mana do not attack"
+steps = ["cast:Samut, Hazoret's Champion (if in hand)", "activate:The Unbeatable Squirrel Girl until the army is lethal", "combat: lethal split (csi/combat.py)"]
+priority = 4
+
+[[lines]]
+id = "thrasios_dig"
+kind = "dig"
+pieces = ["Thrasios, Triton Hero"]
+roles = { "Thrasios, Triton Hero" = "outlet" }
+zones = { "Thrasios, Triton Hero" = ["battlefield", "command", "hand"] }
+net = "{4}: scry 1, reveal the top card: a land goes onto the battlefield tapped, anything else is drawn"
+cost = 3
+needs = "unbounded mana from an engine; a finisher left in the library (Finale of Devastation, or Samut, Hazoret's Champion with Squirrel Girl, or a creature tutor that finds them); stops five cards above an empty library. Not a verified win: the library order is unknown"
+steps = ["cast:Thrasios (from the command zone, keeping a blue land's U)", "activate:Thrasios, Triton Hero (scry: bottom what no finisher needs)", "re-plan after each draw"]
+priority = 0
+
+# ---- which card in the list finds which piece (from the list only) ------------------------------------------------
+# kind: "battlefield" (puts it onto the battlefield), "hand" (into the hand)
+# finds: "green_creature", "creature", "nonhuman_creature", "any", "land", "enchantment", "instant_sorcery_2"
+# x: 1 when the tutor's X caps the mana value; extra: what else it costs
+
+[tutors."Green Sun's Zenith"]
+cost = "{X}{G}"
+x = 1
+kind = "battlefield"
+finds = "green_creature"
+
+[tutors."Chord of Calling"]
+cost = "{X}{G}{G}{G}"
+x = 1
+kind = "battlefield"
+finds = "creature"
+extra = "convoke (not used by the payer here)"
+
+[tutors."Finale of Devastation"]
+cost = "{X}{G}{G}"
+x = 1
+kind = "battlefield"
+finds = "creature"
+extra = "searches the graveyard too"
+
+[tutors."Nature's Rhythm"]
+cost = "{X}{G}{G}"
+x = 1
+kind = "battlefield"
+finds = "creature"
+
+[tutors."Invasion of Ikoria"]
+cost = "{X}{G}{G}"
+x = 1
+kind = "battlefield"
+finds = "nonhuman_creature"
+
+[tutors."Gamble"]
+cost = "{R}"
+kind = "hand"
+finds = "any"
+extra = "discards a card at random: the piece itself can be lost (tr-r02 g05-0db7)"
+
+[tutors."Spellseeker"]
+cost = "{2}{U}"
+kind = "hand"
+finds = "instant_sorcery_2"
+
+[tutors."Formidable Speaker"]
+cost = "{2}{G}"
+kind = "hand"
+finds = "creature"
+extra = "discard a card"
+
+[tutors."Pia, Aether Ascetic"]
+cost = "{2}{G}"
+kind = "hand"
+finds = "enchantment"
+extra = "discard a card"
+
+[tutors."Crop Rotation"]
+cost = "{G}"
+kind = "battlefield"
+finds = "land"
+extra = "sacrifice a land"
+
+[tutors."Sylvan Scrying"]
+cost = "{1}{G}"
+kind = "hand"
+finds = "land"
