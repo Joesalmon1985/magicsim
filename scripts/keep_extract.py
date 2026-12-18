@@ -60,7 +60,7 @@ def main(runs: Path, out: Path, prefixes: list[str]) -> None:
     cat = json.loads((Path(__file__).resolve().parents[1] / "data/catalogue/lab-decks-v1.json").read_text(encoding="utf-8"))["cards"]
     rows = []
     for rd in sorted(runs.iterdir()):
-        if not rd.is_dir() or not any(rd.name.startswith(pf) for pf in prefixes) or rd.name in ("tr-r01", "tr-r02", "tr-r01g"):
+        if not rd.is_dir() or not any(rd.name.startswith(pf) for pf in prefixes) or rd.name in ("tr-r01", "tr-r02", "tr-r01g", "tr-r03", "tr-r04"):
             continue
         for gd in sorted(rd.glob("*-g[0-9]*")):
             try:

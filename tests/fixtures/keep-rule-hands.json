@@ -1028,9 +1028,9 @@
   "seat": 2,
   "player": "BlueFarm",
   "recorded": "no",
-  "expect": "yes",
-  "role": "kept-and-failed",
-  "note": "one land and Mana Vault",
+  "expect": "no",
+  "role": "paid-seven-released",
+  "note": "one land and Mana Vault (a paid second seven: released by the loosened rule)",
   "seat_outcome": {
    "won": false,
    "land2": 4,
@@ -1469,7 +1469,7 @@
   "recorded": "no",
   "expect": "yes",
   "role": "kept-and-won-rule-refuses",
-  "note": "one fetch land, no mana piece: the rule sends it back although this seat won (the rule has a cost)",
+  "note": "one fetch land, no mana piece: the rule sends it back although this seat won (the rule has a cost) (a paid seven with no other mana at all: still refused)",
   "seat_outcome": {
    "won": true,
    "land2": 2,
@@ -2334,6 +2334,545 @@
       "library_size": 92,
       "commanders": [
        "Sisay, Weatherlight Captain"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-00e5-hand1": {
+  "deck": "bluefarm",
+  "game": "20261218-110550-g01-00e5",
+  "run": "tr-r03-gf-seen-dup-BlueFarm+RogThras",
+  "seat": 2,
+  "player": "BlueFarm2",
+  "recorded": "yes",
+  "expect": "yes",
+  "role": "tr-r03-chain",
+  "note": "tr-r03 gf g01-00e5 BlueFarm2: three refused hands in a row ended on a five; hands 1-2 are still sent back, 3-4 stay",
+  "seat_outcome": {
+   "won": false
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan for free, draw another 7 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm2",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{1}{B}",
+        "name": "Cabal Ritual",
+        "rules": [
+         "Add {B}{B}{B}.: Threshold &mdash; Add {B}{B}{B}{B}{B} instead if seven or more cards are in your graveyard."
+        ],
+        "id": "p20"
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Demonic Consultation",
+        "rules": [
+         "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+        ],
+        "id": "p21"
+       },
+       {
+        "mana_cost": "{1}{B}",
+        "name": "Demonic Tutor",
+        "rules": [
+         "Search your library for a card, put that card into your hand, then shuffle."
+        ],
+        "id": "p22"
+       },
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Intuition",
+        "rules": [
+         "Search your library for three cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle."
+        ],
+        "id": "p23"
+       },
+       {
+        "name": "Polluted Delta",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p24"
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Rain of Filth",
+        "rules": [
+         "Until end of turn, lands you control gain \"Sacrifice this land: Add {B}.\""
+        ],
+        "id": "p25"
+       },
+       {
+        "mana_cost": "{2}{R}",
+        "name": "Wheel of Fortune",
+        "rules": [
+         "Each player discards their hand, then draws seven cards."
+        ],
+        "id": "p26"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-00e5-hand2": {
+  "deck": "bluefarm",
+  "game": "20261218-110550-g01-00e5",
+  "run": "tr-r03-gf-seen-dup-BlueFarm+RogThras",
+  "seat": 2,
+  "player": "BlueFarm2",
+  "recorded": "yes",
+  "expect": "yes",
+  "role": "tr-r03-chain",
+  "note": "tr-r03 gf g01-00e5 BlueFarm2: three refused hands in a row ended on a five; hands 1-2 are still sent back, 3-4 stay",
+  "seat_outcome": {
+   "won": false
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm2",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "name": "Cavern of Souls",
+        "is_land": true,
+        "rules": [
+         "As {this} enters, choose a creature type.",
+         "{T}: Add {C}.",
+         "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+        ],
+        "id": "p41"
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Demonic Consultation",
+        "rules": [
+         "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+        ],
+        "id": "p21"
+       },
+       {
+        "mana_cost": "{3}{U}{U}",
+        "name": "Force of Will",
+        "rules": [
+         "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+         "Counter target spell."
+        ],
+        "id": "p42"
+       },
+       {
+        "mana_cost": "{2}",
+        "name": "Grinding Station",
+        "rules": [
+         "{T}, Sacrifice an artifact: Target player mills three cards.",
+         "Whenever an artifact enters, you may untap {this}."
+        ],
+        "id": "p43"
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Imperial Seal",
+        "rules": [
+         "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+        ],
+        "id": "p44"
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Rain of Filth",
+        "rules": [
+         "Until end of turn, lands you control gain \"Sacrifice this land: Add {B}.\""
+        ],
+        "id": "p25"
+       },
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Rhystic Study",
+        "rules": [
+         "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+        ],
+        "id": "p45"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-00e5-hand3": {
+  "deck": "bluefarm",
+  "game": "20261218-110550-g01-00e5",
+  "run": "tr-r03-gf-seen-dup-BlueFarm+RogThras",
+  "seat": 2,
+  "player": "BlueFarm2",
+  "recorded": "yes",
+  "expect": "no",
+  "role": "tr-r03-chain",
+  "note": "tr-r03 gf g01-00e5 BlueFarm2: three refused hands in a row ended on a five; hands 1-2 are still sent back, 3-4 stay",
+  "seat_outcome": {
+   "won": false
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 5 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 6,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm2",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{B}",
+        "name": "Culling the Weak",
+        "rules": [
+         "As an additional cost to cast this spell, sacrifice a creature.: ",
+         "Add {B}{B}{B}{B}."
+        ],
+        "id": "p60"
+       },
+       {
+        "mana_cost": "{2}{W}",
+        "name": "Delney, Streetwise Lookout",
+        "rules": [
+         "Creatures you control with power 2 or less can't be blocked by creatures with power 3 or greater.",
+         "If an ability of a creature you control with power 2 or less triggers, that ability triggers an additional time."
+        ],
+        "power": "2",
+        "id": "p61",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Flusterstorm",
+        "rules": [
+         "Counter target instant or sorcery spell unless its controller pays {1}.",
+         "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)"
+        ],
+        "id": "p62"
+       },
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Intuition",
+        "rules": [
+         "Search your library for three cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle."
+        ],
+        "id": "p23"
+       },
+       {
+        "mana_cost": "{R}",
+        "name": "Redirect Lightning",
+        "rules": [
+         "As an additional cost to cast this spell, pay 5 life or pay {2}.: ",
+         "Change the target of target spell or ability with a single target."
+        ],
+        "id": "p63"
+       },
+       {
+        "name": "Volcanic Island",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {U}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p64"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "is_you": false,
+      "is_active": false
+     }
+    ]
+   }
+  }
+ },
+ "bluefarm-00e5-hand4": {
+  "deck": "bluefarm",
+  "game": "20261218-110550-g01-00e5",
+  "run": "tr-r03-gf-seen-dup-BlueFarm+RogThras",
+  "seat": 2,
+  "player": "BlueFarm2",
+  "recorded": "no",
+  "expect": "no",
+  "role": "tr-r03-chain",
+  "note": "tr-r03 gf g01-00e5 BlueFarm2: three refused hands in a row ended on a five; hands 1-2 are still sent back, 3-4 stay",
+  "seat_outcome": {
+   "won": false
+  },
+  "row": {
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 4 cards?",
+   "context": "T1 ()",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "seat": 2,
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "observation": {
+    "board": [
+     {
+      "hand_size": 5,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm2",
+      "library_size": 93,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{0}",
+        "name": "Lotus Petal",
+        "rules": [
+         "{T}, Sacrifice {this}: Add one mana of any color."
+        ],
+        "id": "p66"
+       },
+       {
+        "name": "Mistrise Village",
+        "is_land": true,
+        "rules": [
+         "{this} enters tapped unless you control a Mountain or a Forest.",
+         "{T}: Add {U}.",
+         "{U}, {T}: The next spell you cast this turn can't be countered."
+        ],
+        "id": "p67"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Pact of Negation",
+        "rules": [
+         "Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+        ],
+        "id": "p68"
+       },
+       {
+        "mana_cost": "{2}{W}",
+        "name": "Sevinne's Reclamation",
+        "rules": [
+         "Return target permanent card with mana value 3 or less from your graveyard to the battlefield. If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy.",
+         "Flashback {4}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+        ],
+        "id": "p69"
+       },
+       {
+        "name": "Volcanic Island",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {U}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p64"
+       }
+      ]
+     },
+     {
+      "name": "BlueFarm1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras1",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "is_you": false,
+      "is_active": false
+     },
+     {
+      "name": "RogThras2",
+      "life": 40,
+      "hand_size": 7,
+      "library_size": 91,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
       ],
       "is_you": false,
       "is_active": false

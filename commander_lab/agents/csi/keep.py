@@ -8,8 +8,10 @@ Blue Farm planner, the reference's cedh_mulligan score). The reasons are the one
 
   * floor: a hand of four cards or fewer is always kept (mulligan to oblivion loses more than it fixes);
   * no mana: no land that makes mana and no free mana source is a mulligan (down to five cards);
-  * one land (six or seven cards): kept only if cheap accelerants give two further mana sources (one at six cards),
-    one of them castable on turn 1 from the land, and two cards of the hand can be cast by turn 3 (F-040);
+  * one land: refused on the free first seven unless cheap accelerants give two further mana sources, one castable on
+    turn 1 from the land, and two cards cast by turn 3 (or a tutor / win-line piece comes with a turn-1 source);
+    on the paid second seven only with no other mana source at all; never at six cards or fewer (F-040, loosened
+    after tr-r03's mulligan chains);
   * colours (six or seven cards): nothing in the hand can be paid for in colour by the lands and mana pieces in it,
     whatever the turn, is a mulligan (F-070);
   * five cards: only a hand with no mana at all goes back; six or five cards with two mana lands and two cards
@@ -124,6 +126,7 @@ class KeepRule:
         self.dc = frozenset(ident) if ident else ALL
         self.p = params or (lambda k, d: d)
         self._fetch: dict[str, frozenset] = {}
+        self._pieces: set[str] | None = None
 
     # -- parameters -----------------------------------------------------------------------------------------
     def param(self, key: str, default: float) -> float:
@@ -333,6 +336,26 @@ class KeepRule:
         need = 2 if m.group(1) == "two" else 1
         return sum(1 for h in hand if h != name and any(letter in p for p in _cost(_entry(self.cat, h))[1])) >= need
 
+    def _has_piece(self, hand: list[str]) -> bool:
+        """A tutor or a piece of one of the deck's win lines (data/lines)."""
+        if self._pieces is None:
+            pieces: set[str] = set()
+            try:
+                from ..competitive.plans import load_lines
+                deck = set(self.cards)
+                for ln in load_lines():
+                    if ln.pieces and set(ln.pieces) <= deck:
+                        pieces |= set(ln.pieces)
+            except Exception:  # noqa: BLE001 - the tutor class alone still applies
+                pass
+            self._pieces = pieces
+        def counts(h: str) -> bool:
+            e = _entry(self.cat, h)
+            if "mana_production" in (e.get("classes") or []) or h in CONDITIONAL or h in BURSTS:
+                return False                          # a mana piece is not what the exemption is for
+            return h in self._pieces or "tutor" in (e.get("classes") or [])
+        return any(counts(h) for h in hand)
+
     # -- the decision ---------------------------------------------------------------------------------------
     def decide(self, hand: list[str], free: bool = False) -> Verdict | None:
         """A mulligan or a keep with the reason, or None when the pilot's own logic should decide."""
@@ -354,11 +377,21 @@ class KeepRule:
         if rep.lands == 0:
             return Verdict(True, f"mulligan: no land that makes mana ({mana})", "no-land")
         if rep.lands == 1:
-            # seven cards want two further mana sources, six want one (a paid mulligan is dearer), and either way
-            # a source the single land can pay for on turn 1 and two castable cards by turn 3
-            need = int(self.param("csi_keep_one_land_sources", 2)) - (1 if n < 7 else 0)
-            if not (len(rep.sources) >= need and rep.t1_sources and len(t3) >= int(self.param("csi_keep_one_land_plays", 2))):
-                return Verdict(True, f"mulligan: one land and too little else ({mana}; castable by turn 3: {len(t3)})", "one-land")
+            # one land: refused hardest while the mulligan is free (the first seven); the second seven costs a card, so
+            # only a hand with no other mana at all goes back; six cards or fewer are not refused for it (tr-r03: three
+            # one-land refusals in a row ended on dead fives and fours)
+            down_to = int(self.param("csi_keep_one_land_down_to", 7))
+            if n >= down_to:
+                strict = free and n == 7
+                if strict:
+                    need = int(self.param("csi_keep_one_land_sources", 2))
+                    ok = len(rep.sources) >= need and rep.t1_sources and len(t3) >= int(self.param("csi_keep_one_land_plays", 2))
+                    if not ok and self.param("csi_keep_exempt_pieces", 1) and rep.t1_sources and self._has_piece(hand):
+                        ok = True                      # a tutor or a win-line piece with a turn-1 mana source
+                else:
+                    ok = bool(rep.sources or rep.t1_sources or rep.bursts) or not self.param("csi_keep_one_land_paid", 1)
+                if not ok:
+                    return Verdict(True, f"mulligan: one land and {'too little else' if strict else 'no other mana at all'} ({mana}; castable by turn 3: {len(t3)})", "one-land")
         if not rep.feasible:
             return Verdict(True, f"mulligan: the colours this hand makes cast nothing in it ({mana})", "colours")
         if n == 6 and rep.lands >= 2 and len(t3) >= 2:

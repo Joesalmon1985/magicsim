@@ -96,6 +96,8 @@ def test_each_pilot_config_takes_the_rules_decision(key):
 
 @pytest.mark.parametrize("key", sorted(k for k, c in CASES.items() if c["expect"] == "yes"))
 def test_with_the_rule_off_the_recorded_keep_comes_back(key):
+    if CASES[key]["role"] == "tr-r03-chain":
+        pytest.skip("tr-r03 rows record the rule's own answers")
     # csi_keep = 0 is the old behaviour: the pilots kept these hands (as the records show)
     case = CASES[key]
     d = ask(pilot(case["deck"], csi_keep=0), case)
@@ -136,19 +138,21 @@ def test_five_cards_go_back_only_with_no_mana_at_all():
 def test_one_land_needs_two_more_sources_and_two_plays():
     r = rule("kinnan")
     ok = ["Forest", "Sol Ring", "Llanowar Elves", "Elvish Mystic", "Badgermole Cub", "Enduring Vitality", "Endurance"]
-    assert r.decide(ok) is None, r.decide(ok)
+    assert r.decide(ok, True) is None, r.decide(ok, True)
     # Sol Ring alone is one source, not two
-    assert r.decide(["Forest", "Sol Ring", "Consecrated Sphinx", "Hullbreaker Horror", "Reshape", "Pongify", "Subtlety"]).level == "one-land"
+    assert r.decide(["Forest", "Sol Ring", "Consecrated Sphinx", "Mirage Mirror", "Endurance", "Pongify", "Gilded Drake"], True).level == "one-land"
     # the same hand with blue spells only: the colours do not meet the cards
-    assert r.decide(["Forest", "Sol Ring", "Llanowar Elves", "Elvish Mystic", "Valley Floodcaller", "Pongify", "Reshape"]).mulligan
+    assert r.decide(["Forest", "Sol Ring", "Llanowar Elves", "Elvish Mystic", "Valley Floodcaller", "Pongify", "Reshape"], True).mulligan
     # dorks the land's colour cannot cast do not count (Island makes no G)
-    assert r.decide(["Island", "Sol Ring", "Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves", "Consecrated Sphinx", "Hullbreaker Horror"]).mulligan
+    assert r.decide(["Island", "Sol Ring", "Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves", "Consecrated Sphinx", "Hullbreaker Horror"], True).mulligan
 
 
 def test_one_shot_mana_is_not_a_second_source():
     r = rule("bluefarm")
     hand = ["Marsh Flats", "Lotus Petal", "Dark Ritual", "Cabal Ritual", "Demonic Tutor", "Silence", "Force of Will"]
-    assert r.decide(hand).level == "one-land"
+    assert r.decide(hand, True).level == "one-land"
+    assert r.decide(hand, False) is None                  # a paid seven: Lotus Petal and the rituals are other mana
+    assert r.decide(["Marsh Flats", "Demonic Tutor", "Silence", "Force of Will", "Chain of Vapor", "Redirect Lightning", "Flusterstorm"], False).level == "one-land"
 
 
 def test_gaeas_cradle_and_the_colourless_lands_are_counted_for_what_they_make():
@@ -180,4 +184,32 @@ def test_the_parameters_are_in_every_generated_config():
     for name in ("csi-001", "csi-001-basic", "csi-001-goldfish", "csi-001-basic-goldfish"):
         text = (ROOT / f"configs/agents/{name}.toml").read_text(encoding="utf-8")
         for k in ("csi_keep", "csi_keep_floor", "csi_keep_one_land_sources", "csi_keep_one_land_plays"):
+            assert re.search(rf"^{k} = ", text, flags=re.M), (name, k)
+
+
+def test_a_paid_seven_with_a_rock_is_not_refused_for_one_land():
+    # tr-r03 chains: the second seven costs a card; only a one-lander with no other mana at all goes back
+    r = rule("bluefarm")
+    hand = ["Marsh Flats", "Mana Vault", "Ad Nauseam", "Chain of Vapor", "Mindbreak Trap", "Redirect Lightning", "Silence"]
+    assert r.decide(hand, True).mulligan
+    assert r.decide(hand, False) is None
+
+
+def test_six_cards_are_not_refused_for_one_land_but_are_for_no_land():
+    r = rule("bluefarm")
+    assert r.decide(["Volcanic Island", "Culling the Weak", "Delney, Streetwise Lookout", "Flusterstorm", "Intuition", "Redirect Lightning"]) is None
+    assert r.decide(["Culling the Weak", "Delney, Streetwise Lookout", "Flusterstorm", "Intuition", "Redirect Lightning", "Silence"]).level == "no-land"
+
+
+def test_a_tutor_with_a_turn_one_mana_source_keeps_a_one_land_free_seven():
+    r = rule("bluefarm")
+    hand = ["Marsh Flats", "Sol Ring", "Demonic Tutor", "Intuition", "Silence", "Chain of Vapor", "Redirect Lightning"]
+    assert r.decide(hand, True) is None
+    assert r.decide(["Marsh Flats", "Demonic Tutor", "Intuition", "Silence", "Chain of Vapor", "Redirect Lightning", "Flusterstorm"], True).mulligan   # no source
+
+
+def test_the_loosening_parameters_are_in_every_generated_config():
+    for name in ("csi-001", "csi-001-basic", "csi-001-goldfish", "csi-001-basic-goldfish"):
+        text = (ROOT / f"configs/agents/{name}.toml").read_text(encoding="utf-8")
+        for k in ("csi_keep_one_land_down_to", "csi_keep_one_land_paid", "csi_keep_exempt_pieces"):
             assert re.search(rf"^{k} = ", text, flags=re.M), (name, k)
