@@ -100,7 +100,7 @@ class CsiSpecialist(Specialist):
             if ctx.kind == "ask":
                 return self._sisay_convert(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
-                return self._opp_choice(ctx) or self._stop_target(ctx)
+                return self._sisay_convert(ctx) or self._opp_choice(ctx) or self._stop_target(ctx)
             return []
         remora = self._remora_upkeep(ctx)
         if remora:
