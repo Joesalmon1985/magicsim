@@ -3,6 +3,8 @@ decisions (tests/fixtures/bench-b1-bluefarm.json)."""
 
 import json
 
+import pytest
+
 from tests.test_csi import ROOT, _pick, csi_agent
 from tests.test_competitive import _replay
 
@@ -46,12 +48,19 @@ def test_a_ritual_is_valued_with_the_setup_it_pays_for():
     assert _pick(FX["necro_ritual"], d) == "Dark Ritual", d.rationale
 
 
-def test_rain_of_filth_is_cast_for_the_necropotence_its_sacrifices_pay():
-    # bench b2 bug-rain-of-filth: Rain resolved, then Necropotence's {B}{B}{B} could not be paid with the lands'
-    # sacrifice ability. The mana plan now names the sacrifices (bench rn1 passed: 'p5,p6:2,p7:2'); Rain is valued
-    # with the Necropotence it pays for
+def test_rain_of_filth_is_not_cast_for_a_necropotence_that_is_no_win():
+    # bench b2 bug-rain-of-filth cast Rain so that Necropotence's {B}{B}{B} could be paid by the lands' sacrifice. Since
+    # the card-use bundle (tests/test_card_use_bundle.py) Rain of Filth is a step of a verified win only: a Necropotence
+    # that wins nothing this turn is not worth the lands (tr-r02 gf g03-18cf: Tundra and Underground Sea for Tymna)
     d = _decide("rain_necro")
-    assert _pick(FX["rain_necro"], d) == "Rain of Filth" and "[csi]" in d.rationale, d.rationale
+    assert _pick(FX["rain_necro"], d) != "Rain of Filth", d.rationale
+
+
+@pytest.fixture
+def no_card_use_guard(monkeypatch):
+    """The sacrifice mana plans below are what a verified win's Rain of Filth steps use; the guard that stops them for
+    a spell that wins nothing is switched off so the plans themselves are still tested."""
+    monkeypatch.setattr("commander_lab.agents.csi.card_use.card_use_vetoes", lambda *a, **k: [])
 
 
 def test_necropotence_counts_the_tutors_among_its_cards():
@@ -140,7 +149,7 @@ def test_breach_grinding_station_and_a_free_artifact_is_a_verified_win():
     assert r2.won != "breach_grinding_station", r2
 
 
-def test_necropotence_after_rain_of_filth_names_the_land_sacrifices_in_its_mana_plan():
+def test_necropotence_after_rain_of_filth_names_the_land_sacrifices_in_its_mana_plan(no_card_use_guard):
     # bench rn1 bug-rain-of-filth: Badlands tapped for Rain, Volcanic Island and Tundra untapped; {B}{B}{B} is three
     # sacrifices: Badlands by id (tapped, the sacrifice is its only mana ability), the others by the sacrifice's index
     d = _decide("rain_necro_pay")
@@ -148,7 +157,7 @@ def test_necropotence_after_rain_of_filth_names_the_land_sacrifices_in_its_mana_
     assert d.params.get("mana_plan") == "p5,p6:2,p7:2", d.params
 
 
-def test_rain_of_filth_mana_taps_first_and_sacrifices_a_tapped_land():
+def test_rain_of_filth_mana_taps_first_and_sacrifices_a_tapped_land(no_card_use_guard):
     # bench rn2: Necropotence sacrificed Volcanic Island and Tundra while Underground Sea and Watery Grave could tap
     # for {B}. Now: both taps, then the sacrifice of Badlands, already tapped for Rain
     d = _decide("rain_necro_one_sac")

@@ -252,6 +252,11 @@ class CsiPlayer(CompetitivePlayer):
             # step (win_planner / loops / csi level 1 or 3) on the same action keeps it
             from .goldfish import goldfish_vetoes
             recs = recs + goldfish_vetoes(ctx.choices, recs, self.csi, kind)
+            from .goldfish import goldfish_pitch_vetoes
+            recs = recs + goldfish_pitch_vetoes(self, ctx, recs, kind)
+        if plan_rec is None:
+            from .card_use import card_use_vetoes       # Rain of Filth, channel lands, Pact of Negation, evoke (card_use.py)
+            recs = recs + card_use_vetoes(self, ctx, recs, kind)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
@@ -419,7 +424,8 @@ class CsiPlayer(CompetitivePlayer):
         plan = plan_development(csi.state, self.csi_valuer, self.catalogue, relevant, ctx.view.turn,
                                 max_steps=int(self._param("csi_dev_plan_steps", 5)),
                                 margin=self._param("csi_progress_margin", 1.0))
-        if plan is None:
+        from .card_use import development_plan_sacrifices
+        if plan is None or development_plan_sacrifices(plan):      # Rain of Filth is for a verified win only
             return None, ""
         self.turn_plan = plan
         self.csi_stats["turn_plans"]["made"] += 1
