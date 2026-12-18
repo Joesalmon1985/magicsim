@@ -243,6 +243,11 @@ class CsiPlayer(CompetitivePlayer):
         if plan_rec is not None:
             recs = [plan_rec]
         recs = _prune_bulk(recs)
+        if self.goldfish and plan_rec is None:
+            # active goldfish: no counters, removal, bounce, theft or hate against opponents (goldfish.py); a line
+            # step (win_planner / loops / csi level 1 or 3) on the same action keeps it
+            from .goldfish import goldfish_vetoes
+            recs = recs + goldfish_vetoes(ctx.choices, recs, self.csi, kind)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
