@@ -74,6 +74,10 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        if ctx.kind in ("attackers", "attack_target"):
+            # kill-the-table split (combat.py): both pilot configs, goldfish and interactive
+            from . import combat
+            return combat.evaluate(self, ctx)
         if ctx.kind == "ask":
             # shared by every deck, with or without the card model
             m = SAC_OR_PAY.match(ctx.req.message or "")
