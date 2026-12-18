@@ -46,25 +46,44 @@ COMPOSITIONS = {
 
 def config_text(decks: list[str]) -> str:
     head = BASE.read_text(encoding="utf-8").split("[[seats]]")[0]
+    # a duplicated deck's seats are all numbered (RogThras1, RogThras2): the bridge takes a 'has lost the game'
+    # line that contains its own player name as its own death (BridgeCallbackProcessorService.handleChatMessage),
+    # so with seats 'RogThras' and 'RogThras2' the death of RogThras2 stopped the living RogThras seat and the
+    # engine waited on it until the stall watchdog (pod round 5, composition C: 4 of 8 games). No name may
+    # contain another
     seen: dict[str, int] = {}
     seats = []
     for d in decks:
         seen[d] = seen.get(d, 0) + 1
-        name = d if seen[d] == 1 else f"{d}{seen[d]}"
+        name = f"{d}{seen[d]}" if decks.count(d) > 1 else d
         deck, agent = DECK[d]
         seats.append(f'[[seats]]\nname = "{name}"\ntype = "competitive"\ndeck = "{deck}"\nagent_config = "{agent}"\n')
     return head + "\n".join(seats)
 
 
-def manifest(round_id: str, seed: int) -> list[dict]:
+def check_names(decks: list[str]) -> None:
+    names = [l.split('"')[1] for l in config_text(decks).splitlines() if l.startswith("name = ")][-len(decks):]
+    bad = [(x, y) for x in names for y in names if x != y and x in y]
+    if bad:
+        raise SystemExit(f"seat names {bad}: one contains the other, the bridge would take a death for both")
+
+
+def manifest(round_id: str, seed: int, letters: list[str] | None = None) -> list[dict]:
     """Every game of the round: composition, game index, run seed, the game's own seed and its seating (what
     commander_lab/sim.py derives), so a person can be seated in exactly an AI seat's deal."""
+    import json
     import random
     sys.path.insert(0, str(ROOT))
     from commander_lab.config import load_config
     from commander_lab.sim import seating_for
     out = []
+    old_path = ROOT / "runs" / f"{round_id}-manifest.json"
+    old = json.loads(old_path.read_text(encoding="utf-8")) if letters and old_path.exists() else []
     for k, (letter, (games, decks)) in enumerate(COMPOSITIONS.items(), start=1):
+        if letters and letter not in letters:
+            # a composition not run now keeps its entries (and its config) as played
+            out.extend(e for e in old if e["composition"] == letter)
+            continue
         cfg_path = ROOT / "runs" / f"{round_id}-{letter}.toml"
         cfg_path.write_text(config_text(decks), encoding="utf-8")
         cfg = load_config(cfg_path)
@@ -86,8 +105,10 @@ def main() -> None:
     env = dict(os.environ, COMMANDER_LAB_PORT_BASE=os.environ.get("COMMANDER_LAB_PORT_BASE", "23000"))
     letters = a.only.split(",") if a.only else list(COMPOSITIONS)
     import json
-    (ROOT / "runs" / f"{a.round}-manifest.json").write_text(json.dumps(manifest(a.round, a.seed), indent=1),
-                                                         encoding="utf-8")
+    for letter in letters:
+        check_names(COMPOSITIONS[letter][1])
+    (ROOT / "runs" / f"{a.round}-manifest.json").write_text(
+        json.dumps(manifest(a.round, a.seed, letters if a.only else None), indent=1), encoding="utf-8")
     for k, letter in enumerate(COMPOSITIONS, start=1):
         if letter not in letters:
             continue
