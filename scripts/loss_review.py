@@ -58,12 +58,18 @@ def _chosen(r: dict) -> str:
     return str(n) if n else json.dumps(d)[:60]
 
 
-def digest(d: Path, x: dict) -> str:
+MODE_LINES = {"gf": "MODE: active goldfish (no disruption expected)", "ia": "MODE: interactive"}
+
+
+def digest(d: Path, x: dict, mode: str | None = None) -> str:
     g = json.loads((d / "game.json").read_text(encoding="utf-8"))
     seats = {s["name"]: s["seat"] for s in g["seats"]}
     deck = x["deck"]
     rs = pl.rows(d, seats[deck])
-    out = [f"# {d.name}: {deck} lost to {x['winner']} (game turn {g.get('turns')})", "",
+    out = [f"# {d.name}: {deck} lost to {x['winner']} (game turn {g.get('turns')})", ""]
+    if mode:
+        out += [MODE_LINES[mode], ""]
+    out += [
            f"- checker: cause **{x['cause']}**; executioner {x.get('executioner')}, verdict **{x.get('verdict')}**",
            f"- detail: {x.get('detail')}; {x.get('why') or ''}",
            f"- seats: " + ", ".join(f"{s['seat']} {s['name']} ({s.get('commander')})" for s in g["seats"]), ""]
@@ -120,25 +126,35 @@ def digest(d: Path, x: dict) -> str:
     return "\n".join(out)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("run")
-    ap.add_argument("--deck")
-    a = ap.parse_args()
-    run = Path(a.run)
+def write_digests(run: Path, deck: str | None = None, mode: str | None = None) -> list[dict]:
+    """Write runs/<run>/reviews/<game>-<seat>.md for every losing seat; returns the classify() entry of each plus
+    "digest" (the file) and "game_dir". A losing seat is named as in the game (BlueFarm1, BlueFarm2 when a deck sits
+    twice); `deck` matches the seat name or its deck."""
     outdir = run / "reviews"
     outdir.mkdir(exist_ok=True)
-    n = 0
+    done = []
     for d in sorted(run.glob("2026*")):
         gj = d / "game.json"
         if not gj.exists() or not json.loads(gj.read_text(encoding="utf-8")).get("finished_at"):
             continue
         for x in pl.classify(d):
-            if a.deck and x["deck"] != a.deck:
+            if deck and deck not in (x["deck"], pl.deck_of(x["deck"])):
                 continue
-            (outdir / f"{d.name}-{x['deck']}.md").write_text(digest(d, x), encoding="utf-8")
-            n += 1
-    print(f"{n} digests in {outdir}")
+            path = outdir / f"{d.name}-{x['deck']}.md"
+            path.write_text(digest(d, x, mode), encoding="utf-8")
+            done.append(dict(x, digest=str(path), game_dir=str(d)))
+    return done
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run")
+    ap.add_argument("--deck")
+    ap.add_argument("--mode", choices=sorted(MODE_LINES), help="print a MODE line in each digest (training rounds)")
+    a = ap.parse_args()
+    run = Path(a.run)
+    n = len(write_digests(run, a.deck, a.mode))
+    print(f"{n} digests in {run / 'reviews'}")
 
 
 if __name__ == "__main__":
