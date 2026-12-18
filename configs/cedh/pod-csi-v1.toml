@@ -8,7 +8,7 @@
 
 [game]
 max_runtime_minutes = 60
-stall_minutes = 5
+stall_minutes = 20                 # was 5: the watchdog counts time without a new turn, and a legitimate loop or mass-token attack turn runs 5-7 minutes (tr-r04: four winning turns were killed as stalls)
 engine_seed = true
 max_decisions_per_seat = 9000           # a loop turn can take 3000 on its own
 bridge_max_interactions_per_turn = 3000 # was 500: a Sisay Mount Doom kill needs 20-30 pings and was cut off mid-loop (training round 1, 29ce); the human-play configs already use 3000
