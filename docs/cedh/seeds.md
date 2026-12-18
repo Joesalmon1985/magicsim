@@ -94,3 +94,4 @@ Rules:
 | 1719 | 24 | training round 2 fresh half (tr-r02, build tp-b2): cells 171901, 171902, 171911-171916, 171921-171926 (assigned 18 Dec before any use) | held-out |
 | 1720 | 24 | training round 3 fresh half (tr-r03, build tp-b4): cells 172001, 172002, 172011-172016, 172021-172026 (assigned 18 Dec before any use) | held-out |
 | 1721 | 24 | training round 4 fresh half (tr-r04, build tp-b5): cells 172101, 172102, 172111-172116, 172121-172126 (assigned 18 Dec before any use) | held-out |
+| 1722 | 24 | training round 5 fresh half (tr-r05, build tp-b6): cells 172201, 172202, 172211-172216, 172221-172226 (assigned 18 Dec before any use) | held-out |
