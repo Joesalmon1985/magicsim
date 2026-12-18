@@ -1,0 +1,131 @@
+"""Sisay's development planner (commander_lab/agents/csi/sisay_dev.py), on real rows of training round 2.
+
+Fixtures (tests/fixtures/sisay-development.json) are recorded decisions cut from runs/tr-r02-*; each row keeps its
+source in ``_source``. They are replayed through the whole CSI-001-basic pilot, as tests/test_sisay_loop_convert.py
+does.
+"""
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from commander_lab.agents.csi.player import CsiPlayer
+from commander_lab.agents.generalist.core import AgentConfig
+from commander_lab.players.base import SeatInfo
+from tests.test_competitive import _replay, deck_lines
+
+ROOT = Path(__file__).resolve().parents[1]
+ROWS = json.loads((ROOT / "tests/fixtures/sisay-development.json").read_text(encoding="utf-8"))
+LOOP_ROWS = json.loads((ROOT / "tests/fixtures/sisay-loop-convert.json").read_text(encoding="utf-8"))
+SISAY = "Sisay, Weatherlight Captain"
+
+
+def _agent(row):
+    goldfish = "-gf-" in row.get("_source", "")
+    cfg = "csi-001-basic-goldfish.toml" if goldfish else "csi-001-basic.toml"
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents" / cfg))
+    cmd, decklist = deck_lines("sisay")
+    a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd),
+                             decklist=decklist))
+    return a
+
+
+def _decide(row):
+    req = _replay(row)
+    req.player_name = row["player"]
+    d = _agent(row).decide(req)
+    plan = json.loads(d.plan) if d.plan else {}
+    return d, plan.get("sisay_dev")
+
+
+def _picked(row, d):
+    return next((c for c in row["legal"]["choices"] if c.get("id") == d.params.get("choice")), {})
+
+
+def _is_search(c):
+    return c.get("name") == SISAY and any("Search your library" in a for a in c.get("playable_abilities") or [])
+
+
+def _is_cast(c):
+    return c.get("name") == SISAY and any(a.startswith("Cast ") for a in c.get("playable_abilities") or [])
+
+
+def _board(row):
+    """The planner's board model for ``row`` (captured inside a real decide call)."""
+    from commander_lab.agents.csi import sisay_dev as sd
+    seen = []
+    real = sd.evaluate
+    sd.evaluate = lambda spec, ctx: seen.append(sd.read_board(ctx)) or []
+    try:
+        req = _replay(row)
+        req.player_name = row["player"]
+        _agent(row).decide(req)
+    finally:
+        sd.evaluate = real
+    return seen[-1]
+
+
+# ---- stage 1: the model and the fetch-plan search -------------------------------------------------------------------
+
+def test_payment_is_an_exact_colour_matching():
+    from commander_lab.agents.csi.sisay_dev import ANY, GENERIC, Unit, pay
+    duals = (Unit("BG"), Unit("RW"), Unit("GW"), Unit("C"), Unit("C"), Unit("UW"))
+    wubrg = [Unit(c) for c in "WUBRG"]
+    # 6265 row 246's next-turn lands: no W left once B, R, G and U are paid (the planner's reason to fetch Cradle)
+    assert pay(duals, wubrg, 0) is None
+    assert pay(duals + (Unit("G"),), wubrg, 0) is not None
+    # a Treasure pays any colour; Kinnan's extra mana only generic
+    assert pay((ANY, GENERIC, GENERIC), [Unit("W")], 2) == ()
+    assert pay((GENERIC, GENERIC, GENERIC), [Unit("W")], 2) is None
+    # Agatha's Soul Cauldron: any mana for a creature's ability
+    assert pay((Unit("G"),) * 5, wubrg, 0, any_colour=True) == ()
+
+
+def test_sisay_text_and_power_come_from_the_engine():
+    """The search text as the engine reports it (a67a row 269), and the power the planner reads: the engine's 6
+    (Derevi G W U, Ioreth U, Loki's Scepter R, Marvin colourless: four colours among her other legends, as the
+    engine's own 'Colors among other legendary permanents' line says)."""
+    row = ROWS["a67a-269"]
+    me = next(s for s in row["observation"]["board"] if s.get("is_you"))
+    sisay = next(p for p in me["battlefield"] if p["name"] == SISAY)
+    assert any("mana value less than {this}'s power, put that card onto the battlefield" in r for r in sisay["rules"])
+    b = _board(row)
+    assert b.sisay_out and b.power(b.colours) == int(sisay["power"]) == 6
+    assert set(b.colours) == {"G", "W", "U", "R"}
+
+
+def test_plan_on_6265_fetches_cradle_before_emiel_because_of_next_turns_colours():
+    """g06-6265 row 246 (ia; Sisay power 6, Derevi out, Emiel and Gaea's Cradle in the library, six creatures). The
+    record fetched Emiel; next turn's sources (Bayou B/G, Plateau R/W, Savannah G/W, Sol Ring, Tundra W/U) then pay
+    no {W}{U}{B}{R}{G} and, with no land in hand, never do without a lucky draw. Cradle first: its green frees
+    Savannah for white, Emiel comes next turn: the loop board in one turn."""
+    from commander_lab.agents.csi import sisay_dev as sd
+    b = _board(ROWS["6265-246"])
+    want, plan = sd.best_fetch(b)
+    assert want == "Gaea's Cradle"
+    assert plan.goal and plan.turns == 1 and [s[2] for s in plan.steps] == ["Gaea's Cradle", "Emiel the Blessed"]
+    emiel_first = sd.search(b, first_fetch=b.library["Emiel the Blessed"])
+    assert not emiel_first.goal, emiel_first.summary()
+
+
+def test_plan_on_d27d_casts_sisay_then_fetches_the_loop():
+    """g04-d27d row 86 (ia; Sisay in the command zone, Kinnan and Lotho out: power 6 on arrival). The record spent
+    seven mana on Kinnan's dig. The plan: Sisay now, then Derevi, Emiel and Gaea's Cradle, one fetch a turn."""
+    from commander_lab.agents.csi import sisay_dev as sd
+    plan = sd.search(_board(ROWS["d27d-86"]))
+    assert plan.goal and plan.turns == 3
+    assert plan.steps[0] == (0, "cast", SISAY)
+    assert [s[2] for s in plan.steps[1:]] == ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Gaea's Cradle"]
+
+
+def test_plan_raises_power_before_the_loop_pieces_when_sisay_is_small():
+    """g03-18cf row 84 (gf; no legends out: Sisay arrives at power 2). Derevi needs power 4 and Emiel 5, so the
+    plan's first fetches are legends that add colours (Ragavan R: power 3; Lotho W B: power 5), found by the search;
+    Gaea's Cradle comes from the hand as a land."""
+    from commander_lab.agents.csi import sisay_dev as sd
+    plan = sd.search(_board(ROWS["18cf-84"]))
+    fetched = [n for _, k, n in plan.steps if k == "fetch"]
+    assert plan.steps[0] == (0, "cast", SISAY)
+    assert fetched == ["Ragavan, Nimble Pilferer", "Lotho, Corrupt Shirriff", "Derevi, Empyrial Tactician",
+                       "Emiel the Blessed"], plan.summary()
