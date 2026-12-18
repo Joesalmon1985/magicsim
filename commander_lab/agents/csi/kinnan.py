@@ -64,26 +64,56 @@ def engine(s) -> str:
 
 def check_win(s, catalogue: Any):
     """A win once an engine is live and an outlet is in play or castable with mana besides the engine's colourless.
-    Thrasios draws until Finale while Finale is in the library; Finale in hand needs {G}{G} and two creatures
-    besides the one it fetches (three opponents, one attacker each)."""
+    Thrasios draws until Finale while Finale is in the library; Finale in hand needs {G}{G} and one hasty attacker per
+    opponent: the creatures that can attack (an untapped one; Finale gives haste), Finale's own creature, and bodies
+    the engine's colourless casts from hand. With Finale in hand and no green, Thrasios digs for a green rock the
+    engine casts (tr-r01 g05-0fa8: the executor could pay Finale only from lands, counted a tapped Kinnan as an
+    attacker, and nobody acted on the 'verified' win)."""
     from .model import pay, parse, replace
     if s.won:
         return s
     lid = engine(s)
     if not lid:
         return s
-    if THRASIOS in s.battlefield and FINALE in s.library:
+    rest = replace(s, sources=tuple(x for x in s.sources if x.name not in (BASALT, GRIM)))
+    green = pay(rest, parse("{G}{G}")) is not None or any(green_rock(s, h) for h in s.hand)
+    dig = THRASIOS in s.battlefield and any(green_rock(s, n) for n in s.library)
+    if THRASIOS in s.battlefield and FINALE in s.library and (green or dig):
         # Thrasios draws until Finale (the deck's one modelled finisher: bench k3 kb-l2 spent Finale at X=8 on
         # Thrasios, and a Thrasios with no Finale left to draw only decks us)
         return replace(s, won=f"{lid}_thrasios")
-    rest = replace(s, sources=tuple(x for x in s.sources if x.name not in (BASALT, GRIM)))
-    if FINALE in s.hand and s.sorcery and pay(rest, parse("{G}{G}")) is not None:
+    if FINALE in s.hand and s.sorcery and green:
         # X from the engine: Finale fetches Thrasios (the outlet), or with X of 40 three hasty attackers kill the
         # three opponents; with neither, one hasty attacker per creature we have
-        attackers = s.creatures + 1
-        sure = THRASIOS in s.library or attackers >= 3
+        sure = THRASIOS in s.library or attackers(s) >= 3
         return replace(s, won=f"{lid}_finale", risk=0.0 if sure else 0.5)
+    if FINALE in s.hand and s.sorcery and dig:
+        # no green besides the engine: Thrasios draws until a green rock, the engine casts it, then Finale
+        return replace(s, won=f"{lid}_thrasios")
     return s
+
+
+# rocks the engine's colourless casts that tap for green at once (with Kinnan: two green, Finale's {G}{G}); Arcane
+# Signet makes the commander's colours, Mox Amber needs a legendary creature (Kinnan, Thrasios)
+GREEN_ROCKS = {"Arcane Signet": 2, "Talisman of Curiosity": 2, "Fellwar Stone": 2, "Mox Amber": 0, "Lotus Petal": 0}
+# creatures the engine's colourless casts: one more hasty attacker for Finale
+GENERIC_BODIES = {"Spellskite": 2, "Stonework Packbeast": 2}
+
+
+def green_rock(s, name: str) -> bool:
+    if name not in GREEN_ROCKS:
+        return False
+    if name == "Fellwar Stone":
+        return "G" in (s.opp_colours or "")
+    if name == "Mox Amber":
+        return KINNAN in s.battlefield or THRASIOS in s.battlefield
+    return True
+
+
+def attackers(s) -> int:
+    """Hasty attackers Finale of Devastation gives us: creatures not tapped (summoning sickness does not matter),
+    Finale's own creature, and bodies the engine casts from hand."""
+    return max(0, s.creatures - getattr(s, "tapped_bodies", 0)) + 1 + sum(1 for h in s.hand if h in GENERIC_BODIES)
 
 
 def resolve(s, a, k, catalogue: Any):
@@ -176,4 +206,4 @@ CREATURE_TUTORS = ("Finale of Devastation", "Green Sun's Zenith", "Chord of Call
 ARTIFACT_TUTORS = ("Fabricate", "Trophy Mage", "Reshape", "Transmute Artifact", "Tezzeret the Seeker")
 
 __all__ = ["KINNAN", "BASALT", "GRIM", "NYX", "THRASIOS", "FINALE", "PIECES", "OUTLETS", "FX", "amount", "engine",
-           "check_win", "resolve", "progress", "put_onto_battlefield", "sacrifice_artifact", "may_win"]
+           "GREEN_ROCKS", "GENERIC_BODIES", "green_rock", "attackers", "check_win", "resolve", "progress", "put_onto_battlefield", "sacrifice_artifact", "may_win"]

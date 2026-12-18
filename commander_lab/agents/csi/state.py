@@ -40,7 +40,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     sources: list[Src] = []
     tapped: list[Src] = []
     bf: set[str] = set()
-    creatures = artifacts = 0
+    creatures = artifacts = tapped_bodies = 0
     devotion = 0
     lock = any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield)
     # Deafening Silence anywhere: one noncreature spell a turn; the player counts ours (memory csi_noncreature)
@@ -56,6 +56,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         types = set((p.card or {}).get("types") or [])
         if p.is_creature:
             creatures += 1
+            tapped_bodies += 1 if p.tapped else 0
         if "Artifact" in types:
             artifacts += 1
         if not p.is_land:
@@ -120,7 +121,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     return AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   artifact_lock=lock, noncreature_left=noncreature_left,
-                  creatures=creatures, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
+                  creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
                   life=int(me.life), sorcery=sorcery, my_turn=view.my_turn,
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,

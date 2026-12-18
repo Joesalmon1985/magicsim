@@ -1022,10 +1022,31 @@ class CsiSpecialist(Specialist):
                 key["mana_plan"] = plan
             return [self.rec(key, 1000.0, f"Kinnan loop ({lid}): {why} (pool {total})", csi_level=1)]
         goal, why = None, ""
-        if finale:
-            pay_plan = self._finale_plan(ctx, s, lives, fl)
-            if pay_plan is None:
-                return []
+        perm = next((p for p in v.me.battlefield if p.name == rock), None)
+        reserve = untap if perm is not None and perm.tapped else 0
+        pay_plan = self._finale_plan(ctx, s, lives, fl) if finale else None
+        if isinstance(pay_plan, str):
+            # Finale cannot be paid or cannot kill yet (tr-r01 g05-0fa8: no green land and two attackers for three
+            # opponents; the executor gave up silently and the general advisers spent Fellwar Stone's green on
+            # Fyndhorn Elves): cast what is missing from the pool, dig for it with Thrasios, or abandon with the reason
+            prep = self._finale_prep(ctx, s, pay_plan)
+            if prep is not None:
+                c, cost = prep
+                if total >= cost + reserve:
+                    plan = pool_mana_plan(ctx, "{%d}" % cost) if cost else None
+                    if cost and not plan:
+                        return self._kinnan_abandon(mem, f"{pay_plan}; {_name(c)} cannot be paid from the pool")
+                    mem["pools"] = []
+                    return rec(c, f"cast {_name(c)} from the pool for Finale of Devastation ({pay_plan})", plan)
+                goal, why = cost + reserve, f"for {_name(c)} ({pay_plan})"
+            elif pay_plan.startswith("no green") and kn.THRASIOS in s.battlefield \
+                    and any(kn.green_rock(s, n) for n in s.library):
+                finale = False                    # Thrasios digs for a green rock the engine casts
+            else:
+                return self._kinnan_abandon(mem, pay_plan)
+        if goal is not None:
+            pass
+        elif finale:
             x, lands, g_pool, attackers = pay_plan
             if total - g_pool >= x:
                 c = next((c for c in ctx.choices if _name(c) == kn.FINALE and c.get("action") == "cast"), None)
@@ -1061,17 +1082,27 @@ class CsiSpecialist(Specialist):
                     if plan:
                         mem["draws"] += 1
                         mem["pools"] = []         # the draw spends 4: the pool's growth is measured afresh
-                        return rec(c, f"Thrasios draw {mem['draws']} for Finale of Devastation", plan)
+                        dig = "a green source for Finale of Devastation" if kn.FINALE in s.hand else \
+                            "Finale of Devastation"
+                        return rec(c, f"Thrasios draw {mem['draws']} for {dig}", plan)
             goal, why = 4, "for a Thrasios draw"
         perm = next((p for p in v.me.battlefield if p.name == rock), None)
         c = next((c for c in ctx.choices if _name(c) == rock and c.get("action") == "activate"), None)
         if perm is None or c is None:
-            return []
+            return self._kinnan_abandon(mem, f"{rock}'s ability is not offered ({why})")
         if not perm.tapped:
             mem["tap"] = True
             return rec(c, f"tap {rock} for mana ({why}, goal {goal})")
         if total < untap:
-            return []
+            # the other monolith's colourless pays the untap (tr-r01 g05-0fa8 row 443: Basalt tapped, one floating,
+            # Grim Monolith untapped; Fellwar Stone is kept for Finale's {G}{G})
+            other = kn.GRIM if rock == kn.BASALT else kn.BASALT
+            op = next((p for p in v.me.battlefield if p.name == other), None)
+            oc = next((c for c in ctx.choices if _name(c) == other and c.get("action") == "activate"), None)
+            if op is not None and not op.tapped and oc is not None:
+                mem["tap"] = True
+                return rec(oc, f"tap {other} for mana to untap {rock} ({why}, goal {goal})")
+            return self._kinnan_abandon(mem, f"{rock} is tapped and the pool ({total}) cannot pay its untap")
         if mem.get("goal") != (goal, why):
             # a new goal (Finale found after the Thrasios draws): the pool's growth is measured afresh (pod round 1
             # g02-230e: the draws had held the pool at 6-7, Finale's build-up from 3 read as 'three untaps without
@@ -1081,21 +1112,24 @@ class CsiSpecialist(Specialist):
         hist = mem["pools"]
         hist.append(total)
         if len(hist) >= 4 and max(hist[-3:]) <= hist[-4]:
-            return []           # three untaps without the pool growing: the engine is not what the model thinks
+            # three untaps without the pool growing: the engine is not what the model thinks
+            return self._kinnan_abandon(mem, f"three untaps of {rock} without the pool growing ({why})")
         plan = pool_mana_plan(ctx, "{%d}" % untap)
         if not plan:
             return []
         mem["tap"] = False
         return rec(c, f"untap {rock} from the pool ({why}, goal {goal})", plan)
 
-    def _finale_plan(self, ctx: Context, s: AState, lives: list[int], fl: dict) -> tuple | None:
-        """Finale of Devastation's payment that keeps the attackers: (X, land plan entries for the {G}{G}, green
-        taken from the pool, hasty attackers), or None when one attacker per opponent cannot be kept."""
+    def _finale_plan(self, ctx: Context, s: AState, lives: list[int], fl: dict) -> tuple | str:
+        """Finale of Devastation's payment that keeps the attackers: (X, plan entries for the {G}{G}, green taken from
+        the pool, hasty attackers), or the reason there is none ('no green ...', 'attackers: ...'). The {G}{G} comes
+        from floating green, untapped lands, then untapped nonland sources (a rock: with Kinnan one green and his one
+        more; tr-r01 g05-0fa8 had only Fellwar Stone), then mana creatures, which then do not attack."""
         from ..competitive.mana import _taps as mana_taps
         from ..competitive.specialists import cedh
         st = cedh(ctx)
         if st is None:
-            return None
+            return "no cEDH state for Finale's payment"
         v = ctx.view
         x = max(10, max(lives))
         g_pool = min(2, fl.get("G", 0))
@@ -1103,27 +1137,60 @@ class CsiSpecialist(Specialist):
         taps = mana_taps(v, st.mana)
         lands = []
         cands = []
+        nyx = 3 if kn.NYX in s.battlefield else 1
+        bonus = 1 if kn.KINNAN in s.battlefield else 0
         for p in v.me.battlefield:
-            if not p.is_land or p.tapped:
+            if p.tapped or p.name in (kn.BASALT, kn.GRIM):
+                continue
+            if p.is_land:
+                kind, per = 0, nyx
+            elif not p.is_creature:
+                kind, per = 1, nyx + bonus
+            elif not p.summoning_sick:
+                kind, per = 2, nyx + bonus
+            else:
                 continue
             opts = taps.get(p.id) or []
             green = [o for o in opts if any("G" in u.colors for u in o.units)]
             if not green:
                 continue
             o = min(green, key=lambda o: (o.pain, len(set().union(*(u.colors for u in o.units)))))
-            cands.append((o.pain, len(opts) > 1 or len(set().union(*(u.colors for u in o.units))) > 1,
-                          f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id)))
+            cands.append((kind, o.pain, len(opts) > 1 or len(set().union(*(u.colors for u in o.units))) > 1,
+                          f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id), per))
         cands.sort()
-        per_land = 3 if kn.NYX in s.battlefield else 1
+        bodies = 0
         while need > 0 and cands:
-            lands.append(cands.pop(0)[2])
-            need -= per_land
+            kind, _pain, _flex, entry, per = cands.pop(0)
+            lands.append(entry)
+            need -= per
+            bodies += kind == 2
         if need > 0:
-            return None
-        attackers = sum(1 for p in v.me.battlefield if p.is_creature and not p.tapped) + 1
+            return "no green for Finale's {G}{G} besides the engine"
+        attackers = sum(1 for p in v.me.battlefield if p.is_creature and not p.tapped) + 1 - bodies
         if attackers < len(lives):
-            return None
+            return f"attackers: {attackers} hasty attacker(s) for {len(lives)} opponents"
         return x, lands, g_pool, attackers
+
+    def _finale_prep(self, ctx: Context, s: AState, why: str):
+        """What the engine's colourless casts so Finale can be paid or kill: a green rock for 'no green', a body for
+        'attackers'. (choice, generic cost), or None."""
+        if why.startswith("no green"):
+            table = {n: c for n, c in kn.GREEN_ROCKS.items() if kn.green_rock(s, n)}
+        elif why.startswith("attackers"):
+            table = dict(kn.GENERIC_BODIES)
+        else:
+            return None
+        for c in ctx.choices:
+            if c.get("action") == "cast" and _name(c) in table and _name(c) in s.hand:
+                return c, table[_name(c)]
+        return None
+
+    def _kinnan_abandon(self, mem: dict, reason: str) -> list[Recommendation]:
+        """The Kinnan loop has no step while the model says the engine wins: the reason is kept for the decision
+        record (player: turn_plan event), never a silent hand-over to the advisers."""
+        mem["abandoned"] = reason
+        mem.setdefault("log", []).append(reason)
+        return []
 
     def _kinnan_prompt(self, ctx: Context) -> list[Recommendation]:
         """The Kinnan loop's prompts: the monolith's mana ability when tapping it, Finale's X, green from a dual
@@ -2105,6 +2172,10 @@ class CsiSpecialist(Specialist):
                 continue
             e = ev.get(n)
             if e is None:
+                if zone == "hand" and n in csi.state.hand:
+                    # a card the registry does not cover is a candidate too, at no planner value (tr-r01 g05-0fa8:
+                    # only covered cards were ranked, so Force of Will and Finale went and Consecrated Sphinx stayed)
+                    cands.append((0.95, 0.0, n, c))
                 continue
             ok = e.discard_ok if zone == "hand" else e.exile_ok
             cands.append((ok, -e.possession if zone == "hand" else -e.recursion_value, n, c))
@@ -2122,7 +2193,11 @@ class CsiSpecialist(Specialist):
             for n in worth:
                 if worth[n] == 0.0:
                     worth[n] = 0.15
-            cands.sort(key=lambda t: (-t[0], -t[1], worth[t[2]], role_worth(t[2], ctx.catalogue), t[2]))
+            # between cards the planner values alike: the nearest win's pieces, free counters and protection, tutors
+            # and the next land drops are kept, in that order, before the rest (tr-r01 g05-0fa8: Kinnan's ten
+            # cleanup discards at 'suitability 0.95' began with Force of Negation and Force of Will)
+            tier = {n: _keep_tier(n, csi.state, ev.get(n), n in lands[:2]) for n in worth}
+            cands.sort(key=lambda t: (-t[0], tier[t[2]], -t[1], worth[t[2]], role_worth(t[2], ctx.catalogue), t[2]))
         else:
             cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
         for rank, (ok, _p, n, c) in enumerate(cands[:3]):
@@ -2170,6 +2245,23 @@ def _hand_mana_worth(name: str, s: AState) -> float:
     if src is None:
         return 0.0
     return base + colour_fit(replace(s, sources=s.sources + (src,))) - colour_fit(s)
+
+
+# free interaction the registry does not mark free (alternative or evoke costs)
+FREE_PROTECTION = frozenset({"Misdirection", "Commandeer", "Subtlety"})
+
+
+def _keep_tier(name: str, s: AState, e, land_drop: bool) -> int:
+    """Discard order between cards of equal planner value (higher: kept longer): 4 a piece of the nearest win, 3 a
+    free counter or protection, 2 a tutor, 1 one of the next two land drops, 0 the rest."""
+    k = knowledge(name)
+    if (e is not None and e.victory > 0) or (s.deck == "kinnan" and name in kn.PIECES and name not in s.battlefield):
+        return 4
+    if name in FREE_PROTECTION or (k is not None and k.params.get("free") is True):
+        return 3
+    if (k is not None and k.fx == "tutor") or name in kn.CREATURE_TUTORS or name in kn.ARTIFACT_TUTORS:
+        return 2
+    return 1 if land_drop else 0
 
 
 def role_worth(name: str, catalogue) -> int:

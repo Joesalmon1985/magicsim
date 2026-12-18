@@ -1,0 +1,3107 @@
+{
+ "g05-441": {
+  "schema": "commander-lab/decision/v1",
+  "seat": 3,
+  "player": "Kinnan",
+  "commander": "Kinnan, Bonder Prodigy",
+  "turn": 3,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Kinnan",
+  "context": "T3 Precombat Main/Precombat Main (Kinnan) YOUR_MAIN",
+  "decision_type": "GAME_SELECT",
+  "message": "Play spells and abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 20,
+     "graveyard": [
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p40"
+      },
+      {
+       "name": "Moonsilver Key",
+       "rules": [
+        "{1}, {T}, Sacrifice {this}: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
+       ],
+       "id": "p42"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p43"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p84"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Ancient Tomb",
+       "rules": [
+        "{T}: Add {C}{C}. {this} deals 2 damage to you."
+       ],
+       "id": "p39"
+      },
+      {
+       "tapped": true,
+       "name": "Basalt Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{3}: Untap {this}."
+       ],
+       "id": "p89"
+      },
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p92"
+      },
+      {
+       "tapped": true,
+       "name": "City of Brass",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p94"
+      },
+      {
+       "tapped": true,
+       "name": "Emergence Zone",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+       ],
+       "id": "p107"
+      },
+      {
+       "tapped": true,
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p121"
+      },
+      {
+       "tapped": false,
+       "name": "Grim Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{4}: Untap {this}."
+       ],
+       "id": "p123"
+      },
+      {
+       "tapped": true,
+       "name": "Island",
+       "rules": [
+        "{T}: Add {U}."
+       ],
+       "id": "p128"
+      },
+      {
+       "tapped": true,
+       "name": "Kinnan, Bonder Prodigy",
+       "modified": true,
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p7",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Springleaf Drum",
+       "rules": [
+        "{T}, Tap an untapped creature you control: Add one mana of any color."
+       ],
+       "id": "p44"
+      },
+      {
+       "tapped": false,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)"
+       ],
+       "id": "p45",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Vault",
+       "rules": [
+        "{T}: Add {C}.",
+        "{X}{X}, {T}, Sacrifice {this}: Create X Treasure tokens."
+       ],
+       "id": "p163"
+      },
+      {
+       "tapped": true,
+       "name": "Waterlogged Grove",
+       "rules": [
+        "{T}, Pay 1 life: Add {G}.",
+        "{T}, Pay 1 life: Add {U}.",
+        "{1}, {T}, Sacrifice {this}: Draw a card."
+       ],
+       "id": "p169"
+      }
+     ],
+     "name": "Kinnan",
+     "library_size": 63,
+     "mana_pool": {
+      "C": 3
+     },
+     "life": 32,
+     "hand": [
+      {
+       "mana_cost": "{4}{U}{U}",
+       "name": "Consecrated Sphinx",
+       "rules": [
+        "Flying",
+        "Whenever an opponent draws a card, you may draw two cards."
+       ],
+       "power": "4",
+       "id": "p99",
+       "toughness": "6"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Drift of Phantasms",
+       "rules": [
+        "Defender",
+        "Flying",
+        "Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle. Transmute only as a sorcery.)"
+       ],
+       "power": "0",
+       "id": "p104",
+       "toughness": "5"
+      },
+      {
+       "mana_cost": "{2}",
+       "name": "Fellwar Stone",
+       "rules": [
+        "{T}: Add one mana of any color that a land an opponent controls could produce."
+       ],
+       "id": "p112",
+       "playable": true
+      },
+      {
+       "mana_cost": "{X}{G}{G}",
+       "name": "Finale of Devastation",
+       "rules": [
+        "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+       ],
+       "id": "p114"
+      },
+      {
+       "mana_cost": "{1}{U}{U}",
+       "name": "Force of Negation",
+       "rules": [
+        "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        ": ",
+        "ICON_BADIt's not your turn"
+       ],
+       "id": "p116"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p117"
+      },
+      {
+       "mana_cost": "{G}",
+       "name": "Fyndhorn Elves",
+       "rules": [
+        "{T}: Add {G}."
+       ],
+       "power": "1",
+       "id": "p119",
+       "toughness": "1"
+      },
+      {
+       "mana_cost": "{X}{G}",
+       "name": "Green Sun's Zenith",
+       "rules": [
+        "Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+       ],
+       "id": "p21"
+      },
+      {
+       "mana_cost": "{5}{U}{U}",
+       "name": "Hullbreaker Horror",
+       "rules": [
+        "Flash",
+        "This spell can't be countered.",
+        "Whenever you cast a spell, choose up to one &mdash;: &bull Return target spell you don't control to its owner's hand.: &bull Return target nonland permanent to its owner's hand.: "
+       ],
+       "power": "7",
+       "id": "p125",
+       "toughness": "8"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p22"
+      },
+      {
+       "mana_cost": "{G}",
+       "name": "Legolas's Quick Reflexes",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+       ],
+       "id": "p129"
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p134"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Misdirection",
+       "rules": [
+        "You may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Change the target of target spell with a single target."
+       ],
+       "id": "p41"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Pongify",
+       "rules": [
+        "Destroy target creature. It can't be regenerated. Its controller creates a 3/3 green Ape creature token."
+       ],
+       "id": "p146"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Prophet of Distortion",
+       "rules": [
+        "Devoid (This card has no color.)",
+        "{3}{C}: Draw a card."
+       ],
+       "power": "1",
+       "id": "p147",
+       "toughness": "2"
+      },
+      {
+       "mana_cost": "{2}",
+       "name": "Spellskite",
+       "rules": [
+        "{U/P}: Change a target of target spell or ability to {this}."
+       ],
+       "power": "0",
+       "id": "p155",
+       "toughness": "4",
+       "playable": true
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Subtlety",
+       "rules": [
+        "Flash",
+        "Flying",
+        "When {this} enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on the top or bottom of their library.",
+        "Evoke&mdash;Exile a blue card from your hand. (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters the battlefield.)"
+       ],
+       "power": "3",
+       "id": "p157",
+       "toughness": "3",
+       "playable": true
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Tezzeret the Seeker",
+       "rules": [
+        "+1: Untap up to two target artifacts.",
+        "-X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+        "-5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
+       ],
+       "id": "p160"
+      },
+      {
+       "mana_cost": "{U}{U}",
+       "name": "Transmute Artifact",
+       "rules": [
+        "Sacrifice an artifact. If you do, search your library for an artifact card. If that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield. If it's greater, you may pay {X}, where X is the difference. If you do, put it onto the battlefield. If you don't, put it into its owner's graveyard. Then shuffle."
+       ],
+       "id": "p162"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Valley Floodcaller",
+       "rules": [
+        "Flash",
+        "You may cast noncreature spells as though they had flash.",
+        "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+       ],
+       "power": "2",
+       "id": "p166",
+       "toughness": "2"
+      }
+     ]
+    },
+    {
+     "hand_size": 6,
+     "graveyard": [
+      {
+       "name": "Arid Mesa",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p11"
+      },
+      {
+       "name": "Gamble",
+       "rules": [
+        "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+       ],
+       "id": "p14"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p16"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p248"
+      },
+      {
+       "tapped": false,
+       "name": "Tataru Taru",
+       "rules": [
+        "When {this} enters, you draw a card and target opponent may draw a card.",
+        "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+       ],
+       "id": "p176",
+       "power": "0",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Token",
+       "rules": [
+        "{T}, Sacrifice this artifact: Add one mana of any color."
+       ],
+       "id": "p292",
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Volcanic Island",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {R}."
+       ],
+       "id": "p265"
+      }
+     ],
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 86,
+     "life": 35
+    },
+    {
+     "hand_size": 4,
+     "graveyard": [
+      {
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p381"
+      },
+      {
+       "name": "Cloud of Faeries",
+       "rules": [
+        "Flying",
+        "When {this} enters, untap up to two lands.",
+        "Cycling {2} ({2}, Discard this card: Draw a card.)"
+       ],
+       "id": "p47"
+      },
+      {
+       "name": "Deserted Temple",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}: Untap target land."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p278"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Delighted Halfling",
+       "rules": [
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+       ],
+       "id": "p59",
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mox Diamond",
+       "rules": [
+        "If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p61"
+      },
+      {
+       "tapped": true,
+       "name": "Otawara, Soaring City",
+       "rules": [
+        "{T}: Add {U}.",
+        "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p62"
+      },
+      {
+       "tapped": true,
+       "name": "Rograkh, Son of Rohgahh",
+       "rules": [
+        "First strike",
+        "Menace",
+        "Trample",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p9",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone.",
+        "Commander did 1 combat damage to player Sisay."
+       ],
+       "id": "p8",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      }
+     ],
+     "name": "RogThras",
+     "library_size": 87,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "Demonic Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle."
+       ],
+       "id": "p273"
+      },
+      {
+       "name": "Enlightened Tutor",
+       "rules": [
+        "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top."
+       ],
+       "id": "p33"
+      },
+      {
+       "name": "Esper Sentinel",
+       "rules": [
+        "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Flooded Strand",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p293"
+      },
+      {
+       "name": "Mental Misstep",
+       "rules": [
+        "Counter target spell with mana value 1."
+       ],
+       "id": "p36"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Bayou",
+       "rules": [
+        "{T}: Add {B}.",
+        "{T}: Add {G}."
+       ],
+       "id": "p300"
+      },
+      {
+       "tapped": false,
+       "name": "Bird Token",
+       "rules": [
+        "Flying"
+       ],
+       "id": "p379",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": true,
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 0"
+       ],
+       "id": "p53"
+      },
+      {
+       "tapped": true,
+       "name": "Noble Hierarch",
+       "rules": [
+        "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+        "{T}: Add {G}.",
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p55",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Plateau",
+       "rules": [
+        "{T}: Add {R}.",
+        "{T}: Add {W}."
+       ],
+       "id": "p56"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p38"
+      }
+     ],
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 82,
+     "life": 36
+    }
+   ],
+   "land_drops_used": 1
+  },
+  "legal": {
+   "response_type": "select",
+   "choices": [
+    {
+     "name": "Basalt Monolith",
+     "index": 0,
+     "action": "activate",
+     "playable_abilities": [
+      "{3}: Untap {this}."
+     ],
+     "id": "p89"
+    },
+    {
+     "mana_cost": "{2}",
+     "name": "Fellwar Stone",
+     "index": 1,
+     "action": "cast",
+     "id": "p112"
+    },
+    {
+     "name": "Grim Monolith",
+     "index": 2,
+     "action": "activate",
+     "playable_abilities": [
+      "{4}: Untap {this}."
+     ],
+     "id": "p123"
+    },
+    {
+     "mana_cost": "{2}",
+     "name": "Spellskite",
+     "index": 3,
+     "action": "cast",
+     "id": "p155",
+     "power": "0",
+     "toughness": "4"
+    },
+    {
+     "mana_cost": "{2}{U}{U}",
+     "name": "Subtlety",
+     "index": 4,
+     "action": "cast",
+     "id": "p157",
+     "power": "3",
+     "toughness": "3"
+    },
+    {
+     "name": "Thrasios, Triton Hero",
+     "index": 5,
+     "action": "activate",
+     "playable_abilities": [
+      "{4}: Scry 1, then reveal the top card of your lib..."
+     ],
+     "id": "p45"
+    }
+   ],
+   "respond_with": "choice=pN to play, or choice=no to pass"
+  },
+  "decision": {
+   "choice": "p112",
+   "mana_plan": "COLORLESS,COLORLESS"
+  },
+  "is_pass": false,
+  "rationale": "[win] csi: L1 legality: [csi] verified win (kinnan_basalt_finale): plan step 1/1 cast Fellwar Stone",
+  "plan": "{\"kind\":\"priority\",\"lead\":\"csi\",\"total\":1000.0,\"contributions\":[{\"specialist\":\"csi\",\"score\":1000.0,\"weighted\":1000.0,\"reason\":\"verified win (kinnan_basalt_finale): plan step 1/1 cast Fellwar Stone\",\"level\":1}],\"rejected\":[],\"candidates\":1,\"level\":1,\"plan\":{\"line\":\"nyxbloom_grim\",\"stage\":\"tutor\",\"lines\":{\"kinnan_basalt\":\"develop\",\"nyxbloom_grim\":\"tutor\"},\"mana\":4},\"turn_plan\":{\"objective\":\"verified win (kinnan_basalt_finale)\",\"kind\":\"victory\",\"steps\":[\"cast Fellwar Stone\"],\"next\":1,\"log\":[\"T3 planned verified win (kinnan_basalt_finale): cast Fellwar Stone\",\"verified win (kinnan_basalt_finale): plan step 1/1 cast Fellwar Stone\"],\"event\":\"planned verified win (kinnan_basalt_finale); step 1/1: cast Fellwar Stone\"},\"strategy\":{\"name\":\"win\",\"reason\":\"verified win this turn (kinnan_basalt_finale)\",\"expert\":\"win_search/turn_plan\",\"answers\":[\"Force of Negation\",\"Force of Will\",\"Mindbreak Trap\",\"Pongify\"],\"threats\":[],\"utilities\":{\"win\":1.5,\"develop_cards\":0.4},\"acted\":\"csi\"},\"csi\":{\"fp\":\"71ade66823fd67f4\",\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"candidates\":null,\"baseline\":null,\"value\":1000.0,\"p_next\":1.0,\"snapshot\":{\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"alternatives\":[\"oracle_pact\",\"breach_oracle_recursion\",\"photo_oracle\"],\"routes\":[{\"route\":\"oracle_consultation\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Demonic Consultation\",\"missing\":[\"Thassa's Oracle\",\"Demonic Consultation\"]},{\"route\":\"oracle_pact\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Tainted Pact\",\"missing\":[\"Thassa's Oracle\",\"Tainted Pact\"]},{\"route\":\"breach_led_brainfreeze\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Lion's Eye Diamond, Brain Freeze, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Lion's Eye Diamond\",\"Brain Freeze\",\"Thassa's Oracle\"]},{\"route\":\"breach_oracle_recursion\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Thassa's Oracle\"]}],\"blocked\":[],\"value\":1000.0,\"p_next\":1.0,\"colour_need\":{\"B\":0.6},\"tutor_targets\":[[\"Arcane Signet\",0.0],[\"Birds of Paradise\",0.0],[\"Boseiju, Who Endures\",0.0],[\"Chord of Calling\",0.0],[\"Chrome Mox\",0.0]],\"dependencies\":[],\"opportunities\":[\"win now: cast Fellwar Stone\",\"win next turn p=1.00\"],\"cards\":{\"Fellwar Stone\":{\"card\":\"Fellwar Stone\",\"location\":\"hand\",\"adviser\":\"fast_mana\",\"possession\":989.85,\"uses\":[\"deploy early: permanent mana\"],\"timing\":\"main_phase\",\"mana_cost\":\"{2}\",\"mana_produced\":\"opponents\",\"provides\":[\"mana:1xopponents via Fellwar Stone\"],\"explanation\":[\"{2}: a colour opponents' lands could make\"]},\"Finale of Devastation\":{\"card\":\"Finale of Devastation\",\"location\":\"hand\",\"adviser\":\"generic\",\"mana_cost\":\"{X}{G}{G}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"X: a creature of mana value X or less onto the battlefield; X >= 10: haste and +X/+X\"]},\"Force of Negation\":{\"card\":\"Force of Negation\",\"location\":\"hand\",\"adviser\":\"protection\",\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{1}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter on opponents' turns\"]},\"Force of Will\":{\"card\":\"Force of Will\",\"location\":\"hand\",\"adviser\":\"protection\",\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter, exile a blue card\"]},\"Fyndhorn Elves\":{\"card\":\"Fyndhorn Elves\",\"location\":\"hand\",\"adviser\":\"fast_mana\",\"mana_cost\":\"{G}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"{T}: {G}\"]},\"Green Sun's Zenith\":{\"card\":\"Green Sun's Zenith\",\"location\":\"hand\",\"adviser\":\"tutor\",\"uses\":[\"best target now: Birds of Paradise (+0.0), Delighted Halfling (+0.0), Elvish Mystic (+0.0)\"],\"mana_cost\":\"{X}{G}\",\"provides\":[\"card:Birds of Paradise via Green Sun's Zenith\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"X: a green creature of mana value X or less onto the battlefield\",\"x_battlefield\",\"restricted to Creature\"]},\"Into the Flood Maw\":{\"card\":\"Into the Flood Maw\",\"location\":\"hand\",\"adviser\":\"generic\",\"mana_cost\":\"{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.7,\"explanation\":[\"bounce a creature (or nonland permanent)\"]},\"Mindbreak Trap\":{\"card\":\"Mindbreak Trap\",\"location\":\"hand\",\"adviser\":\"protection\",\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{2}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free against a third spell\"]},\"Misdirection\":{\"card\":\"Misdirection\",\"location\":\"hand\",\"adviser\":\"outside_card\",\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.6,\"explanation\":[\"not in Blue Farm; redirect (SCS-001 threat knowledge)\"]}},\"timing_ms\":{\"value\":0.0,\"evaluations\":24.3,\"tutor_pass\":8.1,\"total\":32.6},\"full\":true}},\"mana_plan\":\"COLORLESS,COLORLESS\"}"
+ },
+ "g05-443": {
+  "schema": "commander-lab/decision/v1",
+  "seat": 3,
+  "player": "Kinnan",
+  "commander": "Kinnan, Bonder Prodigy",
+  "turn": 3,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Kinnan",
+  "context": "T3 Precombat Main/Precombat Main (Kinnan) YOUR_MAIN",
+  "decision_type": "GAME_SELECT",
+  "message": "Play spells and abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 19,
+     "graveyard": [
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p40"
+      },
+      {
+       "name": "Moonsilver Key",
+       "rules": [
+        "{1}, {T}, Sacrifice {this}: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
+       ],
+       "id": "p42"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p43"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p84"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Ancient Tomb",
+       "rules": [
+        "{T}: Add {C}{C}. {this} deals 2 damage to you."
+       ],
+       "id": "p39"
+      },
+      {
+       "tapped": true,
+       "name": "Basalt Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{3}: Untap {this}."
+       ],
+       "id": "p89"
+      },
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p92"
+      },
+      {
+       "tapped": true,
+       "name": "City of Brass",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p94"
+      },
+      {
+       "tapped": true,
+       "name": "Emergence Zone",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+       ],
+       "id": "p107"
+      },
+      {
+       "tapped": false,
+       "name": "Fellwar Stone",
+       "rules": [
+        "{T}: Add one mana of any color that a land an opponent controls could produce."
+       ],
+       "id": "p112"
+      },
+      {
+       "tapped": true,
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p121"
+      },
+      {
+       "tapped": false,
+       "name": "Grim Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{4}: Untap {this}."
+       ],
+       "id": "p123"
+      },
+      {
+       "tapped": true,
+       "name": "Island",
+       "rules": [
+        "{T}: Add {U}."
+       ],
+       "id": "p128"
+      },
+      {
+       "tapped": true,
+       "name": "Kinnan, Bonder Prodigy",
+       "modified": true,
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p7",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Springleaf Drum",
+       "rules": [
+        "{T}, Tap an untapped creature you control: Add one mana of any color."
+       ],
+       "id": "p44"
+      },
+      {
+       "tapped": false,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)"
+       ],
+       "id": "p45",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Vault",
+       "rules": [
+        "{T}: Add {C}.",
+        "{X}{X}, {T}, Sacrifice {this}: Create X Treasure tokens."
+       ],
+       "id": "p163"
+      },
+      {
+       "tapped": true,
+       "name": "Waterlogged Grove",
+       "rules": [
+        "{T}, Pay 1 life: Add {G}.",
+        "{T}, Pay 1 life: Add {U}.",
+        "{1}, {T}, Sacrifice {this}: Draw a card."
+       ],
+       "id": "p169"
+      }
+     ],
+     "name": "Kinnan",
+     "library_size": 63,
+     "mana_pool": {
+      "C": 1
+     },
+     "life": 32,
+     "hand": [
+      {
+       "mana_cost": "{4}{U}{U}",
+       "name": "Consecrated Sphinx",
+       "rules": [
+        "Flying",
+        "Whenever an opponent draws a card, you may draw two cards."
+       ],
+       "power": "4",
+       "id": "p99",
+       "toughness": "6"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Drift of Phantasms",
+       "rules": [
+        "Defender",
+        "Flying",
+        "Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle. Transmute only as a sorcery.)"
+       ],
+       "power": "0",
+       "id": "p104",
+       "toughness": "5",
+       "playable": true
+      },
+      {
+       "mana_cost": "{X}{G}{G}",
+       "name": "Finale of Devastation",
+       "rules": [
+        "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+       ],
+       "id": "p114"
+      },
+      {
+       "mana_cost": "{1}{U}{U}",
+       "name": "Force of Negation",
+       "rules": [
+        "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        ": ",
+        "ICON_BADIt's not your turn"
+       ],
+       "id": "p116"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p117"
+      },
+      {
+       "mana_cost": "{G}",
+       "name": "Fyndhorn Elves",
+       "rules": [
+        "{T}: Add {G}."
+       ],
+       "power": "1",
+       "id": "p119",
+       "toughness": "1",
+       "playable": true
+      },
+      {
+       "mana_cost": "{X}{G}",
+       "name": "Green Sun's Zenith",
+       "rules": [
+        "Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+       ],
+       "id": "p21",
+       "playable": true
+      },
+      {
+       "mana_cost": "{5}{U}{U}",
+       "name": "Hullbreaker Horror",
+       "rules": [
+        "Flash",
+        "This spell can't be countered.",
+        "Whenever you cast a spell, choose up to one &mdash;: &bull Return target spell you don't control to its owner's hand.: &bull Return target nonland permanent to its owner's hand.: "
+       ],
+       "power": "7",
+       "id": "p125",
+       "toughness": "8"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p22",
+       "playable": true
+      },
+      {
+       "mana_cost": "{G}",
+       "name": "Legolas's Quick Reflexes",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+       ],
+       "id": "p129",
+       "playable": true
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p134"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Misdirection",
+       "rules": [
+        "You may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Change the target of target spell with a single target."
+       ],
+       "id": "p41"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Pongify",
+       "rules": [
+        "Destroy target creature. It can't be regenerated. Its controller creates a 3/3 green Ape creature token."
+       ],
+       "id": "p146",
+       "playable": true
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Prophet of Distortion",
+       "rules": [
+        "Devoid (This card has no color.)",
+        "{3}{C}: Draw a card."
+       ],
+       "power": "1",
+       "id": "p147",
+       "toughness": "2",
+       "playable": true
+      },
+      {
+       "mana_cost": "{2}",
+       "name": "Spellskite",
+       "rules": [
+        "{U/P}: Change a target of target spell or ability to {this}."
+       ],
+       "power": "0",
+       "id": "p155",
+       "toughness": "4",
+       "playable": true
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Subtlety",
+       "rules": [
+        "Flash",
+        "Flying",
+        "When {this} enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on the top or bottom of their library.",
+        "Evoke&mdash;Exile a blue card from your hand. (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters the battlefield.)"
+       ],
+       "power": "3",
+       "id": "p157",
+       "toughness": "3",
+       "playable": true
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Tezzeret the Seeker",
+       "rules": [
+        "+1: Untap up to two target artifacts.",
+        "-X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+        "-5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
+       ],
+       "id": "p160"
+      },
+      {
+       "mana_cost": "{U}{U}",
+       "name": "Transmute Artifact",
+       "rules": [
+        "Sacrifice an artifact. If you do, search your library for an artifact card. If that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield. If it's greater, you may pay {X}, where X is the difference. If you do, put it onto the battlefield. If you don't, put it into its owner's graveyard. Then shuffle."
+       ],
+       "id": "p162"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Valley Floodcaller",
+       "rules": [
+        "Flash",
+        "You may cast noncreature spells as though they had flash.",
+        "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+       ],
+       "power": "2",
+       "id": "p166",
+       "toughness": "2",
+       "playable": true
+      }
+     ]
+    },
+    {
+     "hand_size": 6,
+     "graveyard": [
+      {
+       "name": "Arid Mesa",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p11"
+      },
+      {
+       "name": "Gamble",
+       "rules": [
+        "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+       ],
+       "id": "p14"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p16"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p248"
+      },
+      {
+       "tapped": false,
+       "name": "Tataru Taru",
+       "rules": [
+        "When {this} enters, you draw a card and target opponent may draw a card.",
+        "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+       ],
+       "id": "p176",
+       "power": "0",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Token",
+       "rules": [
+        "{T}, Sacrifice this artifact: Add one mana of any color."
+       ],
+       "id": "p292",
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Volcanic Island",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {R}."
+       ],
+       "id": "p265"
+      }
+     ],
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 86,
+     "life": 35
+    },
+    {
+     "hand_size": 4,
+     "graveyard": [
+      {
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p381"
+      },
+      {
+       "name": "Cloud of Faeries",
+       "rules": [
+        "Flying",
+        "When {this} enters, untap up to two lands.",
+        "Cycling {2} ({2}, Discard this card: Draw a card.)"
+       ],
+       "id": "p47"
+      },
+      {
+       "name": "Deserted Temple",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}: Untap target land."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p278"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Delighted Halfling",
+       "rules": [
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+       ],
+       "id": "p59",
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mox Diamond",
+       "rules": [
+        "If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p61"
+      },
+      {
+       "tapped": true,
+       "name": "Otawara, Soaring City",
+       "rules": [
+        "{T}: Add {U}.",
+        "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p62"
+      },
+      {
+       "tapped": true,
+       "name": "Rograkh, Son of Rohgahh",
+       "rules": [
+        "First strike",
+        "Menace",
+        "Trample",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p9",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone.",
+        "Commander did 1 combat damage to player Sisay."
+       ],
+       "id": "p8",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      }
+     ],
+     "name": "RogThras",
+     "library_size": 87,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "Demonic Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle."
+       ],
+       "id": "p273"
+      },
+      {
+       "name": "Enlightened Tutor",
+       "rules": [
+        "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top."
+       ],
+       "id": "p33"
+      },
+      {
+       "name": "Esper Sentinel",
+       "rules": [
+        "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Flooded Strand",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p293"
+      },
+      {
+       "name": "Mental Misstep",
+       "rules": [
+        "Counter target spell with mana value 1."
+       ],
+       "id": "p36"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Bayou",
+       "rules": [
+        "{T}: Add {B}.",
+        "{T}: Add {G}."
+       ],
+       "id": "p300"
+      },
+      {
+       "tapped": false,
+       "name": "Bird Token",
+       "rules": [
+        "Flying"
+       ],
+       "id": "p379",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": true,
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 0"
+       ],
+       "id": "p53"
+      },
+      {
+       "tapped": true,
+       "name": "Noble Hierarch",
+       "rules": [
+        "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+        "{T}: Add {G}.",
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p55",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Plateau",
+       "rules": [
+        "{T}: Add {R}.",
+        "{T}: Add {W}."
+       ],
+       "id": "p56"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p38"
+      }
+     ],
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 82,
+     "life": 36
+    }
+   ],
+   "land_drops_used": 1
+  },
+  "legal": {
+   "response_type": "select",
+   "choices": [
+    {
+     "name": "Basalt Monolith",
+     "index": 0,
+     "action": "activate",
+     "playable_abilities": [
+      "{3}: Untap {this}."
+     ],
+     "id": "p89"
+    },
+    {
+     "mana_cost": "{2}{U}",
+     "name": "Drift of Phantasms",
+     "index": 1,
+     "action": "cast",
+     "id": "p104",
+     "power": "0",
+     "toughness": "5"
+    },
+    {
+     "mana_cost": "{G}",
+     "name": "Fyndhorn Elves",
+     "index": 2,
+     "action": "cast",
+     "id": "p119",
+     "power": "1",
+     "toughness": "1"
+    },
+    {
+     "mana_cost": "{X}{G}",
+     "name": "Green Sun's Zenith",
+     "index": 3,
+     "action": "cast",
+     "id": "p21"
+    },
+    {
+     "name": "Grim Monolith",
+     "index": 4,
+     "action": "activate",
+     "playable_abilities": [
+      "{4}: Untap {this}."
+     ],
+     "id": "p123"
+    },
+    {
+     "mana_cost": "{U}",
+     "name": "Into the Flood Maw",
+     "index": 5,
+     "action": "cast",
+     "id": "p22"
+    },
+    {
+     "mana_cost": "{G}",
+     "name": "Legolas's Quick Reflexes",
+     "index": 6,
+     "action": "cast",
+     "id": "p129"
+    },
+    {
+     "mana_cost": "{U}",
+     "name": "Pongify",
+     "index": 7,
+     "action": "cast",
+     "id": "p146"
+    },
+    {
+     "mana_cost": "{U}",
+     "name": "Prophet of Distortion",
+     "index": 8,
+     "action": "cast",
+     "id": "p147",
+     "power": "1",
+     "toughness": "2"
+    },
+    {
+     "mana_cost": "{2}",
+     "name": "Spellskite",
+     "index": 9,
+     "action": "cast",
+     "id": "p155",
+     "power": "0",
+     "toughness": "4"
+    },
+    {
+     "mana_cost": "{2}{U}{U}",
+     "name": "Subtlety",
+     "index": 10,
+     "action": "cast",
+     "id": "p157",
+     "power": "3",
+     "toughness": "3"
+    },
+    {
+     "name": "Thrasios, Triton Hero",
+     "index": 11,
+     "action": "activate",
+     "playable_abilities": [
+      "{4}: Scry 1, then reveal the top card of your lib..."
+     ],
+     "id": "p45"
+    },
+    {
+     "mana_cost": "{2}{U}",
+     "name": "Valley Floodcaller",
+     "index": 12,
+     "action": "cast",
+     "id": "p166",
+     "power": "2",
+     "toughness": "2"
+    }
+   ],
+   "respond_with": "choice=pN to play, or choice=no to pass"
+  },
+  "decision": {
+   "choice": "p119"
+  },
+  "is_pass": false,
+  "rationale": "[win] ramp: L6 general: [ramp] ramp: Fyndhorn Elves early; [card_adviser] Fyndhorn Elves: develop mana; [creature] develop Fyndhorn Elves",
+  "plan": "{\"kind\":\"priority\",\"lead\":\"ramp\",\"total\":16.65,\"contributions\":[{\"specialist\":\"ramp\",\"score\":6.0,\"weighted\":6.0,\"reason\":\"ramp: Fyndhorn Elves early\",\"level\":6},{\"specialist\":\"card_adviser\",\"score\":5.0,\"weighted\":5.0,\"reason\":\"Fyndhorn Elves: develop mana\",\"level\":6},{\"specialist\":\"creature\",\"score\":4.6,\"weighted\":4.6,\"reason\":\"develop Fyndhorn Elves\",\"level\":6},{\"specialist\":\"sequencing\",\"score\":1.05,\"weighted\":1.05,\"reason\":\"mana before other spells\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"p146\"},\"problem\":\"lower at level 6\"},{\"action\":{\"choice\":\"p22\"},\"problem\":\"lower at level 6\"}],\"candidates\":14,\"level\":6,\"plan\":{\"line\":\"nyxbloom_grim\",\"stage\":\"tutor\",\"lines\":{\"kinnan_basalt\":\"develop\",\"nyxbloom_grim\":\"tutor\"},\"mana\":6},\"turn_plan\":{\"event\":\"plan done: all steps taken\"},\"strategy\":{\"name\":\"win\",\"reason\":\"verified win this turn (kinnan_basalt_finale)\",\"expert\":\"win_search/turn_plan\",\"answers\":[\"Force of Negation\",\"Force of Will\",\"Mindbreak Trap\",\"Pongify\"],\"threats\":[],\"utilities\":{\"win\":1.5,\"develop_cards\":0.4},\"acted\":\"ramp\"},\"csi\":{\"fp\":\"af69af1e6c9d43d9\",\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"candidates\":null,\"baseline\":null,\"value\":1000.0,\"p_next\":1.0,\"snapshot\":{\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"alternatives\":[\"oracle_pact\",\"breach_oracle_recursion\",\"photo_oracle\"],\"routes\":[{\"route\":\"oracle_consultation\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Demonic Consultation\",\"missing\":[\"Thassa's Oracle\",\"Demonic Consultation\"]},{\"route\":\"oracle_pact\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Tainted Pact\",\"missing\":[\"Thassa's Oracle\",\"Tainted Pact\"]},{\"route\":\"breach_led_brainfreeze\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Lion's Eye Diamond, Brain Freeze, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Lion's Eye Diamond\",\"Brain Freeze\",\"Thassa's Oracle\"]},{\"route\":\"breach_oracle_recursion\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Thassa's Oracle\"]}],\"blocked\":[],\"value\":1000.0,\"p_next\":1.0,\"colour_need\":{\"B\":0.4},\"tutor_targets\":[[\"Arcane Signet\",0.0],[\"Birds of Paradise\",0.0],[\"Boseiju, Who Endures\",0.0],[\"Chord of Calling\",0.0],[\"Chrome Mox\",0.0]],\"dependencies\":[],\"opportunities\":[\"win now: \",\"win next turn p=1.00\"],\"cards\":{\"Finale of Devastation\":{\"card\":\"Finale of Devastation\",\"location\":\"hand\",\"adviser\":\"generic\",\"possession\":989.9,\"mana_cost\":\"{X}{G}{G}\",\"explanation\":[\"X: a creature of mana value X or less onto the battlefield; X >= 10: haste and +X/+X\"]},\"Force of Negation\":{\"card\":\"Force of Negation\",\"location\":\"hand\",\"adviser\":\"protection\",\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{1}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter on opponents' turns\"]},\"Force of Will\":{\"card\":\"Force of Will\",\"location\":\"hand\",\"adviser\":\"protection\",\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter, exile a blue card\"]},\"Fyndhorn Elves\":{\"card\":\"Fyndhorn Elves\",\"location\":\"hand\",\"adviser\":\"fast_mana\",\"mana_cost\":\"{G}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"{T}: {G}\"]},\"Green Sun's Zenith\":{\"card\":\"Green Sun's Zenith\",\"location\":\"hand\",\"adviser\":\"tutor\",\"uses\":[\"best target now: Birds of Paradise (+0.0), Delighted Halfling (+0.0), Elvish Mystic (+0.0)\"],\"mana_cost\":\"{X}{G}\",\"provides\":[\"card:Birds of Paradise via Green Sun's Zenith\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"X: a green creature of mana value X or less onto the battlefield\",\"x_battlefield\",\"restricted to Creature\"]},\"Into the Flood Maw\":{\"card\":\"Into the Flood Maw\",\"location\":\"hand\",\"adviser\":\"generic\",\"mana_cost\":\"{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.7,\"explanation\":[\"bounce a creature (or nonland permanent)\"]},\"Mindbreak Trap\":{\"card\":\"Mindbreak Trap\",\"location\":\"hand\",\"adviser\":\"protection\",\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{2}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free against a third spell\"]},\"Misdirection\":{\"card\":\"Misdirection\",\"location\":\"hand\",\"adviser\":\"outside_card\",\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.6,\"explanation\":[\"not in Blue Farm; redirect (SCS-001 threat knowledge)\"]}},\"timing_ms\":{\"value\":0.2,\"evaluations\":16.0,\"tutor_pass\":2.9,\"total\":19.2},\"full\":true}}}"
+ },
+ "g05-448": {
+  "schema": "commander-lab/decision/v1",
+  "seat": 3,
+  "player": "Kinnan",
+  "commander": "Kinnan, Bonder Prodigy",
+  "turn": 3,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Kinnan",
+  "context": "T3 Precombat Main/Precombat Main (Kinnan) YOUR_MAIN",
+  "decision_type": "GAME_SELECT",
+  "message": "Play spells and abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 17,
+     "graveyard": [
+      {
+       "name": "Legolas's Quick Reflexes",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+       ],
+       "id": "p129"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p40"
+      },
+      {
+       "name": "Moonsilver Key",
+       "rules": [
+        "{1}, {T}, Sacrifice {this}: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
+       ],
+       "id": "p42"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p43"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p84"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Ancient Tomb",
+       "rules": [
+        "{T}: Add {C}{C}. {this} deals 2 damage to you."
+       ],
+       "id": "p39"
+      },
+      {
+       "tapped": true,
+       "name": "Basalt Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{3}: Untap {this}."
+       ],
+       "id": "p89"
+      },
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p92"
+      },
+      {
+       "tapped": true,
+       "name": "City of Brass",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p94"
+      },
+      {
+       "tapped": true,
+       "name": "Emergence Zone",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+       ],
+       "id": "p107"
+      },
+      {
+       "tapped": true,
+       "name": "Fellwar Stone",
+       "rules": [
+        "{T}: Add one mana of any color that a land an opponent controls could produce."
+       ],
+       "id": "p112"
+      },
+      {
+       "tapped": false,
+       "name": "Fyndhorn Elves",
+       "rules": [
+        "{T}: Add {G}."
+       ],
+       "id": "p119",
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p121"
+      },
+      {
+       "tapped": true,
+       "name": "Grim Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{4}: Untap {this}."
+       ],
+       "id": "p123"
+      },
+      {
+       "tapped": true,
+       "name": "Island",
+       "rules": [
+        "{T}: Add {U}."
+       ],
+       "id": "p128"
+      },
+      {
+       "tapped": true,
+       "name": "Kinnan, Bonder Prodigy",
+       "modified": true,
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p7",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Springleaf Drum",
+       "rules": [
+        "{T}, Tap an untapped creature you control: Add one mana of any color."
+       ],
+       "id": "p44"
+      },
+      {
+       "tapped": false,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)"
+       ],
+       "id": "p45",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Vault",
+       "rules": [
+        "{T}: Add {C}.",
+        "{X}{X}, {T}, Sacrifice {this}: Create X Treasure tokens."
+       ],
+       "id": "p163"
+      },
+      {
+       "tapped": true,
+       "name": "Waterlogged Grove",
+       "rules": [
+        "{T}, Pay 1 life: Add {G}.",
+        "{T}, Pay 1 life: Add {U}.",
+        "{1}, {T}, Sacrifice {this}: Draw a card."
+       ],
+       "id": "p169"
+      }
+     ],
+     "name": "Kinnan",
+     "library_size": 63,
+     "mana_pool": {
+      "C": 5
+     },
+     "life": 32,
+     "hand": [
+      {
+       "mana_cost": "{4}{U}{U}",
+       "name": "Consecrated Sphinx",
+       "rules": [
+        "Flying",
+        "Whenever an opponent draws a card, you may draw two cards."
+       ],
+       "power": "4",
+       "id": "p99",
+       "toughness": "6"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Drift of Phantasms",
+       "rules": [
+        "Defender",
+        "Flying",
+        "Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle. Transmute only as a sorcery.)"
+       ],
+       "power": "0",
+       "id": "p104",
+       "toughness": "5"
+      },
+      {
+       "mana_cost": "{X}{G}{G}",
+       "name": "Finale of Devastation",
+       "rules": [
+        "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+       ],
+       "id": "p114"
+      },
+      {
+       "mana_cost": "{1}{U}{U}",
+       "name": "Force of Negation",
+       "rules": [
+        "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        ": ",
+        "ICON_BADIt's not your turn"
+       ],
+       "id": "p116"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p117"
+      },
+      {
+       "mana_cost": "{X}{G}",
+       "name": "Green Sun's Zenith",
+       "rules": [
+        "Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+       ],
+       "id": "p21"
+      },
+      {
+       "mana_cost": "{5}{U}{U}",
+       "name": "Hullbreaker Horror",
+       "rules": [
+        "Flash",
+        "This spell can't be countered.",
+        "Whenever you cast a spell, choose up to one &mdash;: &bull Return target spell you don't control to its owner's hand.: &bull Return target nonland permanent to its owner's hand.: "
+       ],
+       "power": "7",
+       "id": "p125",
+       "toughness": "8"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p22"
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p134"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Misdirection",
+       "rules": [
+        "You may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Change the target of target spell with a single target."
+       ],
+       "id": "p41"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Pongify",
+       "rules": [
+        "Destroy target creature. It can't be regenerated. Its controller creates a 3/3 green Ape creature token."
+       ],
+       "id": "p146"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Prophet of Distortion",
+       "rules": [
+        "Devoid (This card has no color.)",
+        "{3}{C}: Draw a card."
+       ],
+       "power": "1",
+       "id": "p147",
+       "toughness": "2"
+      },
+      {
+       "mana_cost": "{2}",
+       "name": "Spellskite",
+       "rules": [
+        "{U/P}: Change a target of target spell or ability to {this}."
+       ],
+       "power": "0",
+       "id": "p155",
+       "toughness": "4",
+       "playable": true
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Subtlety",
+       "rules": [
+        "Flash",
+        "Flying",
+        "When {this} enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on the top or bottom of their library.",
+        "Evoke&mdash;Exile a blue card from your hand. (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters the battlefield.)"
+       ],
+       "power": "3",
+       "id": "p157",
+       "toughness": "3",
+       "playable": true
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Tezzeret the Seeker",
+       "rules": [
+        "+1: Untap up to two target artifacts.",
+        "-X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+        "-5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
+       ],
+       "id": "p160"
+      },
+      {
+       "mana_cost": "{U}{U}",
+       "name": "Transmute Artifact",
+       "rules": [
+        "Sacrifice an artifact. If you do, search your library for an artifact card. If that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield. If it's greater, you may pay {X}, where X is the difference. If you do, put it onto the battlefield. If you don't, put it into its owner's graveyard. Then shuffle."
+       ],
+       "id": "p162"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Valley Floodcaller",
+       "rules": [
+        "Flash",
+        "You may cast noncreature spells as though they had flash.",
+        "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+       ],
+       "power": "2",
+       "id": "p166",
+       "toughness": "2"
+      }
+     ]
+    },
+    {
+     "hand_size": 6,
+     "graveyard": [
+      {
+       "name": "Arid Mesa",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p11"
+      },
+      {
+       "name": "Gamble",
+       "rules": [
+        "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+       ],
+       "id": "p14"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p16"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p248"
+      },
+      {
+       "tapped": false,
+       "name": "Tataru Taru",
+       "rules": [
+        "When {this} enters, you draw a card and target opponent may draw a card.",
+        "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+       ],
+       "id": "p176",
+       "power": "0",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Token",
+       "rules": [
+        "{T}, Sacrifice this artifact: Add one mana of any color."
+       ],
+       "id": "p292",
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Volcanic Island",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {R}."
+       ],
+       "id": "p265"
+      }
+     ],
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 86,
+     "life": 35
+    },
+    {
+     "hand_size": 4,
+     "graveyard": [
+      {
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p381"
+      },
+      {
+       "name": "Cloud of Faeries",
+       "rules": [
+        "Flying",
+        "When {this} enters, untap up to two lands.",
+        "Cycling {2} ({2}, Discard this card: Draw a card.)"
+       ],
+       "id": "p47"
+      },
+      {
+       "name": "Deserted Temple",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}: Untap target land."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p278"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Delighted Halfling",
+       "rules": [
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+       ],
+       "id": "p59",
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mox Diamond",
+       "rules": [
+        "If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p61"
+      },
+      {
+       "tapped": true,
+       "name": "Otawara, Soaring City",
+       "rules": [
+        "{T}: Add {U}.",
+        "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p62"
+      },
+      {
+       "tapped": true,
+       "name": "Rograkh, Son of Rohgahh",
+       "rules": [
+        "First strike",
+        "Menace",
+        "Trample",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p9",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)",
+        "Hexproof",
+        "Reach",
+        "Whenever {this} becomes tapped, it deals damage equal to its power to up to one target creature.",
+        "Commander 1 time played from the command zone.",
+        "Commander did 1 combat damage to player Sisay."
+       ],
+       "id": "p8",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      }
+     ],
+     "name": "RogThras",
+     "library_size": 87,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "Demonic Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle."
+       ],
+       "id": "p273"
+      },
+      {
+       "name": "Enlightened Tutor",
+       "rules": [
+        "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top."
+       ],
+       "id": "p33"
+      },
+      {
+       "name": "Esper Sentinel",
+       "rules": [
+        "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Flooded Strand",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p293"
+      },
+      {
+       "name": "Mental Misstep",
+       "rules": [
+        "Counter target spell with mana value 1."
+       ],
+       "id": "p36"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Bayou",
+       "rules": [
+        "{T}: Add {B}.",
+        "{T}: Add {G}."
+       ],
+       "id": "p300"
+      },
+      {
+       "tapped": false,
+       "name": "Bird Token",
+       "rules": [
+        "Flying"
+       ],
+       "id": "p379",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": true,
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 0"
+       ],
+       "id": "p53"
+      },
+      {
+       "tapped": true,
+       "name": "Noble Hierarch",
+       "rules": [
+        "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+        "{T}: Add {G}.",
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p55",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Plateau",
+       "rules": [
+        "{T}: Add {R}.",
+        "{T}: Add {W}."
+       ],
+       "id": "p56"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p38"
+      }
+     ],
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 82,
+     "life": 36
+    }
+   ],
+   "land_drops_used": 1
+  },
+  "legal": {
+   "response_type": "select",
+   "choices": [
+    {
+     "name": "Basalt Monolith",
+     "index": 0,
+     "action": "activate",
+     "playable_abilities": [
+      "{3}: Untap {this}."
+     ],
+     "id": "p89"
+    },
+    {
+     "name": "Grim Monolith",
+     "index": 1,
+     "action": "activate",
+     "playable_abilities": [
+      "{4}: Untap {this}."
+     ],
+     "id": "p123"
+    },
+    {
+     "mana_cost": "{2}",
+     "name": "Spellskite",
+     "index": 2,
+     "action": "cast",
+     "id": "p155",
+     "power": "0",
+     "toughness": "4"
+    },
+    {
+     "mana_cost": "{2}{U}{U}",
+     "name": "Subtlety",
+     "index": 3,
+     "action": "cast",
+     "id": "p157",
+     "power": "3",
+     "toughness": "3"
+    },
+    {
+     "name": "Thrasios, Triton Hero",
+     "index": 4,
+     "action": "activate",
+     "playable_abilities": [
+      "{4}: Scry 1, then reveal the top card of your lib..."
+     ],
+     "id": "p45"
+    }
+   ],
+   "respond_with": "choice=pN to play, or choice=no to pass"
+  },
+  "decision": {
+   "choice": "no"
+  },
+  "is_pass": true,
+  "rationale": "[develop_cards] priority: L6 general: [priority] pass priority unless something beats this",
+  "plan": "{\"kind\":\"priority\",\"lead\":\"priority\",\"total\":1.0,\"contributions\":[{\"specialist\":\"priority\",\"score\":1.0,\"weighted\":1.0,\"reason\":\"pass priority unless something beats this\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"p123\"},\"problem\":\"lower at level 6\"},{\"action\":{\"choice\":\"p45\"},\"problem\":\"lower at level 6\"}],\"candidates\":6,\"level\":6,\"plan\":{\"line\":\"kinnan_basalt\",\"stage\":\"develop\",\"lines\":{\"kinnan_basalt\":\"develop\"},\"mana\":0},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"nearest route's obstacle: oracle_consultation: missing Thassa's Oracle, Demonic Consultation; next-turn win 1.00\",\"expert\":\"valuer\",\"answers\":[\"Force of Negation\",\"Force of Will\",\"Mindbreak Trap\",\"Pongify\"],\"threats\":[],\"utilities\":{\"develop_cards\":0.4},\"acted\":\"priority\"},\"csi\":{\"fp\":\"60446a73ea1db6d5\",\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"candidates\":[],\"baseline\":110.05,\"value\":110.05,\"p_next\":1.0,\"snapshot\":{\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"alternatives\":[\"oracle_pact\",\"breach_oracle_recursion\",\"photo_oracle\"],\"routes\":[{\"route\":\"oracle_consultation\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Demonic Consultation\",\"missing\":[\"Thassa's Oracle\",\"Demonic Consultation\"]},{\"route\":\"oracle_pact\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Tainted Pact\",\"missing\":[\"Thassa's Oracle\",\"Tainted Pact\"]},{\"route\":\"breach_led_brainfreeze\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Lion's Eye Diamond, Brain Freeze, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Lion's Eye Diamond\",\"Brain Freeze\",\"Thassa's Oracle\"]},{\"route\":\"breach_oracle_recursion\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Thassa's Oracle\"]}],\"blocked\":[],\"value\":110.05,\"p_next\":1.0,\"colour_need\":{\"B\":0.4},\"tutor_targets\":[[\"Arcane Signet\",989.95],[\"Chrome Mox\",989.95],[\"Mox Opal\",989.95],[\"Simic Signet\",989.95],[\"Talisman of Curiosity\",989.95]],\"dependencies\":[],\"opportunities\":[\"win next turn p=1.00 (draws: Arcane Signet, Birds of Paradise, Boseiju, Who Endures, Chord of Calling)\"],\"cards\":{\"Finale of Devastation\":{\"card\":\"Finale of Devastation\",\"location\":\"hand\",\"adviser\":\"generic\",\"possession\":0.05,\"mana_cost\":\"{X}{G}{G}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"X: a creature of mana value X or less onto the battlefield; X >= 10: haste and +X/+X\"]},\"Force of Negation\":{\"card\":\"Force of Negation\",\"location\":\"hand\",\"adviser\":\"protection\",\"possession\":0.05,\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{1}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter on opponents' turns\"]},\"Force of Will\":{\"card\":\"Force of Will\",\"location\":\"hand\",\"adviser\":\"protection\",\"possession\":0.05,\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter, exile a blue card\"]},\"Green Sun's Zenith\":{\"card\":\"Green Sun's Zenith\",\"location\":\"hand\",\"adviser\":\"tutor\",\"possession\":0.05,\"uses\":[\"best target now: Birds of Paradise (+0.1), Delighted Halfling (+0.1), Elvish Mystic (+0.1)\"],\"mana_cost\":\"{X}{G}\",\"provides\":[\"card:Birds of Paradise via Green Sun's Zenith\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"X: a green creature of mana value X or less onto the battlefield\",\"x_battlefield\",\"restricted to Creature\"]},\"Into the Flood Maw\":{\"card\":\"Into the Flood Maw\",\"location\":\"hand\",\"adviser\":\"generic\",\"possession\":0.05,\"mana_cost\":\"{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.7,\"explanation\":[\"bounce a creature (or nonland permanent)\"]},\"Mindbreak Trap\":{\"card\":\"Mindbreak Trap\",\"location\":\"hand\",\"adviser\":\"protection\",\"possession\":0.05,\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{2}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free against a third spell\"]},\"Misdirection\":{\"card\":\"Misdirection\",\"location\":\"hand\",\"adviser\":\"outside_card\",\"possession\":0.05,\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.6,\"explanation\":[\"not in Blue Farm; redirect (SCS-001 threat knowledge)\"]},\"Tezzeret the Seeker\":{\"card\":\"Tezzeret the Seeker\",\"location\":\"hand\",\"adviser\":\"tutor\",\"possession\":0.05,\"uses\":[\"best target now: Arcane Signet (+990.0), Chrome Mox (+990.0), Mox Opal (+990.0)\"],\"mana_cost\":\"{3}{U}{U}\",\"provides\":[\"card:Arcane Signet via Tezzeret the Seeker\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"-X: an artifact of mana value X <= 4 onto the battlefield\",\"battlefield\",\"restricted to Artifact\"]},\"Transmute Artifact\":{\"card\":\"Transmute Artifact\",\"location\":\"hand\",\"adviser\":\"tutor\",\"possession\":0.05,\"uses\":[\"best target now: Arcane Signet (+990.0), Chrome Mox (+990.0), Mox Opal (+990.0)\"],\"mana_cost\":\"{U}{U}\",\"needs\":[\"creature:sacrifice\"],\"provides\":[\"card:Arcane Signet via Transmute Artifact\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"sacrifice an artifact: an artifact onto the battlefield (pay the difference)\",\"x_battlefield\",\"restricted to Artifact\"]}},\"timing_ms\":{\"value\":0.8,\"evaluations\":11.6,\"tutor_pass\":12.4,\"total\":24.8},\"full\":true}}}"
+ },
+ "g05-451": {
+  "schema": "commander-lab/decision/v1",
+  "seat": 3,
+  "player": "Kinnan",
+  "commander": "Kinnan, Bonder Prodigy",
+  "turn": 3,
+  "step": "CLEANUP",
+  "active_player": "Kinnan",
+  "context": "T3 End/Cleanup (Kinnan)",
+  "decision_type": "GAME_TARGET",
+  "message": "Select card to discard (selected 0 of 10, min 10)",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 17,
+     "graveyard": [
+      {
+       "name": "Legolas's Quick Reflexes",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+       ],
+       "id": "p129"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p40"
+      },
+      {
+       "name": "Moonsilver Key",
+       "rules": [
+        "{1}, {T}, Sacrifice {this}: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
+       ],
+       "id": "p42"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p43"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p84"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Ancient Tomb",
+       "rules": [
+        "{T}: Add {C}{C}. {this} deals 2 damage to you."
+       ],
+       "id": "p39"
+      },
+      {
+       "tapped": true,
+       "name": "Basalt Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{3}: Untap {this}."
+       ],
+       "id": "p89"
+      },
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p92"
+      },
+      {
+       "tapped": true,
+       "name": "City of Brass",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p94"
+      },
+      {
+       "tapped": true,
+       "name": "Emergence Zone",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+       ],
+       "id": "p107"
+      },
+      {
+       "tapped": true,
+       "name": "Fellwar Stone",
+       "rules": [
+        "{T}: Add one mana of any color that a land an opponent controls could produce."
+       ],
+       "id": "p112"
+      },
+      {
+       "tapped": false,
+       "name": "Fyndhorn Elves",
+       "rules": [
+        "{T}: Add {G}."
+       ],
+       "id": "p119",
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p121"
+      },
+      {
+       "tapped": true,
+       "name": "Grim Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{4}: Untap {this}."
+       ],
+       "id": "p123"
+      },
+      {
+       "tapped": true,
+       "name": "Island",
+       "rules": [
+        "{T}: Add {U}."
+       ],
+       "id": "p128"
+      },
+      {
+       "tapped": true,
+       "name": "Kinnan, Bonder Prodigy",
+       "modified": true,
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p7",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Springleaf Drum",
+       "rules": [
+        "{T}, Tap an untapped creature you control: Add one mana of any color."
+       ],
+       "id": "p44"
+      },
+      {
+       "tapped": false,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)"
+       ],
+       "id": "p45",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Vault",
+       "rules": [
+        "{T}: Add {C}.",
+        "{X}{X}, {T}, Sacrifice {this}: Create X Treasure tokens."
+       ],
+       "id": "p163"
+      },
+      {
+       "tapped": true,
+       "name": "Waterlogged Grove",
+       "rules": [
+        "{T}, Pay 1 life: Add {G}.",
+        "{T}, Pay 1 life: Add {U}.",
+        "{1}, {T}, Sacrifice {this}: Draw a card."
+       ],
+       "id": "p169"
+      }
+     ],
+     "name": "Kinnan",
+     "library_size": 63,
+     "life": 32,
+     "hand": [
+      {
+       "mana_cost": "{4}{U}{U}",
+       "name": "Consecrated Sphinx",
+       "rules": [
+        "Flying",
+        "Whenever an opponent draws a card, you may draw two cards."
+       ],
+       "power": "4",
+       "id": "p99",
+       "toughness": "6"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Drift of Phantasms",
+       "rules": [
+        "Defender",
+        "Flying",
+        "Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle. Transmute only as a sorcery.)"
+       ],
+       "power": "0",
+       "id": "p104",
+       "toughness": "5"
+      },
+      {
+       "mana_cost": "{X}{G}{G}",
+       "name": "Finale of Devastation",
+       "rules": [
+        "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+       ],
+       "id": "p114"
+      },
+      {
+       "mana_cost": "{1}{U}{U}",
+       "name": "Force of Negation",
+       "rules": [
+        "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        ": ",
+        "ICON_BADIt's not your turn"
+       ],
+       "id": "p116"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p117"
+      },
+      {
+       "mana_cost": "{X}{G}",
+       "name": "Green Sun's Zenith",
+       "rules": [
+        "Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+       ],
+       "id": "p21"
+      },
+      {
+       "mana_cost": "{5}{U}{U}",
+       "name": "Hullbreaker Horror",
+       "rules": [
+        "Flash",
+        "This spell can't be countered.",
+        "Whenever you cast a spell, choose up to one &mdash;: &bull Return target spell you don't control to its owner's hand.: &bull Return target nonland permanent to its owner's hand.: "
+       ],
+       "power": "7",
+       "id": "p125",
+       "toughness": "8"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p22"
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p134"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Misdirection",
+       "rules": [
+        "You may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Change the target of target spell with a single target."
+       ],
+       "id": "p41"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Pongify",
+       "rules": [
+        "Destroy target creature. It can't be regenerated. Its controller creates a 3/3 green Ape creature token."
+       ],
+       "id": "p146"
+      },
+      {
+       "mana_cost": "{U}",
+       "name": "Prophet of Distortion",
+       "rules": [
+        "Devoid (This card has no color.)",
+        "{3}{C}: Draw a card."
+       ],
+       "power": "1",
+       "id": "p147",
+       "toughness": "2"
+      },
+      {
+       "mana_cost": "{2}",
+       "name": "Spellskite",
+       "rules": [
+        "{U/P}: Change a target of target spell or ability to {this}."
+       ],
+       "power": "0",
+       "id": "p155",
+       "toughness": "4"
+      },
+      {
+       "mana_cost": "{2}{U}{U}",
+       "name": "Subtlety",
+       "rules": [
+        "Flash",
+        "Flying",
+        "When {this} enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on the top or bottom of their library.",
+        "Evoke&mdash;Exile a blue card from your hand. (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters the battlefield.)"
+       ],
+       "power": "3",
+       "id": "p157",
+       "toughness": "3",
+       "playable": true
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Tezzeret the Seeker",
+       "rules": [
+        "+1: Untap up to two target artifacts.",
+        "-X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+        "-5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
+       ],
+       "id": "p160"
+      },
+      {
+       "mana_cost": "{U}{U}",
+       "name": "Transmute Artifact",
+       "rules": [
+        "Sacrifice an artifact. If you do, search your library for an artifact card. If that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield. If it's greater, you may pay {X}, where X is the difference. If you do, put it onto the battlefield. If you don't, put it into its owner's graveyard. Then shuffle."
+       ],
+       "id": "p162"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Valley Floodcaller",
+       "rules": [
+        "Flash",
+        "You may cast noncreature spells as though they had flash.",
+        "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+       ],
+       "power": "2",
+       "id": "p166",
+       "toughness": "2"
+      }
+     ]
+    },
+    {
+     "hand_size": 6,
+     "graveyard": [
+      {
+       "name": "Arid Mesa",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p11"
+      },
+      {
+       "name": "Gamble",
+       "rules": [
+        "Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+       ],
+       "id": "p14"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p16"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p248"
+      },
+      {
+       "tapped": false,
+       "name": "Tataru Taru",
+       "rules": [
+        "When {this} enters, you draw a card and target opponent may draw a card.",
+        "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+       ],
+       "id": "p176",
+       "power": "0",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Treasure Token",
+       "rules": [
+        "{T}, Sacrifice this artifact: Add one mana of any color."
+       ],
+       "id": "p292",
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Volcanic Island",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {R}."
+       ],
+       "id": "p265"
+      }
+     ],
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 86,
+     "life": 35
+    },
+    {
+     "hand_size": 4,
+     "graveyard": [
+      {
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p381"
+      },
+      {
+       "name": "Cloud of Faeries",
+       "rules": [
+        "Flying",
+        "When {this} enters, untap up to two lands.",
+        "Cycling {2} ({2}, Discard this card: Draw a card.)"
+       ],
+       "id": "p47"
+      },
+      {
+       "name": "Deserted Temple",
+       "rules": [
+        "{T}: Add {C}.",
+        "{1}, {T}: Untap target land."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p278"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Delighted Halfling",
+       "rules": [
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+       ],
+       "id": "p59",
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mox Diamond",
+       "rules": [
+        "If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p61"
+      },
+      {
+       "tapped": true,
+       "name": "Otawara, Soaring City",
+       "rules": [
+        "{T}: Add {U}.",
+        "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 2"
+       ],
+       "id": "p62"
+      },
+      {
+       "tapped": true,
+       "name": "Rograkh, Son of Rohgahh",
+       "rules": [
+        "First strike",
+        "Menace",
+        "Trample",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p9",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)",
+        "Hexproof",
+        "Reach",
+        "Whenever {this} becomes tapped, it deals damage equal to its power to up to one target creature.",
+        "Commander 1 time played from the command zone.",
+        "Commander did 1 combat damage to player Sisay."
+       ],
+       "id": "p8",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      }
+     ],
+     "name": "RogThras",
+     "library_size": 87,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "Demonic Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle."
+       ],
+       "id": "p273"
+      },
+      {
+       "name": "Enlightened Tutor",
+       "rules": [
+        "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top."
+       ],
+       "id": "p33"
+      },
+      {
+       "name": "Esper Sentinel",
+       "rules": [
+        "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Flooded Strand",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p293"
+      },
+      {
+       "name": "Mental Misstep",
+       "rules": [
+        "Counter target spell with mana value 1."
+       ],
+       "id": "p36"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Bayou",
+       "rules": [
+        "{T}: Add {B}.",
+        "{T}: Add {G}."
+       ],
+       "id": "p300"
+      },
+      {
+       "tapped": false,
+       "name": "Bird Token",
+       "rules": [
+        "Flying"
+       ],
+       "id": "p379",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": true,
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Boseiju, Who Endures",
+       "rules": [
+        "{T}: Add {G}.",
+        "Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+        ": ",
+        "Legendary creatures you control: 0"
+       ],
+       "id": "p53"
+      },
+      {
+       "tapped": true,
+       "name": "Noble Hierarch",
+       "rules": [
+        "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+        "{T}: Add {G}.",
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p55",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Plateau",
+       "rules": [
+        "{T}: Add {R}.",
+        "{T}: Add {W}."
+       ],
+       "id": "p56"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p38"
+      }
+     ],
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 82,
+     "life": 36
+    }
+   ]
+  },
+  "legal": {
+   "response_type": "index",
+   "choices": [
+    {
+     "name": "Consecrated Sphinx",
+     "target_type": "card",
+     "index": 0,
+     "id": "p99"
+    },
+    {
+     "name": "Drift of Phantasms",
+     "target_type": "card",
+     "index": 1,
+     "id": "p104"
+    },
+    {
+     "name": "Finale of Devastation",
+     "target_type": "card",
+     "index": 2,
+     "id": "p114"
+    },
+    {
+     "name": "Force of Negation",
+     "target_type": "card",
+     "index": 3,
+     "id": "p116"
+    },
+    {
+     "name": "Force of Will",
+     "target_type": "card",
+     "index": 4,
+     "id": "p117"
+    },
+    {
+     "name": "Green Sun's Zenith",
+     "target_type": "card",
+     "index": 5,
+     "id": "p21"
+    },
+    {
+     "name": "Hullbreaker Horror",
+     "target_type": "card",
+     "index": 6,
+     "id": "p125"
+    },
+    {
+     "name": "Into the Flood Maw",
+     "target_type": "card",
+     "index": 7,
+     "id": "p22"
+    },
+    {
+     "name": "Mindbreak Trap",
+     "target_type": "card",
+     "index": 8,
+     "id": "p134"
+    },
+    {
+     "name": "Misdirection",
+     "target_type": "card",
+     "index": 9,
+     "id": "p41"
+    },
+    {
+     "name": "Pongify",
+     "target_type": "card",
+     "index": 10,
+     "id": "p146"
+    },
+    {
+     "name": "Prophet of Distortion",
+     "target_type": "card",
+     "index": 11,
+     "id": "p147"
+    },
+    {
+     "name": "Spellskite",
+     "target_type": "card",
+     "index": 12,
+     "id": "p155"
+    },
+    {
+     "name": "Subtlety",
+     "target_type": "card",
+     "index": 13,
+     "id": "p157"
+    },
+    {
+     "name": "Tezzeret the Seeker",
+     "target_type": "card",
+     "index": 14,
+     "id": "p160"
+    },
+    {
+     "name": "Transmute Artifact",
+     "target_type": "card",
+     "index": 15,
+     "id": "p162"
+    },
+    {
+     "name": "Valley Floodcaller",
+     "target_type": "card",
+     "index": 16,
+     "id": "p166"
+    }
+   ],
+   "required": true,
+   "can_cancel": false,
+   "respond_with": "choice=pN \u2014 must pick a target"
+  },
+  "decision": {
+   "choice": "p116"
+  },
+  "is_pass": false,
+  "rationale": "csi: L4 protection: [csi] most expendable (hand): Force of Negation (suitability 0.95); [sacrifice] discard: Force of Negation is the least useful (2.2)",
+  "plan": "{\"kind\":\"target\",\"lead\":\"csi\",\"total\":121.8,\"contributions\":[{\"specialist\":\"csi\",\"score\":114.0,\"weighted\":114.0,\"reason\":\"most expendable (hand): Force of Negation (suitability 0.95)\",\"level\":4},{\"specialist\":\"sacrifice\",\"score\":7.8,\"weighted\":7.8,\"reason\":\"discard: Force of Negation is the least useful (2.2)\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"p117\"},\"problem\":\"lower at level 4\"},{\"action\":{\"choice\":\"p134\"},\"problem\":\"lower at level 4\"}],\"candidates\":17,\"level\":4,\"plan\":{\"line\":\"kinnan_basalt\",\"stage\":\"develop\",\"lines\":{\"kinnan_basalt\":\"develop\"},\"mana\":0},\"csi\":{\"fp\":\"a6214d54e5f5ca5d\",\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"candidates\":null,\"baseline\":null,\"value\":110.05,\"p_next\":1.0,\"snapshot\":{\"plan\":\"setup\",\"obstacle\":\"oracle_consultation: missing Thassa's Oracle, Demonic Consultation\",\"alternatives\":[\"oracle_pact\",\"breach_oracle_recursion\",\"photo_oracle\"],\"routes\":[{\"route\":\"oracle_consultation\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Demonic Consultation\",\"missing\":[\"Thassa's Oracle\",\"Demonic Consultation\"]},{\"route\":\"oracle_pact\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Thassa's Oracle, Tainted Pact\",\"missing\":[\"Thassa's Oracle\",\"Tainted Pact\"]},{\"route\":\"breach_led_brainfreeze\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Lion's Eye Diamond, Brain Freeze, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Lion's Eye Diamond\",\"Brain Freeze\",\"Thassa's Oracle\"]},{\"route\":\"breach_oracle_recursion\",\"class\":\"draw_dependent\",\"obstacle\":\"missing Underworld Breach, Thassa's Oracle\",\"missing\":[\"Underworld Breach\",\"Thassa's Oracle\"]}],\"blocked\":[],\"value\":110.05,\"p_next\":1.0,\"colour_need\":{\"B\":0.4},\"tutor_targets\":[[\"Arcane Signet\",0.05],[\"Birds of Paradise\",0.05],[\"Boseiju, Who Endures\",0.05],[\"Chord of Calling\",0.05],[\"Chrome Mox\",0.05]],\"dependencies\":[],\"opportunities\":[\"win next turn p=1.00 (draws: Arcane Signet, Birds of Paradise, Boseiju, Who Endures, Chord of Calling)\"],\"cards\":{\"Finale of Devastation\":{\"card\":\"Finale of Devastation\",\"location\":\"hand\",\"adviser\":\"generic\",\"possession\":0.05,\"mana_cost\":\"{X}{G}{G}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"X: a creature of mana value X or less onto the battlefield; X >= 10: haste and +X/+X\"]},\"Force of Negation\":{\"card\":\"Force of Negation\",\"location\":\"hand\",\"adviser\":\"protection\",\"possession\":0.05,\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{1}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter on opponents' turns\"]},\"Force of Will\":{\"card\":\"Force of Will\",\"location\":\"hand\",\"adviser\":\"protection\",\"possession\":0.05,\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free counter, exile a blue card\"]},\"Green Sun's Zenith\":{\"card\":\"Green Sun's Zenith\",\"location\":\"hand\",\"adviser\":\"tutor\",\"possession\":0.05,\"uses\":[\"best target now: Birds of Paradise (+0.1), Delighted Halfling (+0.1), Elvish Mystic (+0.1)\"],\"mana_cost\":\"{X}{G}\",\"provides\":[\"card:Birds of Paradise via Green Sun's Zenith\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"X: a green creature of mana value X or less onto the battlefield\",\"x_battlefield\",\"restricted to Creature\"]},\"Into the Flood Maw\":{\"card\":\"Into the Flood Maw\",\"location\":\"hand\",\"adviser\":\"generic\",\"possession\":0.05,\"mana_cost\":\"{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.7,\"explanation\":[\"bounce a creature (or nonland permanent)\"]},\"Mindbreak Trap\":{\"card\":\"Mindbreak Trap\",\"location\":\"hand\",\"adviser\":\"protection\",\"possession\":0.05,\"uses\":[\"protect a winning attempt, or stop an opposing win\"],\"timing\":\"instant\",\"mana_cost\":\"{2}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"survival\":0.6,\"confidence\":0.7,\"explanation\":[\"free against a third spell\"]},\"Misdirection\":{\"card\":\"Misdirection\",\"location\":\"hand\",\"adviser\":\"outside_card\",\"possession\":0.05,\"mana_cost\":\"{3}{U}{U}\",\"discard_ok\":0.95,\"exile_ok\":0.95,\"confidence\":0.6,\"explanation\":[\"not in Blue Farm; redirect (SCS-001 threat knowledge)\"]},\"Tezzeret the Seeker\":{\"card\":\"Tezzeret the Seeker\",\"location\":\"hand\",\"adviser\":\"tutor\",\"possession\":0.05,\"uses\":[\"best target now: Arcane Signet (+0.1), Chrome Mox (+0.1)\"],\"mana_cost\":\"{3}{U}{U}\",\"provides\":[\"card:Arcane Signet via Tezzeret the Seeker\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"-X: an artifact of mana value X <= 4 onto the battlefield\",\"battlefield\",\"restricted to Artifact\"]},\"Transmute Artifact\":{\"card\":\"Transmute Artifact\",\"location\":\"hand\",\"adviser\":\"tutor\",\"possession\":0.05,\"uses\":[\"best target now: Arcane Signet (+0.1), Chrome Mox (+0.1)\"],\"mana_cost\":\"{U}{U}\",\"needs\":[\"creature:sacrifice\"],\"provides\":[\"card:Arcane Signet via Transmute Artifact\"],\"discard_ok\":0.95,\"exile_ok\":0.95,\"explanation\":[\"sacrifice an artifact: an artifact onto the battlefield (pay the difference)\",\"x_battlefield\",\"restricted to Artifact\"]}},\"timing_ms\":{\"value\":0.1,\"evaluations\":4.6,\"tutor_pass\":0.9,\"total\":5.6},\"full\":true}}}"
+ }
+}
