@@ -147,6 +147,8 @@ class AState:
     deck: str = ""                    # "" Blue Farm (the default model), "kinnan": Kinnan's engines and outlets
     command: tuple = ()               # (commander, cost with tax) still in the command zone, castable by the search
     trail: tuple[str, ...] = ()       # actions taken, for explanations
+    teferi: bool = False              # a living opponent controls Teferi, Time Raveler: we cast spells only when we could
+                                      # cast a sorcery (empty stack, our main phase); no response to our own spell or trigger
 
     def pool_counter(self) -> Counter:
         return Counter(dict(self.pool))
@@ -161,7 +163,7 @@ class AState:
     def key(self) -> tuple:
         return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=repr)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
-                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches)
+                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -408,6 +410,8 @@ def blue_pips(name: str, catalogue: Any) -> int:
 def _timing_ok(s: AState, name: str, catalogue: Any) -> bool:
     t = card_types(name, catalogue)
     k = knowledge(name)
+    if s.teferi and not s.sorcery:
+        return False              # Teferi, Time Raveler: no instant-speed cast, flash or not (oracle-under-teferi)
     if s.sorcery or s.flash >= 2 or (s.flash == 1 and "Creature" not in t):
         return True
     if "Instant" in t:
@@ -863,8 +867,10 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
             # (csi-dev40f g07: valued as the library gone with the Oracle still counted on top; it exiled it all)
             return replace(s, hand=s.hand + (ORACLE,), top=s.top[1:])
         # the unprotected order (library first, Oracle after) loses to a counter on Oracle: a small risk
+        # Under Teferi, Time Raveler it is the only order there is, so the 3% is not a gamble the plan can avoid:
+        # the counter risk is weighed by the win mode (strategy.win_mode), as for any Oracle cast
         return replace(s, library_gone=True, library=frozenset(), library_size=0, top=(),
-                       risk=1 - (1 - s.risk) * 0.97)
+                       risk=s.risk if s.teferi else 1 - (1 - s.risk) * 0.97)
     if fx == "breach":
         s = replace(s, breach=True)
         return _station_loop(_breach_loop(s))
@@ -1151,6 +1157,9 @@ def _breach_loop(s: AState) -> AState:
     """Underworld Breach + Lion's Eye Diamond + Brain Freeze: escape LED, crack it for blue, escape Brain Freeze,
     repeat; the copies mill our library to 0, then Thassa's Oracle (cast or escaped) wins. Needs the three pieces
     reachable, Oracle in hand or graveyard, and enough other cards to exile as escape fuel."""
+    if s.teferi:
+        # the loop's executor casts each escape in response to the last spell's storm trigger: not under Teferi
+        return s
     if not s.breach or not s.main:
         # the loop is run by the loop executor (breach_loop), in our main phase only (csi-fresh100 g56: Breach was
         # cast at our end step with Borne Upon a Wind's flash; the executor never ran and cleanup came)

@@ -17,6 +17,8 @@ from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pi
 
 
 # opposing permanents that stop artifacts' activated abilities (mana rocks included)
+# an opposing permanent that lets us cast spells only at sorcery speed (the only such card in the pod's lists: sisay.txt)
+TEFERI = "Teferi, Time Raveler"
 ARTIFACT_LOCKS = frozenset({"Collector Ouphe", "Null Rod", "Stony Silence"})
 
 def opponent_colours(view) -> str:
@@ -42,6 +44,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     bf: set[str] = set()
     creatures = artifacts = tapped_bodies = 0
     devotion = 0
+    teferi = any(p.name == TEFERI for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield)
     lock = any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield)
     # Deafening Silence anywhere: one noncreature spell a turn; the player counts ours (memory csi_noncreature)
     silence = any(p.name == "Deafening Silence" for o in [me] + list(view.opponents) for p in o.battlefield)
@@ -126,7 +129,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,
                   devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches),
-                  tithe_rate=_tithe(ctx, bf))
+                  tithe_rate=_tithe(ctx, bf), teferi=teferi)
 
 
 TITHE_PRIOR = 0.5           # Treasures per opponent draw before three draws are seen with Smothering Tithe out
