@@ -95,6 +95,15 @@ def test_b1_unchanged_rain_of_filth_inside_a_verified_win_is_still_cast(key):
     assert "verified win" in d.rationale
 
 
+def test_b1_unchanged_rain_of_filth_for_necropotence_is_still_cast():
+    # the established line (tests/test_csi_bench.py): Rain, then Necropotence paid by the lands' sacrifice
+    import tests.test_csi_bench as tb
+    d = tb._decide("rain_necro")
+    assert tb._pick(tb.FX["rain_necro"], d) == "Rain of Filth", d.rationale
+    d = tb._decide("rain_necro_pay")
+    assert tb._pick(tb.FX["rain_necro_pay"], d) == "Necropotence", d.rationale
+
+
 def test_b1_the_four_decklists_have_one_land_sacrifice_mana_card():
     # every card of the four lists whose rules turn a land into mana by sacrificing it (read from the catalogue)
     import re

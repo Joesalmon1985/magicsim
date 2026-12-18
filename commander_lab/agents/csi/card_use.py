@@ -35,6 +35,7 @@ from .model import SACRIFICE, card_cost, card_types, parse, pay, replace
 
 RAIN = "Rain of Filth"
 PACT = "Pact of Negation"
+NECRO = "Necropotence"
 PITCH_CREATURES = ("Endurance", "Subtlety")
 CHANNEL_LANDS = ("Otawara, Soaring City", "Boseiju, Who Endures")
 UPKEEP_COST = "{3}{U}{U}"
@@ -70,11 +71,21 @@ def _reasons(recs: list[Recommendation], key: str) -> str:
 
 
 # ---- B1: Rain of Filth ----------------------------------------------------------------------------------------
+def _rain_for_necropotence(player, ctx) -> bool:
+    """Rain of Filth into Necropotence: Necropotence is in hand and cannot be paid without Rain's mana."""
+    if NECRO not in [h.name for h in ctx.view.hand] or sum(1 for p in ctx.view.me.battlefield if p.is_land) < 3:
+        return False
+    try:
+        return pay(player._plan_state(ctx), card_cost(NECRO, ctx.catalogue)) is None
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def rain_vetoes(player, ctx, recs: list[Recommendation]) -> list[Recommendation]:
     out: list[Recommendation] = []
     sp = player.csi
     for c in ctx.choices:
-        if c.get("action") == "cast" and _name(c) == RAIN:
+        if c.get("action") == "cast" and _name(c) == RAIN and not _rain_for_necropotence(player, ctx):
             out.append(sp.rec({"choice": choice_key(c)}, -150.0, "Rain of Filth only as a step of a verified win: its "
                               "mana sacrifices our lands", csi_level=4))
     try:
@@ -87,6 +98,8 @@ def rain_vetoes(player, ctx, recs: list[Recommendation]) -> list[Recommendation]
     cat = ctx.catalogue
     for c in _cast_choices(ctx.choices):
         name = _name(c)
+        if name == NECRO:
+            continue                      # the established Rain of Filth into Necropotence line
         try:
             cost = parse(_commander_cost(ctx, name)) if c.get("action") == "activate" else card_cost(name, cat)
             trace: list = []
