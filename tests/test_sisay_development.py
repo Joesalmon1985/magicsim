@@ -207,3 +207,69 @@ def test_loop_board_is_handed_to_sisay_convert_unchanged():
 def test_nothing_on_an_opponents_turn():
     d, plan = _decide(ROWS["a67a-266"])
     assert plan is None and d.params == {"choice": "no"}
+
+
+# ---- stage 3: casting Sisay, upkeep tutors, hate pieces -------------------------------------------------------------
+
+@pytest.mark.parametrize("key", ["5df3-36", "5df3-254", "5df3-514", "18cf-58", "d27d-86"])
+def test_sisay_is_cast_when_the_engine_offers_her(key):
+    """F-067 rows: the engine offered 'Cast Sisay' and the record cast something else (5df3: never cast in seven
+    turns; 18cf: never cast in six; d27d: a seven-mana Kinnan dig)."""
+    row = ROWS[key]
+    assert any(_is_cast(c) for c in row["legal"]["choices"])
+    assert not _is_cast(_picked(row, type("D", (), {"params": row["decision"]})()))
+    d, plan = _decide(row)
+    assert _is_cast(_picked(row, d)), d.rationale
+    assert plan["next"] == f"cast {SISAY}", plan
+
+
+def test_sisay_rule_prefers_a_mana_source_only_when_it_brings_the_first_fetch_sooner():
+    """5df3 row 36: Relic of Legends ({3}) first gives no earlier fetch than Sisay now, so Sisay is cast. A
+    hypothetical free any-colour rock (a stub, not a deck card) would: the next turn's {W}{U}{B}{R}{G} lacks only
+    black, which it makes. Sol Ring adds two colourless and changes nothing. The comparison is the search's
+    first-fetch turn."""
+    from commander_lab.agents.csi import sisay_dev as sd
+    b = _board(ROWS["5df3-36"])
+    base = sd.search(b)
+    relic = sd.Card("Relic of Legends", "{3}", 3, frozenset(), ("Artifact",), True)
+    alt = sd.search(b, extra_now=(sd.ANY,), extra_next=(sd.ANY,), first_cast=relic)
+    assert sd.first_fetch_turn(b, alt) >= sd.first_fetch_turn(b, base)
+    ring = sd.Card("Sol Ring", "{1}", 1, frozenset(), ("Artifact",), False)
+    c2 = (sd.COLOURLESS, sd.COLOURLESS)
+    alt2 = sd.search(b, extra_now=c2, extra_next=c2, first_cast=ring)
+    assert sd.first_fetch_turn(b, alt2) == sd.first_fetch_turn(b, base) == 2, (alt2.summary(), base.summary())
+    stub = sd.Card("Any-colour rock (stub)", "{0}", 0, frozenset(), ("Artifact",), False)
+    alt3 = sd.search(b, extra_now=(sd.ANY,), extra_next=(sd.ANY,), first_cast=stub)
+    assert sd.first_fetch_turn(b, alt3) == 1, alt3.summary()
+
+
+def test_draw_step_tutor_that_taps_sisays_mana_is_vetoed():
+    """0db7 rows 66-67 (ia, turn 3 draw step): Vampiric Tutor ({B}) leaves {2}{W} for Sisay and stands; Enlightened
+    Tutor ({W}) in response would leave two mana and no white, and Sisay waited until turn 6: now vetoed."""
+    d66, _ = _decide(ROWS["0db7-66"])
+    assert _picked(ROWS["0db7-66"], d66).get("name") == "Vampiric Tutor"
+    d67, plan = _decide(ROWS["0db7-67"])
+    assert _picked(ROWS["0db7-67"], d67).get("name") != "Enlightened Tutor", d67.rationale
+    assert plan["held"] == "upkeep tutor"
+
+
+def test_opposition_agent_blocks_searches_but_not_the_cast():
+    """58eb row 150 and 5df3 row 514 (ia): BlueFarm's Opposition Agent on the battlefield. Every search of ours
+    would hand BlueFarm the card: no activation; Sisay herself is still cast."""
+    row = ROWS["58eb-150"]
+    assert any(_is_search(c) for c in row["legal"]["choices"])
+    d, plan = _decide(row)
+    assert not _is_search(_picked(row, d))
+    assert "Opposition Agent" in plan["reason"]
+    d, plan = _decide(ROWS["5df3-514"])
+    assert _is_cast(_picked(ROWS["5df3-514"], d)) and "Opposition Agent" in plan["reason"]
+
+
+def test_collector_ouphe_removes_artifact_mana():
+    from commander_lab.agents.csi import sisay_dev as sd
+    row = copy.deepcopy(ROWS["6265-246"])
+    b = _board(row)
+    opp = next(s for s in row["observation"]["board"] if not s.get("is_you"))
+    opp["battlefield"].append({"name": "Collector Ouphe", "id": "p9999", "rules": ["Activated abilities of artifacts can't be activated."], "power": "2", "toughness": "2"})
+    b2 = _board(row)
+    assert sd.COLOURLESS in b.nxt and sd.COLOURLESS not in b2.nxt      # Sol Ring
