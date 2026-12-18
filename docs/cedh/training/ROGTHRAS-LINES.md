@@ -146,3 +146,66 @@ first-step counts, not finished lines.
 | planner (piece or tutor castable, recorded pilot did something else): Oboro line | | 27 |
 | planner: Squirrel Girl line | | 11 |
 | planner: Witness line | | 10 |
+
+## Round 4 (tr-r04): what the live prompts showed, and the changes
+
+The first recordings of Oboro Breezecaller and Talon Gates of Madara in a running loop (ia g04-6076 seat 3 rows
+526-682; gf g01-77bb RogThras1 rows 150-305):
+
+- Oboro's activation asks two "Select a land" prompts. The first lists every land on the battlefield, opponents'
+  included: that is the untap target. The second lists only ours: that is the land returned as the cost. The
+  executor already answered them in that order (6076 rows 536-538).
+- Talon Gates' {4} is offered as a "land" action on the card in hand (choice id = Talon's card id), with a
+  mana_plan; the stack shows "{4}: Put Talon Gates of Madara from your...". Its enter trigger then asks "Select up to
+  one creature" (all creatures listed) and is answered "no".
+- Talon Gates' "{T}: Add {C}" was never paid: competitive.mana._taps drops a land whose rules include a filter
+  ability ("{1}, {T}: Add one mana of any color"), and with it the plain {C}. Talon stayed untapped every time Oboro
+  returned it (6076 rows 544, 552, 560; 77bb 159-189). rogthras.fix_taps now adds a land's plain "{T}: Add" abilities
+  when _taps left the land out.
+- Oboro was paid from floating mana while Gaea's Cradle stood untapped, so the untap was wasted (6076 row 552), and
+  Thrasios spent the pool the next iteration needed (77bb row 189, abandoned three rows later). Oboro's payment now
+  taps Talon's {C} and an untapped Cradle first (pay_forced); Talon's {4} taps an untapped Cradle first; a Thrasios
+  draw only spends floating mana above what the engine's next step needs (engine_reserve).
+
+Other changes from the round 4 verdicts (tests/test_rogthras_lines_2.py, rows in tests/fixtures/rogthras-lines-2.json):
+
+- Finale of Devastation: a level-2 veto on the reference casting it as a development tutor (5b36 X=1, 6ae9 and 8a16
+  X=3, 45b7 X=4, 6076 X=7) unless X >= 10 is payable. The planner itself casts it only for the nearest line's last
+  missing creature when no other tutor in hand finds it. The X answer for a reference cast no longer says "for the
+  finish".
+- Springleaf Drum is left out of a payment that taps every untapped creature for mana (b074 rows 115, 153, 404:
+  Nature's Rhythm cancelled after its X).
+- Opposing locks read from the battlefield, limited to the ones in the pod lists: Deafening Silence and Lavinia
+  (Sisay), Opposition Agent (BlueFarm), Collector Ouphe (already handled by the payer). Under Deafening Silence the
+  Witness + Snap loop is not ready; if Boseiju or Cyclonic Rift is offered the plan removes it first. Under
+  Opposition Agent the planner does not tutor. Grand Abolisher, Voice of Victory and Teferi, Time Raveler do not stop
+  our own main-phase loops and are not modelled.
+- Gamble: line pieces that are permanents are deployed first when Gamble's {R} and the fetched piece stay payable
+  (b5cf row 257: Samut first); a land piece of the line waits for the next land drop, and Gamble with it (0a8b row
+  19). Gamble is the planner's last tutor.
+- With Finale in hand, Squirrel Girl counts as a dig target, and the "no finisher" reason says how many attackers
+  Finale is short (b5cf).
+- Ragavan is hard-cast for {R} rather than dashed, unless the finisher this turn is an attack (replayed: 06ff rows 88, 144; b5cf 31, 261; 63ce 33;
+  a34d 1078; 22 dash prompts in tr-r04, all answered with the dash).
+- Mystic Remora's cumulative upkeep is declined when an assembled line, or the nearest line's next play, needs the
+  mana. In all 15 paid upkeeps in tr-r04 the planner had no such use, so the reference's payment stands there: this
+  rule has fired on no recorded row.
+- The land drop: an untapped land over one that enters tapped when a spell in hand is castable with the mana (06ff
+  row 3: Deserted Temple, not Shifting Woodland, with Sol Ring in hand).
+
+### rog_lines abandonments in runs/tr-r04-*/ (52 rows)
+
+Replayed row by row with the new code (scratch replay: earlier rows fed through the new pilot, boards as recorded).
+A recorded board that the old steps had already drained stays unpayable; "path changed" means the steps that led
+there are different now, which only a live game can confirm.
+
+| count | reason | games | with the change |
+|---|---|---|---|
+| 19 | Oboro's {2} cannot be paid | 81f0, 77bb | path changed (Talon's {C}, Cradle first, Thrasios reserve); 5 rows now take an Oboro step, 14 recorded boards are still unpayable |
+| 12 | no progress in 24 steps | 81f0, 26f8, 6076 | 6076 (wasted Cradle untaps) addressed; all 12 take a step on replay, but the guard counts the new pilot's own history, so unproven; the Squirrel Girl rows (81f0 1207-1239, 26f8 235-244) were not examined |
+| 9 | Finale cannot be paid yet and no engine runs | a34d | not addressed |
+| 5 | Snap is not offered | e665 | removed: Deafening Silence makes the Witness loop not ready (no plan to abandon) |
+| 4 | Oboro's ability is not offered | 81f0, 77bb | not addressed (Oboro tapped for mana by the reference, 77bb 405-414) |
+| 1 | Squirrel Girl's {1}{G}{G}{G} cannot be paid | 26f8 | not addressed |
+| 1 | Eternal Witness's {1}{G}{G} cannot be paid | a34d | not addressed |
+| 1 | Thrasios cannot be cast (Eternal Witness is not offered) | 2dfc | not addressed |
