@@ -151,6 +151,55 @@ _OBS_KEYS = (
 )
 
 
+_MAIN_STEPS = {"PRECOMBAT_MAIN", "POSTCOMBAT_MAIN"}
+_HAND_ABILITY_RE = re.compile(r"^\s*(channel|cycling|[a-z ]*landcycling)\b", re.I)
+
+
+def _land_drop_open(obs: dict[str, Any], step: str | None, active: str | None, player_name: str,
+                    hand_ids: set[str], me: dict[str, Any] | None) -> bool:
+    """Could the engine let this seat play a land from hand right now? Mirrors the rules: our own main phase, an
+    empty stack, and a land drop left (an effect that grants additional land drops makes us assume yes)."""
+    if active is not None and active != player_name:
+        return False
+    if step is not None and step not in _MAIN_STEPS:
+        return False
+    if obs.get("stack"):
+        return False
+    if int(obs.get("land_drops_used") or 0) < 1:
+        return True
+    for p in (me or {}).get("battlefield") or []:
+        if any("additional land" in str(r).lower() for r in p.get("rules") or []):
+            return True
+    return False
+
+
+def relabel_hand_land_abilities(choices: list[dict[str, Any]], obs: dict[str, Any], *, step: str | None,
+                                active: str | None, player_name: str) -> list[dict[str, Any]]:
+    """The bridge labels every playable card in hand "land" if it is a land card, even when the only thing the engine
+    will do with it is a hand ability (a channel land at instant speed or after the land drop: Boseiju, Otawara,
+    Sokenzan, Takenuma, Eiganjo; also cycling lands). Choosing it then ran the Channel ability and discarded the
+    card (tr-r01 RogThras bb27, turn 1). When no land can be played, such a choice is presented as what it is: an
+    "activate" with the hand ability's text in playable_abilities. The bridge's own label stays in "bridge_action".
+    """
+    board = obs.get("board") or []
+    me = next((b for b in board if isinstance(b, dict) and b.get("is_you")), None)
+    hand = {str(h.get("id")): h for h in (me or {}).get("hand") or [] if isinstance(h, dict)}
+    if not any(c.get("action") == "land" for c in choices):
+        return choices
+    open_drop = _land_drop_open(obs, step, active, player_name, set(hand), me)
+    if open_drop:
+        return choices
+    out = []
+    for c in choices:
+        card = hand.get(str(c.get("id")))
+        if c.get("action") == "land" and card is not None:
+            texts = [str(r) for r in card.get("rules") or [] if _HAND_ABILITY_RE.match(str(r))]
+            if texts:
+                c = {**c, "action": "activate", "playable_abilities": texts, "bridge_action": "land"}
+        out.append(c)
+    return out
+
+
 def build_request(
     raw: dict[str, Any], *, game_id: str, seat: int, player_name: str, seq: int, last_board: Any
 ) -> DecisionRequest:
@@ -162,9 +211,14 @@ def build_request(
     obs = {k: raw[k] for k in _OBS_KEYS if k in raw}
     if "board" not in obs and last_board is not None:
         obs["board"] = last_board
+    context = raw.get("context", "") or ""
+    turn, step, active = parse_context(context)
+    choices = list(raw.get("choices") or [])
+    if raw.get("response_type") == SELECT:
+        choices = relabel_hand_land_abilities(choices, obs, step=step, active=active, player_name=player_name)
     legal = LegalSpec(
         response_type=raw.get("response_type", "unknown"),
-        choices=list(raw.get("choices") or []),
+        choices=choices,
         min=raw.get("min"),
         max=raw.get("max"),
         total_min=raw.get("total_min"),
@@ -177,8 +231,6 @@ def build_request(
         pile1=list(raw.get("pile1") or []),
         pile2=list(raw.get("pile2") or []),
     )
-    context = raw.get("context", "") or ""
-    turn, step, active = parse_context(context)
     return DecisionRequest(
         game_id=game_id,
         seat=seat,

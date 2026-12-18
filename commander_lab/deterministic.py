@@ -23,6 +23,12 @@ def try_resolve(req: DecisionRequest) -> Decision | None:
         return Decision(params={"choice": "no"}, source="deterministic",
                         rationale="pass: engine lists no playable spells, lands or abilities")
 
+    play = _play_land_or_channel(req)
+    if play is not None:
+        return Decision(params={"choice": play}, source="deterministic",
+                        rationale="play the land: this prompt follows our land-drop choice, and Channel is chosen as "
+                                  "an activation (a channel land is offered as 'activate' once no land can be played)")
+
     if rt in (SELECT, INDEX) and legal.combat_phase is None:
         if len(legal.choices) == 1 and not legal.can_pass:
             only = legal.choices[0]
@@ -67,3 +73,19 @@ def _anything_playable(obs: dict) -> bool:
         if isinstance(c, dict) and c.get("playable"):
             return True
     return False
+
+
+def _play_land_or_channel(req: DecisionRequest) -> str | None:
+    """'Choose spell or ability to play: X' offering "Play X" next to "Channel ...": the engine asks it when a land
+    drop is open and we chose the card as a land. tr-r01 answered Channel 12 times in 13 (Boseiju, Otawara, Sokenzan
+    discarded on turn 1-2 by the generic mode scorer). Returns the index of "Play X", else None."""
+    if req.action_type != "GAME_CHOOSE_ABILITY" or "to play:" not in (req.message or "").lower():
+        return None
+    descs = [(c, str(c.get("description") or "").strip()) for c in req.legal.choices]
+    if not any(d.lower().startswith("channel") for _, d in descs):
+        return None
+    name = req.message.split(":", 1)[1].strip()
+    for c, d in descs:
+        if d == f"Play {name}" and c.get("index") is not None:
+            return str(c["index"])
+    return None
