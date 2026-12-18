@@ -1,0 +1,538 @@
+"""Sisay loop-to-win executor: turns a running Derevi + Emiel blink loop into a Mount Doom kill, with the arithmetic
+done before each step (training round 1 review, games 29ce, c617, 7e00, 3ac3).
+
+The reference pilot's engine (competitive/sisay.py, frozen) decides one action at a time from local rules. In
+training round 1 it lost won-looking positions in two ways this module addresses:
+
+* it built mana it could not spend (29ce: 114 green from Gaea's Cradle, no Mount Doom, every Derevi untap on the
+  Cradle) and ran into the bridge's per-turn interaction cap (500, config.py ``bridge_max_interactions_per_turn``),
+  which auto-passes the rest of the turn: every blink costs about 11 decisions, a ping about 5;
+* a Sisay search made mid-stack without a mana plan failed its payment, and the bridge then hides that ability for
+  the rest of the turn (BridgeInteractionState.failedManaCasts), so the outlet was gone.
+
+Each decision this module re-reads the board and simulates the whole conversion (``simulate``): fetch Mount Doom
+with Sisay if it is not out (her search needs mana value below her power; Doom's is 0), then repeat: ping when
+{1}{B}{R} is payable and the loop can continue, otherwise tap the repeatable source and blink Derevi with Emiel,
+aiming Derevi's untap at Mount Doom (when the next ping is then payable), at a source of a colour the outlet lacks,
+or at the repeatable source (Gaea's Cradle, Bloom Tender). A blink paid by tapping the repeatable source is paid
+by the engine itself in XMage's order (colourless, black, blue, green, red, white), so Bloom Tender's black never
+survives its own blink; with three spare mana floating the blink is paid from the pool by name instead, keeping
+black and red, and the ping's own payment may tap the untapped repeatable source. The simulation counts mana exactly, damage against every living opponent
+(Mount Doom hits each, so the highest life total decides), and the interaction budget left this turn; it is bounded
+by that budget, a step cap and a no-progress check. The executor then takes the simulation's first step. It never
+accepts an open-ended repeat: every step is one engine action.
+
+When the arithmetic does not close (no outlet, no source of a needed colour, no net-positive source) it abandons
+with the reason in the record (``sisay_convert`` in the decision's plan), and with no reachable outlet it vetoes
+the reference engine's blinks so the turn's interactions are not spent on mana that cannot be used.
+
+Not executed (design only): Selvala's "{G}, {T}: Add X mana in any combination of colors" as a repeatable source
+(X = greatest power; Derevi untapping Selvala would net X - 4 a blink and give B and R directly, but the colour
+split is answered by a generic handler this module cannot steer yet: add an intent answer for that prompt, then a
+Source kind "selvala" with amount X and every colour); Sisay fetching power-raising legends before Mount Doom (her
+search needs mana value below her power); Cryptolith Rite (counted only through the creatures' own "{T}: Add"
+lines); and the bridge's interaction cap itself, which is a setting (configs), not pilot behaviour.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..generalist.core import Context, Recommendation, choice_key
+
+DEREVI, EMIEL, DOOM, SISAY = ("Derevi, Empyrial Tactician", "Emiel the Blessed", "Mount Doom",
+                              "Sisay, Weatherlight Captain")
+CRADLE, BLOOM, SELVALA = "Gaea's Cradle", "Bloom Tender", "Selvala, Heart of the Wilds"
+BLINK = 3
+COLOURS = "WUBRG"
+POOL_WORDS = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
+TRIGGER_ANSWERS = {"untap that permanent": "yes", "tap that permanent": "no", "pay {g/w}": "no"}
+# decisions each step costs the bridge's per-turn interaction count (measured in training round 1: 29ce rows
+# 221-231 a blink is 11; c617 rows 472-476 a ping is 5; a fetch with its colour prompts about 8)
+COST = {"blink": 11, "ping": 5, "fetch": 8}
+MEM = "sisay_convert"
+SCORE = 400.0
+
+
+@dataclass
+class Source:
+    pid: str
+    name: str
+    kind: str                       # "cradle", "bloom" (repeatable) or "one" (one mana a tap)
+    amount: int                     # mana per tap
+    colours: frozenset[str]
+    entries: dict[str, str]         # colour -> mana_plan entry (one-shot sources)
+    entry: str                      # mana_plan entry for the whole tap (repeatable sources)
+    tapped: bool
+    usable: bool                    # can be tapped now (not summoning sick, not under a "can't activate")
+    pain: bool = False
+
+
+@dataclass
+class Model:
+    pool: Counter
+    sources: list[Source]
+    doom: str                       # "absent", "tapped" or "ready"
+    can_fetch: bool                 # Sisay's search is offered and Doom's mana value is below her power
+    lives: list[int]
+    budget: int
+    life: int
+    need: int = 0
+    hidden: bool = False            # Sisay's search payable but not offered (the bridge hid it this turn)
+
+    def __post_init__(self) -> None:
+        self.need = max(self.lives, default=0)
+
+
+@dataclass
+class Sim:
+    pool: Counter
+    tapped: set[str]
+    doom: str
+    dealt: int = 0
+    budget: int = 0
+    steps: list[tuple] = field(default_factory=list)
+
+
+@dataclass
+class Plan:
+    win: bool
+    pings: int                      # pings the simulation fits this turn
+    need: int                       # pings that kill every living opponent
+    blinks: int
+    steps: list[tuple]
+    reason: str
+    no_outlet: bool = False
+
+    @property
+    def first(self) -> tuple | None:
+        return self.steps[0] if self.steps else None
+
+    def summary(self) -> str:
+        return (f"{'kills every opponent' if self.win else 'does not kill'}: {self.pings}/{self.need} pings, "
+                f"{self.blinks} blinks; {self.reason}")
+
+
+# ---- reading the board ----------------------------------------------------------------------------------------------
+
+def _mana_lines(rules: list[str]) -> list[str]:
+    """The permanent's own tap-for-mana abilities, as sisay.colour_taps indexes them (the bridge's ability index)."""
+    out = []
+    for r in rules or []:
+        if ":" not in r:
+            continue
+        cost, eff = r.split(":", 1)
+        low = cost.lower()
+        if "{t}" not in low or "add" not in eff.lower():
+            continue
+        if not re.fullmatch(r"\s*(\{[^}]+\}\s*,?\s*|pay \d+ life\s*,?\s*)+", low):
+            continue
+        out.append(r)
+    return out
+
+
+def _one_shot(p: Any, usable: bool) -> Source | None:
+    lines = _mana_lines(p.rules)
+    if not lines or any(re.match(r"^\s*\{\d+\}", ln) for ln in lines):
+        return None
+    entries: dict[str, str] = {}
+    pain = False
+    for i, ln in enumerate(lines):
+        cost, eff = (s.lower() for s in ln.split(":", 1))
+        if re.search(r"\{[wubrg]\}", cost):
+            continue                    # Selvala's '{G}, {T}: Add X': not a one-mana tap
+        if "could produce" in eff or "target" in eff or "exiled card" in eff:
+            continue
+        if "luck counter" in eff and not (p.counters or {}).get("luck"):
+            continue
+        cols = set(COLOURS) if "any color" in eff else {c for c in COLOURS if "{" + c.lower() + "}" in eff}
+        this_pain = "life" in cost or "damage" in eff
+        for c in cols:
+            if c not in entries or (pain and not this_pain):
+                entries[c] = f"{p.id}:{i}" if len(lines) > 1 else str(p.id)
+        pain = pain or this_pain
+    if not entries:
+        return None
+    return Source(str(p.id), p.name, "one", 1, frozenset(entries), entries, str(p.id), bool(p.tapped), usable, pain)
+
+
+def _restricted(p: Any) -> bool:
+    return any("can't use activated abilities" in str(r).lower() for r in (p.rules or []))
+
+
+def read_model(ctx: Context, budget: int) -> Model:
+    from ..competitive.combo import can_tap, colours_among_permanents, opposing_life, pool
+    from ..competitive.sisay import sisay_power
+    me = ctx.view.me
+    sources: list[Source] = []
+    for p in me.battlefield:
+        usable = can_tap(ctx, p) if not p.tapped else (not (p.is_creature and p.summoning_sick))
+        usable = usable and not _restricted(p)
+        if p.name == DOOM:
+            continue
+        if p.name == CRADLE:
+            n = sum(1 for q in me.battlefield if q.is_creature)
+            sources.append(Source(str(p.id), p.name, "cradle", n, frozenset("G"), {}, str(p.id), bool(p.tapped),
+                                  not _restricted(p)))
+            continue
+        if p.name == BLOOM:
+            cols = colours_among_permanents(ctx)
+            sources.append(Source(str(p.id), p.name, "bloom", len(cols), frozenset(cols), {}, str(p.id),
+                                  bool(p.tapped), usable))
+            continue
+        s = _one_shot(p, usable)
+        if s is not None:
+            sources.append(s)
+    doom = next((p for p in me.battlefield if p.name == DOOM), None)
+    state = "absent" if doom is None else ("tapped" if doom.tapped else "ready")
+    mv = int((ctx.catalogue.get(DOOM) or {}).get("mana_value") or 0)
+    can_fetch = any(p.name == SISAY for p in me.battlefield) and mv < sisay_power(ctx)
+    m = Model(pool=Counter(pool(ctx)), sources=sources, doom=state, can_fetch=can_fetch, lives=opposing_life(ctx),
+              budget=budget, life=int(me.life))
+    offered = any(str(c.get("name") or "") == SISAY and c.get("action") == "activate" for c in ctx.choices)
+    if can_fetch and not offered and _can_pay(m, Sim(Counter(m.pool), {s.pid for s in sources if s.tapped}, state),
+                                              "WUBRG", 0):
+        # payable but not offered: the bridge hides an ability whose payment failed earlier this turn
+        # (BridgeInteractionState.failedManaCasts, cleared at the next turn; 29ce rows 260-265)
+        m.can_fetch, m.hidden = False, True
+    return m
+
+
+# ---- the simulation -------------------------------------------------------------------------------------------------
+
+def _pay(m: Model, st: Sim, colours: str, generic: int, keep: set[str]) -> tuple[list[str], list[str]] | None:
+    """Pay ``colours`` (one each) and ``generic`` from the pool, else from untapped one-mana sources (painless
+    first; painful ones only above 12 life). Generic mana spends colourless, then colours not in ``keep``, largest
+    first. Mutates ``st`` only when the payment closes. Returns (pool words, tap entries)."""
+    pool = Counter(st.pool)
+    tapped = set(st.tapped)
+    words: list[str] = []
+    taps: list[str] = []
+    ones = sorted((s for s in m.sources if s.kind == "one"), key=lambda s: (s.pain, len(s.colours)))
+
+    def tap_for(col: str | None) -> bool:
+        for s in ones:
+            if s.pid in tapped or not s.usable or (s.pain and m.life <= 12):
+                continue
+            if col is None or col in s.colours:
+                c = col or next(iter(sorted(s.colours)))
+                tapped.add(s.pid)
+                taps.append(s.entries[c])
+                return True
+        return False
+
+    for col in colours:
+        if pool[col] > 0:
+            pool[col] -= 1
+            words.append(POOL_WORDS[col])
+        elif not tap_for(col):
+            return None
+    for _ in range(generic):
+        order = ["C"] + sorted((c for c in COLOURS if c not in keep), key=lambda c: -pool[c]) + \
+            sorted((c for c in COLOURS if c in keep), key=lambda c: -pool[c])
+        c = next((c for c in order if pool[c] > 0), None)
+        if c is not None:
+            pool[c] -= 1
+            words.append(POOL_WORDS[c])
+        elif not tap_for(None):
+            return None
+    st.pool, st.tapped = +pool, tapped
+    return words, taps
+
+
+def _auto_pay(st: Sim, generic: int) -> bool:
+    """The engine's own payment of a generic cost from the pool after a tap: colourless, then black, blue, green,
+    red, white (XMage ManaType order; training round 1 c617 rows 932-943 and 7e00 rows 554-599: Bloom Tender's
+    black and blue went to Emiel's {3}, red and white stayed)."""
+    for _ in range(generic):
+        c = next((c for c in "CBUGRW" if st.pool[c] > 0), None)
+        if c is None:
+            return False
+        st.pool[c] -= 1
+    st.pool = +st.pool
+    return True
+
+
+def _can_pay(m: Model, st: Sim, colours: str, generic: int) -> bool:
+    probe = Sim(Counter(st.pool), set(st.tapped), st.doom)
+    return _pay(m, probe, colours, generic, set()) is not None
+
+
+def _keep(st: Sim) -> set[str]:
+    return set(COLOURS) if st.doom == "absent" else {"B", "R"}
+
+
+def _blink_mana(m: Model, st: Sim) -> int:
+    """Mana available for the next blink: the pool plus untapped repeatable sources."""
+    return sum(st.pool.values()) + sum(s.amount for s in m.sources
+                                       if s.kind != "one" and s.usable and s.pid not in st.tapped)
+
+
+def _missing(m: Model, st: Sim, colours: str) -> list[str]:
+    """The colours of ``colours`` that neither the pool nor an untapped one-mana source can pay (one source one
+    colour, narrow sources first)."""
+    pool = Counter(st.pool)
+    used: set[str] = set()
+    out = []
+    ones = sorted((s for s in m.sources if s.kind == "one" and s.usable and s.pid not in st.tapped
+                   and not (s.pain and m.life <= 12)), key=lambda s: (len(s.colours), s.pain))
+    for col in colours:
+        if pool[col] > 0:
+            pool[col] -= 1
+            continue
+        s = next((s for s in ones if s.pid not in used and col in s.colours), None)
+        if s is None:
+            out.append(col)
+        else:
+            used.add(s.pid)
+    return out
+
+
+def _survives(src: Source) -> set[str]:
+    """Colours of a repeatable source's tap left in the pool once the blink it pays for takes {3} (engine order)."""
+    probe = Sim(Counter({c: (src.amount if src.kind == "cradle" else 1) for c in src.colours}), set(), "")
+    return set(probe.pool) if _auto_pay(probe, BLINK) else set()
+
+
+def _untap_target(m: Model, st: Sim) -> Source | str | None:
+    """What Derevi untaps after this blink: Mount Doom when the ping is then payable and the loop can go on; a
+    source of a colour the outlet lacks when the pool can still pay for the rest of the cycle; otherwise the
+    repeatable source with the largest yield (it is tapped again by the next blink's payment)."""
+    rep_ready = [s for s in m.sources if s.kind != "one" and s.pid in st.tapped and s.usable and s.amount > BLINK]
+    best_rep = max(rep_ready, key=lambda s: (s.amount, s.kind == "bloom")) if rep_ready else None
+    if st.doom == "tapped" and _can_pay(m, st, "BR", 1):
+        probe = Sim(Counter(st.pool), set(st.tapped), "ready")
+        _pay(m, probe, "BR", 1, set())
+        if _blink_mana(m, probe) >= BLINK or best_rep is None or st.dealt + 1 >= m.need:
+            return DOOM
+    if _blink_mana(m, st) < BLINK and best_rep is not None:
+        # a colour untap now would leave no mana for the next blink: refill first
+        return best_rep
+    need = "WUBRG" if st.doom == "absent" else "BR"
+    missing = _missing(m, st, need)
+
+    def colour_source(col: str) -> Source | None:
+        rep = [s for s in m.sources if s.kind != "one" and s.pid in st.tapped and col in _survives(s) and s.usable]
+        if rep:
+            return max(rep, key=lambda s: s.amount)
+        return next((s for s in m.sources if s.kind == "one" and s.pid in st.tapped and col in s.colours
+                     and s.usable and not s.pain), None)
+
+    # mana the pool and the untapped repeatable sources must still hold to finish the cycle: a blink per missing colour, then (Doom tapped) the blink
+    # that untaps Doom, and the ping's generic {1}
+    reserve = BLINK * len(missing) + (BLINK + 1 if st.doom == "tapped" else 1 if st.doom == "ready" else 0)
+    if missing and (_blink_mana(m, st) >= reserve or best_rep is None):
+        src = colour_source(missing[0])
+        if src is not None:
+            return src
+    if best_rep is not None:
+        return best_rep
+    for col in missing:
+        src = colour_source(col)
+        if src is not None:
+            return src
+    return None
+
+
+def simulate(m: Model, max_steps: int = 600) -> Plan:
+    st = Sim(Counter(m.pool), {s.pid for s in m.sources if s.tapped}, m.doom, budget=m.budget)
+    blinks = 0
+
+    def done(win: bool, reason: str, no_outlet: bool = False) -> Plan:
+        return Plan(win, st.dealt, m.need, blinks, st.steps, reason, no_outlet)
+
+    if m.need <= 0:
+        return done(True, "no living opponent")
+    if m.doom == "absent" and not m.can_fetch:
+        why = ("the bridge hides Sisay's search for the rest of the turn (an earlier payment failed)" if m.hidden
+               else "Sisay is not on the battlefield or her power does not reach Mount Doom")
+        return done(False, f"no outlet: Mount Doom is not on the battlefield and {why}", no_outlet=True)
+    if not any(s.kind != "one" and s.usable and s.amount > BLINK for s in m.sources):
+        reps = ", ".join(f"{s.name} {s.amount}" for s in m.sources if s.kind != "one") or "none"
+        return done(False, f"no net-positive source for the blink loop (needs more than {BLINK} a tap; {reps})")
+    best, since = (-1, -1, -1), 0
+    for _ in range(max_steps):
+        if st.dealt >= m.need:
+            return done(True, "every living opponent is dead")
+        progress = (st.dealt, st.doom != "absent", min(sum(st.pool.values()), 60))
+        if progress > best:
+            best, since = progress, 0
+        else:
+            since += 1
+            if since > 40:
+                return done(False, "no progress in 40 simulated steps")
+        if st.budget < min(COST.values()):
+            return done(False, f"interaction budget: {st.dealt} of {m.need} pings fit this turn")
+        if st.doom == "absent":
+            p = _pay(m, Sim(Counter(st.pool), set(st.tapped), st.doom), "WUBRG", 0, set())
+            if p is not None and st.budget >= COST["fetch"]:
+                _pay(m, st, "WUBRG", 0, set())
+                st.doom, st.budget = "ready", st.budget - COST["fetch"]
+                st.steps.append(("fetch", p[0], p[1]))
+                continue
+        if st.doom == "ready" and st.budget >= COST["ping"]:
+            probe = Sim(Counter(st.pool), set(st.tapped), st.doom)
+            p = _pay(m, probe, "BR", 1, set())
+            if p is None:
+                # the ping's automatic payment may tap an untapped repeatable source that makes the colours (c617
+                # rows 499-502 and 607: Bloom Tender paid {B}{R}, the rest floated)
+                for src in sorted((s for s in m.sources if s.kind != "one" and s.usable and s.pid not in st.tapped
+                                   and {"B", "R"} & s.colours), key=lambda s: -s.amount):
+                    probe = Sim(Counter(st.pool), set(st.tapped) | {src.pid}, st.doom)
+                    probe.pool.update({c: (src.amount if src.kind == "cradle" else 1) for c in src.colours})
+                    p = _pay(m, probe, "BR", 1, set())
+                    if p is not None:
+                        break
+            if p is not None and (st.dealt + 1 >= m.need or _blink_mana(m, probe) >= BLINK
+                                  or _blink_mana(m, st) < BLINK):
+                st.pool, st.tapped = probe.pool, probe.tapped
+                st.doom, st.dealt, st.budget = "tapped", st.dealt + 1, st.budget - COST["ping"]
+                st.steps.append(("ping", p[0], p[1]))
+                continue
+        if st.budget < COST["blink"]:
+            return done(False, f"interaction budget: {st.dealt} of {m.need} pings fit this turn")
+        reps = [s for s in m.sources if s.kind != "one" and s.usable and s.pid not in st.tapped]
+        pay = target = None
+        if reps and sum(n for c, n in st.pool.items() if c not in _keep(st)) >= BLINK:
+            # enough spare mana floating: pay from the pool (keeping the outlet's colours) when this blink's untap
+            # goes to Mount Doom or a colour source, so the untapped repeatable source can pay the ping instead
+            probe = Sim(Counter(st.pool), set(st.tapped), st.doom, st.dealt)
+            words = _pay(m, probe, "", BLINK, _keep(st))
+            t = _untap_target(m, probe) if words is not None else None
+            if t == DOOM or isinstance(t, Source) and t.kind == "one":
+                st.pool, st.tapped, pay, target = probe.pool, probe.tapped, words, t
+        if pay is not None:
+            pass
+        elif reps:
+            # the blink is paid by tapping the repeatable source (a mana_plan entry: the bridge lists neither Gaea's
+            # Cradle nor Bloom Tender at priority); the engine then pays {3} from the pool in its own order
+            src = max(reps, key=lambda s: s.amount)
+            st.tapped.add(src.pid)
+            st.pool.update({c: (src.amount if src.kind == "cradle" else 1) for c in src.colours})
+            if not _auto_pay(st, BLINK):
+                return done(False, f"{src.name} makes {src.amount}, less than the blink's {BLINK}")
+            pay = ([], [src.entry])
+        else:
+            pay = _pay(m, st, "", BLINK, _keep(st))
+            if pay is None:
+                return done(False, f"no mana for the next blink (pool {sum(st.pool.values())})")
+        target = target or _untap_target(m, st)
+        if target is None:
+            return done(False, "no tapped permanent worth untapping: the loop does not net mana here")
+        if target == DOOM:
+            st.doom = "ready"
+            name = DOOM
+        else:
+            st.tapped.discard(target.pid)
+            name = target.name
+        blinks += 1
+        st.budget -= COST["blink"]
+        st.steps.append(("blink", pay[0], pay[1], name))
+    return done(False, f"step cap {max_steps}")
+
+
+# ---- the executor ---------------------------------------------------------------------------------------------------
+
+def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
+    """Interactions left this turn under the bridge's cap: decisions counted since our turn began (the seat's
+    decision counter ``req.seq`` when it is live, else this module's own count)."""
+    mem = ctx.memory.__dict__.setdefault(MEM, {})
+    key = [ctx.view.turn, str(ctx.req.active_player or "")]
+    if mem.get("key") != key:
+        mem.clear()
+        mem.update(key=key, seq0=int(getattr(ctx.req, "seq", 0) or 0), n=0, active=False, reason="", steps=0)
+    mem["n"] += 1
+    used = max(mem["n"], int(getattr(ctx.req, "seq", 0) or 0) - mem["seq0"] + 1)
+    return int(ctx.p("sisay_convert_budget", 496)) - used, mem
+
+
+def _choice(ctx: Context, name: str) -> dict[str, Any] | None:
+    return next((c for c in ctx.choices if str(c.get("name") or "") == name and c.get("action") == "activate"), None)
+
+
+def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Entry point from CsiSpecialist (decks without the card model): priority steps, the loop's prompts and its
+    stack passes while a conversion is running."""
+    from ..competitive.combo import intent
+    view = ctx.view
+    if not view.my_turn:
+        return []
+    left, mem = _budget_left(ctx)  # counted from our first decision of the turn, before the engine is assembled
+    names = {p.name for p in view.me.battlefield}
+    if not {DEREVI, EMIEL} <= names:
+        return []
+    msg = (ctx.req.message or "").lower()
+    if ctx.kind == "ask" and (mem.get("active") or mem.get("steps")):
+        for frag, ans in TRIGGER_ANSWERS.items():
+            if frag in msg:
+                # the loop's own prompts: answered here so the repeated-question cap (cedh_ask, ask_repeat_cap)
+                # never declines Derevi's untap while the conversion makes measured progress
+                return [spec.rec({"choice": ans}, 450.0, f"sisay convert: '{frag}' -> {ans}", csi_level=3)]
+        return []
+    if ctx.kind != "priority" or not view.is_main_phase:
+        return []
+    if view.stack:
+        top = view.stack[-1] if isinstance(view.stack, list) else None
+        src = str((top or {}).get("source_card") or (top or {}).get("name") or "") if isinstance(top, dict) else ""
+        mine = isinstance(top, dict) and str(top.get("owner") or "") == view.me.name
+        if mem.get("active") and mine and src in (EMIEL, DEREVI, SELVALA) and msg.startswith("play"):
+            # 29ce row 260: a Sisay search made under the loop's own triggers, without a mana plan, failed its
+            # payment and the bridge hid the ability for the rest of the turn
+            return [spec.rec({"choice": "no"}, 450.0, f"sisay convert: let {src}'s trigger resolve", csi_level=3)]
+        return []
+    m = read_model(ctx, left)
+    if not m.lives:
+        return []
+    plan = simulate(m)
+    mem["plan"] = plan.summary()
+    first = plan.first
+    useful = first is not None and (plan.win or plan.pings > 0 or first[0] == "fetch")
+    feats = {"csi_level": 3, "sisay_convert": plan.summary()}
+    if not useful:
+        mem["active"], mem["reason"] = False, plan.reason
+        out = [spec.rec({"choice": "no"}, 0.01, f"sisay convert abandoned: {plan.summary()}",
+                        sisay_convert=plan.summary())]
+        if plan.no_outlet and not any(str(c.get("name") or "") == SISAY and any(
+                str(a).lower().startswith("cast ") for a in c.get("playable_abilities") or []) for c in ctx.choices):
+            # no outlet reachable: the reference engine's blinks only float mana that empties at the end of the
+            # phase and spend the turn's interactions (29ce: 44 blinks, 114 green, no Mount Doom)
+            em = _choice(ctx, EMIEL)
+            if em is not None:
+                k = choice_key(em)
+                acts = [{"choice": k}] + [{"choice": k, "mana_plan": s.entry} for s in m.sources if s.kind != "one"]
+                out += [spec.rec(a, -100.0, f"sisay convert: {plan.reason}", csi_level=4) for a in acts]
+        return out
+    kind = first[0]
+    mem["active"] = True
+    mem["steps"] = mem.get("steps", 0) + 1
+    if kind == "fetch":
+        c = _choice(ctx, SISAY)
+        if c is None:
+            mem["active"] = False
+            return []
+        plan_str = ",".join(list(first[1]) + list(first[2]))
+        return [spec.rec({"choice": choice_key(c), "mana_plan": plan_str}, SCORE,
+                         f"sisay convert: Sisay finds Mount Doom ({plan.summary()})",
+                         combo_intent=intent(SISAY, "search your library", targets=[DOOM]), **feats)]
+    if kind == "ping":
+        c = _choice(ctx, DOOM)
+        if c is None:
+            mem["active"] = False
+            return []
+        # no mana_plan: with one the bridge answers Mount Doom's 'choose ability' prompt with its first ability
+        # (sisay.py, gate run g4); the intent picks the damage ability
+        return [spec.rec({"choice": choice_key(c)}, SCORE,
+                         f"sisay convert: Mount Doom ping {plan.pings and 1}/{plan.need} ({plan.summary()})",
+                         combo_intent=intent(DOOM, "damage to each opponent"), **feats)]
+    c = _choice(ctx, EMIEL)
+    if c is None:
+        mem["active"] = False
+        return []
+    words, taps, target = first[1], first[2], first[3]
+    action = {"choice": choice_key(c), "mana_plan": ",".join(list(words) + list(taps))}
+    return [spec.rec(action, SCORE, f"sisay convert: blink Derevi, untap {target} ({plan.summary()})",
+                     combo_intent=intent(EMIEL, "exile another target creature", targets=[DEREVI, target],
+                                         answers=TRIGGER_ANSWERS), **feats)]

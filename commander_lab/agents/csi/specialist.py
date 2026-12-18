@@ -92,7 +92,9 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
+                return self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx)
+            if ctx.kind == "ask":
+                return self._sisay_convert(ctx)
             if ctx.kind in ("target", "choose_choice") and ctx.choices:
                 return self._opp_choice(ctx) or self._stop_target(ctx)
             return []
@@ -631,6 +633,12 @@ class CsiSpecialist(Specialist):
             return []
         return [self.rec({"choice": choice_key(c)}, 400.0, f"cast Sisay from the command zone with {floating} "
                          f"floating: the engine's outlet (she fetches Mount Doom)", csi_level=3)]
+
+    def _sisay_convert(self, ctx: Context) -> list[Recommendation]:
+        """A running Derevi + Emiel loop converted to a Mount Doom kill with the arithmetic done first
+        (sisay_convert.py; training round 1, Sisay 29ce, c617, 7e00, 3ac3)."""
+        from . import sisay_convert
+        return sisay_convert.evaluate(self, ctx)
 
     def _lethal_hold(self, ctx: Context) -> list[Recommendation]:
         """A lethal attack is on the board before our combat: no main-phase spell or activation that can tap the
