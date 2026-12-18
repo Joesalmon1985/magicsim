@@ -86,3 +86,7 @@ Rules:
 | 1717 (A-G) | 48 | loss-driven round 5 with varied tables (brief addendum 2): composition k (A=1 ... G=7) uses run seed 1717*100+k, scripts/pod_round.py; later rounds the same from their seed | held-out |
 | 7100, 7200, 7300, 7400 | 24 each | goldfish regression seeds (brief addendum 4): the gate's per-deck seeds, games 1-24, reused every round | regression |
 | 181701-181712 | 24 a deck | fresh goldfish seeds, one per round in order (registered 17 Dec, 22:58, before any use) | held-out |
+| 1716 (games 1-6), 171701 (games 1-6) | 6 each | training-round regression games, one of each deck: goldfish on 1716, interactive on 171701 (continuous-training brief, 18 Dec; `docs/cedh/training/PROGRAMME.md`), replayed every round | regression |
+| 180001-180006 | 1 each | training-round regression games, duplicated pairings, active goldfish (registered 18 Dec before any use) | regression |
+| 180101-180106 | 1 each | training-round regression games, duplicated pairings, interactive (registered 18 Dec before any use) | regression |
+| 1718 | 24 | training round 1 fresh half (tr-r01): cells 171801, 171802, 171811-171816, 171821-171826 (assigned 18 Dec before any use) | held-out |

@@ -1,0 +1,103 @@
+# Continuous training programme: how it runs
+
+Brief: `docs/briefs/continuous-training-v1.md` (Joe, 18 Dec 2026). Branch `cedh-agent-v1`, never `main`. This file
+is the standing instruction for every agent in the programme. Results go in `SCOREBOARD.md`, findings in
+`FINDINGS.md`, both in this folder.
+
+## Joe's decisions (18 Dec 2026)
+
+| Question | Answer |
+|---|---|
+| The earlier development session ("Magicsim: line execution, then all 4 cEDH pilots") | It has stopped. The Fable session is the only one changing `cedh-agent-v1`. Its round 4 and 5 data, findings and fixes are the starting point. |
+| Machine | The simulations may use the whole machine at all times. |
+| Autonomy | Run on. Fable accepts or rejects fixes, commits and pushes validated builds, and reports after every round. It stops only for a target change, a decklist question or a risky action. |
+| Targets | Round 1 is a baseline for all four decks. Fable then proposes per-deck targets for Joe to approve. Blue Farm's existing goldfish target (median winning turn 5 or better, 90% won by turn 10) stands meanwhile. |
+
+## Who does what
+
+| Role | Model | Work |
+|---|---|---|
+| Overseer | Fable | Strategy, significant findings, hard lines, specialist design, architecture, accepting or rejecting changes. Reads compact summaries, not whole logs. |
+| Simulation | Scripts first; Haiku only to triage a failed or stalled run | Launch and monitor rounds, seed register, results, regression suites, statistics. |
+| Game review | Sonnet | First pass on every losing seat from its digest: Questions 1, 2 and 3. Groups similar failures and escalates uncertain ones. |
+| Implementation | Sonnet; Opus for hard engine or search work | One well-specified fix each, with its regression test, in its own worktree on a `wip/` branch when more than one runs at once. |
+
+No LLM takes part in gameplay.
+
+## Round format
+
+48 four-player games in eight groups of six: mode (active goldfish, interactive) x seeds (seen, fresh) x table (one
+of each deck, duplicated pairs). Every deck has 48 seats a round.
+
+- **Active goldfish** uses the goldfish agent configs (`csi-001-goldfish.toml`, `csi-001-basic-goldfish.toml`): the
+  same win engine with protect, disrupt and conserve off and the speed win mode. All four seats play to win.
+- **Interactive** uses the normal configs.
+- **Duplicated tables:** the six 2+2 pairings, one game per pairing per group, so four games a pairing a round.
+- **Seen seeds** are the same 24 games every round, for build-to-build comparison:
+  - one of each, goldfish: sim seed 1716, games 1-6 (pod round 4's deals);
+  - one of each, interactive: sim seed 171701, games 1-6 (pod round 5 A's deals);
+  - pairings, goldfish: sim seeds 180001-180006; interactive: 180101-180106. These are first played in training
+    round 1 and count as seen from round 2.
+- **Fresh seeds** come from the round's registered seed R (`docs/cedh/seeds.md`, registered before play): R*100+1
+  and +2 for the one-of-each groups, R*100+11..16 and +21..26 for the pairings.
+- **Concurrency:** 4 games at once. The 17 Dec calibration found 6 gave no more games an hour and doubled Blue
+  Farm's decision latency (REPORT.md, phase 1). Re-benchmark only if the game mix changes that picture.
+- The build is frozen for the round: the round's manifest records the commit, and the round runs from a clean tree.
+
+## The cycle
+
+1. Tag the validated build `tp-bN`.
+2. `scripts/train_round.py --round tr-rNN --seed R --number N` (writes the manifest first, then plays).
+3. `scripts/train_report.py` and `scripts/train_digests.py`: scoreboard numbers, one digest per losing seat, and
+   `runs/tr-rNN/losses.json`.
+4. Sonnet review agents take the digests in batches by deck and mode and return structured verdicts.
+5. Fable checks every finding that could lead to a change against the decision records, and groups them by root
+   cause in `FINDINGS.md`.
+6. Fable writes a specification per root cause; implementation agents build the fix and its test.
+7. Validation: the test fails on the old build and passes on the new; the suites pass; the affected lines still
+   win; the seen-seed half of the next round is the build-to-build comparison.
+8. Commit, push, update `SCOREBOARD.md`, start the next round.
+
+## The three questions (every losing seat)
+
+1. Could the player have attempted a win sooner? From the opening hand: mulligan, lands, mana sequencing,
+   development, tutor targets, draw, every win condition in the list, wins on opponents' turns.
+2. Would that attempt have succeeded? Legal, payable, executable by the engine, cards available, and in interactive
+   games whether opponents could stop it and whether protection or a better window existed. Label each line
+   demonstrated, plausible or unsupported.
+3. (Interactive only) Could the winner have been stopped? Every window in the game, not only the last one: the
+   threat not recognised, the answer not identified, the answer not executed, or resources spent earlier.
+
+No rule may depend on hidden hands, library order, future draws or a seed. Never assume a card that is not in the
+decklist (`decks/benchmark/cedh-pod-v1/`).
+
+## Review verdict format
+
+One JSON object per losing seat, appended to `runs/tr-rNN/verdicts/<batch>.jsonl`:
+
+```
+{"game": "...", "cell": "...", "seat": "Kinnan1", "deck": "Kinnan", "mode": "gf",
+ "q1": "yes|no|uncertain", "q1_turn": 4, "q1_line": "own turn 4: ... (decision rows 120-131)",
+ "q2": "demonstrated|plausible|unsupported|n/a", "q2_note": "...",
+ "q3": "yes|no|uncertain|n/a", "q3_note": "...",
+ "category": "missed_win|failed_execution|development|mulligan|tutor_target|mana_sequencing|missed_disruption|
+              protection|selection|self_inflicted|none|unresolved",
+ "responsible": "card specialist|win planner|win|protect|disrupt|conserve|develop_mana|develop_cards|selector|
+                 mulligan|combat|general rules",
+ "root_cause": "one general sentence, no game-specific wording",
+ "evidence": ["seatN.jsonl row 131: ..."], "escalate": true, "confidence": "high|medium|low"}
+```
+
+## Priorities
+
+1. Winning speed and development in goldfish, for all four decks (brief section 8). Development turn plans were
+   switched off on 16 Dec because the one batch run with them won no more games; whether a goal-directed version
+   does better is an open research question for Fable.
+2. Mistakes that recur across decks, fixed at the shared level.
+3. Interactive play: threats, protection, disruption, combat.
+
+## Rules
+
+Engine authoritative. Never claim a test or check ran if it did not. Never invent cards, decklists or results. No
+paid API use. Never commit credentials. Do not change decklists. Stop only processes you started. Do not open
+`runs/human-bench/key.json`.
