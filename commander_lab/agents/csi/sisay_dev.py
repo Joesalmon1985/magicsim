@@ -111,6 +111,7 @@ class Card:
     colours: frozenset
     types: tuple
     legendary: bool
+    mana: frozenset = frozenset()   # colours one tap of it makes once on the battlefield (empty: none)
 
     @property
     def creature(self) -> bool:
@@ -128,7 +129,27 @@ def card(ctx: Context, name: str) -> Card | None:
     cost = str(e.get("mana_cost") or "")
     return Card(str(e.get("name") or name), cost, int(e.get("mana_value") or 0),
                 frozenset(re.findall(r"[WUBRG]", cost)), tuple(e.get("types") or ()),
-                "Legendary" in (e.get("supertypes") or []))
+                "Legendary" in (e.get("supertypes") or []), _card_mana(list(e.get("rules") or [])))
+
+
+def _card_mana(rules: list[str]) -> frozenset:
+    """Colours a '{T}: Add' line makes (Gemstone Caverns fetched has no luck counter: colourless; Selvala's
+    '{G}, {T}' line is not a plain tap)."""
+    out: set[str] = set()
+    for r in rules:
+        if ":" not in r:
+            continue
+        cost, eff = r.split(":", 1)
+        if "{t}" not in cost.lower() or "add" not in eff.lower() or re.search(r"\{[wubrg]\}", cost.lower()):
+            continue
+        low = eff.lower()
+        if "luck counter" in low:
+            out.add("C")
+        elif "any color" in low and "could produce" not in low:
+            out |= set(WUBRG)
+        else:
+            out |= set(re.findall(r"\{([WUBRGC])\}", eff))
+    return frozenset(out)
 
 
 def parse_cost(cost: str) -> tuple[list[frozenset], int]:
@@ -290,25 +311,30 @@ def units_next(ctx: Context) -> list[Unit]:
     return out
 
 
+def land_units(ctx: Context, h: Any) -> list[Unit] | None:
+    """The units a land card from hand makes the turn it is played (None: not a land we model)."""
+    from .sisay_convert import _one_shot
+
+    class _P:  # a stand-in permanent for _one_shot
+        id, name, rules, counters, tapped = "h", h.name, list(h.rules or []), {}, False
+    special = _special_land(ctx, list(h.rules or []))
+    if special is not None:
+        return [Unit(special)] if special else []
+    s = _one_shot(_P, True)
+    if s is not None and not any("enters tapped" in str(r).lower() for r in h.rules or []):
+        return [Unit(s.colours)]
+    return [] if s is not None else None
+
+
 def hand_land_units(ctx: Context) -> list[list[Unit]]:
     """Units of each land in hand (one land drop a turn), most colours first; Gaea's Cradle left to the search."""
     out = []
     for h in ctx.view.hand:
         if not h.is_land or h.name == CRADLE:
             continue
-        from .sisay_convert import _one_shot
-
-        class _P:  # a stand-in permanent for _one_shot
-            id, name, rules, counters, tapped = "h", h.name, list(h.rules or []), {}, False
-        special = _special_land(ctx, list(h.rules or []))
-        if special is not None:
-            out.append([Unit(special)] if special else [])
-            continue
-        s = _one_shot(_P, True)
-        if s is not None and not any("enters tapped" in str(r).lower() for r in h.rules or []):
-            out.append([Unit(s.colours)])
-        elif s is not None:
-            out.append([])
+        u = land_units(ctx, h)
+        if u is not None:
+            out.append(u)
     return sorted(out, key=lambda u: -sum(len(x) for x in u))
 
 
@@ -368,6 +394,12 @@ class Board:
     cauldron: bool
     agent: str = ""                 # an opposing Opposition Agent's controller
     perm_colours: frozenset = frozenset()   # colours of our nonland, nontoken permanents' costs (Bloom Tender)
+    srcs: tuple = ()                # one unit per mana source we control (next turn: all untapped), for colours
+    conv: dict = field(default_factory=dict)   # Derevi and Emiel out: {0: converts now, 1: converts next turn}
+    conv_why: str = ""              # sisay_convert's reason when the real board does not convert
+    doom_fetch: bool = True         # Mount Doom may still be in the library (Sisay can find it)
+    doom_hand: bool = False         # Mount Doom in hand (a land drop puts the outlet out)
+    drop_doom: bool = False         # this turn's land drop is Mount Doom (its mana is not a loop colour source)
 
     def power(self, colours: frozenset) -> int:
         return 2 + len(colours) + self.power_bonus
@@ -455,7 +487,69 @@ def read_board(ctx: Context) -> Board:
         now=tuple(units_now(ctx)), nxt=tuple(units_next(ctx)), lands=hand_land_units(ctx),
         land_drop=int(getattr(ctx.view, "land_drops_used", 0) or 0) == 0,
         cauldron=any(p.name == CAULDRON for p in me.battlefield) and not ouphe_out(ctx),
-        agent=agent_out(ctx), perm_colours=_perm_colours(ctx))
+        agent=agent_out(ctx), perm_colours=_perm_colours(ctx), srcs=tuple(_sorted_units(source_units(ctx))),
+        doom_fetch=_doom_fetchable(ctx), doom_hand=any(h.name == DOOM for h in ctx.view.hand),
+        **convert_checks(ctx))
+
+
+def _sorted_units(units: Any) -> list:
+    return sorted(units, key=lambda u: (len(u), "".join(sorted(u))))
+
+
+def source_units(ctx: Context) -> list[Unit]:
+    """One unit per mana source for the colour test (Gaea's Cradle one {G}; Mount Doom left out: tapping it for
+    mana spends the outlet; Kinnan's generic extras left out)."""
+    ouphe = ouphe_out(ctx)
+    out: list[Unit] = []
+    for p in ctx.view.me.battlefield:
+        if _restricted(p) or p.name == DOOM:
+            continue
+        if p.name == CRADLE:
+            out.append(Unit("G"))
+            continue
+        if p.tapped and any("doesn't untap during your untap step" in str(r).lower() for r in p.rules or []):
+            continue
+        u, sac = perm_units(ctx, p, ouphe=ouphe)
+        if not sac or not p.tapped:
+            out += [x for x in u if x != GENERIC]
+    return out
+
+
+def _doom_fetchable(ctx: Context) -> bool:
+    from .sisay_convert import doom_zone
+    return not any(p.name == DOOM for p in ctx.view.me.battlefield) and doom_zone(ctx) == ""
+
+
+def convert_checks(ctx: Context) -> dict[str, Any]:
+    """With Derevi and Emiel on the battlefield: does sisay_convert's simulation win now, and on our next turn with
+    every source untapped (no draws assumed)? The planner's goal is exactly that simulation (training round 4:
+    gf g01-b074 and g01-b5cf were called 'loop board assembled' while the executor could not kill)."""
+    names = {p.name for p in ctx.view.me.battlefield}
+    if not set(LOOP) <= names:
+        return {}
+    from collections import Counter
+    from . import sisay_convert as sc
+    budget = int(ctx.p("sisay_convert_budget", 496)) if hasattr(ctx, "p") else 496
+    try:
+        now = sc.read_model(ctx, budget)
+    except Exception:  # noqa: BLE001 - a board the executor's model cannot read: leave the goal to the colours
+        return {}
+    p_now = sc.simulate(now)
+    nxt = sc.Model(pool=Counter(), sources=[sc.Source(**{**x.__dict__, "tapped": False, "usable": True})
+                                            for x in now.sources if not (x.sac and x.tapped)],
+                   doom="ready" if now.doom != "absent" else "absent",
+                   can_fetch=now.can_fetch or (now.hidden and not now.doom_gone),
+                   lives=[int(o.life) for o in ctx.view.opponents if o.alive and int(o.life) > 0],
+                   budget=budget, life=now.life, doom_pid=now.doom_pid, cradle_in_library=now.cradle_in_library,
+                   creatures=now.creatures, floor=now.floor, doom_gone=now.doom_gone)
+    for x in nxt.sources:
+        if x.kind == "cradle":
+            x.amount = now.creatures
+    p_next = sc.simulate(nxt)
+    why = "" if p_now.win else p_now.summary() + ("" if not p_next.win else "; converts next turn")
+    if not p_now.win and not p_next.win:
+        why = p_now.summary() + f"; next turn: {p_next.reason}"
+    return {"conv": {0: p_now.win, 1: p_now.win or p_next.win}, "conv_why": why}
 
 
 def _perm_colours(ctx: Context) -> frozenset:
@@ -484,6 +578,8 @@ class Node:
     cradle: bool
     bloom_turn: int                 # first turn offset Bloom Tender taps (99: none)
     lands_used: int
+    srcs: tuple = ()                # one unit per mana source (the colour test)
+    changed: bool = False           # the board differs from the real one (a step or a land was added)
 
 
 @dataclass
@@ -512,22 +608,38 @@ class Plan:
 
     def summary(self) -> str:
         if not self.steps and self.goal:
-            return "loop board assembled"
+            return "loop board assembled" if self.turns == 0 else "loop board converts next turn (sources untap)"
         head = "; ".join(f"+{t} {k} {n}" for t, k, n in self.steps[:6])
         return (f"loop board in {self.turns} turn(s)" if self.goal else f"no loop board in {HORIZON} turns") + \
             f": {head}" + (" ..." if len(self.steps) > 6 else "")
 
 
 def _goal(b: Board, n: Node) -> bool:
+    """The loop board sisay_convert can turn into a kill. On the real board (nothing added) that is the executor's
+    own simulation, now (turn 0) or with every source untapped (later turns); on a planned board: Derevi and Emiel,
+    an outlet (Mount Doom out or in hand, or Sisay out with Mount Doom still in the library), a net-positive source,
+    and the colours: {W}{U}{B}{R}{G} for Sisay's search (Mount Doom not out) and {B}{R} for a ping, each from its
+    own source (Gaea's Cradle pays one {G})."""
     if not set(LOOP) <= n.legends:
         return False
-    if not (n.sisay or b.doom_out):
+    if not n.changed and b.conv:
+        return bool(b.conv.get(0 if n.t == 0 else 1))
+    doom = b.doom_out or b.doom_hand or DOOM in n.legends
+    if not (doom or (n.sisay and b.doom_fetch)):
         return False
     if n.cradle and n.creatures > 3:
-        return True
-    if n.bloom_turn <= n.t:
-        return n.bloom_turn == 0 or len(b.perm_colours | n.colours | {"G"} | ({"W"} if n.sisay else set())) > 3
-    return False
+        pass
+    elif not (n.bloom_turn <= n.t and (n.bloom_turn == 0 or
+                                       len(b.perm_colours | n.colours | {"G"} | ({"W"} if n.sisay else set())) > 3)):
+        return False
+    return _convertible(b, n, doom)
+
+
+def _convertible(b: Board, n: Node, doom: bool) -> bool:
+    srcs = n.srcs
+    if not doom and pay(srcs, [Unit(c) for c in WUBRG], 0, any_colour=b.cauldron) is None:
+        return False
+    return pay(srcs, [Unit("B"), Unit("R")], 0) is not None
 
 
 def _value(n: Node) -> tuple:
@@ -539,6 +651,12 @@ def _fetch_candidates(b: Board, n: Node) -> list[Card]:
     p = b.power(n.colours)
     legal = [b.library[x] for x in sorted(n.library) if b.library[x].mv < p]
     out = [c for c in legal if c.name in LOOP or (c.name == CRADLE and not n.cradle)]
+    # a legendary mana source of a colour our sources lack (Otawara {U}, Boseiju {G}, Mount Doom {B}/{R}, Mox
+    # Amber): the colour test needs one source per pip of Sisay's search and of a ping
+    lack = set(WUBRG) - set().union(*n.srcs) if n.srcs else set(WUBRG)
+    for c in legal:
+        if c not in out and c.mana & lack and c.name != DOOM:
+            out.append(c)
     by_new: dict[frozenset, Card] = {}
     for c in legal:
         if c in out:
@@ -559,14 +677,20 @@ def _add(b: Board, n: Node, c: Card, units: tuple, hand: frozenset | None = None
     colours = n.colours | (c.colours if c.legendary and c.name != SISAY else frozenset())
     creatures = n.creatures + (1 if c.creature else 0)
     cradle = n.cradle or c.name == CRADLE
+    srcs = n.srcs
     if c.name == CRADLE:
         units = tuple(sorted(units + (Unit("G"),) * creatures, key=lambda u: (len(u), "".join(sorted(u)))))
+        srcs = srcs + (Unit("G"),)
+    elif c.name == BLOOM:
+        srcs = srcs + tuple(Unit(x) for x in sorted(b.perm_colours | colours | {"G"}))
+    elif c.mana and c.name != DOOM and c.mana != COLOURLESS:
+        srcs = srcs + (Unit(c.mana - COLOURLESS),)
     bloom_turn = n.bloom_turn
     if c.name == BLOOM:
         bloom_turn = n.t + 1
     return Node(n.t, n.sisay if sisay is None else sisay, frozenset(legends), frozenset(colours),
                 n.library if library is None else library, n.hand if hand is None else hand, units, creatures,
-                cradle, bloom_turn, n.lands_used)
+                cradle, bloom_turn, n.lands_used, tuple(_sorted_units(srcs)), True)
 
 
 def _next_turn(b: Board, n: Node) -> Node:
@@ -576,9 +700,10 @@ def _next_turn(b: Board, n: Node) -> Node:
         units += land
     if n.cradle:
         units += [Unit("G")] * n.creatures
+    srcs = n.srcs + (tuple(b.lands[lands_used - 1]) if lands_used > n.lands_used else ())
     return Node(n.t + 1, n.sisay, n.legends, n.colours, n.library, n.hand,
                 tuple(sorted(units, key=lambda u: (len(u), "".join(sorted(u))))), n.creatures, n.cradle,
-                n.bloom_turn, lands_used)
+                n.bloom_turn, lands_used, tuple(_sorted_units(srcs)), n.changed or lands_used > n.lands_used)
 
 
 def search(b: Board, *, horizon: int = HORIZON, cap: int = NODE_CAP, extra_now: tuple = (), extra_next: tuple = (),
@@ -591,8 +716,11 @@ def search(b: Board, *, horizon: int = HORIZON, cap: int = NODE_CAP, extra_now: 
     cradle_drop = b.land_drop and CRADLE in hand and not b.cradle_out
     if b.land_drop and b.lands and not cradle_drop:
         units = tuple(sorted(units + tuple(b.lands[0]), key=lambda u: (len(u), "".join(sorted(u)))))
+    dropped = b.land_drop and b.lands and not cradle_drop
+    srcs = b.srcs + (tuple(b.lands[0]) if dropped and not b.drop_doom else ())
     start = Node(0, b.sisay_out, b.legends, b.colours, frozenset(b.library), hand - {CRADLE}, units, b.creatures,
-                 b.cradle_out, bloom_turn, 1 if (b.land_drop and b.lands and not cradle_drop) else 0)
+                 b.cradle_out, bloom_turn, 1 if dropped else 0, tuple(_sorted_units(srcs)),
+                 bool(dropped and b.lands[0]))
     if cradle_drop:
         start = _add(b, start, b.hand[CRADLE], start.units)
     nxt_b = b
@@ -603,7 +731,7 @@ def search(b: Board, *, horizon: int = HORIZON, cap: int = NODE_CAP, extra_now: 
         left = pay(start.units, *parse_cost(first_cast.cost))
         if left is None:
             return Plan(False, [], 99, b.power(b.colours), f"{first_cast.name} not payable")
-        start = Node(**{**start.__dict__, "units": left,
+        start = Node(**{**start.__dict__, "units": left, "changed": True,
                         "creatures": start.creatures + (1 if first_cast.creature else 0)})
         steps0 = [(0, "cast", first_cast.name)]
     if first_fetch is not None:
@@ -736,8 +864,11 @@ def _target(spec: Any, ctx: Context) -> list[Recommendation]:
         return []                               # the executor's own fetch (Mount Doom, Gaea's Cradle)
     b = read_board(ctx)
     names = {str(c.get("name") or ""): c for c in ctx.choices}
-    # the library as the engine lists it (we are searching it), the power as the prompt states it
-    lib = {}
+    # the library: the assumed library's legends plus every card the prompt lists (training round 4 S1: the prompt
+    # lists only mana value below the power, so Derevi and Emiel were missing from the later fetches of every
+    # candidate's plan and the prompt picked a power-raising legend over the planned Gaea's Cradle); the power as
+    # the prompt states it; the fetch itself among the listed cards
+    lib = dict(b.library)
     for n in names:
         cd = card(ctx, n)
         if cd is not None:
@@ -746,10 +877,12 @@ def _target(spec: Any, ctx: Context) -> list[Recommendation]:
     b = Board(**{**b.__dict__, "library": lib, "power_bonus": eng_power - 2 - len(b.colours), "sisay_out": True,
                  "agent": ""})
     # the search's own payment is spent: plan from the units left now, with each candidate fetched
-    want, plan = best_fetch(b)
+    want, plan = best_fetch(b, legal=set(names))
     if want is None or want not in names:
         return []
-    _note(ctx, plan, {"target": want})
+    mem = ctx.memory.__dict__.setdefault(MEM, {})
+    planned = (mem.get("fetch") or {}).get("target") if (mem.get("fetch") or {}).get("turn") == ctx.view.turn else None
+    _note(ctx, plan, {"target": want, "power_now": eng_power, "planned": planned})
     return [spec.rec({"choice": choice_key(names[want])}, SCORE,
                      f"sisay dev: fetch {want} ({plan.summary()})", csi_level=5)]
 
@@ -803,9 +936,15 @@ def _upkeep_veto(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
 
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     view = ctx.view
+    if ctx.kind == "target" and "discard" in (ctx.req.message or "").lower():
+        return _discard_guard(spec, ctx)            # any turn: loots, cleanup, opposing discard effects
     if not view.my_turn:
         return []
+    if ctx.kind == "attackers":
+        return _attack_guard(spec, ctx)
     names = {p.name for p in view.me.battlefield}
+    if ctx.kind == "choose_choice":
+        return _colour_answer(spec, ctx)
     if set(LOOP) <= names and _convert_active(ctx):
         return []                               # the loop board is the executor's
     if ctx.kind == "target" and SEARCH_PROMPT in (ctx.req.message or "").lower():
@@ -818,33 +957,241 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return veto + _upkeep_veto(spec, ctx, b)       # also in response to our own tutor (0db7 row 67)
     if not view.is_main_phase or view.stack:
         return veto
-    plan = search(b)
     out = list(veto)
+    extra = {"convert": b.conv_why} if b.conv_why else {}
+    rec = _recover_doom(spec, ctx, b)
+    if rec:
+        _note(ctx, search(b), dict(extra, recover=DOOM))
+        return out + rec
+    # (S2) the land drop first, chosen for the plan, then the plan's step (training round 4: six goldfish seats
+    # cast a spell or a tutor before the land and the commander slipped a turn)
+    rec, lplan = _land_rec(spec, ctx, b)
+    if rec:
+        _note(ctx, lplan, extra)
+        return out + rec
+    plan = search(b)
     step = plan.next_now()
-    if b.land_drop and any(c.get("action") == "land" for c in ctx.choices) and (
-            step is None or pay(b.now, *step_cost(b, step)[:2], any_colour=step_cost(b, step)[2]) is None):
-        return veto                             # the land first: the plan's step needs it (or there is none)
     if step is not None and step[1] == "cast" and step[2] == SISAY and b.sisay_castable:
         alt = _sisay_rule(ctx, b, plan)
         if alt is not None:
             c, cd, why = alt
-            _note(ctx, plan, {"rule": why})
+            _note(ctx, plan, dict(extra, rule=why))
             return out + [spec.rec({"choice": choice_key(c)}, SCORE, f"sisay dev: {why}", csi_level=5)]
     if step is not None:
         rec = _step_rec(spec, ctx, b, plan, step)
         if rec:
-            _note(ctx, plan)
+            if step[1] != "fetch":
+                _note(ctx, plan, extra)
+            return out + rec
+        rec = _crack_rec(spec, ctx, b, plan, step)
+        if rec:
+            _note(ctx, plan, dict(extra, crack=True))
             return out + rec
     # (b): the search is payable and the plan takes no step now: fetch its next piece early (else the best
     # candidate: a loop piece, Gaea's Cradle, or the legend adding the most colours)
     rec = _spare_fetch(spec, ctx, b, plan)
     if rec:
-        _note(ctx, plan, {"spare_fetch": True})
         return out + rec
     # (c): the plan's step is not available now: a tutor for the plan's next piece
     rec = _tutor_rec(spec, ctx, b, plan)
-    _note(ctx, plan, {"tutor": bool(rec)})
+    _note(ctx, plan, dict(extra, tutor=bool(rec)))
     return out + rec
+
+
+def _colour_answer(spec: Any, ctx: Context) -> list[Recommendation]:
+    """'Select a color of mana' for an any-colour source our search's mana plan tapped: the planned colour."""
+    from ..competitive.combo import current_intent
+    msg = (ctx.req.message or "").lower()
+    mem = ctx.memory.__dict__.setdefault(MEM, {})
+    it = current_intent(ctx) or {}
+    if not mem.get("colours") or not ("color of mana" in msg or "mana color" in msg) or it.get("by") != MEM \
+            or it.get("step") != mem.get("pay_step"):
+        return []
+    want = mem["colours"].pop(0)
+    word = {v: k for k, v in COLOUR_WORDS.items()}[want]
+    c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == word), None)
+    if c is None:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, 450.0, f"sisay dev: the search's plan taps this for {want}",
+                     csi_level=3)]
+
+
+def _land_rec(spec: Any, ctx: Context, b: Board) -> tuple[list[Recommendation], Plan | None]:
+    """With the land drop unused and a land offered: the land whose board gives the best plan (loop board soonest;
+    else Sisay and her first fetch soonest), ties to Mount Doom (the outlet on the battlefield is safe from
+    discards: ia g05-ad8b row 219 played Flooded Strand and the Mount Doom in hand was looted away at row 232),
+    then the most colours."""
+    if not b.land_drop:
+        return [], None
+    best = None
+    for i, c in enumerate(ctx.choices):
+        if c.get("action") != "land":
+            continue
+        name = str(c.get("name") or "")
+        h = next((h for h in ctx.view.hand if h.name == name), None)
+        if h is None:
+            continue
+        if name == CRADLE:
+            b2, u = b, [Unit("G")]
+        else:
+            u = land_units(ctx, h)
+            if u is None:
+                u = []
+            rest = list(b.lands)
+            if u in rest:
+                rest.remove(u)
+            b2 = Board(**{**b.__dict__, "lands": [u] + rest, "hand": {k: v for k, v in b.hand.items() if k != CRADLE},
+                          "doom_out": b.doom_out or name == DOOM, "drop_doom": name == DOOM})
+        plan = search(b2, cap=NODE_CAP // 2)
+        sisay_t = 0 if b.sisay_out else next((t for t, k, n in plan.steps if k == "cast" and n == SISAY), 99)
+        key = ((0, plan.turns, len(plan.steps)) if plan.goal else (1, sisay_t, first_fetch_turn(b2, plan))) + \
+            (0 if name == DOOM else 1, -sum(len(x) for x in u), i)
+        if best is None or key < best[0]:
+            best = (key, c, plan, name)
+    if best is None:
+        return [], None
+    _, c, plan, name = best
+    return [spec.rec({"choice": choice_key(c)}, SCORE, f"sisay dev: land drop first: {name} ({plan.summary()})",
+                     csi_level=5)], plan
+
+
+def _crack_rec(spec: Any, ctx: Context, b: Board, plan: Plan, step: tuple) -> list[Recommendation]:
+    """The plan's step this turn is not offered because its mana counts an uncracked fetch land: crack it first
+    (gf g06-d160 row 54: Misty Rainforest stayed uncracked, Sisay was not castable and Spider-Woman was cast)."""
+    if step[0] != 0:
+        return []
+    for c in ctx.choices:
+        if c.get("action") != "activate":
+            continue
+        p = ctx.view.perms_by_id.get(choice_key(c)) if hasattr(ctx.view, "perms_by_id") else None
+        p = p or next((q for q in ctx.view.me.battlefield if q.name == c.get("name")), None)
+        if p is None or p.tapped or not p.is_land:
+            continue
+        if _special_land(ctx, list(p.rules or [])) and "search your library" in " ".join(p.rules or []).lower():
+            return [spec.rec({"choice": choice_key(c)}, SCORE,
+                             f"sisay dev: crack {p.name} first: the plan's {step[1]} {step[2]} needs its land "
+                             f"({plan.summary()})", csi_level=5)]
+    return []
+
+
+def _recover_doom(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
+    """Mount Doom in our graveyard with Derevi and Emiel out: Colossal Skyturtle's channel ("{2}{G}, Discard this
+    card: Return target card from your graveyard to your hand"), the deck's one card that returns it."""
+    from .sisay_convert import doom_zone
+    if b.doom_out or not set(LOOP) <= b.legends or doom_zone(ctx) != "graveyard":
+        return []
+    for c in ctx.choices:
+        if "skyturtle" not in str(c.get("name") or "").lower():
+            continue
+        texts = " ".join(str(a) for a in c.get("playable_abilities") or []).lower()
+        if c.get("action") == "activate" and "graveyard" in texts or "channel" in texts:
+            it = dict(intent("Colossal Skyturtle", "return target card", targets=[DOOM]), by=MEM)
+            return [spec.rec({"choice": choice_key(c)}, SCORE, "sisay dev: Colossal Skyturtle returns Mount Doom "
+                             "from the graveyard (the loop's outlet)", csi_level=5, combo_intent=it)]
+    return []
+
+
+def _plan_pieces(ctx: Context) -> set[str]:
+    keep = {DEREVI, EMIEL, CRADLE, BLOOM}
+    if not any(p.name == DOOM for p in ctx.view.me.battlefield):
+        keep.add(DOOM)
+    last = (ctx.memory.__dict__.get(MEM) or {}).get("last") or {}
+    for st in last.get("steps") or []:
+        parts = str(st).split(" ", 2)
+        if len(parts) == 3:
+            keep.add(parts[2])
+    return keep - {SISAY}
+
+
+def _discard_guard(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A discard prompt: plan pieces in hand (Derevi, Emiel, Gaea's Cradle, Bloom Tender, Mount Doom while it is not
+    on the battlefield, the plan's named steps) are vetoed while anything else can go (ia g05-ad8b row 232: 'Mount
+    Doom is the least useful (0.5)')."""
+    keep = _plan_pieces(ctx)
+    pieces = [c for c in ctx.choices if str(c.get("name") or "") in keep]
+    if not pieces or len(pieces) == len(ctx.choices):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: keep {c.get('name')} (a plan piece)",
+                     csi_level=4) for c in pieces]
+
+
+def _sisay_safe(ctx: Context, sisay: Any, defender: str | None) -> bool:
+    """No untapped creature of the defender (every opponent when unknown) can kill Sisay in a block: their summed
+    power stays below her toughness and none has deathtouch."""
+    try:
+        tough = int(sisay.toughness)
+    except (TypeError, ValueError):
+        return False
+    for o in ctx.view.opponents:
+        if defender and o.name != defender:
+            continue
+        blockers = [q for q in o.creatures if not q.tapped and not q.has("can't block")]
+        if any(q.has("deathtouch") for q in blockers):
+            return False
+        if sum(max(0, int(q.power or 0)) for q in blockers) >= tough:
+            return False
+    return True
+
+
+def _attack_guard(spec: Any, ctx: Context) -> list[Recommendation]:
+    """(F-087) Sisay stays home while she is the plan's engine (Mount Doom and the loop are not both out), unless
+    the reference's attack is lethal or no untapped blocker of the defender can kill her. The reference attack
+    plan is recomputed (generalist plan_attack, as AttackSpecialist does), the declarations that include Sisay
+    are vetoed at level 4 and the same attack without her is recommended at level 5 (no attack if she was the
+    only attacker). Training round 4 gf g05-cad7 row 131, g01-d714 row 110, g01-b074 rows 148-154."""
+    from ..generalist.combat import fighter_from, plan_attack
+    from ..generalist.specialists import PASS, AttackSpecialist
+    view = ctx.view
+    if ctx.req.legal.response_type == "boolean" or not ctx.choices:
+        return []
+    sis = next((p for p in view.me.battlefield if p.name == SISAY), None)
+    if sis is None:
+        return []
+    names = {p.name for p in view.me.battlefield}
+    if set(LOOP) <= names and DOOM in names:
+        return []                               # the outlet and the loop are out: Sisay is no longer the engine
+    sid = str(sis.id)
+    keys = {choice_key(c) for c in ctx.choices if c.get("choice_type") != "special" and choice_key(c) != "all"}
+    if sid not in keys:
+        return []
+    params = dict(ctx.config.params)
+    params.update(ctx.profile.params)
+    mine = {p.id: fighter_from(p, {}, ctx.valuer, view) for p in view.me.creatures}
+    fighters = []
+    for c in ctx.choices:
+        k = choice_key(c)
+        if c.get("choice_type") == "special" or k == "all":
+            continue
+        perm = view.perms_by_id.get(k)
+        if perm is not None and perm.has("defender"):
+            continue
+        fighters.append(fighter_from(perm, c, ctx.valuer, view))
+    full = plan_attack(view, fighters, ctx.valuer, params, AttackSpecialist.aggression(None, ctx), mine)
+    plan_mem = ctx.memory.attack_plan
+    if plan_mem.get("turn") == view.turn and plan_mem.get("order"):
+        order = [a for a in plan_mem["order"] if a in keys and a not in plan_mem.get("declared", [])]
+        ref = [{"attackers": ",".join(order)}] if order else []
+        defender = (plan_mem.get("defender_by_attacker") or {}).get(sid)
+    else:
+        if not full.attackers or full.score <= 0.5:
+            return []
+        order = list(full.attackers)
+        allx = set(order) == keys and len(set(full.defender_by_attacker.values())) == 1 and len(keys) > 1
+        ref = [{"attackers": "all" if allx else ",".join(order)}]
+        defender = full.defender_by_attacker.get(sid)
+    if sid not in order or (full.lethal and sid in full.attackers) or _sisay_safe(ctx, sis, defender):
+        return []
+    out, seen = [], set()
+    for a in ref + [{"attackers": "all"}, {"attackers": sid}]:
+        if a["attackers"] not in seen:
+            seen.add(a["attackers"])
+            out.append(spec.rec(a, -100.0, "sisay dev: Sisay is the plan's engine and a blocker can kill her",
+                                csi_level=4))
+    rest = [a for a in order if a != sid]
+    alt = {"attackers": ",".join(rest)} if rest else PASS
+    out.append(spec.rec(alt, SCORE, "sisay dev: the attack without Sisay" if rest else "sisay dev: Sisay stays home",
+                        csi_level=5))
+    return out
 
 
 def _sisay_rule(ctx: Context, b: Board, plan: Plan) -> tuple[Any, Card, str] | None:
@@ -859,16 +1206,100 @@ def _sisay_rule(ctx: Context, b: Board, plan: Plan) -> tuple[Any, Card, str] | N
     return None if best is None else best[:3]
 
 
+def _fetch_rec(spec: Any, ctx: Context, b: Board, c: dict[str, Any], want: str, fplan: Plan,
+               text: str) -> list[Recommendation]:
+    """Activate Sisay's search for ``want`` with an exact mana plan (training round 4 gf g01-0a8b rows 144-150:
+    without one the generic payer tapped Tropical Island for {G}, the {U} could not be paid and the activation was
+    rolled back) and the same target the prompt will compute."""
+    mem = ctx.memory.__dict__.setdefault(MEM, {})
+    mem["pay_step"] = mem.get("pay_step", 0) + 1
+    mem["fetch"] = {"turn": ctx.view.turn, "target": want}
+    action = {"choice": choice_key(c)}
+    payment = search_payment(ctx, b)
+    mem["colours"] = []
+    if payment is not None:
+        action["mana_plan"], mem["colours"] = payment
+    it = dict(intent(SISAY, "search your library", targets=[want]), by=MEM, step=mem["pay_step"])
+    _note(ctx, fplan, {"target": want, "mana_plan": action.get("mana_plan")})
+    return [spec.rec(action, SCORE, f"sisay dev: {text} ({fplan.summary()})", csi_level=5, combo_intent=it)]
+
+
+def intent(*a: Any, **k: Any) -> dict[str, Any]:
+    from ..competitive.combo import intent as _intent
+    return _intent(*a, **k)
+
+
+def search_payment(ctx: Context, b: Board) -> tuple[str, list[str]] | None:
+    """An exact {W}{U}{B}{R}{G} payment: pool first, then Bloom Tender (one of each of its colours), then one source
+    per remaining pip (painless and narrow first; Gaea's Cradle pays {G}). Returns the mana_plan and the colours the
+    any-colour taps must be answered with, in tap order; None when no exact payment exists (the bridge pays)."""
+    from collections import Counter
+    from .sisay_convert import POOL_WORDS, Tap, read_model
+    if b.cauldron:
+        return None
+    try:
+        m = read_model(ctx, 999)
+    except Exception:  # noqa: BLE001 - unreadable board: leave the payment to the bridge
+        return None
+    pool = Counter(m.pool)
+    words: list[str] = []
+    need: list[str] = []
+    for c in WUBRG:
+        if pool[c] > 0:
+            pool[c] -= 1
+            words.append(POOL_WORDS[c])
+        else:
+            need.append(c)
+    taps: list[Any] = []
+    from .sisay_convert import _one_shot
+    doom = next((q for q in ctx.view.me.battlefield if q.name == DOOM and not q.tapped), None)
+    if doom is not None and not set(LOOP) <= {q.name for q in ctx.view.me.battlefield}:
+        d = _one_shot(doom, True)               # '{T}, Pay 1 life: Add {B}' / '{R}': a painful source before the loop
+        if d is not None:
+            m.sources.append(d)
+    bloom = next((x for x in m.sources if x.kind == "bloom" and x.usable and not x.tapped and x.colours & set(need)),
+                 None)
+    if bloom is not None:
+        taps.append(Tap.of(bloom.entry, ""))
+        need = [c for c in need if c not in bloom.colours]
+    ones = sorted((x for x in m.sources if not x.tapped and x.usable and
+                   (x.kind == "one" and x.colours - {"C"} or x.kind == "cradle" and x.amount > 0)),
+                  key=lambda x: (x.pain, len(x.colours)))
+    used: dict[str, Any] = {}
+
+    def assign(k: int) -> bool:
+        if k == len(need):
+            return True
+        for x in ones:
+            if x.pid not in used.values() and need[k] in x.colours:
+                used[need[k]] = x.pid
+                if assign(k + 1):
+                    return True
+                used.pop(need[k])
+        return False
+
+    if not assign(0):
+        return None
+    by_pid = {x.pid: x for x in ones}
+    for col in need:
+        x = by_pid[used[col]]
+        if x.kind == "cradle":
+            taps.append(Tap.of(x.entry, ""))
+        else:
+            taps.append(Tap.of(x.entries[col], col if x.entries[col] in x.prompts else ""))
+    return ",".join(words + list(taps)), [t.colour for t in taps if getattr(t, "colour", "")]
+
+
 def _step_rec(spec: Any, ctx: Context, b: Board, plan: Plan, step: tuple) -> list[Recommendation]:
-    from ..competitive.combo import intent
     _, kind, name = step
     if kind == "fetch":
         c = _choice(ctx, SISAY, cast=False)
         if c is None:
             return []
-        it = dict(intent(SISAY, "search your library", targets=[name]), by=MEM)
-        return [spec.rec({"choice": choice_key(c)}, SCORE, f"sisay dev: Sisay fetches {name} ({plan.summary()})",
-                         csi_level=5, combo_intent=it)]
+        want, fplan = fetch_choice(b)
+        if want is None:
+            want, fplan = name, plan
+        return _fetch_rec(spec, ctx, b, c, want, fplan, f"Sisay fetches {want}")
     if not plan.goal and name not in (SISAY, DEREVI, EMIEL, BLOOM):
         return []       # no loop board in sight: a body from hand is the reference pilot's call (1fb4 row 95)
     c = _choice(ctx, name, cast=True)
@@ -879,18 +1310,28 @@ def _step_rec(spec: Any, ctx: Context, b: Board, plan: Plan, step: tuple) -> lis
 
 def _start(b: Board) -> Node:
     return Node(0, b.sisay_out, b.legends, b.colours, frozenset(b.library), frozenset(), b.now, b.creatures,
-                b.cradle_out, 0 if b.bloom_ready else 99, 0)
+                b.cradle_out, 0 if b.bloom_ready else 99, 0, b.srcs)
 
 
-def best_fetch(b: Board) -> tuple[str | None, Plan]:
-    """The fetch (paid already, or payable now) whose resulting board has the shortest plan to the loop board:
-    each candidate (loop pieces, Gaea's Cradle, a legend per new colour set, Mount Doom) is put on the board and
-    the search run from there. Ties: Mount Doom once the loop board is reachable (the executor's first step),
+def paid_board(b: Board) -> Board | None:
+    """The board once Sisay's {W}{U}{B}{R}{G} is paid from the units usable now (None: not payable)."""
+    left = pay(b.now, [Unit(c) for c in WUBRG], 0, any_colour=b.cauldron)
+    return None if left is None else Board(**{**b.__dict__, "now": left})
+
+
+def best_fetch(b: Board, legal: set[str] | None = None) -> tuple[str | None, Plan]:
+    """The fetch whose resulting board has the shortest plan to the loop board, on a board whose search is
+    already paid (the prompt's board, or ``paid_board`` at activation: the same computation on the same state,
+    training round 4 S1). Each candidate (loop pieces, Gaea's Cradle, a legend per new colour set, a legendary
+    source of a missing colour, Mount Doom) is put on the board and the search run from there; ``legal``: the
+    names the engine's prompt lists. Ties: Mount Doom once the loop board is reachable (the executor's first step),
     then the candidate order."""
     p = b.power(b.colours)
     cands = _fetch_candidates(b, _start(b))
-    if DOOM in b.library and not b.doom_out and b.library[DOOM].mv < p:
+    if DOOM in b.library and not b.doom_out and b.library[DOOM].mv < p and b.library[DOOM] not in cands:
         cands.append(b.library[DOOM])
+    if legal is not None:
+        cands = [c for c in cands if c.name in legal]
     best = None
     for i, c in enumerate(cands):
         plan = search(b, first_fetch=c, cap=NODE_CAP // 3)
@@ -911,30 +1352,36 @@ def best_fetch(b: Board) -> tuple[str | None, Plan]:
     return best[1], best[2]
 
 
+def fetch_choice(b: Board) -> tuple[str | None, Plan]:
+    """At activation: ``best_fetch`` on the board after the search's payment."""
+    bp = paid_board(b)
+    if bp is None:
+        return None, search(b)
+    return best_fetch(bp)
+
+
 def spare_target(b: Board, plan: Plan) -> str | None:
     """What a payable search takes when the plan has no step this turn."""
     if plan.goal and not plan.steps:
         return None
-    return best_fetch(b)[0]
+    return fetch_choice(b)[0]
 
 
 def _spare_fetch(spec: Any, ctx: Context, b: Board, plan: Plan) -> list[Recommendation]:
-    from ..competitive.combo import intent
     if b.agent or not b.sisay_out:
         return []
     c = _choice(ctx, SISAY, cast=False)
     if c is None or pay(b.now, [Unit(x) for x in WUBRG], 0, any_colour=b.cauldron) is None:
         return []
-    want = spare_target(b, plan)
+    if plan.goal and not plan.steps:
+        return []
+    want, fplan = fetch_choice(b)
     if want is None:
         return []
-    it = dict(intent(SISAY, "search your library", targets=[want]), by=MEM)
-    return [spec.rec({"choice": choice_key(c)}, SCORE, f"sisay dev: the search is payable, fetch {want} now "
-                     f"({plan.summary()})", csi_level=5, combo_intent=it)]
+    return _fetch_rec(spec, ctx, b, c, want, fplan, f"the search is payable, fetch {want} now")
 
 
 def _tutor_rec(spec: Any, ctx: Context, b: Board, plan: Plan) -> list[Recommendation]:
-    from ..competitive.combo import intent
     if b.agent:
         return []
     want = [n for _, k, n in plan.steps if k == "fetch" and n in b.library]

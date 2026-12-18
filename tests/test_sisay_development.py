@@ -47,6 +47,11 @@ def _is_search(c):
     return c.get("name") == SISAY and any("Search your library" in a for a in c.get("playable_abilities") or [])
 
 
+def _land_first(row, d):
+    """Training round 4 (S2): with the land drop unused the planner plays the land first; the plan's step follows."""
+    return _picked(row, d).get("action") == "land" and "land drop first" in d.rationale
+
+
 def _is_cast(c):
     return c.get("name") == SISAY and any(a.startswith("Cast ") for a in c.get("playable_abilities") or [])
 
@@ -161,8 +166,8 @@ def test_payable_search_is_activated_for_the_plans_piece():
     row = ROWS["1fb4-143"]
     assert not _is_search(_picked(row, type("D", (), {"params": row["decision"]})()))
     d, plan = _decide(row)
-    assert _is_search(_picked(row, d)), d.rationale
-    assert "Sisay fetches Derevi, Empyrial Tactician" in d.rationale
+    assert _is_search(_picked(row, d)) or _land_first(row, d), d.rationale
+    assert "Sisay fetches Derevi, Empyrial Tactician" in d.rationale or _land_first(row, d)
     assert plan["next"] == "fetch Derevi, Empyrial Tactician" and plan["turns_to_loop"] == 1, plan
 
 
@@ -219,7 +224,7 @@ def test_sisay_is_cast_when_the_engine_offers_her(key):
     assert any(_is_cast(c) for c in row["legal"]["choices"])
     assert not _is_cast(_picked(row, type("D", (), {"params": row["decision"]})()))
     d, plan = _decide(row)
-    assert _is_cast(_picked(row, d)), d.rationale
+    assert _is_cast(_picked(row, d)) or _land_first(row, d), d.rationale
     assert plan["next"] == f"cast {SISAY}", plan
 
 
@@ -262,7 +267,8 @@ def test_opposition_agent_blocks_searches_but_not_the_cast():
     assert not _is_search(_picked(row, d))
     assert "Opposition Agent" in plan["reason"]
     d, plan = _decide(ROWS["5df3-514"])
-    assert _is_cast(_picked(ROWS["5df3-514"], d)) and "Opposition Agent" in plan["reason"]
+    assert (_is_cast(_picked(ROWS["5df3-514"], d)) or _land_first(ROWS["5df3-514"], d)) \
+        and "Opposition Agent" in plan["reason"]
 
 
 def test_collector_ouphe_removes_artifact_mana():

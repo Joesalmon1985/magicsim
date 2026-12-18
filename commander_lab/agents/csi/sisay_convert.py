@@ -55,6 +55,8 @@ TRIGGER_ANSWERS = {"untap that permanent": "yes", "tap that permanent": "no", "p
 COST = {"blink": 11, "ping": 5, "fetch": 8}
 MEM = "sisay_convert"
 SCORE = 400.0
+LIFE_FLOOR = 12
+RING = "The One Ring"
 
 
 @dataclass
@@ -94,6 +96,9 @@ class Model:
     budget: int
     life: int
     need: int = 0
+    floor: int = LIFE_FLOOR         # painful sources are tapped only while life stays above this
+    protected: dict = field(default_factory=dict)   # opponent -> why our damage cannot reach them this turn
+    doom_gone: str = ""             # Mount Doom is in no zone Sisay can fetch from (its zone, e.g. 'graveyard')
     hidden: bool = False            # Sisay's search payable but not offered (the bridge hid it this turn)
     doom_hidden: bool = False       # Mount Doom untapped, its ping payable, but not offered (hidden after a failure)
     doom_pid: str = ""
@@ -111,6 +116,7 @@ class Sim:
     doom: str
     dealt: int = 0
     budget: int = 0
+    life: int = 99                  # our life after the plan's painful taps so far
     steps: list[tuple] = field(default_factory=list)
 
 
@@ -159,6 +165,10 @@ def _one_shot(p: Any, usable: bool) -> Source | None:
     entries: dict[str, str] = {}
     prompts: set[str] = set()
     pain = False
+    # City of Brass: "Whenever {this} becomes tapped, it deals 1 damage to you." (a trigger, not the mana line;
+    # training round 4 gf g01-409e rows 276-1316: about 65 taps took the seat from 23 life to 1)
+    tap_pain = any(re.search(r"becomes tapped, (it|\{this\}) deals \d+ damage to you", str(r), re.I)
+                   for r in p.rules or [])
     sac = False
     for i, ln in enumerate(lines):
         cost, eff = (s.lower() for s in ln.split(":", 1))
@@ -169,7 +179,7 @@ def _one_shot(p: Any, usable: bool) -> Source | None:
         if "luck counter" in eff and not (p.counters or {}).get("luck"):
             continue
         cols = set(COLOURS) if "any color" in eff else {c for c in COLOURS if "{" + c.lower() + "}" in eff}
-        this_pain = "life" in cost or "damage" in eff
+        this_pain = "life" in cost or "damage" in eff or tap_pain
         sac = sac or "sacrifice" in cost
         key = f"{p.id}:{i}" if len(lines) > 1 else str(p.id)
         if "any color" in eff:
@@ -241,11 +251,15 @@ def read_model(ctx: Context, budget: int) -> Model:
     doom = next((p for p in me.battlefield if p.name == DOOM), None)
     state = "absent" if doom is None else ("tapped" if doom.tapped else "ready")
     mv = int((ctx.catalogue.get(DOOM) or {}).get("mana_value") or 0)
-    can_fetch = any(p.name == SISAY for p in me.battlefield) and mv < sisay_power(ctx)
-    m = Model(pool=Counter(pool(ctx)), sources=sources, doom=state, can_fetch=can_fetch, lives=opposing_life(ctx),
+    gone = doom_zone(ctx) if doom is None else ""
+    can_fetch = any(p.name == SISAY for p in me.battlefield) and mv < sisay_power(ctx) and not gone
+    shield = protected_opponents(ctx)
+    lives = [int(o.life) for o in ctx.view.opponents if o.alive and int(o.life) > 0 and o.name not in shield]
+    m = Model(pool=Counter(pool(ctx)), sources=sources, doom=state, can_fetch=can_fetch, lives=lives,
               budget=budget, life=int(me.life), doom_pid=str(doom.id) if doom is not None else "",
               cradle_in_library=_in_library(ctx, CRADLE) and mv_of(ctx, CRADLE) < sisay_power(ctx),
-              creatures=sum(1 for q in me.battlefield if q.is_creature))
+              creatures=sum(1 for q in me.battlefield if q.is_creature),
+              floor=int(ctx.p("sisay_convert_life_floor", LIFE_FLOOR)), protected=shield, doom_gone=gone)
     if state == "ready" and not any(str(c.get("name") or "") == DOOM and c.get("action") == "activate"
                                     for c in ctx.choices):
         if _ping_pay(m, Sim(Counter(m.pool), {s.pid for s in sources if s.tapped}, state))[0] is not None:
@@ -258,6 +272,49 @@ def read_model(ctx: Context, budget: int) -> Model:
         # (BridgeInteractionState.failedManaCasts, cleared at the next turn; 29ce rows 260-265)
         m.can_fetch, m.hidden = False, True
     return m
+
+
+def doom_zone(ctx: Context) -> str:
+    """Where Mount Doom is when Sisay cannot fetch it: '' while it may be in the library (or no deck state is
+    known), else the seat-visible zone ('graveyard', 'exile', 'hand') or 'not in the library'. Training round 4 ia
+    g05-ad8b (rows 232-1042): Mount Doom was discarded to a loot, and the executor planned 'Sisay finds Mount Doom'
+    for 680 rows while the engine's search could not list it."""
+    if any((c.get("name") if isinstance(c, dict) else getattr(c, "name", None)) == DOOM
+           for c in ctx.view.me.graveyard or []):
+        return "graveyard"
+    if any(h.name == DOOM for h in ctx.view.hand):
+        return "hand"
+    try:
+        from ..competitive.specialists import cedh
+        st = cedh(ctx)
+    except Exception:  # noqa: BLE001 - no deck state (replays without a decklist): assume it is there
+        return ""
+    if not st:
+        return ""
+    return "" if DOOM in st.zones.library_assumed else "not in the library"
+
+
+def protected_opponents(ctx: Context) -> dict[str, str]:
+    """Opponents our damage cannot reach this turn, from seat-visible cards. Of the four pod lists only Kinnan's
+    The One Ring has such an effect: "When {this} enters, if you cast it, you gain protection from everything until
+    your next turn" (training round 4 ia g01-a17c rows 215-1391: the engine prevented every Mount Doom ping to
+    Kinnan2 and the executor looped about 1000 rows). A Ring first seen on a player's battlefield counts as cast
+    and protects that player until a later turn of theirs begins (remembered per permanent id)."""
+    mem = ctx.memory.__dict__.setdefault("sisay_protect", {})
+    turn, active = ctx.view.turn, str(ctx.req.active_player or "")
+    out: dict[str, str] = {}
+    for o in ctx.view.opponents:
+        for q in o.battlefield:
+            if q.name != RING:
+                continue
+            seen = mem.setdefault(str(q.id), {"owner": o.name, "turn": turn, "active": active})
+            if seen.get("expired"):
+                continue
+            if active == o.name and not (seen["active"] == o.name and seen["turn"] == turn):
+                seen["expired"] = True      # its controller's next turn has begun: the protection has ended
+                continue
+            out[o.name] = f"{RING}: protection from everything until {o.name}'s next turn"
+    return out
 
 
 def mv_of(ctx: Context, name: str) -> int:
@@ -285,14 +342,17 @@ def _pay(m: Model, st: Sim, colours: str, generic: int, keep: set[str]) -> tuple
     words: list[str] = []
     taps: list[str] = []
     ones = sorted((s for s in m.sources if s.kind == "one"), key=lambda s: (s.pain, len(s.colours)))
+    life = [st.life if st.life != 99 else m.life]
 
     def tap_for(col: str | None) -> bool:
         for s in ones:
-            if s.pid in tapped or not s.usable or (s.pain and m.life <= 12):
+            if s.pid in tapped or not s.usable or (s.pain and life[0] - 1 <= m.floor):
                 continue
             if col is None or col in s.colours:
                 c = col or next(iter(sorted(s.colours)))
                 tapped.add(s.pid)
+                if s.pain:
+                    life[0] -= 1        # a painful tap: 1 life (City of Brass, Mana Confluence, pain lands)
                 taps.append(Tap.of(s.entries[c], c if s.entries[c] in s.prompts else ""))
                 return True
         return False
@@ -312,7 +372,7 @@ def _pay(m: Model, st: Sim, colours: str, generic: int, keep: set[str]) -> tuple
             words.append(POOL_WORDS[c])
         elif not tap_for(None):
             return None
-    st.pool, st.tapped = +pool, tapped
+    st.pool, st.tapped, st.life = +pool, tapped, life[0]
     return words, taps
 
 
@@ -330,7 +390,7 @@ def _auto_pay(st: Sim, generic: int) -> bool:
 
 
 def _can_pay(m: Model, st: Sim, colours: str, generic: int) -> bool:
-    probe = Sim(Counter(st.pool), set(st.tapped), st.doom)
+    probe = Sim(Counter(st.pool), set(st.tapped), st.doom, life=st.life)
     return _pay(m, probe, colours, generic, set()) is not None
 
 
@@ -350,8 +410,9 @@ def _missing(m: Model, st: Sim, colours: str) -> list[str]:
     pool = Counter(st.pool)
     used: set[str] = set()
     out = []
+    life = st.life if st.life != 99 else m.life
     ones = sorted((s for s in m.sources if s.kind == "one" and s.usable and s.pid not in st.tapped
-                   and not (s.pain and m.life <= 12)), key=lambda s: (len(s.colours), s.pain))
+                   and not (s.pain and life - 1 <= m.floor)), key=lambda s: (len(s.colours), s.pain))
     for col in colours:
         if pool[col] > 0:
             pool[col] -= 1
@@ -377,7 +438,7 @@ def _untap_target(m: Model, st: Sim) -> Source | str | None:
     rep_ready = [s for s in m.sources if s.kind != "one" and s.pid in st.tapped and s.usable and s.amount > BLINK]
     best_rep = max(rep_ready, key=lambda s: (s.amount, s.kind == "bloom")) if rep_ready else None
     if st.doom == "tapped" and _can_pay(m, st, "BR", 1):
-        probe = Sim(Counter(st.pool), set(st.tapped), "ready")
+        probe = Sim(Counter(st.pool), set(st.tapped), "ready", life=st.life)
         _pay(m, probe, "BR", 1, set())
         if _blink_mana(m, probe) >= BLINK or best_rep is None or st.dealt + 1 >= m.need:
             return DOOM
@@ -413,12 +474,12 @@ def _untap_target(m: Model, st: Sim) -> Source | str | None:
 def _ping_pay(m: Model, st: Sim) -> tuple[tuple[list[str], list[str]] | None, Sim]:
     """Mount Doom's {1}{B}{R} from the pool and one-mana sources, else with an untapped repeatable source tapped by
     the ping's automatic payment (c617 rows 499-502 and 607: Bloom Tender paid {B}{R}, the rest floated)."""
-    probe = Sim(Counter(st.pool), set(st.tapped), st.doom)
+    probe = Sim(Counter(st.pool), set(st.tapped), st.doom, life=st.life)
     p = _pay(m, probe, "BR", 1, set())
     if p is None:
         for src in sorted((s for s in m.sources if s.kind != "one" and s.usable and s.pid not in st.tapped
                            and {"B", "R"} & s.colours), key=lambda s: -s.amount):
-            probe = Sim(Counter(st.pool), set(st.tapped) | {src.pid}, st.doom)
+            probe = Sim(Counter(st.pool), set(st.tapped) | {src.pid}, st.doom, life=st.life)
             probe.pool.update({c: (src.amount if src.kind == "cradle" else 1) for c in src.colours})
             p = _pay(m, probe, "BR", 1, set())
             if p is not None:
@@ -427,19 +488,25 @@ def _ping_pay(m: Model, st: Sim) -> tuple[tuple[list[str], list[str]] | None, Si
 
 
 def simulate(m: Model, max_steps: int = 600) -> Plan:
-    st = Sim(Counter(m.pool), {s.pid for s in m.sources if s.tapped}, m.doom, budget=m.budget)
+    st = Sim(Counter(m.pool), {s.pid for s in m.sources if s.tapped}, m.doom, budget=m.budget, life=m.life)
     blinks = 0
 
     def done(win: bool, reason: str, no_outlet: bool = False) -> Plan:
+        if m.protected and "not counted" not in reason:
+            reason += "; " + "; ".join(f"{n} not counted ({why})" for n, why in m.protected.items())
         return Plan(win, st.dealt, m.need, blinks, st.steps, reason, no_outlet)
 
+    shield = "; ".join(f"{n} not counted ({why})" for n, why in m.protected.items())
     if m.need <= 0:
+        if m.protected:
+            return done(False, f"no opponent our damage can reach this turn: {shield}", no_outlet=True)
         return done(True, "no living opponent")
     if m.doom_hidden:
         return done(False, "no outlet: the bridge hides Mount Doom's ping for the rest of the turn (an earlier "
                            "payment failed)", no_outlet=True)
     if m.doom == "absent" and not m.can_fetch:
         why = ("the bridge hides Sisay's search for the rest of the turn (an earlier payment failed)" if m.hidden
+               else f"Mount Doom is not in the library (it is in our {m.doom_gone})" if m.doom_gone
                else "Sisay is not on the battlefield or her power does not reach Mount Doom")
         return done(False, f"no outlet: Mount Doom is not on the battlefield and {why}", no_outlet=True)
     if (not any(s.kind != "one" and s.usable and s.amount > BLINK for s in m.sources) and m.can_fetch
@@ -458,6 +525,8 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
     best, since = (-1, -1, -1), 0
     for _ in range(max_steps):
         if st.dealt >= m.need:
+            if m.protected:
+                return done(True, f"every opponent our damage can reach is dead; {shield}")
             return done(True, "every living opponent is dead")
         progress = (st.dealt, st.doom != "absent", min(sum(st.pool.values()), 60))
         if progress > best:
@@ -469,7 +538,7 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
         if st.budget < min(COST.values()):
             return done(False, f"interaction budget: {st.dealt} of {m.need} pings fit this turn")
         if st.doom == "absent":
-            p = _pay(m, Sim(Counter(st.pool), set(st.tapped), st.doom), "WUBRG", 0, set())
+            p = _pay(m, Sim(Counter(st.pool), set(st.tapped), st.doom, life=st.life), "WUBRG", 0, set())
             if p is not None and st.budget >= COST["fetch"]:
                 _pay(m, st, "WUBRG", 0, set())
                 st.doom, st.budget = "ready", st.budget - COST["fetch"]
@@ -479,7 +548,7 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
             p, probe = _ping_pay(m, st)
             if p is not None and (st.dealt + 1 >= m.need or _blink_mana(m, probe) >= BLINK
                                   or _blink_mana(m, st) < BLINK):
-                st.pool, st.tapped = probe.pool, probe.tapped
+                st.pool, st.tapped, st.life = probe.pool, probe.tapped, probe.life
                 st.doom, st.dealt, st.budget = "tapped", st.dealt + 1, st.budget - COST["ping"]
                 st.steps.append(("ping", p[0], p[1]))
                 continue
@@ -490,11 +559,11 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
         if reps and sum(n for c, n in st.pool.items() if c not in _keep(st)) >= BLINK:
             # enough spare mana floating: pay from the pool (keeping the outlet's colours) when this blink's untap
             # goes to Mount Doom or a colour source, so the untapped repeatable source can pay the ping instead
-            probe = Sim(Counter(st.pool), set(st.tapped), st.doom, st.dealt)
+            probe = Sim(Counter(st.pool), set(st.tapped), st.doom, st.dealt, life=st.life)
             words = _pay(m, probe, "", BLINK, _keep(st))
             t = _untap_target(m, probe) if words is not None else None
             if t == DOOM or isinstance(t, Source) and t.kind == "one":
-                st.pool, st.tapped, pay, target = probe.pool, probe.tapped, words, t
+                st.pool, st.tapped, st.life, pay, target = probe.pool, probe.tapped, probe.life, words, t
         if pay is not None:
             pass
         elif reps:
@@ -613,7 +682,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return []
     mem["untap_pid"] = ""                           # empty stack: Derevi's trigger has resolved
     m = read_model(ctx, left)
-    if not m.lives:
+    if not m.lives and not m.protected:
         return []
     plan = simulate(m)
     first = plan.first
@@ -640,10 +709,12 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["active"], mem["reason"] = False, plan.reason
         out = [spec.rec({"choice": "no"}, 0.01, f"sisay convert abandoned: {plan.summary()}",
                         sisay_convert=plan.summary())]
-        if plan.no_outlet and not any(str(c.get("name") or "") == SISAY and any(
+        if not any(str(c.get("name") or "") == SISAY and any(
                 str(a).lower().startswith("cast ") for a in c.get("playable_abilities") or []) for c in ctx.choices):
-            # no outlet reachable: the reference engine's blinks only float mana that empties at the end of the
-            # phase and spend the turn's interactions (29ce: 44 blinks, 114 green, no Mount Doom)
+            # the conversion does not close: the reference engine's blinks only float mana that empties at the end
+            # of the phase and spend the turn's interactions (29ce: 44 blinks, 114 green, no Mount Doom). Every
+            # abandonment vetoes them, not only 'no outlet' (training round 4 gf g01-b5cf: 'no progress' and 'pool 0'
+            # abandons left the reference to blink Derevi 454 times; g01-b074 rows 209-803 likewise)
             em = _choice(ctx, EMIEL)
             if em is not None:
                 k = choice_key(em)

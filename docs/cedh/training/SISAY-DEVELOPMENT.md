@@ -83,3 +83,50 @@ X > 4 (Sisay's power counts) as a third net-positive source in `_goal` and in si
 ## Size scan
 
 `python scripts/sisay_dev_scan.py <runs dir>` (decision replay only). Results are in the stage 4 commit message.
+
+## Training round 4 review (tr-r04, build tp-b5): changes
+
+Replay tests: `tests/test_sisay_development_r4.py` (fixture `tests/fixtures/sisay-development-r4.json`, each row
+with its `_source`). Against tp-b6: 19 failed, 1 passed (the d714 control); after: 20 passed.
+
+* S1 (verified; 8cca 98/102 and 143/146, 95f3 106/113, 2dfc 297/305, 9b12 210/218). The prompt replaced the
+  library by the prompt's own list (mana value below the power), so Derevi and Emiel were absent from every
+  candidate's later fetches, no candidate reached the loop board and a power-raising legend won. The planner's
+  power was not wrong: the "power 6-7" in the record is the plan's final power, and the engine's (3) was used for
+  the fetch itself. Now activation and prompt both call `best_fetch` on a board whose search is paid
+  (`paid_board` at activation; the prompt's units after payment), with the assumed library plus the prompt's
+  cards, the prompt's power, and the fetch restricted to the listed names. The record carries `power_now` and
+  the activation's `planned` target.
+* S2 (verified; ae5f, b167, 7f9b, c4e2, d160, 9b12). Main phase, land drop unused, a land offered: the planner
+  plays the land first, choosing the land whose board gives the best plan (loop board soonest, else Sisay and her
+  first fetch soonest; ties to Mount Doom, then most colours). A plan step this turn that is not offered because
+  it counts an uncracked fetch land cracks it first (d160 row 54). The fetch land's target is still the reference's.
+* S3 (verified cad7 131 and b074 149; rejected d714 110: the blockers killed Selvala, Sisay survived to row 116).
+  On our attack declaration Sisay is held back while she is the engine (Mount Doom and the loop not both out)
+  unless the attack is lethal or no untapped creature of the defender can kill her (summed power below her
+  toughness, no deathtouch). The reference attack plan is recomputed (generalist `plan_attack`), the declarations
+  with Sisay are vetoed at level 4 and the same attack without her is recommended at level 5.
+* S4 (verified b074, b5cf, 8cca). The goal test on the real board is sisay_convert's own simulation: now (turn 0)
+  or with every source untapped (later turns, "converts next turn"); on planned boards it also needs one source
+  per pip of {W}{U}{B}{R}{G} (Mount Doom not out) and of a ping's {B}{R} (Gaea's Cradle pays one {G}), and
+  legendary sources of a missing colour are fetch candidates. The record's `convert` gives the executor's reason.
+  The blink veto did not hold because it fired only on "no outlet" abandons; every abandonment now vetoes the
+  reference engine's blinks (except while a Sisay cast is offered).
+* S5 (verified ad8b; the discard at row 232 was Gran-Gran's loot, not cleanup, and the valuer was the generalist
+  `sacrifice` specialist). The executor reads Mount Doom's zone (`doom_zone`) and never plans a fetch for it
+  outside the library; discard prompts veto plan pieces (Derevi, Emiel, Gaea's Cradle, Bloom Tender, Mount Doom
+  while not out, the plan's named steps) while anything else can go; with Doom in the graveyard and the loop out,
+  Colossal Skyturtle's channel (the list's one card that returns it) is recommended with Doom as its target.
+* S6 (verified a17c). Of the four pod lists only Kinnan's The One Ring prevents our damage. A Ring first seen on an
+  opponent's battlefield protects that opponent until a later turn of theirs begins (memory per permanent id);
+  protected opponents are not counted in the kill and the record says so. Force of Will held while the Ring
+  resolved is not changed here (the stop logic answers win attempts, not card advantage; reported).
+* S7 (verified 409e). City of Brass's damage is a trigger, so it read as painless; it is painful now. The
+  simulation tracks our life, prefers painless sources, never lets a painful tap take life to the floor
+  (`sisay_convert_life_floor`, default 12) and Derevi never untaps a painful source.
+* S8 (verified 0a8b). The planner's search activations carry an exact mana plan (pool, Bloom Tender, then one
+  source per pip, Mount Doom allowed before the loop) and answer the any-colour prompts of their own taps.
+
+Unproven without a live game: the bridge accepting the planner's mana plan for dual lands and Hierarch-type
+sources; land-first costing nothing in lines that want a land held (Mox Diamond); the attack guard's blocker
+estimate (tricks and flash blockers not predicted); the Ring's protection on a board first seen mid-game.
