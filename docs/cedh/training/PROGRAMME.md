@@ -10,7 +10,7 @@ is the standing instruction for every agent in the programme. Results go in `SCO
 |---|---|
 | The earlier development session ("Magicsim: line execution, then all 4 cEDH pilots") | It has stopped. The Fable session is the only one changing `cedh-agent-v1`. Its round 4 and 5 data, findings and fixes are the starting point. |
 | Machine | The simulations may use the whole machine at all times. |
-| Autonomy | Run on. Fable accepts or rejects fixes, commits and pushes validated builds, and reports after every round. It stops only for a target change, a decklist question or a risky action. |
+| Autonomy | Joe, 18 Dec 2026: "please don't stop for any more questions, I'm happy for you to lead on decisions and for this loop of training to keep going until I need to interrupt it. No more pauses". So: Fable decides (targets within the approved set, rig settings, architecture, what to fix next) and reports without asking; the loop runs until Joe interrupts. Joe's standing rules still hold (never main, decklists unchanged, no paid API, no key.json). |
 | Targets | Approved by Joe on 18 Dec 2026, measured cumulatively over at least four rounds: goldfish median winning turn (winner's own turn) Blue Farm 5 or earlier, Kinnan 5 or earlier, RogThras 6 or earlier, Sisay 6 or earlier; 90% of each deck's wins by turn 10; share of goldfish wins Blue Farm and Kinnan 20-35%, RogThras and Sisay 15-30%; share of interactive wins 20-30% each. No target against human play yet. Do not lower any of these without Joe's approval. |
 
 ## Who does what
