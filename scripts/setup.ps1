@@ -77,8 +77,12 @@ if ($head -ne $MageBenchCommit) {
 $patched = $false
 $patchedSets = $false
 foreach ($patch in (Get-ChildItem (Join-Path $Root "patches\mage-bench") -Filter "*.patch" -ErrorAction SilentlyContinue | Sort-Object Name)) {
+    # a failing check writes to stderr; under "Stop" Windows PowerShell 5.1 turns redirected native stderr into a
+    # terminating error, so the check runs with "Continue" (first seen deploying 0013, 19 Dec)
+    $eap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     git -C $Engine apply --reverse --check $patch.FullName 2>$null
-    if ($LASTEXITCODE -eq 0) { continue }   # already applied
+    $applied = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $eap
+    if ($applied) { continue }   # already applied
     Step "Applying engine patch $($patch.Name)"
     git -C $Engine apply $patch.FullName
     if ($LASTEXITCODE -ne 0) { throw "Engine patch $($patch.Name) does not apply to $MageBenchCommit." }
