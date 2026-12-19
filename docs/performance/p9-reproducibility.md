@@ -95,10 +95,105 @@ game.
   true for the enum sets above, created during class initialisation. Hash-ordered collections of objects
   first hashed on network or timer threads could still vary. None showed up in the test game; a longer
   batch of paired games is the check (P11 runs every benchmark level on seeded games and compares them).
-* Object ids are `UUID.randomUUID()`. They never reach the agents' decisions (the bridge uses short ids
+* Object ids are `UUID.randomUUID()` (until engine patch 0013, below). They never reach the agents' decisions (the bridge uses short ids
   and names), and the comparison masks them.
 * Two games with the same seed are the same game only with the same decks, agents, agent versions and
   bridge settings.
+
+## Patch 0013: deterministic object ids (December 2026)
+
+**Result:** with engine patch 0013 and a fixed Python string-hash seed, a seeded game replayed with the same build plays
+the same game decision for decision, in strict order. Goldfish: 7 of 7 replayed pairs identical. Interactive: 6 of 6
+with the pilots' wall-clock search cap off (`csi_decision_ms = 0`). With the default 400 ms cap it was 5 of 6: the cap
+cut one search at a different point (see below). The engine was not the cause.
+
+What still varied after P9, found by replaying training game `tr-r07-gf-fresh-dup-RogThras+Sisay` g01-77b9:
+
+1. **A random pick from a hash-ordered set.** Gamble discarded a different card from the same hand (Delighted Halfling
+   in one run, Magus of the Candelabra in the other). `CardsImpl.getRandom` collected the hand into a `HashSet` of card
+   objects, which hash by identity, so the seeded index landed on a different card. The same pattern was in
+   `PlayerImpl.seekCard` and `PutRandomCardFromLibraryIntoGraveyardEffect`.
+2. **Random object ids.** Every `HashSet<UUID>`/`HashMap<UUID, ...>` (possible targets, the "Select a starting player"
+   list, commanders in the command zone, Rograkh/Thrasios order) iterated in a different order each run.
+3. **Identity-hashed sets of objects.** Agatha's Soul Cauldron granted abilities in a different order (turn 5 of the
+   same game). The engine core builds many such sets: `Set<Ability> applicableAbilities` in `ContinuousEffects`, sets of
+   cards to move, and so on.
+4. **Unseeded shuffles.** "Put them on the bottom in a random order" used `Collections.shuffle` with its own unseeded
+   generator.
+5. **Python string hashing** (the pilots, not the engine). The payment specialist sorts the colours a cost still
+   needs with a tie-break that follows a `set` of strings (`combo.py`, `PaymentSpecialist`). Python seeds string hashes per
+   process, so a {B}{R} cost was paid Black-first in one run and Red-first in the other (turn 5). The engine state was
+   identical up to that decision.
+
+What the patch does (details in `patches/mage-bench/README.md`):
+
+* `IdUtil.newId()` replaces `UUID.randomUUID()` for game objects. In a seeded match the ids come from per-thread streams
+  derived from the seed. Each player's stream is keyed by player name, so the order the bridges join in does not matter.
+  Each deck card gets its own child stream, and so do the game build and the game thread. Two kinds of id stay random,
+  because otherwise the server's history would shift a game's ids. One is ids made inside static initialisers. The
+  other is ids made while a mana-cost string is parsed into the JVM-wide cost cache. The first replays showed both: the
+  first player to load "{1}{G}" drew two more ids than the next.
+* Random picks use the collection's own order, and the "random order" library moves shuffle with the seeded generator.
+* The engine core's sets and maps of game objects, every `Collectors.toSet()` in it, and three cards from the four lists
+  keep insertion order (`LinkedHashSet`/`LinkedHashMap`).
+* `scripts/train_round.py` sets `PYTHONHASHSEED=0` for its sims, unless the environment already sets it. Other entry
+  points (`perf_bench.py`, `pod_round.py`, `lab sim`) need `$env:PYTHONHASHSEED = "0"` in the shell for exact replays.
+* `scripts/compare_games.py` leaves out `observation.stop_reason` on each seat's **first** decision only. At game start
+  the bridge records whether its wait for its step or the engine's first prompt came first. That is a race between
+  processes, and it was the only difference left in the goldfish pairs.
+
+Replays, same build (engine copy with 0001-0013), same agent code (`5fa8dd2`), same seed, two runs started 15 s apart
+while a training round was also running on the machine (round ids `tr-r07det*`):
+
+| Cell | Before (engine 0001-0012) | After (0001-0013) |
+|---|---|---|
+| `gf-fresh-dup-RogThras+Sisay` (the 77b9 game) | different from turn 1 (77b9 against `tr-r07det` g01-1295: Gamble) | identical, 3,876 decisions, strict (`tr-r07det4A/B`) |
+| `gf-seen-single`, 6 games | 0/6 identical, default and strict (`tr-r07baseA/B`, run from a worktree on the live 0001-0012 engine): partner commanders listed in another order from the first decision, face-down labels ("Unknown (2c6cdb10)"); outcomes 5/6 the same | 6/6 identical, strict (`tr-r07det5A/B`) |
+| `ia-seen-single`, 6 games | not run | 5/6 identical, strict (`tr-r07det6A/B`); g01 differs from turn 3 (the wall-clock cap, below) |
+| `ia-seen-single`, 6 games, `csi_decision_ms = 0` in `csi-001.toml` and `csi-001-basic.toml` | not run | 6/6 identical, strict (`tr-r07det7A/B`) |
+| P9 benchmark, seeded B0 against a repeat | 5/10 | not rerun |
+
+Without `PYTHONHASHSEED` the 77b9 game ran identically through turn 5, with the engine's id streams equal for 197,829
+ids, and then diverged on the colour tie described above (`tr-r07det3A/B`).
+
+**What remains non-deterministic**
+
+* **The pilots' wall-clock cap.** `csi_decision_ms = 400` cuts a decision's next-turn searches after 400 ms of wall time
+  (`agents/csi/planner.py`). Under load a search is cut at a different node. Interactive g01: Kinnan's main-phase choice
+  differed from an identical observation (1,259 ms against 416 ms latency): Transmute Artifact in one run, Rhystic Study
+  in the other. With `csi_decision_ms = 0` (node budgets only, slower decisions) the same cell replayed 6 of 6, so set it for exact
+  replays of interactive games.
+  Goldfish games did not hit the cap in these runs.
+* Cards outside the four `cedh-pod-v1` lists are not changed. Nineteen card files still call `UUID.randomUUID()`, five call
+  `Collections.shuffle` without the seeded generator, and many build identity-hashed sets. Engine-core hash sets of
+  other element types, and fields copied with `new HashSet<>(other)`, were left alone.
+* Class initialisers deeper than 32 frames above an id would draw seeded ids. Other lazy JVM-wide caches that create
+  objects could shift ids in the first game on a server. Neither showed up in the id traces of the 77b9 replays
+  (`-Dxmage.ids.trace`). Same-path replays (the same cell, the same server history) are covered. Comparisons across
+  execution paths (a fresh server against a reused one) were not retested.
+* Game event ids, and game, table and match ids, stay random. None of them orders anything a player sees.
+* The same seed played twice in one server JVM gives both games the same object ids. The lab plays games one after
+  another on a server, so the ids never coexist. A server hosting two tables with the same seed at once would need
+  this revisited.
+* As before: `RandomUtil` is one per JVM, so one game at a time per server.
+
+**Cost.** Each seeded id costs a bounded stack check (to recognise class initialisers): about 10 microseconds in a
+micro-benchmark run while the machine was busy. One 27-turn goldfish game drew about 200,000 seeded ids, so roughly 2 s of server time per game.
+Game durations in the replays above were not controlled: other runs and an engine test suite shared the machine.
+
+**Effect on recorded seeds.** Deals and opening hands do not change: all 24 seats of the 6 `gf-seen-single` games had
+the same first hand on 0001-0012 and on 0001-0013. Later decisions can change, because choice and target lists now come
+out in a different (fixed) order. Games recorded before the patch are therefore not a before/after reference for games
+played after it. Rebaseline any seed you compare across the change.
+
+**Deploying to `upstream/mage-bench`.** Do this only while nothing runs on the live engine. The rebuild replaces the
+jars under `%USERPROFILE%\.m2` that every lab JVM loads. Merge the branch, then from the repository root run
+`powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`. It applies 0013 on top of the applied 0001-0012 and
+rebuilds the patched modules and the card sets. Check it with
+`git -C upstream\mage-bench apply --reverse --check patches\mage-bench\0013-deterministic-object-ids.patch`, which exits
+0 once the patch is applied, then replay one cell twice and compare with `--strict`. To undo it, run
+`git -C upstream\mage-bench apply -R` with the same patch, then rebuild the same modules: `mvn -o -DskipTests -pl
+Mage,Mage.Common,Mage.Server,Mage.Client,Mage.Client.Bridge,Mage.Client.Observer install`, then `-pl Mage.Sets install`.
 
 ## How to check it yourself (PowerShell, repository root)
 

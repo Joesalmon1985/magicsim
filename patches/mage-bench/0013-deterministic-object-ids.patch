@@ -1,0 +1,2196 @@
+diff --git a/Mage.Server/src/main/java/mage/server/TableController.java b/Mage.Server/src/main/java/mage/server/TableController.java
+index e082303e..a059a621 100644
+--- a/Mage.Server/src/main/java/mage/server/TableController.java
++++ b/Mage.Server/src/main/java/mage/server/TableController.java
+@@ -241,6 +241,17 @@ public class TableController {
+      * Check and join real player
+      */
+     public synchronized boolean joinTable(UUID userId, String name, PlayerType playerType, int skill, DeckCardLists deckList, String password) throws MageException {
++        // Commander AI Lab (engine patch 0013): in a seeded match the player and their deck's cards get ids from a
++        // stream derived from the seed and the player's name, whatever order the clients join in.
++        Object previousIds = mage.util.IdUtil.begin(table.getMatch().getOptions().getRandomSeed(), "player:" + name);
++        try {
++            return joinTableUnscoped(userId, name, playerType, skill, deckList, password);
++        } finally {
++            mage.util.IdUtil.restore(previousIds);
++        }
++    }
++
++    private boolean joinTableUnscoped(UUID userId, String name, PlayerType playerType, int skill, DeckCardLists deckList, String password) throws MageException {
+         // user - must exist
+         Optional<User> _user = managerFactory.userManager().getUser(userId);
+         if (!_user.isPresent()) {
+@@ -552,10 +563,17 @@ public class TableController {
+ 
+     private Optional<Player> createPlayer(String name, PlayerType playerType, int skill) {
+         Optional<Player> playerOpt;
+-        if (options == null) {
+-            playerOpt = PlayerFactory.instance.createPlayer(playerType, name, RangeOfInfluence.ALL, skill);
+-        } else {
+-            playerOpt = PlayerFactory.instance.createPlayer(playerType, name, options.getRange(), skill);
++        Object previousIds = mage.util.IdUtil.beginChild("player"); // patch 0013: the player's own child stream
++        try {
++            if (options == null) {
++                playerOpt = PlayerFactory.instance.createPlayer(playerType, name, RangeOfInfluence.ALL, skill);
++            } else {
++                playerOpt = PlayerFactory.instance.createPlayer(playerType, name, options.getRange(), skill);
++            }
++        } finally {
++            if (previousIds != null) {
++                mage.util.IdUtil.restore(previousIds);
++            }
+         }
+         if (playerOpt.isPresent()) {
+             Player player = playerOpt.get();
+@@ -672,6 +690,17 @@ public class TableController {
+     }
+ 
+     private void startGame(UUID choosingPlayerId) throws GameException {
++        // Commander AI Lab (engine patch 0013): objects created while the game is built (match.startGame) get
++        // seeded ids in a seeded match
++        Object previousIds = mage.util.IdUtil.begin(match.getOptions().getRandomSeed(), "setup");
++        try {
++            startGameUnscoped(choosingPlayerId);
++        } finally {
++            mage.util.IdUtil.restore(previousIds);
++        }
++    }
++
++    private void startGameUnscoped(UUID choosingPlayerId) throws GameException {
+         try {
+             match.startGame();
+             GameOptions gameOptions = new GameOptions();
+diff --git a/Mage.Sets/src/mage/cards/a/AgathasSoulCauldron.java b/Mage.Sets/src/mage/cards/a/AgathasSoulCauldron.java
+index 6486f783..a248b50c 100644
+--- a/Mage.Sets/src/mage/cards/a/AgathasSoulCauldron.java
++++ b/Mage.Sets/src/mage/cards/a/AgathasSoulCauldron.java
+@@ -132,7 +132,7 @@ class AgathasSoulCauldronAbilityEffect extends ContinuousEffectImpl {
+                 .map(card -> card.getAbilities(game))
+                 .flatMap(Collection::stream)
+                 .filter(Ability::isActivatedAbility)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         if (abilities.isEmpty()) {
+             return false;
+         }
+diff --git a/Mage.Sets/src/mage/cards/m/MnemonicBetrayal.java b/Mage.Sets/src/mage/cards/m/MnemonicBetrayal.java
+index b8cb7485..cccc4d26 100644
+--- a/Mage.Sets/src/mage/cards/m/MnemonicBetrayal.java
++++ b/Mage.Sets/src/mage/cards/m/MnemonicBetrayal.java
+@@ -97,7 +97,7 @@ class MnemonicBetrayalExileEffect extends OneShotEffect {
+         game.addDelayedTriggeredAbility(new MnemonicBetrayalDelayedTriggeredAbility(
+                 cards.stream()
+                         .map(uuid -> new MageObjectReference(uuid, game))
+-                        .collect(Collectors.toSet())
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new))
+         ), source);
+         return true;
+     }
+diff --git a/Mage.Sets/src/mage/cards/o/OppositionAgent.java b/Mage.Sets/src/mage/cards/o/OppositionAgent.java
+index 6a2cafd8..56a586e1 100644
+--- a/Mage.Sets/src/mage/cards/o/OppositionAgent.java
++++ b/Mage.Sets/src/mage/cards/o/OppositionAgent.java
+@@ -86,7 +86,7 @@ class OppositionAgentReplacementEffect extends ReplacementEffectImpl {
+         Set<Card> cardsToExile = se.getSearchedTarget().getTargets().stream()
+                 .map(id -> targetPlayer.getLibrary().getCard(id, game))
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         if (cardsToExile.isEmpty()) {
+             return false;
+         }
+diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/DeterministicIdsTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/DeterministicIdsTest.java
+new file mode 100644
+index 00000000..ffc292a1
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/utils/DeterministicIdsTest.java
+@@ -0,0 +1,104 @@
++package org.mage.test.utils;
++
++import mage.cards.Card;
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import mage.util.IdUtil;
++import mage.util.RandomUtil;
++import org.junit.Assert;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Random;
++import java.util.UUID;
++
++/**
++ * Commander AI Lab (engine patch 0013): seeded object ids and order-stable random picks.
++ */
++public class DeterministicIdsTest extends CardTestPlayerBase {
++
++    private static List<UUID> ids(long seed, String label, int count) {
++        Object previous = IdUtil.begin(seed, label);
++        try {
++            List<UUID> list = new ArrayList<>();
++            for (int i = 0; i < count; i++) {
++                list.add(IdUtil.newId());
++            }
++            return list;
++        } finally {
++            IdUtil.restore(previous);
++        }
++    }
++
++    @Test
++    public void sameSeedAndLabelGiveTheSameIds() {
++        List<UUID> a = ids(1234L, "player:Sisay1", 50);
++        Assert.assertEquals(a, ids(1234L, "player:Sisay1", 50));
++        Assert.assertEquals(50, new java.util.HashSet<>(a).size());
++        Assert.assertNotEquals(a, ids(1234L, "player:Sisay2", 50));
++        Assert.assertNotEquals(a, ids(1235L, "player:Sisay1", 50));
++        for (UUID id : a) {
++            Assert.assertEquals(4, id.version());
++            Assert.assertEquals(2, id.variant());
++        }
++    }
++
++    @Test
++    public void outsideAScopeIdsStayRandom() {
++        Assert.assertFalse(IdUtil.isScoped());
++        Assert.assertNotEquals(IdUtil.newId(), IdUtil.newId());
++        Object previous = IdUtil.begin(0, "game"); // unseeded game: no scope
++        Assert.assertFalse(IdUtil.isScoped());
++        IdUtil.restore(previous);
++    }
++
++    @Test
++    public void nestedScopesRestoreTheOuterStream() {
++        Object outer = IdUtil.begin(99L, "setup");
++        UUID first = IdUtil.newId();
++        Object inner = IdUtil.begin(99L, "setup:PlayerA");
++        IdUtil.newId();
++        IdUtil.restore(inner);
++        UUID second = IdUtil.newId();
++        IdUtil.restore(outer);
++        Assert.assertFalse(IdUtil.isScoped());
++        List<UUID> plain = ids(99L, "setup", 2);
++        Assert.assertEquals(plain.get(0), first);
++        Assert.assertEquals(plain.get(1), second);
++    }
++
++    static class LazySingleton {
++        static final UUID ID = IdUtil.newId();
++    }
++
++    @Test
++    public void classInitialisationDoesNotAdvanceTheStream() {
++        Object previous = IdUtil.begin(7L, "player:X");
++        UUID singleton = LazySingleton.ID; // class initialised inside the scope
++        UUID next = IdUtil.newId();
++        IdUtil.restore(previous);
++        Assert.assertEquals(ids(7L, "player:X", 1).get(0), next);
++        Assert.assertNotEquals(next, singleton);
++    }
++
++    @Test
++    public void randomCardFromHandFollowsTheHandOrder() {
++        addCard(Zone.HAND, playerA, "Delighted Halfling");
++        addCard(Zone.HAND, playerA, "Magus of the Candelabra");
++        addCard(Zone.HAND, playerA, "Gamble");
++        addCard(Zone.HAND, playerA, "Island");
++        addCard(Zone.HAND, playerA, "Swamp");
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        List<UUID> order = new ArrayList<>(playerA.getHand());
++        for (long seed = 1; seed <= 20; seed++) {
++            RandomUtil.setSeed(seed);
++            Card picked = playerA.getHand().getRandom(currentGame);
++            int expected = new Random(seed).nextInt(order.size());
++            Assert.assertEquals("seed " + seed, order.get(expected), picked.getId());
++        }
++    }
++}
+diff --git a/Mage/src/main/java/mage/MageObjectImpl.java b/Mage/src/main/java/mage/MageObjectImpl.java
+index 51a2dd48..cb884a0c 100644
+--- a/Mage/src/main/java/mage/MageObjectImpl.java
++++ b/Mage/src/main/java/mage/MageObjectImpl.java
+@@ -1,5 +1,6 @@
+ package mage;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Abilities;
+ import mage.abilities.AbilitiesImpl;
+ import mage.abilities.Ability;
+@@ -55,7 +56,7 @@ public abstract class MageObjectImpl implements MageObject {
+     protected MageObject copyFrom; // copied card INFO (used to call original adjusters)
+ 
+     public MageObjectImpl() {
+-        this(UUID.randomUUID());
++        this(IdUtil.newId());
+     }
+ 
+     public MageObjectImpl(UUID id) {
+diff --git a/Mage/src/main/java/mage/abilities/AbilityImpl.java b/Mage/src/main/java/mage/abilities/AbilityImpl.java
+index b4bda22a..e6b212d3 100644
+--- a/Mage/src/main/java/mage/abilities/AbilityImpl.java
++++ b/Mage/src/main/java/mage/abilities/AbilityImpl.java
+@@ -1,5 +1,6 @@
+ package mage.abilities;
+ 
++import mage.util.IdUtil;
+ import mage.MageIdentifier;
+ import mage.MageObject;
+ import mage.Mana;
+@@ -99,7 +100,7 @@ public abstract class AbilityImpl implements Ability {
+     private Map<String, Object> costsTagMap = null;
+ 
+     protected AbilityImpl(AbilityType abilityType, Zone zone) {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.originalId = id;
+         this.abilityType = abilityType;
+         this.zone = zone;
+@@ -155,7 +156,7 @@ public abstract class AbilityImpl implements Ability {
+     @Override
+     public void newId() {
+         if (!(this instanceof MageSingleton)) {
+-            this.id = UUID.randomUUID();
++            this.id = IdUtil.newId();
+         }
+         getEffects().newId();
+ 
+@@ -166,7 +167,7 @@ public abstract class AbilityImpl implements Ability {
+ 
+     @Override
+     public void newOriginalId() {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.originalId = id;
+         getEffects().newId();
+     }
+@@ -721,7 +722,7 @@ public abstract class AbilityImpl implements Ability {
+                 .stream()
+                 .map(game::getPermanent)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         for (Permanent permanent : permanents) {
+             permanent.tap(source, game);
+         }
+diff --git a/Mage/src/main/java/mage/abilities/Mode.java b/Mage/src/main/java/mage/abilities/Mode.java
+index 20b9bb1c..191e4a26 100644
+--- a/Mage/src/main/java/mage/abilities/Mode.java
++++ b/Mage/src/main/java/mage/abilities/Mode.java
+@@ -1,5 +1,6 @@
+ package mage.abilities;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.costs.Cost;
+ import mage.abilities.effects.Effect;
+ import mage.abilities.effects.Effects;
+@@ -28,7 +29,7 @@ public class Mode implements Serializable {
+     protected String modeTag;
+ 
+     public Mode(Effect effect) {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.targets = new Targets();
+         this.effects = new Effects();
+         if (effect != null) {
+@@ -47,7 +48,7 @@ public class Mode implements Serializable {
+     }
+ 
+     public UUID setRandomId() {
+-        return this.id = UUID.randomUUID();
++        return this.id = IdUtil.newId();
+     }
+ 
+     public Mode copy() {
+diff --git a/Mage/src/main/java/mage/abilities/SpellAbility.java b/Mage/src/main/java/mage/abilities/SpellAbility.java
+index ae549f85..8a49a54f 100644
+--- a/Mage/src/main/java/mage/abilities/SpellAbility.java
++++ b/Mage/src/main/java/mage/abilities/SpellAbility.java
+@@ -135,7 +135,7 @@ public class SpellAbility extends ActivatedAbilityImpl {
+                         .stream()
+                         .map(ApprovingObject::getApprovingAbility)
+                         .map(Ability::getIdentifier)
+-                        .collect(Collectors.toSet())
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new))
+         );
+         return setOfIdentifier;
+     }
+diff --git a/Mage/src/main/java/mage/abilities/assignment/RoleAssignment.java b/Mage/src/main/java/mage/abilities/assignment/RoleAssignment.java
+index 7c831b6f..85dccbfd 100644
+--- a/Mage/src/main/java/mage/abilities/assignment/RoleAssignment.java
++++ b/Mage/src/main/java/mage/abilities/assignment/RoleAssignment.java
+@@ -76,7 +76,7 @@ public abstract class RoleAssignment<T> implements Serializable {
+                 .values()
+                 .stream()
+                 .flatMap(Collection::stream)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         if (attributeMap.size() == 2) {
+             return Math.min(2, availableTypes.size());
+         }
+diff --git a/Mage/src/main/java/mage/abilities/assignment/common/CardTypeAssignment.java b/Mage/src/main/java/mage/abilities/assignment/common/CardTypeAssignment.java
+index 8140a98b..7cf7133c 100644
+--- a/Mage/src/main/java/mage/abilities/assignment/common/CardTypeAssignment.java
++++ b/Mage/src/main/java/mage/abilities/assignment/common/CardTypeAssignment.java
+@@ -19,6 +19,6 @@ public class CardTypeAssignment extends RoleAssignment<CardType> {
+         return attributes
+                 .stream()
+                 .filter(subType -> card.getCardType(game).contains(subType))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
+diff --git a/Mage/src/main/java/mage/abilities/assignment/common/ColorAssignment.java b/Mage/src/main/java/mage/abilities/assignment/common/ColorAssignment.java
+index 10b5bd95..f8892ff0 100644
+--- a/Mage/src/main/java/mage/abilities/assignment/common/ColorAssignment.java
++++ b/Mage/src/main/java/mage/abilities/assignment/common/ColorAssignment.java
+@@ -18,6 +18,6 @@ public class ColorAssignment extends RoleAssignment<String> {
+     protected Set<String> makeSet(Card card, Game game) {
+         return Arrays.stream(card.getColor(game).toString().split(""))
+                 .filter(attributes::contains)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
+diff --git a/Mage/src/main/java/mage/abilities/assignment/common/PredicateCardAssignment.java b/Mage/src/main/java/mage/abilities/assignment/common/PredicateCardAssignment.java
+index 73c4c1d2..f08f12c8 100644
+--- a/Mage/src/main/java/mage/abilities/assignment/common/PredicateCardAssignment.java
++++ b/Mage/src/main/java/mage/abilities/assignment/common/PredicateCardAssignment.java
+@@ -19,6 +19,6 @@ public class PredicateCardAssignment extends RoleAssignment<Predicate<? super Ca
+         return attributes
+                 .stream()
+                 .filter(predicate -> predicate.apply(card, game))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
+diff --git a/Mage/src/main/java/mage/abilities/assignment/common/SubTypeAssignment.java b/Mage/src/main/java/mage/abilities/assignment/common/SubTypeAssignment.java
+index 766a10f3..788d438f 100644
+--- a/Mage/src/main/java/mage/abilities/assignment/common/SubTypeAssignment.java
++++ b/Mage/src/main/java/mage/abilities/assignment/common/SubTypeAssignment.java
+@@ -19,6 +19,6 @@ public class SubTypeAssignment extends RoleAssignment<SubType> {
+         return attributes
+                 .stream()
+                 .filter(subType -> card.hasSubtype(subType, game))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
+diff --git a/Mage/src/main/java/mage/abilities/common/AttacksPlayerWithCreaturesTriggeredAbility.java b/Mage/src/main/java/mage/abilities/common/AttacksPlayerWithCreaturesTriggeredAbility.java
+index ea499243..3fa35718 100644
+--- a/Mage/src/main/java/mage/abilities/common/AttacksPlayerWithCreaturesTriggeredAbility.java
++++ b/Mage/src/main/java/mage/abilities/common/AttacksPlayerWithCreaturesTriggeredAbility.java
+@@ -86,7 +86,7 @@ public class AttacksPlayerWithCreaturesTriggeredAbility extends TriggeredAbility
+                 .getAttackers(game)
+                 .stream()
+                 .filter(permanent -> filter.match(permanent, controllerId, this, game))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         if (attackers.size() < minAttackers || (onlyOpponents && !game.isOpponent(player, attackedId))) {
+             return false;
+         }
+diff --git a/Mage/src/main/java/mage/abilities/common/DiesOneOrMoreTriggeredAbility.java b/Mage/src/main/java/mage/abilities/common/DiesOneOrMoreTriggeredAbility.java
+index 377eaf57..0210104b 100644
+--- a/Mage/src/main/java/mage/abilities/common/DiesOneOrMoreTriggeredAbility.java
++++ b/Mage/src/main/java/mage/abilities/common/DiesOneOrMoreTriggeredAbility.java
+@@ -75,7 +75,7 @@ public class DiesOneOrMoreTriggeredAbility extends TriggeredAbilityImpl implemen
+                             .map(ZoneChangeEvent::getTarget)
+                             .flatMap(x -> CardUtil.getAllCardsFromPermanentLeftBattlefield(x, game).stream())
+                             .filter(Objects::nonNull)
+-                            .collect(Collectors.toSet()),
++                            .collect(Collectors.<mage.cards.Card, java.util.Set<mage.cards.Card>>toCollection(java.util.LinkedHashSet::new)),
+                     game
+             ));
+         }
+diff --git a/Mage/src/main/java/mage/abilities/common/LicidAbility.java b/Mage/src/main/java/mage/abilities/common/LicidAbility.java
+index 2c84fe04..ff05f487 100644
+--- a/Mage/src/main/java/mage/abilities/common/LicidAbility.java
++++ b/Mage/src/main/java/mage/abilities/common/LicidAbility.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.common;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Ability;
+ import mage.abilities.ActivatedAbilityImpl;
+ import mage.abilities.SpecialAction;
+@@ -68,7 +69,7 @@ class LicidEffect extends OneShotEffect {
+     public boolean apply(Game game, Ability source) {
+         Permanent licid = source.getSourcePermanentIfItStillExists(game);
+         if (licid != null) {
+-            UUID messageId = UUID.randomUUID();
++            UUID messageId = IdUtil.newId();
+             LicidContinuousEffect effect = new LicidContinuousEffect(messageId);
+             effect.setTargetPointer(new FixedTarget(licid, game));
+             game.addEffect(effect, source);
+diff --git a/Mage/src/main/java/mage/abilities/common/LinkedEffectIdStaticAbility.java b/Mage/src/main/java/mage/abilities/common/LinkedEffectIdStaticAbility.java
+index 81faea7d..9cf0f6e5 100644
+--- a/Mage/src/main/java/mage/abilities/common/LinkedEffectIdStaticAbility.java
++++ b/Mage/src/main/java/mage/abilities/common/LinkedEffectIdStaticAbility.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.common;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.effects.Effect;
+ import mage.constants.Zone;
+ import mage.util.CardUtil;
+@@ -41,14 +42,14 @@ public class LinkedEffectIdStaticAbility extends SimpleStaticAbility {
+ 
+     public LinkedEffectIdStaticAbility(Zone zone, ChildEffect effect) {
+         super(Zone.BATTLEFIELD, effect);
+-        this.linkedHandshake = UUID.randomUUID();
++        this.linkedHandshake = IdUtil.newId();
+         initHandshake();
+         setEffectIdManually();
+     }
+ 
+     private LinkedEffectIdStaticAbility(final LinkedEffectIdStaticAbility effect) {
+         super(effect);
+-        this.linkedHandshake = UUID.randomUUID();
++        this.linkedHandshake = IdUtil.newId();
+         initHandshake();
+     }
+ 
+@@ -58,7 +59,7 @@ public class LinkedEffectIdStaticAbility extends SimpleStaticAbility {
+     }
+ 
+     private void initHandshake() {
+-        this.linkedHandshake = UUID.randomUUID();
++        this.linkedHandshake = IdUtil.newId();
+         CardUtil.castStream(this.getEffects().stream(), ChildEffect.class)
+                 .filter(Objects::nonNull)
+                 .forEach(e -> e.setParentLinkHandshake(linkedHandshake));
+diff --git a/Mage/src/main/java/mage/abilities/common/OneOrMoreDamagePlayerTriggeredAbility.java b/Mage/src/main/java/mage/abilities/common/OneOrMoreDamagePlayerTriggeredAbility.java
+index 3ecbc065..6d5ff8f9 100644
+--- a/Mage/src/main/java/mage/abilities/common/OneOrMoreDamagePlayerTriggeredAbility.java
++++ b/Mage/src/main/java/mage/abilities/common/OneOrMoreDamagePlayerTriggeredAbility.java
+@@ -97,7 +97,7 @@ public class OneOrMoreDamagePlayerTriggeredAbility extends TriggeredAbilityImpl
+                         .map(game::getPermanent)
+                         .filter(Objects::nonNull)
+                         .map(permanent -> new MageObjectReference(permanent, game))
+-                        .collect(Collectors.toSet());
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+                 this.getAllEffects().setTargetPointer(new FixedTargets(attackerSet));
+                 break;
+             case NONE:
+diff --git a/Mage/src/main/java/mage/abilities/condition/common/OathbreakerOnBattlefieldCondition.java b/Mage/src/main/java/mage/abilities/condition/common/OathbreakerOnBattlefieldCondition.java
+index 760a11d8..f809bdf1 100644
+--- a/Mage/src/main/java/mage/abilities/condition/common/OathbreakerOnBattlefieldCondition.java
++++ b/Mage/src/main/java/mage/abilities/condition/common/OathbreakerOnBattlefieldCondition.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.condition.common;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Ability;
+ import mage.abilities.condition.Condition;
+ import mage.cards.Card;
+@@ -49,7 +50,7 @@ public class OathbreakerOnBattlefieldCondition implements Condition {
+ 
+         if (compatibleList.isEmpty()) {
+             // random id to disable condition
+-            this.filter.add(new PermanentIdPredicate(UUID.randomUUID()));
++            this.filter.add(new PermanentIdPredicate(IdUtil.newId()));
+         } else {
+             // oathbreaker on battlefield
+             this.filter.add(Predicates.or(compatibleList));
+diff --git a/Mage/src/main/java/mage/abilities/costs/CostImpl.java b/Mage/src/main/java/mage/abilities/costs/CostImpl.java
+index 45fdd1a3..d92ccaf0 100644
+--- a/Mage/src/main/java/mage/abilities/costs/CostImpl.java
++++ b/Mage/src/main/java/mage/abilities/costs/CostImpl.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.costs;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Ability;
+ import mage.game.Game;
+ import mage.target.Target;
+@@ -15,7 +16,7 @@ public abstract class CostImpl implements Cost {
+     private Targets targets;
+ 
+     public CostImpl() {
+-        id = UUID.randomUUID();
++        id = IdUtil.newId();
+         paid = false;
+         targets = null; // rare usage, must be null by default for performance optimization
+     }
+diff --git a/Mage/src/main/java/mage/abilities/costs/OrCost.java b/Mage/src/main/java/mage/abilities/costs/OrCost.java
+index b3b8ac8c..e48fb237 100644
+--- a/Mage/src/main/java/mage/abilities/costs/OrCost.java
++++ b/Mage/src/main/java/mage/abilities/costs/OrCost.java
+@@ -110,7 +110,7 @@ public class OrCost implements Cost {
+                         .keySet()
+                         .stream()
+                         .map(CardUtil::getTextWithFirstCharUpperCase)
+-                        .collect(Collectors.toSet()));
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new)));
+                 controller.choose(Outcome.Neutral, choice, game);
+                 selectedCost = costMap.getOrDefault(
+                         CardUtil.getTextWithFirstCharLowerCase(choice.getChoice()), null);
+diff --git a/Mage/src/main/java/mage/abilities/costs/VariableCostImpl.java b/Mage/src/main/java/mage/abilities/costs/VariableCostImpl.java
+index d08ff68b..250b117a 100644
+--- a/Mage/src/main/java/mage/abilities/costs/VariableCostImpl.java
++++ b/Mage/src/main/java/mage/abilities/costs/VariableCostImpl.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.costs;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Ability;
+ import mage.abilities.mana.ManaAbility;
+ import mage.game.Game;
+@@ -34,7 +35,7 @@ public abstract class VariableCostImpl implements Cost, VariableCost {
+      *                   from your graveyard")
+      */
+     public VariableCostImpl(VariableCostType costType, String xText, String actionText) {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.costType = costType;
+         this.paid = false;
+         this.targets = null; // rare usage, must be null by default for performance optimization
+diff --git a/Mage/src/main/java/mage/abilities/costs/common/ReturnToHandChosenControlledPermanentCost.java b/Mage/src/main/java/mage/abilities/costs/common/ReturnToHandChosenControlledPermanentCost.java
+index 48489cdb..b1743783 100644
+--- a/Mage/src/main/java/mage/abilities/costs/common/ReturnToHandChosenControlledPermanentCost.java
++++ b/Mage/src/main/java/mage/abilities/costs/common/ReturnToHandChosenControlledPermanentCost.java
+@@ -49,7 +49,7 @@ public class ReturnToHandChosenControlledPermanentCost extends CostImpl {
+         Player controller = game.getPlayer(controllerId);
+         if (controller != null) {
+             if (this.getTargets().choose(Outcome.ReturnToHand, controllerId, source.getSourceId(), source, game)) {
+-                Set<Card> permanentsToReturn = new HashSet<>();
++                Set<Card> permanentsToReturn = new java.util.LinkedHashSet<>();
+                 for (UUID targetId : this.getTargets().get(0).getTargets()) {
+                     Permanent permanent = game.getPermanent(targetId);
+                     if (permanent == null) {
+diff --git a/Mage/src/main/java/mage/abilities/costs/mana/ManaCostsImpl.java b/Mage/src/main/java/mage/abilities/costs/mana/ManaCostsImpl.java
+index 27fade96..b3b91bdb 100644
+--- a/Mage/src/main/java/mage/abilities/costs/mana/ManaCostsImpl.java
++++ b/Mage/src/main/java/mage/abilities/costs/mana/ManaCostsImpl.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.costs.mana;
+ 
++import mage.util.IdUtil;
+ import mage.Mana;
+ import mage.abilities.Ability;
+ import mage.abilities.AbilityImpl;
+@@ -41,11 +42,11 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
+     private static final Map<String, ManaCosts> costsCache = new ConcurrentHashMap<>(); // must be thread safe, can't use nulls
+ 
+     public ManaCostsImpl() {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+     }
+ 
+     public ManaCostsImpl(String mana) {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         load(mana);
+     }
+ 
+@@ -225,7 +226,7 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
+                 .stream()
+                 .map(game::getPermanent)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         for (Permanent permanent : permanents) {
+             permanent.tap(source, game);
+         }
+@@ -460,6 +461,20 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
+             }
+             return;
+         }
++        // Commander AI Lab (engine patch 0013): a cost string is parsed once per JVM and copied from the cache after
++        // that, so the parse must not draw seeded ids (the first card to need "{1}{G}" would shift its own ids)
++        Object previousIds = mage.util.IdUtil.suspend();
++        try {
++            parseSymbols(mana, extractMonoHybridGenericValue);
++            if (!extractMonoHybridGenericValue) {
++                costsCache.put(mana, this.copy());
++            }
++        } finally {
++            mage.util.IdUtil.restore(previousIds);
++        }
++    }
++
++    private void parseSymbols(String mana, boolean extractMonoHybridGenericValue) {
+         String[] symbols = mana.split("^\\{|}\\{|}$");
+         int modifierForX = 0;
+         for (String symbol : symbols) {
+@@ -509,9 +524,6 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
+                 this.add(cost);
+             }
+         }
+-        if (!extractMonoHybridGenericValue) {
+-            costsCache.put(mana, this.copy());
+-        }
+     }
+ 
+     private boolean isNumeric(String symbol) {
+diff --git a/Mage/src/main/java/mage/abilities/dynamicvalue/common/DomainValue.java b/Mage/src/main/java/mage/abilities/dynamicvalue/common/DomainValue.java
+index 10c8e3a2..665549ca 100644
+--- a/Mage/src/main/java/mage/abilities/dynamicvalue/common/DomainValue.java
++++ b/Mage/src/main/java/mage/abilities/dynamicvalue/common/DomainValue.java
+@@ -44,7 +44,7 @@ public enum DomainValue implements DynamicValue {
+                         .getBasicLands()
+                         .stream()
+                         .filter(subType -> permanent.hasSubtype(subType, game))
+-                        .collect(Collectors.toSet()))
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new)))
+                 .flatMap(Collection::stream)
+                 .distinct()
+                 .mapToInt(x -> 1)
+diff --git a/Mage/src/main/java/mage/abilities/dynamicvalue/common/PartyCount.java b/Mage/src/main/java/mage/abilities/dynamicvalue/common/PartyCount.java
+index 97173b79..2499413c 100644
+--- a/Mage/src/main/java/mage/abilities/dynamicvalue/common/PartyCount.java
++++ b/Mage/src/main/java/mage/abilities/dynamicvalue/common/PartyCount.java
+@@ -42,7 +42,7 @@ public enum PartyCount implements DynamicValue {
+     public int calculate(Game game, Ability sourceAbility, Effect effect) {
+         Cards cards = new CardsImpl(game.getBattlefield().getActivePermanents(
+                 filter, sourceAbility.getControllerId(), sourceAbility, game
+-        ).stream().collect(Collectors.toSet()));
++        ).stream().collect(Collectors.<mage.game.permanent.Permanent, java.util.Set<mage.game.permanent.Permanent>>toCollection(java.util.LinkedHashSet::new)));
+         return subTypeAssigner.getRoleCount(cards, game);
+     }
+ 
+diff --git a/Mage/src/main/java/mage/abilities/effects/ContinuousEffects.java b/Mage/src/main/java/mage/abilities/effects/ContinuousEffects.java
+index 8ed053e5..caf80abb 100644
+--- a/Mage/src/main/java/mage/abilities/effects/ContinuousEffects.java
++++ b/Mage/src/main/java/mage/abilities/effects/ContinuousEffects.java
+@@ -266,7 +266,7 @@ public class ContinuousEffects implements Serializable {
+         for (RequirementEffect effect : requirementEffects) {
+             if (playerRelated == effect.isPlayerRelated()) {
+                 Set<Ability> abilities = requirementEffects.getAbility(effect.getId());
+-                Set<Ability> applicableAbilities = new HashSet<>();
++                Set<Ability> applicableAbilities = new java.util.LinkedHashSet<>();
+                 for (Ability ability : abilities) {
+                     if (!(ability instanceof StaticAbility) || ability.isInUseableZone(game, ability instanceof MageSingleton ? permanent : null, null)) {
+                         if (effect.applies(permanent, ability, game)) {
+@@ -286,7 +286,7 @@ public class ContinuousEffects implements Serializable {
+         Map<RestrictionEffect, Set<Ability>> effects = new HashMap<>();
+         for (RestrictionEffect effect : restrictionEffects) {
+             Set<Ability> abilities = restrictionEffects.getAbility(effect.getId());
+-            Set<Ability> applicableAbilities = new HashSet<>();
++            Set<Ability> applicableAbilities = new java.util.LinkedHashSet<>();
+             for (Ability ability : abilities) {
+                 if (!(ability instanceof StaticAbility) || ability.isInUseableZone(game, ability instanceof MageSingleton ? permanent : null, null)) {
+                     if (effect.applies(permanent, ability, game)) {
+@@ -305,7 +305,7 @@ public class ContinuousEffects implements Serializable {
+         Map<RestrictionUntapNotMoreThanEffect, Set<Ability>> effects = new HashMap<>();
+         for (RestrictionUntapNotMoreThanEffect effect : restrictionUntapNotMoreThanEffects) {
+             Set<Ability> abilities = restrictionUntapNotMoreThanEffects.getAbility(effect.getId());
+-            Set<Ability> applicableAbilities = new HashSet<>();
++            Set<Ability> applicableAbilities = new java.util.LinkedHashSet<>();
+             for (Ability ability : abilities) {
+                 if (!(ability instanceof StaticAbility) || ability.isInUseableZone(game, null, null)) {
+                     if (effect.applies(player, ability, game)) {
+@@ -371,7 +371,7 @@ public class ContinuousEffects implements Serializable {
+                 }
+             }
+             Set<Ability> abilities = replacementEffects.getAbility(effect.getId());
+-            Set<Ability> applicableAbilities = new HashSet<>();
++            Set<Ability> applicableAbilities = new java.util.LinkedHashSet<>();
+             for (Ability ability : abilities) {
+                 // for replacement effects of static abilities do not use LKI to check if to apply
+                 if (ability.getAbilityType() != AbilityType.STATIC || ability.isInUseableZone(game, null, event)) {
+@@ -402,7 +402,7 @@ public class ContinuousEffects implements Serializable {
+                 continue;
+             }
+             Set<Ability> abilities = preventionEffects.getAbility(effect.getId());
+-            Set<Ability> applicableAbilities = new HashSet<>();
++            Set<Ability> applicableAbilities = new java.util.LinkedHashSet<>();
+             for (Ability ability : abilities) {
+                 if (ability.getAbilityType() != AbilityType.STATIC || ability.isInUseableZone(game, null, event)) {
+                     if (effect.getDuration() != Duration.OneUse || !effect.isUsed()) {
+@@ -1016,7 +1016,7 @@ public class ContinuousEffects implements Serializable {
+         applyLayer(activeLayerEffects, Layer.ColorChangingEffects_5, game, "layer_5");
+         activeLayerEffects = getLayeredEffects(game, "layer_5");
+ 
+-        Map<ContinuousEffect, List<Ability>> appliedEffectAbilities = new HashMap<>();
++        Map<ContinuousEffect, List<Ability>> appliedEffectAbilities = new java.util.LinkedHashMap<>();
+         boolean done = false;
+         Map<ContinuousEffect, Set<UUID>> waitingEffects = new LinkedHashMap<>();
+         Set<UUID> appliedEffects = new HashSet<>();
+diff --git a/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java b/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java
+index 5b517f58..b40cddd6 100644
+--- a/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java
++++ b/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java
+@@ -33,7 +33,7 @@ public class ContinuousEffectsList<T extends ContinuousEffect> extends ArrayList
+             this.add((T) cost.copy());
+         }
+         for (Map.Entry<UUID, Set<Ability>> entry : effects.effectAbilityMap.entrySet()) {
+-            Set<Ability> newSet = new HashSet<>();
++            Set<Ability> newSet = new java.util.LinkedHashSet<>();
+             for (Ability ability : entry.getValue()) {
+                 newSet.add(ability.copy());
+             }
+diff --git a/Mage/src/main/java/mage/abilities/effects/EffectImpl.java b/Mage/src/main/java/mage/abilities/effects/EffectImpl.java
+index cfe01700..28fe6f98 100644
+--- a/Mage/src/main/java/mage/abilities/effects/EffectImpl.java
++++ b/Mage/src/main/java/mage/abilities/effects/EffectImpl.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.effects;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.MageSingleton;
+ import mage.abilities.Mode;
+ import mage.constants.EffectType;
+@@ -29,7 +30,7 @@ public abstract class EffectImpl implements Effect {
+     protected String concatPrefix = ""; // combines multiple effects in text rule
+ 
+     public EffectImpl(Outcome outcome) {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.outcome = outcome;
+ 
+         initNewTargetPointer();
+@@ -113,7 +114,7 @@ public abstract class EffectImpl implements Effect {
+     @Override
+     public void newId() {
+         if (!(this instanceof MageSingleton)) {
+-            this.id = UUID.randomUUID();
++            this.id = IdUtil.newId();
+         }
+     }
+ 
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/BecomeBlockedTargetEffect.java b/Mage/src/main/java/mage/abilities/effects/common/BecomeBlockedTargetEffect.java
+index 2da1039c..f635e8dc 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/BecomeBlockedTargetEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/BecomeBlockedTargetEffect.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.effects.common;
+ 
++import mage.util.IdUtil;
+ import mage.MageObjectReference;
+ import mage.abilities.Ability;
+ import mage.abilities.Mode;
+@@ -52,7 +53,7 @@ public class BecomeBlockedTargetEffect extends OneShotEffect {
+             game.fireEvent(GameEvent.getEvent(GameEvent.EventType.CREATURE_BLOCKED, permanent.getId(), source, null));
+             morSet.add(new MageObjectReference(permanent, game));
+         }
+-        String key = UUID.randomUUID().toString();
++        String key = IdUtil.newId().toString();
+         game.getState().setValue("becameBlocked_" + key, morSet);
+         game.fireEvent(GameEvent.getEvent(
+                 GameEvent.EventType.BATCH_BLOCK_NONCOMBAT,
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/ChooseLandTypeEffect.java b/Mage/src/main/java/mage/abilities/effects/common/ChooseLandTypeEffect.java
+index 4da4eedc..bc0ff25b 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/ChooseLandTypeEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/ChooseLandTypeEffect.java
+@@ -38,7 +38,7 @@ public class ChooseLandTypeEffect extends OneShotEffect {
+         if (controller != null && mageObject != null) {
+             Choice typeChoice = new ChoiceImpl(true);
+             typeChoice.setMessage("Choose land type");
+-            typeChoice.setChoices(SubType.getLandTypes().stream().map(SubType::toString).collect(Collectors.toSet()));
++            typeChoice.setChoices(SubType.getLandTypes().stream().map(SubType::toString).collect(Collectors.toCollection(java.util.LinkedHashSet::new)));
+             if (controller.choose(outcome, typeChoice, game)) {
+                 if (!game.isSimulation()) {
+                     game.informPlayers(mageObject.getName() + ": " + controller.getLogName() + " has chosen " + typeChoice.getChoice());
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/ConjureCardEffect.java b/Mage/src/main/java/mage/abilities/effects/common/ConjureCardEffect.java
+index 67fbca01..112f677c 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/ConjureCardEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/ConjureCardEffect.java
+@@ -63,7 +63,7 @@ public class ConjureCardEffect extends OneShotEffect {
+         if (cardInfo == null) {
+             return false;
+         }
+-        Set<Card> cards = new HashSet<>();
++        Set<Card> cards = new java.util.LinkedHashSet<>();
+         for (int i = 0; i < amount; i++) {
+             Card card = cardInfo.createCard();
+             cards.add(card);
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java b/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java
+index 062c110f..a9e791b0 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java
+@@ -69,7 +69,7 @@ public class DraftFromSpellbookEffect extends OneShotEffect {
+         if (cardInfo == null) {
+             return false;
+         }
+-        Set<Card> cards = new HashSet<>();
++        Set<Card> cards = new java.util.LinkedHashSet<>();
+         cards.add(cardInfo.createCard());
+         game.loadCards(cards, player.getId());
+         player.moveCards(cards, Zone.HAND, source, game);
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/ExileGraveyardAllTargetPlayerEffect.java b/Mage/src/main/java/mage/abilities/effects/common/ExileGraveyardAllTargetPlayerEffect.java
+index 6ae0335d..d8f34601 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/ExileGraveyardAllTargetPlayerEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/ExileGraveyardAllTargetPlayerEffect.java
+@@ -46,7 +46,7 @@ public class ExileGraveyardAllTargetPlayerEffect extends OneShotEffect {
+         if (controller == null) {
+             return false;
+         }
+-        Set<Card> cardsToExile = new HashSet<>();
++        Set<Card> cardsToExile = new java.util.LinkedHashSet<>();
+ 
+         for (UUID playerId : this.getTargetPointer().getTargets(game, source)) {
+             Player targetPlayer = game.getPlayer(playerId);
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/ExileTargetForSourceEffect.java b/Mage/src/main/java/mage/abilities/effects/common/ExileTargetForSourceEffect.java
+index 080ff082..81763ffd 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/ExileTargetForSourceEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/ExileTargetForSourceEffect.java
+@@ -93,7 +93,7 @@ public class ExileTargetForSourceEffect extends OneShotEffect {
+                     }
+                 })
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         return controller.moveCardsToExile(cardsToMove, source, game, true, exileId, sourceObject.getIdName());
+     }
+ 
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/LivingDeathEffect.java b/Mage/src/main/java/mage/abilities/effects/common/LivingDeathEffect.java
+index ce1881c2..f37afda7 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/LivingDeathEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/LivingDeathEffect.java
+@@ -57,7 +57,7 @@ public class LivingDeathEffect extends OneShotEffect {
+             game.processAction();
+ 
+             // Exiled cards are put onto the battlefield at the same time under their owner's control
+-            Set<Card> cardsToReturnFromExile = new HashSet<>();
++            Set<Card> cardsToReturnFromExile = new java.util.LinkedHashSet<>();
+             for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
+                 Player player = game.getPlayer(playerId);
+                 if (player != null) {
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/MillThenPutInHandEffect.java b/Mage/src/main/java/mage/abilities/effects/common/MillThenPutInHandEffect.java
+index af64f8bf..02022346 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/MillThenPutInHandEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/MillThenPutInHandEffect.java
+@@ -122,7 +122,7 @@ public class MillThenPutInHandEffect extends OneShotEffect {
+                 .stream()
+                 .map(game::getCard)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         if (returned.isEmpty()) {
+             return applyOtherwiseEffect(game, source);
+         }
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/PreventAllDamageToAllEffect.java b/Mage/src/main/java/mage/abilities/effects/common/PreventAllDamageToAllEffect.java
+index c9973afb..e8ac13ef 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/PreventAllDamageToAllEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/PreventAllDamageToAllEffect.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.effects.common;
+ 
++import mage.util.IdUtil;
+ import mage.MageItem;
+ import mage.abilities.Ability;
+ import mage.abilities.effects.PreventionEffectImpl;
+@@ -62,12 +63,12 @@ public class PreventAllDamageToAllEffect extends PreventionEffectImpl {
+         FilterPermanent filter1 = filterPermanent;
+         if (filter1 == null) {
+             filter1 = new FilterPermanent();
+-            filter1.add(new PermanentIdPredicate(UUID.randomUUID())); // disable filter
++            filter1.add(new PermanentIdPredicate(IdUtil.newId())); // disable filter
+         }
+         FilterPlayer filter2 = filterPlayer;
+         if (filter2 == null) {
+             filter2 = new FilterPlayer();
+-            filter2.add(new PlayerIdPredicate(UUID.randomUUID())); // disable filter
++            filter2.add(new PlayerIdPredicate(IdUtil.newId())); // disable filter
+         }
+ 
+         return new FilterPermanentOrPlayer(message, filter1, filter2);
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java b/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java
+index 64587406..599fa224 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java
+@@ -9,7 +9,7 @@ import mage.filter.FilterCard;
+ import mage.game.Game;
+ import mage.players.Player;
+ import mage.util.RandomUtil;
+-import java.util.Set;
++import java.util.List;
+ import java.util.stream.Collectors;
+ 
+ /**
+@@ -45,11 +45,12 @@ public class PutRandomCardFromLibraryIntoGraveyardEffect extends OneShotEffect {
+             return false;
+         }
+ 
+-        Set<Card> cards = controller.getLibrary()
++        // Commander AI Lab (patch 0013): library order, not a HashSet of cards (identity hash order)
++        List<Card> cards = controller.getLibrary()
+                 .getCards(game)
+                 .stream()
+                 .filter(card -> filter.match(card, getId(), source, game))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toList());
+ 
+         Card card = RandomUtil.randomFromCollection(cards);
+         if (card == null) {
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/ReturnFromGraveyardToBattlefieldTargetEffect.java b/Mage/src/main/java/mage/abilities/effects/common/ReturnFromGraveyardToBattlefieldTargetEffect.java
+index 0124edb2..71cf4157 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/ReturnFromGraveyardToBattlefieldTargetEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/ReturnFromGraveyardToBattlefieldTargetEffect.java
+@@ -55,7 +55,7 @@ public class ReturnFromGraveyardToBattlefieldTargetEffect extends OneShotEffect
+     public boolean apply(Game game, Ability source) {
+         Player controller = game.getPlayer(source.getControllerId());
+         if (controller != null) {
+-            Set<Card> cardsToMove = new HashSet<>();
++            Set<Card> cardsToMove = new java.util.LinkedHashSet<>();
+             for (UUID targetId : getTargetPointer().getTargets(game, source)) {
+                 Card card = game.getCard(targetId);
+                 if (card != null && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/ReturnToHandFromBattlefieldAllEffect.java b/Mage/src/main/java/mage/abilities/effects/common/ReturnToHandFromBattlefieldAllEffect.java
+index e61b4724..04bbac7b 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/ReturnToHandFromBattlefieldAllEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/ReturnToHandFromBattlefieldAllEffect.java
+@@ -36,7 +36,7 @@ public class ReturnToHandFromBattlefieldAllEffect extends OneShotEffect {
+     public boolean apply(Game game, Ability source) {
+         Player controller = game.getPlayer(source.getControllerId());
+         if (controller != null) {
+-            Set<Card> permanentsToHand = new HashSet<>();
++            Set<Card> permanentsToHand = new java.util.LinkedHashSet<>();
+             for (Permanent permanent : game.getBattlefield().getActivePermanents(filter, source.getControllerId(), source, game)) {
+                 permanentsToHand.add(permanent);
+             }
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/TargetPlayerActivatesAllManaAbilitiesEffect.java b/Mage/src/main/java/mage/abilities/effects/common/TargetPlayerActivatesAllManaAbilitiesEffect.java
+index ea01fc5a..27caefae 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/TargetPlayerActivatesAllManaAbilitiesEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/TargetPlayerActivatesAllManaAbilitiesEffect.java
+@@ -47,7 +47,7 @@ public class TargetPlayerActivatesAllManaAbilitiesEffect extends OneShotEffect {
+             return false;
+         }
+         List<Permanent> ignorePermanents = new ArrayList<>();
+-        Map<Permanent, List<ActivatedManaAbilityImpl>> manaAbilitiesMap = new HashMap<>();
++        Map<Permanent, List<ActivatedManaAbilityImpl>> manaAbilitiesMap = new java.util.LinkedHashMap<>();
+         TargetPermanent target = null;
+ 
+         while (targetPlayer.canRespond()) {
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/asthought/PlayFromNotOwnHandZoneTargetEffect.java b/Mage/src/main/java/mage/abilities/effects/common/asthought/PlayFromNotOwnHandZoneTargetEffect.java
+index 61b88863..8deb40e6 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/asthought/PlayFromNotOwnHandZoneTargetEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/asthought/PlayFromNotOwnHandZoneTargetEffect.java
+@@ -144,7 +144,7 @@ public class PlayFromNotOwnHandZoneTargetEffect extends AsThoughEffectImpl {
+         if (card == null) {
+             return true;
+         }
+-        Set<Card> cards = new HashSet<>();
++        Set<Card> cards = new java.util.LinkedHashSet<>();
+         cards.add(card);
+         return exileAndPlayFromExile(game, source, cards, allowedCaster, duration, withoutMana, anyColor, onlyCastAllowed);
+     }
+@@ -195,7 +195,7 @@ public class PlayFromNotOwnHandZoneTargetEffect extends AsThoughEffectImpl {
+                 .stream()
+                 .map(Card::getMainCard)
+                 .filter(card -> Zone.EXILED.equals(game.getState().getZone(card.getId())))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+ 
+         ContinuousEffect effect = new PlayFromNotOwnHandZoneTargetEffect(Zone.EXILED, allowedCaster, duration, withoutMana, onlyCastAllowed);
+         effect.setTargetPointer(new FixedTargets(cardsToPlay, game));
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/combat/ReselectDefenderAttackedByTargetEffect.java b/Mage/src/main/java/mage/abilities/effects/common/combat/ReselectDefenderAttackedByTargetEffect.java
+index 794f85a7..ca0f2cda 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/combat/ReselectDefenderAttackedByTargetEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/combat/ReselectDefenderAttackedByTargetEffect.java
+@@ -77,7 +77,7 @@ public class ReselectDefenderAttackedByTargetEffect extends OneShotEffect {
+ 
+             Set<UUID> defenders = includePermanents ?
+                 game.getCombat().getDefenders() :
+-                game.getCombat().getAttackablePlayers(game).stream().collect(Collectors.toSet());
++                game.getCombat().getAttackablePlayers(game).stream().collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+ 
+             // Select the new defender
+             TargetDefender defender = new TargetDefender(defenders);
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/continuous/BecomesCreatureAllEffect.java b/Mage/src/main/java/mage/abilities/effects/common/continuous/BecomesCreatureAllEffect.java
+index 89492424..8f27ab9e 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/continuous/BecomesCreatureAllEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/continuous/BecomesCreatureAllEffect.java
+@@ -71,7 +71,7 @@ public class BecomesCreatureAllEffect extends ContinuousEffectImpl {
+ 
+     @Override
+     public boolean apply(Layer layer, SubLayer sublayer, Ability source, Game game) {
+-        Set<Permanent> affectedPermanents = new HashSet<>();
++        Set<Permanent> affectedPermanents = new java.util.LinkedHashSet<>();
+         if (getAffectedObjectsSet()) {
+             for (MageObjectReference ref : affectedObjectList) {
+                 affectedPermanents.add(ref.getPermanent(game));
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/continuous/ModifyObjectAllMultiZoneEffect.java b/Mage/src/main/java/mage/abilities/effects/common/continuous/ModifyObjectAllMultiZoneEffect.java
+index 3555ebe5..df409138 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/continuous/ModifyObjectAllMultiZoneEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/continuous/ModifyObjectAllMultiZoneEffect.java
+@@ -82,7 +82,7 @@ public class ModifyObjectAllMultiZoneEffect extends ContinuousEffectImpl {
+         Set<Card> affectedCards = controller.getGraveyard().stream()
+                 .map(game::getCard)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         // on Hand
+         controller.getHand().stream()
+                 .map(game::getCard)
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/counter/AddCounterChoiceSourceEffect.java b/Mage/src/main/java/mage/abilities/effects/common/counter/AddCounterChoiceSourceEffect.java
+index 1240b88c..0a4dd082 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/counter/AddCounterChoiceSourceEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/counter/AddCounterChoiceSourceEffect.java
+@@ -66,7 +66,7 @@ public class AddCounterChoiceSourceEffect extends OneShotEffect {
+                 this.counterTypes
+                         .stream()
+                         .map(counterType -> CardUtil.getTextWithFirstCharUpperCase(counterType.getName()))
+-                        .collect(Collectors.toSet())
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new))
+         );
+ 
+         if (!player.choose(Outcome.Neutral, counterChoice, game)) {
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/ruleModifying/CombatDamageByToughnessTargetEffect.java b/Mage/src/main/java/mage/abilities/effects/common/ruleModifying/CombatDamageByToughnessTargetEffect.java
+index a55bf533..e775c4b1 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/ruleModifying/CombatDamageByToughnessTargetEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/ruleModifying/CombatDamageByToughnessTargetEffect.java
+@@ -40,7 +40,7 @@ public class CombatDamageByToughnessTargetEffect extends ContinuousEffectImpl {
+         Set<Permanent> set = getTargetPointer().getTargets(game, source).stream()
+                 .map(game::getPermanent)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+ 
+         FilterCreaturePermanent filter = new FilterCreaturePermanent();
+         filter.add(new PermanentReferenceInCollectionPredicate(set, game));
+diff --git a/Mage/src/main/java/mage/abilities/effects/keyword/AirbendTargetEffect.java b/Mage/src/main/java/mage/abilities/effects/keyword/AirbendTargetEffect.java
+index dace0a88..2a548c3e 100644
+--- a/Mage/src/main/java/mage/abilities/effects/keyword/AirbendTargetEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/keyword/AirbendTargetEffect.java
+@@ -56,7 +56,7 @@ public class AirbendTargetEffect extends OneShotEffect {
+                 .stream()
+                 .map(uuid -> Optional.ofNullable((Card) game.getPermanent(uuid)).orElseGet(() -> game.getSpell(uuid)))
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         if (objects.isEmpty()) {
+             return false;
+         }
+diff --git a/Mage/src/main/java/mage/abilities/hint/common/DomainHint.java b/Mage/src/main/java/mage/abilities/hint/common/DomainHint.java
+index 0dfc98a2..33da9d4b 100644
+--- a/Mage/src/main/java/mage/abilities/hint/common/DomainHint.java
++++ b/Mage/src/main/java/mage/abilities/hint/common/DomainHint.java
+@@ -30,7 +30,7 @@ public enum DomainHint implements Hint {
+                         .getBasicLands()
+                         .stream()
+                         .filter(subType -> permanent.hasSubtype(subType, game))
+-                        .collect(Collectors.toSet()))
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new)))
+                 .flatMap(Collection::stream)
+                 .distinct()
+                 .map(SubType::getDescription)
+diff --git a/Mage/src/main/java/mage/abilities/keyword/ConspireAbility.java b/Mage/src/main/java/mage/abilities/keyword/ConspireAbility.java
+index 6349655d..10922ec1 100644
+--- a/Mage/src/main/java/mage/abilities/keyword/ConspireAbility.java
++++ b/Mage/src/main/java/mage/abilities/keyword/ConspireAbility.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.keyword;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Ability;
+ import mage.abilities.SpellAbility;
+ import mage.abilities.StaticAbility;
+@@ -79,7 +80,7 @@ public class ConspireAbility extends StaticAbility implements OptionalAdditional
+      */
+     public ConspireAbility(ConspireTargets conspireTargets) {
+         super(Zone.STACK, null);
+-        this.conspireId = UUID.randomUUID();
++        this.conspireId = IdUtil.newId();
+         reminderText = conspireTargets.getReminder();
+         this.conspireCost = new OptionalAdditionalCostImpl(
+                 keywordText, " ", reminderText,
+diff --git a/Mage/src/main/java/mage/abilities/keyword/CraftAbility.java b/Mage/src/main/java/mage/abilities/keyword/CraftAbility.java
+index 30d4932e..80c6c3b8 100644
+--- a/Mage/src/main/java/mage/abilities/keyword/CraftAbility.java
++++ b/Mage/src/main/java/mage/abilities/keyword/CraftAbility.java
+@@ -140,7 +140,7 @@ class CraftCost extends CostImpl {
+                     return game.getCard(uuid);
+                 })
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         player.moveCardsToExile(
+                 cards, source, game, true,
+                 CardUtil.getExileZoneId(game, sourceCard.getMainCard().getId(), sourceCard.getMainCard().getZoneChangeCounter(game)),
+diff --git a/Mage/src/main/java/mage/abilities/keyword/OfferingAbility.java b/Mage/src/main/java/mage/abilities/keyword/OfferingAbility.java
+index a4e5a792..e8be01a5 100644
+--- a/Mage/src/main/java/mage/abilities/keyword/OfferingAbility.java
++++ b/Mage/src/main/java/mage/abilities/keyword/OfferingAbility.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.keyword;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Ability;
+ import mage.abilities.SpellAbility;
+ import mage.abilities.StaticAbility;
+@@ -183,7 +184,7 @@ class OfferingAsThoughEffect extends AsThoughEffectImpl {
+                     game.getState().setValue("offering_" + card.getId(), true);
+                     Permanent offer = game.getPermanent(target.getFirstTarget());
+                     if (offer != null) {
+-                        UUID activationId = UUID.randomUUID();
++                        UUID activationId = IdUtil.newId();
+                         OfferingCostReductionEffect effect = new OfferingCostReductionEffect(activationId);
+                         effect.setTargetPointer(new FixedTarget(offer, game));
+                         game.addEffect(effect, source);
+diff --git a/Mage/src/main/java/mage/abilities/keyword/OverloadAbility.java b/Mage/src/main/java/mage/abilities/keyword/OverloadAbility.java
+index 65f08b7e..5b9567d4 100644
+--- a/Mage/src/main/java/mage/abilities/keyword/OverloadAbility.java
++++ b/Mage/src/main/java/mage/abilities/keyword/OverloadAbility.java
+@@ -101,7 +101,7 @@ class OverloadedEffect extends OneShotEffect {
+         innerEffect.setTargetPointer(new FixedTargets(
+                 target.possibleTargets(source.getControllerId(), source, game)
+                         .stream().map(id -> new MageObjectReference(id, game))
+-                        .collect(Collectors.toSet())));
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new))));
+         if (innerEffect instanceof OneShotEffect) {
+             return innerEffect.apply(game, source);
+         } else {
+diff --git a/Mage/src/main/java/mage/abilities/keyword/PlotAbility.java b/Mage/src/main/java/mage/abilities/keyword/PlotAbility.java
+index 93375e70..3fef7c6d 100644
+--- a/Mage/src/main/java/mage/abilities/keyword/PlotAbility.java
++++ b/Mage/src/main/java/mage/abilities/keyword/PlotAbility.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.keyword;
+ 
++import mage.util.IdUtil;
+ import mage.MageIdentifier;
+ import mage.MageObjectReference;
+ import mage.abilities.Ability;
+@@ -90,7 +91,7 @@ public class PlotAbility extends SpecialAction {
+     static UUID getPlotExileId(UUID playerId, Game game) {
+         UUID exileId = (UUID) game.getState().getValue("PlotExileId" + playerId.toString());
+         if (exileId == null) {
+-            exileId = UUID.randomUUID();
++            exileId = IdUtil.newId();
+             game.getState().setValue("PlotExileId" + playerId, exileId);
+         }
+         return exileId;
+diff --git a/Mage/src/main/java/mage/abilities/keyword/ProtectionAbility.java b/Mage/src/main/java/mage/abilities/keyword/ProtectionAbility.java
+index 3fc0f7e1..d7b419f6 100644
+--- a/Mage/src/main/java/mage/abilities/keyword/ProtectionAbility.java
++++ b/Mage/src/main/java/mage/abilities/keyword/ProtectionAbility.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.keyword;
+ 
++import mage.util.IdUtil;
+ import mage.MageObject;
+ import mage.ObjectColor;
+ import mage.abilities.StaticAbility;
+@@ -110,7 +111,7 @@ public class ProtectionAbility extends StaticAbility {
+                 // make fake permanent cause it checked before real permanent create
+                 // warning, Token don't have controllerId info, so it can be a problem here
+                 // TODO: wtf, possible bugged for filters that checking controller/player (if so then use with controllerId param)
+-                PermanentToken fakePermanent = new PermanentToken((Token) source, UUID.randomUUID(), game);
++                PermanentToken fakePermanent = new PermanentToken((Token) source, IdUtil.newId(), game);
+                 return !((FilterCard) filter).match(fakePermanent, game);
+             }
+             return true;
+diff --git a/Mage/src/main/java/mage/abilities/keyword/SuspendAbility.java b/Mage/src/main/java/mage/abilities/keyword/SuspendAbility.java
+index 47408ef3..3c314be1 100644
+--- a/Mage/src/main/java/mage/abilities/keyword/SuspendAbility.java
++++ b/Mage/src/main/java/mage/abilities/keyword/SuspendAbility.java
+@@ -1,5 +1,6 @@
+ package mage.abilities.keyword;
+ 
++import mage.util.IdUtil;
+ import mage.MageIdentifier;
+ import mage.MageObjectReference;
+ import mage.abilities.Ability;
+@@ -201,7 +202,7 @@ public class SuspendAbility extends SpecialAction {
+     public static UUID getSuspendExileId(UUID controllerId, Game game) {
+         UUID exileId = (UUID) game.getState().getValue("SuspendExileId" + controllerId.toString());
+         if (exileId == null) {
+-            exileId = UUID.randomUUID();
++            exileId = IdUtil.newId();
+             game.getState().setValue("SuspendExileId" + controllerId, exileId);
+         }
+         return exileId;
+diff --git a/Mage/src/main/java/mage/cards/CardImpl.java b/Mage/src/main/java/mage/cards/CardImpl.java
+index 2fb28158..adde91f5 100644
+--- a/Mage/src/main/java/mage/cards/CardImpl.java
++++ b/Mage/src/main/java/mage/cards/CardImpl.java
+@@ -1,5 +1,6 @@
+ package mage.cards;
+ 
++import mage.util.IdUtil;
+ import mage.MageInt;
+ import mage.MageObject;
+ import mage.MageObjectImpl;
+@@ -144,7 +145,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
+ 
+     @Override
+     public void assignNewId() {
+-        this.objectId = UUID.randomUUID();
++        this.objectId = IdUtil.newId();
+         this.abilities.newOriginalId();
+         this.abilities.setSourceId(objectId);
+         if (this.spellAbility != null) {
+diff --git a/Mage/src/main/java/mage/cards/CardsImpl.java b/Mage/src/main/java/mage/cards/CardsImpl.java
+index c0e8b272..e9f01a6e 100644
+--- a/Mage/src/main/java/mage/cards/CardsImpl.java
++++ b/Mage/src/main/java/mage/cards/CardsImpl.java
+@@ -83,11 +83,14 @@ public class CardsImpl extends LinkedHashSet<UUID> implements Cards, Serializabl
+         }
+ 
+         // necessary if permanent tokens are in the collection
+-        Set<MageObject> cardsForRandomPick = this
++        // Commander AI Lab (engine patch 0013): pick from the collection's own order (insertion order, e.g. the
++        // order cards entered the hand), not from a HashSet of objects: objects hash by identity, so the same
++        // seeded index picked a different card from the same hand in another run.
++        List<MageObject> cardsForRandomPick = this
+                 .stream().map(game::getObject)
+                 .filter(Objects::nonNull)
+                 .filter(Card.class::isInstance)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toList());
+ 
+         return (Card) RandomUtil.randomFromCollection(cardsForRandomPick);
+     }
+diff --git a/Mage/src/main/java/mage/cards/decks/Deck.java b/Mage/src/main/java/mage/cards/decks/Deck.java
+index ca85c8b1..9387a5a0 100644
+--- a/Mage/src/main/java/mage/cards/decks/Deck.java
++++ b/Mage/src/main/java/mage/cards/decks/Deck.java
+@@ -91,7 +91,18 @@ public class Deck implements Serializable, Copyable<Deck> {
+                     break main;
+                 }
+ 
+-                Card card = createCard(deckCardInfo, mockCards, cardInfoCache);
++                // Commander AI Lab (engine patch 0013): in a seeded join each card gets its ids from its own child
++                // stream, so one-time work done while creating a card (caches, lazy objects) cannot shift the ids
++                // of the cards after it
++                Object previousIds = mage.util.IdUtil.beginChild("main" + totalCards);
++                Card card;
++                try {
++                    card = createCard(deckCardInfo, mockCards, cardInfoCache);
++                } finally {
++                    if (previousIds != null) {
++                        mage.util.IdUtil.restore(previousIds);
++                    }
++                }
+                 if (card != null) {
+                     deck.cards.add(card);
+                     totalCards++;
+@@ -108,7 +119,15 @@ public class Deck implements Serializable, Copyable<Deck> {
+                 if (totalCards > MAX_CARDS_PER_DECK) {
+                     break side;
+                 }
+-                Card card = createCard(deckCardInfo, mockCards, cardInfoCache);
++                Object previousIds = mage.util.IdUtil.beginChild("side" + totalCards); // patch 0013, as above
++                Card card;
++                try {
++                    card = createCard(deckCardInfo, mockCards, cardInfoCache);
++                } finally {
++                    if (previousIds != null) {
++                        mage.util.IdUtil.restore(previousIds);
++                    }
++                }
+                 if (card != null) {
+                     deck.sideboard.add(card);
+                     totalCards++;
+diff --git a/Mage/src/main/java/mage/choices/ChoiceLandType.java b/Mage/src/main/java/mage/choices/ChoiceLandType.java
+index 78a07e45..c8450033 100644
+--- a/Mage/src/main/java/mage/choices/ChoiceLandType.java
++++ b/Mage/src/main/java/mage/choices/ChoiceLandType.java
+@@ -11,7 +11,7 @@ public class ChoiceLandType extends ChoiceImpl {
+ 
+     public ChoiceLandType() {
+         super(true);
+-        this.setChoices(SubType.getLandTypes().stream().map(SubType::toString).collect(Collectors.toSet()));
++        this.setChoices(SubType.getLandTypes().stream().map(SubType::toString).collect(Collectors.toCollection(java.util.LinkedHashSet::new)));
+         this.message = "Choose a land type";
+     }
+ 
+diff --git a/Mage/src/main/java/mage/choices/VoteHandler.java b/Mage/src/main/java/mage/choices/VoteHandler.java
+index 090684ac..3538a354 100644
+--- a/Mage/src/main/java/mage/choices/VoteHandler.java
++++ b/Mage/src/main/java/mage/choices/VoteHandler.java
+@@ -174,7 +174,7 @@ public abstract class VoteHandler<T> {
+                 .stream()
+                 .filter(e -> e.getValue() >= max)
+                 .map(Map.Entry::getKey)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     public Set<UUID> getDidntVote(UUID playerId) {
+@@ -187,6 +187,6 @@ public abstract class VoteHandler<T> {
+                 .filter(e -> e.getValue() != null && !e.getValue().isEmpty())
+                 .filter(e -> !e.getValue().stream().allMatch(playerMap.get(playerId)::contains))
+                 .map(Map.Entry::getKey)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
+diff --git a/Mage/src/main/java/mage/constants/PartnerVariantType.java b/Mage/src/main/java/mage/constants/PartnerVariantType.java
+index ebe05704..3e094654 100644
+--- a/Mage/src/main/java/mage/constants/PartnerVariantType.java
++++ b/Mage/src/main/java/mage/constants/PartnerVariantType.java
+@@ -35,7 +35,7 @@ public enum PartnerVariantType {
+         return CardUtil
+                 .castStream(card.getAbilities(), PartnerVariantAbility.class)
+                 .map(PartnerVariantAbility::getType)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     public static boolean checkCommanders(Card commander1, Card commander2) {
+diff --git a/Mage/src/main/java/mage/designations/Designation.java b/Mage/src/main/java/mage/designations/Designation.java
+index cb76e274..ac6fe949 100644
+--- a/Mage/src/main/java/mage/designations/Designation.java
++++ b/Mage/src/main/java/mage/designations/Designation.java
+@@ -1,5 +1,6 @@
+ package mage.designations;
+ 
++import mage.util.IdUtil;
+ import mage.MageInt;
+ import mage.MageObject;
+ import mage.MageObjectImpl;
+@@ -38,7 +39,7 @@ public abstract class Designation extends MageObjectImpl {
+     }
+ 
+     public Designation(DesignationType designationType, boolean unique) {
+-        super(UUID.randomUUID());
++        super(IdUtil.newId());
+         this.designationType = designationType;
+         this.unique = unique;
+         this.name = designationType.toString();
+diff --git a/Mage/src/main/java/mage/filter/predicate/permanent/PermanentReferenceInCollectionPredicate.java b/Mage/src/main/java/mage/filter/predicate/permanent/PermanentReferenceInCollectionPredicate.java
+index 920fb75c..dcef72f1 100644
+--- a/Mage/src/main/java/mage/filter/predicate/permanent/PermanentReferenceInCollectionPredicate.java
++++ b/Mage/src/main/java/mage/filter/predicate/permanent/PermanentReferenceInCollectionPredicate.java
+@@ -24,7 +24,7 @@ public class PermanentReferenceInCollectionPredicate implements Predicate<Perman
+         this.references = permanents
+                 .stream()
+                 .map(p -> new MageObjectReference(p, game))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     @Override
+diff --git a/Mage/src/main/java/mage/game/Game.java b/Mage/src/main/java/mage/game/Game.java
+index 015e48fa..774fd22d 100644
+--- a/Mage/src/main/java/mage/game/Game.java
++++ b/Mage/src/main/java/mage/game/Game.java
+@@ -717,7 +717,7 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
+                 .map(this::getCard)
+                 .filter(Objects::nonNull)
+                 .filter(card -> Zone.COMMAND.equals(this.getState().getZone(card.getId())))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     /**
+@@ -729,7 +729,7 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
+      * @return
+      */
+     default Set<Card> getCommanderCardsFromAnyZones(Player player, CommanderCardType commanderCardType, Zone... searchZones) {
+-        Set<Zone> needZones = Arrays.stream(searchZones).collect(Collectors.toSet());
++        Set<Zone> needZones = Arrays.stream(searchZones).collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         if (needZones.isEmpty()) {
+             throw new IllegalArgumentException("Empty zones list in searching commanders");
+         }
+@@ -737,8 +737,8 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
+         Set<Card> needCommandersCards = needCommandersIds.stream()
+                 .map(this::getCard)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
+-        Set<Card> res = new HashSet<>();
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
++        Set<Card> res = new java.util.LinkedHashSet<>();
+ 
+         // hand
+         if (needZones.contains(Zone.ALL) || needZones.contains(Zone.HAND)) {
+diff --git a/Mage/src/main/java/mage/game/GameCommanderImpl.java b/Mage/src/main/java/mage/game/GameCommanderImpl.java
+index 78a5c5f9..05b9744d 100644
+--- a/Mage/src/main/java/mage/game/GameCommanderImpl.java
++++ b/Mage/src/main/java/mage/game/GameCommanderImpl.java
+@@ -105,7 +105,7 @@ public abstract class GameCommanderImpl extends GameImpl {
+                 continue;
+             }
+             // add new commanders
+-            Set<Card> commanders = new HashSet<>();
++            Set<Card> commanders = new java.util.LinkedHashSet<>();
+             for (UUID cardId : player.getSideboard()) {
+                 Card card = this.getCard(cardId);
+                 if (card == null) {
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index 52a76ece..123c5160 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -1116,9 +1116,16 @@ public abstract class GameImpl implements Game {
+         if (gameOptions != null && gameOptions.randomSeed != 0) {
+             RandomUtil.setSeed(gameOptions.randomSeed);
+         }
+-        if (state.getPlayers().values().iterator().hasNext()) {
+-            init(choosingPlayerId);
+-            play(startingPlayerId);
++        // Commander AI Lab (engine patch 0013): in a seeded game, objects created on the game thread (tokens,
++        // copies, effects, abilities) get ids from the game's seeded stream, so id-keyed hash orders repeat.
++        Object previousIds = IdUtil.begin(gameOptions == null ? 0 : gameOptions.randomSeed, "game");
++        try {
++            if (state.getPlayers().values().iterator().hasNext()) {
++                init(choosingPlayerId);
++                play(startingPlayerId);
++            }
++        } finally {
++            IdUtil.restore(previousIds);
+         }
+     }
+ 
+@@ -1314,11 +1321,11 @@ public abstract class GameImpl implements Game {
+         state.addAbility(new SimpleStaticAbility(Zone.ALL, new FinalityCounterEffect()), null);
+ 
+         // Handle companions
+-        Map<Player, Card> playerCompanionMap = new HashMap<>();
++        Map<Player, Card> playerCompanionMap = new java.util.LinkedHashMap<>();
+         for (Player player : state.getPlayers().values()) {
+             // Make a list of legal companions present in the sideboard
+-            Set<Card> cards = new HashSet<>(player.getLibrary().getCards(this));
+-            Set<Card> potentialCompanions = new HashSet<>();
++            Set<Card> cards = new java.util.LinkedHashSet<>(player.getLibrary().getCards(this));
++            Set<Card> potentialCompanions = new java.util.LinkedHashSet<>();
+             for (Card card : player.getSideboard().getUniqueCards(this)) {
+                 for (Ability ability : card.getAbilities(this)) {
+                     if (ability instanceof CompanionAbility) {
+@@ -2516,7 +2523,7 @@ public abstract class GameImpl implements Game {
+             if (commanderIds.isEmpty()) {
+                 continue;
+             }
+-            Set<Card> commanders = new HashSet<>();
++            Set<Card> commanders = new java.util.LinkedHashSet<>();
+             Cards toMove = new CardsImpl();
+             player.getGraveyard()
+                     .stream()
+@@ -2556,7 +2563,7 @@ public abstract class GameImpl implements Game {
+         //
+         // Copied cards can be stored in GameState.copiedCards or in game state value (until LKI rework)
+         // Copied cards list contains all parts of split/adventure/mdfc
+-        Set<Card> allCopiedCards = new HashSet<>();
++        Set<Card> allCopiedCards = new java.util.LinkedHashSet<>();
+         allCopiedCards.addAll(this.getState().getCopiedCards());
+         Map<String, Object> stateSavedCopiedCards = this.getState().getValues(GameState.COPIED_CARD_KEY);
+         allCopiedCards.addAll(stateSavedCopiedCards.values()
+@@ -2565,7 +2572,7 @@ public abstract class GameImpl implements Game {
+                 .filter(Objects::nonNull)
+                 .collect(Collectors.toList())
+         );
+-        Set<Card> copiedCardsToRemove = new HashSet<>();
++        Set<Card> copiedCardsToRemove = new java.util.LinkedHashSet<>();
+         for (Card copiedCard : allCopiedCards) {
+             // 1. Zone must be checked from main card only cause mdf parts can have different zones
+             //    (one side on battlefield, another side on outside)
+@@ -3452,7 +3459,7 @@ public abstract class GameImpl implements Game {
+             return;
+         }
+         //20100423 - 800.4a
+-        Set<Card> toOutside = new HashSet<>();
++        Set<Card> toOutside = new java.util.LinkedHashSet<>();
+         for (Iterator<Permanent> it = getBattlefield().getAllPermanents().iterator(); it.hasNext(); ) {
+             Permanent perm = it.next();
+             if (perm.isOwnedBy(playerId)) {
+@@ -3972,7 +3979,7 @@ public abstract class GameImpl implements Game {
+         if (cards == null) {
+             return;
+         }
+-        Set<Card> set = new HashSet<>(cards);
++        Set<Card> set = new java.util.LinkedHashSet<>(cards);
+         loadCards(set, ownerId);
+     }
+ 
+diff --git a/Mage/src/main/java/mage/game/GameTinyLeadersImpl.java b/Mage/src/main/java/mage/game/GameTinyLeadersImpl.java
+index 1e76c198..36ff8ca8 100644
+--- a/Mage/src/main/java/mage/game/GameTinyLeadersImpl.java
++++ b/Mage/src/main/java/mage/game/GameTinyLeadersImpl.java
+@@ -62,7 +62,7 @@ public abstract class GameTinyLeadersImpl extends GameImpl {
+                     // create new commander
+                     commander = getCommanderCard(commanderName, player.getId());
+                     if (commander != null) {
+-                        Set<Card> cards = new HashSet<>();
++                        Set<Card> cards = new java.util.LinkedHashSet<>();
+                         cards.add(commander);
+                         this.loadCards(cards, playerId);
+                         player.addCommanderId(commander.getId());
+diff --git a/Mage/src/main/java/mage/game/ZonesHandler.java b/Mage/src/main/java/mage/game/ZonesHandler.java
+index 6bf40ff0..d8b42b34 100644
+--- a/Mage/src/main/java/mage/game/ZonesHandler.java
++++ b/Mage/src/main/java/mage/game/ZonesHandler.java
+@@ -28,8 +28,8 @@ public final class ZonesHandler {
+         if (maybeRemoveFromSourceZone(info, game, source)) {
+             placeInDestinationZone(info, 0, source, game);
+             // create a group zone change event if a card is moved to stack for casting (it's always only one card, but some effects check for group events (one or more xxx))
+-            Set<Card> cards = new HashSet<>();
+-            Set<PermanentToken> tokens = new HashSet<>();
++            Set<Card> cards = new java.util.LinkedHashSet<>();
++            Set<PermanentToken> tokens = new java.util.LinkedHashSet<>();
+             Card targetCard = getTargetCard(game, info.event.getTargetId());
+             if (targetCard instanceof PermanentToken) {
+                 tokens.add((PermanentToken) targetCard);
+diff --git a/Mage/src/main/java/mage/game/combat/Combat.java b/Mage/src/main/java/mage/game/combat/Combat.java
+index 706cbf56..53c847be 100644
+--- a/Mage/src/main/java/mage/game/combat/Combat.java
++++ b/Mage/src/main/java/mage/game/combat/Combat.java
+@@ -511,7 +511,7 @@ public class Combat implements Serializable, Copyable<Combat> {
+                         .map(game::getPlayer)
+                         .filter(Objects::nonNull)
+                         .map(Player::getId)
+-                        .collect(Collectors.toSet()));
++                        .collect(Collectors.toCollection(java.util.LinkedHashSet::new)));
+             }
+             if (!mustAttack) {
+                 continue;
+diff --git a/Mage/src/main/java/mage/game/command/CommandObjectImpl.java b/Mage/src/main/java/mage/game/command/CommandObjectImpl.java
+index a06b6f4e..93b4a297 100644
+--- a/Mage/src/main/java/mage/game/command/CommandObjectImpl.java
++++ b/Mage/src/main/java/mage/game/command/CommandObjectImpl.java
+@@ -1,5 +1,6 @@
+ package mage.game.command;
+ 
++import mage.util.IdUtil;
+ import mage.game.permanent.token.TokenImpl;
+ import mage.util.GameLog;
+ 
+@@ -20,7 +21,7 @@ public abstract class CommandObjectImpl implements CommandObject {
+     private int imageNumber;
+ 
+     public CommandObjectImpl(String name) {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.name = name;
+     }
+ 
+@@ -91,7 +92,7 @@ public abstract class CommandObjectImpl implements CommandObject {
+ 
+     @Override
+     public void assignNewId() {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+     }
+ 
+     @Override
+diff --git a/Mage/src/main/java/mage/game/command/DungeonRoom.java b/Mage/src/main/java/mage/game/command/DungeonRoom.java
+index 121264ce..24fe7cb7 100644
+--- a/Mage/src/main/java/mage/game/command/DungeonRoom.java
++++ b/Mage/src/main/java/mage/game/command/DungeonRoom.java
+@@ -1,5 +1,6 @@
+ package mage.game.command;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.TriggeredAbility;
+ import mage.abilities.TriggeredAbilityImpl;
+ import mage.abilities.effects.Effect;
+@@ -28,7 +29,7 @@ public class DungeonRoom {
+     private final RoomTriggeredAbility roomTriggeredAbility;
+ 
+     public DungeonRoom(String name, Effect... effects) {
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.name = name;
+         roomTriggeredAbility = new RoomTriggeredAbility(this, effects);
+     }
+diff --git a/Mage/src/main/java/mage/game/draft/DraftPlayer.java b/Mage/src/main/java/mage/game/draft/DraftPlayer.java
+index 5f02a960..9091ffce 100644
+--- a/Mage/src/main/java/mage/game/draft/DraftPlayer.java
++++ b/Mage/src/main/java/mage/game/draft/DraftPlayer.java
+@@ -42,7 +42,7 @@ public class DraftPlayer {
+ 
+     public void prepareDeck() {
+         if (!hiddenCards.isEmpty()) {
+-            Set<Card> cardsToDeck = new HashSet<>();
++            Set<Card> cardsToDeck = new java.util.LinkedHashSet<>();
+             for (Card card : deck.getSideboard()) {
+                 if (!hiddenCards.contains(card.getId())) {
+                     cardsToDeck.add(card);
+diff --git a/Mage/src/main/java/mage/game/events/BatchEvent.java b/Mage/src/main/java/mage/game/events/BatchEvent.java
+index 704f1f5e..9eae01c8 100644
+--- a/Mage/src/main/java/mage/game/events/BatchEvent.java
++++ b/Mage/src/main/java/mage/game/events/BatchEvent.java
+@@ -79,21 +79,21 @@ public abstract class BatchEvent<T extends GameEvent> extends GameEvent {
+         return events.stream()
+                 .map(GameEvent::getTargetId)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     public Set<UUID> getSourceIds() {
+         return events.stream()
+                 .map(GameEvent::getSourceId)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     public Set<UUID> getPlayerIds() {
+         return events.stream()
+                 .map(GameEvent::getPlayerId)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     @Override
+diff --git a/Mage/src/main/java/mage/game/events/CreateTokenEvent.java b/Mage/src/main/java/mage/game/events/CreateTokenEvent.java
+index 6daac509..ac974c13 100644
+--- a/Mage/src/main/java/mage/game/events/CreateTokenEvent.java
++++ b/Mage/src/main/java/mage/game/events/CreateTokenEvent.java
+@@ -10,7 +10,7 @@ import java.util.UUID;
+ 
+ public class CreateTokenEvent extends GameEvent {
+ 
+-    private final Map<Token, Integer> tokens = new HashMap<>();
++    private final Map<Token, Integer> tokens = new java.util.LinkedHashMap<>();
+ 
+     /**
+      * Multiple tokens per event (Double Season and other effects can change amount and tokens list with it)
+diff --git a/Mage/src/main/java/mage/game/events/CreatedTokensEvent.java b/Mage/src/main/java/mage/game/events/CreatedTokensEvent.java
+index d7259568..65a37731 100644
+--- a/Mage/src/main/java/mage/game/events/CreatedTokensEvent.java
++++ b/Mage/src/main/java/mage/game/events/CreatedTokensEvent.java
+@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
+  */
+ public class CreatedTokensEvent extends GameEvent {
+ 
+-    private final Set<PermanentToken> createdTokens = new HashSet<>();
++    private final Set<PermanentToken> createdTokens = new java.util.LinkedHashSet<>();
+ 
+     private CreatedTokensEvent(UUID playerId, Set<PermanentToken> createdTokens, Ability source) {
+         super(EventType.CREATED_TOKENS, playerId, source, playerId);
+diff --git a/Mage/src/main/java/mage/game/match/MatchImpl.java b/Mage/src/main/java/mage/game/match/MatchImpl.java
+index 0e0e2b1d..853143dc 100644
+--- a/Mage/src/main/java/mage/game/match/MatchImpl.java
++++ b/Mage/src/main/java/mage/game/match/MatchImpl.java
+@@ -197,10 +197,21 @@ public abstract class MatchImpl implements Match {
+         shufflePlayers();
+         for (MatchPlayer matchPlayer : this.players) {
+             if (!matchPlayer.hasQuit() && matchPlayer.getDeck() != null) {
+-                matchPlayer.getPlayer().init(game);
+-                game.loadCards(matchPlayer.getDeck().getCards(), matchPlayer.getPlayer().getId());
+-                game.loadCards(matchPlayer.getDeck().getSideboard(), matchPlayer.getPlayer().getId());
+-                game.addPlayer(matchPlayer.getPlayer(), matchPlayer.getDeck()); // TODO: keeps old player?!
++                // Commander AI Lab (engine patch 0013): players are set up here in shuffled order (before the game's
++                // seed is applied), so in a seeded match each player's objects come from that player's own id stream
++                Object previousIds = mage.util.IdUtil.isScoped()
++                        ? mage.util.IdUtil.begin(options.getRandomSeed(), "setup:" + matchPlayer.getName())
++                        : null;
++                try {
++                    matchPlayer.getPlayer().init(game);
++                    game.loadCards(matchPlayer.getDeck().getCards(), matchPlayer.getPlayer().getId());
++                    game.loadCards(matchPlayer.getDeck().getSideboard(), matchPlayer.getPlayer().getId());
++                    game.addPlayer(matchPlayer.getPlayer(), matchPlayer.getDeck()); // TODO: keeps old player?!
++                } finally {
++                    if (previousIds != null) {
++                        mage.util.IdUtil.restore(previousIds);
++                    }
++                }
+                 // time limits
+                 matchPlayer.getPlayer().setBufferTimeLeft(options.getMatchBufferTime().getBufferSecs());
+                 if (games.isEmpty()) {
+diff --git a/Mage/src/main/java/mage/game/permanent/PermanentImpl.java b/Mage/src/main/java/mage/game/permanent/PermanentImpl.java
+index 10585d52..9e9dd64b 100644
+--- a/Mage/src/main/java/mage/game/permanent/PermanentImpl.java
++++ b/Mage/src/main/java/mage/game/permanent/PermanentImpl.java
+@@ -1,5 +1,6 @@
+ package mage.game.permanent;
+ 
++import mage.util.IdUtil;
+ import mage.*;
+ import mage.abilities.Abilities;
+ import mage.abilities.AbilitiesImpl;
+@@ -2241,7 +2242,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
+             Set<MageObjectReference> morSet = new HashSet<>();
+             morSet.add(new MageObjectReference(this, game));
+             morSet.add(new MageObjectReference(fightTarget, game));
+-            String data = UUID.randomUUID().toString();
++            String data = IdUtil.newId().toString();
+             game.getState().setValue("batchFight_" + data, morSet);
+             game.fireEvent(GameEvent.getEvent(GameEvent.EventType.BATCH_FIGHT, getId(), source, source.getControllerId(), data, 0));
+         }
+diff --git a/Mage/src/main/java/mage/game/permanent/token/AshiokNightmareMuseToken.java b/Mage/src/main/java/mage/game/permanent/token/AshiokNightmareMuseToken.java
+index 707718dc..ada306c9 100644
+--- a/Mage/src/main/java/mage/game/permanent/token/AshiokNightmareMuseToken.java
++++ b/Mage/src/main/java/mage/game/permanent/token/AshiokNightmareMuseToken.java
+@@ -73,7 +73,7 @@ class AshiokNightmareMuseTokenEffect extends OneShotEffect {
+                 .map(Player::getLibrary)
+                 .map(library -> library.getTopCards(game, 2))
+                 .flatMap(Collection::stream)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         return player.moveCards(cards, Zone.EXILED, source, game);
+     }
+ }
+\ No newline at end of file
+diff --git a/Mage/src/main/java/mage/game/permanent/token/TokenImpl.java b/Mage/src/main/java/mage/game/permanent/token/TokenImpl.java
+index 593d8219..6973a69b 100644
+--- a/Mage/src/main/java/mage/game/permanent/token/TokenImpl.java
++++ b/Mage/src/main/java/mage/game/permanent/token/TokenImpl.java
+@@ -277,7 +277,7 @@ public abstract class TokenImpl extends MageObjectImpl implements Token {
+             return;
+         }
+ 
+-        Set<PermanentToken> allAddedTokens = new HashSet<>();
++        Set<PermanentToken> allAddedTokens = new java.util.LinkedHashSet<>();
+         for (Map.Entry<Token, Integer> entry : event.getTokens().entrySet()) {
+             Token token = entry.getKey();
+             int amount = entry.getValue();
+diff --git a/Mage/src/main/java/mage/game/turn/TurnMod.java b/Mage/src/main/java/mage/game/turn/TurnMod.java
+index bd123c43..cd634b94 100644
+--- a/Mage/src/main/java/mage/game/turn/TurnMod.java
++++ b/Mage/src/main/java/mage/game/turn/TurnMod.java
+@@ -1,5 +1,6 @@
+ package mage.game.turn;
+ 
++import mage.util.IdUtil;
+ import mage.abilities.Ability;
+ import mage.constants.PhaseStep;
+ import mage.constants.TurnPhase;
+@@ -83,7 +84,7 @@ public class TurnMod implements Serializable, Copyable<TurnMod> {
+ 
+     public TurnMod(UUID playerId) {
+         // TODO: delete
+-        this.id = UUID.randomUUID();
++        this.id = IdUtil.newId();
+         this.playerId = playerId;
+     }
+ 
+diff --git a/Mage/src/main/java/mage/players/PlayerImpl.java b/Mage/src/main/java/mage/players/PlayerImpl.java
+index 067170ff..00212ba2 100644
+--- a/Mage/src/main/java/mage/players/PlayerImpl.java
++++ b/Mage/src/main/java/mage/players/PlayerImpl.java
+@@ -1,5 +1,6 @@
+ package mage.players;
+ 
++import mage.util.IdUtil;
+ import java.io.Serializable;
+ import java.util.*;
+ import java.util.Map.Entry;
+@@ -202,7 +203,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+     protected final List<List<Mana>> availableTriggeredManaList = new ArrayList<>();
+ 
+     protected PlayerImpl(String name, RangeOfInfluence range) {
+-        this(UUID.randomUUID());
++        this(IdUtil.newId());
+         this.name = name;
+         this.range = range;
+         hand = new CardsImpl();
+@@ -1058,7 +1059,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+             if (!anyOrder) {
+                 // random order
+                 List<UUID> ids = new ArrayList<>(cards);
+-                Collections.shuffle(ids);
++                Collections.shuffle(ids, RandomUtil.getRandom()); // Commander AI Lab (patch 0013): the game's seeded generator
+                 for (UUID id : ids) {
+                     moveObjectToLibrary(id, source, game, false);
+                 }
+@@ -1201,7 +1202,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+             if (!anyOrder) {
+                 // random order
+                 List<UUID> ids = new ArrayList<>(cards);
+-                Collections.shuffle(ids);
++                Collections.shuffle(ids, RandomUtil.getRandom()); // Commander AI Lab (patch 0013): the game's seeded generator
+                 for (UUID id : ids) {
+                     moveObjectToLibrary(id, source, game, true);
+                 }
+@@ -3039,11 +3040,12 @@ public abstract class PlayerImpl implements Player, Serializable {
+ 
+     @Override
+     public boolean seekCard(FilterCard filter, Ability source, Game game) {
+-        Set<Card> cards = this.getLibrary()
++        // Commander AI Lab (patch 0013): library order, not a HashSet of cards (identity hash order)
++        List<Card> cards = this.getLibrary()
+                 .getCards(game)
+                 .stream()
+                 .filter(card -> filter.match(card, getId(), source, game))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toList());
+         Card card = RandomUtil.randomFromCollection(cards);
+         if (card == null) {
+             return false;
+@@ -3279,7 +3281,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+ 
+         Choice choice = new ChoiceImpl(true);
+         choice.setMessage("Choose which die roll result to keep (the rest will be ignored)");
+-        choice.setChoices(choices.stream().sorted().map(Object::toString).collect(Collectors.toSet()));
++        choice.setChoices(choices.stream().sorted().map(Object::toString).collect(Collectors.toCollection(java.util.LinkedHashSet::new)));
+ 
+         this.choose(Outcome.Neutral, choice, game);
+         Object defaultChoice = choices.iterator().next();
+@@ -5040,7 +5042,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+ 
+     @Override
+     public boolean moveCards(Card card, Zone toZone, Ability source, Game game, boolean tapped, boolean faceDown, boolean byOwner, List<UUID> appliedEffects) {
+-        Set<Card> cardList = new HashSet<>();
++        Set<Card> cardList = new java.util.LinkedHashSet<>();
+         if (card != null) {
+             cardList.add(card);
+         }
+@@ -5196,7 +5198,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+ 
+     @Override
+     public boolean moveCardsToExile(Card card, Ability source, Game game, boolean withName, UUID exileId, String exileZoneName) {
+-        Set<Card> cards = new HashSet<>();
++        Set<Card> cards = new java.util.LinkedHashSet<>();
+         if (card != null) {
+             cards.add(card);
+         }
+diff --git a/Mage/src/main/java/mage/target/Target.java b/Mage/src/main/java/mage/target/Target.java
+index e8c17ff9..ab1fa830 100644
+--- a/Mage/src/main/java/mage/target/Target.java
++++ b/Mage/src/main/java/mage/target/Target.java
+@@ -118,7 +118,7 @@ public interface Target extends Copyable<Target>, Serializable {
+         // do not override
+         return possibleTargets(sourceControllerId, source, game).stream()
+                 .filter(id -> cards == null || cards.contains(id))
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     /**
+@@ -154,7 +154,7 @@ public interface Target extends Copyable<Target>, Serializable {
+                     }
+                     return true;
+                 })
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     /**
+diff --git a/Mage/src/main/java/mage/target/TargetAmount.java b/Mage/src/main/java/mage/target/TargetAmount.java
+index 9fcba18d..78213bcd 100644
+--- a/Mage/src/main/java/mage/target/TargetAmount.java
++++ b/Mage/src/main/java/mage/target/TargetAmount.java
+@@ -231,7 +231,7 @@ public abstract class TargetAmount extends TargetImpl {
+                 if (t.remainingAmount > 0) {
+                     if (possibleTargets.size() > 1) {
+                         // don't use that target again
+-                        Set<UUID> newPossibleTargets = possibleTargets.stream().filter(newTarget -> !usedTargets.contains(newTarget)).collect(Collectors.toSet());
++                        Set<UUID> newPossibleTargets = possibleTargets.stream().filter(newTarget -> !usedTargets.contains(newTarget)).collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+                         addTargets(t, newPossibleTargets, options, source, game);
+                     }
+                 } else {
+diff --git a/Mage/src/main/java/mage/target/TargetSpell.java b/Mage/src/main/java/mage/target/TargetSpell.java
+index 45d11a6a..3cf3f68d 100644
+--- a/Mage/src/main/java/mage/target/TargetSpell.java
++++ b/Mage/src/main/java/mage/target/TargetSpell.java
+@@ -72,7 +72,7 @@ public class TargetSpell extends TargetObject {
+         Set<UUID> possibleTargets = game.getStack().stream()
+                 .filter(stackObject -> canBeChosen(stackObject, sourceControllerId, source, game))
+                 .map(StackObject::getId)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         return keepValidPossibleTargets(possibleTargets, sourceControllerId, source, game);
+     }
+ 
+diff --git a/Mage/src/main/java/mage/target/common/TargetCardWithDifferentNameInLibrary.java b/Mage/src/main/java/mage/target/common/TargetCardWithDifferentNameInLibrary.java
+index c8872636..a10c0483 100644
+--- a/Mage/src/main/java/mage/target/common/TargetCardWithDifferentNameInLibrary.java
++++ b/Mage/src/main/java/mage/target/common/TargetCardWithDifferentNameInLibrary.java
+@@ -46,7 +46,7 @@ public class TargetCardWithDifferentNameInLibrary extends TargetCardInLibrary {
+         return this.keepValidPossibleTargets(
+             possibleTargets.stream()
+                 .filter(c -> existingTargets.stream().noneMatch(t -> CardUtil.haveSameNames(game.getCard(c), game.getCard(t))))
+-                .collect(Collectors.toSet()),
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new)),
+         sourceControllerId, source, game);
+     }
+ }
+diff --git a/Mage/src/main/java/mage/target/common/TargetPermanentAmount.java b/Mage/src/main/java/mage/target/common/TargetPermanentAmount.java
+index 2b963c75..aca6be3e 100644
+--- a/Mage/src/main/java/mage/target/common/TargetPermanentAmount.java
++++ b/Mage/src/main/java/mage/target/common/TargetPermanentAmount.java
+@@ -107,7 +107,7 @@ public class TargetPermanentAmount extends TargetAmount {
+                 .getActivePermanents(filter, sourceControllerId, source, game)
+                 .stream()
+                 .map(Permanent::getId)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         return keepValidPossibleTargets(possibleTargets, sourceControllerId, source, game);
+     }
+ 
+diff --git a/Mage/src/main/java/mage/target/common/TargetTappedPermanentAsYouCast.java b/Mage/src/main/java/mage/target/common/TargetTappedPermanentAsYouCast.java
+index db7f0355..812ad477 100644
+--- a/Mage/src/main/java/mage/target/common/TargetTappedPermanentAsYouCast.java
++++ b/Mage/src/main/java/mage/target/common/TargetTappedPermanentAsYouCast.java
+@@ -33,7 +33,7 @@ public class TargetTappedPermanentAsYouCast extends TargetPermanent {
+         Set<UUID> possibleTargets = game.getBattlefield().getActivePermanents(getFilter(), sourceControllerId, source, game).stream()
+                 .filter(Permanent::isTapped)
+                 .map(Permanent::getId)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+         return keepValidPossibleTargets(possibleTargets, sourceControllerId, source, game);
+     }
+ 
+diff --git a/Mage/src/main/java/mage/util/CardUtil.java b/Mage/src/main/java/mage/util/CardUtil.java
+index bea83361..55171a2c 100644
+--- a/Mage/src/main/java/mage/util/CardUtil.java
++++ b/Mage/src/main/java/mage/util/CardUtil.java
+@@ -632,7 +632,7 @@ public final class CardUtil {
+     public static UUID getExileZoneId(String key, Game game) {
+         UUID exileId = (UUID) game.getState().getValue(key);
+         if (exileId == null) {
+-            exileId = UUID.randomUUID();
++            exileId = IdUtil.newId();
+             game.getState().setValue(key, exileId);
+         }
+         return exileId;
+@@ -1090,7 +1090,7 @@ public final class CardUtil {
+                 .flatMap(Collection::stream)
+                 .map(Target::getTargets)
+                 .flatMap(Collection::stream)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     public static Set<UUID> getAllPossibleTargets(Ability ability, Game game) {
+@@ -1100,7 +1100,7 @@ public final class CardUtil {
+                 .flatMap(Collection::stream)
+                 .map(t -> t.possibleTargets(ability.getControllerId(), ability, game))
+                 .flatMap(Collection::stream)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     public static Set<UUID> getAllPossibleTargets(Cost cost, Game game, Ability source) {
+@@ -1108,7 +1108,7 @@ public final class CardUtil {
+                 .stream()
+                 .map(t -> t.possibleTargets(source.getControllerId(), source, game))
+                 .flatMap(Collection::stream)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     /**
+diff --git a/Mage/src/main/java/mage/util/IdUtil.java b/Mage/src/main/java/mage/util/IdUtil.java
+new file mode 100644
+index 00000000..37626c2a
+--- /dev/null
++++ b/Mage/src/main/java/mage/util/IdUtil.java
+@@ -0,0 +1,155 @@
++package mage.util;
++
++import java.nio.charset.StandardCharsets;
++import java.util.UUID;
++
++/**
++ * Commander AI Lab (engine patch 0013): object ids for game objects.
++ * <p>
++ * Outside a scope this is {@link UUID#randomUUID()}, as before. Inside a scope (a seeded lab game: the thread that
++ * loads one player's deck at join, the thread that builds the game, the game thread itself) ids come from a stream
++ * derived from the game's seed and a label (the player's name, "setup", "game"), so a replay of the same seed gives
++ * every card, player, ability and effect the same id. Hash-ordered collections of ids (HashSet&lt;UUID&gt;,
++ * HashMap&lt;UUID, ...&gt;) then iterate in the same order, which keeps player-visible choice lists, target lists and
++ * id-ordered zone moves repeatable. Rules never depend on the value of an id.
++ * <p>
++ * The scope is per thread (ThreadLocal): view builds and other server threads keep random ids and never advance
++ * a game's stream. Ids created while a class is being initialised (static singletons such as FlyingAbility, which
++ * are created once per JVM on whichever thread first needs them) are always random too, so the first game on a
++ * server and the order in which players join do not shift the stream.
++ */
++public final class IdUtil {
++
++    private static final ThreadLocal<Stream> SCOPE = new ThreadLocal<>();
++    private static final StackWalker WALKER = StackWalker.getInstance();
++
++    private IdUtil() {
++    }
++
++    /**
++     * A new object id: random, or the next id of this thread's seeded stream.
++     */
++    public static UUID newId() {
++        Stream stream = SCOPE.get();
++        if (stream == null || inClassInit()) {
++            return UUID.randomUUID();
++        }
++        UUID id = stream.next();
++        if (TRACE != null) {
++            trace(stream, id);
++        }
++        return id;
++    }
++
++    /**
++     * Starts a child stream of this thread's stream (for one card of a deck, say), so that objects created inside
++     * it do not shift the ids the outer stream gives later. No effect outside a scope (returns null).
++     */
++    public static Object beginChild(String suffix) {
++        Stream current = SCOPE.get();
++        if (current == null) {
++            return null;
++        }
++        SCOPE.set(new Stream(current.key, current.label + "/" + suffix));
++        return current;
++    }
++
++    // diagnostics: -Dxmage.ids.trace=<file prefix> writes every seeded id with its label and caller
++    private static final String TRACE = System.getProperty("xmage.ids.trace");
++    private static java.io.PrintWriter traceOut;
++
++    private static synchronized void trace(Stream stream, UUID id) {
++        try {
++            if (traceOut == null) {
++                traceOut = new java.io.PrintWriter(new java.io.FileWriter(TRACE + "-" + ProcessHandle.current().pid() + ".txt", true), true);
++            }
++            StringBuilder sb = new StringBuilder();
++            sb.append(stream.label).append(' ').append(stream.counter).append(' ').append(id);
++            WALKER.walk(frames -> {
++                frames.skip(2).limit(8).forEach(f -> sb.append(" < ").append(f.getClassName().replace("mage.", "")).append('.').append(f.getMethodName()));
++                return null;
++            });
++            traceOut.println(sb);
++        } catch (java.io.IOException ignored) {
++        }
++    }
++
++    /**
++     * Starts a seeded id stream on this thread. Returns the previous stream (or null), for {@link #restore}.
++     * A zero seed (an unseeded game) clears the scope instead.
++     */
++    public static Object begin(long seed, String label) {
++        Stream previous = SCOPE.get();
++        if (seed == 0) {
++            SCOPE.remove();
++        } else {
++            SCOPE.set(new Stream(seed, label));
++        }
++        return previous;
++    }
++
++    /**
++     * Restores the stream {@link #begin} replaced.
++     */
++    public static void restore(Object previous) {
++        if (previous instanceof Stream) {
++            SCOPE.set((Stream) previous);
++        } else {
++            SCOPE.remove();
++        }
++    }
++
++    /**
++     * Stops seeded ids on this thread until {@link #restore} (for one-time work such as filling a cache).
++     */
++    public static Object suspend() {
++        Stream previous = SCOPE.get();
++        SCOPE.remove();
++        return previous;
++    }
++
++    public static boolean isScoped() {
++        return SCOPE.get() != null;
++    }
++
++    // a static initialiser that creates objects is a few frames above the id it draws; the walk is bounded because
++    // it runs for every seeded id (about 10 microseconds at this depth, against 30-90 for a full game-thread stack)
++    private static final int CLASS_INIT_SEARCH_DEPTH = 32;
++
++    private static boolean inClassInit() {
++        return WALKER.walk(frames -> frames.limit(CLASS_INIT_SEARCH_DEPTH).anyMatch(f -> "<clinit>".equals(f.getMethodName())));
++    }
++
++    private static long mix(long z) {
++        // splitmix64 finaliser
++        z = (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9L;
++        z = (z ^ (z >>> 27)) * 0x94d049bb133111ebL;
++        return z ^ (z >>> 31);
++    }
++
++    private static final class Stream {
++        private final long key;
++        private final String label;
++        private long counter;
++
++        Stream(long seed, String label) {
++            this.label = label == null ? "" : label;
++            long h = 0xcbf29ce484222325L; // FNV-1a 64 over the label
++            for (byte b : (label == null ? "" : label).getBytes(StandardCharsets.UTF_8)) {
++                h ^= (b & 0xff);
++                h *= 0x100000001b3L;
++            }
++            this.key = mix(mix(seed) ^ h);
++        }
++
++        UUID next() {
++            counter++;
++            long base = key + counter * 0x9e3779b97f4a7c15L;
++            long msb = mix(base);
++            long lsb = mix(base ^ 0x5851f42d4c957f2dL);
++            msb = (msb & ~0xf000L) | 0x4000L;                       // version 4, as randomUUID
++            lsb = (lsb & 0x3fffffffffffffffL) | 0x8000000000000000L; // IETF variant
++            return new UUID(msb, lsb);
++        }
++    }
++}
+diff --git a/Mage/src/main/java/mage/watchers/common/AttackedThisTurnWatcher.java b/Mage/src/main/java/mage/watchers/common/AttackedThisTurnWatcher.java
+index 59ce6c2f..ebfcf03e 100644
+--- a/Mage/src/main/java/mage/watchers/common/AttackedThisTurnWatcher.java
++++ b/Mage/src/main/java/mage/watchers/common/AttackedThisTurnWatcher.java
+@@ -21,7 +21,7 @@ public class AttackedThisTurnWatcher extends Watcher {
+     private final Map<MageObjectReference, Integer> attackedThisTurnCreaturesCounts = new HashMap<>();
+     
+     // issue with Robber of the Rich.  it needs to check the subtype of the LKI of the permanent on the battlefield and this fails with MageObjectReference
+-    private final Set<Permanent> attackedThisTurnCreaturesPermanentLKI = new HashSet<>();
++    private final Set<Permanent> attackedThisTurnCreaturesPermanentLKI = new java.util.LinkedHashSet<>();
+ 
+     /**
+      * Game default watcher
+diff --git a/Mage/src/main/java/mage/watchers/common/BlockedAttackerWatcher.java b/Mage/src/main/java/mage/watchers/common/BlockedAttackerWatcher.java
+index 3b4beba4..fb87c660 100644
+--- a/Mage/src/main/java/mage/watchers/common/BlockedAttackerWatcher.java
++++ b/Mage/src/main/java/mage/watchers/common/BlockedAttackerWatcher.java
+@@ -55,6 +55,6 @@ public class BlockedAttackerWatcher extends Watcher {
+                 .stream()
+                 .map(m -> m.getPermanent(game))
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
+diff --git a/Mage/src/main/java/mage/watchers/common/CardsLeftGraveyardWatcher.java b/Mage/src/main/java/mage/watchers/common/CardsLeftGraveyardWatcher.java
+index 9d9a1d9d..a444ef3f 100644
+--- a/Mage/src/main/java/mage/watchers/common/CardsLeftGraveyardWatcher.java
++++ b/Mage/src/main/java/mage/watchers/common/CardsLeftGraveyardWatcher.java
+@@ -49,7 +49,7 @@ public class CardsLeftGraveyardWatcher extends Watcher {
+                 .stream()
+                 .map(game::getCard)
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     @Override
+diff --git a/Mage/src/main/java/mage/watchers/common/CardsPutIntoGraveyardWatcher.java b/Mage/src/main/java/mage/watchers/common/CardsPutIntoGraveyardWatcher.java
+index 08fa4ec9..6203daef 100644
+--- a/Mage/src/main/java/mage/watchers/common/CardsPutIntoGraveyardWatcher.java
++++ b/Mage/src/main/java/mage/watchers/common/CardsPutIntoGraveyardWatcher.java
+@@ -73,7 +73,7 @@ public class CardsPutIntoGraveyardWatcher extends Watcher {
+      * @return A set containing the card objects.
+      */
+     public Set<Card> getCardsPutIntoGraveyardFromBattlefield(Game game) {
+-        return cardsPutIntoGraveyardFromBattlefield.stream().map(mor -> mor.getCard(game)).filter(Objects::nonNull).collect(Collectors.toSet());
++        return cardsPutIntoGraveyardFromBattlefield.stream().map(mor -> mor.getCard(game)).filter(Objects::nonNull).collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     /**
+@@ -83,7 +83,7 @@ public class CardsPutIntoGraveyardWatcher extends Watcher {
+      * @return A set containing the card objects.
+      */
+     public Set<Card> getCardsPutIntoGraveyardNotFromBattlefield(Game game) {
+-        return cardsPutIntoGraveyardFromEverywhereElse.stream().map(mor -> mor.getCard(game)).filter(Objects::nonNull).collect(Collectors.toSet());
++        return cardsPutIntoGraveyardFromEverywhereElse.stream().map(mor -> mor.getCard(game)).filter(Objects::nonNull).collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ 
+     /**
+diff --git a/Mage/src/main/java/mage/watchers/common/CrewedVehicleWatcher.java b/Mage/src/main/java/mage/watchers/common/CrewedVehicleWatcher.java
+index 640806cb..a6aedada 100644
+--- a/Mage/src/main/java/mage/watchers/common/CrewedVehicleWatcher.java
++++ b/Mage/src/main/java/mage/watchers/common/CrewedVehicleWatcher.java
+@@ -63,6 +63,6 @@ public class CrewedVehicleWatcher extends Watcher {
+                 .stream()
+                 .map(mor -> mor.getPermanent(game))
+                 .filter(Objects::nonNull)
+-                .collect(Collectors.toSet());
++                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
+diff --git a/Mage/src/main/java/mage/watchers/common/DamagedPlayerThisCombatWatcher.java b/Mage/src/main/java/mage/watchers/common/DamagedPlayerThisCombatWatcher.java
+index 1b3874e8..8e34ec5f 100644
+--- a/Mage/src/main/java/mage/watchers/common/DamagedPlayerThisCombatWatcher.java
++++ b/Mage/src/main/java/mage/watchers/common/DamagedPlayerThisCombatWatcher.java
+@@ -56,6 +56,6 @@ public class DamagedPlayerThisCombatWatcher extends Watcher {
+     public Set<MageObjectReference> getPermanents(UUID controllerID, UUID damagedPlayerID) {
+         return permanents.getOrDefault(controllerID, Collections.emptyList()).stream()
+                          .filter((mor) -> damagedPlayerID.equals(damageTarget.get(mor)))
+-                         .collect(Collectors.toSet());
++                         .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+     }
+ }
