@@ -117,6 +117,7 @@ class Board:
     doom_pid: str = ""
     sisay: bool = False
     choices: set[str] = field(default_factory=set)          # names offered at priority now
+    choice_ids: set[str] = field(default_factory=set)       # their ids
 
 
 def _legendary(ctx: Context, p: Any) -> bool:
@@ -220,7 +221,8 @@ def read_board(ctx: Context, budget: int) -> Board | None:
                  library=library, adds=adds, emiel_hand=emiel_hand,
                  emiel_pid=next((str(p.id) for p in bf if p.name == sc.EMIEL), ""),
                  derevi_pid=next((str(p.id) for p in bf if p.name == sc.DEREVI), ""),
-                 doom_pid=m.doom_pid, sisay=sisay is not None, choices=choices)
+                 doom_pid=m.doom_pid, sisay=sisay is not None, choices=choices,
+                 choice_ids={str(c.get("id") or "") for c in ctx.choices if c.get("action") in ("activate", "cast")})
 
 
 # ---- the abstract state and its moves ------------------------------------------------------------------------------
@@ -465,6 +467,15 @@ def moves(b: Board, s: St) -> list[tuple[tuple, St, int]]:
                 continue
             for how, s2 in payments(b, s, *BLINK_COST):
                 out.append((("eblink", k, how), _with(s2, tapped=s2.tapped - {k}), COST["eblink"]))
+        # Selvala pays for her own blink (tapped inside Emiel's payment) and returns untapped: X - 4 a blink
+        if b.haste:
+            for p in b.producers:
+                if p.pid in s.tapped or p.pid in b.unusable or p.pid not in b.creatures:
+                    continue
+                for how, s2 in payments(b, s, *BLINK_COST):
+                    if how[0] == "prod" and how[1] == p.pid:
+                        out.append((("eblink", p.pid, how), _with(s2, tapped=s2.tapped - {p.pid}),
+                                    COST["eblink"]))
     return out
 
 
@@ -507,6 +518,22 @@ class LoopPlan:
                 f"decisions; {self.reason}")
 
 
+def _offered(b: Board, step: tuple) -> bool:
+    """The engine offers this step's choice now (only the first step is checked: later ones depend on the plan)."""
+    k = step[0]
+    if k in ("untap1", "untap2", "tyvar"):
+        return step[1] in b.choice_ids
+    if k in ("mx", "many"):
+        return b.marvin in b.choice_ids
+    if k == "search":
+        return sc.SISAY in b.choices
+    if k == "cast":
+        return b.emiel_hand in b.choice_ids
+    if k == "eblink":
+        return b.emiel_pid in b.choice_ids
+    return False
+
+
 def plan(b: Board, s0: St, cap: int = NODE_CAP) -> LoopPlan:
     seen: dict[tuple, int] = {s0.key(): 0}
     parent: dict[tuple, tuple] = {}
@@ -536,6 +563,8 @@ def plan(b: Board, s0: St, cap: int = NODE_CAP) -> LoopPlan:
         if s.total > POOL_CAP * 3:
             continue
         for step, s2, c in moves(b, s):
+            if s is s0 and not _offered(b, step):
+                continue
             k2 = s2.key()
             nc = cost + c
             if nc > b.m.budget:
@@ -576,7 +605,8 @@ def future_need(steps: list[tuple], doom_absent: bool) -> list[str]:
         if isinstance(how, tuple) and how[0] == "plain":
             need += list(_step_pips(st)[0])
     else:
-        need += ["W", "U", "B", "R", "G"] if doom_absent else ["B", "R"]
+        # the hand-over: a {G} for Selvala's next activation, then the outlet's colours
+        need += ["G", "W", "U", "B", "R"] if doom_absent else ["G", "B", "R"]
     return need
 
 
