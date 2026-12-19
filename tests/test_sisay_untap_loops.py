@@ -249,3 +249,25 @@ def test_g5_1037_search_fetches_the_legend_that_completes_a_loop_this_turn():
     pick = next(c["name"] for c in row["legal"]["choices"] if c["id"] == d.params["choice"])
     assert pick == "Marvin, Murderous Mimic", d.rationale
     assert "completes a loop board this turn" in d.rationale
+
+
+def test_relic_of_legends_counts_in_development_units():
+    """sisay_dev's mana units: Relic of Legends adds one any-colour unit per untapped legendary creature of ours that
+    makes no mana itself (g5-1041 board: Sisay, Ioreth, Samut untapped; Marvin makes mana of his own, Selvala is
+    tapped); next turn every such legend counts."""
+    from commander_lab.agents.csi import sisay_dev as sd
+    row = _row()
+    _me(row)["battlefield"].append({"tapped": True, "name": "Relic of Legends", "id": "p902",
+                                    "rules": list(CAT["relic of legends"]["rules"])})
+    got = {}
+    real = sd.units_now
+    sd.units_now = lambda ctx: got.setdefault("ctx", ctx) and real(ctx)
+    try:
+        _agent2(row).decide(_req2(row))
+    finally:
+        sd.units_now = real
+    ctx = got["ctx"]
+    wubrg = frozenset("WUBRG")
+    assert sd.relic_units(ctx, False, now=True) == [wubrg] * 3
+    assert len(sd.relic_units(ctx, False, now=False)) == 4      # Selvala untaps
+    assert sd.relic_units(ctx, True, now=True) == []            # Collector Ouphe
