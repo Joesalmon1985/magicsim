@@ -192,3 +192,18 @@ def test_no_first_commitment_to_a_draw_blocked_line_beside_a_reachable_one(monke
     # outside the margin the nearer line still wins, blocked or not
     ds[1] = _dist("squirrel_vitality_shangchi", 7.5, [], 4)
     assert rog.target_line(None, "").line == "oboro_talon_cradle"
+
+
+def test_a_line_assembled_this_turn_beats_the_margin():
+    """69d3 seat 1 row 162 (gf-seen-single g06, T5; the recorded tp-b8 game cast Samut, Hazoret's Champion here,
+    then Formidable Speaker for Squirrel Girl, and won on its turn 6). Enduring Vitality is in play, Samut in hand
+    fills Shang-Chi's slot and Speaker finds Squirrel Girl: the Squirrel line is assembled this turn (estimate 1.5).
+    The c848047 replay held witness_snap_cradle (missing Snap, a draw; estimate 2.0, inside the margin), cast Speaker
+    as a side tutor, discarded Samut to it and lost. A line that every missing piece can reach now, within this
+    turn's mana, beats the hysteresis."""
+    row, a = _primed("69d3-162", "witness_snap_cradle")
+    d = a.decide(_req(row, seq=162))
+    dev = _plan(d)["develop"]
+    assert dev["line"] == "squirrel_vitality_shangchi", dev
+    assert "assembled this turn" in dev["commit"], dev
+    assert _name(row, d) == "Samut, Hazoret's Champion", d.rationale

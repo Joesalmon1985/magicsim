@@ -1597,6 +1597,8 @@ class Distance:
     impossible: bool = False                # a missing slot has no card left anywhere we can get it from
     costs: dict = field(default_factory=dict)              # slot -> (cost, how)
     why: str = ""                           # target_line: held / switched, and why
+    this_turn: bool = False                 # every missing piece is payable now, in hand or by a tutor in hand,
+    #                                         within this turn's mana: the line can be assembled this turn
 
 
 def body_need(b: Board, line_id: str) -> int:
@@ -1814,6 +1816,7 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
     eta = 0.0
     mana = 0
     opts: dict[str, list[tuple[float, str, str, int]]] = {}
+    now = bool(d.missing)                   # this_turn, until a slot or the mana says otherwise
     for pc in d.missing:
         cards = line.slot_cards(pc)
         inhand = [c for c in cards if c in b.hand]
@@ -1824,6 +1827,7 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
                 lands_held += 1
             else:
                 cost = 0.5 if any(a[2] == pc and a[0] == "cast" for a in acts) else 1.0
+            now = now and cost == 0.5
             d.costs[pc] = (cost, f"in hand: {inhand[0]}")
             eta += cost
             mana += 0 if "Land" in (e.get("types") or []) else _mv(b, inhand[0])
@@ -1856,6 +1860,8 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
     picks = _assign(opts, draw)
     for pc in opts:
         pick = picks.get(pc)
+        now = now and pick is not None and (pick[1], pc) in payable and pick[1] != GAMBLE and \
+            not pick[2].endswith("which finds it")
         if pick is not None:
             used.add(pick[1])
             d.costs[pc] = (pick[0], pick[2])
@@ -1880,6 +1886,7 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
             cost = 0.25 * min(d.deficit, bodies) + 0.5 * max(0, d.deficit - bodies)
             d.costs["creatures"] = (cost, f"{d.deficit} creatures short of a net-positive iteration")
             eta += cost
+            now = False
     per_turn = max(1, mana_per_turn(b))
     k = 1
     while k * per_turn + k * (k - 1) // 2 < mana and k < 10:
@@ -1888,6 +1895,8 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
         # the steps cost more mana than this turn makes: each further turn of mana counts one
         d.costs["mana"] = (k - 1, f"about {mana} mana for the steps, {per_turn} this turn")
         eta += k - 1
+        now = False
+    d.this_turn = now and not blocked
     d.eta = round(eta + (10 if blocked else 0), 2)
 
 
@@ -2018,10 +2027,21 @@ def target_line(b: Board, prev: str = "") -> Distance | None:
     if not ds:
         return None
     best = min(ds, key=lambda d: (d.eta, d.score[1], d.line))
+    old = next((d for d in ds if d.line == prev), None)
+    ready = [d for d in ds if d.this_turn and not d.impossible]
+    if ready and not (old is not None and old.this_turn):
+        # tr-r07rp2 seen-single g06: Squirrel Girl by Formidable Speaker with Samut in hand (Shang-Chi's slot) and
+        # Enduring Vitality in play was a win this turn, 0.5 nearer than the held witness_snap_cradle (missing Snap,
+        # a draw): the margin held witness, Speaker was cast as a side tutor and Samut was discarded to it
+        pick = min(ready, key=lambda d: (d.eta, d.score[1], d.line))
+        pick.why = (f"switched from {prev} (estimate {old.eta}) to {pick.line} ({pick.eta}): assembled this turn"
+                    if old is not None and old is not pick else
+                    f"committed (estimate {pick.eta}): assembled this turn" if not prev else
+                    "held" if old is pick else f"switched from {prev} to {pick.line} ({pick.eta}): assembled this turn")
+        return pick
     near = [d for d in ds if not d.impossible and d.eta < best.eta + SWITCH_MARGIN] or [best]
     fewest = min(len(d.unreachable) for d in near)
     near = [d for d in near if len(d.unreachable) == fewest]
-    old = next((d for d in ds if d.line == prev), None)
     pick = min(near, key=lambda d: (d.eta, d.score[1], d.line))
     if old is None:
         if pick is not best:
