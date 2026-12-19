@@ -358,3 +358,61 @@ What it does change: on recorded boards, squirrel targets rise from 34 to 49 tur
 - No replay shows a RogThras win sooner than in the original game.
 - Commitment can lock onto a line whose last piece is a Cradle draw when another line ties (c548).
 - The body step was reached once on 141 recorded turns.
+
+### Tie rules and "assembled this turn" (c848047, ded9f3e)
+
+**c848047, ties within the margin:**
+- Among lines within SWITCH_MARGIN of the nearest, only those with the fewest draw-only pieces are candidates. A draw-only piece is one that no tutor in hand reaches. The rule applies to the first commitment and to holding a line.
+- A held line gives way to another that is nearer or equal, has as many draw-only pieces, shares one of them, and has a higher table priority. In c548 T4, witness (priority 3) beats oboro (priority 2) because both wait on Gaea's Cradle. Priority is fixed, so this cannot flap between turns.
+- search_pick scores each card on offer by what target_line would pick afterwards: fewest draw-only pieces first, then the estimate. It starts from the line target_line picks now, so Formidable Speaker follows the same rule.
+
+**ded9f3e, `Distance.this_turn`:**
+- A line counts as assembled this turn when every missing piece is payable now: in hand and castable, or reached by a payable tutor in hand that is neither Gamble nor a tutor chain. It must also have no creature shortfall, and its steps must fit this turn's mana.
+- Such a line beats a held line that is not. The case is seen-single g06 T5: Squirrel Girl through Speaker, with Samut in hand filling Shang-Chi's slot and Enduring Vitality in play, estimated 1.5. Witness was held at 2.0 by the margin.
+- In the c848047 replay, Speaker went out as a side tutor and Samut was discarded to it. The recorded tp-b8 pilot won that game on its turn 6.
+
+**Tests:** c548 seat 2 rows 103 and 109, a unit test of the first commitment, and 69d3 seat 1 row 162. Each fails on the commit before its fix and passes after.
+
+**Live replay of all 18 RogThras goldfish games on c848047** (`runs/tr-r07rp2-rogplan`; `gate.md` comes from `gate_compare.py --old runs/tr-r07`):
+- RogThras won 2 of 18 games, against 5 in tr-r07: own turns [5, 9] against [6, 6, 9, 9, 9]. 8 games had a different winner. For comparison, the noise run tr-r07g-b8 had 5 different winners in 24 games with RogThras's win count unchanged.
+
+How the four lost RogThras wins break down:
+- **seen-single g06:** caused by the planner (the hysteresis held witness; fixed in ded9f3e).
+- **c548:** the T4 fix held: Speaker fetched Witness, as in the original. The original then drew Crop Rotation for Cradle on T6, but the replay's draws had diverged by then (the first difference was on T1, seat 0), and Cradle never came.
+- **fresh-single g04:** RogThras's own play matched the original decision for decision through T5. Sisay won first after Kinnan's attack choice diverged on T3. This is noise.
+- **77b9:** RogThras2 matched the original through T5. Sisay1 won on its own turn 7. This is noise.
+
+The one new RogThras win was fresh-single g01: RogThras on own turn 5, where BlueFarm won on turn 6 in the original.
+
+Flips in the live records (rog_flip_stats on runs/tr-r07rp2-rogplan-gf-*, 24 RogThras seats):
+
+| | tp-b8 live | c848047 live |
+|---|---|---|
+| Seats with a flip between turns | 16 | 12 |
+| Turns with a flip between turns | 20 | 13 |
+| Turns with a flip within the turn | 30 (44 flips) | 21 (28 flips) |
+
+On recorded boards, ded9f3e gives 15 flips between turns and 9 turns with a flip within the turn.
+
+**Live replay of the same 18 games on ded9f3e** (`runs/tr-r07rp3-rogplan`, `gate.md`):
+
+| | tr-r07 (tp-b8) | c848047 | ded9f3e |
+|---|---|---|---|
+| RogThras wins (of 18) | 5 | 2 | 4 |
+| Winning own turns | 6, 6, 9, 9, 9 | 5, 9 | 5, 6, 7, 9 |
+| Median winning own turn | 9 | 7 | 6.5 |
+| Games with a different winner from tr-r07 | n/a | 8 | 7 |
+| Live seats with a flip between turns | 16 | 12 | 12 |
+| Live turns with a flip between turns | 20 | 13 | 15 |
+| Live turns with a flip within the turn (flips) | 30 (44) | 21 (28) | 23 (31) |
+
+On ded9f3e:
+- **seen-single g06:** the pilot switched to the Squirrel line through the "assembled this turn" rule and won on own turn 6, the same result as the original. This fix is validated against its original seed.
+- **New RogThras wins:** fresh-single g01 (own turn 5, where BlueFarm won on turn 6 in the original) and fresh-single g02 (own turn 7, where Sisay won on turn 8).
+- **Lost RogThras wins:**
+  - fresh-single g03 (Sisay won on turn 7; the original RogThras win was on turn 6).
+  - c548 (Sisay2 won on turn 9; the game first diverged on T2, seat 3).
+  - 77b9 (Sisay1 won on turn 8).
+  - These were not traced decision by decision on ded9f3e. On c848047, g04 and 77b9 were noise: RogThras's play matched the original until another seat won first.
+
+Against the noise reference (5 of 24 winners changed, per-deck win counts unchanged), losing one win in 18 games is within noise. The win turns are earlier (median 6.5 against 9), but four wins cannot establish that. No faster goldfish performance is claimed.
