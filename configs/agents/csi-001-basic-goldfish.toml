@@ -91,6 +91,7 @@ csi_progress_margin = 1.0        # minimum value gain for a level-5 progress end
 csi_veto_margin = 4.0        # value loss that vetoes an action at level 4
 csi_next_turn_execution = 0.6        # next-turn win probability treated as executing a winning sequence (level 3)
 csi_target_shortlist = 14         # tutor targets valued with the next-turn horizon
+csi_engine_attack_guard_bluefarm = 1.0        # bluefarm: engine and win-line pieces do not attack into blockers that kill them (engine_guard.py)
 sw_bluefarm_protect = 3.0        # bluefarm: win protection: counter their counter over our win
 sw_bluefarm_disrupt = 2.0        # bluefarm: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_bluefarm_win = 1.5        # bluefarm: the win executioner: a verified win this turn (turn plan and win search)
@@ -100,6 +101,7 @@ sw_bluefarm_develop_cards = 0.4        # bluefarm: development otherwise (the va
 sw_bluefarm_speed = 1.0        # bluefarm: win mode: go for the verified win now, unprotected (strategy.win_mode)
 sw_bluefarm_protected = 1.0        # bluefarm: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
 sw_bluefarm_wait = 1.0        # bluefarm: win mode: cast the shield now and win next turn under it
+csi_engine_attack_guard_kinnan = 1.0        # kinnan: engine and win-line pieces do not attack into blockers that kill them (engine_guard.py)
 sw_kinnan_protect = 3.0        # kinnan: win protection: counter their counter over our win
 sw_kinnan_disrupt = 2.0        # kinnan: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_kinnan_win = 1.5        # kinnan: the win executioner: a verified win this turn (turn plan and win search)
@@ -109,6 +111,7 @@ sw_kinnan_develop_cards = 0.4        # kinnan: development otherwise (the valuer
 sw_kinnan_speed = 1.0        # kinnan: win mode: go for the verified win now, unprotected (strategy.win_mode)
 sw_kinnan_protected = 1.0        # kinnan: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
 sw_kinnan_wait = 1.0        # kinnan: win mode: cast the shield now and win next turn under it
+csi_engine_attack_guard_rogthras = 1.0        # rogthras: engine and win-line pieces do not attack into blockers that kill them (engine_guard.py)
 sw_rogthras_protect = 3.0        # rogthras: win protection: counter their counter over our win
 sw_rogthras_disrupt = 2.0        # rogthras: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_rogthras_win = 1.5        # rogthras: the win executioner: a verified win this turn (turn plan and win search)
@@ -118,6 +121,7 @@ sw_rogthras_develop_cards = 0.4        # rogthras: development otherwise (the va
 sw_rogthras_speed = 1.0        # rogthras: win mode: go for the verified win now, unprotected (strategy.win_mode)
 sw_rogthras_protected = 1.0        # rogthras: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
 sw_rogthras_wait = 1.0        # rogthras: win mode: cast the shield now and win next turn under it
+csi_engine_attack_guard_sisay = 1.0        # sisay: engine and win-line pieces do not attack into blockers that kill them (engine_guard.py)
 sw_sisay_protect = 3.0        # sisay: win protection: counter their counter over our win
 sw_sisay_disrupt = 2.0        # sisay: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_sisay_win = 1.5        # sisay: the win executioner: a verified win this turn (turn plan and win search)

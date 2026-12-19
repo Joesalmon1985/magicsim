@@ -88,12 +88,22 @@ def can_kill(ctx: Any, piece: Any, defender: str | None) -> bool:
     return False
 
 
+def guard_on(spec: Any, ctx: Context) -> bool:
+    """The guard's switch: ``csi_engine_attack_guard_<deck>`` when the config sets it, else ``csi_engine_attack_guard``.
+    Per deck because the goldfish gate for round 7 measured opposite effects (runs/tr-r07g-b9rc1 against
+    runs/tr-r07g-b9rc1-noguard, same 24 deals): Kinnan 4 wins with the guard, 6 without (chip damage feeds its Finale
+    kill); Sisay 4 with, 2 without. The goldfish config switches it off for Kinnan only."""
+    deck = str(getattr(getattr(ctx, "cedh", None), "deck", None) or "")
+    base = spec.p("csi_engine_attack_guard", 1.0)
+    return bool(spec.p(f"csi_engine_attack_guard_{deck}", base) if deck else base)
+
+
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     from ..generalist.combat import fighter_from, plan_attack
     from ..generalist.specialists import PASS, AttackSpecialist
     from . import strategy
     view = ctx.view
-    if ctx.kind != "attackers" or not view.my_turn or not spec.p("csi_engine_attack_guard", 1.0):
+    if ctx.kind != "attackers" or not view.my_turn or not guard_on(spec, ctx):
         return []
     if ctx.req.legal.response_type == "boolean" or not ctx.choices:
         return []

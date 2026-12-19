@@ -78,6 +78,8 @@ WIN_MODE_WHY = {
     "wait": "win mode: cast the shield now and win next turn under it",
 }
 for _deck in ("bluefarm", "kinnan", "rogthras", "sisay"):
+    CSI_PARAMS.append((f"csi_engine_attack_guard_{_deck}", 1.0,
+                       f"{_deck}: engine and win-line pieces do not attack into blockers that kill them (engine_guard.py)"))
     for _e, _v in STRATEGY_DEFAULTS.items():
         CSI_PARAMS.append((f"sw_{_deck}_{_e}", _v, f"{_deck}: {EXECUTIONER_WHY[_e]}"))
     for _m in ("speed", "protected", "wait"):
@@ -103,7 +105,8 @@ def main() -> None:
     # specialists play their lines and CSI adds only the shared strategy experts (stop a win, conserve)
     write(BASIC, {}, {"csi_model": 0}, name="csi-001-basic")
     # goldfish mode (brief addendum 1, 17 Dec 22:50): the same pilots, multiplayer executioners off
-    write(GOLD, CSI_OVERRIDES, {"csi_goldfish": 1}, name="csi-001-goldfish")
+    # Kinnan without the engine attack guard in goldfish: gate tr-r07g-b9rc1 vs -noguard, 6 wins without, 4 with
+    write(GOLD, CSI_OVERRIDES, {"csi_goldfish": 1, "csi_engine_attack_guard_kinnan": 0}, name="csi-001-goldfish")
     write(BASIC_GOLD, {}, {"csi_model": 0, "csi_goldfish": 1}, name="csi-001-basic-goldfish")
 
 
