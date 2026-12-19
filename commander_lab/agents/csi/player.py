@@ -481,35 +481,54 @@ class CsiPlayer(CompetitivePlayer):
         or None to go now; the mode is logged in the plan's objective and counted in csi_stats['win_mode']."""
         from .model import Act, apply
         from .planner import SearchResult
-        from .strategy import SHIELDS, win_mode
+        from .strategy import ALL_IN_LINES, PROTECT_SPELLS, SHIELDS, responders, win_mode
         view = ctx.view
         res = csi.base.win_now
         if self.goldfish:
             return None                       # goldfish mode: always the speed win
-        if not view.my_turn or any(p.name in SHIELDS for p in view.me.battlefield) or any(a.card in SHIELDS for a in acts):
+        if not view.my_turn or any(p.name in SHIELDS for p in view.me.battlefield) or any(a.card in SHIELDS | PROTECT_SPELLS for a in acts):
             return None
         shield, after = None, None
         for c in ctx.choices:
-            if c.get("action") != "cast" or str(c.get("name")) not in SHIELDS:
+            if c.get("action") != "cast" or str(c.get("name")) not in SHIELDS | PROTECT_SPELLS:
                 continue
             first = Act("cast", str(c.get("name")))
             s2 = apply(csi.state, first, self.catalogue)
             if s2 is None:
                 continue
-            shield = first
             r2 = self.csi_valuer.win(s2)
+            if shield is None or (r2.won and r2.risk <= 0 and after is None):
+                shield = first
             if r2.won and r2.risk <= 0:
-                after = r2
+                shield, after = first, r2
                 break
         if shield is None:
             return None
+        # a one-turn spell (Silence) shields only the turn it is cast: no 'protect now, win next turn'
+        temporary = shield.card in PROTECT_SPELLS
+        # all-in: the attempt cannot be retried (Final Fortune's extra turn loses at its end; a library-exiling line)
+        seen = self.memory.__dict__.get("csi_opp_spells")
+        extra_turn = "Final Fortune" in csi.state.graveyard
+        all_in = extra_turn or any(x in str(res.won) for x in ALL_IN_LINES)
+        resp = responders(view, seen)
         deck = self.deck or "any"
         weights = {m: float(self._param(f"sw_{deck}_{m}", 1.0)) for m in ("speed", "protected", "wait")}
-        mode, info = win_mode(view, str(res.won), after is not None, after is None,
-                              self.memory.__dict__.get("csi_opp_spells"), weights)
+        forced = ""
+        if after is not None and (all_in or (resp and weights["speed"] <= weights["protected"])):
+            forced = "protected"
+        mode, info = win_mode(view, str(res.won), after is not None, after is None and not temporary,
+                              seen, weights, forced)
         modes = self.csi_stats.setdefault("win_mode", {})
         modes[mode] = modes.get(mode, 0) + 1
-        self.win_mode_note = f"[{mode} r={info['risk']:.2f} " + " ".join(f"{k}={v:.2f}" for k, v in info["utilities"].items()) + "]"
+        why = ""
+        if forced:
+            why = " forced: " + ("all-in" + (" (extra turn)" if extra_turn else "") if all_in else "responders " + ",".join(resp))
+        elif after is None and mode == "speed" and (all_in or resp):
+            # the mana (or the line) cannot take the protection as well: the choice is kept and recorded
+            why = f" {shield.card} unaffordable with the line" + (" (all-in)" if all_in else "")
+            pu = self.csi_stats.setdefault("protect_unaffordable", {})
+            pu[shield.card] = pu.get(shield.card, 0) + 1
+        self.win_mode_note = f"[{mode} r={info['risk']:.2f} " + " ".join(f"{k}={v:.2f}" for k, v in info["utilities"].items()) + why + "]"
         if mode == "protected":
             return (shield,) + tuple(after.acts), after
         if mode == "wait":
