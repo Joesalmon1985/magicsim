@@ -1664,8 +1664,8 @@ class CsiSpecialist(Specialist):
         from ..competitive.mana import _taps as mana_taps
         from ..competitive.specialists import cedh
         st = cedh(ctx)
-        if st is None:
-            return None
+        if st is None or kn.creatures_enter_tapped(ctx.view):
+            return None                         # a body cast now enters tapped: no attacker (Spider-Woman)
         v = ctx.view
         keep = set(e.split(":")[1] if e.startswith("filter:") else e.split(":")[0] for e in pay_plan[1])
         taps = mana_taps(v, st.mana)
@@ -1739,8 +1739,8 @@ class CsiSpecialist(Specialist):
         from ..competitive.mana import _taps as mana_taps
         from ..competitive.specialists import cedh
         st = cedh(ctx)
-        if st is None:
-            return None
+        if st is None or kn.creatures_enter_tapped(ctx.view):
+            return None                         # a body cast now enters tapped: it adds no attacker
         v = ctx.view
         cat = ctx.catalogue or {}
         keep = set(e.split(":")[1] if e.startswith("filter:") else e.split(":")[0] for e in pay_plan[1])

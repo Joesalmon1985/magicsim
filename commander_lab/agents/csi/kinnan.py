@@ -158,6 +158,20 @@ def model_source(rules) -> bool:
     return not (adds and all(_POOL_FILTER.match(r) and not _POOL_FILTER.match(r).group(2) for r in adds))
 
 
+def creatures_enter_tapped(view) -> str | None:
+    """The opponent whose permanent makes our creatures enter tapped (Spider-Woman, Stunning Savior: 'artifacts and
+    creatures your opponents control enter tapped'), or None. A creature cast or put onto the battlefield this turn,
+    Finale's own included, is then no attacker: Finale gives haste, not an untap (tr-r07acc replay gf-seen-single
+    g01: Fyndhorn Elves, Spellskite, Stonework Packbeast and Colossal Skyturtle all entered tapped)."""
+    for o in view.opponents:
+        for p in o.battlefield:
+            for r in (p.rules or []):
+                low = str(r).lower()
+                if "enter tapped" in low and "creature" in low and "opponents control" in low:
+                    return o.name
+    return None
+
+
 def finale_attackers(view, x: int, paid_by: list[str] | tuple = ()) -> tuple[int, str]:
     """Finale of Devastation at ``x`` from the seat's view: (hasty attackers, '' when they kill every living opponent
     after blocks, else why not). Attackers are our untapped creatures that are not defenders, less those the {G}{G}
@@ -174,7 +188,9 @@ def finale_attackers(view, x: int, paid_by: list[str] | tuple = ()) -> tuple[int
         if mine:
             mine.remove(min(mine, key=lambda p: (p.has("flying") or p.has("can't be blocked"), int(p.power or 0))))
     pool = [dc_replace(p, power=int(p.power or 0) + int(x), keywords=set(p.keywords) | {"haste"}) for p in mine]
-    if mine:
+    if creatures_enter_tapped(view):
+        pass                                    # Finale's creature enters tapped: no attacker
+    elif mine:
         pool.append(dc_replace(mine[0], id="finale-creature", name="Finale's creature", power=int(x),
                                toughness=int(x), keywords={"haste"}))
     else:
@@ -184,6 +200,8 @@ def finale_attackers(view, x: int, paid_by: list[str] | tuple = ()) -> tuple[int
     opps = sorted((o for o in view.opponents if o.alive and o.life > 0), key=lambda o: o.life)
     if not opps:
         return len(pool), ""
+    if not pool:
+        return 0, f"no untapped attacker at X={x} (our new creatures enter tapped: {creatures_enter_tapped(view)})"
     pool.sort(key=combat._dmg, reverse=True)
     blockers = sum(len(combat.blockers_of(o)) for o in opps)
     if len(opps) <= combat.MAX_OPPONENTS and combat._allocate(pool, tuple(opps)) is not None:

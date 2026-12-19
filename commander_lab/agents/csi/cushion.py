@@ -160,6 +160,12 @@ def tax_answer(spec: Any, ctx: Any) -> list:
     if n is None:
         return []
     run = ctx.memory.__dict__.get(LOOP_MEM) or {}
+    kin = ctx.memory.__dict__.get("csi_kinnan") or {}
+    if kin.get("finale_cast") and kin.get("turn") == getattr(ctx.view, "turn", None):
+        # the loop is over and the attack is next: the engine may pay the tax by tapping an attacker (tr-r07acc
+        # replay gf-seen-single g01 row 989: Rhystic Study's {1} 'from the pool' tapped Prophet of Distortion)
+        return [spec.rec({"choice": "no"}, 1000.0, "tax: not paid after Finale of Devastation: the attack is next and "
+                         "paying could tap an attacker", csi_level=3)]
     if run.get("turn") != getattr(ctx.view, "turn", None):
         return untapped_tax_answer(spec, ctx, n)
     from ..competitive.combo import pool

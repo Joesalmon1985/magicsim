@@ -162,6 +162,37 @@ def test_kinnan_after_finale_no_creature_is_cast_with_an_attackers_mana():
                                     "Birds of Paradise", "Springleaf Drum", "Prophet of Distortion"), d.rationale
 
 
+# replay of g01 on the first fix build (887762a): Sisay's Spider-Woman, Stunning Savior ('artifacts and creatures your
+# opponents control enter tapped') made every body cast before Finale, and Finale's own creature, enter tapped; the plan
+# still counted them, and Rhystic Study's tax after Finale was paid by the engine tapping Prophet of Distortion. The
+# split at combat killed two of three.
+
+def test_no_body_is_cast_for_an_attacker_while_our_creatures_enter_tapped():
+    row = _row("gf1-gf-seen-single-g01-Kinnan-856")
+    d = _decide(row, _kinnan(row))
+    assert _action_of(row, d) != "cast" or _name_of(row, d) not in ("Fyndhorn Elves", "Spellskite",
+                                                                    "Stonework Packbeast"), d.rationale
+    assert "hasty attacker" not in d.rationale, d.rationale
+
+
+def test_finales_creature_is_no_attacker_while_our_creatures_enter_tapped():
+    row = _row("gf1-gf-seen-single-g01-Kinnan-987")
+    d = _decide(row, _kinnan(row))
+    assert _name_of(row, d) == "Finale of Devastation", d.rationale
+    # six untapped creatures: the plan counts them and not Finale's creature (the record said seven)
+    assert "6 hasty attackers" in d.rationale, d.rationale
+
+
+def test_the_tax_is_not_paid_after_finale_is_cast():
+    row = _row("gf1-gf-seen-single-g01-Kinnan-990")
+    a = _kinnan(row)
+    a.memory.__dict__["csi_kinnan"].update(finale_cast=True, x=30)
+    # the loop's run record, as the game had it (the loop-time rule paid 'from the floating pool')
+    a.memory.__dict__["csi_loop_running"] = {"turn": row["turn"], "deck": "kinnan", "reserve": {}}
+    d = _decide(row, a)
+    assert d.params.get("choice") == "no", d.rationale
+
+
 # ---- 2. Protect-first vs a just-tutored win ------------------------------------------------------------------------
 
 def _bluefarm():
