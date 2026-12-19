@@ -1577,6 +1577,7 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
 # ---- the development planner ---------------------------------------------------------------------------------------------
 
 UNREACHABLE = 5.0          # a missing piece no tutor in hand reaches: found only by drawing it (Thrasios digs)
+DRAW_BASE, DRAW_OUTS = 3.0, 4.0     # a draw's cost: DRAW_BASE + DRAW_OUTS / outs (the piece or a tutor for it in the library)
 SWITCH_MARGIN = 1.0        # the committed line is left only for one estimated at least this much nearer
 # Gaea's Cradle loops: creatures needed for an iteration to net at least one (rogthras.engines)
 CRADLE_LINES = ("witness_snap_cradle", "oboro_talon_cradle")
@@ -1757,9 +1758,23 @@ def mana_per_turn(b: Board) -> int:
     return n
 
 
-def _assign(opts: dict[str, list[tuple]]) -> dict[str, tuple]:
+def _draw_cost(b: Board, line: Line, pc: str, tutors: dict) -> float:
+    """The cost of a missing slot no tutor in hand reaches: DRAW_BASE + DRAW_OUTS / outs, outs = the cards in the
+    library that fill it or are a tutor that finds one of them (a creature piece has many: Chord of Calling, Green
+    Sun's Zenith, Nature's Rhythm, Formidable Speaker, Gamble...; Gaea's Cradle or Talon Gates few). Seat-visible: the
+    list minus what we see. No out: 2 * UNREACHABLE (impossible)."""
+    lib = [c for c in line.slot_cards(pc) if c in b.library]
+    if not lib:
+        return 2 * UNREACHABLE
+    outs = len(lib) + sum(1 for t, tt in tutors.items() if t in b.library and t != FINALE
+                          and any(tutor_finds(tt, c, b.catalogue) for c in lib))
+    return round(DRAW_BASE + DRAW_OUTS / outs, 2)
+
+
+def _assign(opts: dict[str, list[tuple]], unserved: dict[str, float] | None = None) -> dict[str, tuple]:
     """Each tutor in hand serves one missing slot: the assignment with the least total cost, an unserved slot
-    costing UNREACHABLE (exhaustive: at most four slots and a handful of tutors)."""
+    costing its draw cost (``unserved``, default UNREACHABLE; exhaustive: at most four slots and a handful of
+    tutors)."""
     slots = list(opts)
     best: tuple[float, dict] = (float("inf"), {})
 
@@ -1776,7 +1791,7 @@ def _assign(opts: dict[str, list[tuple]]) -> dict[str, tuple]:
                 chosen[pc] = o
                 walk(i + 1, used | {o[1]}, cost + o[0], chosen)
                 del chosen[pc]
-        walk(i + 1, used, cost + UNREACHABLE, chosen)
+        walk(i + 1, used, cost + (unserved or {}).get(pc, UNREACHABLE), chosen)
 
     walk(0, frozenset(), 0.0, {})
     return best[1]
@@ -1837,7 +1852,8 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
                                       min((_mv(b, c) for c in lib), default=0)))
                             break
         opts[pc] = sorted(o)
-    picks = _assign(opts)
+    draw = {pc: _draw_cost(b, line, pc, tutors) for pc in opts}
+    picks = _assign(opts, draw)
     for pc in opts:
         pick = picks.get(pc)
         if pick is not None:
@@ -1847,9 +1863,9 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
             mana += pick[3]
             continue
         if any(c in b.library for c in line.slot_cards(pc)):
-            d.costs[pc] = (UNREACHABLE, "no tutor in hand reaches it: a draw")
+            d.costs[pc] = (draw[pc], "no tutor in hand reaches it: a draw")
             d.unreachable.append(pc)
-            eta += UNREACHABLE
+            eta += draw[pc]
             mana += min((_mv(b, c) for c in line.slot_cards(pc) if c in b.library), default=0)
         else:
             d.costs[pc] = (2 * UNREACHABLE, "no card for it left in the library")

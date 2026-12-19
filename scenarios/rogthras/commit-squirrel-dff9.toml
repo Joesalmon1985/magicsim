@@ -1,0 +1,16 @@
+# I-001 / F-119: the position of tr-r07 gf-seen-single g03-dff9 RogThras row 247 (own turn 7), trimmed to the cards
+# that matter. The tp-b8 planner cast Nature's Rhythm X=3 for Eternal Witness (Snap in no tutor's reach) and left
+# Squirrel Girl in hand. The committed planner should take the Squirrel line: Squirrel Girl (in hand), Shang-Chi
+# (Nature's Rhythm), Enduring Vitality (Pia's search, or Nature's Rhythm) inside two own turns.
+line = "squirrel_vitality_shangchi"
+level = 0
+expect = "setup"
+own_turns = 2
+note = "commit to the reachable Squirrel line: Squirrel Girl + Shang-Chi + Enduring Vitality on the battlefield"
+[position.RogThras]
+hand = ["The Unbeatable Squirrel Girl", "Nature's Rhythm", "Pia, Aether Ascetic", "Force of Will", "Louisoix's Sacrifice", "Swan Song", "Ancient Tomb"]
+battlefield = ["Gaea's Cradle", "Island", "Otawara, Soaring City", "Tropical Island", "Volcanic Island", "Command Tower", "Oboro Breezecaller", "Samut, Tyrant of Naktamun", "Rhystic Study"]
+graveyard = ["Chord of Calling", "Sylvan Scrying", "Verdant Catacombs"]
+life = 40
+[check]
+battlefield_has = ["The Unbeatable Squirrel Girl", "Shang-Chi, Master of Kung Fu", "Enduring Vitality"]

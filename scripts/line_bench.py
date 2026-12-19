@@ -281,7 +281,10 @@ def main() -> None:
     ap.add_argument("--agent-config", help="the pilot's agent config (default: the deck's current pilot)")
     ap.add_argument("--recording", default="full", choices=("full", "training", "benchmark", "minimal"))
     ap.add_argument("--summary-only", action="store_true")
+    ap.add_argument("--port-base", type=int, default=PORT_BASE,
+                    help=f"first COMMANDER_LAB_PORT_BASE (default {PORT_BASE}); shards use +100 each")
     args = ap.parse_args()
+    globals()["PORT_BASE"] = args.port_base
     if not args.summary_only:
         scenarios = load_scenarios(args.deck, args.only)
         assert scenarios, "no scenarios selected"

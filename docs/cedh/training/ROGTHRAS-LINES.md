@@ -238,3 +238,94 @@ was castable for it. Changes (tests/test_rogthras_lines_3.py, rows in tests/fixt
   Spellseeker is the only tutor in the list for Snap.
 - Gamble (4705 row 42-46, verified: the Gamble resolved, Oboro was found and the random discard took it, one card
   in seven): the line's own land is the land drop before Gamble (Talon Gates, not City of Brass).
+
+## Round 7 (tr-r07): committing to a line (I-001 / F-119)
+
+Branch `wip/rog-planner-commit` (from `cedh-agent-v1` 239f5de). Tests: `tests/test_rogthras_lines_4.py` (rows in
+`tests/fixtures/rogthras-lines-4.json`). Statistics script: `scripts/rog_flip_stats.py`.
+
+### What the records showed (scripted, all 24 RogThras goldfish seats of tr-r07, 141 own turns with a planner record)
+
+`python scripts/rog_flip_stats.py "runs/tr-r07-gf-*" --replay`:
+
+| measure | tr-r07 record (tp-b8) |
+|---|---|
+| seats with a cross-turn line change | 16 of 24 |
+| own turns whose target differs from the previous turn's | 20 |
+| own turns with a change inside the turn | 30 (44 changes) |
+| own turns where some missing piece of the target is in no tutor's reach | 114 |
+| own turns where every missing piece of the target is out of reach | 66 |
+| own turns with a castable tutor never cast | 30 (Finale 10 by design, GSZ 7, Chord 6, Invasion 5) |
+| own turns with a cast that served no line, tutor or mana | 63 (81 casts; Mockingbird 9, Magus 6, Marwyn 6, Nantuko 6) |
+
+Flip triggers (cross-turn): 10 of 20 had the same missing count before and after (a tie), 7 a line with fewer missing,
+3 a line with more missing. Root causes found in the code:
+1. `_budget_left` cleared the turn's memory at every turn change, `target` included, so the "keep the previous target
+   on ties" rule of tp-b8 only ever worked inside a turn; each turn chose afresh and ties went to the table's
+   priority (squirrel 4 > witness 3 > oboro 2).
+2. The rank was the count of missing pieces (a piece in hand half), minus one when anything could be done for the line
+   now. A blue land in hand made the Witness line "nearer" until the land was played (most in-turn flips), and a line
+   whose pieces no tutor reaches ranked like one with tutors in hand.
+3. An assembled Cradle loop below break-even dropped out of the candidates (no missing pieces), so the planner
+   switched to another line (a374, e90e, c548).
+
+### The design
+
+* **Commitment.** `target` (and `target_since`) survive the turn change. `target_line` holds the committed line
+  unless another line's estimate is at least `SWITCH_MARGIN` = 1.0 lower, or the committed line is impossible (a
+  missing piece has no card left in the library or a zone it can be used from). Every record says `commit`: held,
+  committed, or switched from X (estimate) to Y (estimate).
+* **Estimate** (`_estimate`, seat-visible only: our hand, battlefield, graveyard, command zone, the library as the list
+  minus what we see, untapped sources). Per missing slot: in hand 0.5 if castable / the land drop now, else 1 (a
+  second land in hand waits a turn more); a tutor in hand that finds it 0.5 to the battlefield, 1 to the hand, +0.5 if
+  not payable now, +0.5 for Gamble; a tutor in hand that finds a tutor in the library that finds it 2 (Finale never a
+  link); otherwise a draw, costing `DRAW_BASE + DRAW_OUTS / outs` = 3 + 4 / outs, where outs are the library cards
+  that fill the slot or are a tutor that finds one (a creature piece has about seven, Gaea's Cradle or Talon Gates
+  four, Snap three), if a card for it is still in the library, else impossible (10). Each
+  tutor serves one slot (`_assign`: cheapest assignment, exhaustive). Finale counts only for the last missing creature.
+  A Cradle line adds the creatures it is short of a net-positive iteration once assembled (`body_need`: Witness 5,
+  Oboro 6, 5 with a reducer or a creature Springheart Nantuko), 0.25 per creature in hand and 0.5 per creature not in
+  hand. Mana: the steps' mana (cast costs, tutor cost with X, the cast after a tutor to hand) against
+  `mana_per_turn` (untapped sources' best ability, tapped lands and mana permanents one each, Cradle its creatures),
+  growing by one a turn: each further turn of mana adds one. Locks that stop a line add 10 (as before).
+* **Steps** (develop, unchanged order otherwise): land, Rograkh, free rocks, the line's piece, a tutor for a missing
+  piece, then, new:
+  - **bodies** when the committed Cradle line has every piece and is short of creatures: castable creatures, mana
+    creatures first, cheapest first, Rograkh and Thrasios included; never a goldfish interaction card (Collector
+    Ouphe) or a creature that changes control as it enters (Gilded Drake). Record `next: body <card>`.
+  - **side tutor** when nothing is castable for the committed line: a tutor in hand (not Finale or Gamble) for the
+    nearest other line's piece. The commitment is unchanged (`side` in the record).
+  - **dig first**: when every missing piece of the committed line is a draw, the Thrasios draw is taken before casts
+    that serve no line (lands, line pieces, tutors, mana permanents, ramp, cost reducers, and creatures for a Cradle
+    line still come first).
+* **Searches** (`search_pick`): the offered line piece or tutor after which the nearest line is nearest (the committed
+  line counted `SWITCH_MARGIN` nearer); no improvement or a tie: the tp-b8 rule (`_search_pick_slots`).
+
+### Effect on the recorded boards (replay; first-step counts: later rows still show the recorded boards)
+
+Same 24 seats, rows fed in order through one agent per seat (memory kept across turns as in a live game):
+
+| measure | tp-b8 code | this branch |
+|---|---|---|
+| cross-turn target changes | 19 | 11 |
+| own turns with an in-turn change | 22 | 12 |
+| own turns per target line (squirrel / witness / oboro) | 53 / 46 / 42 | 49 / 26 / 66 |
+
+Every remaining change is either the committed line becoming impossible (a piece discarded, dead or exiled: e90e
+RogThras1 T7, fa96 T2, e534 T6) or another line becoming at least 1.0 nearer after a draw. Planner steps in the
+replay: land 100, line piece 97, tutor 23, Thrasios 22, side tutor 11, body 1 (bodies are rare because the recorded
+boards seldom hold a castable non-interaction creature while a Cradle loop is assembled).
+
+Two tp-b8 test expectations changed with the estimate (tests/test_rogthras_lines_3.py): 8680 rows 29/50 still cast
+Sylvan Scrying but for the Oboro line's Talon Gates (one as a side step); c30d row 107 now casts Green Sun's Zenith
+for Eternal Witness (X = 3; the Witness line is nearer on that board), and the tp-b8 regression (Mox Amber in the X
+payment, X = 4 announced for Squirrel Girl) is kept on a copy of the row with Eternal Witness in the graveyard;
+1704 row 92's Spellseeker may take Green Sun's Zenith or Crop Rotation (neither is Snap).
+
+### Not modelled / unproven
+
+* Eternal Witness returning a dead piece (a piece in the graveyard makes its line impossible).
+* The mana estimate ignores colours and Shang-Chi's creature-only mana.
+* A line whose pieces are all in place but which is not ready for reasons other than creatures (Squirrel Girl with too
+  little mana) is not a candidate: the planner picks another line, as before.
+* Live play: see the replay results in the branch report (tr-r07rp-rogplan-*).
