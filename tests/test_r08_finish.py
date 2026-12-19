@@ -235,3 +235,42 @@ def test_model_refuses_a_noncreature_spell_above_the_lavinia_cap():
     assert _resolve_cast(s, Act("cast", "Ad Nauseam"), cat, ()) is None
     assert _resolve_cast(s, Act("cast", "Dark Ritual"), cat, ()) is not None
     assert _resolve_cast(AState(hand=("Ad Nauseam",), sources=()), Act("cast", "Ad Nauseam"), cat, ()) is not None
+
+
+# ---- Kinnan: the dig for Finale's green is the kill's dig (coordinator follow-up) --------------------------------------
+
+def test_fde3_dig_for_a_green_rock_keeps_the_find_budget():
+    """tr-r08fix-mana ia-seen-single g01-fde3 (Kinnan, turn 4) row 404: Finale in hand, no green but the engine's,
+    Thrasios digging for a green rock; at 301 interactions the 300 dig stop (meant for a dig with Finale castable)
+    cut it and the loop stopped silently ('activated 150 times'). Now the dig for the kill's missing piece has the
+    find budget (kinnan_dig_find_interactions 900)."""
+    from commander_lab.agents.csi import cushion
+    row = _row("fde3-404")
+    assert row["decision"] == {"choice": "no"}
+    a = _kinnan(row["seat"])
+    a.memory.__dict__[cushion.MEM + "_budget"] = {"key": [row["turn"], row["active_player"]], "seq0": 0, "n": 320}
+    d = a.decide(_req(row))
+    assert "Kinnan loop (kinnan_basalt)" in d.rationale and d.params.get("choice") != "no", d.rationale
+
+
+def test_fde3_a_stopped_dig_abandons_with_the_reason():
+    from commander_lab.agents.csi import cushion
+    row = _row("fde3-404")
+    a = _kinnan(row["seat"])
+    a.memory.__dict__[cushion.MEM + "_budget"] = {"key": [row["turn"], row["active_player"]], "seq0": 0, "n": 950}
+    d = a.decide(_req(row))
+    mem = a.memory.__dict__["csi_kinnan"]
+    assert any("the kill needs the dig and it has stopped" in x for x in mem.get("log") or []), mem
+
+
+def test_fde3_loop_steps_carry_the_strategic_context():
+    """tr-r08fix-mana ia-seen-single g01-fde3 (Kinnan, turn 5) rows 446-470: each loop step rebuilt the whole
+    strategic context (0.6-16 s a decision live; the cushion ran past the 20-minute stall watchdog). While the loop
+    runs and only mana and tapped state change, the context is carried with the win search redone; every recorded
+    decision is unchanged."""
+    a = _kinnan(1)
+    for i in range(446, 471):
+        row = _row(f"fde3-{i}")
+        d = a.decide(_req(row))
+        assert json.dumps(d.params, sort_keys=True) == json.dumps(row["decision"], sort_keys=True), (i, d.rationale)
+    assert a.csi_stats.get("loop_light", 0) >= 10, a.csi_stats.get("loop_light")

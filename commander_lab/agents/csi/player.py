@@ -40,6 +40,7 @@ from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, pay
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
 VERSION = "CSI-001"
+LOOP_LIGHT_REFRESH = 60     # Kinnan loop steps between full strategic contexts (_csi_context)
 SIGNIFICANT = ("priority", "target", "choose_choice", "mulligan", "pile")
 
 
@@ -95,6 +96,32 @@ class CsiPlayer(CompetitivePlayer):
         if self.csi_last is not None and self.csi_last.fingerprint == fp:
             self.csi_stats["cached"] += 1
             return self.csi_last
+        loop = self.memory.__dict__.get("csi_kinnan") or {}
+        if (self.csi_last is not None and self.csi_valuer is not None and self.csi_valuer_turn == ctx.view.turn
+                and ctx.view.my_turn and loop.get("turn") == ctx.view.turn and loop.get("steps", 0) > 0
+                and not loop.get("ended") and self.csi_stats.get("loop_light_run", 0) < LOOP_LIGHT_REFRESH):
+            # the Kinnan loop under way (csi_kinnan steps this turn): its executor reads only the card-model state,
+            # rebuilt here each step; the strategic context (win search, every card's evaluation, tutor targets)
+            # is carried from the loop's start instead of re-searched each iteration (tr-r08fix-mana ia-seen
+            # g01-fde3: 0.6-16 s a loop decision, the cushion ran past the 20-minute stall watchdog). Refreshed in
+            # full every LOOP_LIGHT_REFRESH steps.
+            # Only mana and tapped state may differ: a card drawn or put onto the battlefield (a Thrasios draw, a
+            # rock cast) gets a full context, where the planner may find a new verified win (fde3 rows 363, 380:
+            # Chrome Mox and Fellwar Stone for Finale's green)
+            import dataclasses
+            s = build_state(ctx, self.deck_cards, self.commander_names, tuple(self.csi_top), pool(ctx))
+            last = self.csi_last.state
+            if sorted(s.hand) == sorted(last.hand) and sorted(s.battlefield) == sorted(last.battlefield) \
+                    and s.library_size == last.library_size and sorted(s.graveyard) == sorted(last.graveyard):
+                # the verified-win search itself is redone (one search: the pool decides what the planner can
+                # cast, fde3 row 363 Chrome Mox for green at pool 1); the card evaluations and tutor targets carry
+                base = self.csi_valuer.value(s)
+                c = dataclasses.replace(self.csi_last, state=s, base=base, fingerprint=fp, full=False)
+                self.csi_stats["loop_light"] = self.csi_stats.get("loop_light", 0) + 1
+                self.csi_stats["loop_light_run"] = self.csi_stats.get("loop_light_run", 0) + 1
+                self.csi_last = c
+                return c
+        self.csi_stats["loop_light_run"] = 0
         if self.csi_valuer is None or self.csi_valuer_turn != ctx.view.turn:
             # a full evaluation at the start of every turn (and the first decision after a mulligan)
             self.csi_valuer = Valuer(self.catalogue, self.csi_params)

@@ -28,7 +28,8 @@ declares every untapped creature that can attack; attackers already declared are
 Creatures not needed simply ride along with that sweep. With a vigilance attacker among the individual ones the
 sweep would declare it twice, so then every attacker is declared one by one. If the individual declarations would
 exceed the budget (csi_split_budget, default 40) the plan falls back to the most kills that fit (down to one kill
-with a bare All attack, zero individual declarations) and says so in the rationale.
+with a bare All attack, zero individual declarations) and says so in the rationale; a split that kills every living
+opponent is never cut by the budget (it wins the game; tr-r08 c227 row 372).
 Attackers are assigned in contiguous runs of the power-sorted pool (the smallest run that is lethal for that
 opponent), a heuristic, not an exhaustive search; leftover attackers go as margin at the lowest-life survivor, or,
 when every living opponent is a kill, as extra margin over the kills.
