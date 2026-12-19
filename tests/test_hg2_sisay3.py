@@ -3,7 +3,7 @@ Rows are cut from the baseline's own decision records (tests/fixtures/hg2-sisay3
 test failed on cedh-agent-v1 (4429fc5).
 
 1. Chrome Mox's colours are those of its imprinted card, and a dual paying a two-colour cost takes the colour that
-   leaves the rest payable (combo.py colours_produced / PaymentSpecialist): Eladamri's Call {G}{W} from Savannah
+   leaves the rest payable (csi/colour_pay.py; the shared payer in combo.py is frozen): Eladamri's Call {G}{W} from Savannah
    and a G/U Mox took G from Savannah and was rolled back.
 2. Starting Town enters untapped in our first three turns, so it is the land drop then (sisay_dev land_units /
    _land_rec): the baseline played Wooded Foothills on turn 1 and Starting Town tapped on turn 5.
@@ -47,19 +47,19 @@ def test_call_paid_g_from_the_mox_and_w_from_savannah():
     assert prompt["decision"] == {"choice": "0"}
     d = a.decide(_req(prompt, 2))
     assert d.params == {"choice": "1"}, d.rationale
-    assert "pay: W" in d.rationale, d.rationale
+    assert "colour pay: Savannah makes W" in d.rationale, d.rationale
 
 
 def test_imprinted_mox_colours():
     from types import SimpleNamespace as NS
-    from commander_lab.agents.competitive.combo import colours_produced
+    from commander_lab.agents.csi.colour_pay import imprinted_colours
     row = ROWS["g3-34"]
     a = _agent(row, "sisay", CFG)
     mox = next(c for b in row["observation"]["board"] if b.get("is_you") for c in b["battlefield"]
                if c["name"] == "Chrome Mox")
     ctx = NS(catalogue=a.catalogue)
-    assert colours_produced(ctx, "Chrome Mox", mox["rules"]) == {"G", "U"}
-    assert colours_produced(ctx, "Chrome Mox", mox["rules"][:2]) == set()
+    assert imprinted_colours(ctx, mox["rules"]) == {"G", "U"}
+    assert imprinted_colours(ctx, mox["rules"][:2]) == set()
 
 
 def test_starting_town_is_the_early_land_drop():
