@@ -15,7 +15,7 @@ import train_round as tr  # noqa: E402
 
 
 def manifest(seed=1718, number=1):
-    cells = tr.cell_defs(seed, number)
+    cells = tr.cell_defs(seed, number, size=48)
     return cells, tr.manifest_games(cells, "tr-t")
 
 
@@ -68,7 +68,7 @@ def test_seen_independent_of_seed_fresh_dependent():
 
 
 def test_registered_seeds():
-    cells = {c["id"]: c for c in tr.cell_defs(1718, 1)}
+    cells = {c["id"]: c for c in tr.cell_defs(1718, 1, size=48)}
     assert cells["gf-seen-single"]["run_seed"] == 1716 and cells["ia-seen-single"]["run_seed"] == 171701
     assert cells["gf-fresh-single"]["run_seed"] == 171801 and cells["ia-fresh-single"]["run_seed"] == 171802
     for p, (x, y) in enumerate(tr.PAIRINGS, start=1):
@@ -81,7 +81,7 @@ def test_registered_seeds():
         assert cells[f"gf-fresh-dup-{x}+{y}"]["seat_names"] == [f"{y}1", f"{x}2", f"{y}2", f"{x}1"]
     assert cells["gf-seen-single"]["seat_names"] == tr.BASE_ORDER
     assert cells["gf-fresh-single"]["seat_names"] == ["RogThras", "Sisay", "BlueFarm", "Kinnan"]   # left by 2N mod 4 = 2
-    r2 = {c["id"]: c for c in tr.cell_defs(1718, 2)}
+    r2 = {c["id"]: c for c in tr.cell_defs(1718, 2, size=48)}
     assert r2["gf-fresh-single"]["seat_names"] == tr.BASE_ORDER                                    # 4 mod 4 = 0
     assert r2["gf-fresh-dup-BlueFarm+Kinnan"]["seat_names"] == ["BlueFarm2", "Kinnan2", "BlueFarm1", "Kinnan1"]
 
@@ -118,7 +118,7 @@ def test_gf_seen_single_matches_pod_r4():
 
 
 def test_scheduling_costs():
-    c = {x["id"]: x for x in tr.cell_defs(1, 1)}
+    c = {x["id"]: x for x in tr.cell_defs(1, 1, size=48)}
     assert tr.slots_for(c["gf-seen-single"], 4) == 4 and tr.slots_for(c["gf-seen-single"], 8) == 4
     assert tr.slots_for(c["gf-seen-single"], 2) == 2
     assert tr.slots_for(c["gf-seen-dup-BlueFarm+Kinnan"], 4) == 1

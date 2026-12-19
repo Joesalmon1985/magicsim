@@ -2,7 +2,9 @@
 
 Generic per deck (sisay, bluefarm, kinnan, rogthras); see docs/cedh/HUMAN-GOLDFISH.md.
 
-    human_goldfish.py select  --deck sisay --round tr-r07 --n 10     choose the games, write set.json + key.json
+    human_goldfish.py select  --deck sisay --round tr-r07 [tr-r08 ...] --n 10 [--include-slow-wins [--slow-turn 6]]
+                              [--build tp-b10] [--set v2]            choose the games, write set.json + key.json
+    human_goldfish.py baseline --deck sisay 1 2 3                    PRIVATE: the AI plays the whole game on the pinned build
     human_goldfish.py list    --deck sisay                           PUBLIC list: number, seat, opponents, played
     human_goldfish.py play    --deck sisay 3                         play benchmark game 3 (or `next`)
     human_goldfish.py status  --deck sisay
@@ -17,6 +19,11 @@ name, his deck and the opponents' deck names, nothing else.
 
 The game is launched from the play worktree (..\\CommanderAILab-hgold, detached at the round's build) so the
 opponents are the build that played the original game; this script and the state live in the main checkout.
+
+Benchmark 2 (methodology v4): `select --build <tag>` pins a different play worktree (..\\CommanderAILab-hgold2, created or
+moved to the tag; ..\\CommanderAILab-hgold, pinned at tp-b8, is never touched), records it in key.json ("play_tree", "build")
+and every later command uses it. `--set <name>` (or HUMAN_GOLDFISH_SET) keeps a benchmark's state in
+runs/human-goldfish/<deck>-<name>/ so the first set is not replaced.
 """
 from __future__ import annotations
 
@@ -35,7 +42,13 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HGOLD = ROOT.parent / "CommanderAILab-hgold"
+HGOLD = ROOT.parent / "CommanderAILab-hgold"          # benchmark 1, pinned at tp-b8: never moved by this script
+HGOLD2 = ROOT.parent / "CommanderAILab-hgold2"        # benchmark 2: created / moved by `select --build <tag>`
+_ARGV: list[str] = []
+SET = os.environ.get("HUMAN_GOLDFISH_SET") or None    # state sub-set, runs/human-goldfish/<deck>-<SET>/
+GOLDFISH_TARGET = {"sisay": 6, "bluefarm": 6, "kinnan": 6, "rogthras": 6}   # own turn a win is "slow" above this
+ENGINE_WORDS = ["Derevi", "Selvala", "Emiel", "Tyvar", "Lotho", "Spider-Woman", "Mockingbird", "Thassa's Oracle", "Oracle",
+                "Kinnan", "Rograkh", "Thrasios", "Ad Nauseam", "Walking Ballista", "Gran-Gran", "Teferi"]
 STATE_ROOT = ROOT / "runs" / "human-goldfish"
 PORT_PLAY = 39171          # game n uses PORT_PLAY + 40 * n
 PORT_CHECK = 39800         # dealcheck / startcheck servers
@@ -62,7 +75,18 @@ def seat_deck(name: str) -> str:
 
 
 def state_dir(deck: str, root: Path | None = None) -> Path:
-    return (root or ROOT) / "runs" / "human-goldfish" / deck
+    return (root or ROOT) / "runs" / "human-goldfish" / (f"{deck}-{SET}" if SET else deck)
+
+
+def play_tree(deck: str | None = None) -> Path:
+    """The worktree the game is launched from: key.json's pinned "play_tree", else the benchmark-1 worktree."""
+    if deck:
+        kp = state_dir(deck) / "key.json"
+        if kp.exists():
+            pt = _load(kp).get("play_tree")
+            if pt:
+                return Path(pt)
+    return HGOLD
 
 
 def verdict_class(row: dict) -> str:
@@ -131,9 +155,50 @@ def records_complete(gdir: Path, game: dict) -> bool:
     return True
 
 
-def candidates(root: Path, round_id: str, deck: str) -> list[dict]:
-    """Reviewed goldfish losses of this deck with no faster line found, with complete records."""
+def engine_from_plan(game_dir: Path, seat: int) -> str | None:
+    """The line the seat's win planner was on: the last non-dormant plan line of its decision records, else the last line
+    named (plan records: row["plan"] is JSON text whose "plan" object has "line" and "stage")."""
+    f = Path(game_dir) / "decisions" / f"seat{seat}.jsonl"
+    if not f.exists():
+        return None
+    active = last = None
+    with f.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if '"line"' not in line:
+                continue
+            try:
+                r = json.loads(line)
+                pl = r.get("plan")
+                pl = json.loads(pl) if isinstance(pl, str) else pl
+                p = (pl or {}).get("plan") or {}
+            except (ValueError, AttributeError):
+                continue
+            ln = p.get("line")
+            if ln:
+                last = ln
+                if p.get("stage") not in (None, "dormant"):
+                    active = ln
+    return active or last
+
+
+def engine_from_review(v: dict) -> str | None:
+    text = " ".join(str(v.get(k) or "") for k in ("q1_line", "q2_note", "root_cause", "category"))
+    for w in ENGINE_WORDS:
+        if re.search(re.escape(w), text, re.I):
+            return w.lower()
+    return None
+
+
+def engine_of(v: dict, game_dir: Path, seat: int) -> str:
+    """The combo engine reached, from the plan records when they name one, else the review text, else 'unknown'."""
+    return engine_from_plan(game_dir, seat) or engine_from_review(v) or "unknown"
+
+
+def candidates(root: Path, round_id: str, deck: str, include_slow_wins: bool = False, slow_turn: int | None = None) -> list[dict]:
+    """Reviewed goldfish games of this deck's seat with no faster line found, with complete records: losses, and with
+    include_slow_wins the seat's own wins on an own turn above slow_turn (default the deck's goldfish target)."""
     name = DECKS[deck]
+    slow = GOLDFISH_TARGET[deck] if slow_turn is None else slow_turn
     vf = root / "runs" / round_id / "verdicts" / f"{name}-gf.jsonl"
     if not vf.exists():
         return []
@@ -153,22 +218,38 @@ def candidates(root: Path, round_id: str, deck: str) -> list[dict]:
         if not gj.exists():
             continue
         g = _load(gj)
-        if g.get("status") != "completed" or not g.get("winner") or g["winner"] == v["seat"]:
+        if g.get("status") != "completed" or not g.get("winner"):
             continue
+        kind, own = "loss", None
+        if g["winner"] == v["seat"]:
+            if not include_slow_wins:
+                continue
+            own = winner_own_turn(gdir, g["winner"])
+            if own is None or own <= slow:
+                continue
+            kind = "slow-win"
         seat = next((s for s in g["seats"] if s["name"] == v["seat"]), None)
         if seat is None or not records_complete(gdir, g):
             continue
         cfg = root / "runs" / round_id / "cfg" / f"{v['cell']}.toml"
         if not cfg.exists():
             continue
+        hand, _ = ai_opening_hand(gdir, seat["seat"])
         out.append({"verdict": v, "class": cls, "confidence": v.get("confidence") or "low", "tier": f"{cls}-{v.get('confidence') or 'low'}",
-                    "run_id": run_id, "game_dir": gdir, "game": g, "seat": seat, "cell_cfg": cfg, "round": round_id})
+                    "run_id": run_id, "game_dir": gdir, "game": g, "seat": seat, "cell_cfg": cfg, "round": round_id,
+                    "kind": kind, "own_turn": own, "hand": hand or [], "engine": engine_of(v, gdir, seat["seat"])})
     return out
+
+
+def hand_overlap(a: list, b: list) -> float:
+    sa, sb = set(a or []), set(b or [])
+    return len(sa & sb) / len(sa | sb) if sa and sb else 0.0
 
 
 def select_games(cands: list[dict], n: int) -> list[dict]:
     """Best tier first (nothing before reasonable, high confidence first), then variety: different opposing
-    compositions, seat positions and table types; one seat per game."""
+    compositions, engines reached, similar opening hands, seat positions and table types; one seat per game.
+    Candidates may come from several rounds."""
     pool = [c for c in cands]
     chosen: list[dict] = []
     used_games: set[str] = set()
@@ -178,55 +259,69 @@ def select_games(cands: list[dict], n: int) -> list[dict]:
         opp = tuple(sorted(seat_deck(s["name"]) for s in g["seats"] if s["name"] != c["seat"]["name"]))
         return opp, c["seat"]["seat"], c["verdict"]["cell"].split("-")[2] if "-" in c["verdict"]["cell"] else ""
 
+    def gid(c):
+        return (c.get("round"), c["game"]["game_id"])
+
     while pool and len(chosen) < n:
         # tier class dominates (nothing before reasonable); confidence and variety decide within a class
-        best_class = min(0 if c["class"] == "nothing" else 1 for c in pool if c["game"]["game_id"] not in used_games) \
-            if any(c["game"]["game_id"] not in used_games for c in pool) else None
-        if best_class is None:
+        avail = [c for c in pool if gid(c) not in used_games]
+        if not avail:
             break
-        sub = [c for c in pool if (0 if c["class"] == "nothing" else 1) == best_class and c["game"]["game_id"] not in used_games]
+        best_class = min(0 if c["class"] == "nothing" else 1 for c in avail)
+        sub = [c for c in avail if (0 if c["class"] == "nothing" else 1) == best_class]
 
         def cscore(c):
             conf = {"high": 0, "medium": 1, "low": 2}.get(c["confidence"], 3)
             o, p, t = key_of(c)
-            pen = sum((key_of(x)[0] == o) * 2 + (key_of(x)[1] == p) + (key_of(x)[2] == t) for x in chosen)
+            pen = 0
+            for x in chosen:
+                xo, xp, xt = key_of(x)
+                pen += (xo == o) * 2 + (xp == p) + (xt == t)
+                pen += 3 * (c.get("engine", "unknown") != "unknown" and x.get("engine") == c.get("engine"))
+                pen += 2 * (hand_overlap(c.get("hand"), x.get("hand")) >= 0.4)
             return (conf + (pen // 2), pen, hashlib.sha1((c["verdict"]["game"] + c["seat"]["name"]).encode()).hexdigest())
         pick = min(sub, key=cscore)
         chosen.append(pick)
-        used_games.add(pick["game"]["game_id"])
+        used_games.add(gid(pick))
         pool.remove(pick)
     return chosen
 
 
-def build_set(chosen: list[dict], deck: str, round_id: str, order_seed: str) -> tuple[dict, dict]:
+def build_set(chosen: list[dict], deck: str, round_id, order_seed: str) -> tuple[dict, dict]:
     """Public set (numbers, seats, opponent decks) and the private key. Numbers are assigned in a seeded shuffle so
-    the number order does not reveal the tier."""
+    the number order does not reveal the tier. round_id is one round id or a list (each game's own round is in c["round"])."""
+    rounds = [round_id] if isinstance(round_id, str) else list(round_id)
     order = list(chosen)
     random.Random(order_seed).shuffle(order)
-    manifest = {}
-    mp = ROOT / "runs" / round_id / "manifest.json"
-    if mp.exists():
-        manifest = _load(mp)
+    manifests: dict[str, dict] = {}
+    for r in rounds:
+        mp = ROOT / "runs" / r / "manifest.json"
+        manifests[r] = _load(mp) if mp.exists() else {}
     pub, key = [], {}
     deck_name = DECKS[deck]
     for i, c in enumerate(order, 1):
         g, v, seat = c["game"], c["verdict"], c["seat"]
+        rnd = c.get("round") or rounds[0]
         opps = [seat_deck(s["name"]) + (" (AI)" if seat_deck(s["name"]) == deck_name else "")
                 for s in g["seats"] if s["name"] != seat["name"]]
         dup = any(s["name"] != seat["name"] and seat_deck(s["name"]) == seat_deck(seat["name"]) for s in g["seats"])
-        gi = next((x["game_index"] for x in manifest.get("games", []) if x["cell"] == v["cell"] and x.get("game_seed") == g.get("game_seed")), None)
+        gi = next((x["game_index"] for x in manifests.get(rnd, {}).get("games", []) if x["cell"] == v["cell"] and x.get("game_seed") == g.get("game_seed")), None)
         pub.append({"number": i, "cell": v["cell"], "game_index": gi, "seat": seat["name"], "position": seat["seat"] + 1,
                     "deck": deck, "table": "duplicate" if dup else "single", "opponents": opps})
         hand, mulls = ai_opening_hand(c["game_dir"], seat["seat"])
+        kind = c.get("kind", "loss")
         key[str(i)] = {
-            "game_id": g["game_id"], "run_id": c["run_id"], "game_dir": str(c["game_dir"].relative_to(ROOT)).replace("\\", "/"),
+            "game_id": g["game_id"], "run_id": c["run_id"], "round_cfg_round": rnd,
+            "game_dir": str(c["game_dir"].relative_to(ROOT)).replace("\\", "/"),
             "seat": seat["name"], "seat_index": seat["seat"], "engine_seed": g["engine_seed"],
-            "tier": "nothing" if c["class"] == "nothing" else "reasonable/uncertain",
+            "tier": "nothing" if c["class"] == "nothing" else "reasonable/uncertain", "kind": kind,
+            "own_turn_of_seat": c.get("own_turn") if kind == "slow-win" else None, "engine": c.get("engine"),
             "class": c["class"], "confidence": c["confidence"], "q1": v["q1"], "winner": g["winner"],
             "winner_deck": seat_deck(g["winner"]), "winner_own_turn": winner_own_turn(c["game_dir"], g["winner"]),
             "game_turns": g.get("turns"), "ai_opening_hand": hand, "ai_mulligans": mulls,
             "original_build": g.get("app_version"), "review": v}
-    return {"deck": deck, "round": round_id, "games": pub}, {"deck": deck, "round": round_id, "order_seed": order_seed, "games": key}
+    return ({"deck": deck, "round": "+".join(rounds), "games": pub},
+            {"deck": deck, "round": "+".join(rounds), "order_seed": order_seed, "games": key})
 
 
 # ---------------------------------------------------------------- config writing
@@ -252,11 +347,12 @@ def toml_path(p: Path) -> str:
     return str(p).replace("\\", "/")
 
 
-def write_config(key: dict, out: Path, hgold: Path = HGOLD, root: Path = ROOT, human: bool = True,
+def write_config(key: dict, out: Path, hgold: Path | None = None, root: Path = ROOT, human: bool = True,
                  max_turns: int | None = None, output_dir: Path | None = None) -> Path:
     """Config reproducing the original game: same engine seed, same seat order, same four decklists (the resolved
     deck files of the original run). Only the chosen seat changes: type human under the same name (or, with
     human=False, its original AI pilot, for the deal check)."""
+    hgold = hgold or HGOLD
     gdir = root / key["game_dir"]
     g = _load(gdir / "game.json")
     cell_cfg = root / "runs" / key["round_cfg_round"] / "cfg" / f"{key['cell']}.toml"
@@ -294,21 +390,61 @@ def _need(p: Path, what: str):
     return _load(p)
 
 
+def ensure_play_worktree(tag: str, tree: Path = HGOLD2) -> Path:
+    """Create (or move to the tag) the benchmark-2 play worktree, detached at `tag`, with the junctions and launcher.
+    Never touches the benchmark-1 worktree (HGOLD)."""
+    if tree.resolve() == HGOLD.resolve():
+        raise SystemExit(f"refusing to move {HGOLD}: it is pinned for benchmark 1")
+    def git(*x):
+        return subprocess.run(["git", "-C", str(ROOT), *x], capture_output=True, text=True)
+    if not tree.exists():
+        r = git("worktree", "add", "--detach", str(tree), tag)
+        if r.returncode:
+            raise SystemExit(f"git worktree add failed: {r.stderr.strip()}")
+    else:
+        if subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=no"],
+                          capture_output=True, text=True).stdout.strip():
+            raise SystemExit(f"{tree} has uncommitted changes; not moving it")
+        r = subprocess.run(["git", "-C", str(tree), "checkout", "--detach", tag], capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f"git checkout {tag} failed in {tree}: {r.stderr.strip()}")
+    for rel in ("upstream", "data/xmage-client", "engine-tools/target"):
+        link, target = tree / rel, ROOT / rel
+        if not link.exists() and target.exists():
+            link.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
+    cmd = tree / "human-goldfish.cmd"
+    src = ROOT / "scripts" / "goldfish-exe" / "human-goldfish.cmd"
+    if src.exists() and not cmd.exists():
+        text = src.read_text(encoding="utf-8")
+        pin = f'set "HUMAN_GOLDFISH_SET={SET}"\n' if SET else ""
+        cmd.write_text(text.replace('set "DECK=%~1"', pin + 'set "DECK=%~1"', 1), encoding="utf-8")
+    return tree
+
+
 def cmd_select(a) -> int:
-    cands = candidates(ROOT, a.round, a.deck)
+    rounds = list(a.round)
+    slow = GOLDFISH_TARGET[a.deck] if a.slow_turn is None else a.slow_turn
+    cands = [c for r in rounds for c in candidates(ROOT, r, a.deck, a.include_slow_wins, slow)]
     chosen = select_games(cands, a.n)
     sd, setp, keyp, _ = _paths(a.deck)
     if keyp.exists() and not a.force:
-        raise SystemExit("A set already exists (runs/human-goldfish/<deck>/). Use --force to replace it (progress is kept only if numbers match).")
-    pub, key = build_set(chosen, a.deck, a.round, a.order_seed or f"{a.deck}-{a.round}")
+        raise SystemExit("A set already exists (runs/human-goldfish/<deck>[-<set>]/). Use --force to replace it, or --set <name> for a new one.")
+    pub, key = build_set(chosen, a.deck, rounds, a.order_seed or f"{a.deck}-{'+'.join(rounds)}")
     for i, k in key["games"].items():
         k["cell"] = pub["games"][int(i) - 1]["cell"]
-        k["round_cfg_round"] = a.round
+    if a.build:
+        tree = ensure_play_worktree(a.build)
+        head = subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        key["play_tree"] = str(tree)
+        key["build"] = {"tag": a.build, "head": head}
     _save(setp, pub)
     _save(keyp, key)
     tiers = [k["tier"] for k in key["games"].values()]
-    print(f"{len(cands)} qualifying reviewed losses; selected {len(chosen)}. Public set: {setp}. Private key: {keyp} (do not show).")
-    print(f"(for the overseer: {tiers.count('nothing')} 'nothing', {tiers.count('reasonable/uncertain')} 'reasonable/uncertain')")
+    kinds = [k["kind"] for k in key["games"].values()]
+    print(f"{len(cands)} qualifying reviewed games ({', '.join(rounds)}); selected {len(chosen)}. Public set: {setp}. Private key: {keyp} (do not show).")
+    print(f"(for the overseer: {tiers.count('nothing')} 'nothing', {tiers.count('reasonable/uncertain')} 'reasonable/uncertain'; "
+          f"{kinds.count('loss')} losses, {kinds.count('slow-win')} slow wins; engines {sorted({k['engine'] for k in key['games'].values()})})")
     return 0 if len(chosen) == a.n else 1
 
 
@@ -342,8 +478,8 @@ def cmd_status(a) -> int:
     return 0
 
 
-def play_build() -> str:
-    r = subprocess.run(["git", "-C", str(HGOLD), "rev-parse", "HEAD"], capture_output=True, text=True)
+def play_build(tree: Path | None = None) -> str:
+    r = subprocess.run(["git", "-C", str(tree or HGOLD), "rev-parse", "HEAD"], capture_output=True, text=True)
     return r.stdout.strip()
 
 
@@ -369,8 +505,8 @@ def human_first_hand(game_dir: Path, name: str):
     return None
 
 
-def play_runs(after: float) -> list[Path]:
-    return sorted((d for d in (HGOLD / "runs").glob("play-*") if d.is_dir() and d.stat().st_mtime >= after - 2),
+def play_runs(after: float, tree: Path | None = None) -> list[Path]:
+    return sorted((d for d in ((tree or HGOLD) / "runs").glob("play-*") if d.is_dir() and d.stat().st_mtime >= after - 2),
                   key=lambda d: d.stat().st_mtime)
 
 
@@ -378,7 +514,7 @@ def _watch_deal(deck: str, n: int, started: float, stop: threading.Event, verdic
     key = _load(_paths(deck)[2])["games"][str(n)]
     expected = key.get("ai_opening_hand")
     while not stop.is_set():
-        for d in play_runs(started)[-1:]:
+        for d in play_runs(started, play_tree(deck))[-1:]:
             for gdir in [x for x in d.iterdir() if x.is_dir() and (x / "privileged").exists()]:
                 hand = human_first_hand(gdir, key["seat"])
                 if hand == "mulligan":
@@ -413,7 +549,7 @@ def finished(out: dict) -> bool:
 def record_attempt(deck: str, n: int, out: dict, **extra) -> None:
     prog = progress(deck)
     rec = prog["games"].setdefault(str(n), {"attempts": []})
-    rec["attempts"].append({"at": time.strftime("%Y-%m-%d %H:%M"), "play_build": play_build(),
+    rec["attempts"].append({"at": time.strftime("%Y-%m-%d %H:%M"), "play_build": play_build(play_tree(deck)),
                             "original_build": _load(_paths(deck)[2])["games"][str(n)].get("original_build"), **out, **extra})
     if finished(out):
         rec["state"] = "completed"
@@ -438,15 +574,17 @@ def cmd_play(a) -> int:
     if g is None:
         print(f"There is no game {n}. Run `list` to see the numbers.")
         return 2
-    if not HGOLD.exists():
-        print(f"The play folder {HGOLD} is missing; ask Claude to recreate it.")
+    tree = play_tree(a.deck)
+    if not tree.exists():
+        print(f"The play folder {tree} is missing; ask Claude to recreate it.")
         return 2
     kk = key["games"][str(n)]
-    want, have = round_build(key["round"]), play_build()
+    want = (key.get("build") or {}).get("head") or round_build(kk.get("round_cfg_round") or key["round"])
+    have = play_build(tree)
     if want and have != want:
         print(f"[human-goldfish] warning: the play folder is on {have[:8]} but the recorded game ran on {want[:8]}; "
               "the opponents may not play exactly as they did.")
-    cfg = write_config(kk, sd / "configs" / f"game-{n}.toml")
+    cfg = write_config(kk, sd / "configs" / f"game-{n}.toml", hgold=tree)
     print(f"\n=== Goldfish benchmark game {n}: you are {g['seat']} (seat {g['position']} of 4), deck {DECKS[a.deck]} ===")
     print(f"    Opponents: {', '.join(g['opponents'])}. Everyone plays for the fastest win, and nobody attacks or counters anyone else.")
     print("    Join the table 'AI Puppeteer' in the XMage client with the deck file shown below. Ctrl+C here abandons the game.\n",
@@ -455,12 +593,14 @@ def cmd_play(a) -> int:
     stop, verdict = threading.Event(), {}
     threading.Thread(target=_watch_deal, args=(a.deck, n, started, stop, verdict), daemon=True).start()
     env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(PORT_PLAY + 40 * n))
+    if key.get("build"):
+        env.setdefault("PYTHONHASHSEED", "0")     # the baseline ran with it; same tie-breaks for the AI seats
     try:
-        rc = subprocess.call([sys.executable, "-m", "commander_lab", "play", "--config", str(cfg)], cwd=HGOLD, env=env)
+        rc = subprocess.call([sys.executable, "-m", "commander_lab", "play", "--config", str(cfg)], cwd=tree, env=env)
     except KeyboardInterrupt:
         rc = 130
     stop.set()
-    runs = play_runs(started)
+    runs = play_runs(started, tree)
     out = play_outcome(runs[-1] if runs else None)
     record_attempt(a.deck, n, out, deal_check=verdict.get("ok"), rc=rc)
     if verdict.get("ok") is False:
@@ -489,7 +629,7 @@ def cmd_menu(a) -> int:
 
 def cmd_record(a) -> int:
     started = time.time() - 6 * 3600
-    runs = [Path(a.run)] if a.run else play_runs(started)[-1:]
+    runs = [Path(a.run)] if a.run else play_runs(started, play_tree(a.deck))[-1:]
     if not runs:
         print("No play run found in the play folder.")
         return 1
@@ -542,7 +682,9 @@ def first_diff(a: dict, b: dict):
 
 
 def compare_text(deck: str, n: int, root: Path = ROOT) -> str:
-    key = _load(state_dir(deck, root) / "key.json")["games"][str(n)]
+    key_all = _load(state_dir(deck, root) / "key.json")
+    key = key_all["games"][str(n)]
+    base = (key_all.get("baseline") or {}).get(str(n))
     rec = progress(deck)["games"].get(str(n)) if root == ROOT else _load(state_dir(deck, root) / "progress.json")["games"].get(str(n))
     done = [x for x in (rec or {}).get("attempts", []) if x.get("game_dir") and (x.get("status") == "completed" or x.get("reason") == "max_turns")]
     if not done:
@@ -555,6 +697,11 @@ def compare_text(deck: str, n: int, root: Path = ROOT) -> str:
          f"- Original game: `{key['game_id']}` ({key['run_id']}), build {key.get('original_build')}; review class `{key['class']}`"
          f" ({key['tier']}), confidence {key['confidence']}.",
          f"- Original outcome: {key['winner']} won on its own turn {key['winner_own_turn']} (game turn {key['game_turns']}); the AI seat lost.",
+         ("- Baseline (AI-only, pinned build %s): %s won (own turn %s), game turn %s; the AI seat %s%s; mulligans %s, engine %s, deal matches original: %s."
+          % (str(base["build"])[:8], base["winner"], base["winner_own_turn"], base["game_turns"],
+             "WON on its own turn %s" % base["seat_win_own_turn"] if base["seat_won"] else "did not win",
+             "", base["mulligans"], base["engine"], base["deal_matches_original"])
+          if base else "- Baseline: none recorded (run `baseline`)."),
          f"- Human game: `{hum_dir}`; build {done[0].get('play_build', '')[:8]}; status {hg.get('status')}, winner {hg.get('winner')}, "
          f"game turn {hg.get('turns')}; the human's seat {'WON' if hg.get('winner') == seat else 'did not win'}"
          f" (winner's own turn {winner_own_turn(hum_dir, hg.get('winner'))}).",
@@ -640,41 +787,93 @@ def judge_deal(orig_dir: Path, new_dir: Path, engine_seed) -> dict:
             "seed_matches": seed_ok}
 
 
-def cmd_dealcheck(a) -> int:
-    """Run each game with the original AI pilot back in the human seat for a few turns; the first decisions of every
-    seat (opening hands, mulligans, first plays) must equal the original record. One in-process server per game."""
-    sys.path.insert(0, str(HGOLD))
+def run_ai_game(deck: str, n: int, kk: dict, run_dir: Path, max_turns: int | None = None,
+                runtime: int | None = 6, stall: int | None = 3):
+    """One game of the benchmark's deal with every seat on its AI pilot (the chosen seat too), in this process: an
+    in-process server and the game seed = the recorded engine seed (the path `dealcheck` has always used). The play
+    worktree (pinned build) supplies the code and the agent configs. Returns run_game's outcome."""
+    tree = play_tree(deck)
+    if str(tree) not in sys.path:
+        sys.path.insert(0, str(tree))
     from commander_lab.config import load_config
     from commander_lab.engine import Engine
     from commander_lab.factory import make_player
     from commander_lab.runner import make_server, new_game_id, prepare_seats, run_game
+    os.environ["COMMANDER_LAB_PORT_BASE"] = str(PORT_CHECK + 40 * n)
+    cfgp = write_config(kk, run_dir / "cfg.toml", hgold=tree, human=False, max_turns=max_turns, output_dir=run_dir)
+    cfg = load_config(cfgp)
+    if runtime is not None:
+        cfg.game.max_runtime_minutes = runtime
+    if stall is not None:
+        cfg.game.stall_minutes = stall
+    cfg.seats = prepare_seats(cfg, run_dir, log=lambda *_: None)
+    server = None
+    try:
+        server = make_server(cfg, Engine(), run_dir).start()
+        gid = new_game_id(1)
+        players = {i: p for i, s in enumerate(cfg.seats) if (p := make_player(cfg, s, i, run_dir / gid, cfg.sim.seed)) is not None}
+        return run_game(cfg, cfg.seats, players, run_dir, gid, server, run_dir.name, cfg.sim.seed)
+    finally:
+        if server is not None:
+            server.stop()
 
-    cg = _compare_games()
+
+def baseline_record(game_dir: Path, kk: dict, tree: Path) -> dict:
+    """What the AI-only game on the pinned build did (private; goes under key.json "baseline")."""
+    g = _load(Path(game_dir) / "game.json")
+    seat = kk["seat"]
+    hand, mulls = ai_opening_hand(game_dir, kk["seat_index"])
+    own = sum(1 for _, p in own_turns(game_dir) if p == seat)
+    won = g.get("winner") == seat
+    return {"build": play_build(tree), "pythonhashseed": os.environ.get("PYTHONHASHSEED"),
+            "status": g.get("status"), "reason": g.get("termination_reason"), "winner": g.get("winner"),
+            "winner_deck": seat_deck(g["winner"]) if g.get("winner") else None,
+            "winner_own_turn": winner_own_turn(game_dir, g.get("winner")), "game_turns": g.get("turns"),
+            "seat_won": won, "seat_own_turns": own, "seat_win_own_turn": own if won else None,
+            "opening_hand": hand, "mulligans": mulls, "deal_matches_original": hand == kk.get("ai_opening_hand"),
+            "engine": engine_from_plan(game_dir, kk["seat_index"]), "game_dir": str(game_dir), "at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+def cmd_baseline(a) -> int:
+    """AI-only benchmark games on the pinned build, for the whole game (not a short deal check), from the same deals and
+    seeds the human gets. Results are recorded privately in key.json "baseline"; nothing about them is printed."""
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        # the AI's tie-breaks iterate string sets: fix the hash seed (as train_round.py does) for a reproducible game
+        return subprocess.call([sys.executable, str(Path(__file__).resolve()), *_ARGV], env=dict(os.environ, PYTHONHASHSEED="0"))
+    keyp = _paths(a.deck)[2]
+    key = _need(keyp, "key")
+    tree = play_tree(a.deck)
+    sd = _paths(a.deck)[0] / "baseline" / time.strftime("%Y%m%d-%H%M%S")
+    rc = 0
+    for n in [int(x) for x in a.numbers]:
+        kk = key["games"][str(n)]
+        try:
+            out = run_ai_game(a.deck, n, kk, sd / f"g{n}", max_turns=None, runtime=a.runtime, stall=a.stall)
+            rec = baseline_record(out.game_dir, kk, tree)
+            key = _load(keyp)                                  # re-read: another command may have written meanwhile
+            key.setdefault("baseline", {})[str(n)] = rec
+            _save(keyp, key)
+            print(f"game {n}: baseline recorded (private, in key.json)", flush=True)
+        except Exception as exc:
+            rc = 1
+            print(f"game {n}: baseline FAILED: {type(exc).__name__}: {exc}", flush=True)
+    return rc
+
+
+def cmd_dealcheck(a) -> int:
+    """Run each game with the original AI pilot back in the human seat for a few turns; the first decisions of every
+    seat (opening hands, mulligans, first plays) must equal the original record. One in-process server per game."""
+    sys.path.insert(0, str(play_tree(a.deck)))
     pub, key = _need(_paths(a.deck)[1], "set"), _need(_paths(a.deck)[2], "key")
     sd = _paths(a.deck)[0] / "dealcheck" / time.strftime("%Y%m%d-%H%M%S")
     results = {}
     for n in [int(x) for x in a.numbers]:
-        os.environ["COMMANDER_LAB_PORT_BASE"] = str(PORT_CHECK + 40 * n)
-        g = next(x for x in pub["games"] if x["number"] == n)
         kk = key["games"][str(n)]
-        run_dir = sd / f"g{n}"
-        cfgp = write_config(kk, run_dir / "cfg.toml", human=False, max_turns=a.turns, output_dir=run_dir)
-        cfg = load_config(cfgp)
-        cfg.game.max_runtime_minutes = 6
-        cfg.game.stall_minutes = 3
-        cfg.seats = prepare_seats(cfg, run_dir, log=lambda *_: None)
-        engine, server = Engine(), None
         try:
-            server = make_server(cfg, engine, run_dir).start()
-            gid = new_game_id(1)
-            players = {i: p for i, s in enumerate(cfg.seats) if (p := make_player(cfg, s, i, run_dir / gid, cfg.sim.seed)) is not None}
-            out = run_game(cfg, cfg.seats, players, run_dir, gid, server, run_dir.name, cfg.sim.seed)
+            out = run_ai_game(a.deck, n, kk, sd / f"g{n}", max_turns=a.turns)
             results[n] = judge_deal(ROOT / kk["game_dir"], out.game_dir, kk["engine_seed"])
         except Exception as exc:
             results[n] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
-        finally:
-            if server is not None:
-                server.stop()
         print(f"game {n}: {'PASS' if results[n]['ok'] else 'FAIL'} {json.dumps({k: v for k, v in results[n].items() if k != 'ok'})}", flush=True)
     _save(sd / "dealcheck.json", results)
     return 0 if all(r["ok"] for r in results.values()) else 1
@@ -687,9 +886,9 @@ def cmd_startcheck(a) -> int:
     n = int(a.number)
     g = next(x for x in pub["games"] if x["number"] == n)
     cfg = write_config(key["games"][str(n)], sd / "configs" / f"startcheck-{n}.toml",
-                       output_dir=sd / "startcheck")
+                       output_dir=sd / "startcheck", hgold=play_tree(a.deck))
     env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(PORT_CHECK + 400))
-    p = subprocess.Popen([sys.executable, "-u", "-m", "commander_lab", "play", "--config", str(cfg)], cwd=HGOLD, env=env,
+    p = subprocess.Popen([sys.executable, "-u", "-m", "commander_lab", "play", "--config", str(cfg)], cwd=play_tree(a.deck), env=env,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     seen, ready = [], False
     deadline = time.time() + a.timeout
@@ -711,14 +910,21 @@ def cmd_startcheck(a) -> int:
 
 
 def main(argv=None) -> int:
+    global SET, _ARGV
+    _ARGV = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--set", help="benchmark state name: runs/human-goldfish/<deck>-<set>/ (or HUMAN_GOLDFISH_SET)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def deck_arg(p):
         p.add_argument("--deck", required=True, choices=sorted(DECKS))
     s = sub.add_parser("select")
     deck_arg(s)
-    s.add_argument("--round", default="tr-r07")
+    s.add_argument("--round", nargs="+", default=["tr-r07"], help="one or more rounds to take reviewed games from")
+    s.add_argument("--include-slow-wins", action="store_true",
+                   help="also take reviewed games the deck's seat WON slowly (own turn above --slow-turn)")
+    s.add_argument("--slow-turn", type=int, help="a win is slow above this own turn (default the deck's goldfish target, 6)")
+    s.add_argument("--build", help="pin the play worktree ..\\CommanderAILab-hgold2 at this tag and record it in key.json")
     s.add_argument("--n", type=int, default=10)
     s.add_argument("--order-seed")
     s.add_argument("--force", action="store_true")
@@ -740,13 +946,20 @@ def main(argv=None) -> int:
     deck_arg(d)
     d.add_argument("numbers", nargs="+")
     d.add_argument("--turns", type=int, default=4)
+    bl = sub.add_parser("baseline")
+    deck_arg(bl)
+    bl.add_argument("numbers", nargs="+")
+    bl.add_argument("--runtime", type=int, default=60, help="minutes before a game is stopped")
+    bl.add_argument("--stall", type=int, default=20)
     sc = sub.add_parser("startcheck")
     deck_arg(sc)
     sc.add_argument("number")
     sc.add_argument("--timeout", type=int, default=240)
     a = ap.parse_args(argv)
+    if a.set:
+        SET = a.set
     return {"select": cmd_select, "list": cmd_list, "status": cmd_status, "menu": cmd_menu, "play": cmd_play, "record": cmd_record,
-            "compare": cmd_compare, "dealcheck": cmd_dealcheck, "startcheck": cmd_startcheck}[a.cmd](a)
+            "compare": cmd_compare, "baseline": cmd_baseline, "dealcheck": cmd_dealcheck, "startcheck": cmd_startcheck}[a.cmd](a)
 
 
 if __name__ == "__main__":
