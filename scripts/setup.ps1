@@ -83,6 +83,12 @@ foreach ($patch in (Get-ChildItem (Join-Path $Root "patches\mage-bench") -Filter
     git -C $Engine apply --reverse --check $patch.FullName 2>$null
     $applied = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $eap
     if ($applied) { continue }   # already applied
+    # a later patch that edits the same lines (0011 over 0004) makes an applied patch fail its reverse check; such a
+    # patch fails the forward check as well, so only a patch that applies forwards is applied
+    $ErrorActionPreference = "Continue"
+    git -C $Engine apply --check $patch.FullName 2>$null
+    $fresh = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $eap
+    if (-not $fresh) { Write-Host "  $($patch.Name): neither reverts nor applies cleanly; taken as applied and overlapped by a later patch"; continue }
     Step "Applying engine patch $($patch.Name)"
     git -C $Engine apply $patch.FullName
     if ($LASTEXITCODE -ne 0) { throw "Engine patch $($patch.Name) does not apply to $MageBenchCommit." }
