@@ -223,6 +223,11 @@ def run_cells(round_id: str, cells: list[dict], max_games: int, port_base: int, 
                 idx = next(i for i in range(MAX_SIMS) if i not in {r["idx"] for r in running})
                 env = {k: v for k, v in os.environ.items() if k not in ("COMMANDER_LAB_SHARD", "COMMANDER_LAB_GAMES")}
                 env["COMMANDER_LAB_PORT_BASE"] = str(port_base + 200 * idx)
+                # Reproducible replays: the pilots run in the sim's Python process, and some of their tie-breaks iterate
+                # sets of strings (the colour to pay first, for one), whose order follows Python's per-process string
+                # hash seed. Fixed here, two runs of a seed play the same game decision for decision with engine patch
+                # 0013 (docs/performance/p9-reproducibility.md). An explicit PYTHONHASHSEED in the environment wins.
+                env.setdefault("PYTHONHASHSEED", "0")
                 run_dir = ROOT / "runs" / f"{round_id}-{c['id']}"
                 set_aside(round_dir, run_dir)
                 c = dict(c, concurrency=slots if c["table"] == "single" else 1)

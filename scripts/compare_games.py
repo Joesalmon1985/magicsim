@@ -69,11 +69,25 @@ def signature(row: dict) -> dict:
     })
 
 
+def _first_decision(row: dict) -> dict:
+    """A seat's first decision: the bridge's observation.stop_reason there records which came first at game start,
+    the bridge's wait for its step or the engine's first prompt ('step_not_reached' / 'non_priority_action'), a race
+    between processes that no seed controls. With engine patch 0013 it was the only difference in 6 seeded pairs
+    (round tr-r07det5, gf-seen-single), so it is left out of the first decision only."""
+    obs = row.get("observation")
+    if isinstance(obs, dict) and "stop_reason" in obs:
+        row = dict(row, observation={k: v for k, v in obs.items() if k != "stop_reason"})
+    return row
+
+
 def load(game: Path) -> dict[str, list[dict]]:
     seats = {}
     for f in sorted((game / "decisions").glob("seat*.jsonl")):
         with open(f, encoding="utf-8") as fh:
-            seats[f.stem] = [signature(json.loads(line)) for line in fh if line.strip()]
+            rows = [json.loads(line) for line in fh if line.strip()]
+        if rows:
+            rows[0] = _first_decision(rows[0])
+        seats[f.stem] = [signature(r) for r in rows]
     return seats
 
 

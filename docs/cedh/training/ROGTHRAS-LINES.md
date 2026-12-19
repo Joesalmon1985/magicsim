@@ -238,3 +238,181 @@ was castable for it. Changes (tests/test_rogthras_lines_3.py, rows in tests/fixt
   Spellseeker is the only tutor in the list for Snap.
 - Gamble (4705 row 42-46, verified: the Gamble resolved, Oboro was found and the random discard took it, one card
   in seven): the line's own land is the land drop before Gamble (Talon Gates, not City of Brass).
+
+## Round 7 (tr-r07): committing to a line (I-001 / F-119)
+
+Branch `wip/rog-planner-commit` (from `cedh-agent-v1` 239f5de). Tests: `tests/test_rogthras_lines_4.py` (rows in
+`tests/fixtures/rogthras-lines-4.json`). Statistics script: `scripts/rog_flip_stats.py`.
+
+### What the records showed (scripted, all 24 RogThras goldfish seats of tr-r07, 141 own turns with a planner record)
+
+`python scripts/rog_flip_stats.py "runs/tr-r07-gf-*" --replay`:
+
+| measure | tr-r07 record (tp-b8) |
+|---|---|
+| seats with a cross-turn line change | 16 of 24 |
+| own turns whose target differs from the previous turn's | 20 |
+| own turns with a change inside the turn | 30 (44 changes) |
+| own turns where some missing piece of the target is in no tutor's reach | 114 |
+| own turns where every missing piece of the target is out of reach | 66 |
+| own turns with a castable tutor never cast | 30 (Finale 10 by design, GSZ 7, Chord 6, Invasion 5) |
+| own turns with a cast that served no line, tutor or mana | 63 (81 casts; Mockingbird 9, Magus 6, Marwyn 6, Nantuko 6) |
+
+Flip triggers (cross-turn): 10 of 20 had the same missing count before and after (a tie), 7 a line with fewer missing,
+3 a line with more missing. Root causes found in the code:
+1. `_budget_left` cleared the turn's memory at every turn change, `target` included, so the "keep the previous target
+   on ties" rule of tp-b8 only ever worked inside a turn; each turn chose afresh and ties went to the table's
+   priority (squirrel 4 > witness 3 > oboro 2).
+2. The rank was the count of missing pieces (a piece in hand half), minus one when anything could be done for the line
+   now. A blue land in hand made the Witness line "nearer" until the land was played (most in-turn flips), and a line
+   whose pieces no tutor reaches ranked like one with tutors in hand.
+3. An assembled Cradle loop below break-even dropped out of the candidates (no missing pieces), so the planner
+   switched to another line (a374, e90e, c548).
+
+### The design
+
+* **Commitment.** `target` (and `target_since`) survive the turn change. `target_line` holds the committed line
+  unless another line's estimate is at least `SWITCH_MARGIN` = 1.0 lower, or the committed line is impossible (a
+  missing piece has no card left in the library or a zone it can be used from). Every record says `commit`: held,
+  committed, or switched from X (estimate) to Y (estimate).
+* **Estimate** (`_estimate`, seat-visible only: our hand, battlefield, graveyard, command zone, the library as the list
+  minus what we see, untapped sources). Per missing slot: in hand 0.5 if castable / the land drop now, else 1 (a
+  second land in hand waits a turn more); a tutor in hand that finds it 0.5 to the battlefield, 1 to the hand, +0.5 if
+  not payable now, +0.5 for Gamble; a tutor in hand that finds a tutor in the library that finds it 2 (Finale never a
+  link); otherwise a draw, costing `DRAW_BASE + DRAW_OUTS / outs` = 3 + 4 / outs, where outs are the library cards
+  that fill the slot or are a tutor that finds one (a creature piece has about seven, Gaea's Cradle or Talon Gates
+  four, Snap three), if a card for it is still in the library, else impossible (10). Each
+  tutor serves one slot (`_assign`: cheapest assignment, exhaustive). Finale counts only for the last missing creature.
+  A Cradle line adds the creatures it is short of a net-positive iteration once assembled (`body_need`: Witness 5,
+  Oboro 6, 5 with a reducer or a creature Springheart Nantuko), 0.25 per creature in hand and 0.5 per creature not in
+  hand. Mana: the steps' mana (cast costs, tutor cost with X, the cast after a tutor to hand) against
+  `mana_per_turn` (untapped sources' best ability, tapped lands and mana permanents one each, Cradle its creatures),
+  growing by one a turn: each further turn of mana adds one. Locks that stop a line add 10 (as before).
+* **Steps** (develop, unchanged order otherwise): land, Rograkh, free rocks, the line's piece, a tutor for a missing
+  piece, then, new:
+  - **bodies** when the committed Cradle line has every piece and is short of creatures: castable creatures, mana
+    creatures first, cheapest first, Rograkh and Thrasios included; never a goldfish interaction card (Collector
+    Ouphe) or a creature that changes control as it enters (Gilded Drake). Record `next: body <card>`.
+  - **side tutor** when nothing is castable for the committed line: a tutor in hand (not Finale or Gamble) for the
+    nearest other line's piece. The commitment is unchanged (`side` in the record).
+  - **dig first**: when every missing piece of the committed line is a draw, the Thrasios draw is taken before casts
+    that serve no line (lands, line pieces, tutors, mana permanents, ramp, cost reducers, and creatures for a Cradle
+    line still come first).
+* **Searches** (`search_pick`): the offered line piece or tutor after which the nearest line is nearest (the committed
+  line counted `SWITCH_MARGIN` nearer); no improvement or a tie: the tp-b8 rule (`_search_pick_slots`).
+
+### Effect on the recorded boards (replay; first-step counts: later rows still show the recorded boards)
+
+Same 24 seats, rows fed in order through one agent per seat (memory kept across turns as in a live game):
+
+| measure | tp-b8 code | this branch |
+|---|---|---|
+| cross-turn target changes | 19 | 11 |
+| own turns with an in-turn change | 22 | 12 |
+| own turns per target line (squirrel / witness / oboro) | 53 / 46 / 42 | 49 / 26 / 66 |
+
+Every remaining change is either the committed line becoming impossible (a piece discarded, dead or exiled: e90e
+RogThras1 T7, fa96 T2, e534 T6) or another line becoming at least 1.0 nearer after a draw. Planner steps in the
+replay: land 100, line piece 97, tutor 23, Thrasios 22, side tutor 11, body 1 (bodies are rare because the recorded
+boards seldom hold a castable non-interaction creature while a Cradle loop is assembled).
+
+Two tp-b8 test expectations changed with the estimate (tests/test_rogthras_lines_3.py): 8680 rows 29/50 still cast
+Sylvan Scrying but for the Oboro line's Talon Gates (one as a side step); c30d row 107 now casts Green Sun's Zenith
+for Eternal Witness (X = 3; the Witness line is nearer on that board), and the tp-b8 regression (Mox Amber in the X
+payment, X = 4 announced for Squirrel Girl) is kept on a copy of the row with Eternal Witness in the graveyard;
+1704 row 92's Spellseeker may take Green Sun's Zenith or Crop Rotation (neither is Snap).
+
+### Not modelled / unproven
+
+* Eternal Witness returning a dead piece (a piece in the graveyard makes its line impossible).
+* The mana estimate ignores colours and Shang-Chi's creature-only mana.
+* A line whose pieces are all in place but which is not ready for reasons other than creatures (Squirrel Girl with too
+  little mana) is not a candidate: the planner picks another line, as before.
+* Live play: see the replay results in the branch report (tr-r07rp-rogplan-*).
+
+### Live replays of the original seeds (build 4a38b119, `train_round.py --seed 1724 --number 7 --only <cell> --port-base 29000`)
+
+Runs are in `runs/tr-r07rp-rogplan-<cell>`. Other seats run at the same build, because the change only touches the RogThras pilot.
+Results are compared with `scripts/compare_games.py`, `scripts/rog_flip_stats.py` and a per-seat first-difference script.
+
+| Cell (original) | Original result | Replay result | First difference | RogThras planner effect |
+|---|---|---|---|---|
+| gf-fresh-dup-Kinnan+RogThras (e90e) | Kinnan2 won own turn 9 | Kinnan2 won own turn 8 | Kinnan1 index choice, T1; the board diverges on Kinnan1's T2 | RogThras1 held oboro for T1–T6 (the original flipped to witness on T2–T4). It reached Oboro on T6 but was one creature short with no body in hand. No win. |
+| gf-seen-dup-RogThras+Sisay (c548) | **RogThras2 won own turn 9** | Sisay2 won own turn 10 | RogThras2 T4: Formidable Speaker fetched Oboro, where the original fetched Witness (planner-caused) | **Worse.** At 4a38b11 oboro and witness were tied at 7.0, so commitment kept oboro, and Gaea's Cradle never came. The original's Witness line won on T9. RogThras1 assembled Witness + Snap on T5, dug without finding a kill, then switched to squirrel when witness became impossible. |
+| gf-seen-dup-Kinnan+RogThras (e9ea) | Kinnan2 won own turn 9 | **RogThras2 won own turn 9 (game turn 26)** | Kinnan2's attack choice, T3 | RogThras2 kept squirrel from T4 to T8 and won through it. RogThras1 held oboro for T1–T5. |
+| gf-fresh-dup-RogThras+Sisay (77b9) | RogThras2 won own turn 9 | Sisay2 won own turn 6 | RogThras1's board, T1 (engine; the old-code replay in tr-r07det also diverged on T1) | Neither seat flipped across turns. The game ended on own turn 6, before either RogThras seat could get there. |
+| gf-seen-dup-BlueFarm+RogThras (a374) | BlueFarm1 won own turn 3 | BlueFarm1 won own turn 3 | none | Identical game. BlueFarm wins too early for the change to have any effect. |
+| gf-fresh-dup-BlueFarm+RogThras (4bd2) | BlueFarm1 won own turn 5 | BlueFarm1 won own turn 5 | RogThras1 T2: Speaker fetched Oboro, where the original fetched Squirrel Girl | No effect on the outcome. |
+
+RogThras won 2 of the 6 original games and 1 of the 6 replays. The numbers are too small and the engine divergence too large to call that better or worse. The c548 loss is the one change clearly caused by the planner.
+
+That tie led to the follow-up in dfbdb6c: a draw now costs 3 + 4 / outs instead of a flat 5. In the c548 T4 state, Cradle costs 4.0 for both lines and the two lines still tie at 6.0, so commitment would still pick Oboro. The follow-up does not fix c548.
+
+What it does change: on recorded boards, squirrel targets rise from 34 to 49 turns, against 53 for the old code, and Cradle-dependent witness and oboro targets fall. The c548 and 4bd2 replays were not rerun on dfbdb6c.
+
+**The line_bench scenario** `scenarios/rogthras/commit-squirrel-dff9.toml` (dff9 row 247: get Squirrel Girl, Shang-Chi and Enduring Vitality onto the battlefield in two own turns):
+- On dfbdb6c, the first three attempts failed at the engine (join_table: bridge processor shut down) before any decision was made. The retry on port base 29500 **passed** after 97 decisions.
+- The old planner (239f5de) **also passed** (65 decisions). The scenario therefore demonstrates that the line can be executed, but it does not tell the old planner from the new one. The pilot draws and plays live cards, so the recorded misstep, Nature's Rhythm for Witness, did not recur on the old code either.
+
+**Still unproven**
+- No replay shows a RogThras win sooner than in the original game.
+- Commitment can lock onto a line whose last piece is a Cradle draw when another line ties (c548).
+- The body step was reached once on 141 recorded turns.
+
+### Tie rules and "assembled this turn" (c848047, ded9f3e)
+
+**c848047, ties within the margin:**
+- Among lines within SWITCH_MARGIN of the nearest, only those with the fewest draw-only pieces are candidates. A draw-only piece is one that no tutor in hand reaches. The rule applies to the first commitment and to holding a line.
+- A held line gives way to another that is nearer or equal, has as many draw-only pieces, shares one of them, and has a higher table priority. In c548 T4, witness (priority 3) beats oboro (priority 2) because both wait on Gaea's Cradle. Priority is fixed, so this cannot flap between turns.
+- search_pick scores each card on offer by what target_line would pick afterwards: fewest draw-only pieces first, then the estimate. It starts from the line target_line picks now, so Formidable Speaker follows the same rule.
+
+**ded9f3e, `Distance.this_turn`:**
+- A line counts as assembled this turn when every missing piece is payable now: in hand and castable, or reached by a payable tutor in hand that is neither Gamble nor a tutor chain. It must also have no creature shortfall, and its steps must fit this turn's mana.
+- Such a line beats a held line that is not. The case is seen-single g06 T5: Squirrel Girl through Speaker, with Samut in hand filling Shang-Chi's slot and Enduring Vitality in play, estimated 1.5. Witness was held at 2.0 by the margin.
+- In the c848047 replay, Speaker went out as a side tutor and Samut was discarded to it. The recorded tp-b8 pilot won that game on its turn 6.
+
+**Tests:** c548 seat 2 rows 103 and 109, a unit test of the first commitment, and 69d3 seat 1 row 162. Each fails on the commit before its fix and passes after.
+
+**Live replay of all 18 RogThras goldfish games on c848047** (`runs/tr-r07rp2-rogplan`; `gate.md` comes from `gate_compare.py --old runs/tr-r07`):
+- RogThras won 2 of 18 games, against 5 in tr-r07: own turns [5, 9] against [6, 6, 9, 9, 9]. 8 games had a different winner. For comparison, the noise run tr-r07g-b8 had 5 different winners in 24 games with RogThras's win count unchanged.
+
+How the four lost RogThras wins break down:
+- **seen-single g06:** caused by the planner (the hysteresis held witness; fixed in ded9f3e).
+- **c548:** the T4 fix held: Speaker fetched Witness, as in the original. The original then drew Crop Rotation for Cradle on T6, but the replay's draws had diverged by then (the first difference was on T1, seat 0), and Cradle never came.
+- **fresh-single g04:** RogThras's own play matched the original decision for decision through T5. Sisay won first after Kinnan's attack choice diverged on T3. This is noise.
+- **77b9:** RogThras2 matched the original through T5. Sisay1 won on its own turn 7. This is noise.
+
+The one new RogThras win was fresh-single g01: RogThras on own turn 5, where BlueFarm won on turn 6 in the original.
+
+Flips in the live records (rog_flip_stats on runs/tr-r07rp2-rogplan-gf-*, 24 RogThras seats):
+
+| | tp-b8 live | c848047 live |
+|---|---|---|
+| Seats with a flip between turns | 16 | 12 |
+| Turns with a flip between turns | 20 | 13 |
+| Turns with a flip within the turn | 30 (44 flips) | 21 (28 flips) |
+
+On recorded boards, ded9f3e gives 15 flips between turns and 9 turns with a flip within the turn.
+
+**Live replay of the same 18 games on ded9f3e** (`runs/tr-r07rp3-rogplan`, `gate.md`):
+
+| | tr-r07 (tp-b8) | c848047 | ded9f3e |
+|---|---|---|---|
+| RogThras wins (of 18) | 5 | 2 | 4 |
+| Winning own turns | 6, 6, 9, 9, 9 | 5, 9 | 5, 6, 7, 9 |
+| Median winning own turn | 9 | 7 | 6.5 |
+| Games with a different winner from tr-r07 | n/a | 8 | 7 |
+| Live seats with a flip between turns | 16 | 12 | 12 |
+| Live turns with a flip between turns | 20 | 13 | 15 |
+| Live turns with a flip within the turn (flips) | 30 (44) | 21 (28) | 23 (31) |
+
+On ded9f3e:
+- **seen-single g06:** the pilot switched to the Squirrel line through the "assembled this turn" rule and won on own turn 6, the same result as the original. This fix is validated against its original seed.
+- **New RogThras wins:** fresh-single g01 (own turn 5, where BlueFarm won on turn 6 in the original) and fresh-single g02 (own turn 7, where Sisay won on turn 8).
+- **Lost RogThras wins:**
+  - fresh-single g03 (Sisay won on turn 7; the original RogThras win was on turn 6).
+  - c548 (Sisay2 won on turn 9; the game first diverged on T2, seat 3).
+  - 77b9 (Sisay1 won on turn 8).
+  - These were not traced decision by decision on ded9f3e. On c848047, g04 and 77b9 were noise: RogThras's play matched the original until another seat won first.
+
+Against the noise reference (5 of 24 winners changed, per-deck win counts unchanged), losing one win in 18 games is within noise. The win turns are earlier (median 6.5 against 9), but four wins cannot establish that. No faster goldfish performance is claimed.

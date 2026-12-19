@@ -22,3 +22,15 @@ Game ids are the last four characters of the game folder under `runs/<round>-<ce
 | R-005 | tr-r07 77b9 (as above) seat Sisay2 rows 181, 225, 280; gf-seen-single 1a75, seed 1978183741, seat Sisay row 99; 13f8 row 361 | Sisay: her own search, Agatha's Soul Cauldron, Mana Confluence | Mana plans tapped the payer (Sisay) and her spell-only mana for her own ability; the bridge cancels such payments and hides the ability for the turn (resource accounting) | searches silently failed on three turns | plans never tap the payer or spell-only mana for an ability; Cauldron pips generic; failed-search guard | Sisay2 lost | Scenario `scenarios/sisay/search-cauldron-pay.toml` fetched (not run on old code); replay pending | `tests/test_sisay_search_payment.py` (5; fail on old code) | tested + scenario (merged 2026-12-19, merge commit after cf76d39) |
 | R-006 | tr-r07 gf-fresh-single a674, seed 1175073500, seats Kinnan RogThras Sisay BlueFarm, seat Kinnan rows 82-88 | Kinnan (all decks: commanders and line pieces) | F-087 fixed only for Sisay: the general attack rule sent an engine creature into a blocker that killed it for 2 damage | Kinnan died on own turn 3, recast for 2 more | engine pieces stay home against killing blockers unless the table is lethal | Kinnan lost | pending replay | `tests/test_engine_attack_guard.py` | tested (merged cf76d39); replay pending |
 | R-007 | tr-r07 ia-seen-dup-BlueFarm+Sisay bf9e, seed 826793677, seats BlueFarm1 Sisay1 BlueFarm2 Sisay2, seat BlueFarm2 rows 199-212 | Blue Farm: Silence, Underworld Breach, Final Fortune; opposing Pact of Negation | Held one-turn protection not cast before an all-in verified win (F-015/F-065 family) | Breach cast with Silence in hand on a Final Fortune turn, countered, lost at end of turn | protection first when the line still pays; forced when all-in | BlueFarm2 lost | pending replay | `tests/test_protect_first.py` (4) | tested (merged); replay pending |
+
+### Goldfish gate log (19 Dec)
+
+| run | build | BF | Kinnan | RogThras | Sisay | note |
+|---|---|---|---|---|---|---|
+| tr-r07 | tp-b8 | 11 (5) | 6 (5.5) | 5 (9) | 2 (7.5) | round 7 reference |
+| tr-r07g-b8 | tp-b8 replay | 11 | 6 | 5 | 2 | noise baseline: 19/24 same winner |
+| tr-r07g-b9rc1 | tp-b9rc1 | 12 (5) | 4 (7.5) | 4 (8) | 4 (8) | engine guard on |
+| tr-r07g-b9rc1-noguard | tp-b9rc1, guard 0 | 10 | 6 (5.5) | 6 (7) | 2 | 23/24 finished |
+| tr-r07g-b9rc2 | tp-b9rc2 (guard off for Kinnan goldfish) | 11 (5) | 7 (6) | 2 (8) | 4 (7.5) | RogThras 4 vs 2 on identical RogThras code (rc1 vs rc2): run-to-run noise of about +-2 wins per deck at 24 seats |
+
+Reading: before engine patch 0013, the same code gives RogThras 2-4 goldfish wins on the same deals, so single 24-game gates cannot confirm a change of 1-2 wins. Decision: deploy patch 0013 (exact replays) and repeat R-004..R-007 acceptance as deterministic A/B gates; tp-b9 is not tagged until then.
