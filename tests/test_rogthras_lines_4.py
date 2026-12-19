@@ -138,3 +138,57 @@ def test_one_tutor_serves_one_slot_and_the_cheapest_assignment_wins():
     opts = {"Eternal Witness": [(2.0, "Spellseeker", "chain", 0)], "Snap": [(1.0, "Spellseeker", "direct", 0)]}
     picks = rog._assign(opts)
     assert picks == {"Snap": (1.0, "Spellseeker", "direct", 0)}
+
+
+# ---- a tie within the margin: reachable over draw-blocked, table priority over hysteresis (tr-r07rp c548) -----------------
+
+def _primed(key, target):
+    row = ROWS[key]
+    a = _agent(row, GOLDFISH)
+    a.memory.__dict__[rog.MEM] = {"key": [row["turn"] - 1, row["active_player"]], "target": target}
+    return row, a
+
+
+def test_a_tie_on_the_same_draw_goes_to_the_table_priority():
+    """c548 seat 2 row 103 (T4; gf-seen-dup-RogThras+Sisay, the recorded game RogThras2 won on its turn 9 through the
+    Witness line). At 4a38b11 the replay of this seed had held oboro_talon_cradle since T1. Witness and Oboro lines
+    both estimated 6.0, each missing its creature (Formidable Speaker in hand finds either) and Gaea's Cradle, which
+    no tutor in hand reaches. The hold kept oboro, Speaker fetched Oboro, Cradle never came and Sisay2 won on its turn
+    10. Now, both lines waiting on the same draw, the table's priority (witness 3 over oboro 2) decides."""
+    row, a = _primed("c548-103", "oboro_talon_cradle")
+    dev = _plan(a.decide(_req(row, seq=103)))["develop"]
+    assert dev["line"] == "witness_snap_cradle", dev
+    assert dev["commit"].startswith("switched from oboro_talon_cradle"), dev
+    assert "both wait on Gaea's Cradle" in dev["commit"], dev
+    assert dev["next"] == "tutor Formidable Speaker -> Eternal Witness", dev
+
+
+def test_formidable_speaker_follows_the_tie_rule():
+    """c548 seat 2 row 109: Formidable Speaker's search, with the committed line still oboro_talon_cradle in memory
+    (the replay at 4a38b11 took Oboro Breezecaller here; the recorded game took Eternal Witness). The search scores
+    each offer by the line the planner would develop afterwards, starting from the line it develops now."""
+    row, a = _primed("c548-109", "oboro_talon_cradle")
+    d = a.decide(_req(row, seq=109))
+    assert _name(row, d) == "Eternal Witness", d.rationale
+
+
+def _dist(line, eta, unreachable, priority):
+    return rog.Distance(line=line, missing=list(unreachable) or ["x"], have=[], actions=[], score=(eta, -priority),
+                        eta=eta, unreachable=list(unreachable))
+
+
+def test_no_first_commitment_to_a_draw_blocked_line_beside_a_reachable_one(monkeypatch):
+    """The first commitment: a line blocked on a draw-only piece is not chosen while a line within the margin has
+    every missing piece reachable by a tutor in hand; nor is a committed line held against one."""
+    ds = [_dist("oboro_talon_cradle", 6.0, ["Gaea's Cradle"], 2), _dist("squirrel_vitality_shangchi", 6.5, [], 4),
+          _dist("witness_snap_cradle", 9.0, [], 3)]
+    monkeypatch.setattr(rog, "distances", lambda b, offered=True: ds)
+    t = rog.target_line(None, "")
+    assert t.line == "squirrel_vitality_shangchi", t.why
+    assert t.why.startswith("committed"), t.why
+    t = rog.target_line(None, "oboro_talon_cradle")
+    assert t.line == "squirrel_vitality_shangchi", t.why
+    assert "blocked on a draw" in t.why, t.why
+    # outside the margin the nearer line still wins, blocked or not
+    ds[1] = _dist("squirrel_vitality_shangchi", 7.5, [], 4)
+    assert rog.target_line(None, "").line == "oboro_talon_cradle"

@@ -2008,22 +2008,48 @@ def target_line(b: Board, prev: str = "") -> Distance | None:
     (_estimate: pieces in hand, tutors in hand and what they reach, payable now or not, creatures a Cradle loop is
     short of), then the table's priority. The committed line (``prev``, kept across turns) is held unless another
     line is estimated at least SWITCH_MARGIN nearer or the committed one has become impossible. A Cradle line whose
-    pieces are all in place but which is short of creatures stays a candidate (its step is a creature)."""
+    pieces are all in place but which is short of creatures stays a candidate (its step is a creature).
+
+    Within the margin (tr-r07rp c548): a line all of whose missing pieces a tutor in hand reaches beats one blocked
+    on a draw-only piece (fewer draw-only pieces first), for the first commitment as for holding; and when the
+    committed line and a nearer-or-equal one have as many draw-only pieces and share one, the table's priority
+    decides (fixed, so it cannot flap: witness 3 over oboro 2 when both wait on Gaea's Cradle)."""
     ds = [d for d in distances(b) if d.missing or d.deficit]
     if not ds:
         return None
     best = min(ds, key=lambda d: (d.eta, d.score[1], d.line))
+    near = [d for d in ds if not d.impossible and d.eta < best.eta + SWITCH_MARGIN] or [best]
+    fewest = min(len(d.unreachable) for d in near)
+    near = [d for d in near if len(d.unreachable) == fewest]
     old = next((d for d in ds if d.line == prev), None)
-    if old is not None and old is not best:
-        if not old.impossible and old.eta < best.eta + SWITCH_MARGIN:
-            old.why = f"held (estimate {old.eta}; nearest other {best.line} {best.eta})"
-            return old
-        best.why = f"switched from {prev} (estimate {old.eta}" + (", impossible" if old.impossible else "") + \
-                   f") to {best.line} ({best.eta})"
-        return best
-    best.why = "held" if old is best else (f"committed (estimate {best.eta})" if not prev else
-                                          f"switched from {prev} (no longer a candidate) to {best.line} ({best.eta})")
-    return best
+    pick = min(near, key=lambda d: (d.eta, d.score[1], d.line))
+    if old is None:
+        if pick is not best:
+            pick.why = f"committed (estimate {pick.eta}; {best.line} {best.eta} is blocked on a draw: " \
+                       f"{', '.join(best.unreachable)})" if not prev else \
+                f"switched from {prev} (no longer a candidate) to {pick.line} ({pick.eta}; reachable)"
+        else:
+            pick.why = f"committed (estimate {pick.eta})" if not prev else \
+                f"switched from {prev} (no longer a candidate) to {pick.line} ({pick.eta})"
+        return pick
+    if old in near:
+        rival = min((d for d in near if d is not old and set(d.unreachable) & set(old.unreachable)
+                     and d.eta <= old.eta and d.score[1] < old.score[1]),
+                    key=lambda d: (d.score[1], d.eta, d.line), default=None)
+        if rival is not None and old.unreachable:
+            shared = sorted(set(rival.unreachable) & set(old.unreachable))
+            rival.why = f"switched from {prev} (estimate {old.eta}) to {rival.line} ({rival.eta}): both wait on " \
+                        f"{', '.join(shared)}; table priority"
+            return rival
+        old.why = "held" if old is best else f"held (estimate {old.eta}; nearest other {best.line} {best.eta})"
+        return old
+    if not old.impossible and old.eta < best.eta + SWITCH_MARGIN:
+        pick.why = f"switched from {prev} (estimate {old.eta}; blocked on a draw: {', '.join(old.unreachable)}) " \
+                   f"to {pick.line} ({pick.eta}; reachable)"
+        return pick
+    pick.why = f"switched from {prev} (estimate {old.eta}" + (", impossible" if old.impossible else "") + \
+               f") to {pick.line} ({pick.eta})"
+    return pick
 
 
 def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) -> list[Recommendation]:
@@ -2222,28 +2248,35 @@ def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):
         return None
     lines, tutors = table()
     prev = mem.get("target", "")
+    now = target_line(b, prev)              # the line the planner develops on this board (its tie rules applied)
+    prev = now.line if now is not None else prev
     useful = {c for ln in lines.values() if ln.kind == "engine" and ln.steps for pc in ln.pieces
               for c in ln.slot_cards(pc)} | set(tutors)
 
-    def value(dd):
-        return min(d.eta - (SWITCH_MARGIN if d.line == prev else 0.0) for d in dd)
+    def value(bb):
+        # the line target_line would develop afterwards: fewer draw-only pieces first, then its estimate (the
+        # committed line with SWITCH_MARGIN's bonus); tr-r07rp c548: Formidable Speaker follows the same choice
+        t = target_line(bb, prev)
+        if t is None:
+            return (0, -SWITCH_MARGIN)
+        return (len(t.unreachable), t.eta - (SWITCH_MARGIN if t.line == prev else 0.0))
 
-    base = value(ds)
+    base = value(b)
     scored = {}
     for card in names:
         if card in b.library and card in useful:
             b2 = replace(b, hand={**b.hand, card: ""}, library=set(b.library) - {card})
-            scored[card] = value(distances(b2))
-    slots = _search_pick_slots(b, names, mem)
-    if not scored or min(scored.values()) >= base - 1e-9:
+            scored[card] = value(b2)
+    slots = _search_pick_slots(b, names, {**mem, "target": prev})
+    if not scored or not min(scored.values()) < (base[0], base[1] - 1e-9):
         return slots
     top = min(scored.values())
-    best = [c for c in scored if abs(scored[c] - top) < 1e-9]
+    best = [c for c in scored if scored[c][0] == top[0] and abs(scored[c][1] - top[1]) < 1e-9]
     if slots is not None and slots[0] in best:
         return slots
     card = sorted(best, key=lambda c: (c == GAMBLE, c == FINALE, c))[0]
     b2 = replace(b, hand={**b.hand, card: ""}, library=set(b.library) - {card})
-    d2 = min(distances(b2), key=lambda d: (d.eta - (SWITCH_MARGIN if d.line == prev else 0.0), d.score[1]))
+    d2 = target_line(b2, prev)
     d = next(x for x in ds if x.line == d2.line)
     return card, f"{d.line} (estimate {d.eta} -> {d2.eta}): find {card}", d
 
