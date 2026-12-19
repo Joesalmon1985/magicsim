@@ -206,3 +206,32 @@ def test_without_a_kill_budget_nothing_changes():
     a.config.params.pop("kill_turn_budget", None)
     d = a.decide(_req(row))
     assert "19 of 32 pings fit" in d.rationale, d.rationale
+
+
+def test_a127_recorded_kill_lost_its_pool_to_chord_of_calling():
+    """The 2c4f replay on the first fix (tr-r08fix-finish gf-fresh-single g02-a127) row 303: the kill verified with
+    the kill budget, Sisay's search for Mount Doom and Forbidden Orchard's trigger on the stack, and the general
+    advisers cast Chord of Calling with the pool the kill reserved."""
+    assert "Chord of Calling" in _row("a127-303")["rationale"]
+
+
+def test_a127_verified_kill_lets_our_own_stack_resolve():
+    row = _row("a127-303")
+    a = _sisay()
+    a.memory.__dict__["sisay_convert"] = {"key": [row["turn"], row["active_player"]], "seq0": 0, "n": 170,
+                                          "active": True, "steps": 20, "reason": "",
+                                          "plan": "kills every opponent: 32/32 pings, 408 blinks; every living "
+                                                  "opponent is dead"}
+    d = a.decide(_req(row))
+    assert d.params.get("choice") == "no" and "the kill is under way" in d.rationale, d.rationale
+
+
+def test_model_refuses_a_noncreature_spell_above_the_lavinia_cap():
+    """F-080, the same lock for every deck's card model: an opposing Lavinia caps our noncreature spells' mana value
+    at our land count (the BlueFarm win search called an uncastable Ad Nauseam verified)."""
+    from commander_lab.agents.csi.model import AState, Act, _resolve_cast
+    cat = {"Ad Nauseam": {"types": ["Instant"], "mana_value": 5}, "Dark Ritual": {"types": ["Instant"], "mana_value": 1}}
+    s = AState(hand=("Ad Nauseam", "Dark Ritual"), sources=(), noncreature_mv_cap=3)
+    assert _resolve_cast(s, Act("cast", "Ad Nauseam"), cat, ()) is None
+    assert _resolve_cast(s, Act("cast", "Dark Ritual"), cat, ()) is not None
+    assert _resolve_cast(AState(hand=("Ad Nauseam",), sources=()), Act("cast", "Ad Nauseam"), cat, ()) is not None

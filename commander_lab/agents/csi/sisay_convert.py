@@ -940,6 +940,14 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             # 29ce row 260: a Sisay search made under the loop's own triggers, without a mana plan, failed its
             # payment and the bridge hid the ability for the rest of the turn
             return [spec.rec({"choice": "no"}, 450.0, f"sisay convert: let {src}'s trigger resolve", csi_level=3)]
+        if mem.get("active") and msg.startswith("play") and str(mem.get("plan") or "").startswith("kills") and all(
+                isinstance(it, dict) and str(it.get("owner") or "") == view.me.name for it in view.stack):
+            # a verified kill under way with only our own objects on the stack (Sisay's search for Mount Doom and
+            # Forbidden Orchard's trigger): they resolve first. tr-r08 2c4f row 303 (and the replay's): the general
+            # advisers cast Chord of Calling with the pool the kill had reserved, the search resolved, and the
+            # executor abandoned with 1 floating
+            return [spec.rec({"choice": "no"}, 450.0, f"sisay convert: the kill is under way, let our {src or 'stack'} "
+                                                       f"resolve", csi_level=3)]
         return []
     mem["untap_pid"] = ""                           # empty stack: Derevi's trigger has resolved
     m = read_model(ctx, left)

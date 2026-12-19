@@ -835,6 +835,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
     if "Creature" not in t and "Land" not in t:
         if s.noncreature_left <= 0:
             return None               # Deafening Silence (pod round 1 g05: Nature's Rhythm after Transmute Artifact)
+        if s.noncreature_mv_cap < 99 and catalogue is not None and \
+                int((catalogue.get(a.card) or {}).get("mana_value") or 0) > s.noncreature_mv_cap:
+            return None               # an opposing Lavinia, Azorius Renegade (F-080; tr-r08 ae54)
         s = replace(s, noncreature_left=s.noncreature_left - 1)
     storm = s.storm + 1
     perm = bool(t & {"Artifact", "Creature", "Enchantment", "Planeswalker"})
