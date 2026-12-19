@@ -1,0 +1,12 @@
+line = "bug"
+level = 0
+expect = "setup"
+own_turns = 1
+note = "Sisay's search under Agatha's Soul Cauldron (training round 7 gf g01-77b9 row 225): the plan tapped Sisay herself for the third colour and the bridge cancelled the payment on three turns. Pilgrim, Otawara, Boseiju, Mana Confluence, Tundra and Tropical Island are enough only because the Cauldron lets any mana pay any colour; the search must resolve and put its planned legend (Lotho) on the battlefield; run with --agent-config configs/agents/csi-001-basic-goldfish.toml"
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Agatha's Soul Cauldron", "Ioreth of the Healing House", "Avacyn's Pilgrim", "Boseiju, Who Endures", "Otawara, Soaring City", "Mana Confluence", "Tundra", "Tropical Island"]
+life = 30
+[check]
+battlefield_has = ["Lotho, Corrupt Shirriff"]
+refused_max = 0
