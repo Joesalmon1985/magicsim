@@ -194,3 +194,15 @@ def test_chatterstorm_starts_the_squirrel_doubling_when_its_squirrels_make_it_ru
     assert step is not None and step.kind == "chatter", step
     b.storm = 0
     assert rog.chatter_kick(b) is None          # one Squirrel from 5 mana: still stops
+
+
+def test_e91e_candelabra_untaps_cradle_before_the_digs():
+    """e91e RogThras2 row 251 (T6): the Oboro line one draw short, Candelabra of Tawnos untapped beside a tapped Gaea's
+    Cradle with six creatures, four mana floating. The recorded pilot dug once and never used Candelabra (the planner
+    untapped Cradle only to pay a line piece, and Boseiju's channel counted as a 'useful' cast, so the planner left
+    the turn to the reference). Now Candelabra untaps Cradle first (X = 1 from the pool), for more digs."""
+    row, d, a = _decide("e91e2-251")
+    assert _recorded_name(row) == "Thrasios, Triton Hero"
+    assert _name(row, d) == "Candelabra of Tawnos", d.rationale
+    assert _plan(d)["develop"]["next"] == "untap for digs"
+    assert a.memory.__dict__[rog.MEM]["untap"]["card"] == "Candelabra of Tawnos"

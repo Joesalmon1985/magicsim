@@ -3153,13 +3153,23 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         def useful(x):
             n = str(x.get("name"))
             e = (b.catalogue.get(n) if b.catalogue is not None else None) or {}
-            # lasting mana only: Elvish Spirit Guide's 'Exile ... from your hand: Add {G}' is one-shot (c11b T5)
-            ramp = any(re.search(r"\badds? (an additional |one additional )?(\{|mana)", str(r), re.I)
-                       and "from your hand" not in str(r).lower() for r in e.get("rules") or [])
+            # lasting mana only: Elvish Spirit Guide's 'Exile ... from your hand: Add {G}' is one-shot (c11b T5); a
+            # land's own mana ability is not ramp when the offer is its channel (Boseiju, e91e RogThras2 row 251)
+            ramp = "Land" not in (e.get("types") or []) and any(
+                re.search(r"\badds? (an additional |one additional )?(\{|mana)", str(r), re.I)
+                and "from your hand" not in str(r).lower() for r in e.get("rules") or [])
             return x.get("action") == "land" or n in keep or bool(mana_card(b, n)) or n in REDUCERS or ramp or (
                 best.line in CRADLE_LINES and best.deficit > 0 and _is_creature(b, n) and _mv(b, n) <= 2)
         others = [x for x in others if useful(x)]
     if c is not None and not others:
+        u = untap_step(b) if best is not None and best.missing and b.creatures >= 3 and \
+            ctx.p("rog_dig_first", 1) else None
+        if u is not None:
+            # the digs take the turn's mana: Candelabra / Magus untaps Gaea's Cradle first (N - 1 more for them;
+            # tr-r08 e91e RogThras2 T6: Candelabra and Cradle with five creatures, one dig and the untap unused)
+            mem["untap"] = {"turn": ctx.view.turn, "target": u.targets[0], "card": str(u.choice.get("name") or ""),
+                            "done": False}
+            return done(act_of(u.choice, u.payment), f"{u.text}: more mana for Thrasios draws", "untap for digs")
         p = pay(b, "{4}", creature_ability=True)
         if p is not None:
             return done(act_of(c, p), "Thrasios: dig for the missing pieces with spare mana", "Thrasios draw")
