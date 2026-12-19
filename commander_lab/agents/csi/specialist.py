@@ -1263,8 +1263,9 @@ class CsiSpecialist(Specialist):
         budget = cushion.budget_left(ctx)
         mem = ctx.memory.__dict__.setdefault("csi_kinnan", {})
         if mem.get("turn") != v.turn:
+            import time as _time
             mem.clear()
-            mem.update(turn=v.turn, pools=[], draws=0, steps=0)
+            mem.update(turn=v.turn, pools=[], draws=0, steps=0, t0=_time.monotonic())
         lid = kn.engine(s) or (self._kinnan_view_engine(ctx) if kn.THRASIOS in s.battlefield else "")
         if mem.get("finale_cast"):
             if v.stack and all(_ours_item(ctx, it) for it in v.stack):
@@ -1279,7 +1280,8 @@ class CsiSpecialist(Specialist):
             return []
         finale = kn.FINALE in s.hand
         thr = kn.THRASIOS in s.battlefield
-        if not finale and (not thr or (kn.FINALE not in s.library and not self.KINNAN_DIG_WITHOUT_KILL)):
+        if not finale and (not thr or (kn.FINALE not in s.library and not (self.KINNAN_DIG_WITHOUT_KILL and
+                                                                           ctx.p("kinnan_draw_deck", 1)))):
             return []
         fl0 = pool(ctx)
         cushion.loop_running(ctx, "kinnan", {"G": min(2, fl0.get("G", 0))})
@@ -1456,6 +1458,11 @@ class CsiSpecialist(Specialist):
             mem["pools"] = []
         hist = mem["pools"]
         hist.append(total)
+        # growth is measured from the pool's last drop: a drop means something was paid from it (a Thrasios draw, a
+        # body, an opposing tax); a loop that really loses mana soon cannot pay the untap and stops there (pod round 1
+        # g02-230e row 487 under the draw-the-deck rule: 7, 7, 7 before a draw, then 3, 4, 5)
+        last_drop = max((i for i in range(1, len(hist)) if hist[i] < hist[i - 1]), default=0)
+        del hist[:last_drop]
         if len(hist) >= 4 and max(hist[-3:]) <= hist[-4]:
             # three untaps without the pool growing: the engine is not what the model thinks
             return self._kinnan_abandon(mem, f"three untaps of {rock} without the pool growing ({why})", ctx)
@@ -1506,6 +1513,16 @@ class CsiSpecialist(Specialist):
             return max(x_min, cushion.finale_x(spare, lives)), False, "cushion off (csi_cushion = 0)", 0
         kill = 20 + 4 * len(lives)          # Finale's cast, X, search and pick; the declarations of the attack
         build, why = cushion.keep_building({"C": spare}, want, budget, self.KINNAN_ITERATION, kill)
+        if build and drawn:
+            import time as _time
+            mem = ctx.memory.__dict__.get("csi_kinnan") or {}
+            elapsed = _time.monotonic() - float(mem.get("t0") or _time.monotonic())
+            limit = float(ctx.p("kinnan_turn_seconds", self.KINNAN_TURN_SECONDS))
+            if limit and elapsed > limit and spare >= x_min:
+                # with the deck in hand every engine step is slow (bench drawall-k4: X=100 took 230 s after the dig
+                # and the turn ran 429 s, past the goldfish configs' 5-minute stall watchdog)
+                build, why = False, f"wall time: {elapsed:.0f} s of this turn spent, Finale goes at the X the pool " \
+                                    f"holds (lethal {x_min})"
         if build:
             cushion.note(ctx, "kinnan", want, {"C": max(0, spare)}, "building", budget=budget)
             return x_min, True, f"{max(0, spare)} of {want['C']} colourless, {budget} interactions left", \
@@ -1515,6 +1532,9 @@ class CsiSpecialist(Specialist):
         return x, False, why, 0
 
     KINNAN_DRAWN_X = 100        # Finale's X once the deck is drawn (Joe, 19 Dec 2026)
+    KINNAN_DIG_SECONDS = 100.0  # wall-clock cap on the dig (param kinnan_dig_seconds; 0 = none): stall watchdog
+    KINNAN_TURN_SECONDS = 180.0  # after this much of the turn the X = 100 build-up stops at the lethal X
+                                 # (param kinnan_turn_seconds): bench drawall-k4, 45 cards in hand, ~1 s a decision
     KINNAN_DIG_WITHOUT_KILL = True   # dig with Finale gone too, down to LIBRARY_FLOOR (no kill this turn)
 
     def _kinnan_dig(self, ctx: Context, s: AState, mem: dict, lives: list[int], budget: int) -> bool:
@@ -1525,6 +1545,8 @@ class CsiSpecialist(Specialist):
         from . import cushion
         if mem.get("dig_stop"):
             return False
+        if kn.FINALE in s.hand and not ctx.p("kinnan_draw_deck", 1):
+            return False                             # the rule off (param kinnan_draw_deck = 0): Finale at once
         kill_reach = kn.FINALE in s.hand or kn.FINALE in s.library
         floor = 0 if kill_reach else self.LIBRARY_FLOOR
         mem["dig_floor"] = floor
@@ -1535,6 +1557,9 @@ class CsiSpecialist(Specialist):
                                                      # tax; the monolith cycles that make the 4 and the taxes
         x_min = max(10, max(lives))
         kill = x_min * it + 30 + 4 * len(lives)      # Finale at the lethal X, a few bodies, the attack
+        import time as _time
+        elapsed = _time.monotonic() - float(mem.get("t0") or _time.monotonic())
+        limit = float(ctx.p("kinnan_dig_seconds", self.KINNAN_DIG_SECONDS))
         why = ""
         if lib <= floor:
             why = "library empty" if floor == 0 else \
@@ -1542,12 +1567,18 @@ class CsiSpecialist(Specialist):
                 f"{floor} cards are kept against the next draw"
         elif budget - per_dig < kill + cushion.MARGIN:
             why = f"interaction budget: {budget} left, a draw costs {per_dig}, the kill keeps {kill} + {cushion.MARGIN}"
+        elif limit and elapsed > limit:
+            # the runner's stall watchdog fails a game whose turn count stops for stall_minutes (5 in the goldfish
+            # and pod configs): bench drawall-k3 drew 70 cards in 618 s (about 8 s a draw with two Tithes paid) and
+            # the game was cut off as engine_stall before the kill. The dig stops in time for the kill
+            why = f"wall time: {elapsed:.0f} s of this turn spent, the dig stops at {limit:.0f} s so the kill " \
+                  f"finishes inside the stall watchdog"
         if not why:
             return True
         mem["dig_stop"] = why
         hand = [h.name for h in ctx.view.hand]
         rec = {"draws": mem.get("draws", 0), "library": lib, "stop": why, "per_dig": per_dig, "tax_per_draw": tax,
-               "budget": budget, "hand_size": len(hand),
+               "budget": budget, "seconds": round(elapsed, 1), "hand_size": len(hand),
                "creatures_in_hand": sorted(h for h in hand if "Creature" in ((ctx.catalogue or {}).get(h) or {})
                                            .get("types", []))}
         ctx.memory.__dict__["kinnan_dig_record"] = rec

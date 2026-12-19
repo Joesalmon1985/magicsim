@@ -195,6 +195,9 @@ class CsiPlayer(CompetitivePlayer):
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
                                        (req.message or "").lower().startswith(("bargain", "discard land", "reveal the top card", "put ",
                                                                                "pay {4} to untap mana vault")))
+        # an opposing tax prompt ('Pay {2} to prevent this effect?'): the tax rule reads the card model's untapped
+        # mana and our hand (cushion.untapped_tax_answer; game 5 82bd, three Kinnan Tithe taxes declined)
+        free_cast = free_cast or (kind == "ask" and (req.message or "").lower().startswith("pay {"))
         if plan_rec is None and self.model_enabled and (kind in SIGNIFICANT or free_cast) and kind != "mulligan" \
                 and len(ctx.choices) <= BULK:
             try:

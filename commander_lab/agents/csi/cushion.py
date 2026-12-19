@@ -144,7 +144,7 @@ def tax_amount(ctx: Any) -> int | None:
         return None
     stack = list(getattr(ctx.view, "stack", None) or [])
     me = getattr(getattr(ctx.view, "me", None), "name", None)
-    top = next(iter(stack), None)
+    top = stack[-1] if stack else None      # the pilot's view: top LAST (player.decide reverses the observation)
     if not isinstance(top, dict):
         return None
     owner = top.get("controller") or top.get("owner")
@@ -161,12 +161,12 @@ def tax_answer(spec: Any, ctx: Any) -> list:
         return []
     run = ctx.memory.__dict__.get(LOOP_MEM) or {}
     if run.get("turn") != getattr(ctx.view, "turn", None):
-        return []
+        return untapped_tax_answer(spec, ctx, n)
     from ..competitive.combo import pool
     fl = pool(ctx)
     reserve = sum(int(v) for v in (run.get("reserve") or {}).values())
     spare = pool_total(fl) - reserve
-    top = (getattr(ctx.view, "stack", None) or [{}])[0]
+    top = (getattr(ctx.view, "stack", None) or [{}])[-1]
     who = top.get("source_card") or top.get("name") or "the trigger"
     log = ctx.memory.__dict__.setdefault("csi_tax_log", {"turn": None, "paid": 0, "declined": 0})
     if log.get("turn") != run.get("turn"):
@@ -178,6 +178,79 @@ def tax_answer(spec: Any, ctx: Any) -> list:
     log["paid"] += 1
     return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} from the floating pool ({pool_total(fl)}, "
                      f"reserve {reserve}): our {run.get('deck')} loop runs, so the opponent gets nothing", csi_level=3)]
+
+
+# spells the tax reserve does not count: castable without mana (pitch, Pact, free on the opponent's turn)
+FREE_SPELLS = frozenset({"Force of Will", "Force of Negation", "Pact of Negation", "Fierce Guardianship",
+                         "Mental Misstep", "Mindbreak Trap", "Deflecting Swat", "Deadly Rollick", "Flawless Maneuver",
+                         "Commandeer", "Misdirection", "Endurance", "Subtlety", "Solitude", "Snapback",
+                         "Gitaxian Probe", "Gut Shot", "Elvish Spirit Guide", "Simian Spirit Guide", "Lotus Petal",
+                         "Mox Diamond", "Chrome Mox", "Mox Opal", "Mox Amber", "Lion's Eye Diamond"})
+KINNAN_DIG = 7          # Kinnan, Bonder Prodigy's {5}{G}{U}
+
+
+def tax_need(ctx: Any, s: Any, avail: int) -> tuple[int, str]:
+    """The mana our planned plays still need this turn cycle, for the tax rule: on our turn the largest spell in hand
+    we could otherwise cast (with Kinnan, its dig while the outlet is missing), on an opponent's turn the largest
+    instant-speed spell we hold. Free spells and lands do not count."""
+    from .model import card_cost, card_types
+    cat = getattr(ctx, "catalogue", None)
+    mine = bool(getattr(ctx.view, "my_turn", False))
+    best, why = 0, "nothing planned"
+    for h in getattr(ctx.view, "hand", []) or []:
+        name = getattr(h, "name", "") or ""
+        if not name or name in FREE_SPELLS:
+            continue
+        types = card_types(name, cat)
+        if "Land" in types:
+            continue
+        if not mine and not ("Instant" in types or "flash" in " ".join(getattr(h, "rules", []) or []).lower()):
+            continue
+        c = card_cost(name, cat)
+        mv = c.generic + len(c.pips)
+        if 0 < mv <= avail and mv > best:
+            best, why = mv, name
+    if mine and getattr(s, "deck", "") == "kinnan":
+        bf = {getattr(p, "name", "") for p in getattr(ctx.view.me, "battlefield", []) or []}
+        hand = {getattr(h, "name", "") for h in getattr(ctx.view, "hand", []) or []}
+        if "Kinnan, Bonder Prodigy" in bf and "Thrasios, Triton Hero" not in bf and "Finale of Devastation" not in \
+                hand and KINNAN_DIG <= avail and KINNAN_DIG > best:
+            best, why = KINNAN_DIG, "Kinnan's dig (the outlet is missing)"
+        if "Basalt Monolith" in bf and any(getattr(p, "name", "") == "Basalt Monolith" and getattr(p, "tapped", False)
+                                           for p in ctx.view.me.battlefield) and best + 3 <= avail:
+            best, why = best + 3, why + " and Basalt Monolith's untap"
+    return best, why
+
+
+def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
+    """The coordinator's rule (game 5, 19 Dec 2026: three Kinnan Tithe taxes declined by the generic 'decline costs
+    that hurt us', a Treasure paid for the human Sisay's win search): an opposing draw tax is paid from untapped
+    sources when what is left still covers the mana our planned plays need this turn cycle (tax_need), on any turn and
+    for every deck. Otherwise declined, with the reason. Without the card model, no answer (the advisers decide)."""
+    s = getattr(getattr(ctx, "csi", None), "state", None)
+    if s is None:
+        return []
+    from .model import card_types
+    avail = int(s.mana_total)
+    cat = getattr(ctx, "catalogue", None)
+    drop = bool(getattr(ctx.view, "my_turn", False)) and s.land_drop and any(
+        "Land" in card_types(h, cat) and not ((cat.get(h) if cat is not None else None) or {}).get("enters_tapped")
+        for h in s.hand)
+    avail_turn = avail + (1 if drop else 0)          # our land drop this turn adds to what the plays can use
+    need, why = tax_need(ctx, s, avail_turn)
+    top = (getattr(ctx.view, "stack", None) or [{}])[-1]
+    who = top.get("source_card") or top.get("name") or "the trigger"
+    log = ctx.memory.__dict__.setdefault("csi_tax_log", {"turn": None, "paid": 0, "declined": 0})
+    if log.get("turn") != getattr(ctx.view, "turn", None):
+        log.update(turn=getattr(ctx.view, "turn", None), paid=0, declined=0)
+    if avail >= n and avail_turn - n >= need:
+        log["paid"] += 1
+        return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} from untapped sources ({avail} now, "
+                         f"{avail_turn} this turn; {need} kept for {why}): the opponent gets no Treasure or card",
+                         csi_level=3)]
+    log["declined"] += 1
+    return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who} {{{n}}} not paid: {avail} untapped ({avail_turn} with "
+                     f"the land drop) and {need} needed for {why}", csi_level=3)]
 
 
 def tax_per_draw(ctx: Any) -> int:

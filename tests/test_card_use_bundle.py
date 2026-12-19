@@ -44,6 +44,9 @@ def _agent(deck, name, cfg_name):
 def _decide(row, cfg_name=None, goldfish=False):
     cfg_name = cfg_name or (GOLDFISH if goldfish else INTERACTIVE)[row["deck"]]
     a = _agent(row["deck"], row["name"], cfg_name)
+    # these rows pin the card-use bundle; with Joe's draw-the-deck rule a Kinnan engine with Thrasios digs first
+    # (hard-7e00-918: Nyxbloom + Grim, pool 16, Thrasios draws down to 8 before Endurance)
+    a.config.params["kinnan_draw_deck"] = 0
     req = _replay(row)
     req.player_name = row["name"]
     d = a.decide(req)

@@ -152,3 +152,23 @@ def test_c145_438_no_rhystic_study_on_the_kill_turn():
     a.decide(_req(_drawn(), seq=4))                   # the dig's stop this turn
     d = a.decide(_req(row, seq=5))
     assert _pick(row, d) != "Rhystic Study", d.rationale
+
+
+def test_the_dig_and_the_x_100_build_stop_on_wall_time_before_the_stall_watchdog():
+    """Bench drawall-k3: 70 Thrasios draws took 618 s and the runner's stall watchdog (5 minutes in the goldfish and
+    pod configs) cut the game off before the kill. The dig stops at kinnan_dig_seconds and, past
+    kinnan_turn_seconds, Finale goes at the X the pool holds instead of building to 100."""
+    row = ROWS["435"]
+    a = _agent()
+    a.decide(_req(row, seq=4))                        # starts this turn's clock
+    a.memory.__dict__["csi_kinnan"]["t0"] -= 1000     # the turn has run 1000 s
+    d = a.decide(_req(row, seq=5))
+    dig = json.loads(d.plan)["kinnan_dig"]
+    assert dig["stop"].startswith("wall time") and dig["draws"] == 0, dig
+    row = _drawn(pool=60, signet=True)               # lethal X (40) payable, short of 100
+    a = _agent()
+    a.decide(_req(row, seq=4))
+    a.memory.__dict__["csi_kinnan"]["t0"] -= 1000
+    d = a.decide(_req(row, seq=5))
+    assert _pick(row, d) == "Finale of Devastation", d.rationale
+    assert 10 <= a.memory.__dict__["csi_kinnan"]["x"] < 100, a.memory.__dict__["csi_kinnan"]

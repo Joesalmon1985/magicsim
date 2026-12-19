@@ -134,7 +134,9 @@ def test_k9_packbeast_is_no_free_source():
 
 def test_k10_bodies_before_finale():
     row = ROWS["k10_7a81_310"]
-    d, _ = _decide(row)
+    a = kinnan_agent(seat=row["seat"])
+    a.config.params["kinnan_draw_deck"] = 0     # the pre-rule order (with the rule Thrasios digs the library first)
+    d, _ = _decide(row, a)
     assert _name_of(row, d) == "Spellskite"
 
 

@@ -6,7 +6,7 @@ note = "draw the deck (Joe, 19 Dec 2026) with opposing Smothering Tithes (c145):
 [position.Kinnan]
 hand = ["Spellskite", "Stonework Packbeast", "Llanowar Elves"]
 battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Tropical Island", "Breeding Pool", "Island"]
-library_top = ["Island", "Fierce Guardianship", "Finale of Devastation"]
+library_top = ["Hedge Maze", "Fierce Guardianship", "Finale of Devastation"]
 [position.BlueFarm]
 battlefield = ["Smothering Tithe"]
 [position.Sisay]
