@@ -346,9 +346,20 @@ def land_units(ctx: Context, h: Any) -> list[Unit] | None:
     if special is not None:
         return [Unit(special)] if special else []
     s = _one_shot(_P, True)
-    if s is not None and not any("enters tapped" in str(r).lower() for r in h.rules or []):
+    if s is not None and (not any("enters tapped" in str(r).lower() for r in h.rules or []) or early_untapped(ctx, h)):
         return [Unit(s.colours)]
     return [] if s is not None else None
+
+
+EARLY_TAPPED = "enters tapped unless it's your first, second, or third turn"
+
+
+def early_untapped(ctx: Context, h: Any) -> bool:
+    """Starting Town ("enters tapped unless it's your first, second, or third turn of the game") enters untapped
+    now: our turn number (the round) is 3 or less. Human benchmark 2 game 3 baseline (g01-1932 Sisay row 14): it was
+    read as a tapped land on turn 1, Wooded Foothills was played, and Starting Town came down tapped on turn 5;
+    the human played it on turn 1 and had its any-colour mana every turn."""
+    return any(EARLY_TAPPED in str(r).lower() for r in h.rules or []) and 0 < int(ctx.view.turn or 0) <= 3
 
 
 def hand_land_units(ctx: Context) -> list[list[Unit]]:
@@ -1164,8 +1175,10 @@ def _land_rec(spec: Any, ctx: Context, b: Board) -> tuple[list[Recommendation], 
                           "doom_out": b.doom_out or name == DOOM, "drop_doom": name == DOOM})
         plan = search(b2, cap=NODE_CAP // 2)
         sisay_t = 0 if b.sisay_out else next((t for t, k, n in plan.steps if k == "cast" and n == SISAY), 99)
+        # ties: Mount Doom, then a land that enters untapped only in our first three turns while it still does
+        # (any other land is as good later; it is not)
         key = ((0, plan.turns, len(plan.steps)) if plan.goal else (1, sisay_t, first_fetch_turn(b2, plan))) + \
-            (0 if name == DOOM else 1, -sum(len(x) for x in u), i)
+            (0 if name == DOOM else 1, 0 if early_untapped(ctx, h) else 1, -sum(len(x) for x in u), i)
         if best is None or key < best[0]:
             best = (key, c, plan, name)
     if best is None:

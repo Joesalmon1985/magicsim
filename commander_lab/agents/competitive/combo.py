@@ -248,9 +248,27 @@ def colours_produced(ctx: Context, name: str, rules: list[str] | None = None) ->
     from .mana import source_options
     e = ctx.catalogue.get(name) or {}
     out: set[str] = set()
-    for opt in source_options(name, rules if rules is not None else list(e.get("rules") or [])):
+    lines = rules if rules is not None else list(e.get("rules") or [])
+    for opt in source_options(name, lines):
         for u in opt:
             out |= set(u.colors) & set("WUBRG")
+    return out | imprinted_colours(ctx, lines)
+
+
+def imprinted_colours(ctx: Context, rules: list[str] | None) -> set[str]:
+    """Chrome Mox ("{T}: Add one mana of any of the exiled card's colors."): the colours of the card the engine shows
+    as '[Imprinted card - X]'. Human benchmark 2 game 3 baseline (g01-1932 Sisay rows 33-35, 67-69): the Mox
+    (Colossal Skyturtle, G/U) was read as making nothing, so paying Eladamri's Call {G}{W} took G from Savannah (both
+    colours looked equally scarce), the Mox could not make W, the cast was rolled back, twice."""
+    import re
+    if not rules or not any("exiled card's colo" in str(r) for r in rules):
+        return set()
+    out: set[str] = set()
+    for r in rules:
+        r = str(r)
+        if r.startswith("[Imprinted card") and "-" in r:
+            card = r.split("-", 1)[1].strip(" ]")
+            out |= set(re.findall(r"[WUBRG]", str((ctx.catalogue.get(card) or {}).get("mana_cost") or "")))
     return out
 
 
@@ -397,6 +415,43 @@ def _supply(ctx: Context, exclude: str = "") -> dict[str, int]:
     return supply
 
 
+def _rest_payable(ctx: Context, need: list[str], col: str, exclude: str) -> bool:
+    """Whether the coloured pips left after this source pays ``col`` can each be paid by a different untapped source
+    of ours (or floating mana), the source being tapped (``exclude``) left out. Pips are 'G' or hybrid 'RG'."""
+    rest = list(need)
+    pip = next((x for x in rest if x == col), None) or next((x for x in rest if col in x), None)
+    if pip is None:
+        return False
+    rest.remove(pip)
+    if not rest:
+        return True
+    from .mana import is_filter_source
+    sets: list[set[str]] = []
+    for k, n in pool(ctx).items():
+        sets += [{k}] * int(n)
+    skipped = False
+    for perm in ctx.view.me.battlefield:
+        if perm.tapped:
+            continue
+        if exclude and perm.name == exclude and not skipped:
+            skipped = True
+            continue
+        rules = list(perm.rules or [])
+        if rules and is_filter_source(rules):
+            continue
+        if perm.is_creature and perm.summoning_sick and not perm.has("haste"):
+            continue
+        made = colours_produced(ctx, perm.name, rules or None)
+        if made:
+            sets.append(made)
+
+    def match(i: int, used: frozenset[int]) -> bool:
+        if i == len(rest):
+            return True
+        return any(j not in used and set(rest[i]) & sets[j] and match(i + 1, used | {j}) for j in range(len(sets)))
+    return match(0, frozenset())
+
+
 def _restriction_met(desc: str, entry: dict[str, Any]) -> bool:
     """Whether a 'Spend this mana only to ...' ability can pay for the spell whose catalogue entry is given."""
     types = entry.get("types") or []
@@ -466,7 +521,11 @@ class PaymentSpecialist(Specialist):
                 # the needed colour our other sources make least: gate run g1 (Kinnan g04-5c73) took {G} from
                 # Breeding Pool for Kinnan's {G}{U} with Forest and Llanowar Elves left for green and no other blue
                 # (Simic Signet does not count: the auto-payment never uses a filter), every turn for five turns
-                hit = sorted({col for pip in need for col in pip if col in gives}, key=lambda col: supply.get(col, 0))
+                # a colour after which the rest of the coloured cost can still be paid comes first (a matching of the
+                # remaining pips to our pool and other untapped sources), then the scarcer one
+                hit = sorted({col for pip in need for col in pip if col in gives},
+                             key=lambda col: (not _rest_payable(ctx, need, col, m.group(1).strip() if m else ""),
+                                              supply.get(col, 0)))
                 if hit:
                     score, col = 30.0 - 0.5 * min(supply.get(hit[0], 0), 10), hit[0]
                 elif p["generic"] and gives:
