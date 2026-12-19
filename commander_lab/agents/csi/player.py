@@ -287,6 +287,9 @@ class CsiPlayer(CompetitivePlayer):
             # our noncreature casts this turn, for Deafening Silence (state.build_state)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
             if ch is not None and ch.get("action") == "cast":
+                # every spell of ours cast this turn: a floor for storm (rogthras.py: Chatterstorm's copies)
+                ca = self.memory.__dict__.get("csi_casts") or (None, 0)
+                self.memory.__dict__["csi_casts"] = (view.turn, (ca[1] if ca[0] == view.turn else 0) + 1)
                 from .model import card_types as _ct
                 ts = _ct(str(ch.get("name")), self.catalogue)
                 if "Creature" not in ts and "Land" not in ts:
