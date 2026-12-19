@@ -190,8 +190,10 @@ class CsiSpecialist(Specialist):
                 kn.check_win(csi.state, None).won or self._kinnan_draw_engine(ctx, csi.state)):
             # Kinnan's engine and outlet are in place: CSI runs the loop to its outlet with an exact goal
             # (_kinnan_step); where it has no step, the reference's loop executor runs (LoopExecutionSpecialist)
-            return self._kinnan_step(ctx, csi.state) + self._kinnan_kill_vetoes(ctx, csi.state) + \
-                kinnan_dev.guards(self, ctx)
+            step = self._kinnan_step(ctx, csi.state)
+            if not any(r.score > 0 for r in step):
+                step = step + self._kinnan_turn_cut(ctx, csi.state)
+            return step + self._kinnan_kill_vetoes(ctx, csi.state) + kinnan_dev.guards(self, ctx)
         if ctx.kind == "priority":
             station = self._station_step(ctx, csi.state)
             if station:
@@ -237,6 +239,8 @@ class CsiSpecialist(Specialist):
                 c = ctx.choices[0]
                 return [self.rec({"choice": choice_key(c)}, 1000.0, f"scry: {_name(c)} to the bottom (Thrasios digs "
                                  "for Finale)", csi_level=1)]
+            if DISPOSE_TOP.search(msg):
+                return self._dispose_top(ctx, csi, names)
             if all(n in s.library or n in s.top for n in names):
                 return self._library_pick(ctx, csi)
             if all(n in s.hand for n in names) and msg == "select a card" and not ctx.view.step \
@@ -1564,14 +1568,22 @@ class CsiSpecialist(Specialist):
             import time as _time
             from ...replay_mode import deterministic
             mem = ctx.memory.__dict__.get("csi_kinnan") or {}
+            # the X build's own allowance, counted from the dig's stop: the turn limit less the dig's budget (with the
+            # dig stopped at its budget, the old turn limit exactly; a longer dig for Finale keeps the build's share)
             if deterministic():
                 # exact replays: this turn's interactions, not wall time (commander_lab/replay_mode.py)
                 elapsed = int(ctx.p("sisay_convert_budget", 496)) - budget
                 limit = float(ctx.p("kinnan_turn_interactions", self.KINNAN_TURN_INTERACTIONS))
+                if mem.get("dig_used") is not None:
+                    dig_budget = int(ctx.p("kinnan_dig_interactions", self.KINNAN_DIG_INTERACTIONS))
+                    elapsed -= max(0, int(mem["dig_used"]) - dig_budget)
                 unit = "interactions"
             else:
                 elapsed = _time.monotonic() - float(mem.get("t0") or _time.monotonic())
                 limit = float(ctx.p("kinnan_turn_seconds", self.KINNAN_TURN_SECONDS))
+                if mem.get("dig_t") is not None:
+                    dig_secs = float(ctx.p("kinnan_dig_seconds", self.KINNAN_DIG_SECONDS))
+                    elapsed -= max(0.0, float(mem["dig_t"]) - float(mem.get("t0") or mem["dig_t"]) - dig_secs)
                 unit = "s"
             if limit and elapsed > limit and spare >= x_min:
                 # with the deck in hand every engine step is slow (bench drawall-k4: X=100 took 230 s after the dig
@@ -1595,7 +1607,10 @@ class CsiSpecialist(Specialist):
     # 6, 100 s were 92 interactions (4 Thrasios draws at 23, two Tithe taxes a draw); tr-r07det10 g01 turn 5, 301
     # interactions took 195 s (no tax). The round configs' stall watchdog is 20 minutes ([game] stall_minutes)
     KINNAN_DIG_INTERACTIONS = 300   # param kinnan_dig_interactions (0 = none)
-    KINNAN_TURN_INTERACTIONS = 540  # param kinnan_turn_interactions
+    KINNAN_TURN_INTERACTIONS = 540  # param kinnan_turn_interactions: the dig's 300 and the X build's 240; the
+                                    # build's allowance (this less the dig budget) counts from the dig's stop
+    KINNAN_DIG_FIND_INTERACTIONS = 900  # param kinnan_dig_find_interactions: the dig while Finale is in the library
+    KINNAN_DIG_FIND_SECONDS = 240.0     # param kinnan_dig_find_seconds (wall-time mode)
     KINNAN_DIG_WITHOUT_KILL = True   # dig with Finale gone too, down to LIBRARY_FLOOR (no kill this turn)
 
     def _kinnan_dig(self, ctx: Context, s: AState, mem: dict, lives: list[int], budget: int) -> bool:
@@ -1624,6 +1639,12 @@ class CsiSpecialist(Specialist):
         limit = float(ctx.p("kinnan_dig_seconds", self.KINNAN_DIG_SECONDS))
         used = int(ctx.p("sisay_convert_budget", 496)) - budget       # this turn's interactions so far
         count_limit = int(ctx.p("kinnan_dig_interactions", self.KINNAN_DIG_INTERACTIONS))
+        if kn.FINALE not in s.hand and kn.FINALE in s.library:
+            # the kill this turn waits on Finale: the dig has its own, larger budget to find it (tr-r07acc2 tp-b9rc5
+            # gf-fresh-dup Kinnan+Sisay, Kinnan1 turn 5: the dig stopped at 300 interactions, 20 draws, with Finale
+            # still among 60 cards; at about 0.15 s an interaction the dig itself is quick)
+            count_limit = int(ctx.p("kinnan_dig_find_interactions", self.KINNAN_DIG_FIND_INTERACTIONS))
+            limit = float(ctx.p("kinnan_dig_find_seconds", self.KINNAN_DIG_FIND_SECONDS))
         why = ""
         if lib <= floor:
             why = "library empty" if floor == 0 else \
@@ -1645,6 +1666,7 @@ class CsiSpecialist(Specialist):
         if not why:
             return True
         mem["dig_stop"] = why
+        mem["dig_used"], mem["dig_t"] = used, _time.monotonic()     # the X build's allowance counts from here
         hand = [h.name for h in ctx.view.hand]
         rec = {"draws": mem.get("draws", 0), "library": lib, "stop": why, "per_dig": per_dig, "tax_per_draw": tax,
                "budget": budget, "seconds": round(elapsed, 1), "interactions": used, "hand_size": len(hand),
@@ -1968,6 +1990,24 @@ class CsiSpecialist(Specialist):
             if c.get("action") == "cast" and _name(c) in table and _name(c) in s.hand:
                 return c, table[_name(c)]
         return None
+
+    def _kinnan_turn_cut(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """The Kinnan loop's stop is final for the turn: once the executor abandoned the loop, or its dig stopped
+        (turn length, interaction budget, library floor) with Finale of Devastation not in hand, no other adviser
+        runs the monoliths or Thrasios on (tr-r07acc2 tp-b9rc5 gf-fresh-dup Kinnan+Sisay, Kinnan1 turn 5: after the
+        dig the general loop adviser untapped Basalt Monolith and drew with Thrasios for 20 minutes, 'loop outlet:
+        Thrasios activation 59/79', and the engine's stall watchdog ended the game with no winner). Counts, not time:
+        the same in both replay modes."""
+        mem = ctx.memory.__dict__.get("csi_kinnan") or {}
+        if mem.get("turn") != ctx.view.turn or not ctx.view.my_turn:
+            return []
+        why = mem.get("abandoned") or (mem.get("dig_stop") if kn.FINALE not in s.hand else "")
+        if not why:
+            return []
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"Kinnan loop over for this turn ({why}): no more "
+                         f"{_name(c)}", csi_level=3)
+                for c in ctx.choices or [] if c.get("action") == "activate"
+                and _name(c) in (kn.BASALT, kn.GRIM, kn.THRASIOS)]
 
     def _kinnan_abandon(self, mem: dict, reason: str, ctx: Context | None = None) -> list[Recommendation]:
         """The Kinnan loop has no step while the model says the engine wins: the reason is kept for the decision
@@ -2971,6 +3011,29 @@ class CsiSpecialist(Specialist):
         return out
 
     # -- library picks: tutors, fetches, piles --------------------------------------------------------------
+    def _dispose_top(self, ctx: Context, csi, names: list[str]) -> list[Recommendation]:
+        """Scry or surveil (any deck): the card chosen leaves the top of the library (to the bottom, or the
+        graveyard), so it is chosen only when we do not want to draw it. Kept on top: Finale of Devastation and the
+        Kinnan pieces, a piece of a nearest win (the context's tutor targets), a tutor or free protection, and a land
+        while the hand holds none (tr-r07acc2 tp-b9rc5 gf-fresh-dup Kinnan+Sisay row 630: Hedge Maze's surveil read
+        as a tutor's choice put Finale of Devastation into the graveyard, 'verified win (kinnan_basalt_finale)'; the
+        dig then found no Finale and the turn ran into the stall watchdog)."""
+        s: AState = csi.state
+        wanted = {n for n, _v in getattr(csi, "tutor_targets", ()) or ()}
+        land_in_hand = any("Land" in card_types(h.name, ctx.catalogue) for h in ctx.view.hand)
+        msg = (ctx.req.message or "").lower()
+        where = "the graveyard" if "graveyard" in msg else "the bottom"
+        for c in ctx.choices:
+            n = _name(c)
+            tier = _keep_tier(n, s, None, not land_in_hand and "Land" in card_types(n, ctx.catalogue))
+            if n == kn.FINALE or n in wanted or tier >= 1:
+                continue
+            return [self.rec({"choice": choice_key(c)}, 1000.0, f"top of library: {n} to {where} (not wanted next)",
+                             csi_level=1)]
+        kept = ", ".join(names)
+        return [self.rec({"choice": "no"}, 1000.0, f"top of library: keep {kept} (a card we want to draw)",
+                         csi_level=1)]
+
     def _library_pick(self, ctx: Context, csi) -> list[Recommendation]:
         s: AState = _after_resolution(ctx, csi.state)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
@@ -3218,6 +3281,9 @@ def _cheap_protection(name: str, catalogue) -> bool:
         return False
     c = card_cost(name, catalogue)
     return c is not None and len(c.pips) + c.generic <= 1
+
+
+DISPOSE_TOP = re.compile(r"put (?:on the bottom of your library|into your graveyard) \((?:scry|surveil)\)")
 
 
 def _keep_tier(name: str, s: AState, e, land_drop: bool) -> int:

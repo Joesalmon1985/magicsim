@@ -312,3 +312,39 @@ def test_fetch_tie_break_keeps_colours_before_life_cost():
     row = _row("acc2-gf-seen-dup-BlueFarm+Kinnan-Kinnan1-48")
     d = _decide(row, kinnan_agent(seat=row["seat"]))
     assert _name_of(row, d) == "Tropical Island", d.rationale
+
+
+# ---- the Kinnan+Sisay stall (tr-r07acc2 tp-b9rc5 gf-fresh-dup-Kinnan+Sisay, Kinnan1 turn 5) --------------------------
+# The dig stopped at its 300-interaction budget after 20 draws with Finale still in the library; the general loop
+# adviser then ran Basalt Monolith and Thrasios on (row 464 on), surveilled Finale into the graveyard (row 630) and
+# looped until the engine's 20-minute stall watchdog ended the game with no winner.
+
+def _used(a, row, n):
+    """This turn's interactions so far, as cushion.budget_left counts them."""
+    a.memory.__dict__["csi_cushion_budget"] = {"key": [row["turn"], str(row.get("active_player") or "")],
+                                              "seq0": 1 - n, "n": n}
+
+
+def test_the_loop_stop_is_final_for_the_turn():
+    row = _row("rc5-gf-fresh-dup-Kinnan+Sisay-Kinnan1-464")
+    a = _kinnan(row)
+    a.memory.__dict__["csi_kinnan"].update(draws=20, dig_stop="turn length: 321 interactions of this turn used")
+    d = _decide(row, a)
+    assert _name_of(row, d) not in ("Basalt Monolith", "Thrasios, Triton Hero"), d.rationale
+
+
+def test_the_dig_has_its_own_budget_while_finale_is_in_the_library():
+    row = _row("rc5-gf-fresh-dup-Kinnan+Sisay-Kinnan1-464")
+    a = _kinnan(row)
+    a.memory.__dict__["csi_kinnan"].update(draws=20)
+    a.memory.__dict__["csi_kinnan"].pop("dig_stop", None)
+    _used(a, row, 325)                       # past the 300 of the plain dig, inside the find budget (900)
+    d = _decide(row, a)
+    assert "Kinnan loop (kinnan_basalt)" in d.rationale and "Thrasios draw" in d.rationale, d.rationale
+    assert not a.memory.__dict__["csi_kinnan"].get("dig_stop")
+
+
+def test_surveil_keeps_finale_on_top():
+    row = _row("rc5-gf-fresh-dup-Kinnan+Sisay-Kinnan1-630")
+    d = _decide(row, _kinnan(row))
+    assert d.params.get("choice") == "no", d.rationale
