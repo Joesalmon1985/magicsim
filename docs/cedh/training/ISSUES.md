@@ -49,5 +49,10 @@ Status: open / in progress / blocked (with the blocker) / fixed -> R-NNN.
 | I-039 | Kinnan | Stonework Packbeast cast with Basalt Monolith in hand, kinnan_dev said Basalt 'missing' (game 5 Kinnan2 row 163); unverified whether Basalt was payable | human benchmark sisay #5 | development | in progress (wip/mana-cushion) |
 | I-040 | Kinnan | Flash creature in hand (Hullbreaker Horror) offered as a blocker; engine rejected, recovered (game 5 Kinnan1 row 216) | human benchmark sisay #5 | rules handling (minor) | open |
 | I-041 | benchmark tooling | Game 5 record stops at game turn 20 upkeep: the run was interrupted (rc 130) before the end, so the owner's win is not in the records; compare needs a finished attempt | human benchmark sisay #5 | tooling | open |
+| I-042 | Kinnan | Backup engines not modelled: Hullbreaker Horror + mana-positive rocks; colour conversion via Mirage Mirror / Treasure Vault; copy effects (Metamorph, Clever Impersonator, Mirrormade) on Basalt/Nyxbloom | primer gap analysis | combo lines | open |
+| I-043 | RogThras | Squirrel Girl + Earthcraft line has no executor steps; Candelabra of Tawnos / Magus of the Candelabra unused as Cradle untap; Chatterstorm not used as storm finisher | primer gap analysis | combo lines | open |
+| I-044 | Blue Farm | No setup plan for the Necropotence line (necro-l5 scenario wins about 36%); possible Esper Sentinel / Kraum forced draw around Thassa's Oracle (unverified) | primer gap analysis | development / combo safety | open |
+| I-045 | all | Deck-specific keep criteria (turn-2 Kinnan; RogThras 2 lands + accelerant and no more than one reactive spell; Sisay chains) beyond the shared keep.py rules | primer gap analysis | mulligan | open |
+| I-046 | Sisay | Selvala + Emiel + Tyvar line and Relic of Legends not modelled | primer gap analysis | combo lines | in progress (wip/sisay-untap-loops) |
 
 All eight round 7 review batches are done (144 losing seats).
