@@ -3013,9 +3013,12 @@ class CsiSpecialist(Specialist):
             # was taken; the line's lock then vetoed it)
             shortlist.append(planned)
         full = {n: V.value(_after_pick(s, n, kind), horizon=True) for n in shortlist}
-        from .model import land_cost_rank
-        # among equal values, a land that is untapped and free before a shockland (tr-r07acc g03 row 9)
-        lrank = {n: land_cost_rank(n, ctx.catalogue) if "Land" in card_types(n, ctx.catalogue) else 0 for n in full}
+        from .model import DUAL_TYPES, land_cost_rank
+        # among equal values: the land with more basic land types (colours) first, then, for the same colours, one
+        # that is untapped and free before a shockland (tr-r07acc g03 row 9: Tropical Island over Breeding Pool;
+        # tr-r07acc2 gate seen-dup BlueFarm+Kinnan row 48: Breeding Pool, not a basic Island, for GU)
+        lrank = {n: (-len(DUAL_TYPES.get(n, ())), land_cost_rank(n, ctx.catalogue))
+                 if "Land" in card_types(n, ctx.catalogue) else (0, 0) for n in full}
         ranked = sorted(full, key=lambda n: (-round(full[n].value, 6), n != planned, lrank[n], n))
         ctx.csi_candidates = [(round(full[n].value, 2), f"{source or 'search'} -> {n}") for n in ranked[:5]]  # type: ignore[attr-defined]
         out = []

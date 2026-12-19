@@ -303,3 +303,12 @@ def test_land_cost_rank_and_fetch_targets_prefer_true_duals():
     assert set(fetch_targets("Misty Rainforest", s, cat)) == {"Tropical Island", "Forest"}
     s = NS(library=frozenset({"Breeding Pool", "Forest"}))           # the shock when only it gives the colours
     assert set(fetch_targets("Misty Rainforest", s)) == {"Breeding Pool", "Forest"}
+
+
+def test_fetch_tie_break_keeps_colours_before_life_cost():
+    """tr-r07acc2 gate (tp-b9rc4) seen-dup BlueFarm+Kinnan, Kinnan1 row 48: Scalding Tarn's targets valued alike;
+    the life-cost tie-break alone took a basic Island (tp-b8det, by name: Breeding Pool). More colours first, then the life
+    cost among lands with the same colours: Tropical Island."""
+    row = _row("acc2-gf-seen-dup-BlueFarm+Kinnan-Kinnan1-48")
+    d = _decide(row, kinnan_agent(seat=row["seat"]))
+    assert _name_of(row, d) == "Tropical Island", d.rationale
