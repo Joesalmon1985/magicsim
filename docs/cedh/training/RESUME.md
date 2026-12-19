@@ -1,40 +1,72 @@
-# Where the training loop stands (19 Dec 2026, evening)
+# Where the training loop stands (19 Dec 2026, late evening; stopped for the night)
 
-The loop is running under brief v2 and methodology v3 (docs/briefs/). Opus oversees; agents do the fixes. The owner
-stopped human benchmark play for now and asked for the fixes from his games (with a parity check across all four
-decks), then the normal goldfish and interactive rounds.
+Brief v2 plus methodology v4 apply (docs/briefs/training-methodology-v4.md): 24-game rounds, a 12-game exact-replay
+goldfish gate before each new build is accepted, and a 48-game unseen evaluation every fifth round (round 10). Opus
+oversees; Sonnet and Opus agents run the reviews and fixes. The owner asked for rounds 8, 9, 10 and onwards, with
+every losing seat reviewed after each round and the pilots improved.
 
 ## State
 
-- Branch `cedh-agent-v1`. Round 7 (tr-r07, seed 1724 n7, build tp-b8) played and fully reviewed: 144 losing seats,
-  verdicts in runs/tr-r07/verdicts/. Registers: docs/cedh/training/REGRESSION-REGISTER.md and ISSUES.md (I-001..I-036).
-- Candidates: tp-b9rc1 (7 fixes R-001..R-007), tp-b9rc2 (plus engine guard off for Kinnan in goldfish). Gate log in
-  REGRESSION-REGISTER: before patch 0013 a 24-game gate has about +-2 wins of noise per deck, so tp-b9 is not tagged.
-- Engine patch 0013 (exact seeded replays) is merged (2d23705) but NOT yet built into the live upstream. Deploy when
-  nothing uses the engine: `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1` from the main checkout, then
-  check `git -C upstream\mage-bench apply --reverse --check patches\mage-bench\0013-deterministic-object-ids.patch`
-  and a twice-replayed cell with `compare_games.py --strict` (docs/performance/p9-reproducibility.md).
-- Human goldfish benchmark (Sisay): docs/cedh/HUMAN-GOLDFISH.md, play folder ..\CommanderAILab-hgold (tp-b8).
-  Game 3 done: the owner reached a winning position own turn 4 vs the original winner's own turn 9 (I-035,
-  runs/human-goldfish/sisay/compare-3.md, private). Game 4 showed I-036 (Kinnan) and the tax rule.
+- **Branch:** `cedh-agent-v1` (pushed).
+- **Accepted build: tp-b9** (6bfbfe0).
+  - The gate log is in REGRESSION-REGISTER.md under "v4 acceptance gates".
+  - rc6 was accepted with Kinnan:wins and BlueFarm:median explained: all 5 changed games first diverge at another
+    seat's choice, i.e. drift through the shared RNG.
+  - The old-build reference for gates is tag tp-b8det, in worktree ..\CommanderAILab-b8.
+- **Exact replays:**
+  - Engine patch 0013 is deployed.
+  - COMMANDER_LAB_DETERMINISTIC=1 is set by train_round and accept_gate. Wall-time cuts become counts, including
+    RogThras's dig clock.
+- **Engine patch 0014 (one random stream per seat) is merged but NOT deployed.**
+  - Deploy it after this cycle's gate and before round 9. Nothing may be using the live engine; run
+    `scripts\setup.ps1` from the main checkout.
+  - After deploying, rebaseline: tp-b9 on the gate deals becomes the new reference, and older games stop being
+    comparable.
+  - The human benchmark has its own pinned engine (mage-bench-hgold2), so it is unaffected.
+- **Round 8 (tr-r08, seed 1725, tp-b9):** played and fully reviewed (69 losing seats). Report and verdicts:
+  runs/tr-r08/report.md and runs/tr-r08/verdicts/. The fix brief is runs/tr-r08/fix-brief.md.
+  - Goldfish wins out of 12 seats: BlueFarm 7 (median own turn 6), Kinnan 3 (8), RogThras 1 (5), Sisay 1 (6).
+  - Interactive wins: Sisay 5/10, BlueFarm 4/12, RogThras 2/12, Kinnan 0/10.
 
-## Branches in flight (merge only after tests, scenarios and a goldfish gate)
+## Branches in flight (round 8 fixes; merge all three, suite, then gate vs tp-b9)
 
-- wip/mana-cushion (..\CommanderAILab-cushion): owner rules: 50 of each colour once mana is unbounded; Finale X=500
-  (Kinnan after drawing the deck: X=100); Kinnan draws the whole deck with Thrasios, protection, creatures keeping GG,
-  then Finale; pay opposing Tithe/Rhystic/Sentinel/Remora taxes while the loop runs; Finale never taps its attackers;
-  Mount Doom pings from the pool; parity pass for Blue Farm, RogThras, Sisay.
-- wip/mulligan-keep (..\CommanderAILab-mull): keepable sevens thrown back (I-035), audit of all round 7 mulligans,
-  all four decks.
-- wip/rog-planner-commit (..\CommanderAILab-rogplan): RogThras line commitment (I-001); overlaps rogthras.py with
-  wip/mana-cushion (Finale branch of next_step, simulate, evaluate).
+- **wip/r08-mana** (..\CommanderAILab-r08mana): DONE, suite 1492. 9 fail-before/pass-after tests.
+  - Optional payments only from surplus (optional_pay.py, Mana Vault untap).
+  - Payments counted from untapped sources (Transmute, counter taxes).
+  - Chrome Mox and Mox Amber colours in Sisay's plan.
+  - keep.py colour rule counts mana pieces.
+  - Open: the Kinnan loop costs 2-3 s per decision; there is a 150-activation cap; engine_stall in 2 replays.
+- **wip/r08-finish** (..\CommanderAILab-r08finish): lethal split allocator (uncapped), verified kills complete
+  (Kinnan loop stopping at pool 34, Mount Doom over the 500-interaction cap), Bowmasters self-kill, Kinnan loop
+  speed and the 150 cap. See the agent's checkpoint commit message for what is verified.
+- **wip/r08-rog** (..\CommanderAILab-r08rog): RogThras commitment and spare mana into Thrasios digs (F-119, about 12
+  seats), Chatterstorm, Wan Shi Tong cast failures. See the checkpoint commit.
+- **wip/hg2-sisay3** (..\CommanderAILab-hg2s3): Sisay lines from the owner's benchmark 2 games 1 and 3:
+  - net-positive loop recognition: Selvala plus Emiel self-flicker, or Emiel flickering Derevi to untap Selvala;
+  - Kinnan doubling Treasure mana; colour packing for two Sisay searches, keeping G for Selvala; then Mount Doom;
+  - engine scenarios from the owner's boards; the public doc SISAY-WIN-LINES.md;
+  - a mulligan check (the owner suspects the keeps are too aggressive; decide later, together).
 
-## Next steps
+## Human benchmark 2 (Sisay, 5 games, pinned tp-b9 plus its own engine copy)
 
-1. Merge the three branches (resolve rogthras.py), whole suite, tag tp-b9rc3.
-2. Deploy patch 0013 to the live engine (nothing running), verify exact replays.
-3. Rebaseline: replay tr-r07's goldfish deals on tp-b8 and on tp-b9rc3, both on the new engine; gate_compare.
-   Deterministic A/B for any fix in doubt (engine guard per deck).
-4. Tag tp-b9; update SCOREBOARD, FINDINGS, registers; v3 report.
-5. Round 8: register a new seed in docs/cedh/seeds.md, `train_round.py --round tr-r08 ...` from ..\CommanderAILab-ldd
-   at tp-b9; report, digests, reviews (review brief must check discarded mulligan hands, I-035).
+- **Launcher:** ..\CommanderAILab-hgold2\Play Sisay Goldfish Benchmark 2.exe. State is in
+  runs/human-goldfish/sisay-v2/ (key.json is private: never reveal it before the owner plays).
+- **Game 3:** the owner reached a winning board on own turn 4. The line: Sisay fetches Emiel; Emiel flickers Derevi,
+  whose trigger untaps Selvala (7 for G); unbounded mana, then Mount Doom.
+- **Game 1** (replayed; I assisted with the mana count, so mark it assisted): Kinnan doubles 3 Treasures, plus 5 lands,
+  for 11 mana: Sisay fetches Samut, then Selvala, with G kept for Selvala; then the Emiel loop.
+- **Game 2:** started, not finished. **Games 4 and 5:** not played.
+- **Requirement from the owner:** the AI must win games 1 and 3 at least as fast as he did.
+
+## Next steps (tomorrow)
+
+1. Read the four agents' checkpoint reports and commits. Finish anything they left unverified.
+2. Merge wip/r08-mana, wip/r08-finish, wip/r08-rog and wip/hg2-sisay3. Run the whole suite and tag tp-b10rc1.
+3. Run the 12-game gate against tp-b9, on the current 0013 engine (both sides): `scripts/accept_gate.py`, with the
+   old tree a worktree at tp-b9. Accept as tp-b10 when every lost win is explained.
+4. Deploy 0014 (nothing running), verify replays, rebaseline tp-b10 on the gate deals.
+5. Round 9 (register seed 1726 in docs/cedh/seeds.md; `train_round.py --round tr-r09 --seed 1726 --number 9`
+   from ..\CommanderAILab-ldd at tp-b10). Review every losing seat, fix, gate.
+6. Blue Farm's one-off mistakes from round 8 (Lavinia ignored by the win check, an Ad Nauseam line dropped mid-way,
+   Necropotence overpay) are deferred to the next cycle.
+7. Benchmark 2: continue when the owner plays; compare each finished game.
