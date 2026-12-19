@@ -22,6 +22,19 @@ establishes them, fastest / slowest / self-elimination examples kept replayable,
 fixed regression (the seen half), rotating training (fresh R seeds), and a reserved unseen evaluation set that is
 replaced once examined (see `docs/cedh/seeds.md`).
 
+Methodology v4 (owner brief 19 Dec 2026, saved verbatim at docs/briefs/training-methodology-v4.md; applies after the
+current round of work, i.e. from round 8): rounds are 24 games (goldfish and interactive, single and duplicate pods,
+3 seen + 3 unseen seeds each; duplicate pairs rotate so every deck pairing is balanced across rounds); every fifth round
+is a 48-game evaluation on unseen seeds. The aim is permanently resolved defects per hour: every losing seat is still
+reviewed against the three questions, findings are grouped by root cause, fixes are general (no seed-specific patches),
+goldfish win-finder first (missed combos, development, mana sequencing, tutors, mulligans), interactive changes may
+not slow the fastest-win engine. Acceptance: deterministic replays (engine patch 0013) of the affected seeds, mistake
+gone, sooner win checked, permanent regression test, parity check across decks, and the previous accepted build vs
+the candidate on the same 12 goldfish games; unit tests alone never advance a round. A second human Sisay benchmark
+(10 games, reviewed losses or slow wins with no demonstrably faster line, varied hands and engines) is prepared on the
+newest accepted build, pinned, with an AI-only baseline on that build first. Lower-cost agents run games, extract logs
+and do routine reviews; Opus oversees, analyses and verifies fixes.
+
 ## Joe's decisions (18 Dec 2026)
 
 | Question | Answer |
