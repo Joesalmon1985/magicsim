@@ -946,6 +946,16 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if not m.lives and not m.protected:
         return []
     plan = simulate(m)
+    if not plan.win and "interaction budget" in plan.reason:
+        # a kill the ordinary budget cannot hold: planned again with the verified-kill budget, taken only if it
+        # then kills (csi/killbudget.py; tr-r08 2c4f row 136: 19 of 32 pings fit)
+        from .killbudget import kill_extra
+        extra = kill_extra(ctx)
+        if extra:
+            m2 = read_model(ctx, left + extra)
+            plan2 = simulate(m2)
+            if plan2.win:
+                m, plan = m2, plan2
     first = plan.first
     useful = first is not None and (plan.win or plan.pings > 0 or first[0] == "fetch")
     if useful:

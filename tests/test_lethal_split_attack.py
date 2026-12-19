@@ -163,7 +163,10 @@ RECORDED = {"81f0": ("rogthras", "RogThras", "csi-001-basic-goldfish", 554),
 def test_round4_boards_declare_a_handful_of_attackers_not_hundreds(key):
     deck, name, cfg, before = RECORDED[key]
     by, why, singles, prompts = _declare(_agent(deck, name, cfg), BUD[key + "-atk"], BUD[key + "-tgt"], name)
-    assert singles <= 40 and prompts <= 2 * 40 + 2 and prompts < before / 5, (key, singles, prompts, before, why)
+    # tr-r08 (c227): a split that kills every living opponent is not capped by csi_split_budget (it wins the game;
+    # a prompt now takes about 0.1 s, c227 rows 372-414); each opponent still gets the fewest lethal attackers
+    whole = "kills every living opponent" in why
+    assert (whole or singles <= 40) and prompts < before / 3, (key, singles, prompts, before, why)
     assert "All attack at" in why and "lethal split" in why, why
     print(key, "prompts before", before, "after", prompts, "individual", singles)
 
@@ -195,12 +198,22 @@ def test_150_tokens_kill_everyone_within_budget():
 
 
 def test_budget_falls_back_to_fewer_kills_and_says_why():
+    """The budget bounds partial kills only (tr-r08 c227): in the real ba10 position RogThras keeps five blockers and
+    two kills are the most; with a budget of 0 the plan falls back to one kill with a bare All attack."""
+    a = _agent()
+    a.config.params["csi_split_budget"] = 0
+    by, why, singles, _ = _declare(a, ROWS["ba10-398"], ROWS["ba10-399"])
+    assert singles == 0 and "budget" in why and "csi_split_budget 0" in why, (singles, why)
+    assert len(by) == 1
+
+
+def test_budget_never_cuts_a_kill_of_every_opponent():
     atk = _tap_blockers(ROWS["ba10-398"], {"BlueFarm": 1, "RogThras": 1, "Sisay": 1})
     a = _agent()
     a.config.params["csi_split_budget"] = 2          # three kills need 4 individual declarations
     by, why, singles, _ = _declare(a, atk, ROWS["ba10-399"])
-    assert singles <= 2 and "budget" in why and "csi_split_budget 2" in why, (singles, why)
-    assert len(by) <= 2
+    assert singles == 4 and "kills every living opponent" in why and "budget" not in why, (singles, why)
+    assert len(by) == 3
 
 
 def test_vigilance_attackers_are_never_swept_twice():
