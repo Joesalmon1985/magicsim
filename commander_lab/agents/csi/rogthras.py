@@ -496,6 +496,23 @@ def _blue_land(b: Board):
     return None
 
 
+def squirrel_runs(b: Board) -> tuple[bool, str]:
+    """Whether Squirrel Girl's activations run away from the untapped mana we have now: each {1}{G}{G}{G} adds S
+    Squirrels that tap for one each (the grant and ability haste), so S doubles while the mana lasts. tr-r06 f2f4 row
+    154 started a Thrasios dig on '-2 mana an iteration' with one Squirrel, tapping Squirrel Girl's mana, and row 166
+    then announced a Squirrel army win with nothing untapped."""
+    m = b.mana_total(creature_ability=True)
+    s = max(1, b.squirrels)
+    for _ in range(12):
+        if s >= 64:
+            return True, ""
+        if m < 4:
+            return False, f"{b.squirrels} Squirrels and {b.mana_total(creature_ability=True)} untapped mana: " \
+                          "Squirrel Girl's activations stop before the Squirrels pay for them"
+        m, s = m - 4 + s, 2 * s
+    return True, ""
+
+
 def engines(b: Board) -> list[Engine]:
     out = []
     n = b.creatures
@@ -530,7 +547,8 @@ def engines(b: Board) -> list[Engine]:
     # Squirrel Girl with a creature-mana grant and ability haste
     grant = b.has(VITALITY) or b.has(RITE)
     if b.has(GIRL) and grant and b.ability_haste:
-        out.append(Engine("squirrel_vitality_shangchi", True, b.squirrels - 4, True))
+        runs, why = squirrel_runs(b)
+        out.append(Engine("squirrel_vitality_shangchi", runs, b.squirrels - 4, True, why=why))
     else:
         miss = [x for x, ok in ((GIRL, b.has(GIRL)), ("Enduring Vitality or Cryptolith Rite", grant),
                                 ("Shang-Chi or Samut, Hazoret's Champion", b.ability_haste)) if not ok]
@@ -975,7 +993,8 @@ def next_step(b: Board, plan: Plan) -> Step | str:
         return engine_step(b, line) if line and line != "squirrel_vitality_shangchi" else \
             "Squirrel Girl's activation cannot be paid"
     if plan.kind == "dig":
-        if b.has(GIRL) and line in ("witness_snap_cradle", "oboro_talon_cradle") and b.squirrels < 32:
+        if b.has(GIRL) and line in ("witness_snap_cradle", "oboro_talon_cradle", "squirrel_vitality_shangchi") \
+                and b.squirrels < 32:
             # each activation adds creatures, so Gaea's Cradle (and the loop's net) grows
             s = squirrel_step(b, line)
             if s is not None:
@@ -1374,7 +1393,7 @@ def _x_retry(spec: Any, ctx: Context, mem: dict[str, Any], b: Board) -> list[Rec
     cost = t.cost if t is not None else "{X}{G}{G}"
     # the failed payment's suspects stay out: Mox Amber (it made no usable mana in g01-ca4a) and Shang-Chi (its two
     # mana are for creature abilities: pay() never spends them on a spell anyway)
-    suspects = {sid for sid, q in b.perms.items() if q.name in ("Mox Amber", SHANGCHI)}
+    suspects = x_suspects(b)
     if xc.get("x") is None:
         # the reference's cast: X as large as the explicit payment allows (its own rule was 'X from exact mana')
         x = max(0, b.mana_total(exclude=suspects) - (len(re.findall(r"\{[WUBRGC]\}", cost))))
@@ -1397,12 +1416,25 @@ def _x_retry(spec: Any, ctx: Context, mem: dict[str, Any], b: Board) -> list[Rec
                      combo_intent=_intent(mem, card))]
 
 
+def x_suspects(b: Board) -> set[str]:
+    """Sources an X tutor's explicit payment leaves out: Shang-Chi (its two mana are for creature abilities) and
+    Mox Amber unless we control a coloured legendary creature other than Shang-Chi. g01-ca4a's Mox Amber made no
+    usable mana beside Shang-Chi alone; tr-r06 c30d RogThras1 row 107 had Thrasios and Kinnan, Bonder Prodigy and
+    the left-out Mox Amber cost Green Sun's Zenith the X Squirrel Girl needed (X=3 for mana value 4)."""
+    def coloured_legend(q) -> bool:
+        e = (b.catalogue.get(q.name) if b.catalogue is not None else None) or {}
+        return q.is_creature and q.name != SHANGCHI and "Legendary" in (e.get("supertypes") or []) \
+            and bool(e.get("color_identity"))
+    amber_ok = any(coloured_legend(q) for q in b.perms.values())
+    return {sid for sid, q in b.perms.items() if q.name == SHANGCHI or (q.name == "Mox Amber" and not amber_ok)}
+
+
 def safe_x(b: Board, card: str, floor: int = 0) -> tuple[int, Payment] | None:
     """The largest X an explicit payment covers for X tutor ``card`` without the suspect sources (Mox Amber,
     Shang-Chi), and that payment; None below ``floor``."""
     t = table()[1].get(card)
     cost = t.cost if t is not None else "{X}{G}{G}"
-    suspects = {sid for sid, q in b.perms.items() if q.name in ("Mox Amber", SHANGCHI)}
+    suspects = x_suspects(b)
     x = max(0, b.mana_total(exclude=suspects) - len(re.findall(r"\{[WUBRGC]\}", cost)))
     while x >= floor:
         p = pay(b, cost, x=x, avoid=suspects)
@@ -1433,9 +1465,27 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
         if got is None:
             return None
         x, p = got
-        mem["xcast"] = {"card": card, "x": x, "target": "", "tries": 1, "turn": ctx.view.turn, "plan": p.plan,
+        # the planner's piece for this tutor (the target line first), at X = its mana value
+        target = ""
+        t = table()[1].get(card)
+        ds = [d for d in distances(b) if d.missing]
+        ds.sort(key=lambda d: (d.line != mem.get("target"), d.score))
+        lines = table()[0]
+        for d in ds:
+            for pc in d.missing:
+                for c in lines[d.line].slot_cards(pc):
+                    if not target and c in b.library and t is not None and tutor_finds(t, c, b.catalogue) \
+                            and _mv(b, c) <= x and (card != FINALE or len(d.missing) == 1):
+                        target = c
+                        want = [c] + [y for y in lines[d.line].slot_cards(pc) if y != c]
+                        mem["tutor"] = {"by": card, "want": want, "line": d.line, "turn": ctx.view.turn}
+        if target:
+            q = pay(b, t.cost, x=_mv(b, target), avoid=x_suspects(b))
+            if q is not None:
+                x, p = _mv(b, target), q
+        mem["xcast"] = {"card": card, "x": x, "target": target, "tries": 1, "turn": ctx.view.turn, "plan": p.plan,
                         "announced": False, "by": "reference", "min_x": 1}
-        return p.plan, f"{card} X={x} paid by {p.plan}"
+        return p.plan, f"{card} X={x} paid by {p.plan}" + (f" for {target}" if target else "")
     except Exception:  # noqa: BLE001 - the reference's own payment stands if this breaks
         return None
 
@@ -1526,7 +1576,7 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
                 x = _mv(b, target) if t.x else 0
                 if noncreature_ok(b, tname, x):
                     continue
-                p = pay(b, t.cost, x=x)
+                p = pay(b, t.cost, x=x, avoid=x_suspects(b) if t.x else frozenset())
                 if p is not None:
                     tut_acts.append(("tutor", tname, pc, c, p, x, target))
             # Finale of Devastation is the finisher: a development tutor only when no other tutor in hand finds the
@@ -1534,7 +1584,10 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
             # X = 1 to 7)
             others = [a for a in tut_acts if a[1] != FINALE]
             acts += others or (tut_acts if len(missing) == 1 else [])
-        out.append(Distance(line.id, missing, have, acts, (len(missing) + (10 if blocked else 0), -line.priority)))
+        # a missing piece already in hand (a land waiting for the land drop, a creature waiting for mana) counts half
+        held = sum(1 for pc in missing if any(c in b.hand for c in line.slot_cards(pc)))
+        out.append(Distance(line.id, missing, have, acts, (len(missing) - 0.5 * held + (10 if blocked else 0),
+                                                           -line.priority)))
     return sorted(out, key=lambda d: d.score)
 
 
@@ -1568,9 +1621,106 @@ def deploy_first(b: Board, cards: list[str], after: str = ""):
     return None
 
 
+COLOURS = {"Forest": "G", "Island": "U", "Mountain": "R", "Plains": "W", "Swamp": "B"}
+
+
+def land_colours(b: Board, name: str) -> set[str]:
+    """Colours a land makes (fetch lands: the basic types they find), from the catalogue rules."""
+    e = (b.catalogue.get(name) if b.catalogue is not None else None) or {}
+    out: set[str] = set()
+    for r in e.get("rules") or []:
+        r = str(r)
+        if "Add" in r:
+            if "any color" in r or "any one color" in r:
+                out |= set("WUBRG")
+            out |= set(re.findall(r"\{([WUBRGC])\}", r.split("Add", 1)[1]))
+        m = re.findall(r"\b(Forest|Island|Mountain|Plains|Swamp)\b", r)
+        if "search" in r.lower() and m:
+            out |= {COLOURS[x] for x in m}
+    return out - {"C"} if out - {"C"} else out
+
+
+def land_choice(b: Board, want_blue: bool = False) -> tuple[dict[str, Any], str] | None:
+    """The land drop: a land that enters untapped and adds a colour the hand's spells need that our untapped
+    sources lack; never Talon Gates while Oboro's loop can use it from the hand. (choice, why) or None."""
+    if not b.land_drop:
+        return None
+    lands = [c for c in b.choices if c.get("action") == "land" and str(c.get("name")) != TALON
+             and not (str(c.get("name")) == CRADLE and b.creatures == 0)]
+    if not lands:
+        return None
+    have: set[str] = set()
+    for opts in b.taps.values():
+        for t in opts:
+            for u in t.units:
+                have |= set(u.colors)
+    need: Counter = Counter()
+    for h in b.hand:
+        for col in re.findall(r"\{([WUBRG])\}", _cost_of(b, h)):
+            need[col] += 1
+
+    def score(c):
+        name = str(c.get("name"))
+        cols = land_colours(b, name)
+        e = (b.catalogue.get(name) if b.catalogue is not None else None) or {}
+        pain = any("damage to you" in str(r) for r in e.get("rules") or [])
+        return (0 if enters_tapped(b, name) else 1, sum(need[x] for x in cols - have) + (2 if want_blue and "U" in cols else 0),
+                name == CRADLE and b.creatures >= 2, not pain, len(cols - {"C"}), name)
+
+    best = max(lands, key=score)
+    cols = land_colours(b, str(best.get("name")))
+    new = sorted((cols - have) & set(need))
+    why = f"land drop {best.get('name')}" + (f" (adds {''.join(new)} for the hand)" if new else "") + \
+        ("" if not enters_tapped(b, str(best.get("name"))) else " (enters tapped: no untapped choice)")
+    return best, why
+
+
+def mana_card(b: Board, name: str) -> str:
+    """'free' for a rock that pays for itself this turn (a Mox, Sol Ring), 'rock'/'dork' for other mana permanents,
+    '' otherwise (Lotus Petal, Elvish Spirit Guide and other one-shot mana are not development)."""
+    e = (b.catalogue.get(name) if b.catalogue is not None else None) or {}
+    types = e.get("types") or []
+    if "Land" in types or not ({"Artifact", "Creature"} & set(types)):
+        return ""
+    rules = [str(r) for r in e.get("rules") or []]
+    mana = [r for r in rules if re.match(r"^\{T\}[^:]*: Add", r)]
+    if not mana or any("Sacrifice" in r.split(":")[0] for r in mana):
+        return ""
+    mv = int(e.get("mana_value") or 0)
+    if name == "Mox Diamond" and not any("Land" in (((b.catalogue.get(h) if b.catalogue is not None else None) or {})
+                                                   .get("types") or []) for h in b.hand):
+        return ""                           # its land discard: with no land in hand it goes to the graveyard
+    if name == "Chrome Mox":
+        return "rock"                       # costs a card (imprint): not before the line's own plays
+    makes = max(len(re.findall(r"\{[WUBRGC]\}", r.split("Add", 1)[1])) or 1 for r in mana)
+    if "Artifact" in types and "Creature" not in types and mv <= makes:
+        return "free"
+    if mv > 2:
+        return ""
+    return "dork" if "Creature" in types else "rock"
+
+
+def target_line(b: Board, prev: str = "") -> Distance | None:
+    """The line to develop towards: fewest missing pieces counting what can be done for one of them now (a piece
+    castable or a tutor for it), then a line with something to do, then the table's priority. The previous turn's
+    target stays while no other line is strictly nearer (no switching back and forth on ties)."""
+    ds = [d for d in distances(b) if d.missing]
+    if not ds:
+        return None
+    key = lambda d: (d.score[0] - (1 if d.actions else 0), 0 if d.actions else 1, d.score[1], d.line)  # noqa: E731
+    best = min(ds, key=key)
+    old = next((d for d in ds if d.line == prev), None)
+    if old is not None and key(old)[0] <= key(best)[0] and (old.actions or not best.actions):
+        return old
+    return best
+
+
 def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) -> list[Recommendation]:
-    """The development bias towards the line closest to completion (planner, level 5): the missing piece if it is
-    castable, otherwise the tutor that finds it; the tutor's prompt then picks that piece (_prompt)."""
+    """The development direction every own main phase (planner, level 5; tr-r06 review: 'no line this turn' on
+    nearly every turn): a target line (target_line) and the next step towards it, in this order: the land drop
+    (a line piece, else land_choice), rocks that pay for themselves, the line's piece, a tutor for a missing piece
+    (X = the piece's mana value), other mana permanents, Rograkh, Thrasios, and a Thrasios draw with mana nothing
+    else uses. Recorded in rog_lines (line, missing, next, turns) every time."""
     if not ctx.p("rog_planner", 1):
         return []
     if plan.line:
@@ -1583,66 +1733,159 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         if any(c.get("action") == "cast" and str(c.get("name")) in inter for c in ctx.choices):
             _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop="interaction castable: left to the reference"))
             return []
-    ds = [d for d in distances(b) if d.missing and len(d.missing) <= 2]
-    if not ds:
-        return []
-    best = ds[0]
-    close = [d for d in ds if d.score == best.score]
-    best = max(close, key=lambda d: (len(d.actions) > 0, d.line))
-    rec = {"line": best.line, "missing": best.missing, "have": best.have,
-           "options": [f"{a[0]}:{a[1]}->{a[2]}" for a in best.actions]}
-    prev = ctx.memory.__dict__.get("rog_record") or {}
-    _record(ctx, dict(prev, develop=rec))
-    if not best.actions:
-        return []
-    # piece first (lands, then casts), then tutors; X tutors announce the piece's mana value; a tutor the engine
-    # rolled back twice this turn is not cast again
-    best.actions = [a for a in best.actions if a[1] not in mem.get("xfailed", [])]
-    if not best.actions:
-        return []
-    order = sorted(best.actions, key=lambda a: ({"land": 0, "cast": 1, "tutor": 2}[a[0]], a[1] in (GAMBLE, FINALE), a[1]))
-    a = order[0]
-    if a[1] == GAMBLE:
-        # Gamble discards at random: the line pieces in hand that can be deployed (lands, permanents) go first, with
-        # Gamble's {R} and the fetched piece still payable (tr-r04 0a8b lost Talon Gates, b5cf lost Samut). Spells
-        # (Snap, Finale, the other tutors) stay in hand: Gamble is the planner's last tutor, not a reason to cast them.
-        held = [h for h in at_risk(b) if h != GAMBLE]
-        first = deploy_first(b, held, after=_cost_of(b, a[6]) if len(a) > 6 else "")
+    best = target_line(b, mem.get("target", ""))
+    rec: dict[str, Any] = {}
+    if best is not None:
+        mem["target"] = best.line
+        best.actions = [a for a in best.actions if a[1] not in mem.get("xfailed", [])]
+        rec = {"line": best.line, "missing": best.missing, "have": best.have,
+               "options": [f"{a[0]}:{a[1]}->{a[2]}" for a in best.actions],
+               "turns": max(0, len(best.missing) - (1 if best.actions else 0))}
+
+    def done(act: dict[str, Any], why: str, nxt: str) -> list[Recommendation]:
+        _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next=nxt)))
+        why = "rog lines: " + (f"towards {best.line} (missing {', '.join(best.missing)}): " if best else "") + why
+        return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
+
+    def act_of(c, p) -> dict[str, Any]:
+        a: dict[str, Any] = {"choice": choice_key(c)}
+        if p is not None and p.plan:
+            a["mana_plan"] = p.plan
+        return a
+
+    acts = best.actions if best is not None else []
+    # 1. the land drop: a line piece, else the land the hand needs
+    other_land = any(c.get("action") == "land" and str(c.get("name")) not in (CRADLE, TALON) for c in b.choices)
+    for a in acts:
+        if a[0] == "land" and a[1] not in BLUE_LANDS and not (a[1] == CRADLE and b.creatures == 0 and other_land):
+            if a[1] in (CRADLE, TALON):
+                mem["tutor"] = None
+            return done(act_of(a[3], None), f"play {a[1]}", f"land {a[1]}")
+    if acts and b.land_drop and sorted(acts, key=lambda a: ({"land": 0, "cast": 1, "tutor": 2}[a[0]], a[1] in (GAMBLE, FINALE),
+                                                         a[1]))[0][1] == GAMBLE:
+        # Gamble is the next tutor: the line's own land in hand goes down first, out of the random discard's reach
         ln = table()[0][best.line]
-        own = {c for pc in ln.pieces for c in ln.slot_cards(pc) if c not in BLUE_LANDS}
-        lands = [h for h in held if h in own and "Land" in (((b.catalogue.get(h) if b.catalogue is not None else None)
-                                                             or {}).get("types") or [])]
-        if first is None and lands and not b.land_drop:
-            # a land piece waits for next turn's land drop; Gamble waits with it
-            _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {},
-                              develop=dict(rec, gamble_held=f"{', '.join(lands)} in hand and the land drop is used: "
-                                                            "Gamble's random discard could take it")))
-            return []
-        if first is not None:
-            kind2, card2, c2, p2 = first
-            act = {"choice": choice_key(c2)}
-            if p2 is not None and p2.plan:
-                act["mana_plan"] = p2.plan
-            why = f"rog lines: {card2} first, so Gamble's random discard cannot take it"
-            return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
-    kind, card, piece, c, p = a[0], a[1], a[2], a[3], a[4]
-    act: dict[str, Any] = {"choice": choice_key(c)}
-    if p is not None and p.plan:
-        act["mana_plan"] = p.plan
-    why = f"rog lines: {best.line} is missing {', '.join(best.missing)}: "
-    if kind == "tutor":
-        target = a[6]
-        mem["tutor"] = {"by": card, "want": [target] + [x for x in table()[0][best.line].slot_cards(piece)
-                                                         if x != target], "line": best.line, "turn": ctx.view.turn}
-        if card in X_TUTORS:
-            mem["xcast"] = {"card": card, "x": a[5], "target": target, "tries": 1, "turn": ctx.view.turn,
-                            "plan": p.plan if p else "", "min_x": a[5]}
-        why += f"{card} for {target}" + (f" (X={a[5]})" if card in X_TUTORS else "")
-    else:
-        why += f"{'play' if kind == 'land' else 'cast'} {card}"
-        if card == CRADLE or card == TALON:
-            mem["tutor"] = None
-    return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
+        for pc in ln.pieces:
+            for x in ln.slot_cards(pc):
+                c = b.choice(x, "land") if x in b.hand and x not in BLUE_LANDS else None
+                if c is not None:
+                    return done(act_of(c, None), f"play {x} before Gamble (its random discard could take it)",
+                                f"land {x}")
+    lc = land_choice(b, want_blue=bool(best and "blue land" in best.missing))
+    if lc is not None:
+        return done(act_of(lc[0], None), lc[1], f"land {lc[0].get('name')}")
+    # 2. rocks that pay for themselves this turn, and Rograkh (free)
+    c = b.castable(ROGRAKH)
+    if c is not None and not b.has(ROGRAKH):
+        p = pay(b, _commander_cost(b, ROGRAKH), legendary=True)
+        if p is not None and not b.tax.get(ROGRAKH):
+            return done(act_of(c, p), "cast Rograkh (free: a creature for Gaea's Cradle and Mox Amber)", "cast Rograkh")
+    for h in sorted(b.hand):
+        if mana_card(b, h) == "free":
+            c = b.castable(h)
+            p = pay(b, _cost_of(b, h)) if c is not None else None
+            if p is not None:
+                return done(act_of(c, p), f"cast {h} (mana now, nothing lost this turn)", f"cast {h}")
+    # 3. the line's piece, then a tutor for a missing piece
+    if acts:
+        order = sorted(acts, key=lambda a: ({"land": 0, "cast": 1, "tutor": 2}[a[0]], a[1] in (GAMBLE, FINALE), a[1]))
+        a = order[0]
+        if a[1] == GAMBLE:
+            # Gamble discards at random: the line pieces in hand that can be deployed (lands, permanents) go first,
+            # with Gamble's {R} and the fetched piece still payable (tr-r04 0a8b lost Talon Gates, b5cf lost Samut).
+            ln = table()[0][best.line]
+            own = {x for pc in ln.pieces for x in ln.slot_cards(pc) if x not in BLUE_LANDS}
+            held = [h for h in at_risk(b) if h != GAMBLE]
+            # the line's own land first (tr-r06 4705 row 42: City of Brass took the land drop 'first', Talon Gates
+            # stayed in hand); a generic land is not worth the land drop while the line's land waits
+            held.sort(key=lambda h: h not in own)
+            if any(h in own and h in b.hand and "Land" in (((b.catalogue.get(h) if b.catalogue is not None else None)
+                                                            or {}).get("types") or []) for h in held):
+                held = [h for h in held if h not in BLUE_LANDS]
+            first = deploy_first(b, held, after=_cost_of(b, a[6]) if len(a) > 6 else "")
+            lands = [h for h in held if h in own and "Land" in (((b.catalogue.get(h) if b.catalogue is not None
+                                                                 else None) or {}).get("types") or [])]
+            if first is None and lands and not b.land_drop:
+                rec["gamble_held"] = f"{', '.join(lands)} in hand and the land drop is used: Gamble's random " \
+                                     "discard could take it"
+                order = [o for o in order if o[1] != GAMBLE]
+                a = order[0] if order else None
+            elif first is not None:
+                _, card2, c2, p2 = first
+                return done(act_of(c2, p2), f"{card2} first, so Gamble's random discard cannot take it",
+                            f"cast {card2}")
+        if a is not None:
+            kind, card, piece, c, p = a[0], a[1], a[2], a[3], a[4]
+            if kind == "tutor":
+                target = a[6]
+                mem["tutor"] = {"by": card, "want": [target] + [x for x in table()[0][best.line].slot_cards(piece)
+                                                                 if x != target], "line": best.line, "turn": ctx.view.turn}
+                if card in X_TUTORS:
+                    mem["xcast"] = {"card": card, "x": a[5], "target": target, "tries": 1, "turn": ctx.view.turn,
+                                    "plan": p.plan if p else "", "min_x": a[5]}
+                return done(act_of(c, p), f"{card} for {target}" + (f" (X={a[5]})" if card in X_TUTORS else ""),
+                            f"tutor {card} -> {target}")
+            if card in (CRADLE, TALON):
+                mem["tutor"] = None
+            return done(act_of(c, p), f"cast {card}", f"cast {card}")
+    # 4. other mana permanents (the line still needs mana: its pieces and tutors cost more than we make)
+    for kind in ("rock", "dork"):
+        for h in sorted(b.hand):
+            if mana_card(b, h) == kind:
+                c = b.castable(h)
+                p = pay(b, _cost_of(b, h)) if c is not None else None
+                if p is not None:
+                    return done(act_of(c, p), f"cast {h} (mana for the line)", f"cast {h}")
+    # 5. Thrasios onto the battlefield, then a Thrasios draw with mana no other spell of ours uses
+    c = b.castable(THRASIOS)
+    if c is not None and not b.has(THRASIOS):
+        p = pay(b, _commander_cost(b, THRASIOS), legendary=True)
+        if p is not None:
+            return done(act_of(c, p), "cast Thrasios (the outlet that digs for the missing pieces)", "cast Thrasios")
+    c = b.choice(THRASIOS, "activate")
+    others = [x for x in b.choices if str(x.get("name")) not in (THRASIOS, ROGRAKH) and (
+        x.get("action") in ("cast", "land") or any("search" in str(a).lower() for a in x.get("playable_abilities") or []))]
+    if c is not None and not others:
+        p = pay(b, "{4}", creature_ability=True)
+        if p is not None:
+            return done(act_of(c, p), "Thrasios: dig for the missing pieces with spare mana", "Thrasios draw")
+    _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next="nothing in hand advances a line")))
+    return []
+
+
+def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):
+    """A search's pick for the target line (tr-r06 1704, 65ff, c30d: Spellseeker took Snap while the line's other
+    missing piece had no tutor in hand and a tutor that finds it was offered): a missing piece no tutor in hand
+    reaches first (the piece itself, else a tutor that finds it), then the piece, then a tutor. (card, why, Distance)
+    or None."""
+    ds = [d for d in distances(b) if d.missing]
+    if not ds:
+        return None
+    d = next((x for x in ds if x.line == mem.get("target")), None) or min(ds, key=lambda x: x.score)
+    lines, tutors = table()
+    line = lines[d.line]
+    slot = {c: pc for pc in d.missing for c in line.slot_cards(pc)}
+    finds = lambda t: {slot[c] for c in slot if c in b.library and tutor_finds(tutors[t], c, b.catalogue)}  # noqa: E731
+    reach = set()
+    for t in tutors:
+        if t in b.hand:
+            reach |= finds(t)
+    direct = [c for c in names if c in slot and c in b.library]
+    tut = [t for t in names if t in tutors and t in b.library and finds(t)
+           and (t != FINALE or len(d.missing) == 1)]
+    tut.sort(key=lambda t: (t == GAMBLE, t == FINALE, t))
+    for c in direct:
+        if slot[c] not in reach:
+            return c, f"{d.line} is missing {slot[c]} and no tutor in hand finds it: find {c}", d
+    for t in tut:
+        open_ = finds(t) - reach - {slot[c] for c in direct}
+        if open_:
+            return t, f"{d.line} is missing {', '.join(sorted(open_))}: find {t} (a tutor for it)", d
+    if direct:
+        return direct[0], f"{d.line} is missing {slot[direct[0]]}: find {direct[0]}", d
+    if tut:
+        return tut[0], f"{d.line} is missing {', '.join(sorted(finds(tut[0])))}: find {tut[0]}", d
+    return None
 
 
 SEARCH = re.compile(r"^select (a|an|up to one) [a-z ,'-]*card")
@@ -1667,9 +1910,12 @@ def piece_target(spec: Any, ctx: Context, mem: dict[str, Any], left: int) -> lis
                 _record(ctx, {"develop": {"finisher": card}})
                 return [spec.rec({"choice": choice_key(names[card])}, SCORE,
                                  f"rog lines: engine assembled: find {card}", csi_level=3)]
+    pick = search_pick(b, names, mem)
+    if pick is not None:
+        card, why, d = pick
+        _record(ctx, {"develop": {"line": d.line, "missing": d.missing, "find": card}})
+        return [spec.rec({"choice": choice_key(names[card])}, SCORE, f"rog lines: {why}", csi_level=3)]
     for d in distances(b):
-        if len(d.missing) > 2:
-            continue
         line = table()[0][d.line]
         for pc in d.missing:
             for card in line.slot_cards(pc):

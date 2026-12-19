@@ -3,6 +3,7 @@
 Every row is a real decision cut from runs/tr-r04-*/ (tests/fixtures/rogthras-lines-2.json; each row carries its
 `source`). Each test states what the recorded pilot did and what the planner does now on the same row.
 """
+import copy
 import json
 from pathlib import Path
 
@@ -104,9 +105,18 @@ def test_r6_gamble_waits_for_the_line_pieces_it_could_discard():
     R5: the plan no longer says 'no finisher' with Finale in hand; Squirrel Girl is a dig target for Finale."""
     row, d = _decide("b5cf-257")
     assert row["decision"]["choice"] == _legal(row, "Gamble")
+    # tp-b8 development order: free Rograkh first (the record shows it castable from the command zone), then Samut
+    assert d.params["choice"] == _legal(row, "Rograkh, Son of Rohgahh"), d.rationale
+    row2 = copy.deepcopy(row)
+    row2["legal"]["choices"] = [c for c in row2["legal"]["choices"] if c.get("name") != "Rograkh, Son of Rohgahh"]
+    d = _agent(row2).decide(_req(row2))
     assert d.params["choice"] == _legal(row, "Samut, Hazoret's Champion"), d.rationale
     row, d = _decide("0a8b-19")
     assert row["decision"]["choice"] == _legal(row, "Gamble")
+    assert d.params.get("choice") != _legal(row, "Gamble"), d.rationale
+    row2 = copy.deepcopy(row)
+    row2["legal"]["choices"] = [c for c in row2["legal"]["choices"] if c.get("name") != "Rograkh, Son of Rohgahh"]
+    d = _agent(row2).decide(_req(row2))
     assert d.params.get("choice") != _legal(row, "Gamble"), d.rationale
     assert "Talon Gates of Madara" in _plan(d)["develop"]["gamble_held"]
 

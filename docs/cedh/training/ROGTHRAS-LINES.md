@@ -209,3 +209,32 @@ there are different now, which only a live game can confirm.
 | 1 | Squirrel Girl's {1}{G}{G}{G} cannot be paid | 26f8 | not addressed |
 | 1 | Eternal Witness's {1}{G}{G} cannot be paid | a34d | not addressed |
 | 1 | Thrasios cannot be cast (Eternal Witness is not offered) | 2dfc | not addressed |
+
+## Round 6 (tr-r06): a development direction every turn
+
+The tr-r06 goldfish review (22 losses) found the planner silent: "no line this turn" on nearly every turn, no engine
+in 20 of 22 seats, the executor in 2. The planner spoke only when a line was at most two pieces away and something
+was castable for it. Changes (tests/test_rogthras_lines_3.py, rows in tests/fixtures/rogthras-lines-3.json):
+
+- develop() always holds a target line (target_line: fewest missing pieces, a piece already in hand counting half,
+  one less when something can be done for it now; the previous target is kept on ties) and emits the next step in
+  this order: the line's own land, else the land drop the hand needs (land_choice: untapped, adds a colour the hand's
+  spells need, no pain land when another does as well, never Gaea's Cradle with no creature, Talon Gates kept for
+  Oboro), Rograkh (free), rocks that pay for themselves (Moxen, Sol Ring; Mox Diamond only with a land to discard),
+  the line's piece, a tutor for a missing piece (X = the piece's mana value), other rocks and dorks, Thrasios, and a
+  Thrasios draw when nothing else is castable. rog_lines records line, missing, next and turns every time.
+- Replay of all own-turn main-phase rows of the 24 goldfish RogThras seats (136 turns): turns with a planner step
+  32 recorded (the tp-b7 replay matches the record exactly), 122 now. The rest: an engine already assembled and
+  lethal on board (1fe9 T8), or no line piece, tutor, mana card, commander or Thrasios mana in hand.
+- Green Sun's Zenith (c30d RogThras1 rows 107-112): the X-tutor payment left Mox Amber out always (it made no mana
+  beside Shang-Chi alone in g01-ca4a). It is now left out only when we control no coloured legendary creature other
+  than Shang-Chi. The reference's X tutors also get the planner's target and X = its mana value.
+- Squirrel Girl engine (f2f4 rows 154-168): "ready" now means the activations run away from the untapped mana we
+  have (squirrel_runs: S doubles, each new Squirrel taps for one); the dig activates Squirrel Girl before Thrasios.
+  With nothing untapped the Samut finish is no longer announced.
+- Searches into hand (Spellseeker): the target line's missing piece that no tutor in hand reaches is taken first, the
+  piece itself if offered, else a tutor that finds it (c30d 128: Green Sun's Zenith; 65ff 41 and 1704 92: Crop
+  Rotation). 65ff RogThras1 row 69 still takes Snap: the Witness line missed Witness and Snap, neither reachable, and
+  Spellseeker is the only tutor in the list for Snap.
+- Gamble (4705 row 42-46, verified: the Gamble resolved, Oboro was found and the random discard took it, one card
+  in seven): the line's own land is the land drop before Gamble (Talon Gates, not City of Brass).
