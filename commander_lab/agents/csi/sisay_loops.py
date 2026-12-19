@@ -358,6 +358,30 @@ def _plain(b: Board, s: St, pips: str, generic: int) -> St | None:
                  tapped=frozenset(tapped))
 
 
+def engine_offers(b: Board, s: St, pips: str, generic: int) -> bool:
+    """Whether the engine offers an ability or spell with this coloured cost: its playable check counts the pool and
+    plain mana sources (Marvin's copied plain lines among them) but not Selvala's X for specific colours. Line bench
+    run sisloop1 (seq 90-243): Sisay's {W}{U}{B}{R}{G} was not offered with B, R, G floating and Selvala untapped,
+    while Emiel's {3} was offered with one G floating and Selvala untapped."""
+    conc = Counter(dict(s.conc))
+    flex = s.flex
+    srcs = [set(o.colours) for o in b.ones if o.pid not in s.tapped]
+    if b.marvin and b.marvin not in s.tapped and b.marvin not in b.unusable and b.many:
+        srcs.append(set(b.many))
+    for c in pips:
+        if conc[c] > 0:
+            conc[c] -= 1
+            continue
+        i = next((i for i, cs in sorted(enumerate(srcs), key=lambda t: len(t[1])) if c in cs), None)
+        if i is not None:
+            srcs.pop(i)
+        elif flex > 0:
+            flex -= 1
+        else:
+            return False
+    return sum(conc.values()) + flex + len(srcs) >= generic
+
+
 def payments(b: Board, s: St, pips: str, generic: int, blinked: str = "") -> list[tuple[tuple, St]]:
     """(how, state after paying) for a cost: plain, or a producer tapped inside the payment (its {G} by one of
     ``_g_options``; the split covers the rest, the remainder floats)."""
@@ -455,11 +479,13 @@ def moves(b: Board, s: St) -> list[tuple[tuple, St, int]]:
             if name == sc.DEREVI and s.d != "lib" or name == sc.EMIEL and s.e != "lib" or \
                     name == sc.DOOM and s.doom != "lib":
                 continue
+            if not engine_offers(b, s, *SEARCH_COST):
+                continue
             for how, s2 in payments(b, s, *SEARCH_COST):
                 for etb, s3 in _enter(b, s2, name):
                     cost = COST["search"] + (COST["etb"] if name == sc.DEREVI else 0)
                     out.append((("search", name, how, etb), s3, cost))
-    if s.e == "hand":
+    if s.e == "hand" and engine_offers(b, s, *EMIEL_COST):
         for how, s2 in payments(b, s, *EMIEL_COST):
             out.append((("cast", sc.EMIEL, how), _with(s2, e="bf", new=tuple(sorted(s.new + (sc.EMIEL,))),
                                                        delta=s.delta + len({"W"} - b.colours - {
@@ -489,7 +515,7 @@ def moves(b: Board, s: St) -> list[tuple[tuple, St, int]]:
 def convert_model(b: Board, s: St, spent: int) -> Any:
     m = copy.copy(b.m)
     pool = Counter(dict(s.conc))
-    pool.update(sc.selvala_amounts(s.flex, ["G", "B", "R", "W", "U"], 0, eaten=True))
+    pool.update(sc.selvala_amounts(s.flex, future_need([], s.doom == "lib"), 0, eaten=True))  # the hand-over split
     srcs = []
     for src in b.m.sources:
         src = copy.copy(src)
@@ -595,7 +621,8 @@ def _step_pips(step: tuple) -> tuple[str, int]:
 
 def future_need(steps: list[tuple], doom_absent: bool) -> list[str]:
     """Colours the next steps pay from the pool, until the next producer: a {G} for the next producer paid from the
-    pool, the pips of plain payments; and at the hand-over the outlet's colours (Sisay's search for Mount Doom)."""
+    pool, the pips of plain payments, the pips of a search or cast a producer pays (engine_offers); and at the
+    hand-over the outlet's colours (Sisay's search for Mount Doom)."""
     need: list[str] = []
     for st in steps:
         how = st[2] if st[0] in ("search", "cast") else (st[2] if st[0] == "eblink" else None)
@@ -604,6 +631,8 @@ def future_need(steps: list[tuple], doom_absent: bool) -> list[str]:
                 need.append("G")
             break
         if isinstance(how, tuple) and how[0] == "prod":
+            if st[0] in ("search", "cast"):
+                need += list(_step_pips(st)[0])     # the engine offers it only if the pool covers its pips
             if how[2] == "pool":
                 need.append("G")
             break
@@ -611,7 +640,8 @@ def future_need(steps: list[tuple], doom_absent: bool) -> list[str]:
             need += list(_step_pips(st)[0])
     else:
         # the hand-over: a {G} for Selvala's next activation, then the outlet's colours
-        need += ["G", "W", "U", "B", "R"] if doom_absent else ["G", "B", "R"]
+        # (Mount Doom absent: Sisay's {W}{U}{B}{R}{G} and a {G} for Selvala after it; sisloop2 seq 89-101)
+        need += ["G", "W", "U", "B", "R", "G"] if doom_absent else ["G", "B", "R"]
     return need
 
 
@@ -727,7 +757,7 @@ def evaluate(spec: Any, ctx: Context, budget: int) -> list[Recommendation] | Non
         "", ""
     if {sc.DEREVI, sc.EMIEL} <= names:
         mem["active"] = False
-        return None                                 # the loop board: sisay_convert's
+        return prime(spec, ctx, budget, mem)        # the loop board: sisay_convert's, once Emiel's blink is offered
     b = read_board(ctx, budget)
     if b is None or not b.sisay or not (b.untappers or b.producers):
         return None
@@ -745,6 +775,30 @@ def evaluate(spec: Any, ctx: Context, budget: int) -> list[Recommendation] | Non
     return rec
 
 
+def prime(spec: Any, ctx: Context, budget: int, mem: dict[str, Any]) -> list[Recommendation] | None:
+    """The loop board is out but the engine does not offer Emiel's blink: its playable check counts the pool and
+    plain sources, not Selvala's X (line bench run sisloop2, seq 89-101: Derevi, Emiel, Selvala and Marvin untapped,
+    the pool empty, one land untapped; Emiel was not offered and the turn passed). Marvin's copy of Selvala's X
+    (or his any-colour line) floats the mana first; then sisay_convert runs the loop. None: nothing to do."""
+    if any(str(c.get("name") or "") == sc.EMIEL and c.get("action") == "activate" for c in ctx.choices):
+        return None
+    b = read_board(ctx, budget)
+    if b is None or not b.marvin or str(b.marvin) not in b.choice_ids:
+        return None
+    s0 = start_state(b, {str(p.id) for p in ctx.view.me.battlefield if p.tapped}, bool(mem.get("tyvar")))
+    best = None
+    for step, s1, cost in moves(b, s0):
+        if step[0] not in ("mx", "many") or not engine_offers(b, s1, *BLINK_COST):
+            continue
+        res = sc.simulate(convert_model(b, s1, cost))
+        if res.win and (best is None or step[0] == "mx"):
+            best = LoopPlan([step], cost, res.summary(), True, res.summary())
+    if best is None:
+        return None
+    ctx.sisay_loops = {"plan": "prime: " + best.summary(), "steps": [str(best.steps[0])]}  # type: ignore[attr-defined]
+    return _step_rec(spec, ctx, b, s0, best, mem)
+
+
 def _name_of(ctx: Context, pid: str) -> str:
     if pid == "doom":
         return sc.DOOM
@@ -753,6 +807,22 @@ def _name_of(ctx: Context, pid: str) -> str:
 
 def _real(b: Board, pid: str) -> str:
     return b.doom_pid if pid == "doom" else pid
+
+
+def deficit(need: list[str], s: St, g_from_pool: bool) -> list[str]:
+    """The part of ``need`` the pool will not already hold once the producer's {G} is paid: the split makes only
+    that. Line bench run sisloop2 (seq 49-75): the split for Sisay's search ignored the W, U, B, R floating, made
+    {W}{U}{B}{R}{G} again, and the {G} the next Marvin X needed was never made; the pilot cast The Queen of Dale."""
+    pool = Counter(dict(s.conc))
+    if g_from_pool and pool["G"] > 0:
+        pool["G"] -= 1
+    out = []
+    for c in need:
+        if pool[c] > 0:
+            pool[c] -= 1
+        else:
+            out.append(c)
+    return out
 
 
 def _pay_plan(ctx: Context, b: Board, s: St, how: tuple, pips: str, generic: int, rest: list[tuple],
@@ -789,7 +859,7 @@ def _pay_plan(ctx: Context, b: Board, s: St, how: tuple, pips: str, generic: int
         entries.append(e)
         if e in o.prompts:
             mem["colours"].append("G")
-    need = list(pips) + future_need(rest, s.doom == "lib")
+    need = deficit(list(pips) + future_need(rest, s.doom == "lib"), s, gway == "pool")
     mem["split"] = (need, generic)
     return entries
 
@@ -811,7 +881,9 @@ def _step_rec(spec: Any, ctx: Context, b: Board, s0: St, lp: LoopPlan, mem: dict
         if kind == "tyvar":
             mem["tyvar"] = True                     # a loyalty ability: once a turn
         ability ={"untap1": UNTAP1, "untap2": UNTAP2, "tyvar": TYVAR_UP}[kind]
-        return [spec.rec({"choice": choice_key(c)}, SCORE,
+        # auto_tap clears a mana plan the bridge still holds (an earlier payment the engine made from the pool by
+        # itself): with one, the bridge answers the ability prompt with the first ability (run sisloop1 seq 91)
+        return [spec.rec({"choice": choice_key(c), "auto_tap": True}, SCORE,
                          f"sisay loops: {_name_of(ctx, u)} untaps {' and '.join(_name_of(ctx, t) for t in step[2:])}"
                          f" ({lp.summary()}; plan: {plan_txt})",
                          combo_intent=_intent(mem, _name_of(ctx, u), ability), **feats)]
@@ -820,16 +892,16 @@ def _step_rec(spec: Any, ctx: Context, b: Board, s0: St, lp: LoopPlan, mem: dict
         if c is None:
             return None
         if kind == "mx":
-            mem["split"] = (future_need(rest, s0.doom == "lib"), 0)
+            mem["split"] = (deficit(future_need(rest, s0.doom == "lib"), s0, step[2] == "pool"), 0)
             ability, what = "add x mana in any combination", "Selvala's X"
         else:
-            want = future_need(rest, s0.doom == "lib")
+            want = deficit(future_need(rest, s0.doom == "lib"), s0, False)
             col = next((c2 for c2 in want if c2 in b.many), next(iter(sorted(b.many))))
             mem["colours"] = [col]
             ability = "add one mana of any color" if set(sc.COLOURS) <= set(b.many) else \
                 f"add {{{col.lower()}}}"
             what = f"one {col}"
-        return [spec.rec({"choice": choice_key(c)}, SCORE,
+        return [spec.rec({"choice": choice_key(c), "auto_tap": True}, SCORE,
                          f"sisay loops: Marvin taps for {what} ({lp.summary()}; plan: {plan_txt})",
                          combo_intent=_intent(mem, MARVIN, ability), **feats)]
     if kind == "search":

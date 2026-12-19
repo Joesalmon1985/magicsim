@@ -739,8 +739,12 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
         if st.budget < min(COST.values()):
             return done(False, f"interaction budget: {st.dealt} of {m.need} pings fit this turn")
         if st.doom == "absent":
-            p = _pay(m, Sim(Counter(st.pool), set(st.tapped), st.doom, life=st.life), "WUBRG", 0, set())
-            if p is not None and st.budget >= COST["fetch"]:
+            probe = Sim(Counter(st.pool), set(st.tapped), st.doom, life=st.life)
+            p = _pay(m, probe, "WUBRG", 0, set())
+            # not when the fetch leaves no mana for the next blink while blinking first would (I-037, line bench run
+            # sisloop3 row 33: WUBRG floating, Selvala tapped; the fetch emptied the pool and the loop never started)
+            if p is not None and st.budget >= COST["fetch"] and (_blink_mana(m, probe) >= BLINK
+                                                                 or _blink_mana(m, st) < BLINK):
                 _pay(m, st, "WUBRG", 0, set())
                 st.doom, st.budget = "ready", st.budget - COST["fetch"]
                 st.steps.append(("fetch", p[0], p[1], DOOM))

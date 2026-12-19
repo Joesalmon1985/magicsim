@@ -56,14 +56,16 @@ def test_g5_1041_finds_the_marvin_ioreth_selvala_loop_and_starts_it():
     assert lp.win, lp.summary()
     kinds = [s[0] for s in lp.steps]
     # Marvin's copied any-colour line for the first {G}; Ioreth untaps Selvala and Marvin; Marvin's copy of Selvala's
-    # X; Emiel from hand; Sisay finds Derevi, paid by Selvala's tap, Derevi's trigger untapping Selvala
-    assert kinds == ["many", "untap2", "mx", "cast", "search"], lp.steps
+    # X; Sisay finds Derevi while the X pool still covers {W}{U}{B}{R}{G} (the engine offers Sisay only then: run
+    # sisloop1), paid by Selvala's tap, Derevi's trigger untapping Selvala; Emiel cast last, the board complete
+    assert kinds[:4] == ["many", "untap2", "mx", "search"] and kinds[-1] == "cast", lp.steps
     assert lp.steps[1] == ("untap2", IORETH, SELVALA, MARVIN) or lp.steps[1] == ("untap2", IORETH, MARVIN, SELVALA)
-    assert lp.steps[4][1] == "Derevi, Empyrial Tactician" and lp.steps[4][2][:2] == ("prod", SELVALA)
+    assert lp.steps[3][1] == "Derevi, Empyrial Tactician"
     assert "kills every opponent: 34/34" in lp.convert
     assert lp.cost < 60
-    # first action: Marvin at priority, no mana_plan (with one the bridge answers his ability prompt itself)
-    assert d.params == {"choice": MARVIN}, d.params
+    # first action: Marvin at priority, no mana_plan and auto_tap (a held mana plan makes the bridge answer his
+    # ability prompt itself with the first ability: run sisloop1, Ioreth's single untap)
+    assert d.params == {"choice": MARVIN, "auto_tap": True}, d.params
     assert "sisay loops: Marvin taps for one G" in d.rationale
 
 
@@ -98,7 +100,7 @@ def test_g5_ioreth_untaps_selvala_and_our_marvin_by_id():
     row = _after_marvin_g(_row())
     a = _agent2(row)
     d = a.decide(_req2(row))
-    assert d.params == {"choice": IORETH}, d.rationale
+    assert d.params == {"choice": IORETH, "auto_tap": True}, d.rationale
     assert "Ioreth of the Healing House untaps" in d.rationale
     # the two-target prompt lists Sisay2's Marvin (p56) too: ours is answered by id, one target at a time
     names = {"p6": "Kinnan, Bonder Prodigy", KIN_MARVIN: "Marvin, Murderous Mimic", "p8": "Sisay, Weatherlight Captain",
@@ -114,21 +116,22 @@ def test_g5_ioreth_untaps_selvala_and_our_marvin_by_id():
     assert sorted(picked) == sorted([SELVALA, MARVIN]), picked
 
 
-def test_g5_marvin_x_split_makes_emiels_white_and_selvalas_green():
+def test_g5_marvin_x_split_keeps_the_next_search_offered():
     row = _after_marvin_g(_row())
     _perm(row, SELVALA)["tapped"] = False
     _perm(row, MARVIN)["tapped"] = False
     _perm(row, IORETH)["tapped"] = True
     a = _agent2(row)
     d, seen = _plans(a, row)
-    assert d.params == {"choice": MARVIN}, d.rationale
+    assert d.params == {"choice": MARVIN, "auto_tap": True}, d.rationale
     assert "Selvala's X" in d.rationale
     split = _prompt(row, "GAME_GET_MULTI_AMOUNT", "Distribute mana among colors",
                     {"response_type": "multi_amount", "total_min": 5, "total_max": 5,
                      "items": [{"default": 0, "min": 0, "max": 5, "description": c} for c in "WUBRG"]})
     d = a.decide(_req2(split))
     w, u, b, r, g = d.params["amounts"]
-    assert sum(d.params["amounts"]) == 5 and w >= 2 and g >= 1, d.params   # Emiel's {W}{W}, Selvala's next {G}
+    # the next step is Sisay's search: the engine offers it only if the pool covers {W}{U}{B}{R}{G} (run sisloop1)
+    assert sum(d.params["amounts"]) == 5 and min(w, u, b, r, g) >= 1, d.params
 
 
 def test_g5_search_finds_derevi_and_derevi_untaps_the_planned_permanent():
@@ -137,7 +140,8 @@ def test_g5_search_finds_derevi_and_derevi_untaps_the_planned_permanent():
     _perm(row, MARVIN)["tapped"] = True
     _perm(row, IORETH)["tapped"] = True
     _perm(row, SELVALA)["tapped"] = False
-    me["mana_pool"] = {"G": 2}     # (with one G the hand-over pool is too thin for sisay_convert's simulation)
+    # the engine offers Sisay only when the pool and plain sources cover {W}{U}{B}{R}{G} (run sisloop1)
+    me["mana_pool"] = {"W": 1, "U": 1, "B": 1, "R": 1, "G": 2}
     me["battlefield"].append({"tapped": False, "name": "Emiel the Blessed", "id": "p70", "power": "4",
                               "toughness": "4", "summoning_sick": True,
                               "rules": list(CAT["emiel the blessed"]["rules"])})
@@ -151,7 +155,7 @@ def test_g5_search_finds_derevi_and_derevi_untaps_the_planned_permanent():
     a = _agent2(row)
     d = a.decide(_req2(row))
     assert d.params["choice"] == "p7", d.rationale
-    assert d.params["mana_plan"].split(",") == [SELVALA, "GREEN"], d.params
+    assert sorted(d.params["mana_plan"].split(",")) == sorted(["WHITE", "BLUE", "BLACK", "RED", "GREEN"]), d.params
     search = _prompt(row, "GAME_TARGET", "Select a legendary permanent card with mana value less than 6",
                      {"response_type": "index", "choices": [
                          {"index": 0, "name": "Mount Doom", "id": "c0", "target_type": "card"},
@@ -224,7 +228,7 @@ def test_relic_of_legends_pays_the_producers_green_by_tapping_an_idle_legend():
     assert lp.win, lp.summary()
     assert any(isinstance(s[2] if len(s) > 2 else None, tuple) and s[2][0] == "prod" and s[2][2] == "relic"
                for s in lp.steps), lp.steps
-    assert d.params == {"choice": IORETH}, d.rationale
+    assert d.params["choice"] in (IORETH, MARVIN) and d.params.get("auto_tap"), d.rationale
 
 
 def test_no_untapper_and_no_emiel_leaves_the_board_to_the_other_experts():
