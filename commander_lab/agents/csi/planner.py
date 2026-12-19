@@ -276,6 +276,10 @@ class Valuer:
     def late(self, factor: float = 1.0) -> bool:
         """The decision has used `factor` times its wall-time allowance (csi-dev40e: node budgets left 2.7% of
         decisions over 1 s, up to 6.4 s, as node costs vary with the state)."""
+        # exact-replay mode backported for the acceptance gate (cedh-agent-v1 commander_lab/replay_mode.py)
+        import os
+        if os.environ.get("COMMANDER_LAB_DETERMINISTIC", "").strip().lower() in ("1", "true", "yes", "on"):
+            return False
         return self.p.decision_ms > 0 and (time.perf_counter() - self.t_mark) * 1000 > self.p.decision_ms * factor
 
     def win(self, s: AState, budget: int | None = None) -> SearchResult:
