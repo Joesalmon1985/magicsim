@@ -904,6 +904,47 @@ def plan_now(ctx: Context) -> tuple[Board, Plan]:
     return b, search(b)
 
 
+def _search_choice(ctx: Context, action: dict[str, Any]) -> bool:
+    """Whether ``action`` activates Sisay's search."""
+    c = _choice(ctx, SISAY, cast=False)
+    return c is not None and str(action.get("choice", "")) == choice_key(c)
+
+
+def note_sent_plan(ctx: Context, action: dict[str, Any], plan: str | None) -> None:
+    """Remember the payment sent with Sisay's search so a search that never prompts can be recognised
+    (``check_failed_search``): training round 7 gf g01-77b9 paid with her own restricted mana, the bridge cancelled
+    the payment, no target prompt came, and the same plan was sent again on later turns."""
+    if _search_choice(ctx, action):
+        ctx.memory.__dict__.setdefault(MEM, {})["sent"] = {"turn": ctx.view.turn, "plan": plan or "",
+                                                           "prompted": False, "judged": False}
+
+
+def mark_search_prompt(ctx: Context) -> None:
+    sent = (ctx.memory.__dict__.get(MEM) or {}).get("sent")
+    if sent:
+        sent["prompted"] = True
+
+
+def check_failed_search(ctx: Context) -> bool:
+    """On a priority decision with an empty stack: the search we activated this turn drew no target prompt, so its
+    payment failed. The plan is remembered as bad (``bad_plan``). True when a failure was newly recorded."""
+    mem = ctx.memory.__dict__.get(MEM) or {}
+    sent = mem.get("sent")
+    if not sent or sent["judged"] or sent["prompted"] or sent["turn"] != ctx.view.turn or ctx.view.stack:
+        return False
+    sent["judged"] = True
+    mem["failed_searches"] = int(mem.get("failed_searches", 0)) + 1
+    if sent["plan"]:
+        mem.setdefault("bad_plans", []).append(sent["plan"])
+    return True
+
+
+def bad_plan(ctx: Context, action: dict[str, Any], plan: str | None) -> bool:
+    """A payment for Sisay's search that already failed once this game: the bridge pays instead."""
+    return bool(plan) and plan in ((ctx.memory.__dict__.get(MEM) or {}).get("bad_plans") or []) \
+        and _search_choice(ctx, action)
+
+
 def _note(ctx: Context, plan: Plan, extra: dict[str, Any] | None = None) -> None:
     rec = dict(plan.record(), **(extra or {}))
     ctx.sisay_dev = rec  # type: ignore[attr-defined]   (written to the decision's plan JSON by player.py)
@@ -998,6 +1039,10 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return _discard_guard(spec, ctx)            # any turn: loots, cleanup, opposing discard effects
     if not view.my_turn:
         return []
+    if ctx.kind == "target" and SEARCH_PROMPT in (ctx.req.message or "").lower():
+        mark_search_prompt(ctx)
+    elif ctx.kind == "priority":
+        check_failed_search(ctx)
     names = {p.name for p in view.me.battlefield}
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
@@ -1194,7 +1239,7 @@ def _fetch_rec(spec: Any, ctx: Context, b: Board, c: dict[str, Any], want: str, 
     action = {"choice": choice_key(c)}
     payment = search_payment(ctx, b)
     mem["colours"] = []
-    if payment is not None:
+    if payment is not None and payment[0] not in (mem.get("bad_plans") or []):
         action["mana_plan"], mem["colours"] = payment
     it = dict(intent(SISAY, "search your library", targets=[want]), by=MEM, step=mem["pay_step"])
     _note(ctx, fplan, {"target": want, "mana_plan": action.get("mana_plan")})
@@ -1239,7 +1284,8 @@ def search_payment(ctx: Context, b: Board) -> tuple[str, list[str]] | None:
     if bloom is not None:
         taps.append(Tap.of(bloom.entry, ""))
         need = [c for c in need if c not in bloom.colours]
-    ones = sorted((x for x in m.sources if not x.tapped and x.usable and
+    me_id = next((str(q.id) for q in ctx.view.me.battlefield if q.name == SISAY), "")
+    ones = sorted((x for x in m.sources if not x.tapped and x.usable and x.pid != me_id and
                    (x.kind == "one" and x.colours - {"C"} or x.kind == "cradle" and x.amount > 0)),
                   key=lambda x: (x.pain, len(x.colours)))
     used: dict[str, Any] = {}

@@ -1,0 +1,111 @@
+"""Mana plans for an activated ability's cost: what the shared (frozen) planner gets wrong, repaired here.
+
+The competitive planner (competitive/mana.py, frozen with BlueFarm-Reference-v1) treats every untapped permanent's
+mana abilities as sources for any cost. Training round 7 (gf g01-77b9 Sisay2 rows 181, 225, 280; 1a75 row 99; ia 13f8
+row 361) paid Sisay's {W}{U}{B}{R}{G} search with 'p61,p65,p10:0,p344,p62': p10 is Sisay herself, and
+  * the bridge never taps the object it is paying for ('tap target ... not available, cancelling'), and
+  * her '{T}: Add one mana of any color. Spend this mana only to cast a legendary spell' pays no ability anyway.
+The payment was cancelled, no target prompt came, the bridge hid the ability for the turn, and the plan was sent
+again on later turns. ``repair`` re-plans such a payment on a view where the paying permanent and spell-only mana
+lines are no sources (the mana line keeps its position, so the ability indexes still match the engine's picker), or
+returns None so that the bridge pays. Agatha's Soul Cauldron ('spend mana as though it were mana of any color to
+activate abilities of creatures you control') turns the cost's coloured pips into generic ones."""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+from typing import Any
+
+from ..competitive.combo import cost_of_text
+from ..competitive.mana import Cost, explicit_mana_plan, parse_cost
+
+CAULDRON = "Agatha's Soul Cauldron"
+_DEAD = "{T}: Add one mana of any color. (target; spell-only mana, not a source of an ability)"
+
+
+def _mana_lines(rules: list[str]) -> list[str]:
+    """The lines competitive.mana._taps enumerates as a permanent's mana abilities (their order is the picker's)."""
+    return [r for r in rules if ":" in r and "add" in r.split(":", 1)[1].lower()
+            and "{t}" in r.split(":", 1)[0].lower()]
+
+
+def _spell_only(line: str) -> bool:
+    eff = line.split(":", 1)[1].lower()
+    return "spend this mana only" in eff and "abilit" not in eff
+
+
+def activated(ctx: Any, action: dict[str, Any]) -> tuple[dict[str, Any], str, Any] | None:
+    """(choice, ability cost text, the permanent) when ``action`` activates an ability of a permanent we control."""
+    from ..generalist.core import choice_key
+    c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
+    if c is None or c.get("action") != "activate":
+        return None
+    texts = [str(t) for t in (c.get("playable_abilities") or [])]
+    if len(texts) != 1 or ":" not in texts[0] or texts[0].lower().startswith("cast "):
+        return None
+    if texts[0].split(":", 1)[1].strip().lower().startswith("add"):
+        return None
+    perm = next((p for p in ctx.view.me.battlefield if str(p.id) == str(c.get("id"))), None)
+    if perm is None:
+        return None
+    return c, cost_of_text(texts[0]), perm
+
+
+def bad_entries(ctx: Any, payer: Any, plan: str) -> list[str]:
+    """The plan's entries the bridge or the engine cannot honour for an ability's cost."""
+    perms = {str(p.id): p for p in ctx.view.me.battlefield}
+    bad = []
+    for e in plan.split(","):
+        sid, _, idx = e.partition(":")
+        if sid not in perms:
+            continue                                    # a pool word
+        if sid == str(payer.id):
+            bad.append(e)
+            continue
+        lines = _mana_lines(list(perms[sid].rules or []))
+        i = int(idx) if idx.isdigit() else 0
+        if lines and i < len(lines) and _spell_only(lines[i]):
+            bad.append(e)
+    return bad
+
+
+def _view_for(ctx: Any, payer: Any) -> Any:
+    """``ctx.view`` with the payer and every spell-only mana line neutralised (positions kept)."""
+    bf = []
+    for p in ctx.view.me.battlefield:
+        if str(p.id) == str(payer.id):
+            continue
+        rules = list(p.rules or []) or list((p.card or {}).get("rules", []))
+        if any(":" in r and _spell_only(r) and "add" in r.lower() and "{t}" in r.split(":", 1)[0].lower()
+               for r in rules):
+            rules = [_DEAD if (":" in r and "add" in r.split(":", 1)[1].lower() and _spell_only(r)
+                               and "{t}" in r.split(":", 1)[0].lower()) else r for r in rules]
+            p = dataclasses.replace(p, rules=rules)
+        bf.append(p)
+    return dataclasses.replace(ctx.view, me=dataclasses.replace(ctx.view.me, battlefield=bf))
+
+
+def ability_plan(ctx: Any, st: Any, cost: str, payer: Any) -> str | None:
+    """An explicit plan for ``cost`` that spares the payer and spell-only mana; None when none pays it."""
+    c = parse_cost(cost)
+    if c.x or c.phyrexian or not c.total:
+        return None
+    if getattr(payer, "is_creature", False) and any(p.name == CAULDRON for p in ctx.view.me.battlefield):
+        c = Cost(pips=[], generic=c.total)              # any mana pays any colour for a creature's ability
+    plan = dataclasses.replace(st.mana, sources=[s for s in st.mana.sources if s.id != str(payer.id)])
+    return explicit_mana_plan(_view_for(ctx, payer), plan, c, None)
+
+
+def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """``plan`` for the chosen action, replaced when it taps the permanent being activated or spell-only mana for an
+    ability (None when the ability cannot then be paid by a plan: the bridge's own payment goes ahead)."""
+    if not plan or not re.search(r"\d", plan):
+        return plan
+    act = activated(ctx, action)
+    if act is None:
+        return plan
+    _c, cost, payer = act
+    if not bad_entries(ctx, payer, plan):
+        return plan
+    return ability_plan(ctx, st, cost, payer)

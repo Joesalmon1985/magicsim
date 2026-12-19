@@ -193,6 +193,8 @@ def _one_shot(p: Any, usable: bool) -> Source | None:
             continue                    # Selvala's '{G}, {T}: Add X': not a one-mana tap
         if "could produce" in eff or "target" in eff or "exiled card" in eff:
             continue
+        if "spend this mana only" in eff and "abilit" not in eff:
+            continue                    # Sisay's 'only to cast a legendary spell': pays no ability (training round 7)
         if "luck counter" in eff and not (p.counters or {}).get("luck"):
             continue
         cols = set(COLOURS) if "any color" in eff else {c for c in COLOURS if "{" + c.lower() + "}" in eff}

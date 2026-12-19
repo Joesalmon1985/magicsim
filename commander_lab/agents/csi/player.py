@@ -335,6 +335,14 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority" and st is not None:
             mp = self._mana_plan(ctx, st, verdict.action)
             if mp:
+                from . import sisay_dev
+                if sisay_dev.bad_plan(ctx, verdict.action, mp):
+                    details["mana_plan_failed_before"] = mp       # the search drew no prompt with this payment
+                    mp = None
+            if kind == "priority":
+                from . import sisay_dev
+                sisay_dev.note_sent_plan(ctx, verdict.action, mp)
+            if mp:
                 verdict.action = dict(verdict.action, mana_plan=mp)
                 details["mana_plan"] = mp
             elif "mana_plan" in verdict.action:
@@ -671,6 +679,12 @@ class CsiPlayer(CompetitivePlayer):
         return None, ""
 
     def _mana_plan_for(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
+        """The plan below, repaired for an activated ability (csi/payment.py: never the permanent being activated,
+        never spell-only mana, Agatha's Soul Cauldron's any-colour payment)."""
+        from .payment import repair
+        return repair(ctx, st, action, self._mana_plan_for_raw(ctx, st, action))
+
+    def _mana_plan_for_raw(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """The competitive plan, and also the explicit one whenever paying takes a source's painful ability while the
         same source has a painless one: XMage's auto-pay picks the ability itself, the painless one, without asking
         (csi-dev40a g09: Starting Town made {C} for Tainted Pact's {B}, the cast was undone and Oracle's trigger
