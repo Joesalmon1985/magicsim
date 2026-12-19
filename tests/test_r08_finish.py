@@ -239,12 +239,13 @@ def test_model_refuses_a_noncreature_spell_above_the_lavinia_cap():
 
 # ---- Kinnan: the dig for Finale's green is the kill's dig (coordinator follow-up) --------------------------------------
 
-def test_fde3_dig_for_a_green_rock_keeps_the_find_budget():
+def test_fde3_dig_for_a_green_rock_keeps_the_find_budget(monkeypatch):
     """tr-r08fix-mana ia-seen-single g01-fde3 (Kinnan, turn 4) row 404: Finale in hand, no green but the engine's,
     Thrasios digging for a green rock; at 301 interactions the 300 dig stop (meant for a dig with Finale castable)
     cut it and the loop stopped silently ('activated 150 times'). Now the dig for the kill's missing piece has the
     find budget (kinnan_dig_find_interactions 900)."""
     from commander_lab.agents.csi import cushion
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")     # the dig stops count interactions (as in rounds)
     row = _row("fde3-404")
     assert row["decision"] == {"choice": "no"}
     a = _kinnan(row["seat"])
@@ -253,8 +254,9 @@ def test_fde3_dig_for_a_green_rock_keeps_the_find_budget():
     assert "Kinnan loop (kinnan_basalt)" in d.rationale and d.params.get("choice") != "no", d.rationale
 
 
-def test_fde3_a_stopped_dig_abandons_with_the_reason():
+def test_fde3_a_stopped_dig_abandons_with_the_reason(monkeypatch):
     from commander_lab.agents.csi import cushion
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
     row = _row("fde3-404")
     a = _kinnan(row["seat"])
     a.memory.__dict__[cushion.MEM + "_budget"] = {"key": [row["turn"], row["active_player"]], "seq0": 0, "n": 950}
