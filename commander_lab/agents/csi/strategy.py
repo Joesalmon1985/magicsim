@@ -406,6 +406,22 @@ SHIELD_COST = 0.05                    # a card and its mana spent on protection
 WAIT_COST = 0.10                      # a turn given away (the hand may be broken up, a tax piece may land)
 
 
+# one-turn protection SPELLS (a shield for the turn it is cast, not a permanent like SHIELDS): cast before an all-in win
+# so no response comes (bf9e BlueFarm2 T6, 19 Dec: Underworld Breach cast with Silence in hand, Pact of Negation on it).
+# Silence: opponents can't cast spells this turn. Veil of Summer: our spells can't be countered by blue or black
+# spells (the colours of every free counter in the pod lists). Deafening Silence only limits spells: not a shield
+PROTECT_SPELLS = frozenset({"Silence", "Veil of Summer"})
+ALL_IN_LINES = ("oracle", "consultation", "pact", "tainted")      # a failed attempt exiles the library: no retry
+
+
+def responders(view: Any, seen: set | None = None) -> list[str]:
+    """Opponents who could respond to a spell now, from public information: a card in hand and either an untapped mana
+    source or a counter shown this game (free spells: Force of Will, Pact of Negation, Mindbreak Trap ...)."""
+    shown = {owner for _t, name, owner in seen or () if name in COUNTERS}
+    return [o.name for o in view.opponents if getattr(o, "alive", True) and o.hand_size > 0
+            and (_untapped_mana(o) >= 1 or o.name in shown)]
+
+
 def answer_risk(view: Any, seen: set | None = None) -> tuple[float, dict[str, float]]:
     """The chance an opponent answers our win now, from public information: each opponent's cards in hand, untapped
     mana, and the counters it has shown this game (`seen`: (turn, name, owner) of opposing noncreature spells)."""
@@ -429,7 +445,7 @@ def answer_risk(view: Any, seen: set | None = None) -> tuple[float, dict[str, fl
 
 
 def win_mode(view: Any, line: str, shield_with_win: bool, shield_alone: bool, seen: set | None = None,
-             weights: dict[str, float] | None = None) -> tuple[str, dict[str, Any]]:
+             weights: dict[str, float] | None = None, forced: str = "") -> tuple[str, dict[str, Any]]:
     """Speed (go now), protected (a shield first, the win this turn) or wait (the shield now, the win next turn),
     each valued as weight x chance the win lands - chance it is answered x what a failed attempt costs, less what
     protection or waiting costs (waiting: the win is worth less by the opponents' clock). `line`: the verified win's line (an attempt that exiles our library and fails
@@ -446,5 +462,7 @@ def win_mode(view: Any, line: str, shield_with_win: bool, shield_alone: bool, se
     if shield_alone and not shield_with_win:
         u["wait"] = w["wait"] * (1 - rp) * (1 - 0.8 * clock) - rp * cost - WAIT_COST
     mode = max(u, key=lambda k: (round(u[k], 6), -WIN_MODES.index(k)))
+    if forced and forced in u:
+        mode = forced             # protection first is mandatory (an all-in attempt, or responders with the weights neutral)
     return mode, {"risk": r, "per_opponent": per, "fail_cost": cost, "clock": round(clock, 2),
                   "utilities": {k: round(v, 3) for k, v in u.items()}}
