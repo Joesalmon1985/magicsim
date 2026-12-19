@@ -203,11 +203,17 @@ def our_lethal_attack(view: Any) -> tuple[str, int, int] | None:
     the split killed two and the third survived). (opponents, damage assigned, total life) or None."""
     if not getattr(view, "my_turn", False) or not getattr(view, "precombat", False):
         return None
+    return table_lethal(view)
+
+
+def table_lethal(view: Any, only: set[str] | None = None) -> tuple[str, int, int] | None:
+    """The phase-free core of our_lethal_attack: ``only`` (permanent ids) restricts the attackers to the ones the
+    declare-attackers prompt offers; None takes every untapped creature able to attack."""
     from . import combat
     ready = [p for p in view.me.battlefield if getattr(p, "is_creature", False) and not p.tapped
              and "defender" not in getattr(p, "keywords", set())
              and (not getattr(p, "summoning_sick", False) or "haste" in getattr(p, "keywords", set()))
-             and combat._dmg(p) > 0]
+             and combat._dmg(p) > 0 and (only is None or str(p.id) in only)]
     alive = [o for o in view.opponents if getattr(o, "alive", True) and int(getattr(o, "life", 0) or 0) > 0]
     if not ready or not alive or len(alive) > combat.MAX_OPPONENTS:
         return None

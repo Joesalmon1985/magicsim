@@ -1,0 +1,482 @@
+{
+ "a674-82": {
+  "schema": "commander-lab/decision/v1",
+  "game_id": "20261219-103203-g04-a674",
+  "decision_id": "20261219-103203-g04-a674:s0:00082",
+  "ts": "2026-12-19T10:32:39.266+00:00",
+  "seat": 0,
+  "player": "Kinnan",
+  "player_type": "competitive",
+  "commander": "Kinnan, Bonder Prodigy",
+  "turn": 3,
+  "step": "DECLARE_ATTACKERS",
+  "active_player": "Kinnan",
+  "context": "T3 Combat/Declare Attackers (Kinnan)",
+  "game_seq": 517,
+  "decision_type": "GAME_SELECT",
+  "message": "Select attackers",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 4,
+     "graveyard": [
+      {
+       "name": "Basalt Monolith",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{3}: Untap {this}."
+       ],
+       "id": "p64"
+      },
+      {
+       "name": "Mana Vault",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+        "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+        "{T}: Add {C}{C}{C}."
+       ],
+       "id": "p19"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p21"
+      },
+      {
+       "name": "Transmute Artifact",
+       "rules": [
+        "Sacrifice an artifact. If you do, search your library for an artifact card. If that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield. If it's greater, you may pay {X}, where X is the difference. If you do, put it onto the battlefield. If you don't, put it into its owner's graveyard. Then shuffle."
+       ],
+       "id": "p23"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p67"
+      },
+      {
+       "tapped": false,
+       "name": "Elvish Mystic",
+       "rules": [
+        "{T}: Add {G}."
+       ],
+       "id": "p58",
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Island",
+       "rules": [
+        "{T}: Add {U}."
+       ],
+       "id": "p106"
+      },
+      {
+       "tapped": false,
+       "name": "Kinnan, Bonder Prodigy",
+       "modified": true,
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p7",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mox Amber",
+       "rules": [
+        "{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+       ],
+       "id": "p117"
+      }
+     ],
+     "name": "Kinnan",
+     "library_size": 87,
+     "life": 35,
+     "hand": [
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Copy Enchantment",
+       "rules": [
+        "You may have {this} enter as a copy of any enchantment on the battlefield."
+       ],
+       "id": "p18"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Misdirection",
+       "rules": [
+        "You may exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Change the target of target spell with a single target."
+       ],
+       "id": "p20"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Tezzeret the Seeker",
+       "rules": [
+        "+1: Untap up to two target artifacts.",
+        "-X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+        "-5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
+       ],
+       "id": "p22"
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Valley Floodcaller",
+       "rules": [
+        "Flash",
+        "You may cast noncreature spells as though they had flash.",
+        "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+       ],
+       "power": "2",
+       "id": "p24",
+       "toughness": "2"
+      }
+     ]
+    },
+    {
+     "hand_size": 5,
+     "graveyard": [
+      {
+       "name": "Enlightened Tutor",
+       "rules": [
+        "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top."
+       ],
+       "id": "p153"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Ancient Tomb",
+       "rules": [
+        "{T}: Add {C}{C}. {this} deals 2 damage to you."
+       ],
+       "id": "p11"
+      },
+      {
+       "tapped": true,
+       "name": "Mana Confluence",
+       "rules": [
+        "{T}, Pay 1 life: Add one mana of any color."
+       ],
+       "id": "p13"
+      },
+      {
+       "tapped": false,
+       "name": "Sol Ring",
+       "rules": [
+        "{T}: Add {C}{C}."
+       ],
+       "id": "p230"
+      }
+     ],
+     "commanders": [
+      "Kraum, Ludevic's Opus",
+      "Tymna the Weaver"
+     ],
+     "name": "BlueFarm",
+     "library_size": 89,
+     "life": 35
+    },
+    {
+     "hand_size": 3,
+     "graveyard": [
+      {
+       "name": "Kinnan, Bonder Prodigy",
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order."
+       ],
+       "id": "p29"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p30"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p31"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p53"
+      },
+      {
+       "tapped": true,
+       "name": "Formidable Speaker",
+       "rules": [
+        "When {this} enters, you may discard a card. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.",
+        "{1}, {T}: Untap another target permanent."
+       ],
+       "id": "p27",
+       "power": "2",
+       "toughness": "4",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mox Amber",
+       "rules": [
+        "{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+       ],
+       "id": "p300"
+      },
+      {
+       "tapped": true,
+       "name": "Rograkh, Son of Rohgahh",
+       "rules": [
+        "First strike",
+        "Menace",
+        "Trample",
+        "Partner (You can have two commanders if both have partner.)",
+        "Commander 1 time played from the command zone."
+       ],
+       "id": "p9",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Squirrel Token",
+       "id": "p447",
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": true,
+       "token": true
+      },
+      {
+       "tapped": true,
+       "name": "Taiga",
+       "rules": [
+        "{T}: Add {G}.",
+        "{T}: Add {R}."
+       ],
+       "id": "p324"
+      },
+      {
+       "tapped": false,
+       "name": "The Unbeatable Squirrel Girl",
+       "rules": [
+        "Do You Like Squirrels? &mdash; Whenever {this} enters or attacks, create a 1/1 green Squirrel creature token.",
+        "I LOVE Squirrels! &mdash; {1}{G}{G}{G}: Create X 1/1 green Squirrel creature tokens, where X is the number of Squirrels you control.",
+        ": ",
+        "Squirrels you control: 2"
+       ],
+       "id": "p326",
+       "power": "4",
+       "toughness": "4",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Tropical Island",
+       "rules": [
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p329"
+      }
+     ],
+     "commanders": [
+      "Thrasios, Triton Hero"
+     ],
+     "name": "RogThras",
+     "exile": [
+      {
+       "name": "Elvish Spirit Guide",
+       "rules": [
+        "Exile {this} from your hand: Add {G}."
+       ],
+       "id": "p25"
+      }
+     ],
+     "library_size": 85,
+     "life": 36
+    },
+    {
+     "hand_size": 5,
+     "graveyard": [
+      {
+       "name": "Flooded Strand",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p36"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Birds of Paradise",
+       "rules": [
+        "Flying",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p33",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Command Tower",
+       "rules": [
+        "{T}: Add one mana of any color in your commander's color identity."
+       ],
+       "id": "p34"
+      },
+      {
+       "tapped": false,
+       "name": "Esper Sentinel",
+       "rules": [
+        "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+       ],
+       "id": "p35",
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": true
+      },
+      {
+       "tapped": false,
+       "name": "Gran-Gran",
+       "rules": [
+        "Whenever {this} becomes tapped, draw a card, then discard a card.",
+        "Noncreature spells you cast cost {1} less to cast as long as there are three or more Lesson cards in your graveyard.",
+        ": ",
+        "Lesson cards in your graveyard: 0"
+       ],
+       "id": "p345",
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Mount Doom",
+       "rules": [
+        "{T}, Pay 1 life: Add {B}.",
+        "{T}, Pay 1 life: Add {R}.",
+        "{1}{B}{R}, {T}: {this} deals 1 damage to each opponent.",
+        "{5}{B}{R}, {T}, Sacrifice {this} and a legendary artifact: Choose up to two creatures, then destroy the rest. Activate only as a sorcery."
+       ],
+       "id": "p245"
+      },
+      {
+       "tapped": true,
+       "name": "Plateau",
+       "rules": [
+        "{T}: Add {R}.",
+        "{T}: Add {W}."
+       ],
+       "id": "p406"
+      },
+      {
+       "tapped": true,
+       "name": "Relic of Legends",
+       "rules": [
+        "{T}: Add one mana of any color.",
+        "Tap an untapped legendary creature you control: Add one mana of any color."
+       ],
+       "id": "p38"
+      },
+      {
+       "tapped": true,
+       "name": "Sisay, Weatherlight Captain",
+       "rules": [
+        "{this} gets +1/+1 for each color among other legendary permanents you control.",
+        "{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle.",
+        ": ",
+        "Colors among other legendary permanents you control: 1 (blue)",
+        "Commander 1 time played from the command zone.",
+        "Commander did 3 combat damage to player BlueFarm."
+       ],
+       "id": "p10",
+       "power": "3",
+       "toughness": "3",
+       "summoning_sick": false
+      }
+     ],
+     "name": "Sisay",
+     "library_size": 86,
+     "life": 37
+    }
+   ]
+  },
+  "legal": {
+   "response_type": "select",
+   "choices": [
+    {
+     "name": "Kinnan, Bonder Prodigy",
+     "index": 0,
+     "choice_type": "attacker",
+     "id": "p7",
+     "power": "2",
+     "toughness": "2"
+    },
+    {
+     "name": "All attack",
+     "index": 1,
+     "choice_type": "special",
+     "id": "all"
+    }
+   ],
+   "combat_phase": "declare_attackers",
+   "respond_with": "attackers=p1,p2,... or choice=yes (confirm) or choice=no (skip)"
+  },
+  "decision": {
+   "attackers": "p7"
+  },
+  "is_pass": false,
+  "source": "competitive",
+  "model": null,
+  "rationale": "attack: L6 general: [attack] attack Sisay with 1 for ~2",
+  "latency_ms": 1.4,
+  "invalid_attempts": [],
+  "accepted": true,
+  "engine_error": null,
+  "restricted": false,
+  "_source": "tr-r07-gf-fresh-single g04-a674 seat0 Kinnan row 82 (-gf-)"
+ }
+}

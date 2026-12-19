@@ -998,8 +998,6 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return _discard_guard(spec, ctx)            # any turn: loots, cleanup, opposing discard effects
     if not view.my_turn:
         return []
-    if ctx.kind == "attackers":
-        return _attack_guard(spec, ctx)
     names = {p.name for p in view.me.battlefield}
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
@@ -1171,85 +1169,6 @@ def _discard_guard(spec: Any, ctx: Context) -> list[Recommendation]:
         return []
     return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: keep {c.get('name')} (a plan piece)",
                      csi_level=4) for c in pieces]
-
-
-def _sisay_safe(ctx: Context, sisay: Any, defender: str | None) -> bool:
-    """No untapped creature of the defender (every opponent when unknown) can kill Sisay in a block: their summed
-    power stays below her toughness and none has deathtouch."""
-    try:
-        tough = int(sisay.toughness)
-    except (TypeError, ValueError):
-        return False
-    for o in ctx.view.opponents:
-        if defender and o.name != defender:
-            continue
-        blockers = [q for q in o.creatures if not q.tapped and not q.has("can't block")]
-        if any(q.has("deathtouch") for q in blockers):
-            return False
-        if sum(max(0, int(q.power or 0)) for q in blockers) >= tough:
-            return False
-    return True
-
-
-def _attack_guard(spec: Any, ctx: Context) -> list[Recommendation]:
-    """(F-087) Sisay stays home while she is the plan's engine (Mount Doom and the loop are not both out), unless
-    the reference's attack is lethal or no untapped blocker of the defender can kill her. The reference attack
-    plan is recomputed (generalist plan_attack, as AttackSpecialist does), the declarations that include Sisay
-    are vetoed at level 4 and the same attack without her is recommended at level 5 (no attack if she was the
-    only attacker). Training round 4 gf g05-cad7 row 131, g01-d714 row 110, g01-b074 rows 148-154."""
-    from ..generalist.combat import fighter_from, plan_attack
-    from ..generalist.specialists import PASS, AttackSpecialist
-    view = ctx.view
-    if ctx.req.legal.response_type == "boolean" or not ctx.choices:
-        return []
-    sis = next((p for p in view.me.battlefield if p.name == SISAY), None)
-    if sis is None:
-        return []
-    names = {p.name for p in view.me.battlefield}
-    if set(LOOP) <= names and DOOM in names:
-        return []                               # the outlet and the loop are out: Sisay is no longer the engine
-    sid = str(sis.id)
-    keys = {choice_key(c) for c in ctx.choices if c.get("choice_type") != "special" and choice_key(c) != "all"}
-    if sid not in keys:
-        return []
-    params = dict(ctx.config.params)
-    params.update(ctx.profile.params)
-    mine = {p.id: fighter_from(p, {}, ctx.valuer, view) for p in view.me.creatures}
-    fighters = []
-    for c in ctx.choices:
-        k = choice_key(c)
-        if c.get("choice_type") == "special" or k == "all":
-            continue
-        perm = view.perms_by_id.get(k)
-        if perm is not None and perm.has("defender"):
-            continue
-        fighters.append(fighter_from(perm, c, ctx.valuer, view))
-    full = plan_attack(view, fighters, ctx.valuer, params, AttackSpecialist.aggression(None, ctx), mine)
-    plan_mem = ctx.memory.attack_plan
-    if plan_mem.get("turn") == view.turn and plan_mem.get("order"):
-        order = [a for a in plan_mem["order"] if a in keys and a not in plan_mem.get("declared", [])]
-        ref = [{"attackers": ",".join(order)}] if order else []
-        defender = (plan_mem.get("defender_by_attacker") or {}).get(sid)
-    else:
-        if not full.attackers or full.score <= 0.5:
-            return []
-        order = list(full.attackers)
-        allx = set(order) == keys and len(set(full.defender_by_attacker.values())) == 1 and len(keys) > 1
-        ref = [{"attackers": "all" if allx else ",".join(order)}]
-        defender = full.defender_by_attacker.get(sid)
-    if sid not in order or (full.lethal and sid in full.attackers) or _sisay_safe(ctx, sis, defender):
-        return []
-    out, seen = [], set()
-    for a in ref + [{"attackers": "all"}, {"attackers": sid}]:
-        if a["attackers"] not in seen:
-            seen.add(a["attackers"])
-            out.append(spec.rec(a, -100.0, "sisay dev: Sisay is the plan's engine and a blocker can kill her",
-                                csi_level=4))
-    rest = [a for a in order if a != sid]
-    alt = {"attackers": ",".join(rest)} if rest else PASS
-    out.append(spec.rec(alt, SCORE, "sisay dev: the attack without Sisay" if rest else "sisay dev: Sisay stays home",
-                        csi_level=5))
-    return out
 
 
 def _sisay_rule(ctx: Context, b: Board, plan: Plan) -> tuple[Any, Card, str] | None:
