@@ -1998,15 +1998,16 @@ class CsiSpecialist(Specialist):
     def _untap_plan(self, ctx: Context, need: int, keep: set, fl: dict, reserve_green: bool) -> str | None:
         """A mana_plan paying a monolith's untap: the pool first, then other untapped sources (each filter with the
         land that pays its {1} right after it), never the monoliths, the sources in `keep` (Finale's {G}{G}), or,
-        with `reserve_green`, the first two green sources. Never a creature or Springleaf Drum (which taps one) while
-        Finale of Devastation is our kill, in hand or in the library: each is an attacker (tr-r07acc gf-seen-single
-        g01: the cushion's payments tapped the dorks and Drum tapped Kinnan). None when they cannot pay."""
-        hand = {h.name for h in ctx.view.hand}
-        lib = getattr(getattr(ctx, "csi", None), "state", None)
-        if kn.FINALE in hand or (lib is not None and kn.FINALE in getattr(lib, "library", ())):
-            return self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=False)
-        return self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=False) or \
-            self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=True)
+        with `reserve_green`, the first two green sources. With Finale of Devastation in hand never a creature or
+        Springleaf Drum (which taps one): each is an attacker of the kill now in reach (tr-r07acc gf-seen-single g01:
+        the cushion's payments tapped the dorks and Drum tapped Kinnan). While Finale is still to be found they pay
+        when nothing else can: a loop that cannot start is worse than one attacker fewer, and Finale's attack check
+        counts the attackers left (tr-r07acc2 gate g01: with creatures barred outright the turn-5 dig never started
+        and the kill slipped from own turn 5 to 7). None when nothing can pay."""
+        plan = self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=False)
+        if plan is not None or kn.FINALE in {h.name for h in ctx.view.hand}:
+            return plan
+        return self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=True)
 
     def _untap_plan_from(self, ctx: Context, need: int, keep: set, fl: dict, reserve_green: bool,
                          attackers: bool) -> str | None:
