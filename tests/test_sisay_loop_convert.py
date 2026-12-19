@@ -21,6 +21,7 @@ def _agent(budget=None, cushion=True):
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
     if budget is not None:
         a.config.params["sisay_convert_budget"] = budget
+        a.config.params["kill_turn_budget"] = budget  # no verified-kill extra (csi/killbudget.py)
     if not cushion:
         a.config.params["csi_cushion"] = 0
     cmd, decklist = deck_lines("sisay")
@@ -123,6 +124,7 @@ def _agent2(row, goldfish=True, budget=2990):
     cfg = "csi-001-basic-goldfish.toml" if goldfish else "csi-001-basic.toml"
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents" / cfg))
     a.config.params["sisay_convert_budget"] = budget
+    a.config.params["kill_turn_budget"] = budget  # no verified-kill extra (csi/killbudget.py)
     cmd, decklist = deck_lines("sisay")
     a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd),
                              decklist=decklist))

@@ -156,6 +156,7 @@ def test_the_dig_stops_on_the_interaction_budget_keeping_the_kill():
     row = ROWS["13f8-471"]
     a = _agent(row, INTERACTIVE)
     a.config.params["sisay_convert_budget"] = 120
+    a.config.params["kill_turn_budget"] = 120  # no verified-kill extra (csi/killbudget.py)
     d = a.decide(_req(row))
     plan = _plan(d)
     assert plan["plan"].startswith("wins this turn"), plan
