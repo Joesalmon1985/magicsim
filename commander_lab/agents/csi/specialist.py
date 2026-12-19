@@ -80,6 +80,14 @@ def note_cast_try(ctx: Context, action: dict) -> None:
         ctx.memory.__dict__["csi_cast_try"] = (str(ch.get("name")), mana_fingerprint(ctx))
 
 
+
+def pool_mana_plan_safe(ctx, generic: int):
+    """The pool's mana_plan for {generic}, None for a free spell."""
+    if not generic:
+        return None
+    from ..competitive.combo import pool_mana_plan
+    return pool_mana_plan(ctx, "{%d}" % generic)
+
 class CsiSpecialist(Specialist):
     id = "csi"
 
@@ -1275,6 +1283,24 @@ class CsiSpecialist(Specialist):
                 # was cast after Finale with the dorks' mana, two of four attackers were left and one opponent lived)
                 return [self.rec({"choice": "no"}, 1000.0, "Kinnan loop: Finale resolved, to combat with every "
                                  "creature", csi_level=1)]
+            if getattr(v, "precombat", False) and kn.FINALE not in s.hand:
+                # an opposing trigger or spell above or after Finale (tr-r07acc gf-seen-single g01 row 682: Sisay's
+                # Selvala trigger; the general advisers cast Endurance with Birds of Paradise's mana and an attacker
+                # was lost): no creature spell (it gains neither haste nor +X/+X) and no ability of our creatures or
+                # Springleaf Drum before combat; in goldfish nothing at all
+                ours = {p.name for p in v.me.battlefield if p.is_creature} | {kn.DRUM}
+                cat = ctx.catalogue or {}
+                out = []
+                for c in ctx.choices or []:
+                    n = _name(c)
+                    creature = c.get("action") == "cast" and "Creature" in ((cat.get(n) or {}).get("types") or [])
+                    if creature or (c.get("action") == "activate" and n in ours):
+                        out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"Kinnan: Finale's attack is set; "
+                                            f"{n} would cost an attacker or gain no haste", csi_level=3))
+                if getattr(self, "goldfish", False) or ctx.p("csi_goldfish", 0):
+                    out.append(self.rec({"choice": "no"}, 1000.0, "Kinnan loop: Finale cast, to combat with every "
+                                        "creature (goldfish: nothing to answer)", csi_level=1))
+                return out
             return []
         if not lid:
             return []
@@ -1344,6 +1370,9 @@ class CsiSpecialist(Specialist):
                 finale = False                    # Thrasios digs for a green rock the engine casts
             else:
                 return self._kinnan_abandon(mem, pay_plan, ctx)
+        short = pay_plan[5] if isinstance(pay_plan, tuple) else ""
+        mem["short"] = short
+        mem["exempt"] = set()
         if goal is not None:
             pass
         elif not dig and finale and drawn and isinstance(pay_plan, tuple) and \
@@ -1351,15 +1380,27 @@ class CsiSpecialist(Specialist):
             c, plan, cname = body                    # Joe: every creature the pool and the spare colours pay
             return rec(c, f"cast {cname} before Finale (the deck is drawn): one more hasty attacker; "
                           f"{{G}}{{G}} kept for Finale", plan)
+        elif not dig and finale and short and \
+                (add := self._kinnan_attacker_step(ctx, s, mem, pay_plan, total, reserve)) is not None:
+            # Finale's attack would not kill every opponent: attackers first, then the cushion and Finale
+            if add[0] == "goal":
+                goal, why = add[1], add[2]
+            else:
+                _k, c, plan, awhy = add
+                mem["pools"] = []
+                return rec(c, awhy, plan)
         elif not dig and finale and (body := kinnan_dev.body_first(ctx, s)) is not None:
             c, cost, plan = body                                 # K10: bodies from the pool before Finale
             if total >= cost + reserve and plan:
                 return rec(c, f"cast {_name(c)} from the pool before Finale: one more hasty attacker past blockers", plan)
             goal, why = cost + reserve, f"for {_name(c)} before Finale"
         elif finale and not dig:
-            x, lands, g_pool, attackers, fcost = pay_plan
+            x, lands, g_pool, attackers, fcost, short = pay_plan
+            if short and not ctx.p("kinnan_finale_partial", 0):
+                # nothing in hand adds an attacker: Finale is held rather than spent on a partial kill
+                return self._kinnan_hold(mem, ctx, short)
             x, build, cwhy, cgoal = self._kinnan_cushion(ctx, fl, lives, x, g_pool, fcost, reserve=untap,
-                                                         budget=budget, drawn=drawn)
+                                                         budget=budget, drawn=drawn, lethal=not short)
             if build:
                 goal, why = cgoal, f"for the mana cushion ({cwhy})"
             elif total - g_pool >= x + fcost:
@@ -1498,7 +1539,8 @@ class CsiSpecialist(Specialist):
     KINNAN_ITERATION = 3        # decisions a Basalt cycle costs (tap, untap, the untap's resolution: tr-r06 records)
 
     def _kinnan_cushion(self, ctx: Context, fl: dict, lives: list[int], x_min: int, g_pool: int, fcost: int,
-                        reserve: int, budget: int, drawn: bool = False) -> tuple[int, bool, str, int]:
+                        reserve: int, budget: int, drawn: bool = False,
+                        lethal: bool = False) -> tuple[int, bool, str, int]:
         """Joe's mana cushion for the Kinnan engine (csi/cushion.py): the engine makes colourless only (Kinnan +
         Basalt Monolith, Nyxbloom Ancient + a monolith), so the loop runs on until the pool holds 250 colourless
         beyond Finale's {G}{G} from the pool, a pool filter's costs and the monolith's untap, as far as the turn's
@@ -1513,6 +1555,11 @@ class CsiSpecialist(Specialist):
             return max(x_min, cushion.finale_x(spare, lives)), False, "cushion off (csi_cushion = 0)", 0
         kill = 20 + 4 * len(lives)          # Finale's cast, X, search and pick; the declarations of the attack
         build, why = cushion.keep_building({"C": spare}, want, budget, self.KINNAN_ITERATION, kill)
+        if build and lethal and spare >= x_min and ctx.p("kinnan_cushion_stop_at_lethal", 1):
+            # the pool pays the lethal X and the attackers kill every opponent past their blockers: the cushion
+            # stops (tr-r07acc gf-seen-single g01: the cushion ran 540 interactions at +1 mana a cycle, the turn-length
+            # cut came first and Finale went in short)
+            build, why = False, f"lethal X ({x_min}) paid and the attackers kill every opponent: cushion stopped"
         if build and drawn:
             import time as _time
             from ...replay_mode import deterministic
@@ -1660,7 +1707,9 @@ class CsiSpecialist(Specialist):
             for pip in pips:
                 src = None
                 for p in v.me.battlefield:
-                    if p.tapped or p.is_creature or p.name in (kn.BASALT, kn.GRIM) or str(p.id) in keep | used:
+                    # never Springleaf Drum either: it taps an attacker (tr-r07acc gf-seen-single g01)
+                    if p.tapped or p.is_creature or p.name in (kn.BASALT, kn.GRIM, kn.DRUM) or \
+                            str(p.id) in keep | used:
                         continue
                     opts = taps.get(p.id) or []
                     o = next((o for o in opts if any(pip in u.colors for u in o.units)), None)
@@ -1678,6 +1727,136 @@ class CsiSpecialist(Specialist):
             return c, ",".join(words + entries), n
         return None
 
+    def _kinnan_attacker_step(self, ctx: Context, s: AState, mem: dict, pay_plan: tuple, total: int, reserve: int):
+        """Finale of Devastation's attack does not kill every opponent past their blockers (pay_plan's last entry,
+        kn.finale_attackers): one more attacker, or the coloured source a creature in hand lacks, paid from the pool
+        and spare noncreature sources (never Finale's {G}{G} sources, a creature or Springleaf Drum, which would cost
+        an attacker). Returns ('cast', choice, mana plan or None, why), ('goal', pool total to loop to, why) when the
+        pool is short of the generic, or None when nothing in hand adds an attacker (tr-r07acc gf-seen-single g01:
+        the kill vetoes and the cushion kept Elvish Mystic, Llanowar Elves, Endurance, Yavimaya Coast, Mox Opal and
+        Arcane Signet in hand while Finale went in with too few attackers)."""
+        from ..competitive.combo import POOL_WORDS as PW, pool
+        from ..competitive.mana import _taps as mana_taps
+        from ..competitive.specialists import cedh
+        st = cedh(ctx)
+        if st is None:
+            return None
+        v = ctx.view
+        cat = ctx.catalogue or {}
+        keep = set(e.split(":")[1] if e.startswith("filter:") else e.split(":")[0] for e in pay_plan[1])
+        taps = mana_taps(v, st.mana)
+        fl = dict(pool(ctx))
+        fl["G"] = fl.get("G", 0) - pay_plan[2]          # Finale's floating green stays
+        hand = {h.name for h in v.hand}
+        tried = mem.setdefault("bodies", [])
+
+        def sources(colour: str, used: set) -> list:
+            out = []
+            for p in v.me.battlefield:
+                if p.tapped or p.is_creature or p.name in (kn.BASALT, kn.GRIM, kn.DRUM) or str(p.id) in keep | used:
+                    continue
+                opts = taps.get(p.id) or []
+                o = min((o for o in opts if any(colour in u.colors for u in o.units)), key=lambda o: o.pain,
+                        default=None)
+                if o is not None:
+                    out.append((o.pain, f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id), str(p.id)))
+            return sorted(out)
+
+        def payment(cost: str):
+            """(mana plan, generic) when the pips are payable; (None, generic) when only the pool's generic is short;
+            False when a pip has no source."""
+            pips = re.findall(r"\{([WUBRG])\}", cost)
+            generic = sum(int(x) for x in re.findall(r"\{(\d+)\}", cost))
+            left = dict(fl)
+            used: set = set()
+            entries = []
+            for pip in pips:
+                if left.get(pip, 0) > 0:
+                    left[pip] -= 1
+                    entries.append(PW[pip])
+                    continue
+                src = sources(pip, used)
+                if not src:
+                    return False
+                used.add(src[0][2])
+                entries.append(src[0][1])
+            words = []
+            for _ in range(generic):
+                k = "C" if left.get("C", 0) > 0 else max((k for k in "WUBRG" if left.get(k, 0) > 0),
+                                                         key=lambda k: left[k], default=None)
+                if k is None:
+                    return None, generic
+                left[k] -= 1
+                words.append(PW[k])
+            if generic + reserve > total:
+                return None, generic
+            return ",".join(words + entries) if words or entries else None, generic
+
+        bodies, blocked = [], []
+        for c in ctx.choices or []:
+            n = _name(c)
+            e = cat.get(n) or {}
+            if c.get("action") != "cast" or n in tried or n not in hand or "Creature" not in (e.get("types") or []):
+                continue
+            cost = str(e.get("mana_cost") or "")
+            if "X" in cost or "/" in cost:
+                continue
+            got = payment(cost)
+            mv = int(e.get("mana_value") or 0)
+            if got is False:
+                blocked.append((n, set(re.findall(r"\{([WUBRG])\}", cost))))
+                continue
+            bodies.append((got[0] is None and got[1] > 0, mv, n, c, got))
+        if bodies:
+            short_pool, _mv, n, c, (plan, generic) = min(bodies, key=lambda b: (b[0], b[1], b[2]))
+            if short_pool:
+                return "goal", generic + reserve, f"for {n} (one more attacker: {pay_plan[5]})"
+            tried.append(n)
+            return "cast", c, plan, f"cast {n} before Finale: one more hasty attacker ({pay_plan[5]}); {{G}}{{G}} kept"
+        if not blocked:
+            return None
+        want = set().union(*(cols for _n, cols in blocked))
+        # the land drop: an untapped land that makes a colour a creature in hand lacks
+        if int(getattr(v, "land_drops_used", 0) or 0) == 0:
+            for c in ctx.choices or []:
+                n = _name(c)
+                e = cat.get(n) or {}
+                prod = set(e.get("produces") or [])
+                if c.get("action") != "land" or n in tried or e.get("enters_tapped") or \
+                        not ("any" in prod or prod & want):
+                    continue
+                tried.append(n)
+                return "cast", c, None, f"land {n}: the colour {', '.join(b for b, _ in blocked)} lack(s) for one " \
+                                        f"more attacker ({pay_plan[5]})"
+        # a rock the pool's colourless casts that makes such a colour (never Springleaf Drum: it taps an attacker)
+        artifacts = sum(1 for p in v.me.battlefield if "Artifact" in ((cat.get(p.name) or {}).get("types") or []))
+        rocks = []
+        for c in ctx.choices or []:
+            n = _name(c)
+            e = cat.get(n) or {}
+            cost = str(e.get("mana_cost") or "")
+            prod = set(e.get("produces") or [])
+            if c.get("action") != "cast" or n in tried or n not in hand or n == kn.DRUM or \
+                    "Creature" in (e.get("types") or []) or "Land" in (e.get("types") or []) or \
+                    re.search(r"\{[WUBRGX]", cost) or not ("any" in prod or prod & want):
+                continue
+            if n == "Mox Opal" and artifacts + 1 < 3:
+                continue
+            if any(re.match(r"\s*\{\d+\}\s*,\s*\{t\}", str(r), re.I) for r in e.get("rules") or []):
+                continue                            # a filter ('{1}, {T}: Add {G}{U}'): no source of its own
+            generic = sum(int(x) for x in re.findall(r"\{(\d+)\}", cost))
+            rocks.append((generic, n, c))
+        if not rocks:
+            return None
+        generic, n, c = min(rocks, key=lambda r: (r[0], r[1]))
+        if generic + reserve > total:
+            return "goal", generic + reserve, f"for {n} (a colour for one more attacker: {pay_plan[5]})"
+        tried.append(n)
+        mem.setdefault("exempt", set()).add(n)
+        plan = pool_mana_plan_safe(ctx, generic)
+        return "cast", c, plan, f"cast {n} from the pool: the colour {', '.join(b for b, _ in blocked)} lack(s) " \
+                                f"for one more attacker ({pay_plan[5]})"
+
     def _kinnan_kill_vetoes(self, ctx: Context, s: AState) -> list[Recommendation]:
         """Once the deck is drawn and the kill is set (Joe, 19 Dec 2026; c145 rows 435-438: Simic Signet, Seedborn
         Muse and Rhystic Study were cast on the kill turn and Finale never was): no noncreature permanent or sorcery
@@ -1687,9 +1866,10 @@ class CsiSpecialist(Specialist):
             return []
         cat = ctx.catalogue or {}
         out = []
+        exempt = set(mem.get("exempt") or ()) if mem.get("short") else set()
         for c in ctx.choices or []:
             n = _name(c)
-            if c.get("action") != "cast" or n == kn.FINALE or n in kn.GREEN_ROCKS:
+            if c.get("action") != "cast" or n == kn.FINALE or n in kn.GREEN_ROCKS or n in exempt:
                 continue
             types = set((cat.get(n) or {}).get("types") or [])
             if not types or "Creature" in types or "Instant" in types or "Land" in types:
@@ -1741,16 +1921,20 @@ class CsiSpecialist(Specialist):
                 entry, flex, pain = str(p.id), True, False
             else:
                 continue
-            # Springleaf Drum taps one of our creatures too: an attacker fewer
-            body = kind == 2 or p.name == "Springleaf Drum"
-            cands.append((kind, pain, flex, entry, per, body))
+            # Springleaf Drum taps one of our creatures too: an attacker fewer, so it ranks after every other
+            # noncreature source (tr-r07acc gf-seen-single g01 row 676: Drum paid a {G} and tapped Kinnan)
+            body = kind == 2 or p.name == kn.DRUM
+            cands.append((kind, body, pain, flex, entry, per, str(p.id) if kind == 2 else ""))
         cands.sort()
         bodies = 0
+        paid_by: list[str] = []          # creatures that tap for the {G}{G} ('' for each Drum tap: a creature unnamed)
         while need > 0 and cands:
-            kind, _pain, _flex, entry, per, body = cands.pop(0)
+            kind, body, _pain, _flex, entry, per, pid = cands.pop(0)
             lands.append(entry)
             need -= per
             bodies += body
+            if body:
+                paid_by.append(pid)
         fcost = 0
         if need > 0:
             # a pool filter turns the engine's colourless into green, one activation a pip, untapped or not
@@ -1768,10 +1952,8 @@ class CsiSpecialist(Specialist):
                         break
         if need > 0:
             return "no green for Finale's {G}{G} besides the engine"
-        attackers = sum(1 for p in v.me.battlefield if p.is_creature and not p.tapped) + 1 - bodies
-        if attackers < len(lives):
-            return f"attackers: {attackers} hasty attacker(s) for {len(lives)} opponents"
-        return x, lands, g_pool, attackers, fcost
+        attackers, short = kn.finale_attackers(v, x, paid_by)
+        return x, lands, g_pool, attackers, fcost, short
 
     def _finale_prep(self, ctx: Context, s: AState, why: str):
         """What the engine's colourless casts so Finale can be paid or kill: a green rock for 'no green', a body for
@@ -1803,10 +1985,31 @@ class CsiSpecialist(Specialist):
                          f"{_name(c)}", csi_level=3)
                 for c in ctx.choices if c.get("action") == "activate" and _name(c) in (kn.BASALT, kn.GRIM)]
 
+    def _kinnan_hold(self, mem: dict, ctx: Context, short: str) -> list[Recommendation]:
+        """Finale of Devastation would not kill every opponent and nothing in hand adds an attacker: the loop stops
+        (_kinnan_abandon) and Finale is not cast this turn (param kinnan_finale_partial = 1 casts it for the partial
+        kill)."""
+        mem["finale_hold"] = short
+        out = self._kinnan_abandon(mem, f"attackers: {short}; nothing in hand adds one, so Finale is held", ctx)
+        return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"Kinnan: Finale of Devastation held ({short})",
+                               csi_level=3)
+                      for c in ctx.choices if c.get("action") == "cast" and _name(c) == kn.FINALE]
+
     def _untap_plan(self, ctx: Context, need: int, keep: set, fl: dict, reserve_green: bool) -> str | None:
         """A mana_plan paying a monolith's untap: the pool first, then other untapped sources (each filter with the
         land that pays its {1} right after it), never the monoliths, the sources in `keep` (Finale's {G}{G}), or,
-        with `reserve_green`, the first two green sources. None when they cannot pay."""
+        with `reserve_green`, the first two green sources. Never a creature or Springleaf Drum (which taps one) while
+        Finale of Devastation is our kill, in hand or in the library: each is an attacker (tr-r07acc gf-seen-single
+        g01: the cushion's payments tapped the dorks and Drum tapped Kinnan). None when they cannot pay."""
+        hand = {h.name for h in ctx.view.hand}
+        lib = getattr(getattr(ctx, "csi", None), "state", None)
+        if kn.FINALE in hand or (lib is not None and kn.FINALE in getattr(lib, "library", ())):
+            return self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=False)
+        return self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=False) or \
+            self._untap_plan_from(ctx, need, keep, fl, reserve_green, attackers=True)
+
+    def _untap_plan_from(self, ctx: Context, need: int, keep: set, fl: dict, reserve_green: bool,
+                         attackers: bool) -> str | None:
         from ..competitive.mana import _taps as mana_taps, is_filter_source
         from ..competitive.specialists import cedh
         st = cedh(ctx)
@@ -1823,6 +2026,8 @@ class CsiSpecialist(Specialist):
             if p.tapped or p.name in (kn.BASALT, kn.GRIM) or str(p.id) in keep:
                 continue
             if p.is_creature and p.summoning_sick:
+                continue
+            if not attackers and (p.is_creature or p.name == kn.DRUM):
                 continue
             rules = p.rules or (p.card or {}).get("rules") or []
             per = nyx + (0 if p.is_land else bonus)
@@ -2801,7 +3006,10 @@ class CsiSpecialist(Specialist):
         # a tie goes to the target the cast was valued with (csi_pending), not to the alphabet
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(source or "")
         planned = pend[1] if pend and pend[0] == ctx.view.turn else None
-        ranked = sorted(full, key=lambda n: (-round(full[n].value, 6), n != planned, n))
+        from .model import land_cost_rank
+        # among equal values, a land that is untapped and free before a shockland (tr-r07acc g03 row 9)
+        lrank = {n: land_cost_rank(n, ctx.catalogue) if "Land" in card_types(n, ctx.catalogue) else 0 for n in full}
+        ranked = sorted(full, key=lambda n: (-round(full[n].value, 6), n != planned, lrank[n], n))
         ctx.csi_candidates = [(round(full[n].value, 2), f"{source or 'search'} -> {n}") for n in ranked[:5]]  # type: ignore[attr-defined]
         out = []
         if not ranked:
@@ -2815,6 +3023,14 @@ class CsiSpecialist(Specialist):
                 continue
             if bv.win_now.won:
                 lvl, score, why = 3, 320.0, f"verified win this turn ({bv.win_now.won}): " + " ; ".join(bv.win_now.sequence[:5])
+                # the line under way becomes the one this pick verifies (tr-r07acc gf-seen-single g02 BlueFarm rows
+                # 143-150: Diabolic Intent was cast for breach_grinding_station, the search found the faster Ad
+                # Nauseam win, and the old line's lock then vetoed Ad Nauseam as 'outside the line under way'). The
+                # search ranks every target by its full value, so the fastest verified win sets the lock
+                line = ctx.memory.__dict__.setdefault("csi_line", {})
+                line.clear()
+                line.update(turn=ctx.view.turn, cards={n} | {x.card for x in bv.win_now.acts},
+                            win=str(bv.win_now.won), source=source or "search")
             elif bv.p_next >= self.p("csi_next_turn_execution", 0.6):
                 lvl, score, why = 3, 200.0, f"next-turn win p={bv.p_next:.2f}"
             else:

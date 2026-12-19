@@ -33,6 +33,12 @@ def test_kinnan_loop_measures_the_pool_afresh_once_finale_is_found():
     # the build-up for X=34 from 3, 4, 5 read as 'three untaps without growth', the loop stopped and the staple spent
     # the pool on Grim Monolith
     r, req = _row("g02-487")
+    # tr-r07acc gate fix: Finale needs the lethal split to kill every opponent past untapped blockers; this test's
+    # subject is not the attack, so the opposing creatures are tapped (no blockers)
+    for _pl in req.observation["board"]:
+        if not _pl.get("is_you"):
+            for _c in _pl.get("battlefield") or []:
+                _c["tapped"] = True
     a = kinnan_agent()
     a.memory.__dict__["csi_kinnan"] = {"turn": r["turn"], "pools": [7, 7, 7, 3, 4], "draws": 16, "steps": 120,
                                        "goal": (4, "for a Thrasios draw"), "tap": True}

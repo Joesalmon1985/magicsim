@@ -1,0 +1,261 @@
+"""Regressions found by the v4 goldfish acceptance gate tr-r07acc (candidate tp-b9rc3 vs accepted tp-b8det; the
+investigation is runs/tr-r07acc-investigation.md). Rows are replayed from tests/fixtures/tr-r07acc-gate.json, keyed
+'<cell>-<game>-<seat>-<row>' (rows 1-based per seat, as scripts/rec_view.py numbers them).
+
+1. Kinnan kill turn (gf-seen-single g01, Kinnan rows 499-682): Finale of Devastation cast at X=59 with 'four hasty
+   attackers for three opponents' into five untapped blockers; Drum and later Endurance tapped attackers; the split
+   killed two of three. Rule: Finale only when the lethal split kills every opponent; attackers (and the colours they
+   need) first; no creature or Drum pays the monolith; the cushion stops at a lethal X with enough attackers.
+2. Protect-first vs a just-tutored win (gf-seen-single g02, BlueFarm rows 143-150).
+3. Tax reserve (gf-fresh-single g01, Kinnan rows 106-110).
+4. Fetch tie-break (gf-seen-single g03, RogThras row 9).
+"""
+
+import copy
+import json
+import time
+from pathlib import Path
+
+from tests.test_competitive import _replay
+from tests.test_csi_pods import kinnan_agent
+
+FIX = Path(__file__).parent / "fixtures" / "tr-r07acc-gate.json"
+
+
+def _rows():
+    return json.loads(FIX.read_text(encoding="utf-8"))
+
+
+def _row(key):
+    return copy.deepcopy(_rows()[key])
+
+
+def _me(row):
+    return next(b for b in row["observation"]["board"] if b.get("is_you"))
+
+
+def _opp(row, name):
+    return next(b for b in row["observation"]["board"] if b.get("name") == name)
+
+
+def _decide(row, agent):
+    req = _replay(row)
+    req.player_name = row.get("player")
+    return agent.decide(req)
+
+
+def _name_of(row, d):
+    names = {c.get("id"): c.get("name") for c in row["legal"]["choices"]}
+    return names.get(d.params.get("choice"))
+
+
+def _action_of(row, d):
+    acts = {c.get("id"): c.get("action") for c in row["legal"]["choices"]}
+    return acts.get(d.params.get("choice"))
+
+
+# ---- 1. Kinnan kill turn ---------------------------------------------------------------------------------------------
+
+def _kinnan(row, cut=False, **params):
+    """The Kinnan agent on the kill turn as the game had it: the deck dig stopped (turn length), Finale in hand. With
+    ``cut`` the turn-length bound has passed (row 676: 'Finale goes at the X the pool holds')."""
+    a = kinnan_agent(seat=row["seat"])
+    a.config.params["csi_goldfish"] = 1
+    a.config.params["kinnan_turn_interactions"] = 0.5 if cut else 10 ** 6
+    a.config.params["kinnan_turn_seconds"] = 0.001 if cut else 10 ** 6
+    a.config.params.update(params)
+    a.memory.__dict__["csi_kinnan"] = {"turn": row["turn"], "pools": [], "draws": 24, "steps": 300,
+                                       "t0": time.monotonic() - (10 ** 4 if cut else 0),
+                                       "dig_stop": "turn length: 301 interactions of this turn used"}
+    return a
+
+
+def test_kinnan_finale_is_not_cast_into_blockers_it_cannot_pass():
+    """Row 676 (the turn-length cut, pool 62): Birds, Kinnan, Prophet and Thrasios untapped, Finale's {G}{G} from
+    Mana Confluence and Springleaf Drum (an attacker fewer), five untapped opposing blockers. The old build cast
+    Finale X=59 ('4 hasty attackers for 3 opponents'). Now an attacker comes first: the land drop or a rock that
+    makes the colour Elvish Mystic / Llanowar Elves / Endurance lack, never Finale."""
+    row = _row("gf-seen-single-g01-Kinnan-676")
+    d = _decide(row, _kinnan(row, cut=True))
+    name = _name_of(row, d)
+    assert name != "Finale of Devastation", d.rationale
+    assert name in ("Yavimaya Coast", "Mox Opal", "Arcane Signet", "Fellwar Stone"), (name, d.rationale)
+    assert "attacker" in d.rationale, d.rationale
+
+
+def test_kinnan_casts_a_body_once_a_colour_is_spare():
+    """Row 676 with Yavimaya Coast and a Forest untapped: two lands pay Finale's {G}{G}, the third land's green and
+    the pool cast Elvish Mystic or Llanowar Elves (never with Drum or Birds), not Finale."""
+    row = _row("gf-seen-single-g01-Kinnan-676")
+    me = _me(row)
+    coast = {"id": "p144", "name": "Yavimaya Coast", "tapped": False, "types": ["Land"],
+             "rules": ["{T}: Add {C}.", "{T}: Add {G}. {this} deals 1 damage to you.",
+                       "{T}: Add {U}. {this} deals 1 damage to you."]}
+    me["battlefield"].append(coast)
+    me["battlefield"].append({"id": "p900", "name": "Forest", "tapped": False, "types": ["Land"],
+                              "rules": ["{T}: Add {G}."]})
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") != "Yavimaya Coast"]
+    row["observation"]["land_drops_used"] = 1
+    d = _decide(row, _kinnan(row, cut=True))
+    assert _name_of(row, d) in ("Elvish Mystic", "Llanowar Elves"), (_name_of(row, d), d.rationale)
+    plan = str(d.params.get("mana_plan") or "").split(",")
+    assert {e.split(":")[0] for e in plan} & {"p144", "p105", "p900"}, d.params  # a spare land's green
+    assert "p50" not in plan and "p70" not in plan, d.params                # never Drum or Birds (attackers)
+
+
+def test_kinnan_finale_held_when_nothing_adds_an_attacker():
+    """Row 676 with no body, land or colour rock in hand: Finale is vetoed (held), not cast for 'kills 2 of 3'."""
+    row = _row("gf-seen-single-g01-Kinnan-676")
+    keep = {"Finale of Devastation", "Basalt Monolith", "Thrasios, Triton Hero", "Kinnan, Bonder Prodigy",
+            "Prophet of Distortion", "Soporific Springs"}
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") in keep or not c.get("action")]
+    _me(row)["hand"] = [h for h in _me(row).get("hand") or [] if (h.get("name") if isinstance(h, dict) else h)
+                        in ("Finale of Devastation", "Pongify", "Swan Song")]
+    d = _decide(row, _kinnan(row, cut=True))
+    assert _name_of(row, d) != "Finale of Devastation", d.rationale
+
+
+def test_kinnan_cushion_stops_once_x_is_lethal_and_attackers_suffice():
+    """Row 676 with every opposing creature tapped (no blockers) and plenty of turn left: four attackers for three
+    opponents kill, the pool (62) pays the lethal X (37), so Finale is cast now instead of looping on to X=100."""
+    row = _row("gf-seen-single-g01-Kinnan-676")
+    for o in row["observation"]["board"]:
+        if not o.get("is_you"):
+            for p in o["battlefield"]:
+                p["tapped"] = True
+    d = _decide(row, _kinnan(row, cut=False))
+    assert _name_of(row, d) == "Finale of Devastation", d.rationale
+    assert "cushion stopped" in d.rationale, d.rationale
+
+
+def test_kinnan_monolith_untap_never_taps_an_attacker():
+    """Row 499 (Basalt tapped) with one colourless floating, two spare Forests (Finale's {G}{G}) and no opposing
+    blockers: the old build paid the untap with Mana Confluence and Birds of Paradise (p70). An attacker never pays
+    it, nor Springleaf Drum (p50, which taps one)."""
+    row = _row("gf-seen-single-g01-Kinnan-499")
+    me = _me(row)
+    me["mana_pool"] = {"C": 1}
+    for i in (900, 901):
+        me["battlefield"].append({"id": f"p{i}", "name": "Forest", "tapped": False, "types": ["Land"],
+                                  "rules": ["{T}: Add {G}."]})
+    for o in row["observation"]["board"]:
+        if not o.get("is_you"):
+            for p in o["battlefield"]:
+                p["tapped"] = True
+    d = _decide(row, _kinnan(row, cut=False))
+    plan = str(d.params.get("mana_plan") or "").split(",")
+    assert "p70" not in plan and "p50" not in plan, (d.params, d.rationale)
+
+
+def test_kinnan_after_finale_no_creature_is_cast_with_an_attackers_mana():
+    """Row 682: Finale resolved, Sisay's Selvala trigger on the stack; in the game the old build cast Endurance with
+    Birds of Paradise's mana (no haste, an attacker lost); replayed it activates Basalt Monolith. Now it passes."""
+    row = _row("gf-seen-single-g01-Kinnan-682")
+    a = _kinnan(row, cut=False)
+    a.memory.__dict__["csi_kinnan"].update(finale_cast=True, x=59)
+    d = _decide(row, a)
+    assert d.params.get("choice") == "no", (_name_of(row, d), d.rationale)
+    a = _kinnan(row, cut=False, csi_goldfish=0)            # interactive: no creature spell, no creature ability
+    a.memory.__dict__["csi_kinnan"].update(finale_cast=True, x=59)
+    d = _decide(row, a)
+    assert _name_of(row, d) not in ("Endurance", "Elvish Mystic", "Llanowar Elves", "Hullbreaker Horror",
+                                    "Birds of Paradise", "Springleaf Drum", "Prophet of Distortion"), d.rationale
+
+
+# ---- 2. Protect-first vs a just-tutored win ------------------------------------------------------------------------
+
+def _bluefarm():
+    from commander_lab.agents.generalist.core import AgentConfig
+    from tests.test_csi import ROOT, csi_agent
+    a = csi_agent()
+    a.config = AgentConfig.load(ROOT / "configs/agents/csi-001-goldfish.toml")
+    return a
+
+
+def test_bluefarm_casts_the_ad_nauseam_win_its_tutor_just_found():
+    """Rows 143-150: Diabolic Intent cast for breach_grinding_station (row 143) found Ad Nauseam as 'verified win
+    this turn (ad_nauseam)' (row 147), Cavern of Souls was played (148), and at row 150 the old line's lock vetoed
+    Ad Nauseam ('outside the line under way') and the turn passed. The lock now moves to the line the pick verifies,
+    so row 150 casts Ad Nauseam."""
+    a = _bluefarm()
+    d = None
+    for i in (143, 147, 148, 150):
+        row = _row(f"gf-seen-single-g02-BlueFarm-{i}")
+        d = _decide(row, a)
+    assert _name_of(row, d) == "Ad Nauseam", d.rationale
+    line = a.memory.__dict__["csi_line"]
+    assert line.get("win") == "ad_nauseam" and "Ad Nauseam" in line["cards"], line
+
+
+# ---- 3. Tax reserve -------------------------------------------------------------------------------------------------
+
+def _tax_answer(row):
+    a = kinnan_agent(seat=row["seat"])
+    a.config.params["csi_goldfish"] = 1
+    return _decide(row, a)
+
+
+def test_kinnan_tithe_tax_keeps_mana_for_its_dig():
+    """Row 106 (our draw step, 6 untapped, a land drop in hand: 7 this turn): Kinnan's dig ({5}{G}{U}, the engine
+    not assembled) needs all 7, so Smothering Tithe's {2} is declined (the old count kept 2 for Simic Signet and
+    paid; the dig never happened)."""
+    row = _row("gf-fresh-single-g01-Kinnan-106")
+    d = _tax_answer(row)
+    assert d.params.get("choice") == "no", d.rationale
+    assert "Kinnan's dig" in d.rationale, d.rationale
+
+
+def test_kinnan_remora_tax_is_not_paid_out_of_the_plan():
+    """Row 110 (4 untapped, 5 with the land drop, Thrasios on the battlefield): the old rule paid Mystic Remora's
+    {4} with '0 kept for nothing planned'. A Thrasios draw ({4}) is planned, so only 1 is left over: declined."""
+    row = _row("gf-fresh-single-g01-Kinnan-110")
+    d = _tax_answer(row)
+    assert d.params.get("choice") == "no", d.rationale
+    assert "Thrasios" in d.rationale, d.rationale
+
+
+def test_tax_need_packs_engine_plays_into_what_is_available():
+    from types import SimpleNamespace as NS
+    from commander_lab.agents.csi import cushion
+    perms = [NS(name="Sisay, Weatherlight Captain", tapped=False), NS(name="Thrasios, Triton Hero", tapped=False)]
+    ctx = NS(catalogue=None, view=NS(my_turn=True, me=NS(battlefield=perms), hand=[]))
+    s = NS(deck="sisay")
+    assert cushion.tax_need(ctx, s, 9) == (9, "Sisay's search and a Thrasios draw")
+    assert cushion.tax_need(ctx, s, 6) == (5, "Sisay's search")
+    ctx.view.my_turn = False                         # engine activations count on our turn only
+    assert cushion.tax_need(ctx, s, 9) == (0, "nothing planned")
+
+
+# ---- 4. Fetch tie-break -------------------------------------------------------------------------------------------
+
+def test_rogthras_fetch_takes_tropical_island_over_breeding_pool():
+    """Row 9 (turn 1, Verdant Catacombs: 'Select a Swamp or Forest card'): witness_snap_cradle needs a blue land and
+    both Tropical Island and Breeding Pool give it; the old pick took Breeding Pool (first by name: 2 life or
+    tapped). Tropical Island is untapped and free."""
+    from tests.test_csi_pods import _catalogue
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.players.base import SeatInfo
+    from tests.test_competitive import deck_lines
+    row = _row("gf-seen-single-g03-RogThras-9")
+    a = CsiPlayer(catalogue=_catalogue())
+    a.csi_params.decision_ms = 0
+    cmd, decklist = deck_lines("rogthras")
+    a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name="RogThras", commander=" + ".join(cmd),
+                             decklist=decklist))
+    a.config.params["csi_goldfish"] = 1
+    d = _decide(row, a)
+    assert _name_of(row, d) == "Tropical Island", d.rationale
+
+
+def test_land_cost_rank_and_fetch_targets_prefer_true_duals():
+    from types import SimpleNamespace as NS
+    from commander_lab.agents.csi.model import fetch_targets, land_cost_rank
+    from tests.test_csi_pods import _catalogue
+    cat = _catalogue()
+    assert land_cost_rank("Tropical Island", cat) == 0
+    assert land_cost_rank("Breeding Pool", cat) == 1 and land_cost_rank("Watery Grave", cat) == 1
+    assert land_cost_rank("Breeding Pool") == 1                       # without the catalogue too
+    s = NS(library=frozenset({"Breeding Pool", "Tropical Island", "Forest"}))
+    assert set(fetch_targets("Misty Rainforest", s, cat)) == {"Tropical Island", "Forest"}
+    s = NS(library=frozenset({"Breeding Pool", "Forest"}))           # the shock when only it gives the colours
+    assert set(fetch_targets("Misty Rainforest", s)) == {"Breeding Pool", "Forest"}

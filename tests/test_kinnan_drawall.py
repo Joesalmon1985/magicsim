@@ -116,6 +116,12 @@ def _drawn(pool=120, signet=False):
     me = _me(row)
     me["library_size"] = 0
     me["mana_pool"] = {"C": pool}
+    # tr-r07acc gate fix: Finale needs the lethal split to kill every opponent past untapped blockers; this test's
+    # subject is not the attack, so the opposing creatures are tapped (no blockers)
+    for _pl in row["observation"]["board"]:
+        if not _pl.get("is_you"):
+            for _c in _pl["battlefield"]:
+                _c["tapped"] = True
     for c in me["battlefield"]:
         if c["name"] == "Basalt Monolith":
             c["tapped"] = False
@@ -192,11 +198,14 @@ def test_exact_replay_mode_counts_interactions_not_seconds(monkeypatch):
     assert dig["stop"].startswith("turn length") and dig["interactions"] > 300, dig
     row = _drawn(pool=60, signet=True)               # lethal X (40) payable, short of 100
     a = _agent()
+    # the X = 100 build itself (since tr-r07acc it stops at a lethal X with enough attackers unless this is 0)
+    a.config.params["kinnan_cushion_stop_at_lethal"] = 0
     a.decide(_req(row, seq=4))
     a.memory.__dict__["csi_kinnan"]["t0"] -= 1000     # wall time ignored: the X = 100 build goes on
     d = a.decide(_req(row, seq=5))
     assert _pick(row, d) != "Finale of Devastation", d.rationale
     a = _agent()
+    a.config.params["kinnan_cushion_stop_at_lethal"] = 0
     a.decide(_req(row, seq=4))
     d = a.decide(_req(row, seq=700))                  # past kinnan_turn_interactions (540)
     assert _pick(row, d) == "Finale of Devastation", d.rationale

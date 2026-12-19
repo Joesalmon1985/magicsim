@@ -3044,6 +3044,11 @@ def _search_pick_slots(b: Board, names: dict[str, Any], mem: dict[str, Any]):
         if t in b.hand:
             reach |= finds(t)
     direct = [c for c in names if c in slot and c in b.library]
+    # lands equal for the slot: untapped and free first, a shockland after (tr-r07acc gf-seen-single g03 row 9:
+    # Breeding Pool fetched over Tropical Island by name)
+    from .model import land_cost_rank
+    direct.sort(key=lambda c: land_cost_rank(c, b.catalogue) if "Land" in ((b.catalogue or {}).get(c) or {})
+                .get("types", []) else 0)
     tut = [t for t in names if t in tutors and t in b.library and finds(t)
            and (t != FINALE or len(d.missing) == 1)]
     tut.sort(key=lambda t: (t == GAMBLE, t == FINALE, t))

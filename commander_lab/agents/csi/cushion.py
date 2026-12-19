@@ -189,14 +189,38 @@ FREE_SPELLS = frozenset({"Force of Will", "Force of Negation", "Pact of Negation
 KINNAN_DIG = 7          # Kinnan, Bonder Prodigy's {5}{G}{U}
 
 
+THRASIOS_DRAW = 4       # Thrasios, Triton Hero's {4}
+SISAY_SEARCH = 5        # Sisay, Weatherlight Captain's {W}{U}{B}{R}{G}
+MONOLITH_UNTAP = {"Basalt Monolith": 3, "Grim Monolith": 4}
+
+
 def tax_need(ctx: Any, s: Any, avail: int) -> tuple[int, str]:
-    """The mana our planned plays still need this turn cycle, for the tax rule: on our turn the largest spell in hand
-    we could otherwise cast (with Kinnan, its dig while the outlet is missing), on an opponent's turn the largest
-    instant-speed spell we hold. Free spells and lands do not count."""
+    """The mana our planned plays still need this turn cycle, for the tax rule: the plays that fit in ``avail``,
+    packed in order: a tapped monolith's untap, Kinnan's dig ({5}{G}{U}) while his engine is not assembled, Sisay's
+    search, the largest spell in hand we could otherwise cast (on an opponent's turn, the largest instant-speed one),
+    then a Thrasios draw. Engine activations count on our turn only. Free spells and lands do not count. A tax is
+    paid only from what is left after these (tr-r07acc gf-fresh-single g01 Kinnan turn 4, rows 106-110: Smothering
+    Tithe's {2} and Mystic Remora's {4} took 6 of 7 mana, '0 kept for nothing planned', and Kinnan's dig, which the
+    old count skipped with Thrasios on the battlefield, never happened)."""
     from .model import card_cost, card_types
     cat = getattr(ctx, "catalogue", None)
     mine = bool(getattr(ctx.view, "my_turn", False))
-    best, why = 0, "nothing planned"
+    perms = list(getattr(ctx.view.me, "battlefield", []) or [])
+    bf = {getattr(p, "name", "") for p in perms}
+    plays: list[tuple[int, str]] = []
+    if mine:
+        for p in perms:
+            n = getattr(p, "name", "")
+            if n in MONOLITH_UNTAP and getattr(p, "tapped", False) and (
+                    "Kinnan, Bonder Prodigy" in bf or "Nyxbloom Ancient" in bf):
+                plays.append((MONOLITH_UNTAP[n], f"{n}'s untap"))
+        if "Kinnan, Bonder Prodigy" in bf and getattr(s, "deck", "") == "kinnan":
+            from . import kinnan as kn
+            if not kn.engine(s):
+                plays.append((KINNAN_DIG, "Kinnan's dig"))
+        if "Sisay, Weatherlight Captain" in bf:
+            plays.append((SISAY_SEARCH, "Sisay's search"))
+    best, best_name = 0, ""
     for h in getattr(ctx.view, "hand", []) or []:
         name = getattr(h, "name", "") or ""
         if not name or name in FREE_SPELLS:
@@ -209,17 +233,17 @@ def tax_need(ctx: Any, s: Any, avail: int) -> tuple[int, str]:
         c = card_cost(name, cat)
         mv = c.generic + len(c.pips)
         if 0 < mv <= avail and mv > best:
-            best, why = mv, name
-    if mine and getattr(s, "deck", "") == "kinnan":
-        bf = {getattr(p, "name", "") for p in getattr(ctx.view.me, "battlefield", []) or []}
-        hand = {getattr(h, "name", "") for h in getattr(ctx.view, "hand", []) or []}
-        if "Kinnan, Bonder Prodigy" in bf and "Thrasios, Triton Hero" not in bf and "Finale of Devastation" not in \
-                hand and KINNAN_DIG <= avail and KINNAN_DIG > best:
-            best, why = KINNAN_DIG, "Kinnan's dig (the outlet is missing)"
-        if "Basalt Monolith" in bf and any(getattr(p, "name", "") == "Basalt Monolith" and getattr(p, "tapped", False)
-                                           for p in ctx.view.me.battlefield) and best + 3 <= avail:
-            best, why = best + 3, why + " and Basalt Monolith's untap"
-    return best, why
+            best, best_name = mv, name
+    if best:
+        plays.append((best, best_name))
+    if mine and "Thrasios, Triton Hero" in bf:
+        plays.append((THRASIOS_DRAW, "a Thrasios draw"))
+    need, names = 0, []
+    for cost, name in plays:
+        if need + cost <= avail:
+            need += cost
+            names.append(name)
+    return need, (" and ".join(names) if names else "nothing planned")
 
 
 def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:

@@ -491,10 +491,41 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
     return out
 
 
-def fetch_targets(fetch: str, s: AState) -> list[str]:
+_LIFE_ON_ENTRY = re.compile(r"\bpay \d+ life\b", re.I)
+_ENTERS_TAPPED = re.compile(r"\benters (the battlefield )?tapped\b", re.I)
+
+
+def land_cost_rank(name: str, catalogue: Any = None) -> int:
+    """How much a land costs to have untapped, for tie-breaks among lands equal for colours: 0 untapped and free
+    (Tropical Island), 1 untapped for life (a shockland: 'As this enters, you may pay 2 life. If you don't, it enters
+    tapped'; a land whose mana costs life), 2 always tapped. tr-r07acc gf-seen-single g03 RogThras row 9: Verdant
+    Catacombs fetched Breeding Pool over Tropical Island (the first by name)."""
+    e = (catalogue.get(name) if catalogue is not None else None) or {}
+    rules = " ".join(str(r) for r in e.get("rules") or [])
+    if e.get("enters_tapped") and not _LIFE_ON_ENTRY.search(rules):
+        return 2
+    if _LIFE_ON_ENTRY.search(rules):
+        return 1
+    if _ENTERS_TAPPED.search(rules) and "unless" not in rules.lower() and "if you don't" not in rules.lower():
+        return 2
+    k = knowledge(name)
+    if k is not None and int(k.params.get("pain", 0) or 0) > 0:
+        return 1
+    if name in SHOCKLANDS:
+        return 1
+    return 0
+
+
+SHOCKLANDS = frozenset({"Hallowed Fountain", "Watery Grave", "Blood Crypt", "Stomping Ground", "Temple Garden",
+                        "Godless Shrine", "Steam Vents", "Overgrown Tomb", "Sacred Foundry", "Breeding Pool"})
+
+
+def fetch_targets(fetch: str, s: AState, catalogue: Any = None) -> list[str]:
+    """One land per colour set the fetch can find in the library: the cheapest to have untapped (land_cost_rank:
+    a true dual before a shockland), then by name."""
     finds = FETCH_TYPES.get(fetch, ())
     seen: dict[str, str] = {}
-    for d in sorted(s.library):
+    for d in sorted(s.library, key=lambda n: (land_cost_rank(n, catalogue), n)):
         types = DUAL_TYPES.get(d)
         if types and set(types) & set(finds):
             cols = "".join(sorted(TYPE_COLOUR[x] for x in types))

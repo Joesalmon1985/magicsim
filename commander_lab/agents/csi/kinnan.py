@@ -28,6 +28,7 @@ GRIM = "Grim Monolith"
 NYX = "Nyxbloom Ancient"
 THRASIOS = "Thrasios, Triton Hero"
 FINALE = "Finale of Devastation"
+DRUM = "Springleaf Drum"
 PIECES = (KINNAN, BASALT, GRIM, NYX, THRASIOS, FINALE)
 OUTLETS = (THRASIOS, FINALE)
 KINNAN_COST = "{G}{U}"
@@ -155,6 +156,40 @@ def model_source(rules) -> bool:
     check_win counts it as Finale's green."""
     adds = [str(r) for r in rules or [] if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()]
     return not (adds and all(_POOL_FILTER.match(r) and not _POOL_FILTER.match(r).group(2) for r in adds))
+
+
+def finale_attackers(view, x: int, paid_by: list[str] | tuple = ()) -> tuple[int, str]:
+    """Finale of Devastation at ``x`` from the seat's view: (hasty attackers, '' when they kill every living opponent
+    after blocks, else why not). Attackers are our untapped creatures that are not defenders, less those the {G}{G}
+    payment taps (``paid_by``: their ids, '' for a Springleaf Drum tap, which takes the weakest creature left), each
+    at +X/+X with haste, plus Finale's own creature at power X; the opponents' untapped blockers stop them by
+    combat.py's per-opponent assignment, the one the attack declares (tr-r07acc gf-seen-single g01 row 676: Finale
+    cast for 'four hasty attackers for three opponents' into five untapped blockers; the split killed two of three)."""
+    from dataclasses import replace as dc_replace
+    from . import combat
+    mine = [p for p in view.me.battlefield if p.is_creature and not p.tapped and not p.has("defender")]
+    tapped = {pid for pid in paid_by if pid}
+    mine = [p for p in mine if str(p.id) not in tapped]
+    for _ in range(sum(1 for pid in paid_by if not pid)):
+        if mine:
+            mine.remove(min(mine, key=lambda p: (p.has("flying") or p.has("can't be blocked"), int(p.power or 0))))
+    pool = [dc_replace(p, power=int(p.power or 0) + int(x), keywords=set(p.keywords) | {"haste"}) for p in mine]
+    if mine:
+        pool.append(dc_replace(mine[0], id="finale-creature", name="Finale's creature", power=int(x),
+                               toughness=int(x), keywords={"haste"}))
+    else:
+        from ..generalist.view import Perm
+        pool.append(Perm(id="finale-creature", name="Finale's creature", controller=view.me.name, power=int(x),
+                         toughness=int(x), is_creature=True, keywords={"haste"}))
+    opps = sorted((o for o in view.opponents if o.alive and o.life > 0), key=lambda o: o.life)
+    if not opps:
+        return len(pool), ""
+    pool.sort(key=combat._dmg, reverse=True)
+    blockers = sum(len(combat.blockers_of(o)) for o in opps)
+    if len(opps) <= combat.MAX_OPPONENTS and combat._allocate(pool, tuple(opps)) is not None:
+        return len(pool), ""
+    return len(pool), (f"{len(pool)} hasty attacker(s) at X={x} do not kill all {len(opps)} opponents past their "
+                       f"{blockers} untapped blocker(s)")
 
 
 def attackers(s) -> int:

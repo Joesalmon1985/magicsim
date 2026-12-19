@@ -25,7 +25,15 @@ FIX = Path(__file__).parent / "fixtures" / "tr-r03-kinnan-exec.json"
 
 
 def _rows():
-    return json.loads(FIX.read_text(encoding="utf-8"))
+    rows = json.loads(FIX.read_text(encoding="utf-8"))
+    # tr-r07acc gate fix: Finale needs the lethal split to kill every opponent past untapped blockers; these tests'
+    # subject is the payment and the cushion, so the opposing creatures of the K1 rows are tapped (no blockers)
+    for key in ("k1-178", "k1-262"):
+        for pl in rows[key]["observation"]["board"]:
+            if not pl.get("is_you"):
+                for c in pl["battlefield"]:
+                    c["tapped"] = True
+    return rows
 
 
 def _decide(row, agent=None):
