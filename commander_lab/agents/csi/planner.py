@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .knowledge import knowledge
+from ...replay_mode import deterministic
 
 
 def _rock_in_hand(name: str) -> int:
@@ -276,7 +277,9 @@ class Valuer:
     def late(self, factor: float = 1.0) -> bool:
         """The decision has used `factor` times its wall-time allowance (csi-dev40e: node budgets left 2.7% of
         decisions over 1 s, up to 6.4 s, as node costs vary with the state)."""
-        return self.p.decision_ms > 0 and (time.perf_counter() - self.t_mark) * 1000 > self.p.decision_ms * factor
+        if self.p.decision_ms <= 0 or deterministic():
+            return False               # exact replays (COMMANDER_LAB_DETERMINISTIC): only the node budget cuts
+        return (time.perf_counter() - self.t_mark) * 1000 > self.p.decision_ms * factor
 
     def win(self, s: AState, budget: int | None = None) -> SearchResult:
         k = ("w", s.key(), s.library_size // 10, budget)

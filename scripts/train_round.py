@@ -337,6 +337,9 @@ def run_cells(round_id: str, cells: list[dict], max_games: int, port_base: int, 
                 # hash seed. Fixed here, two runs of a seed play the same game decision for decision with engine patch
                 # 0013 (docs/performance/p9-reproducibility.md). An explicit PYTHONHASHSEED in the environment wins.
                 env.setdefault("PYTHONHASHSEED", "0")
+                # ... and no wall-clock limit decides a game action (planner cuts, Kinnan's dig): counted instead
+                # (commander_lab/replay_mode.py); COMMANDER_LAB_DETERMINISTIC=0 in the environment restores wall time
+                env.setdefault("COMMANDER_LAB_DETERMINISTIC", "1")
                 run_dir = RUNS / f"{round_id}-{c['id']}"
                 set_aside(round_dir, run_dir)
                 c = dict(c, concurrency=slots if c["table"] == "single" else 1)

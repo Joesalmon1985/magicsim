@@ -172,3 +172,32 @@ def test_the_dig_and_the_x_100_build_stop_on_wall_time_before_the_stall_watchdog
     d = a.decide(_req(row, seq=5))
     assert _pick(row, d) == "Finale of Devastation", d.rationale
     assert 10 <= a.memory.__dict__["csi_kinnan"]["x"] < 100, a.memory.__dict__["csi_kinnan"]
+
+
+def test_exact_replay_mode_counts_interactions_not_seconds(monkeypatch):
+    """tr-r07live0013 g01: the dig stopped on wall time ("100 s of this turn spent") one decision apart in two runs of
+    the same seed, and the games diverged. With COMMANDER_LAB_DETERMINISTIC=1 seconds no longer stop the dig or the
+    X = 100 build; this turn's interactions do (kinnan_dig_interactions, kinnan_turn_interactions)."""
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    row = ROWS["435"]
+    a = _agent()
+    a.decide(_req(row, seq=4))
+    a.memory.__dict__["csi_kinnan"]["t0"] -= 1000     # 1000 s of wall time: ignored
+    d = a.decide(_req(row, seq=5))
+    assert "wall time" not in json.dumps(json.loads(d.plan).get("kinnan_dig") or {}), d.plan
+    a = _agent()
+    a.decide(_req(row, seq=4))
+    d = a.decide(_req(row, seq=400))                  # about 400 interactions into the turn
+    dig = json.loads(d.plan)["kinnan_dig"]
+    assert dig["stop"].startswith("turn length") and dig["interactions"] > 300, dig
+    row = _drawn(pool=60, signet=True)               # lethal X (40) payable, short of 100
+    a = _agent()
+    a.decide(_req(row, seq=4))
+    a.memory.__dict__["csi_kinnan"]["t0"] -= 1000     # wall time ignored: the X = 100 build goes on
+    d = a.decide(_req(row, seq=5))
+    assert _pick(row, d) != "Finale of Devastation", d.rationale
+    a = _agent()
+    a.decide(_req(row, seq=4))
+    d = a.decide(_req(row, seq=700))                  # past kinnan_turn_interactions (540)
+    assert _pick(row, d) == "Finale of Devastation", d.rationale
+    assert 10 <= a.memory.__dict__["csi_kinnan"]["x"] < 100, a.memory.__dict__["csi_kinnan"]

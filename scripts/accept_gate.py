@@ -243,7 +243,7 @@ def main(argv=None) -> int:
         return 2
     cmds = {"old": train_round_cmd(py, a, a.old_tree, a.old_label, a.old_port_base, cells),
             "new": train_round_cmd(py, a, a.new_tree, a.new_label, a.new_port_base, cells)}
-    env_note = "PYTHONHASHSEED=0"
+    env_note = "PYTHONHASHSEED=0 COMMANDER_LAB_DETERMINISTIC=1"
     if a.dry_run:
         print("DRY RUN: nothing is run, no git, no engine, no file written.\n")
         for side in ("old", "new"):
@@ -262,7 +262,8 @@ def main(argv=None) -> int:
                 if p:
                     print(f"ERROR: {p}", file=sys.stderr)
                     return 2
-        env = dict(os.environ, PYTHONHASHSEED="0")
+        # exact replays: fixed string hashing, and no wall-clock limit deciding a game action (commander_lab/replay_mode.py)
+        env = dict(os.environ, PYTHONHASHSEED="0", COMMANDER_LAB_DETERMINISTIC="1")
         procs = []
         for side in ("old", "new"):
             print(f"[{side}] {shell(cmds[side])}", flush=True)

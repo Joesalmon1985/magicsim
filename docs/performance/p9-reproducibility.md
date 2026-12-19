@@ -195,6 +195,56 @@ rebuilds the patched modules and the card sets. Check it with
 `git -C upstream\mage-bench apply -R` with the same patch, then rebuild the same modules: `mvn -o -DskipTests -pl
 Mage,Mage.Common,Mage.Server,Mage.Client,Mage.Client.Bridge,Mage.Client.Observer install`, then `-pl Mage.Sets install`.
 
+## Exact-replay mode: no wall clock in game decisions (December 2026)
+
+After 0013 was deployed, round 7 seed 1724 was replayed twice from the main checkout (`tr-r07live0013A/B`,
+`PYTHONHASHSEED=0`). Of 7 games, 4 were identical. All three divergences came from pilot limits measured in wall time.
+None came from the engine or the bridge.
+
+| Game | Where it first differed | Cause |
+|---|---|---|
+| `gf-seen-single` g01 | seat 1 (Kinnan) #765, turn 6: `p69` (tap Basalt Monolith, dig on) against `p140` (cast Valley Floodcaller) | Kinnan's draw-the-deck stops after `kinnan_dig_seconds` (100 s) of the turn. Run A stopped one decision later than run B ("100 s" against "101 s"; both had 4 draws, 47 cards left) |
+| `gf-seen-single` g02 | seat 3 (BlueFarm) #76, turn 3: Command Tower against Badlands. The other seats' `board[1].battlefield[0]` difference at #75/#92 is this land, seen one decision later | the csi planner's `csi_decision_ms = 400` cut the next-turn search. In run A (977 ms) the `progress` recommendation is missing, while run B (513 ms) has "progress: land Badlands (+2.5)" |
+| `gf-seen-single` g03 | seat 2 (BlueFarm) #173, turn 6: Marsh Flats against Starting Town (`game_seq` 1144 in both runs). The other seats' `game_seq` differences come after it | the same `csi_decision_ms` cut. Run A has the progress recommendation "Marsh Flats -> Badlands (+21.5)" and run B (437 ms) does not |
+
+The battlefield-order difference in g02 is therefore a consequence, not an engine order source: the two runs played
+different lands.
+
+**The fix** (`commander_lab/replay_mode.py`). With `COMMANDER_LAB_DETERMINISTIC=1` set:
+* the planner's wall-time cut (`Valuer.late`) is off, and only the node budget `csi_decision_nodes` cuts a decision's
+  searches;
+* Kinnan's dig stops after `kinnan_dig_interactions` (default 300) of this turn's interactions instead of
+  `kinnan_dig_seconds`;
+* the X = 100 build stops after `kinnan_turn_interactions` (default 540) instead of `kinnan_turn_seconds`.
+
+Interactions are counted as the interaction budget already counts them (`cushion.budget_left`: the seat's decision
+counter since its first decision of the turn). `scripts/train_round.py` and `scripts/accept_gate.py` set the variable
+for their sims (`COMMANDER_LAB_DETERMINISTIC=0` in the environment restores wall time for a round). Live and human play
+keep the wall-time limits. In both modes the runner's stall watchdog (`[game] stall_minutes`, 20 in the round configs)
+remains the safety timeout.
+
+Calibration: 100 s was 92 interactions in `tr-r07live0013` g01, turn 6 (4 draws at 23 interactions, two Tithe taxes per
+draw). In `tr-r07det10` g01, turn 5, 301 interactions took 195 s (no tax). Under the count, Kinnan digs further in a
+round game than in live play, and stays well inside the 20-minute watchdog. Lower `kinnan_dig_interactions` if round
+games should match live play more closely.
+
+Other wall-clock reads in `commander_lab` only time and log, or run the runner and bridge watchdogs and the waits
+(latency fields, `staple` timing stats, `seat` timing, `runner` stall and deadline checks). None of them chooses an
+action.
+
+Replays of round 7, seed 1724, `--size 48`, both runs of a pair at once, strict compare:
+
+| Cell | Wall-time limits (`tr-r07live0013A/B`, main checkout) | `COMMANDER_LAB_DETERMINISTIC=1` (`tr-r07det10*A/B`, `wip/engine-determinism`) |
+|---|---|---|
+| `gf-fresh-dup-RogThras+Sisay` | identical | identical (Sisay2 wins, 31 turns) |
+| `gf-seen-single`, 6 games | 3/6 identical (g01, g02, g03 differ as above) | 6/6 identical |
+
+Cost: in `gf-seen-single` the median pilot decision took 8 ms with the flag and 11 ms without it. The 95th percentile
+was 747-832 ms with the flag and 856-968 ms without it. The slowest decision took 13.5-19.2 s with the flag and 9.0-11.0
+s without it. Kinnan's longer dig made g01 the longest game, at 605-1,172 s. The machine load was not controlled.
+Games played with the flag are not a reference for games played without it: g02 and g03 changed winners (BlueFarm on
+turn 23 against Kinnan on turn 25; Sisay on turn 28 against BlueFarm on turn 27).
+
 ## How to check it yourself (PowerShell, repository root)
 
 ```powershell
