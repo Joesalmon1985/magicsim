@@ -1,0 +1,18 @@
+# wip/rog-routes task 2 (primer gap 4.3, I-043): Candelabra of Tawnos untaps Gaea's Cradle between Squirrel Girl
+# activations. Cradle with five creatures pays one activation (8 hasty power, opponents at 3 life each: 9 needed);
+# Candelabra X = 1 untaps Cradle (six creatures by then) for the second (10 power). Unit test:
+# tests/test_rogthras_routes.py::test_candelabra_pays_the_second_squirrel_girl_activation_for_the_army.
+line = "squirrel_vitality_shangchi"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Candelabra untaps Gaea's Cradle for the second Squirrel Girl activation; Samut, Hazoret's Champion gives haste; run with --agent-config configs/agents/csi-001-basic-goldfish.toml"
+[position.RogThras]
+battlefield = ["Gaea's Cradle", "Candelabra of Tawnos", "Samut, Hazoret's Champion", "The Unbeatable Squirrel Girl", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh"]
+life = 40
+[position.BlueFarm]
+life = 3
+[position.Kinnan]
+life = 3
+[position.Sisay]
+life = 3

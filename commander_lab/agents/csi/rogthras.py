@@ -52,6 +52,10 @@ CHORD, GSZ, RHYTHM, INVASION = "Chord of Calling", "Green Sun's Zenith", "Nature
 CROP, SCRYING, GAMBLE, SPELLSEEKER = "Crop Rotation", "Sylvan Scrying", "Gamble", "Spellseeker"
 SPEAKER, PIA, NANTUKO, CHATTERSTORM = "Formidable Speaker", "Pia, Aether Ascetic", "Springheart Nantuko", "Chatterstorm"
 REDUCERS = ("Training Grounds", "Biomancer's Familiar")
+# Gaea's Cradle untappers (catalogue: '{X}, {T}: Untap X target lands.'): X = 1 aimed at Cradle, paid by tapping Cradle
+# itself (its N green, one pays X, the rest floats), then the untap: N - 1 more mana once a turn each (primer gap 4.3)
+CANDELABRA, MAGUS = "Candelabra of Tawnos", "Magus of the Candelabra"
+UNTAPPERS = (CANDELABRA, MAGUS)
 BLUE_LANDS = ("Island", "Tropical Island", "Volcanic Island", "Breeding Pool", "Command Tower", "City of Brass",
               "Minamo, School at Water's Edge", "Otawara, Soaring City")
 X_TUTORS = (FINALE, CHORD, GSZ, RHYTHM, INVASION)
@@ -165,6 +169,13 @@ class Board:
     locks: dict = field(default_factory=dict)   # seat-visible opposing static effects (read_locks)
     opps: list = field(default_factory=list)    # living opponents (the lethal assignment's targets)
     cushion: dict = field(default_factory=dict)  # the mana cushion's state when a Finale step looked at it
+    interactive: bool = False                   # not goldfish: protection before the kill (strategy.PROTECT_SPELLS)
+    protected: bool = True                      # this turn's protection is cast or not wanted (evaluate: rog_protect)
+    storm: int = 0                              # our spells cast this turn (player.py 'csi_casts'): a storm floor
+    dig: dict | None = None                     # this turn's draw-the-deck state (evaluate; None: no draw-the-deck)
+    tithes: int = 0                             # opposing Smothering Tithes: {2} and two decisions per draw of ours
+    dig_seconds: float = 100.0                  # draw-the-deck wall-clock bounds (Kinnan's: 100 s dig, 180 s turn)
+    turn_seconds: float = 180.0
 
     def has(self, name: str) -> bool:
         return name in self.bf
@@ -221,7 +232,9 @@ def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
         # turn's memory, so every turn chose afresh and ties went to the table's priority)
         keep = {k: mem[k] for k in ("scan", "cmd_times", "target", "target_since") if k in mem}
         mem.clear()
-        mem.update(keep, key=key, seq0=int(getattr(ctx.req, "seq", 0) or 0), n=0, steps=0, log=[])
+        import time as _time
+        mem.update(keep, key=key, seq0=int(getattr(ctx.req, "seq", 0) or 0), n=0, steps=0, log=[],
+                   dig={"t0": _time.monotonic(), "draws": 0})
     mem["n"] += 1
     used = max(mem["n"], int(getattr(ctx.req, "seq", 0) or 0) - mem["seq0"] + 1)
     return int(ctx.p("rog_lines_budget", ctx.p("sisay_convert_budget", 496))) - used, mem
@@ -341,12 +354,16 @@ def read_board(ctx: Context, budget: int) -> Board:
     squirrels = sum(1 for p in me.battlefield if p.is_creature and ("Squirrel" in (p.subtypes or set())
                                                                     or "Squirrel" in p.name or p.name == GIRL))
     opps = [o for o in view.opponents if o.alive and o.life > 0]
+    casts = ctx.memory.__dict__.get("csi_casts") or (None, 0)
     return Board(bf=bf, hand=hand, gy=gy, command=command, library=library, library_size=int(me.library_size or 0),
                  creatures=sum(1 for p in me.battlefield if p.is_creature), squirrels=squirrels, pool=_pool(ctx),
                  taps=taps, perms={str(p.id): p for p in me.battlefield}, lives=[int(o.life) for o in opps],
                  blockers=[len(blockers_of(o)) for o in opps], land_drop=int(view.land_drops_used or 0) == 0,
                  haste_all=SAMUT in names, ability_haste=bool(names & {SHANGCHI, SAMUT}), budget=budget,
-                 choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps)
+                 choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps,
+                 interactive=not ctx.p("csi_goldfish", 0),
+                 storm=int(casts[1]) if casts[0] == view.turn else 0,
+                 tithes=sum(1 for o in opps for p in o.battlefield if p.name == "Smothering Tithe"))
 
 
 # ---- paying --------------------------------------------------------------------------------------------------------
@@ -565,21 +582,80 @@ def engines(b: Board) -> list[Engine]:
     return out
 
 
+# ---- Candelabra of Tawnos / Magus of the Candelabra: Gaea's Cradle untapped once a turn each ---------------------------
+
+def untappers(b: Board) -> list:
+    """Our untapped Candelabra of Tawnos / Magus of the Candelabra ('{X}, {T}: Untap X target lands.') that can untap
+    Gaea's Cradle now: Magus is a creature, so its {T} needs it free of summoning sickness or Shang-Chi / Samut's
+    ability haste; none under 'Can't use activated abilities' (Collector Ouphe). Empty without Cradle or with fewer
+    than two creatures (Cradle's N - 1 is the gain)."""
+    if not b.has(CRADLE) or b.creatures < 2:
+        return []
+    out = []
+    for name in UNTAPPERS:
+        for p in b.bf.get(name, []):
+            if p.tapped or any("can't use activated abilities" in str(r).lower() for r in p.rules or []):
+                continue
+            if name == MAGUS and p.summoning_sick and not b.ability_haste and not p.has("haste"):
+                continue
+            out.append(p)
+    return out
+
+
+def untap_bonus(b: Board) -> int:
+    """Mana the untappers add this turn: Gaea's Cradle's N again for X = 1 each, N - 1 net."""
+    return len(untappers(b)) * max(0, b.creatures - 1)
+
+
+def untap_step(b: Board, line: str = "") -> Step | None:
+    """Candelabra (or Magus), X = 1, target Gaea's Cradle. Cradle untapped: the payment taps Cradle itself (N green,
+    one pays X, N - 1 float) and the ability untaps it again; Cradle tapped: X from the pool or a source outside the
+    loop's reserve. The engine must offer the activation (it checks summoning sickness and the {T})."""
+    cid = _cradle_id(b)
+    if not cid:
+        return None
+    for p in untappers(b):
+        c = next((c for c in b.choices if str(c.get("id")) == str(p.id) and c.get("action") == "activate"), None)
+        if c is None:
+            continue
+        if cid in b.taps:
+            e = _entry(b, cid)
+            if e is None:
+                continue
+            pool = Counter(b.pool)
+            pool["G"] += b.creatures - 1
+            pay_ = Payment([], [e], +pool, {cid}, [])
+        else:
+            pay_ = pay_outside(b, line, "{1}") if line else pay(b, "{1}", avoid={str(p.id)})
+        if pay_ is None:
+            continue
+        return Step("untap", c, pay_, f"{p.name}: X=1, untap Gaea's Cradle (+{b.creatures - 1} mana)",
+                    targets=[cid], x=1, ability="untap")
+    return None
+
+
 # ---- the turn simulation ------------------------------------------------------------------------------------------------
 
 @dataclass
 class Plan:
     kind: str                               # "win", "dig" or "none"
     line: str                               # the engine line (or "" without one)
-    finisher: str                           # the finisher line ("finale_haste", "samut_squirrel_army", "thrasios_dig")
+    finisher: str                           # the finisher line ("finale_haste", "samut_squirrel_army", "chatter_army",
+    #                                         "thrasios_dig", "assemble")
     reason: str
     doublings: int = 0                      # Squirrel Girl activations the finisher needs
     x: int = 0                              # Finale's X (or the X of the tutor finding Samut)
     budget: int = 0                         # decisions the plan needs (estimate)
     route: str = ""                         # how Samut arrives: "Samut, Hazoret's Champion" (cast) or the tutor
+    storm: int = 0                          # Chatterstorm: storm copies (spells cast before it) the finisher needs
+    then: str = ""                          # a dig before a verified kill (draw the deck first): the kill's finisher
 
     def summary(self) -> str:
         head = {"win": "wins this turn", "dig": "digs (not a verified win)", "none": "no line this turn"}[self.kind]
+        if self.kind == "dig" and self.then:
+            head = f"digs the deck first, then wins this turn ({self.then} verified)"
+        elif self.kind == "dig" and self.finisher == "assemble":
+            head = "digs (not a verified win): assembles a finisher"
         parts = [p for p in (self.line, self.finisher) if p and p != "attack"] or (["attack"] if self.finisher else [])
         return f"{head}: {' + '.join(parts) or '-'}; {self.reason}"
 
@@ -645,6 +721,11 @@ def doublings_for(squirrels: int, extra: int) -> int:
     return max(1, math.ceil(math.log2((s + extra) / s)))
 
 
+def samut_ready(b: Board) -> bool:
+    """Samut, Hazoret's Champion (haste for our creatures) on the battlefield or in hand."""
+    return b.has(SAMUT) or SAMUT in b.hand
+
+
 def finisher_in_library(b: Board) -> list[str]:
     lib = b.library
     out = [c for c in (FINALE,) if c in lib]
@@ -652,57 +733,75 @@ def finisher_in_library(b: Board) -> list[str]:
         out.append(GIRL)                    # Finale in hand: Squirrel Girl's army then Finale's haste (tr-r04 b5cf)
     if SAMUT in lib and (b.has(GIRL) or GIRL in b.hand or GIRL in lib):
         out.append(SAMUT)
+    if GIRL in lib and samut_ready(b) and GIRL not in out:
+        out.append(GIRL)                    # Samut drawn (tr-r07 846b row 209): Squirrel Girl is the other half
+    if CHATTERSTORM in lib and (FINALE in b.hand or samut_ready(b)):
+        out.append(CHATTERSTORM)            # tokens with haste from Finale or Samut (the Witness loop's storm)
     if lib & {CHORD, RHYTHM} and (SAMUT in lib or FINALE in lib or b.has(GIRL)):
         out += sorted(lib & {CHORD, RHYTHM})
+    if GSZ in lib and GIRL in lib and samut_ready(b):
+        out.append(GSZ)
     return out
 
 
-def simulate(b: Board) -> Plan:
-    """What this turn can reach from here (see the module docstring). Mana from an engine that nets at least one
-    an iteration is limited only by the interactions left, so the checks are on attackers, colours and budget."""
-    if not b.lives:
-        return Plan("none", "", "", "no living opponent")
-    lk = b.locks or {}
-    if lk.get("deafening") and lk.get("noncreature_left", 0) >= 1:
-        clear = Board(**{**b.__dict__, "locks": {}})
-        w = next(e for e in engines(clear) if e.id == "witness_snap_cradle")
-        if w.ready and not any(e.ready for e in engines(b)):
-            for name, action in UNLOCKERS:
-                c = b.choice(name, action)
-                if c is not None and pay_outside(b, "witness_snap_cradle", "{1}{G}" if action == "activate" else "{1}{U}") is not None:
-                    return Plan("dig", "witness_snap_cradle", "unlock",
-                                f"remove Deafening Silence ({lk['deafening'][1]}) with {name} first, then the Witness loop",
-                                route=name)
-    if already_lethal(b):
-        return Plan("win", "", "attack", f"the attack already deals {attack_power(b, False)} past blockers for "
-                                         f"{sum(b.lives)} life: combat decides")
-    engs = engines(b)
-    live = [e for e in engs if e.ready]
-    eng = max(live, key=lambda e: (e.net, e.id)) if live else None
+def chatter_iters(b: Board, line: str, copies: int) -> int | None:
+    """Witness + Snap iterations before Chatterstorm has ``copies`` storm copies: each iteration casts Snap and Eternal
+    Witness (storm +2), counted from our own casts this turn (b.storm: a floor, opponents' spells only add). None when
+    the storm cannot grow (no Witness loop) and is short."""
+    short = copies - b.storm
+    if short <= 0:
+        return 0
+    if line != "witness_snap_cradle":
+        return None
+    return math.ceil(short / 2)
+
+
+def chatter_ok(b: Board) -> bool:
+    """Chatterstorm ({1}{G}, sorcery: one 1/1 Squirrel and a copy per spell cast before it) can make attackers: in hand,
+    allowed under the opposing locks, tokens untapped."""
+    return CHATTERSTORM in b.hand and not noncreature_ok(b, CHATTERSTORM) and not tokens_enter_tapped(b)
+
+
+def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: list[str]) -> Plan | None:
+    """A kill this turn with exact arithmetic (Finale of Devastation; Samut with the Squirrel army; Samut with
+    Chatterstorm's storm tokens), a terminal 'none' (the kill exists but the interactions do not cover it), or None."""
     unbounded = eng is not None
-    line = eng.id if eng else ""
-    reasons = [f"{e.id}: {e.why}" for e in engs if not e.ready and e.why and not e.why.startswith("missing")]
-    per_iter = COST.get({"witness_snap_cradle": "snap", "oboro_talon_cradle": "oboro"}.get(line, "squirrel"), 5) * 2
     lives_max = max(b.lives)
-    # Finale of Devastation in hand: X >= 10 and >= every life total; Squirrel Girl's tokens add hasty attackers
+    lk = b.locks or {}
+    # Finale of Devastation in hand: X >= 10 and >= every life total; Squirrel Girl's or Chatterstorm's tokens add
+    # hasty attackers
     if FINALE in b.hand:
         x = max(10, lives_max)
-        short = finale_need(b) - (attackers_now(b, True) + 1)
+        # the Witness loop between Snap and the recast (tr-r07 13f8 RogThras1 rows 471-476: 'Finale X=27: 8 attackers'
+        # while Witness was on the battlefield, 7 once Snap had bounced it, and the verified kill became a dig): the
+        # bounced Witness is the loop's next cast and an attacker under Finale's haste
+        pending = 1 if (line == "witness_snap_cradle" and WITNESS in b.hand and not b.has(WITNESS)) else 0
+        short = finale_need(b) - (attackers_now(b, True) + 1 + pending)
         d = doublings_for(b.squirrels, short) if short > 0 and b.has(GIRL) and not tokens_enter_tapped(b) else 0
-        if short <= 0 or d:
-            mana = 2 + x + 4 * d
-            have = b.mana_total()
-            if not unbounded and have >= mana and not d and finale_payment(b, x) is None:
+        chat, storm, s_iters = False, 0, 0
+        if short > 0 and not d and chatter_ok(b) and not lk.get("deafening"):
+            # Chatterstorm: one Squirrel and a copy per earlier spell this turn; Finale gives them haste
+            got = chatter_iters(b, line, short - 1)
+            if got is not None and (unbounded or got == 0):
+                chat, storm, s_iters = True, short - 1, got
+        if short <= 0 or d or chat:
+            mana = 2 + x + 4 * d + (2 if chat else 0)
+            have = b.mana_total() + untap_bonus(b)
+            if not unbounded and have >= mana and not d and not chat and finale_payment(b, x) is None:
                 # the mana is there only by tapping the attackers (tr-r07 d0d9 row 375): counted after the payment
                 reasons.append(f"Finale X={x}: {have} mana only by tapping attackers it needs "
                                f"({finale_need(b)} needed past blockers)")
             elif unbounded or have >= mana:
                 iters = 0 if have >= mana else math.ceil((mana - have) / max(1, eng.net))
-                need = COST["finale"] + d * COST["squirrel"] + iters * per_iter + COST["attack"]
+                iters = max(iters, s_iters)
+                need = COST["finale"] + d * COST["squirrel"] + iters * per_iter + COST["attack"] + \
+                    ((COST["cast"] + short) if chat else 0)
+                how = f"; Chatterstorm with {storm} storm copies" if chat else ""
                 if need <= b.budget:
                     return Plan("win", line if iters else "", "finale_haste",
-                                f"Finale X={x}: {attackers_now(b, True) + 1 + (2 ** d - 1) * max(1, b.squirrels) * (d > 0)} "
-                                f"attackers for {finale_need(b)} needed; {d} doublings, {iters} iterations", d, x, need)
+                                f"Finale X={x}: {attackers_now(b, True) + 1 + pending + (2 ** d - 1) * max(1, b.squirrels) * (d > 0)} "
+                                f"attackers for {finale_need(b)} needed; {d} doublings, {iters} iterations{how}", d, x,
+                                need, storm=storm)
                 return Plan("none", line, "finale_haste", f"interaction budget: Finale needs about {need}, "
                                                           f"{b.budget} left", d, x, need)
         elif short > 0:
@@ -734,8 +833,11 @@ def simulate(b: Board) -> Plan:
         for _ in range(3):
             d = doublings_for(b.squirrels, extra + ((4 * d + route_cost) if grant else 0))
         mana = 4 * d + route_cost
-        have = b.mana_total(creature_ability=True)
+        have = b.mana_total(creature_ability=True) + untap_bonus(b)
         pay_why = "" if grant else army_unpayable(b, d)
+        if pay_why and untap_bonus(b):
+            # Candelabra / Magus untapping Gaea's Cradle between activations: N - 1 more green each (primer gap 4.3)
+            pay_why = army_unpayable(replace(b, pool=b.pool + Counter({"G": untap_bonus(b)})), d)
         if pay_why:
             reasons.append(f"Squirrel army: {pay_why}")
         elif unbounded or have >= mana:
@@ -750,8 +852,128 @@ def simulate(b: Board) -> Plan:
             reasons.append(f"Squirrel army needs about {need} interactions, {b.budget} left")
         else:
             reasons.append(f"Squirrel army: {mana} mana needed, {have} available and no engine")
+    # Samut's haste with Chatterstorm's storm tokens (the Witness loop casts two spells an iteration)
+    if chatter_ok(b) and samut_ready(b) and unbounded and not lk.get("deafening") and \
+            (b.haste_all or pay_outside(b, line, "{1}{R}") is not None):
+        tokens = 0 if lethal_now(b, True) else max(1, sum(b.lives) - attack_power(b, True)) + sum(b.blockers)
+        got = chatter_iters(b, line, tokens - 1)
+        if tokens and got is not None:
+            need = got * per_iter + 2 * COST["cast"] + tokens + COST["attack"]
+            if need <= b.budget:
+                return Plan("win", line, "chatter_army", f"Chatterstorm with {tokens - 1} storm copies: {tokens} hasty "
+                                                         f"Squirrels for {sum(b.lives)} life past blockers; {got} "
+                                                         f"iterations" + ("" if b.haste_all else "; cast Samut"),
+                            budget=need, storm=tokens - 1, route="" if b.haste_all else SAMUT)
+            reasons.append(f"Chatterstorm army needs about {need} interactions, {b.budget} left")
+    return None
+
+
+def draw_cost(b: Board, eng: Engine, per_iter: int) -> int:
+    """Decisions one Thrasios draw costs: its activation, resolution and scry, the iterations that make its {4} and
+    the opposing Smothering Tithe taxes it triggers ({2} and a pass and an answer each)."""
+    mana = 4 + 2 * b.tithes
+    return COST["thrasios"] + 2 * b.tithes + math.ceil(mana / max(1, eng.net)) * per_iter
+
+
+def _elapsed(b: Board) -> float:
+    import time as _time
+    t0 = (b.dig or {}).get("t0")
+    return 0.0 if t0 is None else _time.monotonic() - float(t0)
+
+
+def draw_deck(b: Board, eng: Engine, line: str, per_iter: int, win: Plan) -> Plan | None:
+    """Parity with Kinnan's rule (Joe, 19 Dec 2026: 'draw the whole deck'): with an unbounded engine, Thrasios and a
+    kill verified this turn, Thrasios draws until the library is empty or a bound: the interactions left (the kill's
+    own estimate and cushion.MARGIN kept), 100 s of the turn (the stall watchdog: Kinnan's dig bound). The stop is
+    recorded in b.dig (evaluate's per-turn state); then the kill. None: no dig (the kill goes now)."""
+    st = b.dig
+    if st is None or st.get("stop") or line not in CUSHION_LINES:
+        # the Squirrel engine's mana is its attackers (Squirrels, Enduring Vitality): its kill goes now
+        return None
+    if not (b.has(THRASIOS) or b.castable(THRASIOS) is not None):
+        return None
+    from . import cushion
+    per = draw_cost(b, eng, per_iter)
+    why = ""
+    if b.library_size <= 0:
+        why = "library empty"
+    elif b.budget - per < win.budget + cushion.MARGIN:
+        why = f"interaction budget: {b.budget} left, a draw costs about {per}, the kill keeps {win.budget} + " \
+              f"{cushion.MARGIN}"
+    elif b.dig_seconds and _elapsed(b) > b.dig_seconds:
+        why = f"wall time: {_elapsed(b):.0f} s of this turn spent, the dig stops at {b.dig_seconds:.0f} s so the " \
+              f"kill finishes inside the stall watchdog"
+    if why:
+        st.update(stop=why, library=b.library_size, budget=b.budget, seconds=round(_elapsed(b), 1))
+        return None
+    return Plan("dig", line, "thrasios_dig", f"{b.library_size} cards left, about {per} decisions a draw; then "
+                                             f"{win.reason}", win.doublings, win.x, win.budget, win.route,
+                storm=win.storm, then=win.finisher)
+
+
+def assemble(b: Board, line: str) -> Plan | None:
+    """An unbounded engine and half of the Samut + Squirrel Girl finisher: the other half from the hand (cast it) or a
+    creature tutor in hand (tr-r07 846b row 209: Samut drawn, Green Sun's Zenith in hand, Squirrel Girl in the
+    library; the plan said 'no finisher left' and the reference cast Shang-Chi). A dig plan whose step is that cast
+    (assemble_step), paid from the loop's mana."""
+    want = ""
+    if samut_ready(b) and not b.has(GIRL):
+        want = GIRL
+    elif b.has(GIRL) and not samut_ready(b) and SAMUT in b.library:
+        want = SAMUT
+    if not want:
+        return None
+    if want in b.hand:
+        return Plan("dig", line, "assemble", f"cast {want} (the other half of Samut + Squirrel Girl)", route=want)
+    for t in (GSZ, CHORD, RHYTHM, INVASION):
+        tt = table()[1].get(t)
+        if t in b.hand and tt is not None and want in b.library and tutor_finds(tt, want, b.catalogue) \
+                and not noncreature_ok(b, t, _mv(b, want)):
+            return Plan("dig", line, "assemble", f"{t} X={_mv(b, want)} for {want} (Samut + Squirrel Girl)",
+                        x=_mv(b, want), route=t)
+    return None
+
+
+def simulate(b: Board) -> Plan:
+    """What this turn can reach from here (see the module docstring). Mana from an engine that nets at least one
+    an iteration is limited only by the interactions left, so the checks are on attackers, colours and budget."""
+    if not b.lives:
+        return Plan("none", "", "", "no living opponent")
+    lk = b.locks or {}
+    if lk.get("deafening") and lk.get("noncreature_left", 0) >= 1:
+        clear = Board(**{**b.__dict__, "locks": {}})
+        w = next(e for e in engines(clear) if e.id == "witness_snap_cradle")
+        if w.ready and not any(e.ready for e in engines(b)):
+            for name, action in UNLOCKERS:
+                c = b.choice(name, action)
+                if c is not None and pay_outside(b, "witness_snap_cradle", "{1}{G}" if action == "activate" else "{1}{U}") is not None:
+                    return Plan("dig", "witness_snap_cradle", "unlock",
+                                f"remove Deafening Silence ({lk['deafening'][1]}) with {name} first, then the Witness loop",
+                                route=name)
+    if already_lethal(b):
+        return Plan("win", "", "attack", f"the attack already deals {attack_power(b, False)} past blockers for "
+                                         f"{sum(b.lives)} life: combat decides")
+    engs = engines(b)
+    live = [e for e in engs if e.ready]
+    eng = max(live, key=lambda e: (e.net, e.id)) if live else None
+    unbounded = eng is not None
+    line = eng.id if eng else ""
+    reasons = [f"{e.id}: {e.why}" for e in engs if not e.ready and e.why and not e.why.startswith("missing")]
+    per_iter = COST.get({"witness_snap_cradle": "snap", "oboro_talon_cradle": "oboro"}.get(line, "squirrel"), 5) * 2
+    kill = _kill_plan(b, eng, line, per_iter, reasons)
+    if kill is not None and kill.kind == "win":
+        if unbounded:
+            dig = draw_deck(b, eng, line, per_iter, kill)
+            if dig is not None:
+                return dig
+        return kill
+    if kill is not None:
+        return kill
     # the Thrasios dig: unbounded mana and a finisher still in the library
     if unbounded:
+        asm = assemble(b, line)
+        if asm is not None:
+            return asm
         thr = b.has(THRASIOS) or THRASIOS in b.command or THRASIOS in b.hand
         fins = finisher_in_library(b)
         if not thr:
@@ -761,6 +983,12 @@ def simulate(b: Board) -> Plan:
                 if FINALE in b.hand else ""
             return Plan("none", line, "thrasios_dig", "engine assembled; no finisher left in the library "
                                                       f"(Finale of Devastation, Samut with Squirrel Girl){held}")
+        if b.dig is not None and b.dig.get("stop"):
+            return Plan("none", line, "thrasios_dig", f"the dig has stopped this turn: {b.dig['stop']}")
+        if b.dig is not None and b.dig_seconds and _elapsed(b) > b.dig_seconds:
+            b.dig.update(stop=f"wall time: {_elapsed(b):.0f} s of this turn spent (no kill found)",
+                         library=b.library_size, budget=b.budget)
+            return Plan("none", line, "thrasios_dig", f"the dig has stopped this turn: {b.dig['stop']}")
         draws = max(0, b.library_size - DIG_RESERVE)
         expected = math.ceil((draws + 1) / (len(set(fins)) + 1))
         need = expected * (COST["thrasios"] + math.ceil(per_iter * 4 / max(1, eng.net) / 2))
@@ -1127,6 +1355,106 @@ def finale_held(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommenda
     return out
 
 
+def engine_line(b: Board) -> str:
+    """The unbounded engine on the board (the best net), or ''."""
+    live = [e for e in engines(b) if e.ready]
+    return max(live, key=lambda e: (e.net, e.id)).id if live else ""
+
+
+def protect_step(b: Board, plan: Plan) -> Step | None:
+    """Interactive games only (Kinnan's rule, Joe 19 Dec 2026: 'protection first in interactive'): a one-turn
+    protection spell (strategy.PROTECT_SPELLS: Silence, Veil of Summer; the list holds Veil) cast before the kill's
+    loop or finisher, once a turn, paid outside the loop's reserve, with an unbounded engine running (its mana pays
+    for it; finite mana stays for the kill). Not under Deafening Silence (the turn's one noncreature spell is the
+    kill's)."""
+    if not b.interactive or b.protected:
+        return None
+    if plan.kind not in ("win", "dig") or plan.finisher in ("attack", "unlock"):
+        return None
+    eline = plan.line or engine_line(b)
+    if not eline or (b.locks or {}).get("deafening"):
+        return None
+    from .strategy import PROTECT_SPELLS
+    for name in sorted(PROTECT_SPELLS):
+        if name not in b.hand or noncreature_ok(b, name):
+            continue
+        c = b.castable(name)
+        p = pay_outside(b, eline, _cost_of(b, name) or "{G}") if c is not None else None
+        if p is not None:
+            return Step("protect", c, p, f"{name} before the kill (interactive: protection first)")
+    return None
+
+
+def bodies_allowed(b: Board, plan: Plan) -> bool:
+    """Creatures before the kill only inside the turn's bounds: the kill's estimate and cushion.MARGIN kept of the
+    interactions, and Kinnan's 180 s turn bound (bench drawall-k4: with the deck in hand every step is slow)."""
+    from . import cushion
+    if b.dig is None:
+        return False
+    if b.budget - COST["cast"] < plan.budget + cushion.MARGIN:
+        return False
+    return not (b.turn_seconds and _elapsed(b) > b.turn_seconds)
+
+
+def body_step(b: Board, line: str, keep, why: str) -> Step | None:
+    """A creature from hand cast with the engine's mana (Joe's Kinnan rule for every deck: 'play all the creatures
+    they can saving 2 green for finale'): cheapest first, paid outside the loop's reserve and never by an attacker,
+    and only when ``keep(payment)`` says the finisher's reserve is still there; each card tried once a turn. Not a
+    goldfish interaction card (Collector Ouphe would switch off our own artifacts), a control-exchange creature
+    (Gilded Drake), an X-cost creature, or the Witness loop's own Witness."""
+    from .goldfish import interaction_cards
+    inter = interaction_cards()
+    tried = b.dig.setdefault("bodies", []) if b.dig is not None else []
+    avoid = attacker_ids(b) | x_suspects(b)
+    for h in sorted(b.hand, key=lambda h: (_mv(b, h), h)):
+        if h in tried or h in inter or h in (SNAP, WITNESS) or not _is_creature(b, h):
+            continue
+        cost = _cost_of(b, h)
+        e = (b.catalogue.get(h) if b.catalogue is not None else None) or {}
+        if not cost or "X" in cost or any("exchange control" in str(r).lower() for r in e.get("rules") or []):
+            continue
+        c = b.castable(h)
+        p = pay_outside(b, line, cost, avoid=avoid) if c is not None else None
+        if p is None or not keep(p):
+            continue
+        tried.append(h)
+        return Step("body", c, p, f"cast {h} {why}")
+    return None
+
+
+def chatter_step(b: Board, line: str) -> Step | None:
+    """Chatterstorm from the loop's mana: one Squirrel and a copy per spell cast before it this turn."""
+    c = b.castable(CHATTERSTORM)
+    p = pay_outside(b, line, "{1}{G}") if c is not None else None
+    if p is None:
+        return None
+    return Step("chatter", c, p, f"Chatterstorm: at least {b.storm + 1} Squirrels (storm {b.storm} from our casts)")
+
+
+def assemble_step(b: Board, plan: Plan) -> Step | str:
+    """Cast the missing half of Samut + Squirrel Girl, or the creature tutor that finds it (X = its mana value), from
+    the loop's mana; while it cannot be paid, Candelabra or the loop makes the mana."""
+    line = plan.line
+    if plan.route in (GIRL, SAMUT):
+        c = b.castable(plan.route)
+        p = pay_outside(b, line, _cost_of(b, plan.route)) if c is not None else None
+        if p is not None:
+            return Step("cast", c, p, f"cast {plan.route} (Samut + Squirrel Girl)")
+    else:
+        t = table()[1].get(plan.route)
+        target = GIRL if samut_ready(b) else SAMUT
+        c = b.castable(plan.route) if t is not None else None
+        p = pay_outside(b, line, t.cost, x=plan.x, avoid=x_suspects(b)) if c is not None else None
+        if p is not None:
+            return Step("tutor", c, p, f"{plan.route} X={plan.x} for {target} (Samut + Squirrel Girl)",
+                        names=[target], x=plan.x)
+    u = untap_step(b, line)
+    if u is not None:
+        return u
+    step = engine_step(b, line)
+    return step if isinstance(step, Step) else f"{plan.reason}: cannot be paid ({step})"
+
+
 def next_step(b: Board, plan: Plan) -> Step | str:
     """The plan's next action (the simulation's first step), or the reason there is none."""
     line = plan.line
@@ -1144,13 +1472,33 @@ def next_step(b: Board, plan: Plan) -> Step | str:
     land = land_step(b)
     if land is not None:
         return land
-    if plan.finisher == "finale_haste":
+    prot = protect_step(b, plan)
+    if prot is not None:
+        return prot
+    if plan.finisher == "assemble":
+        return assemble_step(b, plan)
+    if plan.kind == "win" and plan.finisher == "finale_haste":
         c = b.castable(FINALE)
+        if line == "witness_snap_cradle" and WITNESS in b.hand and not b.has(WITNESS):
+            # the bounced Witness first (tr-r07 13f8 row 476): the loop's next cast and an attacker under the haste
+            step = engine_step(b, line)
+            if isinstance(step, Step):
+                return step
         short = finale_need(b) - (attackers_now(b, True) + 1)
         if short > 0 and b.has(GIRL) and not tokens_enter_tapped(b):
             s = squirrel_step(b, line)
             if s is not None:
                 return s
+        if short > 0 and chatter_ok(b):
+            if b.storm >= short - 1:
+                s = chatter_step(b, line)
+                if s is not None:
+                    return s
+            elif line:
+                step = engine_step(b, line)
+                if isinstance(step, Step):
+                    step.text += f" (storm {b.storm} of {short - 1} for Chatterstorm)"
+                    return step
         if c is not None and short <= 0:
             cline = line or cushion_line(b)
             build, cwhy = finale_cushion(b, cline)
@@ -1159,15 +1507,32 @@ def next_step(b: Board, plan: Plan) -> Step | str:
                 if isinstance(step, Step):
                     step.text += f" (mana cushion: {cwhy})"
                     return step
+            eline = line or engine_line(b)
+            if eline and bodies_allowed(b, plan):
+                attackers = attacker_ids(b) | x_suspects(b)
+                x_min = plan.x or 10
+
+                def keep(p, attackers=attackers, x_min=x_min):
+                    # Finale's {G}{G} and the lethal X still payable without an attacker after this body
+                    return pay(b, "{X}{G}{G}", x=x_min, avoid=attackers | p.used, pool=p.pool, used=p.used) is not None
+                bs = body_step(b, eline, keep, f"before Finale: one more hasty +X/+X attacker ({{G}}{{G}} and X={x_min} "
+                                               "kept)")
+                if bs is not None:
+                    return bs
             got = finale_payment(b, plan.x)
             if got is not None:
                 x, p = got
                 target = next((n for n in (SAMUT, GIRL, VITALITY, WITNESS) if n in b.library), "")
                 return Step("finale", c, p, f"Finale of Devastation X={x} (creatures +{x}/+{x}, haste; "
                                             f"cushion: {cwhy})", names=[target] if target else [], x=x)
-        return engine_step(b, line) if line else "Finale cannot be paid yet without tapping its attackers, and " \
-                                                 "no engine runs"
-    if plan.finisher == "samut_squirrel_army":
+            u = untap_step(b, line)
+            if u is not None:
+                return u
+        if line:
+            return engine_step(b, line)
+        u = untap_step(b, line)
+        return u if u is not None else "Finale cannot be paid yet without tapping its attackers, and no engine runs"
+    if plan.kind == "win" and plan.finisher == "samut_squirrel_army":
         if not b.haste_all:
             if plan.route and plan.route != SAMUT:
                 c = b.castable(plan.route)
@@ -1190,8 +1555,34 @@ def next_step(b: Board, plan: Plan) -> Step | str:
         s = squirrel_step(b, line, protect=True)
         if s is not None:
             return s
+        u = untap_step(b, line)
+        if u is not None:
+            return u
         return engine_step(b, line) if line and line != "squirrel_vitality_shangchi" else \
             "Squirrel Girl's activation cannot be paid"
+    if plan.kind == "win" and plan.finisher == "chatter_army":
+        if not b.haste_all:
+            c = b.castable(SAMUT)
+            p = pay_outside(b, line, "{1}{R}") if c is not None else None
+            if p is not None:
+                return Step("cast", c, p, "cast Samut, Hazoret's Champion (haste for the storm Squirrels)")
+            step = engine_step(b, line)
+            return step if isinstance(step, Step) else "Samut, Hazoret's Champion cannot be cast"
+        if lethal_now(b, True):
+            return Step("attack", None, None, f"attack: {attack_power(b, True)} hasty power kills every opponent "
+                                              f"({sum(b.lives)} life)")
+        if line == "witness_snap_cradle" and WITNESS in b.hand and not b.has(WITNESS):
+            step = engine_step(b, line)
+            if isinstance(step, Step):
+                return step
+        if b.storm >= plan.storm and chatter_ok(b):
+            s = chatter_step(b, line)
+            if s is not None:
+                return s
+        step = engine_step(b, line)
+        if isinstance(step, Step):
+            step.text += f" (storm {b.storm} of {plan.storm} for Chatterstorm)"
+        return step
     if plan.kind == "dig":
         if b.has(GIRL) and line in ("witness_snap_cradle", "oboro_talon_cradle", "squirrel_vitality_shangchi") \
                 and b.squirrels < 32:
@@ -1210,20 +1601,36 @@ def next_step(b: Board, plan: Plan) -> Step | str:
                     return Step("cast", c, p, "cast Thrasios, Triton Hero (the dig's outlet)")
             step = engine_step(b, line)
             return step if isinstance(step, Step) else f"Thrasios cannot be cast ({step})"
-        if b.library_size <= DIG_RESERVE:
+        floor = 0 if plan.then else DIG_RESERVE
+        if b.library_size <= floor:
             return f"the library is down to {b.library_size}: no more Thrasios draws"
-        # the loop first while the pool cannot pay a draw; then draws from the pool (and spare sources)
-        step = engine_step(b, line) if line != "squirrel_vitality_shangchi" else None
-        if isinstance(step, Step) and sum(b.pool.values()) < 4 + engine_reserve(b, line):
-            return step
-        c = b.choice(THRASIOS, "activate")
         keep = engine_reserve(b, line)
+        if plan.then and line in CRADLE_LINES and engines_net(b, line) < 3:
+            # a cheap creature from the drawn cards raises Gaea's Cradle's N, so every later draw costs fewer
+            # iterations (bodies are the kill's next step anyway)
+            bs = body_step(b, line, lambda p: sum(p.pool.values()) >= keep,
+                           "during the dig: Gaea's Cradle makes one more an iteration")
+            if bs is not None:
+                return bs
+        # the loop first while the pool cannot pay a draw (and its opposing taxes); then draws from the pool
+        step = engine_step(b, line) if line != "squirrel_vitality_shangchi" else None
+        if sum(b.pool.values()) < 4 + 2 * b.tithes + keep:
+            u = untap_step(b, line)
+            if u is not None:
+                return u
+            if isinstance(step, Step):
+                return step
+        c = b.choice(THRASIOS, "activate")
         if c is not None:
             p = pay_outside(b, line, "{4}", creature_ability=True)
-            if p is not None and (sum(p.pool.values()) >= keep or not isinstance(step, Step)):
+            if p is not None and (sum(p.pool.values()) >= keep + 2 * b.tithes or not isinstance(step, Step)):
                 return Step("thrasios", c, p, "Thrasios: scry 1, then a land or a draw", ability="scry")
         return step if step is not None else engine_step(b, line)
     return plan.reason
+
+
+def engines_net(b: Board, line: str) -> int:
+    return next((e.net for e in engines(b) if e.id == line), 0)
 
 
 def _commander_cost(b: Board, name: str) -> str:
@@ -1296,27 +1703,53 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     b = read_board(ctx, left)
     if not ctx.p("csi_cushion", 1):
         b.cushion = {"off": True}
+    b.protected = bool(mem.get("protected")) or not ctx.p("rog_protect", 1)
+    if ctx.p("rog_draw_deck", 1):
+        b.dig = mem.setdefault("dig", {"draws": 0})
+        b.dig_seconds = float(ctx.p("rog_dig_seconds", 100.0))
+        b.turn_seconds = float(ctx.p("rog_turn_seconds", 180.0))
     _commander_tax(ctx, b, mem)
     retry = _x_retry(spec, ctx, mem, b)
     if retry:
         return retry
+    stopped = bool((b.dig or {}).get("stop"))
     plan = simulate(b)
+    dig_rec = _dig_record(b, stopped)
+    latched = ""
+    if plan.kind == "win" or plan.then:
+        if plan.finisher != "attack":
+            # a verified kill this turn: remembered so a state inside the loop's iteration (Witness bounced by Snap)
+            # cannot turn it into a dig or a development play (I-030: tr-r07 13f8 RogThras1 rows 471-476)
+            mem["latch"] = {"line": plan.line or engine_line(b), "finisher": plan.then or plan.finisher, "n": 0,
+                            "reason": plan.reason}
+    elif mem.get("latch") and plan.finisher != "assemble":
+        lt = mem["latch"]
+        step0 = engine_step(b, lt["line"]) if lt.get("line") and lt["n"] < LATCH_STEPS and \
+            any(e.id == lt["line"] and e.ready for e in engines(b)) else None
+        if isinstance(step0, Step):
+            lt["n"] += 1
+            latched = f"latched kill ({lt['finisher']}, step {lt['n']} of {LATCH_STEPS}): {plan.summary()}"
+            plan = Plan("win", lt["line"], lt["finisher"], f"the verified kill continues: {lt['reason']}")
+        else:
+            mem["log"].append(f"T{view.turn} latched kill dropped: {plan.summary()}")
+            mem["latch"] = None
     mem["plan"] = plan.summary()
     if plan.kind == "none":
         if mem.get("active"):
             mem["active"] = False
             mem["log"].append(f"T{view.turn} abandoned: {plan.reason}")
-        _record(ctx, {"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind})
+        _record(ctx, dict({"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind}, **dig_rec))
         return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan) or land_order(spec, ctx, b))
     if plan.finisher == "attack":
         # already lethal on board: the reference pilot's attack and csi/combat.py's split take it from here
         _record(ctx, {"plan": plan.summary(), "line": None, "kind": plan.kind})
         return with_finale_veto(spec, ctx, b, [])
-    step = next_step(b, plan)
+    step = engine_step(b, plan.line) if latched else next_step(b, plan)
     if isinstance(step, str):
         mem["active"] = False
         mem["log"].append(f"T{view.turn} abandoned ({plan.line or plan.finisher}): {step}")
-        _record(ctx, {"plan": plan.summary(), "abandoned": step, "line": plan.line, "finisher": plan.finisher})
+        _record(ctx, dict({"plan": plan.summary(), "abandoned": step, "line": plan.line, "finisher": plan.finisher},
+                          **dig_rec))
         return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan))
     if step.kind == "squirrel" and plan.finisher == "samut_squirrel_army":
         # the same activation twice must raise the hasty power: the goal test (lethal_now) is what it feeds
@@ -1329,23 +1762,28 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                               f"({last} -> {power})")
             _record(ctx, {"plan": plan.summary(), "abandoned": "an activation did not raise the hasty power"})
             return with_finale_veto(spec, ctx, b, [])
-    # progress guard: the plan's own measure must move within a few steps (never an open-ended loop)
-    prog = (len(b.hand) + sum(b.pool.values()) // 4, b.squirrels, b.creatures, -b.library_size)
-    hist = mem.setdefault("prog", [])
-    hist.append(prog)
-    if len(hist) > 24 and max(hist[-24:]) <= hist[-25]:
-        mem["active"] = False
-        mem["log"].append(f"T{view.turn} abandoned: no progress in 24 steps")
-        _record(ctx, {"plan": plan.summary(), "abandoned": "no progress in 24 steps"})
-        return with_finale_veto(spec, ctx, b, [])
+    if step.kind in LOOP_STEPS:
+        # progress guard: the plan's own measure must move within a few steps (never an open-ended loop). One-off
+        # steps (a creature, protection, Chatterstorm, Candelabra, Finale, a tutor) are finite by themselves: a run of
+        # creatures cast before Finale lowers the hand and the pool and is no stall
+        prog = (len(b.hand) + sum(b.pool.values()) // 4, b.squirrels, b.creatures, -b.library_size)
+        hist = mem.setdefault("prog", [])
+        hist.append(prog)
+        if len(hist) > 24 and max(hist[-24:]) <= hist[-25]:
+            mem["active"] = False
+            mem["log"].append(f"T{view.turn} abandoned: no progress in 24 steps")
+            _record(ctx, {"plan": plan.summary(), "abandoned": "no progress in 24 steps"})
+            return with_finale_veto(spec, ctx, b, [])
     mem["active"] = True
     mem["steps"] = mem.get("steps", 0) + 1
     mem["step"] = {"kind": step.kind, "targets": list(step.targets), "names": list(step.names), "x": step.x,
                    "colours": list(step.payment.colours if step.payment else []), "ability": step.ability,
                    "card": str((step.choice or {}).get("name") or ""), "n": 0}
     feats = {"csi_level": 3, "rog_lines": plan.summary()}
-    _record(ctx, {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line,
-                  "finisher": plan.finisher})
+    rec = {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line, "finisher": plan.finisher}
+    if latched:
+        rec["latched"] = latched
+    _record(ctx, dict(rec, **dig_rec))
     reason = f"rog lines: {step.text} ({plan.summary()})"
     if step.kind == "attack":
         # the attack is lethal: go to combat (the declaration is csi/combat.py's lethal split)
@@ -1355,9 +1793,18 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["tutor"] = {"by": card, "want": list(step.names), "line": plan.finisher, "turn": view.turn}
         mem["xcast"] = {"card": card, "x": step.x, "target": (step.names or [""])[0], "tries": 1, "turn": view.turn,
                         "plan": step.payment.plan if step.payment else "", "min_x": step.x}
+    if step.kind == "untap":
+        mem["untap"] = {"turn": view.turn, "target": step.targets[0], "card": mem["step"]["card"], "done": False}
+    if step.kind == "protect":
+        mem["protected"] = mem["step"]["card"]
+        if b.dig is not None:
+            b.dig["protected"] = mem["step"]["card"]
+    if step.kind == "thrasios" and b.dig is not None:
+        b.dig["draws"] = int(b.dig.get("draws", 0)) + 1
+    from . import cushion as _cushion
     if b.cushion and not b.cushion.get("off"):
         _cushion_note(ctx, b)
-        from . import cushion as _cushion
+    if b.cushion and not b.cushion.get("off") or (plan.line and plan.kind in ("win", "dig")):
         _cushion.loop_running(ctx, "rogthras", {"G": 2})   # opposing taxes are paid from the pool (c145)
     if step.kind == "finale":
         mem["finale_turn"] = view.turn
@@ -1365,6 +1812,22 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "pending": True}
     card = str((step.choice or {}).get("name") or "")
     return [spec.rec(step.action(), SCORE, reason, combo_intent=_intent(mem, card, step.ability), **feats)]
+
+
+LATCH_STEPS = 8             # loop steps a latched verified kill may take while the re-check does not see it
+LOOP_STEPS = ("snap", "witness", "oboro", "talon", "squirrel", "thrasios")
+
+
+def _dig_record(b: Board, stopped_before: bool) -> dict[str, Any]:
+    """The draw-the-deck state for the decision record (like Kinnan's kinnan_dig record): draws, and once stopped the
+    reason, the library, the interactions left and the seconds of the turn."""
+    st = b.dig
+    if not st or (not st.get("draws") and not st.get("stop")):
+        return {}
+    out = {k: st[k] for k in ("draws", "stop", "library", "budget", "seconds", "protected") if k in st}
+    if st.get("stop") and not stopped_before:
+        out["stopped_now"] = True
+    return {"dig": out}
 
 
 def enters_tapped(b: Board, name: str) -> bool:
@@ -1479,7 +1942,8 @@ def _hold_stack(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommenda
     if not isinstance(top, dict) or str(top.get("owner") or "") != ctx.view.me.name:
         return []
     src = str(top.get("source_card") or top.get("name") or "")
-    if src in (SNAP, WITNESS, OBORO, TALON, GIRL, THRASIOS, FINALE, SAMUT, NANTUKO):
+    if src in (SNAP, WITNESS, OBORO, TALON, GIRL, THRASIOS, FINALE, SAMUT, NANTUKO, CANDELABRA, MAGUS, CHATTERSTORM,
+               "Veil of Summer", "Silence") or src == str((mem.get("step") or {}).get("card") or "~"):
         return [spec.rec({"choice": "no"}, SCORE, f"rog lines: let {src} resolve", csi_level=3)]
     return []
 
@@ -1494,6 +1958,19 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
     """Answers to the prompts that follow our own steps and planned tutors; None when the prompt is not ours."""
     msg = (ctx.req.message or "").lower()
     kind = ctx.kind
+    # Candelabra of Tawnos / Magus of the Candelabra: X = 1, the target Gaea's Cradle (601.2b-c: X, then targets,
+    # then the payment that taps Cradle itself)
+    un = mem.get("untap")
+    if un and un.get("turn") == ctx.view.turn and not un.get("done"):
+        card = str(un.get("card") or "").lower()
+        if kind == "amount" and "{x}" in msg and (not card or card in msg or "source:" not in msg):
+            return [spec.rec({"amount": 1}, 1000.0, f"rog lines: {un.get('card')} X=1 (untap Gaea's Cradle)",
+                             csi_level=2)]
+        if kind == "target" and "land" in msg and ctx.choices:
+            c = next((c for c in ctx.choices if str(c.get("id") or "") == un.get("target")), None)
+            if c is not None:
+                un["done"] = True
+                return _pick(ctx, spec, c, f"{un.get('card')} untaps Gaea's Cradle")
     # X-cost tutors: the X planned at the cast
     xc = mem.get("xcast")
     if kind == "amount" and xc and xc.get("turn") == ctx.view.turn and xc.get("x") is not None \
@@ -1904,7 +2381,8 @@ def mana_per_turn(b: Board) -> int:
             n += b.creatures
         elif p.is_land or any(re.match(r"^\{T\}[^:]*: Add", str(r)) for r in (p.rules or [])):
             n += 1
-    return n
+    # Candelabra of Tawnos / Magus of the Candelabra untap Gaea's Cradle once each: N - 1 more (primer gap 4.3)
+    return n + untap_bonus(b)
 
 
 def _draw_cost(b: Board, line: Line, pc: str, tutors: dict) -> float:
@@ -2134,6 +2612,11 @@ def land_choice(b: Board, want_blue: bool = False) -> tuple[dict[str, Any], str]
 def mana_card(b: Board, name: str) -> str:
     """'free' for a rock that pays for itself this turn (a Mox, Sol Ring), 'rock'/'dork' for other mana permanents,
     '' otherwise (Lotus Petal, Elvish Spirit Guide and other one-shot mana are not development)."""
+    if name == CANDELABRA:
+        # {1}: with Gaea's Cradle and two creatures its X = 1 untap pays for itself this turn (N - 1 more)
+        return "free" if b.has(CRADLE) and b.creatures >= 2 else ("rock" if b.has(CRADLE) else "")
+    if name == MAGUS:
+        return "dork" if b.has(CRADLE) or CRADLE in b.hand else ""
     e = (b.catalogue.get(name) if b.catalogue is not None else None) or {}
     types = e.get("types") or []
     if "Land" in types or not ({"Artifact", "Creature"} & set(types)):
@@ -2348,6 +2831,17 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 return done(act_of(c, p), f"cast {card} (a creature for Gaea's Cradle: {best.deficit} short of a "
                                           "net-positive iteration)", f"body {card}")
             return done(act_of(c, p), f"cast {card}", f"cast {card}")
+    # 3b. nothing payable for the committed line, but Candelabra / Magus untapping Gaea's Cradle (N - 1 more) pays its
+    # next piece or tutor: the untap first, the cast on the next decision (primer gap 4.3)
+    if best is not None and not acts and untappers(b):
+        b2 = replace(b, pool=b.pool + Counter({"G": max(0, b.creatures - 1)}))
+        d2 = next((d for d in distances(b2, offered=False) if d.line == best.line), None)
+        u = untap_step(b) if d2 is not None and d2.actions else None
+        if u is not None:
+            mem["untap"] = {"turn": ctx.view.turn, "target": u.targets[0], "card": str(u.choice.get("name") or ""),
+                            "done": False}
+            return done(act_of(u.choice, u.payment), f"{u.text}: pays {d2.actions[0][1]} next",
+                        f"untap Gaea's Cradle for {d2.actions[0][1]}")
     # 4. other mana permanents (the line still needs mana: its pieces and tutors cost more than we make)
     for kind in ("rock", "dork"):
         for h in sorted(b.hand):

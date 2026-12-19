@@ -1,0 +1,20 @@
+# wip/rog-routes task 3 (primer gap 4.3, I-043): Chatterstorm fills Finale of Devastation's attacker shortfall.
+# Eight opposing blockers (3 + 3 + 2): Finale needs 11 attackers past them; we have 6 creatures and Finale's tutored
+# creature (7), so Chatterstorm with 3 storm copies (the Witness loop casts Snap and Eternal Witness: two spells an
+# iteration) makes the other 4, cast before Finale so Finale's +X/+X and haste reach them. The Thrasios dig
+# (draw-the-deck) runs first; creatures drawn may cover part of the shortfall. Unit test:
+# tests/test_rogthras_routes.py::test_chatterstorm_fills_finales_attacker_shortfall_from_the_witness_loops_storm.
+line = "witness_snap_cradle"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Witness + Snap + Gaea's Cradle (six creatures: net 2 an iteration), Chatterstorm for the attackers past eight blockers, then Finale of Devastation; run with --agent-config configs/agents/csi-001-basic-goldfish.toml --interactions 3000 --max-decisions 6000"
+[position.RogThras]
+hand = ["Snap", "Finale of Devastation", "Chatterstorm"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Badgermole Cub"]
+[position.Kinnan]
+battlefield = ["Birds of Paradise", "Fyndhorn Elves", "Llanowar Elves"]
+[position.Sisay]
+battlefield = ["Noble Hierarch", "Ignoble Hierarch", "Birds of Paradise"]
+[position.BlueFarm]
+battlefield = ["Tymna the Weaver", "Faerie Mastermind"]

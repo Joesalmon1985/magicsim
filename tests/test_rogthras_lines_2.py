@@ -41,12 +41,23 @@ def test_r1_oboro_taps_an_untapped_cradle_rather_than_wasting_the_untap():
     """6076 seat 3 rows 544 and 552 (T4): Oboro was paid from the pool ('GREEN') while Talon Gates (and at row 552
     Gaea's Cradle) stood untapped, so Oboro untapped an untapped Cradle and the loop made no progress (abandoned at
     row 643, 'no progress in 24 steps'). Now Talon's {C} pays, and an untapped Cradle is tapped in the same payment."""
-    row, d = _decide("6076-544")
+    row = ROWS["6076-544"]
+    a = _agent(row, INTERACTIVE)
+    d = a.decide(_req(row))
     mine = _mine(row)
     assert row["decision"]["mana_plan"] == "GREEN"
-    assert d.params["choice"] == _legal(row, "Oboro Breezecaller")
+    # wip/rog-routes (interactive, Kinnan's rule): Veil of Summer, in hand, is cast first as the kill's protection,
+    # and the verified kill (Finale) is preceded by the draw-the-deck dig, whose first draw the floating pool pays.
+    # With the dig switched off (rog_draw_deck = 0) the same agent's next decision is the loop's Oboro step
+    assert d.params["choice"] == _legal(row, "Veil of Summer"), d.rationale
+    a.config.params["rog_draw_deck"] = 0
+    d = a.decide(_req(row, seq=2))
+    assert d.params["choice"] == _legal(row, "Oboro Breezecaller"), d.rationale
     assert mine["Talon Gates of Madara"] in _entries(d), d.params
-    row, d = _decide("6076-552")
+    row = ROWS["6076-552"]
+    a = _agent(row, INTERACTIVE)
+    a.config.params.update(rog_protect=0, rog_draw_deck=0)     # Veil of Summer and the dig first (as at row 544)
+    d = a.decide(_req(row))
     assert row["decision"]["mana_plan"] == "GREEN"
     assert set(_entries(d)) >= {mine["Talon Gates of Madara"], mine["Gaea's Cradle"]}, d.params
 

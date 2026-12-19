@@ -416,3 +416,106 @@ On ded9f3e:
   - These were not traced decision by decision on ded9f3e. On c848047, g04 and 77b9 were noise: RogThras's play matched the original until another seat won first.
 
 Against the noise reference (5 of 24 winners changed, per-deck win counts unchanged), losing one win in 18 games is within noise. The win turns are earlier (median 6.5 against 9), but four wins cannot establish that. No faster goldfish performance is claimed.
+
+## wip/rog-routes: I-030, I-043 and draw-the-deck parity
+
+Card texts below come from the agent catalogue (`data/catalogue/lab-decks-v1.json`). Unit tests are in
+`tests/test_rogthras_routes.py`, using rows from `tests/fixtures/rogthras-lines-5.json`. Scenarios are in
+`scenarios/rogthras/`.
+
+### Squirrel Girl + Earthcraft (I-043, task 1): written out, blocked by the bridge
+
+The cards:
+- **The Unbeatable Squirrel Girl** {1}{G}{G}{G}, a 4/4 Squirrel. When it enters or attacks, it makes a 1/1 Squirrel. Its activated ability costs {1}{G}{G}{G} and creates X 1/1 green Squirrel tokens, where X is the number of Squirrels you control.
+- **Earthcraft** {1}{G}: "Tap an untapped creature you control: Untap target basic land."
+- **Forest**, the only basic land in the list that makes {G}. The deck's one Island pays only the generic {1}. Dryad Arbor is not basic.
+
+The loop, with S Squirrels and a Forest on the battlefield:
+1. Tap Forest for {G}, which floats.
+2. Activate Earthcraft by tapping a Squirrel. No haste is needed, because the cost has no {T}. Untap Forest. This goes on the stack and resolves.
+3. Repeat steps 1-2 until the pool holds {1}{G}{G}{G}. That takes four Squirrels.
+4. Activate Squirrel Girl. Each activation doubles the Squirrels.
+
+Each activation therefore nets S - 4 green, and the new tokens pay for the next one. With Samut, Hazoret's Champion the untapped Squirrels attack with haste. Without haste, the mana is the outlet: Thrasios draws, or Finale. Each green costs one Earthcraft activation, which is about three decisions (choose, target, pass to resolve), so the line is limited by the interaction budget.
+
+Why there is no executor:
+- The bridge never lists a mana-only permanent at priority. In `BridgePublishedQueryBuilder.java`, around lines 372-378: "mana-only objects stay out of the list (the payment flow taps them)". A choice id must be one of the projected choices (`BridgeDecisionFlowService.applyChooseAction`). So the pilot cannot tap Forest and float its {G} at priority (step 1).
+- Earthcraft's ability is not a mana ability. It uses the stack, so it cannot be activated inside a payment either. Each `GAME_PLAY_MANA_AUTO` message takes one `mana_plan` entry (one tap or one pool word), so a cost can tap Forest only once.
+- The records agree. Earthcraft's "Tap an untapped creature you control: Untap targe..." was offered as an activation thousands of times in the training runs and never chosen, and no record shows the prompt order of a resolved activation.
+
+The line therefore keeps `steps = []` in `data/csi/rogthras-lines.toml`, and the planner never targets it (test: `test_squirrel_earthcraft_stays_out_of_the_planner`). The bridge change it needs, proposed for the engine rebuild, is to list basic lands' mana abilities at priority as `activate` choices (or add a "mana" action that floats one source's mana). After that change, the executor would follow the Oboro pattern: tap Forest at priority, Earthcraft targeting Forest with a Squirrel as the cost (a `tap_cost_target` answer), and Squirrel Girl when the pool holds {1}{G}{G}{G}.
+
+### Candelabra of Tawnos / Magus of the Candelabra (I-043, task 2)
+
+The cards: Candelabra {1} artifact and Magus {G} 1/2 creature both have "{X}, {T}: Untap X target lands."
+
+- **`untappers(b)`, `untap_bonus(b)`, `untap_step(b)`.** An untapper counts when Gaea's Cradle and at least two creatures are on the battlefield, the untapper is untapped, and it is not under "can't use activated abilities" (Collector Ouphe). Magus also needs to be free of summoning sickness or have ability haste (Shang-Chi, Samut). Each untapper is one more Cradle tap: N - 1 more green. The step announces X = 1 and targets Cradle. If Cradle is untapped, the payment taps Cradle itself (N green: one pays X, N - 1 float). Otherwise it is paid outside the loop's reserve.
+- **Prompts.** `_prompt` answers the X prompt with 1 and the land target with Cradle (`mem["untap"]`, once per step). `_hold_stack` lets the ability resolve.
+- **Where it is counted:**
+  - `mana_per_turn`, which feeds the planner's turn-mana estimate.
+  - Finale's `have`.
+  - The Squirrel army's payability: `army_unpayable` is re-checked with N - 1 green per untapper.
+  - `mana_card` (Candelabra is "free" with Cradle and two creatures; Magus is a "dork").
+  - The planner's new step 3b: when nothing in hand is payable for the committed line, but the untap would pay its next piece or tutor, it untaps Cradle first.
+- **Where the executor uses it:** in the dig, before a loop iteration when the pool cannot pay a draw; in the army, when Squirrel Girl's activation cannot be paid; and in the Finale and assemble branches when the payment is short.
+- **Tests:** `test_magus_untaps_cradle_in_the_mana_count_and_the_oboro_estimate`, `test_candelabra_under_collector_ouphe_is_not_counted`, `test_the_dig_takes_magus_before_a_loop_iteration_when_the_pool_is_short` (which also covers the X and target prompts), and `test_candelabra_pays_the_second_squirrel_girl_activation_for_the_army`. The army test is a synthetic board, with Cradle and five creatures against opponents at 3 life: one activation is short, the Candelabra untap pays the second, and without Candelabra no win is claimed.
+- **Scenario:** `untap-candelabra-army.toml`.
+
+### Chatterstorm (I-043, task 3)
+
+The card: Chatterstorm {1}{G} sorcery. "Create a 1/1 green Squirrel creature token. Storm."
+
+- **Storm count.** `csi_casts` (player.py) counts every spell we cast this turn. It is a floor for storm, because it does not count opponents' spells.
+- **Finale shortfall.** When Finale of Devastation is short of attackers past the blockers and Squirrel Girl does not double, Chatterstorm with `short - 1` copies fills the gap. Without an engine, the storm must already be there. The Witness loop casts two spells an iteration. Chatterstorm is cast before Finale, so Finale's +X/+X and haste reach the tokens.
+- **`chatter_army`.** With Samut, Hazoret's Champion on the battlefield or castable, and an unbounded engine, the loop's storm and Chatterstorm make enough hasty Squirrels for every life total past the blockers.
+- **What is not modelled:** under Deafening Silence, Chatterstorm is not used. Storm from the opponents' spells is not counted. Other engines than Witness (Oboro) add no storm.
+- **Tests:** `test_chatterstorm_fills_finales_attacker_shortfall_from_the_witness_loops_storm` and `test_chatterstorm_with_samut_on_the_battlefield_is_a_storm_army`.
+- **Scenario:** `chatterstorm-finale-blockers.toml`.
+
+### Draw-the-deck parity with Kinnan (task 4)
+
+With a Cradle loop running (`CUSHION_LINES`), Thrasios on the battlefield or castable, and a kill verified this turn, the plan is `dig` with `then = <finisher>`: "digs the deck first, then wins this turn (X verified)". Thrasios draws until one of these stops it:
+- the library is empty;
+- the interactions left would drop below the kill's own estimate + `cushion.MARGIN` (40) + one draw's cost (`draw_cost`, which includes opposing Smothering Tithe taxes);
+- 100 s of wall time since the turn's first rog decision (`rog_dig_seconds`, Kinnan's `KINNAN_DIG_SECONDS`).
+
+The stop is recorded in the decision record's `rog_lines.dig`: draws, stop, library, budget, seconds and protected. Then the kill goes.
+
+Other rules:
+- **Dig floor.** With a verified kill, the dig's library floor is 0. Without one, it stays `DIG_RESERVE`, so the library is never emptied without a kill this turn.
+- **Squirrel engine excluded.** Its mana is its attackers, so its kill goes at once.
+- **Creatures before Finale.** They come from hand, cheapest first, each tried once a turn. The pilot skips interaction cards, control-exchange creatures, X costs, and Witness and Snap. A creature is cast only while Finale's {G}{G} and the lethal X stay payable without tapping an attacker, the interactions keep the kill's estimate + MARGIN, and the turn is under 180 s (`rog_turn_seconds`).
+- **Creatures during the dig.** In a Cradle loop with net under 3, a cheap creature from the drawn cards raises Cradle's N.
+- **Protection.** In interactive games only (`csi_goldfish = 0`), once a turn, before the kill's loop or finisher: Veil of Summer or Silence (`strategy.PROTECT_SPELLS`; the list holds Veil). It is paid outside the loop's reserve, and not under Deafening Silence. Switch: `rog_protect`.
+- **Taxes.** Opposing taxes are paid from the pool while a loop runs (`cushion.loop_running`).
+- **Switch:** `rog_draw_deck = 0` turns the dig off.
+- **Tests:**
+  - `test_13f8_471_a_verified_kill_draws_the_deck_first`
+  - `test_the_dig_stops_at_an_empty_library_then_the_kill`
+  - `test_the_dig_stops_on_the_interaction_budget_keeping_the_kill`
+  - `test_the_dig_stops_on_wall_time`
+  - `test_no_verified_kill_keeps_five_cards`
+  - `test_bodies_before_finale_keep_its_green_and_lethal_x`
+  - `test_protection_first_only_in_interactive_games`
+- **Scenario:** `drawall-witness-magus.toml`.
+- **Changed tests:**
+  - `test_r1_oboro_taps_an_untapped_cradle_rather_than_wasting_the_untap` now expects Veil of Summer first (interactive), then the Oboro step with the dig off.
+  - The 6076-552 half runs with `rog_protect = 0, rog_draw_deck = 0`.
+
+### I-030 (task 5): a verified kill is finished first
+
+**13f8 RogThras1 rows 471-476 (own turn 7).** Row 471 reported "Finale X=27: 8 attackers for 8 needed". After Snap resolved, Eternal Witness was in hand, the attacker count was 7, and row 476 dug ("digs (not a verified win)"). Finale was never cast.
+
+Two fixes:
+- **The kill search counts the bounced Witness.** In the Witness loop, Witness in hand and not on the battlefield is the loop's next cast and an attacker under Finale's haste. The Finale branch recasts it before anything else.
+- **The verified kill is latched for the turn (`mem["latch"]`).** If a later re-check does not see the kill, the loop's own step is taken, recorded as `latched`, for at most `LATCH_STEPS` (8) steps while the engine is ready. Only then does the dig or a development play get a turn.
+
+**846b (rows 196-209).** Finale went at X = 2 for Oboro. That is kept: Finale as the last missing creature's tutor is the planner's rule. Once Samut, Hazoret's Champion is drawn, `finisher_in_library` counts Squirrel Girl, and Green Sun's Zenith counts when Girl is in the library. Chatterstorm counts with Finale in hand or Samut ready. The plan is then `assemble`: Green Sun's Zenith X=4 for Squirrel Girl, where the record shows Shang-Chi cast and "no finisher left".
+
+Tests: `test_13f8_476_the_bounced_witness_keeps_the_verified_finale_kill`, `test_13f8_a_latched_kill_survives_a_re_check_that_misses_it`, `test_846b_209_samut_drawn_green_suns_zenith_finds_squirrel_girl`, `test_finisher_in_library_counts_squirrel_girl_once_samut_is_drawn`. Each fails on cca477d and passes after.
+
+### Not verified without a live game
+
+- Whether XMage's prompt for Candelabra or Magus is the generic X amount prompt and a "Select target lands" target prompt, as the handlers assume. No record holds one, because the card was never activated.
+- How long a full RogThras dig takes. Each Thrasios draw costs about 14-26 decisions in the Witness or Oboro loops, so the 100 s bound and the interaction budget will usually stop it well before an 80-card library is empty.
+- Whether `csi_casts` matches XMage's storm count. It misses opponents' spells, which is safe, and copies are not casts.

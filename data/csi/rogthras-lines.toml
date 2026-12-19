@@ -69,7 +69,7 @@ zones = { "The Unbeatable Squirrel Girl" = ["battlefield"], "Earthcraft" = ["bat
 alternatives = { "basic land" = ["Forest", "Island"] }
 net = "S - 4 per activation: each Squirrel taps (Earthcraft's cost, no haste needed) to untap the basic land (Forest: G; Island: U pays only the generic {1})"
 cost = 4
-needs = "a basic Forest (the list has one; Dryad Arbor is not basic); every mana is one Earthcraft activation (about 3 decisions), so the line is budget-bound; not executed by rogthras.py (the reference plays it)"
+needs = "a basic Forest (the list has one; Dryad Arbor is not basic); every mana is one Earthcraft activation (about 3 decisions), so the line is budget-bound; not executable through the bridge: a basic land cannot be tapped to float mana at priority (mana-only objects are not listed) and Earthcraft uses the stack, so one Forest tap per payment (docs/cedh/training/ROGTHRAS-LINES.md, wip/rog-routes; needs a bridge change)"
 steps = []
 finishers = ["samut_squirrel_army"]
 priority = 1
