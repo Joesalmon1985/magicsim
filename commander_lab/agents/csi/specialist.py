@@ -125,6 +125,8 @@ class CsiSpecialist(Specialist):
                 return self._answer_target(ctx) or self._sisay_convert(ctx) or self._sisay_dev(ctx) or self._rog_lines(ctx) or self._opp_choice(ctx) or self._stop_target(ctx)
             if ctx.kind in ("amount", "choose_ability"):
                 return self._rog_lines(ctx)
+            if ctx.kind == "multi_amount":
+                return self._sisay_convert(ctx)
             return []
         remora = self._remora_upkeep(ctx)
         if remora:

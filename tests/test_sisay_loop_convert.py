@@ -85,8 +85,9 @@ def test_kill_count_pings_until_every_opponent_is_dead_or_abandons_with_a_reason
     assert sorted(m.lives) == [3, 7, 12] and m.need == 12
     assert plan.win and plan.pings == 12
 
-    # a partial kill still pings (damage stays): 30 interactions fit one ping of the twelve
-    d = _agent(budget=30).decide(_req(row))
+    # a partial kill still pings (damage stays): 20 interactions fit one ping of the twelve (30 fit two since
+    # Selvala, out on this board at X = 7, pays the blink between them)
+    d = _agent(budget=20).decide(_req(row))
     assert d.params.get("choice") == _ids(row)["Mount Doom"], d.rationale
     assert "does not kill: 1/12 pings" in d.rationale and "interaction budget" in d.rationale, d.rationale
     # not even one ping fits: abandoned, with the reason recorded
