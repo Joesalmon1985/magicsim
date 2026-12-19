@@ -63,6 +63,9 @@ def engine(s) -> str:
     return ""
 
 
+ENGINE_ROCK = {"kinnan_basalt": (BASALT, "{3}"), "nyxbloom_basalt": (BASALT, "{3}"), "nyxbloom_grim": (GRIM, "{4}")}
+
+
 def check_win(s, catalogue: Any):
     """A win once an engine is live and an outlet is in play or castable with mana besides the engine's colourless.
     Thrasios draws until Finale while Finale is in the library; Finale in hand needs {G}{G} and one hasty attacker per
@@ -76,8 +79,14 @@ def check_win(s, catalogue: Any):
     lid = engine(s)
     if not lid:
         return s
-    rest = replace(s, sources=tuple(x for x in s.sources if x.name not in (BASALT, GRIM)))
-    green = pay(rest, parse("{G}{G}")) is not None or any(green_rock(s, h) for h in s.hand)
+    # a tapped monolith's first untap comes from the same sources as Finale's {G}{G} (tr-r05 g04-892b row 163:
+    # Basalt tapped, pool empty, three lands: the untap took both green lands and Finale was never castable)
+    rock, untap = ENGINE_ROCK[lid]
+    first = "" if any(x.name == rock for x in s.sources) else untap
+    rest = replace(s, sources=tuple(x for x in s.sources if x.name != rock))
+    green = pay(rest, parse(first + "{G}{G}")) is not None or (
+        (any(green_rock(s, h) for h in s.hand) or PACKBEAST in s.battlefield)
+        and (not first or pay(rest, parse(first)) is not None))
     dig = THRASIOS in s.battlefield and any(green_rock(s, n) for n in s.library)
     if THRASIOS in s.battlefield and FINALE in s.library and (green or dig):
         # Thrasios draws until Finale (the deck's one modelled finisher: bench k3 kb-l2 spent Finale at X=8 on
@@ -133,6 +142,19 @@ def pool_filter_cost(rules) -> int:
 
 def pool_filter_repeats(rules) -> bool:
     return any(_POOL_FILTER.match(str(r)) and not _POOL_FILTER.match(str(r)).group(2) for r in rules or [])
+
+
+PACKBEAST = "Stonework Packbeast"
+
+
+def model_source(rules) -> bool:
+    """False for a permanent whose only mana ability is a no-tap filter ('{2}: Add one mana of any color'): it turns
+    two mana into one and is no source of its own. The model took Stonework Packbeast for a free any-colour source
+    (tr-r05 gf g06-7d1f row 64: Ancient Tomb, Fellwar Stone and Packbeast 'paid' Kinnan's {2}{G}{U} with three mana;
+    the cast rolled back). With the engine the filter's colour is the executor's (specialist._finale_plan) and
+    check_win counts it as Finale's green."""
+    adds = [str(r) for r in rules or [] if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()]
+    return not (adds and all(_POOL_FILTER.match(r) and not _POOL_FILTER.match(r).group(2) for r in adds))
 
 
 def attackers(s) -> int:
