@@ -143,6 +143,21 @@ def _sisay_colours(ctx: Context, sisay: Any) -> set[str]:
     return legendary_colours(ctx)
 
 
+def marvin_mana(bf: list[Any]) -> tuple[bool, set[str]]:
+    """Marvin's copied mana abilities: Selvala's X (a creature of ours has it) and the colours of our other
+    creatures' plain one-mana lines (Birds of Paradise: any colour; Avacyn's Pilgrim: {W})."""
+    others = [q for q in bf if q.is_creature and q.name != MARVIN]
+    mx = any(sc.SELVALA_TEXT.search(r) for q in others for r in _rules(q))
+    many: set[str] = set()
+    for q in others:
+        for ln in sc._mana_lines(_rules(q)):
+            cost, eff = (s.lower() for s in ln.split(":", 1))
+            if re.search(r"\{[wubrg]\}", cost) or "life" in cost or "sacrifice" in cost or "add x" in eff:
+                continue
+            many |= set(sc.COLOURS) if "any color" in eff else {c for c in sc.COLOURS if "{" + c.lower() + "}" in eff}
+    return mx, many
+
+
 def read_board(ctx: Context, budget: int) -> Board | None:
     from ..competitive.combo import HASTE_FOR_ABILITIES
     me = ctx.view.me
@@ -164,17 +179,7 @@ def read_board(ctx: Context, budget: int) -> Board | None:
             untappers.append(Untapper(str(p.id), p.name, "tyvar"))
     producers = [Producer(s.pid, s.name, s.entry, s.amount) for s in m.sources if s.kind == "selvala" and s.usable]
     marvin = next((p for p in bf if p.name == MARVIN), None)
-    mx, many = False, set()
-    if marvin is not None and ioreth_out:
-        others = [q for q in bf if q.is_creature and q.name != MARVIN]
-        mx = any(sc.SELVALA_TEXT.search(r) for q in others for r in _rules(q))
-        for q in others:
-            for ln in sc._mana_lines(_rules(q)):
-                cost, eff = (s.lower() for s in ln.split(":", 1))
-                if re.search(r"\{[wubrg]\}", cost) or "life" in cost or "sacrifice" in cost or "add x" in eff:
-                    continue
-                many |= set(sc.COLOURS) if "any color" in eff else {c for c in sc.COLOURS
-                                                                    if "{" + c.lower() + "}" in eff}
+    mx, many = marvin_mana(bf) if marvin is not None and ioreth_out else (False, set())
     ones = [s for s in m.sources if s.kind == "one" and s.usable and s.name != MARVIN]
     relic = next((p for p in bf if p.name == RELIC), None)
     relic_entry = ""
@@ -534,7 +539,7 @@ def _offered(b: Board, step: tuple) -> bool:
     return False
 
 
-def plan(b: Board, s0: St, cap: int = NODE_CAP) -> LoopPlan:
+def plan(b: Board, s0: St, cap: int = NODE_CAP, check_root: bool = True) -> LoopPlan:
     seen: dict[tuple, int] = {s0.key(): 0}
     parent: dict[tuple, tuple] = {}
     goal_memo: dict[tuple, Any] = {}
@@ -563,7 +568,7 @@ def plan(b: Board, s0: St, cap: int = NODE_CAP) -> LoopPlan:
         if s.total > POOL_CAP * 3:
             continue
         for step, s2, c in moves(b, s):
-            if s is s0 and not _offered(b, step):
+            if check_root and s is s0 and not _offered(b, step):
                 continue
             k2 = s2.key()
             nc = cost + c
@@ -701,9 +706,11 @@ def evaluate(spec: Any, ctx: Context, budget: int) -> list[Recommendation] | Non
     view = ctx.view
     mem = _mem(ctx)
     if ctx.kind != "priority":
-        if mem.get("active") or mem.get("steps"):
-            return _prompts(spec, ctx, mem)
-        return None
+        own = _prompts(spec, ctx, mem) if (mem.get("active") or mem.get("steps")) else None
+        if own is None and ctx.kind == "target" and SEARCH_PROMPT in (ctx.req.message or "").lower() \
+                and view.is_main_phase:
+            return search_pick(spec, ctx, budget)
+        return own
     names = {p.name for p in view.me.battlefield}
     if sc.SISAY not in names or not ({IORETH, TYVAR, RELIC, sc.EMIEL} & names):
         return None
@@ -884,3 +891,83 @@ def _describe(ctx: Context, st: tuple) -> str:
     if k == "cast":
         return f"cast Emiel [{paid}]"
     return f"Emiel blinks {_name_of(ctx, st[1]).split(',')[0]} [{paid}]"
+
+
+# ---- a Sisay search that is not ours: the legend that completes a loop board THIS turn ------------------------------
+
+HYPOTHETICAL = (sc.DEREVI, sc.EMIEL, sc.DOOM, MARVIN, IORETH, sc.SELVALA)
+
+
+def board_with(ctx: Context, b: Board, s: St, name: str) -> tuple[Board, list[St]] | None:
+    """The board and state once Sisay's search puts ``name`` onto the battlefield (it enters untapped; a creature
+    taps this turn only with a haste source). None for a card this model does not represent."""
+    nb = copy.copy(b)
+    nb.untappers, nb.producers = list(b.untappers), list(b.producers)
+    nb.legend_creatures, nb.creatures = set(b.legend_creatures), set(b.creatures)
+    nb.unusable, nb.library = set(b.unusable), dict(b.library)
+    pid = "new:" + name
+    if name in (sc.DEREVI, sc.EMIEL, sc.DOOM):
+        nb.library[name] = 0
+        s = _with(s, d="lib" if name == sc.DEREVI else s.d, e="lib" if name == sc.EMIEL else s.e,
+                  doom="lib" if name == sc.DOOM else s.doom)
+        return nb, [o[1] for o in _enter(nb, s, name)]      # Derevi: each untap its trigger may make
+    bf = list(ctx.view.me.battlefield)
+    names = {p.name for p in bf}
+    nb.legend_creatures.add(pid)
+    nb.creatures.add(pid)
+    if not b.haste:
+        nb.unusable.add(pid)
+    if name == MARVIN:
+        if IORETH not in names:
+            return None
+        nb.untappers.append(Untapper(pid, MARVIN, "ioreth"))
+        mx, many = marvin_mana(bf)
+        nb.marvin, nb.mx, nb.many = pid, mx, frozenset(many)
+    elif name == IORETH:
+        nb.untappers.append(Untapper(pid, IORETH, "ioreth"))
+        mar = next((p for p in bf if p.name == MARVIN), None)
+        if mar is not None and not any(u.pid == str(mar.id) for u in nb.untappers):
+            nb.untappers.append(Untapper(str(mar.id), MARVIN, "ioreth"))
+            mx, many = marvin_mana(bf)
+            nb.marvin, nb.mx, nb.many = str(mar.id), mx, frozenset(many)
+    elif name == sc.SELVALA:
+        nb.producers.append(Producer(pid, sc.SELVALA, pid, max(b.power, 2)))
+    else:
+        return None
+    return nb, [s]
+
+
+def search_pick(spec: Any, ctx: Context, budget: int) -> list[Recommendation] | None:
+    """Sisay's search prompt when the search is not this module's: among the listed legends, the one after which
+    the loop search finds a loop board this turn (fewest decisions first). None when no listed legend completes one
+    (sisay_dev's development pick stands)."""
+    if {sc.DEREVI, sc.EMIEL} <= {p.name for p in ctx.view.me.battlefield}:
+        return None                                 # the loop board is out: sisay_dev and sisay_convert pick
+    names = {str(c.get("name") or ""): c for c in ctx.choices}
+    cands = [n for n in HYPOTHETICAL if n in names]
+    if not cands:
+        return None
+    b = read_board(ctx, budget)
+    if b is None or not b.sisay:
+        return None
+    s0 = start_state(b, {str(p.id) for p in ctx.view.me.battlefield if p.tapped}, False)
+    best = None
+    for n in cands:
+        hb = board_with(ctx, b, s0, n)
+        if hb is None:
+            continue
+        nb, states = hb
+        for s in states:
+            if s.d == "bf" and s.e == "bf":
+                res = sc.simulate(convert_model(nb, s, COST["search"]))
+                lp = LoopPlan([], 0, res.summary(), res.win, res.summary())
+            else:
+                lp = plan(nb, s, cap=NODE_CAP // 4, check_root=False)
+            if lp.win and (best is None or lp.cost < best[1].cost):
+                best = (n, lp)
+    if best is None:
+        return None
+    n, lp = best
+    ctx.sisay_loops = {"search": n, "plan": lp.summary()}  # type: ignore[attr-defined]
+    return [spec.rec({"choice": choice_key(names[n])}, 450.0,
+                     f"sisay loops: fetch {n}: it completes a loop board this turn ({lp.summary()})", csi_level=3)]

@@ -237,3 +237,15 @@ def test_no_untapper_and_no_emiel_leaves_the_board_to_the_other_experts():
     a = _agent2(row)
     d, seen = _plans(a, row)
     assert seen == [] and "sisay loops" not in d.rationale
+
+
+def test_g5_1037_search_fetches_the_legend_that_completes_a_loop_this_turn():
+    """Seq 1037 (power 5, Ioreth untapped, Selvala tapped, no mana, Emiel in hand; candidate list reconstructed from
+    the decklist). sisay_dev alone fetched Derevi (overseer's offline check), after which no loop runs this turn:
+    no {G} for Selvala. Marvin completes the Marvin + Ioreth + Selvala bootstrap (the g5-1041 board)."""
+    row = copy.deepcopy(ROWS["g5-1037"])
+    a = _agent2(row)
+    d = a.decide(_req2(row))
+    pick = next(c["name"] for c in row["legal"]["choices"] if c["id"] == d.params["choice"])
+    assert pick == "Marvin, Murderous Mimic", d.rationale
+    assert "completes a loop board this turn" in d.rationale
