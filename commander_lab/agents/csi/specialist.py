@@ -97,6 +97,10 @@ class CsiSpecialist(Specialist):
             return combat.evaluate(self, ctx) + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
         if ctx.kind == "ask":
             # shared by every deck, with or without the card model
+            from . import cushion as _cushion
+            tax = _cushion.tax_answer(self, ctx)      # opposing 'pay {N}' taxes while our loop runs (c145)
+            if tax:
+                return tax
             m = SAC_OR_PAY.match(ctx.req.message or "")
             if m:
                 sac = self._sac_or_pay(ctx, m)
@@ -174,10 +178,12 @@ class CsiSpecialist(Specialist):
             # Finale cast this turn: it resolves, then straight to combat (bench k4 kb-l1-finale: with Finale gone
             # the engine no longer proved a win, the general advisers cast Mirage Mirror with both dorks)
             return self._kinnan_step(ctx, csi.state) + kinnan_dev.guards(self, ctx)
-        if ctx.kind == "priority" and csi.state.deck == "kinnan" and kn.check_win(csi.state, None).won:
+        if ctx.kind == "priority" and csi.state.deck == "kinnan" and (
+                kn.check_win(csi.state, None).won or self._kinnan_draw_engine(ctx, csi.state)):
             # Kinnan's engine and outlet are in place: CSI runs the loop to its outlet with an exact goal
             # (_kinnan_step); where it has no step, the reference's loop executor runs (LoopExecutionSpecialist)
-            return self._kinnan_step(ctx, csi.state) + kinnan_dev.guards(self, ctx)
+            return self._kinnan_step(ctx, csi.state) + self._kinnan_kill_vetoes(ctx, csi.state) + \
+                kinnan_dev.guards(self, ctx)
         if ctx.kind == "priority":
             station = self._station_step(ctx, csi.state)
             if station:
@@ -189,7 +195,7 @@ class CsiSpecialist(Specialist):
             if held:
                 return held
             wheel = self._wheel_escape(ctx, csi.state)
-            return guard + wheel + self._necro(ctx, csi) + self._priority(ctx, csi) + self._conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx)
+            return guard + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self._conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -1225,6 +1231,10 @@ class CsiSpecialist(Specialist):
         stack = ctx.view.stack or []
         if not any(str(it.get("name")) == FREEZE_CARD and _ours_item(ctx, it) for it in stack):
             return []
+        from . import cushion
+        # opposing taxes (Rhystic Study on each cast, Tithe on a draw) are paid from the loop's pool beyond Thassa's
+        # Oracle's {U}{U} (c145 parity, Joe 19 Dec 2026)
+        cushion.loop_running(ctx, "bluefarm", {"U": 2})
         out = []
         for c in ctx.choices:
             if c.get("action") == "cast" or _escape(c):
@@ -1255,7 +1265,7 @@ class CsiSpecialist(Specialist):
         if mem.get("turn") != v.turn:
             mem.clear()
             mem.update(turn=v.turn, pools=[], draws=0, steps=0)
-        lid = kn.engine(s)
+        lid = kn.engine(s) or (self._kinnan_view_engine(ctx) if kn.THRASIOS in s.battlefield else "")
         if mem.get("finale_cast"):
             if v.stack and all(_ours_item(ctx, it) for it in v.stack):
                 return [self.rec({"choice": "no"}, 1000.0, "Kinnan loop: let Finale resolve", csi_level=1)]
@@ -1268,12 +1278,24 @@ class CsiSpecialist(Specialist):
         if not lid:
             return []
         finale = kn.FINALE in s.hand
-        if not finale and (kn.THRASIOS not in s.battlefield or kn.FINALE not in s.library):
+        thr = kn.THRASIOS in s.battlefield
+        if not finale and (not thr or (kn.FINALE not in s.library and not self.KINNAN_DIG_WITHOUT_KILL)):
             return []
+        fl0 = pool(ctx)
+        cushion.loop_running(ctx, "kinnan", {"G": min(2, fl0.get("G", 0))})
+        tax_goal = 0
         if v.stack:
             if all(_ours_item(ctx, it) for it in v.stack):
                 return [self.rec({"choice": "no"}, 1000.0, "Kinnan loop: let our step resolve", csi_level=1)]
-            return []
+            taxes = [it for it in v.stack if not _ours_item(ctx, it)
+                     and cushion.TAX_TEXT.search(str(it.get("ability_text") or ""))]
+            if not taxes or len(taxes) != sum(1 for it in v.stack if not _ours_item(ctx, it)):
+                return []
+            # opposing 'pay or they profit' triggers (c145: two Smothering Tithes a Thrasios draw, never paid, about
+            # 30 Treasures): the pool covers every tax before they resolve, with the monolith's untap kept
+            tax_goal = sum(int(m.group(1)) for it in taxes
+                           for m in [re.search(r"pays? \{(\d+)\}", str(it.get("ability_text") or ""))] if m) \
+                or 2 * len(taxes)
         mem["steps"] += 1
         if mem["steps"] > 3000:
             return []
@@ -1293,7 +1315,14 @@ class CsiSpecialist(Specialist):
         goal, why = None, ""
         perm = next((p for p in v.me.battlefield if p.name == rock), None)
         reserve = untap if perm is not None and perm.tapped else 0
-        pay_plan = self._finale_plan(ctx, s, lives, fl) if finale else None
+        dig = self._kinnan_dig(ctx, s, mem, lives, budget) if thr and not tax_goal else False
+        drawn = thr and bool(mem.get("dig_stop"))
+        if tax_goal:
+            if total >= tax_goal + reserve:
+                return [self.rec({"choice": "no"}, 1000.0, f"Kinnan loop: the pool ({total}) pays the opposing taxes "
+                                 f"({tax_goal}) as they resolve", csi_level=1)]
+            goal, why = tax_goal + reserve, f"for the opposing taxes ({tax_goal})"
+        pay_plan = self._finale_plan(ctx, s, lives, fl) if finale and not dig and not tax_goal else None
         if isinstance(pay_plan, str):
             # Finale cannot be paid or cannot kill yet (tr-r01 g05-0fa8: no green land and two attackers for three
             # opponents; the executor gave up silently and the general advisers spent Fellwar Stone's green on
@@ -1315,15 +1344,20 @@ class CsiSpecialist(Specialist):
                 return self._kinnan_abandon(mem, pay_plan, ctx)
         if goal is not None:
             pass
-        elif finale and (body := kinnan_dev.body_first(ctx, s)) is not None:
+        elif not dig and finale and drawn and isinstance(pay_plan, tuple) and \
+                (body := self._kinnan_body(ctx, s, mem, pay_plan, total, reserve)) is not None:
+            c, plan, cname = body                    # Joe: every creature the pool and the spare colours pay
+            return rec(c, f"cast {cname} before Finale (the deck is drawn): one more hasty attacker; "
+                          f"{{G}}{{G}} kept for Finale", plan)
+        elif not dig and finale and (body := kinnan_dev.body_first(ctx, s)) is not None:
             c, cost, plan = body                                 # K10: bodies from the pool before Finale
             if total >= cost + reserve and plan:
                 return rec(c, f"cast {_name(c)} from the pool before Finale: one more hasty attacker past blockers", plan)
             goal, why = cost + reserve, f"for {_name(c)} before Finale"
-        elif finale:
+        elif finale and not dig:
             x, lands, g_pool, attackers, fcost = pay_plan
             x, build, cwhy, cgoal = self._kinnan_cushion(ctx, fl, lives, x, g_pool, fcost, reserve=untap,
-                                                         budget=budget)
+                                                         budget=budget, drawn=drawn)
             if build:
                 goal, why = cgoal, f"for the mana cushion ({cwhy})"
             elif total - g_pool >= x + fcost:
@@ -1368,23 +1402,24 @@ class CsiSpecialist(Specialist):
             if not build:
                 goal, why = x + g_pool + fcost, f"for Finale X={x}"
         else:
-            if s.library_size <= 2:
+            if not dig:
                 return []
             perm = next((p for p in v.me.battlefield if p.name == rock), None)
+            tax = cushion.tax_per_draw(ctx)
             # each draw leaves the monolith's untap in the pool when it is tapped (bench k3 kb-l1-thrasios: the first
-            # draw spent the 4 the tap made, the monolith stayed tapped and the loop died)
-            if total >= 4 + (untap if perm is not None and perm.tapped else 0) and \
-                    int(getattr(v.me, "library_size", 99) or 0) > self.LIBRARY_FLOOR:
+            # draw spent the 4 the tap made, the monolith stayed tapped and the loop died), and the opposing draw
+            # taxes it triggers (c145: {2} per Smothering Tithe), paid from the pool as they resolve
+            if total >= 4 + tax + (untap if perm is not None and perm.tapped else 0):
                 c = next((c for c in ctx.choices if _name(c) == kn.THRASIOS and c.get("action") == "activate"), None)
                 if c is not None:
                     plan = pool_mana_plan(ctx, "{4}")
                     if plan:
                         mem["draws"] += 1
                         mem["pools"] = []         # the draw spends 4: the pool's growth is measured afresh
-                        dig = "a green source for Finale of Devastation" if kn.FINALE in s.hand else \
-                            "Finale of Devastation"
-                        return rec(c, f"Thrasios draw {mem['draws']} for {dig}", plan)
-            goal, why = 4, "for a Thrasios draw"
+                        aim = "the whole library (the kill is this turn)" if mem.get("dig_floor") == 0 else \
+                            f"cards down to {mem.get('dig_floor')} (no kill this turn)"
+                        return rec(c, f"Thrasios draw {mem['draws']} for {aim}", plan)
+            goal, why = 4 + tax, "for a Thrasios draw" + (f" and its {tax} opposing tax" if tax else "")
         perm = next((p for p in v.me.battlefield if p.name == rock), None)
         c = next((c for c in ctx.choices if _name(c) == rock and c.get("action") == "activate"), None)
         if perm is None or c is None:
@@ -1430,19 +1465,44 @@ class CsiSpecialist(Specialist):
         mem["tap"] = False
         return rec(c, f"untap {rock} from the pool ({why}, goal {goal})", plan)
 
+    def _kinnan_draw_engine(self, ctx: Context, s: AState) -> bool:
+        """Kinnan's unbounded colourless and Thrasios on the battlefield on our main phase: the loop draws the deck
+        (Joe, 19 Dec 2026), whether or not the card model proves the win yet (c145 row 435: Finale in hand without
+        green read as no win, nothing ran and the general advisers cast Simic Signet and Rhystic Study)."""
+        v = ctx.view
+        return bool(v.my_turn and v.is_main_phase and kn.THRASIOS in s.battlefield and
+                    (kn.engine(s) or self._kinnan_view_engine(ctx)))
+
+    @staticmethod
+    def _kinnan_view_engine(ctx: Context) -> str:
+        """Kinnan + Basalt Monolith read from the battlefield: the monolith untapped (it taps for four with Kinnan) or
+        tapped with its {3} untap floating. The card model lists no monolith among its sources, so with the monolith
+        untapped and under 3 elsewhere kn.engine found no engine (c145 row 435) and nothing ran."""
+        from ..competitive.combo import pool
+        me = ctx.view.me
+        names = {p.name for p in me.battlefield}
+        if kn.KINNAN not in names:
+            return ""
+        rock = next((p for p in me.battlefield if p.name == kn.BASALT), None)
+        if rock is None:
+            return ""
+        return "kinnan_basalt" if not rock.tapped or sum(pool(ctx).values()) >= 3 else ""
+
     KINNAN_ITERATION = 3        # decisions a Basalt cycle costs (tap, untap, the untap's resolution: tr-r06 records)
 
     def _kinnan_cushion(self, ctx: Context, fl: dict, lives: list[int], x_min: int, g_pool: int, fcost: int,
-                        reserve: int, budget: int) -> tuple[int, bool, str, int]:
+                        reserve: int, budget: int, drawn: bool = False) -> tuple[int, bool, str, int]:
         """Joe's mana cushion for the Kinnan engine (csi/cushion.py): the engine makes colourless only (Kinnan +
         Basalt Monolith, Nyxbloom Ancient + a monolith), so the loop runs on until the pool holds 250 colourless
         beyond Finale's {G}{G} from the pool, a pool filter's costs and the monolith's untap, as far as the turn's
         interactions allow with the kill's decisions kept. Then Finale's X is as large as the pool pays (up to 500).
         Returns (X, keep looping, why, the pool total the loop aims at)."""
         from . import cushion
-        want = cushion.target("C")
+        # the deck drawn (Joe, 19 Dec: "cast finale for 100"): X = 100 overrides the 250 cushion and X = 500
+        cap = self.KINNAN_DRAWN_X if drawn else cushion.X_CAP
+        want = {"C": self.KINNAN_DRAWN_X} if drawn else cushion.target("C")
         spare = sum(fl.values()) - g_pool - fcost - reserve
-        if not ctx.p("csi_cushion", 1):
+        if not ctx.p("csi_cushion", 1) and not drawn:
             return max(x_min, cushion.finale_x(spare, lives)), False, "cushion off (csi_cushion = 0)", 0
         kill = 20 + 4 * len(lives)          # Finale's cast, X, search and pick; the declarations of the attack
         build, why = cushion.keep_building({"C": spare}, want, budget, self.KINNAN_ITERATION, kill)
@@ -1450,9 +1510,140 @@ class CsiSpecialist(Specialist):
             cushion.note(ctx, "kinnan", want, {"C": max(0, spare)}, "building", budget=budget)
             return x_min, True, f"{max(0, spare)} of {want['C']} colourless, {budget} interactions left", \
                 want["C"] + g_pool + fcost + reserve
-        x = max(x_min, cushion.finale_x(spare, lives))
-        cushion.note(ctx, "kinnan", want, {"C": max(0, spare)}, why, finale_x=x, budget=budget)
+        x = max(x_min, cushion.finale_x(spare, lives, cap=cap))
+        cushion.note(ctx, "kinnan", want, {"C": max(0, spare)}, why, finale_x=x, budget=budget, drawn=drawn)
         return x, False, why, 0
+
+    KINNAN_DRAWN_X = 100        # Finale's X once the deck is drawn (Joe, 19 Dec 2026)
+    KINNAN_DIG_WITHOUT_KILL = True   # dig with Finale gone too, down to LIBRARY_FLOOR (no kill this turn)
+
+    def _kinnan_dig(self, ctx: Context, s: AState, mem: dict, lives: list[int], budget: int) -> bool:
+        """Joe (19 Dec 2026): "Once it's got the Basalt monolith combo online with Thrasios out, there is no reason not
+        to just draw the whole deck." Thrasios draws until the library is empty when the kill is this turn (Finale in
+        hand or library), else down to LIBRARY_FLOOR; each draw is bounded by the turn's interactions with the Finale
+        kill's own decisions and a margin kept. Records the stop (memory 'kinnan_dig', the decision record)."""
+        from . import cushion
+        if mem.get("dig_stop"):
+            return False
+        kill_reach = kn.FINALE in s.hand or kn.FINALE in s.library
+        floor = 0 if kill_reach else self.LIBRARY_FLOOR
+        mem["dig_floor"] = floor
+        lib = int(getattr(ctx.view.me, "library_size", None) or getattr(s, "library_size", 0) or 0)
+        tax = cushion.tax_per_draw(ctx)
+        it = self.KINNAN_ITERATION
+        per_dig = 3 + tax + (4 + tax) * it          # activation, its resolution, the scry; a pass and an answer per
+                                                     # tax; the monolith cycles that make the 4 and the taxes
+        x_min = max(10, max(lives))
+        kill = x_min * it + 30 + 4 * len(lives)      # Finale at the lethal X, a few bodies, the attack
+        why = ""
+        if lib <= floor:
+            why = "library empty" if floor == 0 else \
+                f"library down to {lib}: no kill this turn (Finale of Devastation in neither hand nor library), so " \
+                f"{floor} cards are kept against the next draw"
+        elif budget - per_dig < kill + cushion.MARGIN:
+            why = f"interaction budget: {budget} left, a draw costs {per_dig}, the kill keeps {kill} + {cushion.MARGIN}"
+        if not why:
+            return True
+        mem["dig_stop"] = why
+        hand = [h.name for h in ctx.view.hand]
+        rec = {"draws": mem.get("draws", 0), "library": lib, "stop": why, "per_dig": per_dig, "tax_per_draw": tax,
+               "budget": budget, "hand_size": len(hand),
+               "creatures_in_hand": sorted(h for h in hand if "Creature" in ((ctx.catalogue or {}).get(h) or {})
+                                           .get("types", []))}
+        ctx.memory.__dict__["kinnan_dig_record"] = rec
+        mem.setdefault("log", []).append(f"dig stopped: {why}")
+        return False
+
+    def _kinnan_body(self, ctx: Context, s: AState, mem: dict, pay_plan: tuple, total: int, reserve: int):
+        """A creature in hand the pool's colourless (generic) and untapped spare sources (coloured pips) pay, never
+        Finale's {G}{G} sources, the monoliths or a creature (an attacker), and in interactive mode never the last blue
+        source while Swan Song or Flusterstorm waits in hand: (choice, mana plan, name), or None. Each is one more
+        hasty +X/+X attacker under Finale (Joe, 19 Dec 2026: 'play all the creatures they can saving 2 green for
+        finale')."""
+        from ..competitive.combo import POOL_WORDS as PW, pool
+        from ..competitive.mana import _taps as mana_taps
+        from ..competitive.specialists import cedh
+        st = cedh(ctx)
+        if st is None:
+            return None
+        v = ctx.view
+        keep = set(e.split(":")[1] if e.startswith("filter:") else e.split(":")[0] for e in pay_plan[1])
+        taps = mana_taps(v, st.mana)
+        if not getattr(self, "goldfish", False) and not ctx.p("csi_goldfish", 0) and \
+                any(h.name in ("Swan Song", "Flusterstorm") for h in v.hand):
+            blue = next((p for p in v.me.battlefield if p.is_land and not p.tapped and str(p.id) not in keep
+                         and any("U" in u.colors for o in taps.get(p.id) or [] for u in o.units)), None)
+            if blue is not None:
+                keep.add(str(blue.id))              # the counter's {U} while Finale resolves
+        tried = mem.setdefault("bodies", [])
+        cat = ctx.catalogue or {}
+        fl = pool(ctx)
+        for c in ctx.choices or []:
+            n = _name(c)
+            e = cat.get(n) or {}
+            if c.get("action") != "cast" or n in tried or "Creature" not in (e.get("types") or []) or \
+                    n not in {h.name for h in v.hand}:
+                continue
+            cost = str(e.get("mana_cost") or "")
+            if "X" in cost or "/" in cost:
+                continue
+            pips = re.findall(r"\{([WUBRG])\}", cost)
+            generic = sum(int(x) for x in re.findall(r"\{(\d+)\}", cost))
+            if generic + reserve > total:
+                continue
+            left = dict(fl)
+            words = []
+            for _ in range(generic):
+                k = "C" if left.get("C", 0) > 0 else max((k for k in "WUBR" if left.get(k, 0) > 0),
+                                                         key=lambda k: left[k], default=None)
+                if k is None:
+                    break
+                left[k] -= 1
+                words.append(PW[k])
+            if len(words) < generic:
+                continue
+            used: set = set()
+            entries = []
+            for pip in pips:
+                src = None
+                for p in v.me.battlefield:
+                    if p.tapped or p.is_creature or p.name in (kn.BASALT, kn.GRIM) or str(p.id) in keep | used:
+                        continue
+                    opts = taps.get(p.id) or []
+                    o = next((o for o in opts if any(pip in u.colors for u in o.units)), None)
+                    if o is not None:
+                        src = (p, o, opts)
+                        break
+                if src is None:
+                    break
+                p, o, opts = src
+                used.add(str(p.id))
+                entries.append(f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id))
+            if len(entries) < len(pips):
+                continue
+            tried.append(n)
+            return c, ",".join(words + entries), n
+        return None
+
+    def _kinnan_kill_vetoes(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """Once the deck is drawn and the kill is set (Joe, 19 Dec 2026; c145 rows 435-438: Simic Signet, Seedborn
+        Muse and Rhystic Study were cast on the kill turn and Finale never was): no noncreature permanent or sorcery
+        but Finale of Devastation and the green rocks Finale's {G}{G} may need."""
+        mem = ctx.memory.__dict__.get("csi_kinnan") or {}
+        if mem.get("turn") != ctx.view.turn or not mem.get("dig_stop") or kn.FINALE not in s.hand:
+            return []
+        cat = ctx.catalogue or {}
+        out = []
+        for c in ctx.choices or []:
+            n = _name(c)
+            if c.get("action") != "cast" or n == kn.FINALE or n in kn.GREEN_ROCKS:
+                continue
+            types = set((cat.get(n) or {}).get("types") or [])
+            if not types or "Creature" in types or "Instant" in types or "Land" in types:
+                continue
+            out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"Kinnan kill turn: the deck is drawn and Finale "
+                                f"of Devastation is next, so no {n}", csi_level=4))
+        return out
 
     def _finale_plan(self, ctx: Context, s: AState, lives: list[int], fl: dict) -> tuple | str:
         """Finale of Devastation's payment that keeps the attackers: (X, plan entries for the {G}{G}, green taken from

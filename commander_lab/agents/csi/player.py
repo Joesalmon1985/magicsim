@@ -323,6 +323,10 @@ class CsiPlayer(CompetitivePlayer):
         if cush:
             # the mana cushion (csi/cushion.py): target, amounts reached, why it stopped
             details["cushion"] = cush
+        dig = self.memory.__dict__.pop("kinnan_dig_record", None)
+        if dig:
+            # Kinnan's draw-the-deck dig (specialist._kinnan_dig): draws, library left, why it stopped
+            details["kinnan_dig"] = dig
         if plan_event or self.turn_plan is not None:
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if strategy is not None:

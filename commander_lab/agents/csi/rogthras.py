@@ -1355,6 +1355,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                         "plan": step.payment.plan if step.payment else "", "min_x": step.x}
     if b.cushion and not b.cushion.get("off"):
         _cushion_note(ctx, b)
+        from . import cushion as _cushion
+        _cushion.loop_running(ctx, "rogthras", {"G": 2})   # opposing taxes are paid from the pool (c145)
     if step.kind == "finale":
         mem["finale_turn"] = view.turn
         mem["xcast"] = {"card": FINALE, "x": step.x, "target": (step.names or [""])[0], "tries": 1,

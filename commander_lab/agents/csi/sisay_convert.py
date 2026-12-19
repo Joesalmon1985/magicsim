@@ -964,6 +964,9 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         cushion.note(ctx, "sisay", c["target"], c["reached"], c["stop"], budget=m.budget)
         if c.get("dead"):
             ctx.memory.__dict__["sisay_cushion_dead"] = {"turn": ctx.view.turn, "colours": list(c["dead"])}
+    if useful:
+        from . import cushion as _cushion
+        _cushion.loop_running(ctx, "sisay", {"B": 1, "R": 1, "C": 1})   # opposing taxes from the pool (c145)
     if not useful:
         mem["active"], mem["reason"] = False, plan.reason
         out = [spec.rec({"choice": "no"}, 0.01, f"sisay convert abandoned: {plan.summary()}",

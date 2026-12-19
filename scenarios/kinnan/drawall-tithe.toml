@@ -1,0 +1,13 @@
+line = "kinnan_basalt"
+level = 1
+expect = "win"
+own_turns = 1
+note = "draw the deck (Joe, 19 Dec 2026) with opposing Smothering Tithes (c145): Kinnan + Basalt + Thrasios dig with Thrasios, paying every {2} tax from the pool, until the library is empty or the interaction budget keeps only the kill; then the creatures the spare colours pay (Llanowar Elves from Breeding Pool, Spellskite and Packbeast from the pool) with {G}{G} kept on Forest and Tropical Island, then Finale of Devastation at X = 100 (or what the budget allows) and every creature attacks; run with --interactions 3000 --max-decisions 6000"
+[position.Kinnan]
+hand = ["Spellskite", "Stonework Packbeast", "Llanowar Elves"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Tropical Island", "Breeding Pool", "Island"]
+library_top = ["Island", "Fierce Guardianship", "Finale of Devastation"]
+[position.BlueFarm]
+battlefield = ["Smothering Tithe"]
+[position.Sisay]
+battlefield = ["Smothering Tithe"]

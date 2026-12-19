@@ -24,6 +24,7 @@ Every decision the cushion shapes records its target, the amounts reached and th
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import Any, Iterable
 
@@ -112,3 +113,74 @@ def budget_left(ctx: Any) -> int:
 
 __all__ = ["PER_COLOUR", "COLOURLESS", "X_CAP", "X_FLOOR", "MARGIN", "target", "short", "reached", "keep_building",
            "finale_x", "note", "pool_total"]
+
+
+# ---- 'pay or they profit' taxes while our loop runs (Joe, 19 Dec 2026, c145) ---------------------------------------
+# c145 (play-20261219-141219, Kinnan seat, turn 4 rows 97-432): every Thrasios draw triggered two opposing Smothering
+# Tithes ("Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure
+# token."); the pilot answered all 30 'Pay {2} to prevent this effect?' prompts 'no' and the opponents made about 30
+# Treasures, enough for the human Sisay to win on their own turn after Kinnan failed to finish. With unbounded mana the
+# tax is free: it is paid from the floating pool, never from the kill's reserve.
+TAX = re.compile(r"\bpay \{(\d+)\}", re.I)
+TAX_TEXT = re.compile(r"\bmay pay\b|\bunless\b[^.]*\bpays?\b", re.I)
+LOOP_MEM = "csi_loop_running"
+
+
+def loop_running(ctx: Any, deck: str, reserve: dict[str, int] | None = None) -> None:
+    """An executor's verified unbounded loop is running this turn; ``reserve``: pool mana the kill still needs
+    (Finale's {G}{G} from the pool, Mount Doom's {B}{R}+1)."""
+    ctx.memory.__dict__[LOOP_MEM] = {"turn": getattr(ctx.view, "turn", None), "deck": deck,
+                                     "reserve": dict(reserve or {})}
+
+
+def tax_amount(ctx: Any) -> int | None:
+    """The opposing 'unless you pay' tax this prompt asks about ({N}), or None: a yes/no prompt 'Pay {N} ...' while the
+    top stack item is an opponent's ability whose text lets us pay (Smothering Tithe, Rhystic Study, Mystic Remora,
+    Esper Sentinel and the like)."""
+    if getattr(ctx, "kind", "") != "ask":
+        return None
+    m = TAX.search(getattr(ctx.req, "message", "") or "")
+    if not m:
+        return None
+    stack = list(getattr(ctx.view, "stack", None) or [])
+    me = getattr(getattr(ctx.view, "me", None), "name", None)
+    top = next(iter(stack), None)
+    if not isinstance(top, dict):
+        return None
+    owner = top.get("controller") or top.get("owner")
+    if owner in (None, me) or not TAX_TEXT.search(str(top.get("ability_text") or top.get("rules") or "")):
+        return None
+    return int(m.group(1))
+
+
+def tax_answer(spec: Any, ctx: Any) -> list:
+    """Pay the opposing tax from the floating pool while our loop runs this turn and the pool covers it beyond the
+    kill's reserve; otherwise no answer here (the general advisers decline, as before)."""
+    n = tax_amount(ctx)
+    if n is None:
+        return []
+    run = ctx.memory.__dict__.get(LOOP_MEM) or {}
+    if run.get("turn") != getattr(ctx.view, "turn", None):
+        return []
+    from ..competitive.combo import pool
+    fl = pool(ctx)
+    reserve = sum(int(v) for v in (run.get("reserve") or {}).values())
+    spare = pool_total(fl) - reserve
+    top = (getattr(ctx.view, "stack", None) or [{}])[0]
+    who = top.get("source_card") or top.get("name") or "the trigger"
+    log = ctx.memory.__dict__.setdefault("csi_tax_log", {"turn": None, "paid": 0, "declined": 0})
+    if log.get("turn") != run.get("turn"):
+        log.update(turn=run.get("turn"), paid=0, declined=0)
+    if spare < n:
+        log["declined"] += 1
+        return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who} {{{n}}} not paid: the pool ({pool_total(fl)}) holds "
+                         f"no {n} beyond the kill's reserve ({reserve})", csi_level=3)]
+    log["paid"] += 1
+    return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} from the floating pool ({pool_total(fl)}, "
+                     f"reserve {reserve}): our {run.get('deck')} loop runs, so the opponent gets nothing", csi_level=3)]
+
+
+def tax_per_draw(ctx: Any) -> int:
+    """Mana a draw of ours costs in opposing draw taxes we pay: {2} per opposing Smothering Tithe."""
+    return sum(2 for o in getattr(ctx.view, "opponents", []) or [] if getattr(o, "alive", True)
+               for p in getattr(o, "battlefield", []) or [] if getattr(p, "name", "") == "Smothering Tithe")
