@@ -505,3 +505,29 @@ def test_finale_with_zero_iterations_runs_the_engine_when_unpayable():
     finally:
         rog.finale_payment = orig
     assert not isinstance(out, str) and out.kind in ("snap", "witness"), out
+
+
+def test_the_dig_keeps_one_card_for_the_next_draw():
+    """bench rog-routes-5 chatterstorm-finale-blockers: the dig drew the whole deck, Finale X=73 resolved, the attack
+    dealt no damage and RogThras lost drawing from its empty library on its next turn. Every RogThras kill is a combat
+    kill, so the dig keeps one card (rog_dig_keep = 1; 0 draws every card)."""
+    row = _library(ROWS["13f8-471"], 1)
+    d = _agent(row, INTERACTIVE).decide(_req(row))
+    plan = _plan(d)
+    assert plan["plan"].startswith("wins this turn") and plan["dig"]["stop"].startswith("library down to 1"), plan
+    a = _agent(row, INTERACTIVE)
+    a.config.params["rog_dig_keep"] = 0
+    plan = _plan(a.decide(_req(row)))
+    assert plan["plan"].startswith("digs the deck first"), plan
+
+
+def test_no_card_draw_from_the_empty_library_during_the_attack():
+    """bench rog-routes-5 chatterstorm-finale-blockers rows 1100-1101: the deck drawn, Finale X=73 resolved and 21
+    attackers declared; with the Squirrel Girl attack trigger on the stack the reference flashed Valley Floodcaller,
+    then cycled Cloud of Faeries, and RogThras lost to the empty library before combat damage. Outside the main phase,
+    with only our objects on the stack and an empty library: pass."""
+    for key in ("1d38-1100", "1d38-1101"):
+        row = ROWS[key]
+        assert row["decision"]["choice"] != "no"
+        d = _agent(row, GOLDFISH).decide(_req(row))
+        assert d.params.get("choice") == "no", (key, d.rationale)

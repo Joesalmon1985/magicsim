@@ -176,6 +176,7 @@ class Board:
     tithes: int = 0                             # opposing Smothering Tithes: {2} and two decisions per draw of ours
     dig_seconds: float = 100.0                  # draw-the-deck wall-clock bounds (Kinnan's: 100 s dig, 180 s turn)
     turn_seconds: float = 180.0
+    dig_keep: int = 1                           # library cards a draw-the-deck dig keeps (rog_dig_keep)
 
     def has(self, name: str) -> bool:
         return name in self.bf
@@ -895,8 +896,11 @@ def draw_deck(b: Board, eng: Engine, line: str, per_iter: int, win: Plan) -> Pla
     from . import cushion
     per = draw_cost(b, eng, per_iter)
     why = ""
-    if b.library_size <= 0:
-        why = "library empty"
+    if b.library_size <= b.dig_keep:
+        # every RogThras kill is a combat kill: one card kept for the next draw step in case the attack does not kill
+        # (bench rog-routes-5 chatterstorm-finale-blockers: the deck drawn, Finale X=73 and the attack dealt no damage;
+        # RogThras lost drawing from the empty library on its next turn). rog_dig_keep = 0 draws every card
+        why = "library empty" if b.library_size <= 0 else f"library down to {b.library_size} (kept for the next draw)"
     elif b.budget - per < win.budget + cushion.MARGIN:
         why = f"interaction budget: {b.budget} left, a draw costs about {per}, the kill keeps {win.budget} + " \
               f"{cushion.MARGIN}"
@@ -1618,7 +1622,7 @@ def next_step(b: Board, plan: Plan) -> Step | str:
             s = chatter_step(b, line)
             if s is not None:
                 return s
-        floor = 0 if plan.then else DIG_RESERVE
+        floor = b.dig_keep if plan.then else DIG_RESERVE
         if b.library_size <= floor:
             return f"the library is down to {b.library_size}: no more Thrasios draws"
         keep = engine_reserve(b, line)
@@ -1710,6 +1714,15 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return out
     if ctx.kind in ("target", "choose_choice"):
         return tap_cost_target(spec, ctx, left) or piece_target(spec, ctx, mem, left)
+    if ctx.kind == "priority" and not view.is_main_phase and int(view.me.library_size or 0) == 0 and \
+            all(isinstance(it, dict) and str(it.get("owner") or it.get("controller") or "") == view.me.name
+                for it in (view.stack or [])):
+        # the deck drawn this turn and the attack under way: nothing outside the main phase is worth a card draw from
+        # the empty library (bench rog-routes-5 chatterstorm-finale-blockers: during declare attackers the reference
+        # flashed Valley Floodcaller, then cycled Cloud of Faeries, and RogThras lost to the empty library before
+        # combat damage; 21 attackers with Finale X=73 were removed from combat)
+        return [spec.rec({"choice": "no"}, SCORE, "rog lines: the library is empty: pass (no card draw) until combat "
+                                                  "damage", csi_level=2)]
     if ctx.kind != "priority" or not view.is_main_phase:
         return []
     held = finale_held(spec, ctx, mem)
@@ -1725,6 +1738,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         b.dig = mem.setdefault("dig", {"draws": 0})
         b.dig_seconds = float(ctx.p("rog_dig_seconds", 100.0))
         b.turn_seconds = float(ctx.p("rog_turn_seconds", 180.0))
+        b.dig_keep = int(ctx.p("rog_dig_keep", 1))
     _commander_tax(ctx, b, mem)
     retry = _x_retry(spec, ctx, mem, b)
     if retry:

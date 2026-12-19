@@ -475,7 +475,7 @@ The card: Chatterstorm {1}{G} sorcery. "Create a 1/1 green Squirrel creature tok
 ### Draw-the-deck parity with Kinnan (task 4)
 
 With a Cradle loop running (`CUSHION_LINES`), Thrasios on the battlefield or castable, and a kill verified this turn, the plan is `dig` with `then = <finisher>`: "digs the deck first, then wins this turn (X verified)". Thrasios draws until one of these stops it:
-- the library is empty;
+- the library is down to `rog_dig_keep` cards (default 1: one card is kept for the next draw step, because every RogThras kill is a combat kill; 0 empties the library);
 - the interactions left would drop below the kill's own estimate + `cushion.MARGIN` (40) + one draw's cost (`draw_cost`, which includes opposing Smothering Tithe taxes);
 - 100 s of wall time since the turn's first rog decision (`rog_dig_seconds`, Kinnan's `KINNAN_DIG_SECONDS`).
 
@@ -534,6 +534,21 @@ What each run showed, and the fix that followed:
 - **rog-routes-2, drawall.** The dig stalled at 14 draws again. The fallback worked, but the kill's loop netted nothing. Snap paid with "Tropical Island, Gaea's Cradle" tapped only Tropical Island, so Cradle stayed untapped and Snap's untap was wasted. Snap's payment now lists Cradle first (`snap_payment`).
 - **rog-routes-3.** All four scenarios won on own turn 1. Two digs still ended "dig abandoned: no progress in 24 steps" (drawall after 14 draws, Chatterstorm after 41), and the kill fallback won both games. The cause was the same in both: Thrasios's draw put Talon Gates of Madara onto the battlefield, and the Staple adviser counted Talon Gates' own enter trigger on the stack as a threat. It phased out Thrasios "to dodge the object on the stack", and Thrasios was never offered again. The Staple package is frozen (reference-v1, `tests/test_reference_freeze.py`), so the fix is in `rogthras._prompt`: Talon Gates' phase-out with only our own objects on the stack targets nothing (test: `test_talon_gates_does_not_phase_out_our_dig_outlet`, row 5541-151). Talon Gates is only in the RogThras list. The Staple adviser's rule (`threatened = bool(s.view.stack)`) is still wrong for any future deck with Talon Gates: it belongs in the next reference version.
   - Not yet re-run live: the engine was being rebuilt.
+
+- **rog-routes-4, on the rebuilt engine (patch 0013, code 333db9d): 3/4.**
+  - drawall-witness-magus now digs its full 100 s and wins (1163 decisions, 155 s), which confirms the Talon Gates fix live.
+  - chatterstorm-finale-blockers failed with engine_stall (620 s). Its dig drew 52 cards, then the kill broke in three places, each fixed in f139e7d (3 tests, fail before / pass after):
+    1. **Finale branch.** The plan counted 0 iterations, because its mana included the attackers', and the step said "no engine runs" with the Witness loop on the battlefield. The reference then cast Valley Floodcaller, Samut, Tyrant of Naktamun and the rest, and spent Finale at X=41 for Shang-Chi. Now the loop on the battlefield runs (`engine_line`).
+    2. **`_hold_stack`.** It read `stack[-1]`, but the records list the top first (I-024). With our own trigger above Snap, the reference cast Nature's Rhythm mid-loop. Now the pilot passes when every object is ours and one is the loop's.
+    3. **`samut_squirrel_army`.** It looped the engine to 850 floating green while Squirrel Girl's activation was not offered, an engine state after Samut, Tyrant of Naktamun gave our spells split second. That state is not understood. The step now stops once the pool already pays the activations.
+
+- **rog-routes-5 (f139e7d, chatterstorm-finale-blockers only): FAIL, "lost (draw from empty library)".**
+  - The three rog-routes-4 fixes held. The dig drew all 89 cards, creatures were cast before Finale, Finale resolved at X=73, and 21 attackers were declared.
+  - With the Squirrel Girl attack trigger on the stack, the reference flashed Valley Floodcaller and then cycled Cloud of Faeries. RogThras lost to the empty library before combat damage.
+  - Two fixes:
+    1. Outside the main phase, with an empty library and only our objects on the stack, the pilot passes (no card draw).
+    2. A draw-the-deck dig keeps one card (`rog_dig_keep = 1`; 0 draws every card). Every RogThras kill is a combat kill, so one card covers the next draw step if the attack does not kill.
+  - Both have tests (rows 1d38-1100/1101), failing before and passing after.
 
 Time and decisions in rog-routes-3:
 - **Draw-the-deck.** About 14-24 decisions a draw. The cushion scenario drew 35 cards in its 100 s bound and then won at 147 s.
