@@ -272,6 +272,9 @@ class CsiPlayer(CompetitivePlayer):
         if verdict.fallback or kind == "unknown":
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
         self._remember(ctx, verdict.action)
+        if kind == "target":
+            from .optional_pay import note_pick
+            note_pick(ctx, verdict.action)              # the card Transmute Artifact fetches (its {X} prompt)
         if kind == "priority":
             note_cast_try(ctx, verdict.action)          # a rolled-back cast is not retried (specialist._rollback_guard)
             self._note_answer_intent(ctx, verdict)

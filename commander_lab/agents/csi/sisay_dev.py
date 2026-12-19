@@ -202,7 +202,7 @@ def _colourless_units(rules: list[str]) -> int:
 
 def perm_units(ctx: Context, p: Any, *, ouphe: bool) -> tuple[list[Unit], bool]:
     """The units one tap of ``p`` makes (empty when it makes none we model) and whether it is sacrificed."""
-    from .sisay_convert import _bloom_colours, _one_shot
+    from .sisay_convert import _bloom_colours, _one_shot, imprint_colours
     rules = list(p.rules or [])
     if ouphe and ("Artifact" in ((p.card or {}).get("types") or []) or p.name == "Treasure Token"
                   or "Artifact" in (card(ctx, p.name).types if card(ctx, p.name) else ())):
@@ -215,7 +215,8 @@ def perm_units(ctx: Context, p: Any, *, ouphe: bool) -> tuple[list[Unit], bool]:
     special = _special_land(ctx, rules)
     if special is not None:
         return ([Unit(special)] if special else []), False
-    s = _one_shot(p, True)
+    from .sisay_convert import legend_colours
+    s = _one_shot(p, True, legend_colours(ctx), imprint_colours(ctx, p))
     if s is not None:
         return [Unit(s.colours)], bool(s.sac)
     n = _colourless_units(rules)
@@ -1076,7 +1077,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return veto + _upkeep_veto(spec, ctx, b)       # also in response to our own tutor (0db7 row 67)
     if not view.is_main_phase or view.stack:
         return veto
-    out = list(veto)
+    out = list(veto) + search_guard(spec, ctx, b) + ping_guard(spec, ctx)
     extra = {"convert": b.conv_why} if b.conv_why else {}
     rec = _recover_doom(spec, ctx, b)
     if rec:
@@ -1259,9 +1260,60 @@ def _fetch_rec(spec: Any, ctx: Context, b: Board, c: dict[str, Any], want: str, 
     mem["colours"] = []
     if payment is not None and payment[0] not in (mem.get("bad_plans") or []):
         action["mana_plan"], mem["colours"] = payment
+    elif not b.cauldron:
+        mem["pay_step"] -= 1
+        mem.pop("fetch", None)
+        return _no_plan_veto(spec, c, f"fetch {want}")
     it = dict(intent(SISAY, "search your library", targets=[want]), by=MEM, step=mem["pay_step"])
     _note(ctx, fplan, {"target": want, "mana_plan": action.get("mana_plan")})
     return [spec.rec(action, SCORE, f"sisay dev: {text} ({fplan.summary()})", csi_level=5, combo_intent=it)]
+
+
+def _no_plan_veto(spec: Any, c: dict[str, Any], what: str) -> list[Recommendation]:
+    """F-085 / I-027 (tr-r08 gf e91e Sisay1 rows 124-129): Sisay's search activated with no exact {W}{U}{B}{R}{G}
+    payment leaves the colours to the generic payer; when it picks wrong the activation is rolled back and the bridge
+    hides the search for the rest of the turn, and the turn's mana goes elsewhere. No exact plan: no activation (by
+    this module or the reference pilot) until the board pays it."""
+    return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: no exact {{W}}{{U}}{{B}}{{R}}{{G}} payment for "
+                     f"Sisay's search ({what}): not activated (the generic payer would roll it back and the search "
+                     f"would be hidden for the turn)", csi_level=4)]
+
+
+def search_guard(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
+    """The reference pilot's own Sisay activations (card_adviser 'Sisay: tutor X') get the same rule."""
+    if b.cauldron:
+        return []
+    c = _choice(ctx, SISAY, cast=False)
+    if c is None or search_payment(ctx, b) is not None:
+        return []
+    return _no_plan_veto(spec, c, "any target")
+
+
+def ping_guard(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The same rule for a Mount Doom ping outside the loop executor: {1}{B}{R} with Doom itself tapping for the ping,
+    so its own {B}/{R} lines do not pay. No payment from the pool and our other untapped sources: not activated (tr-r07
+    ia bf9e Sisay1 row 366: Mox Amber read as red, the ping's payment failed and the bridge hid Doom for the turn)."""
+    c = next((c for c in ctx.choices if str(c.get("name") or "") == DOOM and c.get("action") == "activate"
+              and any("{1}{b}{r}, {t}" in str(a).lower() for a in c.get("playable_abilities") or [])), None)
+    if c is None:
+        return []
+    from ..competitive.combo import pool
+    ouphe = ouphe_out(ctx)
+    haste = _haste(ctx)
+    units: list[Unit] = []
+    for k, n in pool(ctx).items():
+        units += [COLOURLESS if k == "C" else Unit(k)] * int(n)
+    for p in ctx.view.me.battlefield:
+        if p.name == DOOM or p.tapped or _restricted(p):
+            continue
+        if p.is_creature and p.summoning_sick and not (haste or p.has("haste")):
+            continue
+        units += perm_units(ctx, p, ouphe=ouphe)[0]
+    units += relic_units(ctx, ouphe, now=True)
+    if pay(tuple(units), [Unit("B"), Unit("R")], 1) is not None:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -100.0, "sisay dev: Mount Doom's {1}{B}{R} has no payment from the pool "
+                     "and our other untapped sources: no ping (a failed payment hides Doom for the turn)", csi_level=4)]
 
 
 def intent(*a: Any, **k: Any) -> dict[str, Any]:

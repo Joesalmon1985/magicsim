@@ -117,6 +117,7 @@ class HandReport:
     bursts: list[str] = field(default_factory=list)
     plays: dict[int, list[str]] = field(default_factory=dict)   # turn -> cards castable that turn (not mana pieces)
     colours: str = ""                   # colours the lands and sources can make by turn 3
+    colour_ok: list = field(default_factory=list)   # nonland cards and commanders the hand's colours pay for
     feasible: list[str] = field(default_factory=list)   # cards whose coloured pips the hand's mana can make at all
     cmdr_plays: list[str] = field(default_factory=list)  # commanders (cost over 0) the turn-3 mana casts
     engines: list[str] = field(default_factory=list)     # castable-by-turn-3 card-draw cards in the hand
@@ -280,6 +281,11 @@ class KeepRule:
         rep.cmdr_plays = [c for c in cmdrs if c in best[3][1]]
         rep.plays = {t: [h for h in v if h not in cmdrs] for t, v in rep.plays.items()}
         rep.feasible = [h for h in pay_cards if h not in cmdrs and _pay(everything, 0, _cost(_entry(cat, h))[1]) is not None or self._alt_cost(h, hand)]
+        # the colour test also counts the hand's coloured mana pieces (Birds of Paradise, Bloom Tender) and the
+        # commander; a colourless cost (Sol Ring, Springleaf Drum) proves nothing about colours: a hand that casts them in colour casts something (tr-r08 gf 2c4f Sisay row 1: four lands, Birds,
+        # Bloom Tender and Mox Amber, colours WUBRG, thrown back as 'cast nothing'; it casts Sisay on turn 2)
+        rep.colour_ok = [h for h in [x for x in hand if x != discard and "Land" not in (_entry(cat, x).get("types") or [])] + cmdrs
+                         if _cost(_entry(cat, h))[1] and _pay(everything, 0, _cost(_entry(cat, h))[1]) is not None]
         return rep
 
     def _run(self, lands: list[str], srcs: list[Source], payload: list[str], turns: int):
@@ -412,15 +418,19 @@ class KeepRule:
                 if strict:
                     need = int(self.param("csi_keep_one_land_sources", 2))
                     ok = len(rep.sources) >= need and rep.t1_sources and len(t3) >= int(self.param("csi_keep_one_land_plays", 2))
-                    if not ok and self.param("csi_keep_exempt_pieces", 1) and rep.t1_sources and self._has_piece(hand):
-                        ok = True                      # a tutor or a win-line piece with a turn-1 mana source
+                    if not ok and self.param("csi_keep_exempt_pieces", 1) and rep.t1_sources and \
+                            self._has_piece([h for h in hand if h in rep.feasible]):
+                        # a tutor or a win-line piece with a turn-1 mana source, castable in the hand's colours
+                        # (tr-r08 ia 2d4b RogThras1 row 1: one blue land, Sol Ring and Petal; the exempting tutor
+                        # was Chord of Calling, {X}{G}{G}{G}, with no green source but the Petal)
+                        ok = True
                 else:
                     ok = bool(rep.sources or rep.t1_sources or rep.bursts) or not self.param("csi_keep_one_land_paid", 1)
                 if not ok and self._led_line(hand):
                     ok = True                          # land + Breach + LED + Brain Freeze: the deck's own line
                 if not ok:
                     return Verdict(True, f"mulligan: one land and {'too little else' if strict else 'no other mana at all'} ({mana}; castable by turn 3: {len(t3)})", "one-land")
-        if not rep.feasible:
+        if not rep.feasible and not rep.colour_ok:
             return Verdict(True, f"mulligan: the colours this hand makes cast nothing in it ({mana})", "colours")
         if n == 6 and rep.lands >= 2 and len(t3) >= 2:
             return Verdict(False, f"keep: six cards, {mana}; castable by turn 3: {t3}", "keep-six")
