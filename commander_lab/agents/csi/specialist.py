@@ -3002,10 +3002,16 @@ class CsiSpecialist(Specialist):
         shortlist = sorted(cheap, key=lambda n: -cheap[n])[: int(self.p("csi_target_shortlist", 14))]
         extra = [p for r in ROUTES for p in r.pieces] + [n for n, _v in csi.tutor_targets]
         shortlist += [n for n in dict.fromkeys(extra) if n in cheap and n not in shortlist]
-        full = {n: V.value(_after_pick(s, n, kind), horizon=True) for n in shortlist}
         # a tie goes to the target the cast was valued with (csi_pending), not to the alphabet
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(source or "")
         planned = pend[1] if pend and pend[0] == ctx.view.turn else None
+        if planned in cheap and planned not in shortlist:
+            # the target the cast was committed to is always valued (tr-r07acc gf-seen-single g02 BlueFarm row 147:
+            # Diabolic Intent was cast for 'Intent -> Grinding Station' (breach_grinding_station), Grinding Station
+            # missed the shortlist, and Ad Nauseam, a 'win' at risk 0.975 worth 40 against Grinding Station's 108,
+            # was taken; the line's lock then vetoed it)
+            shortlist.append(planned)
+        full = {n: V.value(_after_pick(s, n, kind), horizon=True) for n in shortlist}
         from .model import land_cost_rank
         # among equal values, a land that is untapped and free before a shockland (tr-r07acc g03 row 9)
         lrank = {n: land_cost_rank(n, ctx.catalogue) if "Land" in card_types(n, ctx.catalogue) else 0 for n in full}
@@ -3015,6 +3021,13 @@ class CsiSpecialist(Specialist):
         if not ranked:
             return out
         best = ranked[0]
+        if planned in full and full[planned].win_now.won and full[best].win_now.won and best != planned:
+            # two verified wins this turn are equally fast: the one the cast was committed to (its line was verified
+            # with the cast's own payment; the line lock protects it) stays (tr-r07acc gf-seen-single g02 BlueFarm
+            # row 147: Diabolic Intent cast for breach_grinding_station took Ad Nauseam, whose 'win' counted Cavern
+            # of Souls' colour for a noncreature spell; Ad Nauseam then tapped out and won nothing)
+            best = planned
+            ranked = [planned] + [n for n in ranked if n != planned]
         bv = full[best]
         second = full[ranked[1]].value if len(ranked) > 1 else 0.0
         for c in ctx.choices:

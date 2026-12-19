@@ -172,15 +172,28 @@ def _bluefarm():
     return a
 
 
-def test_bluefarm_casts_the_ad_nauseam_win_its_tutor_just_found():
-    """Rows 143-150: Diabolic Intent cast for breach_grinding_station (row 143) found Ad Nauseam as 'verified win
-    this turn (ad_nauseam)' (row 147), Cavern of Souls was played (148), and at row 150 the old line's lock vetoed
-    Ad Nauseam ('outside the line under way') and the turn passed. The lock now moves to the line the pick verifies,
-    so row 150 casts Ad Nauseam."""
+def test_bluefarm_tutor_takes_the_target_its_cast_was_committed_to():
+    """Rows 143-147: Diabolic Intent was cast for 'Intent -> Grinding Station' (breach_grinding_station). Grinding
+    Station missed the search's shortlist, so Ad Nauseam ('verified win' at risk 0.975, value 40 against Grinding
+    Station's 108) was taken, and the line lock then vetoed it at row 150. The committed target is always valued now:
+    row 147 takes Grinding Station, inside the line under way."""
+    a = _bluefarm()
+    for i in (143, 147):
+        row = _row(f"gf-seen-single-g02-BlueFarm-{i}")
+        d = _decide(row, a)
+    assert _name_of(row, d) == "Grinding Station", d.rationale
+    assert "Grinding Station" in a.memory.__dict__["csi_line"]["cards"]
+
+
+def test_bluefarm_lock_moves_to_the_line_a_tutor_pick_verifies():
+    """The same rows with the cast's planned target forgotten: the pick verifies the Ad Nauseam line, the lock moves
+    to it (it no longer vetoes Ad Nauseam as 'outside the line under way'), and row 150 casts Ad Nauseam."""
     a = _bluefarm()
     d = None
     for i in (143, 147, 148, 150):
         row = _row(f"gf-seen-single-g02-BlueFarm-{i}")
+        if i == 147:
+            a.memory.__dict__.get("csi_pending", {}).pop("Diabolic Intent", None)
         d = _decide(row, a)
     assert _name_of(row, d) == "Ad Nauseam", d.rationale
     line = a.memory.__dict__["csi_line"]
