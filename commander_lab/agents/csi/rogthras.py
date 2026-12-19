@@ -33,7 +33,7 @@ import math
 import re
 import tomllib
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -216,7 +216,9 @@ def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
     mem = ctx.memory.__dict__.setdefault(MEM, {})
     key = [ctx.view.turn, str(ctx.req.active_player or "")]
     if mem.get("key") != key:
-        keep = {k: mem[k] for k in ("scan", "cmd_times") if k in mem}
+        # the committed target line survives the turn change (I-001 / F-119: it was cleared with the rest of the
+        # turn's memory, so every turn chose afresh and ties went to the table's priority)
+        keep = {k: mem[k] for k in ("scan", "cmd_times", "target", "target_since") if k in mem}
         mem.clear()
         mem.update(keep, key=key, seq0=int(getattr(ctx.req, "seq", 0) or 0), n=0, steps=0, log=[])
     mem["n"] += 1
@@ -1574,13 +1576,72 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
 
 # ---- the development planner ---------------------------------------------------------------------------------------------
 
+UNREACHABLE = 5.0          # a missing piece no tutor in hand reaches: found only by drawing it (Thrasios digs)
+DRAW_BASE, DRAW_OUTS = 3.0, 4.0     # a draw's cost: DRAW_BASE + DRAW_OUTS / outs (the piece or a tutor for it in the library)
+SWITCH_MARGIN = 1.0        # the committed line is left only for one estimated at least this much nearer
+# Gaea's Cradle loops: creatures needed for an iteration to net at least one (rogthras.engines)
+CRADLE_LINES = ("witness_snap_cradle", "oboro_talon_cradle")
+CREATURE_PIECES = (WITNESS, OBORO)
+
+
 @dataclass
 class Distance:
     line: str
     missing: list[str]                      # slots (piece names) not yet in place
     have: list[str]
     actions: list[tuple]                    # (kind, card, piece, choice, payment, x) castable now towards the line
-    score: tuple = ()
+    score: tuple = ()                       # (eta, -priority): the sort key
+    eta: float = 0.0                        # seat-visible estimate of the steps (about half a turn each) to assemble
+    deficit: int = 0                        # creatures short of a net-positive Cradle iteration once assembled
+    unreachable: list[str] = field(default_factory=list)   # missing slots no tutor in hand reaches
+    impossible: bool = False                # a missing slot has no card left anywhere we can get it from
+    costs: dict = field(default_factory=dict)              # slot -> (cost, how)
+    why: str = ""                           # target_line: held / switched, and why
+    this_turn: bool = False                 # every missing piece is payable now, in hand or by a tutor in hand,
+    #                                         within this turn's mana: the line can be assembled this turn
+
+
+def body_need(b: Board, line_id: str) -> int:
+    """Creatures an assembled Cradle loop needs to net one an iteration (engines(): Witness N - 4, Oboro N - 5 or
+    N - 4 with a reducer; Springheart Nantuko grows N each iteration, so break-even is enough)."""
+    if line_id == "witness_snap_cradle":
+        return 5
+    if line_id == "oboro_talon_cradle":
+        k = 4 if any(b.has(r) for r in REDUCERS) else 5
+        grows = b.has(NANTUKO) and b.perm(NANTUKO).is_creature
+        return k + (0 if grows else 1)
+    return 0
+
+
+def _is_creature(b: Board, card: str) -> bool:
+    e = (b.catalogue.get(card) if b.catalogue is not None else None) or {}
+    return "Creature" in (e.get("types") or [])
+
+
+def body_actions(b: Board, exclude: set[str] = frozenset()) -> list[tuple]:
+    """Creatures castable now as bodies for Gaea's Cradle (cheapest first, mana creatures first; Rograkh is free,
+    Thrasios is the outlet), as planner actions ("body", card, "creatures", choice, payment, 0)."""
+    from .goldfish import interaction_cards
+    inter = interaction_cards()
+    out = []
+    for h in sorted(b.hand):
+        if h in exclude or h == SNAP or not _is_creature(b, h) or h in inter:
+            continue
+        e = (b.catalogue.get(h) if b.catalogue is not None else None) or {}
+        if any("exchange control" in str(r).lower() for r in e.get("rules") or []):
+            continue                        # Gilded Drake leaves our side as it enters
+        c = b.castable(h)
+        p = pay(b, _cost_of(b, h)) if c is not None else None
+        if p is not None:
+            out.append((0 if mana_card(b, h) else 1, _mv(b, h), ("body", h, "creatures", c, p, 0)))
+    for name in (ROGRAKH, THRASIOS):
+        c = b.castable(name)
+        if c is not None and not b.has(name) and name not in exclude:
+            p = pay(b, _commander_cost(b, name), legendary=True)
+            if p is not None:
+                out.append((0 if name == ROGRAKH else 1, 0 if name == ROGRAKH else 2 + 2 * int(b.tax.get(name, 0)),
+                            ("body", name, "creatures", c, p, 0)))
+    return [a for _, _, a in sorted(out, key=lambda t: (t[0], t[1], t[2][1]))]
 
 
 def _in_place(b: Board, line: Line, piece: str) -> bool:
@@ -1666,11 +1727,177 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
             # X = 1 to 7)
             others = [a for a in tut_acts if a[1] != FINALE]
             acts += others or (tut_acts if len(missing) == 1 else [])
-        # a missing piece already in hand (a land waiting for the land drop, a creature waiting for mana) counts half
-        held = sum(1 for pc in missing if any(c in b.hand for c in line.slot_cards(pc)))
-        out.append(Distance(line.id, missing, have, acts, (len(missing) - 0.5 * held + (10 if blocked else 0),
-                                                           -line.priority)))
+        d = Distance(line.id, missing, have, acts)
+        _estimate(b, line, d, tutors, acts, blocked)
+        d.score = (d.eta, -line.priority)
+        out.append(d)
     return sorted(out, key=lambda d: d.score)
+
+
+def _sym_mv(cost: str, x: int) -> int:
+    """Mana value of a cost string with X = ``x`` ('{X}{G}{G}' with x = 3: 5)."""
+    n = 0
+    for sym in re.findall(r"\{([^}]+)\}", cost or ""):
+        n += x if sym == "X" else (int(sym) if sym.isdigit() else 1)
+    return n
+
+
+def mana_per_turn(b: Board) -> int:
+    """Mana our permanents make in one of our turns (seat-visible): every untapped source's best ability, plus one
+    for each tapped land or mana permanent (Gaea's Cradle counts our creatures either way)."""
+    n = sum(b.pool.values())
+    seen = set()
+    for sid, opts in b.taps.items():
+        seen.add(sid)
+        n += max((len(t.units) for t in opts), default=0)
+    for sid, p in b.perms.items():
+        if sid in seen or not p.tapped:
+            continue
+        if p.name == CRADLE:
+            n += b.creatures
+        elif p.is_land or any(re.match(r"^\{T\}[^:]*: Add", str(r)) for r in (p.rules or [])):
+            n += 1
+    return n
+
+
+def _draw_cost(b: Board, line: Line, pc: str, tutors: dict) -> float:
+    """The cost of a missing slot no tutor in hand reaches: DRAW_BASE + DRAW_OUTS / outs, outs = the cards in the
+    library that fill it or are a tutor that finds one of them (a creature piece has many: Chord of Calling, Green
+    Sun's Zenith, Nature's Rhythm, Formidable Speaker, Gamble...; Gaea's Cradle or Talon Gates few). Seat-visible: the
+    list minus what we see. No out: 2 * UNREACHABLE (impossible)."""
+    lib = [c for c in line.slot_cards(pc) if c in b.library]
+    if not lib:
+        return 2 * UNREACHABLE
+    outs = len(lib) + sum(1 for t, tt in tutors.items() if t in b.library and t != FINALE
+                          and any(tutor_finds(tt, c, b.catalogue) for c in lib))
+    return round(DRAW_BASE + DRAW_OUTS / outs, 2)
+
+
+def _assign(opts: dict[str, list[tuple]], unserved: dict[str, float] | None = None) -> dict[str, tuple]:
+    """Each tutor in hand serves one missing slot: the assignment with the least total cost, an unserved slot
+    costing its draw cost (``unserved``, default UNREACHABLE; exhaustive: at most four slots and a handful of
+    tutors)."""
+    slots = list(opts)
+    best: tuple[float, dict] = (float("inf"), {})
+
+    def walk(i, used, cost, chosen):
+        nonlocal best
+        if cost >= best[0]:
+            return
+        if i == len(slots):
+            best = (cost, dict(chosen))
+            return
+        pc = slots[i]
+        for o in opts[pc]:
+            if o[1] not in used:
+                chosen[pc] = o
+                walk(i + 1, used | {o[1]}, cost + o[0], chosen)
+                del chosen[pc]
+        walk(i + 1, used, cost + (unserved or {}).get(pc, UNREACHABLE), chosen)
+
+    walk(0, frozenset(), 0.0, {})
+    return best[1]
+
+
+def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple], blocked: bool) -> None:
+    """The seat-visible estimate of how far ``line`` is (I-001 / F-119: lines were ranked by the count of missing
+    pieces, so a line whose pieces no tutor reaches looked as near as one with a tutor in hand). Each missing slot
+    costs: in hand 0.5 (castable or the land drop now) or 1 (next turn; a second land in hand waits another turn); a
+    tutor in hand that finds it 0.5 to the battlefield or 1 to the hand, +0.5 if not payable now, +0.5 for Gamble's
+    random discard (each tutor serves one slot); a tutor in hand that finds a tutor in the library that finds it 2;
+    otherwise UNREACHABLE (a draw: Thrasios digs) if a card for it is still in the library, else the line is
+    impossible. A Gaea's Cradle line adds the creatures it is short of a net-positive iteration (0.25 each for a
+    creature in hand, 0.5 for one not yet in hand). Opposing locks that stop the line add 10."""
+    lk = b.locks or {}
+    payable = {(a[1], a[2]) for a in acts}
+    land_now = {a[2] for a in acts if a[0] == "land"}
+    used: set[str] = set()
+    lands_held = 0
+    eta = 0.0
+    mana = 0
+    opts: dict[str, list[tuple[float, str, str, int]]] = {}
+    now = bool(d.missing)                   # this_turn, until a slot or the mana says otherwise
+    for pc in d.missing:
+        cards = line.slot_cards(pc)
+        inhand = [c for c in cards if c in b.hand]
+        if inhand:
+            e = (b.catalogue.get(inhand[0]) if b.catalogue is not None else None) or {}
+            if "Land" in (e.get("types") or []):
+                cost = (0.5 if pc in land_now and lands_held == 0 else 1.0) + lands_held
+                lands_held += 1
+            else:
+                cost = 0.5 if any(a[2] == pc and a[0] == "cast" for a in acts) else 1.0
+            now = now and cost == 0.5
+            d.costs[pc] = (cost, f"in hand: {inhand[0]}")
+            eta += cost
+            mana += 0 if "Land" in (e.get("types") or []) else _mv(b, inhand[0])
+            continue
+        lib = [c for c in cards if c in b.library]
+        o = []
+        if not lk.get("agent"):
+            for tname, t in tutors.items():
+                if tname not in b.hand or (tname == FINALE and len(d.missing) > 1):
+                    continue
+                if any(tutor_finds(t, c, b.catalogue) for c in lib):
+                    cost = (0.5 if t.kind == "battlefield" else 1.0) + (0.0 if (tname, pc) in payable else 0.5) + \
+                        (0.5 if tname == GAMBLE else 0.0)
+                    tm = _sym_mv(t.cost, min((_mv(b, c) for c in lib), default=0) if t.x else 0) + \
+                        (min((_mv(b, c) for c in lib), default=0) if t.kind == "hand" else 0)
+                    o.append((cost, tname, f"{tname} finds it", tm))
+            if not o and lib:
+                for tname, t in tutors.items():
+                    if tname not in b.hand or tname == FINALE:
+                        continue
+                    for t2name, t2 in tutors.items():
+                        if t2name != FINALE and t2name in b.library and tutor_finds(t, t2name, b.catalogue) and \
+                                any(tutor_finds(t2, c, b.catalogue) for c in lib):
+                            o.append((2.0, tname, f"{tname} finds {t2name}, which finds it",
+                                      _sym_mv(t.cost, _mv(b, t2name) if t.x else 0) + _sym_mv(t2.cost, 0) +
+                                      min((_mv(b, c) for c in lib), default=0)))
+                            break
+        opts[pc] = sorted(o)
+    draw = {pc: _draw_cost(b, line, pc, tutors) for pc in opts}
+    picks = _assign(opts, draw)
+    for pc in opts:
+        pick = picks.get(pc)
+        now = now and pick is not None and (pick[1], pc) in payable and pick[1] != GAMBLE and \
+            not pick[2].endswith("which finds it")
+        if pick is not None:
+            used.add(pick[1])
+            d.costs[pc] = (pick[0], pick[2])
+            eta += pick[0]
+            mana += pick[3]
+            continue
+        if any(c in b.library for c in line.slot_cards(pc)):
+            d.costs[pc] = (draw[pc], "no tutor in hand reaches it: a draw")
+            d.unreachable.append(pc)
+            eta += draw[pc]
+            mana += min((_mv(b, c) for c in line.slot_cards(pc) if c in b.library), default=0)
+        else:
+            d.costs[pc] = (2 * UNREACHABLE, "no card for it left in the library")
+            d.impossible = True
+            eta += 2 * UNREACHABLE
+    if line.id in CRADLE_LINES:
+        coming = sum(1 for pc in line.pieces if pc in CREATURE_PIECES and not b.has(pc))
+        d.deficit = max(0, body_need(b, line.id) - b.creatures - coming)
+        if d.deficit:
+            bodies = sum(1 for h in b.hand if h not in line.pieces and h != SNAP and _is_creature(b, h)) + \
+                sum(1 for c in (ROGRAKH, THRASIOS) if c in b.command)
+            cost = 0.25 * min(d.deficit, bodies) + 0.5 * max(0, d.deficit - bodies)
+            d.costs["creatures"] = (cost, f"{d.deficit} creatures short of a net-positive iteration")
+            eta += cost
+            now = False
+    per_turn = max(1, mana_per_turn(b))
+    k = 1
+    while k * per_turn + k * (k - 1) // 2 < mana and k < 10:
+        k += 1                              # our mana grows by about one a turn (the land drop)
+    if k > 1:
+        # the steps cost more mana than this turn makes: each further turn of mana counts one
+        d.costs["mana"] = (k - 1, f"about {mana} mana for the steps, {per_turn} this turn")
+        eta += k - 1
+        now = False
+    d.this_turn = now and not blocked
+    d.eta = round(eta + (10 if blocked else 0), 2)
 
 
 def at_risk(b: Board) -> list[str]:
@@ -1782,19 +2009,67 @@ def mana_card(b: Board, name: str) -> str:
     return "dork" if "Creature" in types else "rock"
 
 
+KIND_ORDER = {"land": 0, "cast": 1, "tutor": 2, "body": 3}
+
+
 def target_line(b: Board, prev: str = "") -> Distance | None:
-    """The line to develop towards: fewest missing pieces counting what can be done for one of them now (a piece
-    castable or a tutor for it), then a line with something to do, then the table's priority. The previous turn's
-    target stays while no other line is strictly nearer (no switching back and forth on ties)."""
-    ds = [d for d in distances(b) if d.missing]
+    """The committed line to develop towards (I-001 / F-119). Lines are ranked by the seat-visible estimate
+    (_estimate: pieces in hand, tutors in hand and what they reach, payable now or not, creatures a Cradle loop is
+    short of), then the table's priority. The committed line (``prev``, kept across turns) is held unless another
+    line is estimated at least SWITCH_MARGIN nearer or the committed one has become impossible. A Cradle line whose
+    pieces are all in place but which is short of creatures stays a candidate (its step is a creature).
+
+    Within the margin (tr-r07rp c548): a line all of whose missing pieces a tutor in hand reaches beats one blocked
+    on a draw-only piece (fewer draw-only pieces first), for the first commitment as for holding; and when the
+    committed line and a nearer-or-equal one have as many draw-only pieces and share one, the table's priority
+    decides (fixed, so it cannot flap: witness 3 over oboro 2 when both wait on Gaea's Cradle)."""
+    ds = [d for d in distances(b) if d.missing or d.deficit]
     if not ds:
         return None
-    key = lambda d: (d.score[0] - (1 if d.actions else 0), 0 if d.actions else 1, d.score[1], d.line)  # noqa: E731
-    best = min(ds, key=key)
+    best = min(ds, key=lambda d: (d.eta, d.score[1], d.line))
     old = next((d for d in ds if d.line == prev), None)
-    if old is not None and key(old)[0] <= key(best)[0] and (old.actions or not best.actions):
+    ready = [d for d in ds if d.this_turn and not d.impossible]
+    if ready and not (old is not None and old.this_turn):
+        # tr-r07rp2 seen-single g06: Squirrel Girl by Formidable Speaker with Samut in hand (Shang-Chi's slot) and
+        # Enduring Vitality in play was a win this turn, 0.5 nearer than the held witness_snap_cradle (missing Snap,
+        # a draw): the margin held witness, Speaker was cast as a side tutor and Samut was discarded to it
+        pick = min(ready, key=lambda d: (d.eta, d.score[1], d.line))
+        pick.why = (f"switched from {prev} (estimate {old.eta}) to {pick.line} ({pick.eta}): assembled this turn"
+                    if old is not None and old is not pick else
+                    f"committed (estimate {pick.eta}): assembled this turn" if not prev else
+                    "held" if old is pick else f"switched from {prev} to {pick.line} ({pick.eta}): assembled this turn")
+        return pick
+    near = [d for d in ds if not d.impossible and d.eta < best.eta + SWITCH_MARGIN] or [best]
+    fewest = min(len(d.unreachable) for d in near)
+    near = [d for d in near if len(d.unreachable) == fewest]
+    pick = min(near, key=lambda d: (d.eta, d.score[1], d.line))
+    if old is None:
+        if pick is not best:
+            pick.why = f"committed (estimate {pick.eta}; {best.line} {best.eta} is blocked on a draw: " \
+                       f"{', '.join(best.unreachable)})" if not prev else \
+                f"switched from {prev} (no longer a candidate) to {pick.line} ({pick.eta}; reachable)"
+        else:
+            pick.why = f"committed (estimate {pick.eta})" if not prev else \
+                f"switched from {prev} (no longer a candidate) to {pick.line} ({pick.eta})"
+        return pick
+    if old in near:
+        rival = min((d for d in near if d is not old and set(d.unreachable) & set(old.unreachable)
+                     and d.eta <= old.eta and d.score[1] < old.score[1]),
+                    key=lambda d: (d.score[1], d.eta, d.line), default=None)
+        if rival is not None and old.unreachable:
+            shared = sorted(set(rival.unreachable) & set(old.unreachable))
+            rival.why = f"switched from {prev} (estimate {old.eta}) to {rival.line} ({rival.eta}): both wait on " \
+                        f"{', '.join(shared)}; table priority"
+            return rival
+        old.why = "held" if old is best else f"held (estimate {old.eta}; nearest other {best.line} {best.eta})"
         return old
-    return best
+    if not old.impossible and old.eta < best.eta + SWITCH_MARGIN:
+        pick.why = f"switched from {prev} (estimate {old.eta}; blocked on a draw: {', '.join(old.unreachable)}) " \
+                   f"to {pick.line} ({pick.eta}; reachable)"
+        return pick
+    pick.why = f"switched from {prev} (estimate {old.eta}" + (", impossible" if old.impossible else "") + \
+               f") to {pick.line} ({pick.eta})"
+    return pick
 
 
 def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) -> list[Recommendation]:
@@ -1818,11 +2093,23 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     best = target_line(b, mem.get("target", ""))
     rec: dict[str, Any] = {}
     if best is not None:
+        if mem.get("target") != best.line:
+            mem["target_since"] = ctx.view.turn
         mem["target"] = best.line
         best.actions = [a for a in best.actions if a[1] not in mem.get("xfailed", [])]
+        if best.deficit and not best.missing:
+            # an assembled Cradle loop short of creatures: bodies are the line's step (tr-r07 a374, e90e, c548: the
+            # loop netted 0 or less and the planner switched to another line). Not while pieces are missing: then the
+            # pieces, their tutors and Thrasios come first, and the reference casts other creatures as it would.
+            best.actions += body_actions(b, exclude={a[1] for a in best.actions})
         rec = {"line": best.line, "missing": best.missing, "have": best.have,
                "options": [f"{a[0]}:{a[1]}->{a[2]}" for a in best.actions],
-               "turns": max(0, len(best.missing) - (1 if best.actions else 0))}
+               "turns": max(0, len(best.missing) - (1 if best.actions else 0)),
+               "eta": best.eta, "commit": best.why}
+        if best.deficit:
+            rec["creatures_short"] = best.deficit
+        if best.unreachable:
+            rec["unreachable"] = best.unreachable
 
     def done(act: dict[str, Any], why: str, nxt: str) -> list[Recommendation]:
         _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next=nxt)))
@@ -1843,7 +2130,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             if a[1] in (CRADLE, TALON):
                 mem["tutor"] = None
             return done(act_of(a[3], None), f"play {a[1]}", f"land {a[1]}")
-    if acts and b.land_drop and sorted(acts, key=lambda a: ({"land": 0, "cast": 1, "tutor": 2}[a[0]], a[1] in (GAMBLE, FINALE),
+    if acts and b.land_drop and sorted(acts, key=lambda a: (KIND_ORDER[a[0]], a[1] in (GAMBLE, FINALE),
                                                          a[1]))[0][1] == GAMBLE:
         # Gamble is the next tutor: the line's own land in hand goes down first, out of the random discard's reach
         ln = table()[0][best.line]
@@ -1870,7 +2157,8 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 return done(act_of(c, p), f"cast {h} (mana now, nothing lost this turn)", f"cast {h}")
     # 3. the line's piece, then a tutor for a missing piece
     if acts:
-        order = sorted(acts, key=lambda a: ({"land": 0, "cast": 1, "tutor": 2}[a[0]], a[1] in (GAMBLE, FINALE), a[1]))
+        order = sorted(acts, key=lambda a: (KIND_ORDER[a[0]], a[1] in (GAMBLE, FINALE),
+                                            acts.index(a) if a[0] == "body" else 0, a[1]))
         a = order[0]
         if a[1] == GAMBLE:
             # Gamble discards at random: the line pieces in hand that can be deployed (lands, permanents) go first,
@@ -1909,6 +2197,9 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                             f"tutor {card} -> {target}")
             if card in (CRADLE, TALON):
                 mem["tutor"] = None
+            if kind == "body":
+                return done(act_of(c, p), f"cast {card} (a creature for Gaea's Cradle: {best.deficit} short of a "
+                                          "net-positive iteration)", f"body {card}")
             return done(act_of(c, p), f"cast {card}", f"cast {card}")
     # 4. other mana permanents (the line still needs mana: its pieces and tutors cost more than we make)
     for kind in ("rock", "dork"):
@@ -1918,6 +2209,25 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 p = pay(b, _cost_of(b, h)) if c is not None else None
                 if p is not None:
                     return done(act_of(c, p), f"cast {h} (mana for the line)", f"cast {h}")
+    # 4b. nothing to do for the committed line this turn: a tutor in hand for the next line's piece (it does not
+    # reach the committed line, or it would be among the line's actions), so the turn's mana is not left to
+    # off-line casts (tr-r07 e9ea RogThras1 R3-R4: Chord of Calling held for two turns). The commitment stays.
+    if best is not None and not acts:
+        for d2 in sorted((x for x in distances(b) if x.line != best.line and x.missing), key=lambda x: x.score):
+            side = [a for a in d2.actions if a[0] == "tutor" and a[1] not in (FINALE, GAMBLE)
+                    and a[1] not in mem.get("xfailed", [])]
+            if side:
+                a = side[0]
+                kind, card, piece, c, p, target = a[0], a[1], a[2], a[3], a[4], a[6]
+                mem["tutor"] = {"by": card, "want": [target] + [x for x in table()[0][d2.line].slot_cards(piece)
+                                                                 if x != target], "line": d2.line, "turn": ctx.view.turn}
+                if card in X_TUTORS:
+                    mem["xcast"] = {"card": card, "x": a[5], "target": target, "tries": 1, "turn": ctx.view.turn,
+                                    "plan": p.plan if p else "", "min_x": a[5]}
+                rec["side"] = d2.line
+                return done(act_of(c, p), f"nothing castable for {best.line} this turn: {card} for {target} "
+                                          f"({d2.line})" + (f" (X={a[5]})" if card in X_TUTORS else ""),
+                            f"side tutor {card} -> {target}")
     # 5. Thrasios onto the battlefield, then a Thrasios draw with mana no other spell of ours uses
     c = b.castable(THRASIOS)
     if c is not None and not b.has(THRASIOS):
@@ -1927,6 +2237,20 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     c = b.choice(THRASIOS, "activate")
     others = [x for x in b.choices if str(x.get("name")) not in (THRASIOS, ROGRAKH) and (
         x.get("action") in ("cast", "land") or any("search" in str(a).lower() for a in x.get("playable_abilities") or []))]
+    if best is not None and best.missing and len(best.unreachable) == len(best.missing):
+        # every missing piece of the committed line is a draw: the dig comes before casts that serve no line
+        # (tr-r07 75b8: one piece short, no tutor, the mana went elsewhere). Still first: lands, mana permanents,
+        # line pieces, tutors, a Cradle line's creatures and Oboro's cost reducers.
+        lines_ = table()[0]
+        keep = {x for ln in lines_.values() for pc in ln.pieces for x in ln.slot_cards(pc)} | set(table()[1])
+
+        def useful(x):
+            n = str(x.get("name"))
+            e = (b.catalogue.get(n) if b.catalogue is not None else None) or {}
+            ramp = any(re.search(r"\badds? (an additional |one additional )?(\{|mana)", str(r), re.I) for r in e.get("rules") or [])
+            return x.get("action") == "land" or n in keep or bool(mana_card(b, n)) or n in REDUCERS or ramp or (
+                best.line in CRADLE_LINES and _is_creature(b, n))
+        others = [x for x in others if useful(x)]
     if c is not None and not others:
         p = pay(b, "{4}", creature_ability=True)
         if p is not None:
@@ -1936,6 +2260,48 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
 
 
 def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):
+    """A search's pick (I-001 / F-119): the offered line piece or tutor after which the nearest line is nearest by
+    the planner's estimate (_estimate, with the committed line's SWITCH_MARGIN), so a search follows the commitment
+    unless the card it can take makes another line clearly nearer; ties and no improvement: _search_pick_slots."""
+    ds = distances(b)
+    if not any(d.missing or d.deficit for d in ds):
+        return None
+    lines, tutors = table()
+    prev = mem.get("target", "")
+    now = target_line(b, prev)              # the line the planner develops on this board (its tie rules applied)
+    prev = now.line if now is not None else prev
+    useful = {c for ln in lines.values() if ln.kind == "engine" and ln.steps for pc in ln.pieces
+              for c in ln.slot_cards(pc)} | set(tutors)
+
+    def value(bb):
+        # the line target_line would develop afterwards: fewer draw-only pieces first, then its estimate (the
+        # committed line with SWITCH_MARGIN's bonus); tr-r07rp c548: Formidable Speaker follows the same choice
+        t = target_line(bb, prev)
+        if t is None:
+            return (0, -SWITCH_MARGIN)
+        return (len(t.unreachable), t.eta - (SWITCH_MARGIN if t.line == prev else 0.0))
+
+    base = value(b)
+    scored = {}
+    for card in names:
+        if card in b.library and card in useful:
+            b2 = replace(b, hand={**b.hand, card: ""}, library=set(b.library) - {card})
+            scored[card] = value(b2)
+    slots = _search_pick_slots(b, names, {**mem, "target": prev})
+    if not scored or not min(scored.values()) < (base[0], base[1] - 1e-9):
+        return slots
+    top = min(scored.values())
+    best = [c for c in scored if scored[c][0] == top[0] and abs(scored[c][1] - top[1]) < 1e-9]
+    if slots is not None and slots[0] in best:
+        return slots
+    card = sorted(best, key=lambda c: (c == GAMBLE, c == FINALE, c))[0]
+    b2 = replace(b, hand={**b.hand, card: ""}, library=set(b.library) - {card})
+    d2 = target_line(b2, prev)
+    d = next(x for x in ds if x.line == d2.line)
+    return card, f"{d.line} (estimate {d.eta} -> {d2.eta}): find {card}", d
+
+
+def _search_pick_slots(b: Board, names: dict[str, Any], mem: dict[str, Any]):
     """A search's pick for the target line (tr-r06 1704, 65ff, c30d: Spellseeker took Snap while the line's other
     missing piece had no tutor in hand and a tutor that finds it was offered): a missing piece no tutor in hand
     reaches first (the piece itself, else a tutor that finds it), then the piece, then a tutor. (card, why, Distance)
