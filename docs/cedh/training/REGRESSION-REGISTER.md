@@ -23,6 +23,12 @@ Game ids are the last four characters of the game folder under `runs/<round>-<ce
 | R-006 | tr-r07 gf-fresh-single a674, seed 1175073500, seats Kinnan RogThras Sisay BlueFarm, seat Kinnan rows 82-88 | Kinnan (all decks: commanders and line pieces) | F-087 fixed only for Sisay: the general attack rule sent an engine creature into a blocker that killed it for 2 damage | Kinnan died on own turn 3, recast for 2 more | engine pieces stay home against killing blockers unless the table is lethal | Kinnan lost | pending replay | `tests/test_engine_attack_guard.py` | tested (merged cf76d39); replay pending |
 | R-007 | tr-r07 ia-seen-dup-BlueFarm+Sisay bf9e, seed 826793677, seats BlueFarm1 Sisay1 BlueFarm2 Sisay2, seat BlueFarm2 rows 199-212 | Blue Farm: Silence, Underworld Breach, Final Fortune; opposing Pact of Negation | Held one-turn protection not cast before an all-in verified win (F-015/F-065 family) | Breach cast with Silence in hand on a Final Fortune turn, countered, lost at end of turn | protection first when the line still pays; forced when all-in | BlueFarm2 lost | pending replay | `tests/test_protect_first.py` (4) | tested (merged); replay pending |
 
+R-008 (added 19 Dec):
+
+| id | behaviour | fix | test | replay / scenario | status |
+|---|---|---|---|---|---|
+| R-008 | Keepable paid seven thrown back (I-035; human benchmark sisay #3) | wip/mulligan-keep d3efefb (keep.py keep-paid-seven) | tests/test_mulligan_keep.py (8 fail before) | replayed on the original deal (c548 seed, dealcheck path, build 9354fa8): kept, won own turn 4 vs original loss | fully validated |
+
 ### Goldfish gate log (19 Dec)
 
 | run | build | BF | Kinnan | RogThras | Sisay | note |
