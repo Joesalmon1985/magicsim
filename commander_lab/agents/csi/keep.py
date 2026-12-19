@@ -15,7 +15,10 @@ Blue Farm planner, the reference's cedh_mulligan score). The reasons are the one
   * colours (six or seven cards): nothing in the hand can be paid for in colour by the lands and mana pieces in it,
     whatever the turn, is a mulligan (F-070);
   * five cards: only a hand with no mana at all goes back; six or five cards with two mana lands and two cards
-    castable by turn 3 are never thrown back (F-076).
+    castable by turn 3 are never thrown back (F-076);
+  * the paid second seven (I-035 / F-076): a mulligan swaps this hand for a random six, which has about 2.4 lands and
+    four spells, so a seven with two mana lands is kept when it casts three plays by turn 3 (two, when one is a cheap
+    card-draw engine). A partner commander castable by turn 3 is a play: the commander is the first thing it casts.
 
 Mana is counted per unit with its colours: a Gemstone Caverns or Cavern of Souls is colourless, Gaea's Cradle makes
 nothing without a creature, Chrome Mox needs a coloured nonartifact card to exile, Mox Diamond a land to discard,
@@ -115,6 +118,8 @@ class HandReport:
     plays: dict[int, list[str]] = field(default_factory=dict)   # turn -> cards castable that turn (not mana pieces)
     colours: str = ""                   # colours the lands and sources can make by turn 3
     feasible: list[str] = field(default_factory=list)   # cards whose coloured pips the hand's mana can make at all
+    cmdr_plays: list[str] = field(default_factory=list)  # commanders (cost over 0) the turn-3 mana casts
+    engines: list[str] = field(default_factory=list)     # castable-by-turn-3 card-draw cards in the hand
 
 
 class KeepRule:
@@ -237,6 +242,9 @@ class KeepRule:
         pay_cards = [h for h in hand if h != discard and not any(s.name == h for s in srcs) and h not in CONDITIONAL
                      and "Land" not in (_entry(cat, h).get("types") or [])]
         rep = HandReport(n=n, lands=len(mana_lands), land_cards=len(land_names))
+        # a commander that costs something is a play too (partner pairs: Thrasios, Tymna), tried with the hand's cards
+        cmdrs = [c for c in self.commanders if c not in hand and sum(map(len, _cost(_entry(cat, c))[1])) + _cost(_entry(cat, c))[0] > 0]
+        pay_cards = pay_cards + cmdrs
         best: dict[int, tuple[int, list[str], list[frozenset], list[str], list[str]]] = {}
         for t in (1, 2, 3):
             k = min(t, len(mana_lands))
@@ -268,7 +276,10 @@ class KeepRule:
         for x in srcs:
             if x.name in best[3][3] or (x.burst and x.name in BURSTS):
                 everything += x.out
-        rep.feasible = [h for h in pay_cards if _pay(everything, 0, _cost(_entry(cat, h))[1]) is not None or self._alt_cost(h, hand)]
+        rep.engines = [h for h in best[3][1] if "card_draw" in (_entry(cat, h).get("classes") or [])]
+        rep.cmdr_plays = [c for c in cmdrs if c in best[3][1]]
+        rep.plays = {t: [h for h in v if h not in cmdrs] for t, v in rep.plays.items()}
+        rep.feasible = [h for h in pay_cards if h not in cmdrs and _pay(everything, 0, _cost(_entry(cat, h))[1]) is not None or self._alt_cost(h, hand)]
         return rep
 
     def _run(self, lands: list[str], srcs: list[Source], payload: list[str], turns: int):
@@ -413,4 +424,11 @@ class KeepRule:
             return Verdict(True, f"mulligan: the colours this hand makes cast nothing in it ({mana})", "colours")
         if n == 6 and rep.lands >= 2 and len(t3) >= 2:
             return Verdict(False, f"keep: six cards, {mana}; castable by turn 3: {t3}", "keep-six")
+        if n == 7 and not free and 2 <= rep.lands <= 4 and self.param("csi_keep_paid_seven", 1):
+            # the paid second seven is compared with a random six, not a free seven: a mulligan costs a card
+            plays = list(t3) + rep.cmdr_plays
+            need = int(self.param("csi_keep_paid_seven_plays", 3))
+            if len(plays) >= need or (rep.engines and len(plays) >= need - 1):
+                return Verdict(False, f"keep: paid seven (the next hand is a six), {mana}; plays by turn 3: {plays}"
+                               + (f"; draw engine(s) {rep.engines}" if rep.engines else ""), "keep-paid-seven")
         return None
