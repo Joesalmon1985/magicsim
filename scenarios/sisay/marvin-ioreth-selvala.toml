@@ -1,0 +1,16 @@
+line = "marvin_ioreth"
+level = 1
+expect = "win"
+own_turns = 1
+note = "I-037, human benchmark game 5 seq 1041 (play-20261219-145249 g01-82bd): Sisay 5/5 (Ioreth U, Samut R, Selvala G), Selvala tapped, Ioreth and Marvin untapped (Samut: haste), every mana source tapped, Emiel in hand, Derevi and Mount Doom in the library, opponents at 26, 26 and 34. Expected (sisay_loops.py): Marvin taps for G, Ioreth untaps Selvala and Marvin, Marvin makes Selvala's X, Emiel is cast, Sisay finds Derevi paid by Selvala's tap (Derevi untaps Selvala), then sisay_convert fetches Mount Doom and pings every opponent dead; run with --agent-config configs/agents/csi-001-basic-goldfish.toml --interactions 3000 --max-decisions 3000"
+[position.Sisay]
+hand = ["Emiel the Blessed", "Fierce Guardianship", "Flusterstorm"]
+battlefield = ["Sisay, Weatherlight Captain", "Ioreth of the Healing House", "Marvin, Murderous Mimic", "Samut, Hazoret's Champion", "Selvala, Heart of the Wilds", "Avacyn's Pilgrim", "Birds of Paradise", "Command Tower", "Mana Confluence", "Savannah", "Esper Sentinel", "Smothering Tithe"]
+tapped = ["Selvala, Heart of the Wilds", "Avacyn's Pilgrim", "Birds of Paradise", "Command Tower", "Mana Confluence", "Savannah"]
+life = 35
+[position.BlueFarm]
+life = 26
+[position.Kinnan]
+life = 26
+[position.RogThras]
+life = 34

@@ -293,7 +293,25 @@ def units_now(ctx: Context) -> list[Unit]:
             continue
         u, _ = perm_units(ctx, p, ouphe=ouphe)
         out += u + (([GENERIC] * len(u)) if kinnan and not p.is_land else [])
-    return out
+    return out + relic_units(ctx, ouphe, now=True)
+
+
+def relic_units(ctx: Context, ouphe: bool, *, now: bool) -> list[Unit]:
+    """Relic of Legends: "Tap an untapped legendary creature you control: Add one mana of any color." One WUBRG
+    unit per legendary creature of ours that makes no mana of its own (Sisay herself among them; no {T} in the cost,
+    so summoning sickness does not matter), untapped now (``now``) or next turn. Under a Collector Ouphe nothing
+    (Relic is an artifact). Training: primer gap analysis, Sisay section (Relic appeared in no code)."""
+    if ouphe or not any(p.name == "Relic of Legends" and not _restricted(p) for p in ctx.view.me.battlefield):
+        return []
+    n = 0
+    for q in ctx.view.me.battlefield:
+        e = q.card or ctx.catalogue.get(q.name) or {}
+        if not q.is_creature or "Legendary" not in (e.get("supertypes") or []) or (now and q.tapped):
+            continue
+        if perm_units(ctx, q, ouphe=ouphe)[0]:
+            continue                        # it taps for its own mana instead
+        n += 1
+    return [Unit(frozenset(WUBRG))] * n
 
 
 def _kinnan(ctx: Context) -> bool:
@@ -314,7 +332,7 @@ def units_next(ctx: Context) -> list[Unit]:
         u, sac = perm_units(ctx, p, ouphe=ouphe)
         if not sac:
             out += u + (([GENERIC] * len(u)) if _kinnan(ctx) and not p.is_land else [])
-    return out
+    return out + relic_units(ctx, ouphe, now=False)
 
 
 def land_units(ctx: Context, h: Any) -> list[Unit] | None:
