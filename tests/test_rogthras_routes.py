@@ -382,3 +382,78 @@ def test_candelabra_pays_the_second_squirrel_girl_activation_for_the_army():
     row["legal"]["choices"].pop(1)
     d = _agent(row, INTERACTIVE).decide(_req(row))
     assert not _plan(d)["plan"].startswith("wins this turn"), _plan(d)
+
+
+# ---- bench rog-routes-1 (live, 19 Dec 2026): the dig's progress guard and Chatterstorm's copies -----------------------------
+
+def test_the_dig_progress_measure_is_the_library():
+    """drawall-witness-magus row 289: 'no progress in 24 steps' fired mid-dig (14 draws made) because the general
+    measure's first element (hand + pool / 4) fell while the dig spent a pool built earlier. A Thrasios dig is measured
+    by the library: every draw is progress; 24 loop steps without a draw is a stall."""
+    a = _agent(ROWS["13f8-471"], INTERACTIVE)
+    b, _ = _spy_board(a, ROWS["13f8-471"])
+    plan = rog.Plan("dig", "witness_snap_cradle", "thrasios_dig", "", then="finale_haste")
+    step = rog.Step("snap", None, None, "")
+    mem = {}
+    for i in range(60):
+        b.library_size = 65 - i // 3                # one draw every three loop steps
+        b.pool = rog.Counter({"G": max(0, 200 - 4 * i)})
+        assert rog._stalled(mem, b, plan, step) == "", i
+    mem = {}
+    out = [rog._stalled(mem, b, plan, step) for _ in range(26)]
+    assert out[-1] == "no progress in 24 steps"
+
+
+def test_a_dig_that_cannot_go_on_hands_over_to_the_verified_kill():
+    """When the dig before a verified kill has no next step (or stalls), the dig stops and the kill goes now, never a
+    development play (in the bench game the reference cast Mockingbird with the loop's mana and Finale was discarded at
+    cleanup)."""
+    row = ROWS["13f8-471"]
+    a = _agent(row, INTERACTIVE)
+    orig = rog.next_step
+    rog.next_step = lambda b, plan: "test: no dig step" if plan.kind == "dig" else orig(b, plan)
+    try:
+        d = a.decide(_req(row))
+    finally:
+        rog.next_step = orig
+    plan = _plan(d)
+    assert plan["plan"].startswith("wins this turn") and plan["finisher"] == "finale_haste", plan
+    assert plan["dig"]["stop"].startswith("dig abandoned: test"), plan
+    assert _name(row, d) == "Snap", d.rationale
+
+
+def test_chatterstorm_goes_before_the_dig_once_the_storm_covers_the_shortfall():
+    """chatterstorm-finale-blockers: cast after the dig at storm ~210, Chatterstorm's copies took 280 s to resolve.
+    Now, with the dig on, it is cast as soon as our casts this turn reach the storm Finale's shortfall needs."""
+    row = _tapped(ROWS["13f8-471"], {"Badgermole Cub", "Faerie Mastermind", "Sowing Mycospawn"})
+    a = _agent(row, INTERACTIVE)
+    a.config.params["rog_protect"] = 0
+    a.memory.__dict__["csi_casts"] = (row["turn"], 2)
+    d = a.decide(_req(row))
+    plan = _plan(d)
+    assert plan["plan"].startswith("digs the deck first"), plan
+    assert _name(row, d) == "Chatterstorm" and plan["step"] == "chatter", (d.rationale, plan)
+
+
+def test_snap_taps_gaeas_cradle_first():
+    """drawall-witness-magus (bench rog-routes-2, rows 274-303): Snap's payment 'Tropical Island, Gaea's Cradle' tapped
+    only Tropical Island; Cradle stayed untapped, Snap's untap was wasted and the loop stalled at net zero. Cradle's
+    entry now comes first (its green pays the {1}; the blue land the {U})."""
+    row = ROWS["13f8-471"]
+    a = _agent(row, INTERACTIVE)
+    a.config.params["rog_draw_deck"] = 0
+    d = a.decide(_req(row))
+    mine = _mine(row)
+    assert _name(row, d) == "Snap", d.rationale
+    assert d.params["mana_plan"].split(",")[0] == mine["Gaea's Cradle"], d.params
+
+
+def test_talon_gates_does_not_phase_out_our_dig_outlet():
+    """bench rog-routes-3 drawall-witness-magus row 151: Thrasios's draw put Talon Gates of Madara onto the battlefield;
+    its own enter trigger on the stack counted as a threat and the Staple adviser phased out Thrasios ('to dodge the
+    object on the stack'). Thrasios was never offered again, the dig stalled after 14 draws. Our own trigger is no
+    threat: no creature is phased out."""
+    row = ROWS["5541-151"]
+    assert row["decision"]["choice"] == _legal(row, "Thrasios, Triton Hero")
+    d = _agent(row, GOLDFISH).decide(_req(row))
+    assert d.params.get("choice") in ("no", None), d.params

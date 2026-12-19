@@ -1057,7 +1057,10 @@ def snap_payment(b: Board, blue) -> Payment | None:
             entries.append(e)
             if any(len(u.colors) > 1 for t in b.taps[str(blue.id)] for u in t.units):
                 colours.append("U")
-    entries.append(_entry(b, cradle))
+    # Cradle first: an entry the engine does not need is skipped, and a skipped Cradle stays untapped, so Snap's untap
+    # is wasted (bench rog-routes-2 drawall-witness-magus rows 274-303: 'Tropical Island, Gaea's Cradle' tapped only
+    # Tropical Island; the loop netted nothing and stalled). Cradle's green pays the {1}, the blue land the {U}
+    entries.insert(0, _entry(b, cradle))
     pool["G"] += b.creatures - 1
     return Payment(words, entries, +pool, set(), colours)
 
@@ -1601,6 +1604,13 @@ def next_step(b: Board, plan: Plan) -> Step | str:
                     return Step("cast", c, p, "cast Thrasios, Triton Hero (the dig's outlet)")
             step = engine_step(b, line)
             return step if isinstance(step, Step) else f"Thrasios cannot be cast ({step})"
+        if plan.then == "finale_haste" and plan.storm and chatter_ok(b) and b.storm >= plan.storm:
+            # Chatterstorm as soon as the storm covers Finale's shortfall, before the dig: each storm copy is one more
+            # resolution (bench rog-routes-1 chatterstorm-finale-blockers: cast after the dig at storm ~210, its copies
+            # took 280 s), and the tokens raise Gaea's Cradle's N for every draw
+            s = chatter_step(b, line)
+            if s is not None:
+                return s
         floor = 0 if plan.then else DIG_RESERVE
         if b.library_size <= floor:
             return f"the library is down to {b.library_size}: no more Thrasios draws"
@@ -1745,6 +1755,25 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         _record(ctx, {"plan": plan.summary(), "line": None, "kind": plan.kind})
         return with_finale_veto(spec, ctx, b, [])
     step = engine_step(b, plan.line) if latched else next_step(b, plan)
+    stall = "" if isinstance(step, str) else _stalled(mem, b, plan, step)
+    if plan.then and b.dig is not None and (isinstance(step, str) or stall):
+        # the dig before a verified kill cannot go on (bench rog-routes-1 drawall-witness-magus: the progress guard
+        # abandoned the dig, the reference spent the loop's mana and Finale was discarded at cleanup): the dig stops
+        # and the kill goes now (I-030: a verified kill before any development action)
+        why = stall or step
+        b.dig["stop"] = f"dig abandoned: {why}"
+        mem["log"].append(f"T{view.turn} dig stopped ({why}): the verified kill goes now")
+        mem.pop("prog_dig", None)
+        plan = simulate(b)
+        mem["plan"] = plan.summary()
+        dig_rec = _dig_record(b, stopped)
+        step = next_step(b, plan) if plan.kind == "win" else f"no kill after the dig stopped: {plan.summary()}"
+        stall = ""
+    if stall:
+        mem["active"] = False
+        mem["log"].append(f"T{view.turn} abandoned: {stall}")
+        _record(ctx, {"plan": plan.summary(), "abandoned": stall})
+        return with_finale_veto(spec, ctx, b, [])
     if isinstance(step, str):
         mem["active"] = False
         mem["log"].append(f"T{view.turn} abandoned ({plan.line or plan.finisher}): {step}")
@@ -1761,18 +1790,6 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             mem["log"].append(f"T{view.turn} abandoned: a Squirrel Girl activation did not raise the hasty power "
                               f"({last} -> {power})")
             _record(ctx, {"plan": plan.summary(), "abandoned": "an activation did not raise the hasty power"})
-            return with_finale_veto(spec, ctx, b, [])
-    if step.kind in LOOP_STEPS:
-        # progress guard: the plan's own measure must move within a few steps (never an open-ended loop). One-off
-        # steps (a creature, protection, Chatterstorm, Candelabra, Finale, a tutor) are finite by themselves: a run of
-        # creatures cast before Finale lowers the hand and the pool and is no stall
-        prog = (len(b.hand) + sum(b.pool.values()) // 4, b.squirrels, b.creatures, -b.library_size)
-        hist = mem.setdefault("prog", [])
-        hist.append(prog)
-        if len(hist) > 24 and max(hist[-24:]) <= hist[-25]:
-            mem["active"] = False
-            mem["log"].append(f"T{view.turn} abandoned: no progress in 24 steps")
-            _record(ctx, {"plan": plan.summary(), "abandoned": "no progress in 24 steps"})
             return with_finale_veto(spec, ctx, b, [])
     mem["active"] = True
     mem["steps"] = mem.get("steps", 0) + 1
@@ -1812,6 +1829,24 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "pending": True}
     card = str((step.choice or {}).get("name") or "")
     return [spec.rec(step.action(), SCORE, reason, combo_intent=_intent(mem, card, step.ability), **feats)]
+
+
+def _stalled(mem: dict[str, Any], b: Board, plan: Plan, step: Step) -> str:
+    """Progress guard: the plan's own measure must move within 24 loop steps (never an open-ended loop). One-off steps
+    (a creature, protection, Chatterstorm, Candelabra, Finale, a tutor) are finite by themselves. A Thrasios dig's
+    measure is the library alone: the first element of the general measure (hand + pool / 4) falls while the dig
+    spends a pool built earlier, although every draw is progress (bench rog-routes-1 drawall-witness-magus row 289)."""
+    if step.kind not in LOOP_STEPS:
+        return ""
+    if plan.kind == "dig" and plan.finisher == "thrasios_dig":
+        key, prog = "prog_dig", (-b.library_size, b.creatures)
+    else:
+        key, prog = "prog", (len(b.hand) + sum(b.pool.values()) // 4, b.squirrels, b.creatures, -b.library_size)
+    hist = mem.setdefault(key, [])
+    hist.append(prog)
+    if len(hist) > 24 and max(hist[-24:]) <= hist[-25]:
+        return "no progress in 24 steps"
+    return ""
 
 
 LATCH_STEPS = 8             # loop steps a latched verified kill may take while the re-check does not see it
@@ -1958,6 +1993,18 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
     """Answers to the prompts that follow our own steps and planned tutors; None when the prompt is not ours."""
     msg = (ctx.req.message or "").lower()
     kind = ctx.kind
+    # Talon Gates of Madara's 'up to one target creature phases out' with only our own objects on the stack: no target.
+    # bench rog-routes-3 (drawall-witness-magus row 151, chatterstorm-finale-blockers row 449): Thrasios's draw put Talon
+    # Gates onto the battlefield and the frozen Staple adviser read its own trigger as a threat, phasing out Thrasios
+    # (the dig's outlet), so the dig stalled. The Staple package is frozen (reference-v1): answered here.
+    if kind == "target" and not getattr(ctx.req.legal, "required", True):
+        stack = [it for it in (ctx.view.stack or []) if isinstance(it, dict)]
+        top = stack[0] if stack else {}
+        if str(top.get("source_card") or top.get("name") or "") == TALON and "phases out" in str(
+                top.get("ability_text") or "").lower() and all(
+                str(it.get("controller") or it.get("owner") or "") == ctx.view.me.name for it in stack):
+            return [spec.rec({"choice": "no"}, 1000.0, "rog lines: Talon Gates phases out nothing (only our own "
+                                                         "objects on the stack)", csi_level=2)]
     # Candelabra of Tawnos / Magus of the Candelabra: X = 1, the target Gaea's Cradle (601.2b-c: X, then targets,
     # then the payment that taps Cradle itself)
     un = mem.get("untap")

@@ -514,8 +514,34 @@ Two fixes:
 
 Tests: `test_13f8_476_the_bounced_witness_keeps_the_verified_finale_kill`, `test_13f8_a_latched_kill_survives_a_re_check_that_misses_it`, `test_846b_209_samut_drawn_green_suns_zenith_finds_squirrel_girl`, `test_finisher_in_library_counts_squirrel_girl_once_samut_is_drawn`. Each fails on cca477d and passes after.
 
+### Line bench (19 Dec 2026)
+
+All runs used `scripts/line_bench.py --deck rogthras --agent-config configs/agents/csi-001-basic-goldfish.toml --shards 2 --port-base 34000 --interactions 3000 --max-decisions 6000`, with `--only` set to the four scenarios below. `cushion-finale-witness` was included as a regression check.
+
+| Run | chatterstorm-finale-blockers | cushion-finale-witness | drawall-witness-magus | untap-candelabra-army |
+|---|---|---|---|---|
+| rog-routes-1 | PASS, 412 s, 1421 decisions | PASS, 207 s | FAIL (no win) | FAIL (won own turn 2) |
+| rog-routes-2 | PASS, 70 s, 615 decisions | PASS, 256 s | FAIL (no win) | PASS, 21 decisions |
+| rog-routes-3 | PASS, 74-83 s | PASS, 147-156 s | PASS, 26-32 s | PASS |
+
+What each run showed, and the fix that followed:
+
+- **rog-routes-1, untap-candelabra-army.** The scenario was wrong, not the code: it had four creatures, so the board was one activation short even with Candelabra. The planner correctly reported "activation 2 of 2 cannot be paid". Birds of Paradise was added.
+- **rog-routes-1, Chatterstorm.** It was cast after the dig, at storm ~210, and the copies took 280 s to resolve. Chatterstorm is now cast in the dig as soon as our casts reach the storm Finale's shortfall needs. The tokens then also raise Gaea's Cradle's N. In rog-routes-2 the game took 70 s, against 412 s.
+- **rog-routes-1, drawall.** The progress guard ("no progress in 24 steps") abandoned the dig after 14 draws. The general measure's first element, hand + pool / 4, fell while the dig spent its pool. The reference then cast Mockingbird with the loop's mana, and Finale was discarded at cleanup. Two fixes:
+  - A Thrasios dig is now measured by the library alone (`_stalled`).
+  - A dig before a verified kill that has no next step, or stalls, stops, and the kill goes now (`dig abandoned: ...`).
+- **rog-routes-2, drawall.** The dig stalled at 14 draws again. The fallback worked, but the kill's loop netted nothing. Snap paid with "Tropical Island, Gaea's Cradle" tapped only Tropical Island, so Cradle stayed untapped and Snap's untap was wasted. Snap's payment now lists Cradle first (`snap_payment`).
+- **rog-routes-3.** All four scenarios won on own turn 1. Two digs still ended "dig abandoned: no progress in 24 steps" (drawall after 14 draws, Chatterstorm after 41), and the kill fallback won both games. The cause was the same in both: Thrasios's draw put Talon Gates of Madara onto the battlefield, and the Staple adviser counted Talon Gates' own enter trigger on the stack as a threat. It phased out Thrasios "to dodge the object on the stack", and Thrasios was never offered again. The Staple package is frozen (reference-v1, `tests/test_reference_freeze.py`), so the fix is in `rogthras._prompt`: Talon Gates' phase-out with only our own objects on the stack targets nothing (test: `test_talon_gates_does_not_phase_out_our_dig_outlet`, row 5541-151). Talon Gates is only in the RogThras list. The Staple adviser's rule (`threatened = bool(s.view.stack)`) is still wrong for any future deck with Talon Gates: it belongs in the next reference version.
+  - Not yet re-run live: the engine was being rebuilt.
+
+Time and decisions in rog-routes-3:
+- **Draw-the-deck.** About 14-24 decisions a draw. The cushion scenario drew 35 cards in its 100 s bound and then won at 147 s.
+- **Chatterstorm.** One cast, few copies.
+- **Candelabra.** One untap (X = 1); the army won in 21 decisions.
+
 ### Not verified without a live game
 
-- Whether XMage's prompt for Candelabra or Magus is the generic X amount prompt and a "Select target lands" target prompt, as the handlers assume. No record holds one, because the card was never activated.
+- The untap prompts are confirmed live in the bench. Magus asked "Announce the value for {X}", then "Select a lands (1 targets)", answered with Gaea's Cradle. Candelabra asked only for X; the engine chose its one legal target itself, because Cradle was the only tapped land.
 - How long a full RogThras dig takes. Each Thrasios draw costs about 14-26 decisions in the Witness or Oboro loops, so the 100 s bound and the interaction budget will usually stop it well before an 80-card library is empty.
 - Whether `csi_casts` matches XMage's storm count. It misses opponents' spells, which is safe, and copies are not casts.

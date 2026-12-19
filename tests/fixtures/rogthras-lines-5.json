@@ -5483,5 +5483,425 @@
   "rationale": "[conserve] creature: L6 general: [creature] develop Shang-Chi, Master of Kung Fu; haste before combat; [ramp] ramp: Shang-Chi, Master of Kung Fu early; [sequencing] mana before other spells",
   "plan": "{\"kind\":\"priority\",\"lead\":\"creature\",\"total\":14.6,\"contributions\":[{\"specialist\":\"creature\",\"score\":6.7,\"weighted\":6.7,\"reason\":\"develop Shang-Chi, Master of Kung Fu; haste before combat\",\"level\":6},{\"specialist\":\"ramp\",\"score\":6.0,\"weighted\":6.0,\"reason\":\"ramp: Shang-Chi, Master of Kung Fu early\",\"level\":6},{\"specialist\":\"sequencing\",\"score\":1.1,\"weighted\":1.1,\"reason\":\"mana before other spells\",\"level\":6},{\"specialist\":\"tribal\",\"score\":0.8,\"weighted\":0.8,\"reason\":\"tribe member\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"p265\"},\"problem\":\"lower at level 6\"},{\"action\":{\"choice\":\"p28\"},\"problem\":\"lower at level 6\"}],\"candidates\":7,\"level\":6,\"plan\":{\"line\":\"squirrel_girl_earthcraft\",\"stage\":\"dormant\",\"lines\":{\"oboro_talon_cradle\":\"ready\"},\"mana\":4},\"rog_lines\":{\"plan\":\"no line this turn: oboro_talon_cradle + thrasios_dig; engine assembled; no finisher left in the library (Finale of Devastation, Samut with Squirrel Girl)\",\"line\":\"oboro_talon_cradle\",\"kind\":\"none\"},\"strategy\":{\"name\":\"conserve\",\"reason\":\"BlueFarm: shield: Grand Abolisher (no spells on their turn) (threat 0.8); hold Deflecting Swat, Pact of Negation\",\"expert\":\"conserve\",\"answers\":[\"Deflecting Swat\",\"Pact of Negation\"],\"threats\":[{\"opp\":\"BlueFarm\",\"score\":0.8,\"why\":\"shield: Grand Abolisher (no spells on their turn)\",\"target\":\"Grand Abolisher\"},{\"opp\":\"Kinnan\",\"score\":0.6,\"why\":\"one piece from kinnan_basalt (missing Basalt Monolith)\",\"target\":\"Basalt Monolith\"},{\"opp\":\"Sisay\",\"score\":0.5,\"why\":\"one piece from kinnan_basalt (missing Basalt Monolith)\",\"target\":\"Basalt Monolith\"}],\"utilities\":{\"conserve\":0.8,\"develop_cards\":0.4},\"acted\":\"creature\"}}",
   "source": "runs/tr-r07-ia-seen-single/20261219-102752-g04-846b seat 3 row 209"
+ },
+ "5541-151": {
+  "seat": 3,
+  "player": "RogThras",
+  "decision_type": "GAME_TARGET",
+  "message": "Select up to one creature",
+  "context": "T1 Precombat Main/Precombat Main (RogThras) YOUR_MAIN",
+  "turn": 1,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "RogThras",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 13,
+     "graveyard": [
+      {
+       "name": "Snap",
+       "rules": [
+        "Return target creature to its owner's hand. Untap up to two lands."
+       ],
+       "id": "p33"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Badgermole Cub",
+       "rules": [
+        "When {this} enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)",
+        "Whenever you tap a creature for mana, add an additional {G}."
+       ],
+       "id": "p31",
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": true
+      },
+      {
+       "tapped": false,
+       "name": "Birds of Paradise",
+       "rules": [
+        "Flying",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p8",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "City of Brass",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p75"
+      },
+      {
+       "tapped": false,
+       "name": "Delighted Halfling",
+       "rules": [
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+       ],
+       "id": "p9",
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Forest",
+       "rules": [
+        "{T}: Add {G}."
+       ],
+       "id": "p106"
+      },
+      {
+       "tapped": false,
+       "name": "Gaea's Cradle",
+       "modified": true,
+       "rules": [
+        "{T}: Add {G} for each creature you control.",
+        ": ",
+        "Creatures you control: 7"
+       ],
+       "id": "p11"
+      },
+      {
+       "tapped": true,
+       "name": "Magus of the Candelabra",
+       "rules": [
+        "{X}, {T}: Untap X target lands."
+       ],
+       "id": "p12",
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Rograkh, Son of Rohgahh",
+       "rules": [
+        "First strike",
+        "Menace",
+        "Trample",
+        "Partner (You can have two commanders if both have partner.)"
+       ],
+       "id": "p13",
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Talon Gates of Madara",
+       "rules": [
+        "When {this} enters, up to one target creature phases out.",
+        "{T}: Add {C}.",
+        "{1}, {T}: Add one mana of any color.",
+        "{4}: Put {this} from your hand onto the battlefield."
+       ],
+       "id": "p110"
+      },
+      {
+       "tapped": false,
+       "name": "Thrasios, Triton Hero",
+       "rules": [
+        "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+        "Partner (You can have two commanders if both have partner.)"
+       ],
+       "id": "p14",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "counters": {
+        "+1/+1": 1
+       },
+       "name": "Tropical Island",
+       "modified": true,
+       "rules": [
+        "{T}: Add {G}.",
+        "{T}: Add {U}.",
+        "Haste"
+       ],
+       "id": "p15",
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": false
+      }
+     ],
+     "name": "RogThras",
+     "library_size": 75,
+     "life": 40,
+     "hand": [
+      {
+       "mana_cost": "{1}{U}",
+       "name": "Cloud of Faeries",
+       "rules": [
+        "Flying",
+        "When {this} enters, untap up to two lands.",
+        "Cycling {2} ({2}, Discard this card: Draw a card.)"
+       ],
+       "power": "1",
+       "id": "p83",
+       "toughness": "1",
+       "playable": true
+      },
+      {
+       "mana_cost": "{1}{G}{G}",
+       "name": "Eternal Witness",
+       "rules": [
+        "When {this} enters, you may return target card from your graveyard to your hand."
+       ],
+       "power": "2",
+       "id": "p10",
+       "toughness": "1"
+      },
+      {
+       "mana_cost": "{1}{U}",
+       "name": "Faerie Mastermind",
+       "rules": [
+        "Flash",
+        "Flying",
+        "Whenever an opponent draws their second card each turn, you draw a card.",
+        "{3}{U}: Each player draws a card."
+       ],
+       "power": "2",
+       "id": "p99",
+       "toughness": "1",
+       "playable": true
+      },
+      {
+       "mana_cost": "{2}{U}",
+       "name": "Fierce Guardianship",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "Counter target noncreature spell.",
+        ": ",
+        "ICON_GOODYou control a commander"
+       ],
+       "id": "p60"
+      },
+      {
+       "mana_cost": "{X}{G}{G}",
+       "name": "Finale of Devastation",
+       "rules": [
+        "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+       ],
+       "id": "p32"
+      },
+      {
+       "mana_cost": "{3}{U}{U}",
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p95"
+      },
+      {
+       "mana_cost": "{X}{G}{G}",
+       "name": "Invasion of Ikoria",
+       "rules": [
+        "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)",
+        "When {this} enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle."
+       ],
+       "id": "p79"
+      },
+      {
+       "mana_cost": "{X}{U}",
+       "name": "Mockingbird",
+       "rules": [
+        "Flying",
+        "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+       ],
+       "power": "1",
+       "id": "p91",
+       "toughness": "1"
+      },
+      {
+       "mana_cost": "{0}",
+       "name": "Mox Diamond",
+       "rules": [
+        "If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+        "{T}: Add one mana of any color."
+       ],
+       "id": "p87"
+      },
+      {
+       "mana_cost": "{X}{G}{G}",
+       "name": "Nature's Rhythm",
+       "rules": [
+        "Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+        "Harmonize {X}{G}{G}{G}{G} (You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by {X}, where X is its power. Then exile this spell.)"
+       ],
+       "id": "p63"
+      },
+      {
+       "mana_cost": "{1}{R}",
+       "name": "Samut, Hazoret's Champion",
+       "rules": [
+        "Creatures you control have haste."
+       ],
+       "power": "2",
+       "id": "p102",
+       "toughness": "2"
+      },
+      {
+       "mana_cost": "{1}{G}{G}{G}",
+       "name": "The Unbeatable Squirrel Girl",
+       "rules": [
+        "Do You Like Squirrels? &mdash; Whenever {this} enters or attacks, create a 1/1 green Squirrel creature token.",
+        "I LOVE Squirrels! &mdash; {1}{G}{G}{G}: Create X 1/1 green Squirrel creature tokens, where X is the number of Squirrels you control.",
+        ": ",
+        "Squirrels you control: 0"
+       ],
+       "power": "4",
+       "id": "p68",
+       "toughness": "4"
+      },
+      {
+       "mana_cost": "{X}{U}{U}",
+       "name": "Wan Shi Tong, Librarian",
+       "rules": [
+        "Flash",
+        "Flying",
+        "Vigilance",
+        "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+        "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+       ],
+       "power": "1",
+       "id": "p71",
+       "toughness": "1",
+       "playable": true
+      }
+     ]
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 91,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Kinnan, Bonder Prodigy"
+     ],
+     "name": "Kinnan",
+     "library_size": 92,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 92,
+     "life": 40
+    }
+   ],
+   "stack": [
+    {
+     "owner": "RogThras",
+     "ability_text": "When Talon Gates of Madara enters, up to one target creature phases out.",
+     "name": "Talon Gates of Madara",
+     "source_card": "Talon Gates of Madara"
+    }
+   ],
+   "untapped_lands": 2,
+   "land_drops_used": 0
+  },
+  "legal": {
+   "response_type": "index",
+   "choices": [
+    {
+     "name": "Badgermole Cub",
+     "target_type": "permanent",
+     "index": 0,
+     "power": "2",
+     "id": "p31",
+     "toughness": "2"
+    },
+    {
+     "name": "Birds of Paradise",
+     "target_type": "permanent",
+     "index": 1,
+     "power": "0",
+     "id": "p8",
+     "toughness": "1"
+    },
+    {
+     "name": "Delighted Halfling",
+     "target_type": "permanent",
+     "index": 2,
+     "power": "1",
+     "id": "p9",
+     "toughness": "2"
+    },
+    {
+     "tapped": true,
+     "name": "Magus of the Candelabra",
+     "target_type": "permanent",
+     "index": 3,
+     "power": "1",
+     "id": "p12",
+     "toughness": "2"
+    },
+    {
+     "name": "Rograkh, Son of Rohgahh",
+     "target_type": "permanent",
+     "index": 4,
+     "power": "0",
+     "id": "p13",
+     "toughness": "1"
+    },
+    {
+     "name": "Thrasios, Triton Hero",
+     "target_type": "permanent",
+     "index": 5,
+     "power": "1",
+     "id": "p14",
+     "toughness": "3"
+    },
+    {
+     "name": "Tropical Island",
+     "target_type": "permanent",
+     "index": 6,
+     "power": "1",
+     "id": "p15",
+     "toughness": "1"
+    }
+   ],
+   "required": false,
+   "can_cancel": true,
+   "respond_with": "choice=pN, or choice=no to cancel"
+  },
+  "decision": {
+   "choice": "p14"
+  },
+  "rationale": "staple: L6 general: [staple] Talon Gates of Madara: phase out Thrasios, Triton Hero to dodge the object on the stack; [targeting] context_dependent: Thrasios, Triton Hero (ours) value 5.45",
+  "plan": "{\"kind\":\"target\",\"lead\":\"staple\",\"total\":6.045,\"contributions\":[{\"specialist\":\"staple\",\"score\":5.0,\"weighted\":5.0,\"reason\":\"Talon Gates of Madara: phase out Thrasios, Triton Hero to dodge the object on the stack\",\"level\":6},{\"specialist\":\"targeting\",\"score\":1.045,\"weighted\":1.045,\"reason\":\"context_dependent: Thrasios, Triton Hero (ours) value 5.45\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"p31\"},\"problem\":\"lower at level 6\"},{\"action\":{\"choice\":\"p8\"},\"problem\":\"lower at level 6\"}],\"candidates\":8,\"level\":6,\"plan\":{\"line\":\"witness_snap_cradle\",\"stage\":\"develop\",\"lines\":{\"witness_snap_cradle\":\"develop\",\"oboro_talon_cradle\":\"tutor\"},\"mana\":10}}",
+  "source": "runs/bench-rog-routes-3/20261219-163025-g03-5541 seat 3 row 151"
  }
 }
