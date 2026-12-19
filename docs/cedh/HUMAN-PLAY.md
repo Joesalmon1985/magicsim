@@ -70,3 +70,9 @@ record is the authority on Joe's result.
   point and update `docs/cedh/HANDOVER.md`.
 - Joe started a **Fable** analysis session, read-only on code. It writes `docs/cedh/pods/fable-review-r4.md`
   and -r5. Its prompt is in the coordinating chat.
+
+## Human goldfish benchmark (19 Dec 2026)
+
+Joe replays reviewed AI goldfish losses on the same deal: see `docs/cedh/HUMAN-GOLDFISH.md`
+(`scripts/human_goldfish.py`, play worktree `..\CommanderAILab-hgold` at tp-b8, `Play Sisay Goldfish Benchmark.exe`).
+Its key (`runs\human-goldfish\<deck>\key.json`) is private: do not show it to Joe.
