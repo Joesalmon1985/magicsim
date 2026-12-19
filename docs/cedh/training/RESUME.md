@@ -46,7 +46,7 @@ The owner asked for the loop to stop after rounds 5 and 6 and their fixes. Nothi
 - Sisay plans a single loop line; Selvala and other converters are not planned.
 - Grand Abolisher / Voice of Victory leave the pilots no window (several seats each round).
 - Free counters spent on low-value spells (F-027/F-031 family).
-- The keep rule counts neither Arcane Signet nor Lion's Eye Diamond as mana on a one-land hand.
+- Keep rule (wip/keep-rule-3): Arcane Signet and the other {2} rocks are NOT counted on a lone land (they need two mana; with Sol Ring or a Mox beside the land they already are); Lion's Eye Diamond counts only for land + Underworld Breach + Brain Freeze + LED (the Breach line).
 - Countering an opposing The One Ring to keep a kill available is not implemented.
 - Stack order: records list the stack top first, some CSI comments assume top last; only the rules touched so far
   were corrected. Worth an audit.
