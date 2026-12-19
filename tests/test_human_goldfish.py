@@ -149,3 +149,62 @@ def test_public_list_hides_everything_private(tmp_path, monkeypatch):
     for secret in ("winner", "kinnan wins", "nothing", "reasonable", "hand", "high", "medium"):
         assert secret not in rows.replace("kinnan", "")
     assert "join as" in rows and "not played" in rows
+
+
+def test_allow_uncertain_never_takes_yes_or_mistake(tmp_path):
+    root = build(tmp_path)
+    got = sorted(c["verdict"]["game"] for c in hg.candidates(root, ROUND, "sisay", allow_uncertain=True))
+    assert "g4" in got                                # q1 uncertain, class reasonable
+    assert "g2" not in got and "g3" not in got        # q1 yes / class mistake stay out
+
+
+def test_exclude_set_reads_only_the_public_set(tmp_path, monkeypatch):
+    root = build(tmp_path)
+    monkeypatch.setattr(hg, "ROOT", root)
+    manifest = {"games": [{"cell": f"gf-c{i}-single", "game_index": 0, "game_seed": 100 + i} for i in range(7)]}
+    hg._save(root / "runs" / ROUND / "manifest.json", manifest)
+    sd = root / "runs" / "human-goldfish" / "old"
+    hg._save(sd / "set.json", {"deck": "sisay", "round": ROUND, "games": [{"number": 1, "cell": "gf-c0-single", "game_index": 0}]})
+    (sd / "key.json").write_text("not json: must never be read", encoding="utf-8")
+    assert hg.excluded_games(["old"], "sisay") == {("gf-c0-single", 100)}
+
+
+def test_longest_order_puts_long_losses_first(tmp_path):
+    root = build(tmp_path)
+    cands = hg.candidates(root, ROUND, "sisay")
+    for c in cands:
+        c["seat_own_turns"] = 8 if c["verdict"]["game"] == "g5" else 3
+    chosen = hg.select_games(cands, 2, order="longest")
+    assert chosen[0]["verdict"]["game"] == "g5"       # tier order would put it last
+
+
+def test_attempt_recorded_at_start_and_updated_at_end(tmp_path, monkeypatch):
+    root = build(tmp_path)
+    monkeypatch.setattr(hg, "ROOT", root)
+    monkeypatch.setattr(hg, "play_build", lambda tree=None: "abc")
+    sd = hg.state_dir("sisay", root)
+    hg._save(sd / "key.json", {"games": {"1": {"original_build": "x"}}})
+    hg.record_attempt("sisay", 1, {"run_dir": "R1"}, state="running")
+    assert hg.progress("sisay")["games"]["1"]["state"] == "started"
+    hg.record_attempt("sisay", 1, {"run_dir": "R1", "status": "completed", "game_dir": "R1/g"}, state="finished")
+    rec = hg.progress("sisay")["games"]["1"]
+    assert len(rec["attempts"]) == 1 and rec["attempts"][0]["status"] == "completed" and rec["state"] == "completed"
+
+
+def test_config_flushes_every_decision(tmp_path, monkeypatch):
+    root = build(tmp_path)
+    monkeypatch.setattr(hg, "ROOT", root)
+    key = {"game_dir": f"runs/{ROUND}-gf-d-dup/g30", "seat": "Sisay2", "cell": "gf-d-dup", "round_cfg_round": ROUND}
+    cfg = tomllib.loads(hg.write_config(key, tmp_path / "c.toml", hgold=tmp_path, root=root).read_text(encoding="utf-8"))
+    assert cfg["perf"]["buffered_recording"] is False
+
+
+def test_human_config_matches_the_ai_baseline_config(tmp_path, monkeypatch):
+    root = build(tmp_path)
+    monkeypatch.setattr(hg, "ROOT", root)
+    key = {"game_dir": f"runs/{ROUND}-gf-d-dup/g30", "seat": "Sisay2", "cell": "gf-d-dup", "round_cfg_round": ROUND}
+    h = hg.write_config(key, tmp_path / "h.toml", hgold=tmp_path, root=root, output_dir=tmp_path / "a")
+    b = hg.write_config(key, tmp_path / "b.toml", hgold=tmp_path, root=root, human=False, output_dir=tmp_path / "b")
+    assert hg.config_matches_baseline(h, b, "Sisay2")[0]
+    other = hg.write_config(key, tmp_path / "o.toml", hgold=tmp_path / "elsewhere", root=root, human=False)
+    assert not hg.config_matches_baseline(h, other, "Sisay2")[0]      # opponents' pilots from another build

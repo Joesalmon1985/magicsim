@@ -62,7 +62,7 @@ difference, opponent divergence, outcome. Mana payment and trigger targets are i
 
 ## Benchmark 2 (methodology v4)
 
-A second, ten-game Sisay benchmark on the newest accepted build, kept apart from benchmark 1 (whose state, set and play
+A second Sisay benchmark (built with five games, below) on the newest accepted build, kept apart from benchmark 1 (whose state, set and play
 worktree `..\CommanderAILab-hgold` at tp-b8 are never changed by these commands).
 
 ```
@@ -73,7 +73,7 @@ python scripts\human_goldfish.py --set v2 play|list|status|compare --deck sisay 
 ```
 - **`--set v2`** (or the `HUMAN_GOLDFISH_SET` environment variable) puts the state in `runs\human-goldfish\sisay-v2\`;
   the launcher `human-goldfish.cmd` that `select --build` writes into `..\CommanderAILab-hgold2` sets it, so Joe's command is
-  `cd ..\CommanderAILab-hgold2; .\human-goldfish.cmd sisay next`. (The exe launcher has not been rebuilt for set names; use the cmd.)
+  `cd ..\CommanderAILab-hgold2; .\human-goldfish.cmd sisay next`. The exe works too: the cmd next to it pins the set (see "Benchmark 2 as built").
 - **`select --round R1 R2 ...`** takes the reviewed games of several rounds. **`--include-slow-wins`** adds reviewed games the
   Sisay seat won on an own turn above `--slow-turn` (default the deck's goldfish target, 6); the review filter is unchanged
   (verdict `q1 == no`, class `nothing` or `reasonable`, complete records), so a slow win needs a verdict row. Variety: after tier
@@ -90,3 +90,54 @@ python scripts\human_goldfish.py --set v2 play|list|status|compare --deck sisay 
   (winner, own turns, the seat's win turn, mulligans, opening seven, engine, whether the deal equals the recorded one, build) is
   written under `"baseline"` in key.json and nothing but "baseline recorded" is printed. `compare <n>` shows it beside the human's game.
 - Confidentiality is as for benchmark 1: set.json and `list` carry only number, seat, opponents and played / not played.
+
+## Benchmark 2 as built (19 Dec 2026): five Sisay games on tp-b9
+
+- **Set**: `runs\human-goldfish\sisay-v2\` (`--set v2`), five games from round tr-r07, chosen with
+  `select --set v2 --deck sisay --round tr-r07 --n 5 --allow-uncertain --exclude-set sisay --order longest --build tp-b9`:
+  reviewed goldfish games the Sisay seat lost with no faster line found (verdict `q1` = `no` or `uncertain`, class
+  `nothing` / `reasonable`; never `yes` / `mistake`), none of benchmark 1's games (read from its public `set.json` only),
+  longest losses first with the usual variety penalty. What the games are stays in `key.json`.
+- **Play tree** `..\CommanderAILab-hgold2`, detached at `tp-b9` (`6bfbfe03`). Untracked there: `human-goldfish.cmd` (sets
+  `HUMAN_GOLDFISH_SET=v2`), `exe-src\GoldfishBench.cs`, `Play Sisay Goldfish Benchmark 2.exe`.
+- **Pinned engine**: the tree's `upstream` is a real folder whose `mage-bench` is a junction to
+  `C:\Users\joesa\Documents\Cursor\mage-bench-hgold2`, a copy of the built live engine as it stood with engine patches
+  0001-0013 (before 0014). Its `classpath.txt` files point at a private Maven repository `C:\Users\joesa\.m2-hgold2`, so
+  rebuilding the live engine or `~\.m2` does not change the benchmark's deals. `engine-tools\target` is a real copy too.
+  `pin-engine` does the same for another tree:
+  `python scripts\human_goldfish.py --set v2 pin-engine --deck sisay --dest <new engine folder> --m2 <new repo folder>`.
+  key.json records `engine_root`; `play` warns if the tree's engine is not that one. Never rebuild or patch the copy.
+- **Same AI as the baseline**: the human game and `baseline` both run the opponents with `PYTHONHASHSEED=0` and
+  `COMMANDER_LAB_DETERMINISTIC=1` (pilot limits counted, not timed).
+- **Ports**: games use `39171 + 40n`, checks and baselines `39800 + 40n`, clear of training rounds (30000-36999).
+
+### Recording that survives a closed window (I-041)
+`play` (and the exe menu) now starts a small detached runner with no console of its own. The runner opens the game in
+its **own window** and waits for it. When the game ends, the runner writes the attempt to `progress.json`. It also writes
+the attempt as soon as the run folder exists. Closing the menu window therefore neither stops the game nor loses its record.
+Closing the game window abandons the game: the attempt is then recorded as `interrupted` with the last turn reached, and
+`compare` still compares it as far as it goes (marked PARTIAL). Decision files are written per decision
+(`buffered_recording = false` in the generated config). Only one game runs at a time (`running.json` lock); the list shows
+`running now` for it.
+
+### Joe's launch
+Double-click `C:\Users\joesa\Documents\Cursor\CommanderAILab-hgold2\Play Sisay Goldfish Benchmark 2.exe`, type 1-5
+(Enter = next unplayed). Or in PowerShell: `cd C:\Users\joesa\Documents\Cursor\CommanderAILab-hgold2; .\human-goldfish.cmd sisay next`.
+
+### Running the script from a worktree
+`HUMAN_GOLDFISH_ROOT=<main checkout>` makes the script use that checkout's `runs\` (state and reviewed rounds), so a dev
+worktree's copy can work on the real state before it is merged.
+
+### Readiness gate
+`human-goldfish.cmd` refuses to start anything, and says the benchmark is not ready yet, while a `NOT-READY.txt` sits next
+to it (create it while preparing a set; delete it when `baseline` and `startcheck` pass). Benchmark 2's cmd also refuses
+while the main checkout's `scripts\human_goldfish.py` lacks the detached runner (`def cmd_run`), i.e. until this branch is
+merged, because the launcher always runs the main checkout's script.
+
+### Checks done for benchmark 2 (19 Dec 2026)
+- Engine copy against the live 0013 engine: the same two deals, four game turns each, on tp-b9. The decision streams of
+  every seat were identical, and every seat's opening hand equalled the original recording.
+- `baseline 1-5` recorded (private). No deal was replaced.
+- `startcheck 1-5`: the table is ready, the human config matches the baseline config, and the pinned engine is in use.
+- A closed-window test on a throwaway copy of the set. With the menu killed, the runner and the game kept going. With the
+  game window killed, the attempt was recorded as `interrupted` and the lock was cleared.

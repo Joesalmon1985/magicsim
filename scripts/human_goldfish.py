@@ -12,6 +12,7 @@ Generic per deck (sisay, bluefarm, kinnan, rogthras); see docs/cedh/HUMAN-GOLDFI
     human_goldfish.py compare --deck sisay 3                         PRIVATE comparison for the overseer -> compare-3.md
     human_goldfish.py dealcheck --deck sisay 1 4 7                   AI-in-the-seat short game; opening hands must match
     human_goldfish.py startcheck --deck sisay 1                      start `lab play`, confirm the table waits, stop it
+    human_goldfish.py pin-engine --deck sisay --dest DIR --m2 DIR    freeze the play tree's engine (own copy + jars)
 
 CONFIDENTIALITY: everything Joe must not see (opening hands, library order, which deck won, when, the review) lives
 only in runs/human-goldfish/<deck>/key.json and compare-<n>.md. Launcher output holds the game number, the seat
@@ -41,8 +42,10 @@ import time
 import tomllib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-HGOLD = ROOT.parent / "CommanderAILab-hgold"          # benchmark 1, pinned at tp-b8: never moved by this script
+# HUMAN_GOLDFISH_ROOT: the checkout holding runs/ (the state and the reviewed rounds), when this script is run from another
+# worktree (e.g. a dev branch before it is merged into the main checkout)
+ROOT = Path(os.environ.get("HUMAN_GOLDFISH_ROOT") or Path(__file__).resolve().parents[1]).resolve()
+HGOLD = ROOT.parent / "CommanderAILab-hgold"         # benchmark 1, pinned at tp-b8: never moved by this script
 HGOLD2 = ROOT.parent / "CommanderAILab-hgold2"        # benchmark 2: created / moved by `select --build <tag>`
 _ARGV: list[str] = []
 SET = os.environ.get("HUMAN_GOLDFISH_SET") or None    # state sub-set, runs/human-goldfish/<deck>-<SET>/
@@ -50,8 +53,9 @@ GOLDFISH_TARGET = {"sisay": 6, "bluefarm": 6, "kinnan": 6, "rogthras": 6}   # ow
 ENGINE_WORDS = ["Derevi", "Selvala", "Emiel", "Tyvar", "Lotho", "Spider-Woman", "Mockingbird", "Thassa's Oracle", "Oracle",
                 "Kinnan", "Rograkh", "Thrasios", "Ad Nauseam", "Walking Ballista", "Gran-Gran", "Teferi"]
 STATE_ROOT = ROOT / "runs" / "human-goldfish"
-PORT_PLAY = 39171          # game n uses PORT_PLAY + 40 * n
-PORT_CHECK = 39800         # dealcheck / startcheck servers
+PORT_PLAY = 39171          # game n uses PORT_PLAY + 40 * n (clear of training rounds, which use 30000-36999)
+PORT_CHECK = 39800         # dealcheck / startcheck / baseline servers
+DETACHED_PROCESS, CREATE_NEW_PROCESS_GROUP, CREATE_NEW_CONSOLE = 0x00000008, 0x00000200, 0x00000010
 DECKS = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "rogthras": "RogThras", "sisay": "Sisay"}
 TIER_ORDER = ["nothing-high", "nothing-medium", "nothing-low", "reasonable-medium", "reasonable-high", "reasonable-low"]
 NOISE = re.compile(r"draws a card|skip attack|library is shuffled|loses \d+ life|from stack (onto|into)|has started watching|"
@@ -194,9 +198,11 @@ def engine_of(v: dict, game_dir: Path, seat: int) -> str:
     return engine_from_plan(game_dir, seat) or engine_from_review(v) or "unknown"
 
 
-def candidates(root: Path, round_id: str, deck: str, include_slow_wins: bool = False, slow_turn: int | None = None) -> list[dict]:
+def candidates(root: Path, round_id: str, deck: str, include_slow_wins: bool = False, slow_turn: int | None = None,
+               allow_uncertain: bool = False) -> list[dict]:
     """Reviewed goldfish games of this deck's seat with no faster line found, with complete records: losses, and with
-    include_slow_wins the seat's own wins on an own turn above slow_turn (default the deck's goldfish target)."""
+    include_slow_wins the seat's own wins on an own turn above slow_turn (default the deck's goldfish target).
+    allow_uncertain also takes q1 == "uncertain" (no faster line demonstrated); q1 == "yes" / class "mistake" never."""
     name = DECKS[deck]
     slow = GOLDFISH_TARGET[deck] if slow_turn is None else slow_turn
     vf = root / "runs" / round_id / "verdicts" / f"{name}-gf.jsonl"
@@ -207,7 +213,7 @@ def candidates(root: Path, round_id: str, deck: str, include_slow_wins: bool = F
         if not line.strip():
             continue
         v = json.loads(line)
-        if v.get("mode") != "gf" or v.get("q1") != "no":
+        if v.get("mode") != "gf" or v.get("q1") not in (("no", "uncertain") if allow_uncertain else ("no",)):
             continue
         cls = verdict_class(v)
         if cls not in ("nothing", "reasonable"):
@@ -237,7 +243,28 @@ def candidates(root: Path, round_id: str, deck: str, include_slow_wins: bool = F
         hand, _ = ai_opening_hand(gdir, seat["seat"])
         out.append({"verdict": v, "class": cls, "confidence": v.get("confidence") or "low", "tier": f"{cls}-{v.get('confidence') or 'low'}",
                     "run_id": run_id, "game_dir": gdir, "game": g, "seat": seat, "cell_cfg": cfg, "round": round_id,
-                    "kind": kind, "own_turn": own, "hand": hand or [], "engine": engine_of(v, gdir, seat["seat"])})
+                    "kind": kind, "own_turn": own, "hand": hand or [], "engine": engine_of(v, gdir, seat["seat"]),
+                    "seat_own_turns": sum(1 for _, p in own_turns(gdir) if p == v["seat"]), "game_turns": g.get("turns") or 0})
+    return out
+
+
+def excluded_games(set_names: list[str], deck: str) -> set[tuple[str, int]]:
+    """(cell, game_seed) of every game used by other benchmark sets, from their PUBLIC set.json only (cell + game_index,
+    matched to the rounds' manifests); their key.json is never read."""
+    out: set[tuple[str, int]] = set()
+    for name in set_names:
+        sp = ROOT / "runs" / "human-goldfish" / name / "set.json"
+        if not sp.exists():
+            raise SystemExit(f"--exclude-set {name}: {sp} not found")
+        pub = _load(sp)
+        rounds = str(pub.get("round") or "").split("+")
+        for r in rounds:
+            mp = ROOT / "runs" / r / "manifest.json"
+            games = _load(mp).get("games", []) if mp.exists() else []
+            for g in pub["games"]:
+                for x in games:
+                    if x["cell"] == g["cell"] and x.get("game_index") == g.get("game_index"):
+                        out.add((x["cell"], x.get("game_seed")))
     return out
 
 
@@ -246,10 +273,11 @@ def hand_overlap(a: list, b: list) -> float:
     return len(sa & sb) / len(sa | sb) if sa and sb else 0.0
 
 
-def select_games(cands: list[dict], n: int) -> list[dict]:
+def select_games(cands: list[dict], n: int, order: str = "tier") -> list[dict]:
     """Best tier first (nothing before reasonable, high confidence first), then variety: different opposing
     compositions, engines reached, similar opening hands, seat positions and table types; one seat per game.
-    Candidates may come from several rounds."""
+    Candidates may come from several rounds. order="longest": the longest losses first (the seat's own turns, then
+    game turns), the variety penalty still applied, tier ignored except as a tie-break."""
     pool = [c for c in cands]
     chosen: list[dict] = []
     used_games: set[str] = set()
@@ -268,7 +296,7 @@ def select_games(cands: list[dict], n: int) -> list[dict]:
         if not avail:
             break
         best_class = min(0 if c["class"] == "nothing" else 1 for c in avail)
-        sub = [c for c in avail if (0 if c["class"] == "nothing" else 1) == best_class]
+        sub = avail if order == "longest" else [c for c in avail if (0 if c["class"] == "nothing" else 1) == best_class]
 
         def cscore(c):
             conf = {"high": 0, "medium": 1, "low": 2}.get(c["confidence"], 3)
@@ -279,7 +307,10 @@ def select_games(cands: list[dict], n: int) -> list[dict]:
                 pen += (xo == o) * 2 + (xp == p) + (xt == t)
                 pen += 3 * (c.get("engine", "unknown") != "unknown" and x.get("engine") == c.get("engine"))
                 pen += 2 * (hand_overlap(c.get("hand"), x.get("hand")) >= 0.4)
-            return (conf + (pen // 2), pen, hashlib.sha1((c["verdict"]["game"] + c["seat"]["name"]).encode()).hexdigest())
+            h = hashlib.sha1((c["verdict"]["game"] + c["seat"]["name"]).encode()).hexdigest()
+            if order == "longest":
+                return (-2 * c.get("seat_own_turns", 0) - c.get("game_turns", 0) / 10 + pen / 2, conf, h)
+            return (conf + (pen // 2), pen, h)
         pick = min(sub, key=cscore)
         chosen.append(pick)
         used_games.add(gid(pick))
@@ -364,7 +395,7 @@ def write_config(key: dict, out: Path, hgold: Path | None = None, root: Path = R
              f"[sim]\ngames = 1\nconcurrency = 1\nseed = {g['engine_seed']}\nrotate_seats = false\n"]
     if output_dir is not None:
         lines.append(f'output_dir = "{toml_path(output_dir)}"\n')
-    lines.append('\n[perf]\nrecording = "full"\n\n')
+    lines.append('\n[perf]\nrecording = "full"\nbuffered_recording = false\n\n')   # every decision on disk at once
     for s in sorted(g["seats"], key=lambda s: s["seat"]):
         deck = root / "runs" / g["run_id"] / "decks" / Path(s["deck_path"]).name
         ac = agents[s["name"]]
@@ -422,11 +453,92 @@ def ensure_play_worktree(tag: str, tree: Path = HGOLD2) -> Path:
     return tree
 
 
+ENGINE_MODULES = ("Mage.Server", "Mage.Client", "Mage.Client.Bridge", "Mage.Client.Observer")
+ENGINE_SKIP = ("src", "gamelogs", "gamelogsJson", "saved", "gamesHistory")
+
+
+def pin_engine(src: Path, dest: Path, m2: Path, tree: Path) -> dict:
+    """Freeze the engine a benchmark plays on: copy the built modules the lab runs (target/classes, classpath.txt, the
+    server config and card database, client plugins), copy every jar their classpaths name into a private Maven
+    repository `m2` and point the copied classpath.txt files at it, then make <tree>/upstream a real folder whose
+    mage-bench is a junction to `dest`, and give <tree> its own copy of engine-tools/target. Rebuilding the live engine
+    (or ~/.m2) afterwards no longer changes the benchmark's deals. Never writes to `src`."""
+    import shutil
+    src, dest, m2, tree = Path(src).resolve(), Path(dest), Path(m2), Path(tree)
+    if dest.exists():
+        raise SystemExit(f"{dest} exists; choose a new folder")
+    home_m2 = Path.home() / ".m2" / "repository"
+    jars = 0
+    for mod in ENGINE_MODULES:
+        shutil.copytree(src / mod, dest / mod, ignore=lambda d, names: [
+            n for n in names if (n in ENGINE_SKIP and Path(d).name == mod) or n.endswith(".log") or ".corrupt-" in n
+            or n.endswith(".trace.db")])
+        cp = dest / mod / "target" / "classpath.txt"
+        out = []
+        for part in cp.read_text().strip().split(os.pathsep):
+            pp = Path(part)
+            try:
+                rel = pp.relative_to(home_m2)
+            except ValueError:
+                out.append(part)
+                continue
+            new = m2 / rel
+            if not new.exists():
+                new.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(pp, new)
+                jars += 1
+            out.append(str(new))
+        cp.write_text(os.pathsep.join(out))
+    shutil.copy2(src / "pom.xml", dest / "pom.xml")
+    (dest / "PINNED-ENGINE.txt").write_text(
+        f"Pinned engine copy for {tree.name}, made {time.strftime('%Y-%m-%d %H:%M')} from {src} by scripts/human_goldfish.py "
+        f"pin-engine. Jars: {m2}. Do not rebuild or patch this folder.\n", encoding="utf-8")
+    up = tree / "upstream"
+    if up.exists() and os.path.realpath(up) != str(up):     # a junction to the live upstream: remove the link only
+        os.rmdir(up)
+    up.mkdir(exist_ok=True)
+    if (up / "mage-bench").exists():
+        raise SystemExit(f"{up / 'mage-bench'} already exists")
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(up / "mage-bench"), str(dest)], capture_output=True, check=True)
+    et = tree / "engine-tools" / "target"
+    if et.exists() and os.path.realpath(et) != str(et):
+        os.rmdir(et)
+    if not et.exists():
+        shutil.copytree(ROOT / "engine-tools" / "target", et)
+    return {"engine_root": str(dest), "m2": str(m2), "jars": jars, "from": str(src), "at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+def cmd_pin_engine(a) -> int:
+    tree = Path(a.tree) if a.tree else play_tree(a.deck)
+    info = pin_engine(Path(a.source), Path(a.dest), Path(a.m2), tree)
+    keyp = _paths(a.deck)[2]
+    if keyp.exists():
+        key = _load(keyp)
+        key["engine_root"], key["engine_pin"] = info["engine_root"], info
+        _save(keyp, key)
+    print(f"engine pinned: {info['engine_root']} ({info['jars']} jars in {info['m2']}); {tree}\\upstream\\mage-bench links to it")
+    return 0
+
+
+def engine_warning(deck: str) -> str | None:
+    """A warning when the play tree's engine is not the one key.json pins."""
+    keyp = _paths(deck)[2]
+    want = _load(keyp).get("engine_root") if keyp.exists() else None
+    if not want:
+        return None
+    have = (play_tree(deck) / "upstream" / "mage-bench").resolve()
+    return None if have == Path(want).resolve() else f"the play folder's engine is {have}, not the pinned {want}"
+
+
 def cmd_select(a) -> int:
     rounds = list(a.round)
     slow = GOLDFISH_TARGET[a.deck] if a.slow_turn is None else a.slow_turn
-    cands = [c for r in rounds for c in candidates(ROOT, r, a.deck, a.include_slow_wins, slow)]
-    chosen = select_games(cands, a.n)
+    cands = [c for r in rounds for c in candidates(ROOT, r, a.deck, a.include_slow_wins, slow, a.allow_uncertain)]
+    excl = excluded_games(a.exclude_set or [], a.deck)
+    drop = set(a.exclude_game or [])
+    cands = [c for c in cands if (c["verdict"]["cell"], c["game"].get("game_seed")) not in excl
+             and c["game"]["game_id"] not in drop and f"{c['run_id']}/{c['game']['game_id']}" not in drop]
+    chosen = select_games(cands, a.n, a.order)
     sd, setp, keyp, _ = _paths(a.deck)
     if keyp.exists() and not a.force:
         raise SystemExit("A set already exists (runs/human-goldfish/<deck>[-<set>]/). Use --force to replace it, or --set <name> for a new one.")
@@ -438,6 +550,14 @@ def cmd_select(a) -> int:
         head = subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         key["play_tree"] = str(tree)
         key["build"] = {"tag": a.build, "head": head}
+        eng = (tree / "upstream" / "mage-bench").resolve()
+        key["engine_root"] = str(eng)
+        if eng == (ROOT / "upstream" / "mage-bench").resolve():
+            print("note: the play tree uses the LIVE engine (main checkout upstream); pin it with `pin-engine` before "
+                  "the live engine is rebuilt.")
+    key["selection"] = {"rounds": rounds, "n": a.n, "order": a.order, "allow_uncertain": a.allow_uncertain,
+                        "include_slow_wins": a.include_slow_wins, "exclude_set": a.exclude_set or [],
+                        "exclude_game": sorted(drop)}
     _save(setp, pub)
     _save(keyp, key)
     tiers = [k["tier"] for k in key["games"].values()]
@@ -456,11 +576,14 @@ def progress(deck: str) -> dict:
 def public_lines(deck: str) -> list[str]:
     pub = _need(_paths(deck)[1], "set")
     prog = progress(deck)["games"]
+    busy = (running_game(deck) or {}).get("number")
     rows = []
     for g in pub["games"]:
         st = prog.get(str(g["number"]), {}).get("state")
+        if busy == g["number"] and st != "completed":
+            st = "running"
         rows.append(f"{g['number']:>2}.  join as {g['seat']:<10} (seat {g['position']} of 4)   vs {', '.join(g['opponents']):<30}  "
-                    f"{'played' if st == 'completed' else ('started, not finished' if st else 'not played')}")
+                    f"{'played' if st == 'completed' else 'running now' if st == 'running' else ('started, not finished' if st else 'not played')}")
     return rows
 
 
@@ -546,11 +669,26 @@ def finished(out: dict) -> bool:
     return out.get("status") == "completed" or out.get("reason") == "max_turns"
 
 
+def turn_reached(game_dir) -> int | None:
+    """The last game turn begun in a (possibly unfinished) game's log."""
+    turns = [t for t, _ in own_turns(Path(game_dir))] if game_dir else []
+    return max(turns) if turns else None
+
+
 def record_attempt(deck: str, n: int, out: dict, **extra) -> None:
+    """Add (or, for the same run folder, update) an attempt in progress.json. Written at the start of a game and again
+    at its end, so even an attempt whose process is killed leaves its run folder in the record."""
     prog = progress(deck)
     rec = prog["games"].setdefault(str(n), {"attempts": []})
-    rec["attempts"].append({"at": time.strftime("%Y-%m-%d %H:%M"), "play_build": play_build(play_tree(deck)),
-                            "original_build": _load(_paths(deck)[2])["games"][str(n)].get("original_build"), **out, **extra})
+    entry = {"at": time.strftime("%Y-%m-%d %H:%M"), "play_build": play_build(play_tree(deck)),
+             "original_build": _load(_paths(deck)[2])["games"][str(n)].get("original_build"), **out, **extra}
+    same = next((x for x in rec["attempts"] if out.get("run_dir") and x.get("run_dir") == out.get("run_dir")), None)
+    if same is not None:
+        entry["at"] = same.get("at", entry["at"])
+        same.clear()
+        same.update(entry)
+    else:
+        rec["attempts"].append(entry)
     if finished(out):
         rec["state"] = "completed"
     elif "state" not in rec:
@@ -558,10 +696,82 @@ def record_attempt(deck: str, n: int, out: dict, **extra) -> None:
     _save(_paths(deck)[3], prog)
 
 
+def _pid_alive(pid) -> bool:
+    if not pid:
+        return False
+    r = subprocess.run(["tasklist", "/FI", f"PID eq {int(pid)}", "/NH"], capture_output=True, text=True)
+    return str(int(pid)) in r.stdout
+
+
+def running_game(deck: str) -> dict | None:
+    """The game a detached runner is playing now (its lock file), or None."""
+    lp = _paths(deck)[0] / "running.json"
+    if not lp.exists():
+        return None
+    info = _load(lp)
+    if _pid_alive(info.get("runner_pid")):
+        return info
+    lp.unlink(missing_ok=True)
+    return None
+
+
+def _game_dir_of(run_dir: Path | None) -> Path | None:
+    if run_dir and run_dir.exists():
+        for gdir in sorted(x for x in run_dir.iterdir() if x.is_dir()):
+            if (gdir / "game.json").exists():
+                return gdir
+    return None
+
+
+def cmd_run(a) -> int:
+    """Detached runner (started by `play`, not by hand): opens the game in its own console window, waits for it and records
+    the outcome. It has no console of its own, so closing the menu window neither stops the game nor loses its record
+    (issue I-041). The attempt is written as soon as the run folder exists and again when the game ends."""
+    n, started = int(a.number), float(a.started)
+    tree = play_tree(a.deck)
+    key = _load(_paths(a.deck)[2])
+    lp = _paths(a.deck)[0] / "running.json"
+    _save(lp, {"number": n, "runner_pid": os.getpid(), "started": started})
+    env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(PORT_PLAY + 40 * n))
+    if key.get("build"):
+        env.setdefault("PYTHONHASHSEED", "0")                 # the baseline ran with these; the AI seats play as there
+        env.setdefault("COMMANDER_LAB_DETERMINISTIC", "1")
+    rc = None
+    try:
+        line = (f'cmd /c "title Goldfish benchmark game {n} - close this window only to abandon the game && '
+                f'"{sys.executable}" -m commander_lab play --config "{a.cfg}" || (pause & exit 1)"')
+        p = subprocess.Popen(line, cwd=tree, env=env, creationflags=CREATE_NEW_CONSOLE)
+        _save(lp, {"number": n, "runner_pid": os.getpid(), "game_pid": p.pid, "started": started})
+        linked = None
+        while p.poll() is None:
+            if linked is None:
+                runs = play_runs(started, tree)
+                if runs:
+                    linked = runs[-1]
+                    record_attempt(a.deck, n, {"run_dir": str(linked)}, state="running")
+            time.sleep(3)
+        rc = p.returncode
+    finally:
+        runs = play_runs(started, tree)
+        out = play_outcome(runs[-1] if runs else None)
+        gdir = _game_dir_of(runs[-1]) if runs else None
+        kk = key["games"][str(n)]
+        hand = human_first_hand(gdir, kk["seat"]) if gdir else None
+        deal = None if hand in (None, "mulligan") or not kk.get("ai_opening_hand") else hand == kk["ai_opening_hand"]
+        record_attempt(a.deck, n, out, deal_check=deal, rc=rc, state="finished" if finished(out) else "interrupted",
+                       turn_reached=turn_reached(gdir))
+        lp.unlink(missing_ok=True)
+    return 0
+
+
 def cmd_play(a) -> int:
     sd, setp, keyp, _ = _paths(a.deck)
     pub, key = _need(setp, "set"), _need(keyp, "key")
     prog = progress(a.deck)["games"]
+    busy = running_game(a.deck)
+    if busy:
+        print(f"Game {busy['number']} is still running in its own window. Finish it (or close that window to abandon it) first.")
+        return 2
     if a.number == "next":
         todo = [g["number"] for g in pub["games"] if prog.get(str(g["number"]), {}).get("state") != "completed"]
         if not todo:
@@ -584,29 +794,44 @@ def cmd_play(a) -> int:
     if want and have != want:
         print(f"[human-goldfish] warning: the play folder is on {have[:8]} but the recorded game ran on {want[:8]}; "
               "the opponents may not play exactly as they did.")
+    w = engine_warning(a.deck)
+    if w:
+        print(f"[human-goldfish] warning: {w}; the deal may differ.")
     cfg = write_config(kk, sd / "configs" / f"game-{n}.toml", hgold=tree)
     print(f"\n=== Goldfish benchmark game {n}: you are {g['seat']} (seat {g['position']} of 4), deck {DECKS[a.deck]} ===")
     print(f"    Opponents: {', '.join(g['opponents'])}. Everyone plays for the fastest win, and nobody attacks or counters anyone else.")
-    print("    Join the table 'AI Puppeteer' in the XMage client with the deck file shown below. Ctrl+C here abandons the game.\n",
-          flush=True)
+    print("    The game opens in its own window (with the deck file to choose); join the table 'AI Puppeteer' in the XMage client.")
+    print("    To abandon a game, close that game window. This menu waits, and the game is recorded automatically when it ends,\n"
+          "    even if this menu window is closed.\n", flush=True)
     started = time.time()
+    logs = sd / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, HUMAN_GOLDFISH_ROOT=str(ROOT))
+    if SET:
+        env["HUMAN_GOLDFISH_SET"] = SET
+    with open(logs / f"runner-{n}-{time.strftime('%Y%m%d-%H%M%S')}.log", "w", encoding="utf-8") as lf:
+        runner = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_run", "--deck", a.deck, str(n),
+                                   "--cfg", str(cfg), "--started", repr(started)],
+                                  cwd=ROOT, env=env, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                  creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
     stop, verdict = threading.Event(), {}
     threading.Thread(target=_watch_deal, args=(a.deck, n, started, stop, verdict), daemon=True).start()
-    env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(PORT_PLAY + 40 * n))
-    if key.get("build"):
-        env.setdefault("PYTHONHASHSEED", "0")     # the baseline ran with it; same tie-breaks for the AI seats
     try:
-        rc = subprocess.call([sys.executable, "-m", "commander_lab", "play", "--config", str(cfg)], cwd=tree, env=env)
+        while runner.poll() is None:
+            time.sleep(1)
     except KeyboardInterrupt:
-        rc = 130
+        print("\n[human-goldfish] the game keeps running in its own window (close that window to abandon it); "
+              "it will still be recorded.")
+        stop.set()
+        return 130
     stop.set()
-    runs = play_runs(started, tree)
-    out = play_outcome(runs[-1] if runs else None)
-    record_attempt(a.deck, n, out, deal_check=verdict.get("ok"), rc=rc)
-    if verdict.get("ok") is False:
+    att = (progress(a.deck)["games"].get(str(n)) or {}).get("attempts") or [{}]
+    last = att[-1]
+    if last.get("deal_check") is False:
         print("[human-goldfish] the deal did not match the recording: this attempt is marked invalid.")
-    print(f"\n[human-goldfish] game {n}: {'finished and recorded' if finished(out) else 'not finished (it can be played again)'}.")
+    print(f"\n[human-goldfish] game {n}: {'finished and recorded' if finished(last) else 'not finished (recorded as interrupted; it can be played again)'}.")
     return 0
+
 
 
 def cmd_menu(a) -> int:
@@ -687,8 +912,14 @@ def compare_text(deck: str, n: int, root: Path = ROOT) -> str:
     base = (key_all.get("baseline") or {}).get(str(n))
     rec = progress(deck)["games"].get(str(n)) if root == ROOT else _load(state_dir(deck, root) / "progress.json")["games"].get(str(n))
     done = [x for x in (rec or {}).get("attempts", []) if x.get("game_dir") and (x.get("status") == "completed" or x.get("reason") == "max_turns")]
+    partial = ""
     if not done:
-        return f"Game {n}: no finished human attempt recorded yet."
+        # I-041: an interrupted attempt is still compared, as far as its records go
+        done = [x for x in (rec or {}).get("attempts", []) if x.get("game_dir")][-1:]
+        if not done:
+            return f"Game {n}: no human attempt with a game folder recorded yet."
+        partial = (f"\n**PARTIAL**: the human attempt did not finish (rc {done[0].get('rc')}, last game turn "
+                   f"{done[0].get('turn_reached') or turn_reached(done[0]['game_dir'])}); the comparison covers the turns recorded.\n")
     hum_dir, ai_dir = Path(done[0]["game_dir"]), root / key["game_dir"]
     seat = key["seat"]
     hg, ag = _load(hum_dir / "game.json"), _load(ai_dir / "game.json")
@@ -709,7 +940,7 @@ def compare_text(deck: str, n: int, root: Path = ROOT) -> str:
          f"(equal: {human_first_hand(hum_dir, seat) == key.get('ai_opening_hand')}; 'mulligan' means the human mulliganed, so the dealt seven is not visible)."
          f" Human mulligans (server record): {human_mulligans(hum_dir, seat)}.",
          f"- Hand at the first snapshot (after mulligans): AI {seat_first_hand(ai_dir, seat)}, human {seat_first_hand(hum_dir, seat)}\n",
-         "## Per own turn (human | original AI)\n"]
+         partial, "## Per own turn (human | original AI)\n"]
     for t in sorted(set(ha) | set(aa)):
         if t == 0:
             continue
@@ -826,6 +1057,8 @@ def baseline_record(game_dir: Path, kk: dict, tree: Path) -> dict:
     own = sum(1 for _, p in own_turns(game_dir) if p == seat)
     won = g.get("winner") == seat
     return {"build": play_build(tree), "pythonhashseed": os.environ.get("PYTHONHASHSEED"),
+            "deterministic": os.environ.get("COMMANDER_LAB_DETERMINISTIC"),
+            "engine_root": str((tree / "upstream" / "mage-bench").resolve()),
             "status": g.get("status"), "reason": g.get("termination_reason"), "winner": g.get("winner"),
             "winner_deck": seat_deck(g["winner"]) if g.get("winner") else None,
             "winner_own_turn": winner_own_turn(game_dir, g.get("winner")), "game_turns": g.get("turns"),
@@ -837,9 +1070,12 @@ def baseline_record(game_dir: Path, kk: dict, tree: Path) -> dict:
 def cmd_baseline(a) -> int:
     """AI-only benchmark games on the pinned build, for the whole game (not a short deal check), from the same deals and
     seeds the human gets. Results are recorded privately in key.json "baseline"; nothing about them is printed."""
-    if os.environ.get("PYTHONHASHSEED") != "0":
-        # the AI's tie-breaks iterate string sets: fix the hash seed (as train_round.py does) for a reproducible game
-        return subprocess.call([sys.executable, str(Path(__file__).resolve()), *_ARGV], env=dict(os.environ, PYTHONHASHSEED="0"))
+    if os.environ.get("PYTHONHASHSEED") != "0" or "COMMANDER_LAB_DETERMINISTIC" not in os.environ:
+        # the AI's tie-breaks iterate string sets: fix the hash seed (as train_round.py does) for a reproducible game;
+        # exact-replay mode counts the pilots' limits instead of timing them (commander_lab/replay_mode.py)
+        env = dict(os.environ, PYTHONHASHSEED="0")
+        env.setdefault("COMMANDER_LAB_DETERMINISTIC", "1")
+        return subprocess.call([sys.executable, str(Path(__file__).resolve()), *_ARGV], env=env)
     keyp = _paths(a.deck)[2]
     key = _need(keyp, "key")
     tree = play_tree(a.deck)
@@ -879,6 +1115,28 @@ def cmd_dealcheck(a) -> int:
     return 0 if all(r["ok"] for r in results.values()) else 1
 
 
+def config_matches_baseline(human_cfg: Path, baseline_cfg: Path, seat: str) -> tuple[bool, str]:
+    """The human game's config against the AI-only baseline's: same seed, seating, decks, opponents' pilots and limits;
+    only the human seat's type and pilot (and the output folder) may differ."""
+    h, b = tomllib.loads(Path(human_cfg).read_text(encoding="utf-8")), tomllib.loads(Path(baseline_cfg).read_text(encoding="utf-8"))
+    for c in (h, b):
+        c["sim"].pop("output_dir", None)
+        c.get("perf", {}).pop("buffered_recording", None)          # recording only, not play
+    if h["game"] != b["game"] or h["sim"] != b["sim"]:
+        return False, "game or sim section differs"
+    if [s["name"] for s in h["seats"]] != [s["name"] for s in b["seats"]]:
+        return False, "seating differs"
+    for hs, bs in zip(h["seats"], b["seats"]):
+        if hs["deck"] != bs["deck"]:
+            return False, f"deck of {hs['name']} differs"
+        if hs["name"] == seat:
+            if hs.get("type") != "human":
+                return False, "the chosen seat is not human"
+        elif hs != bs:
+            return False, f"seat {hs['name']} differs"
+    return True, "same seed, seating, decks and opponent pilots as the baseline"
+
+
 def cmd_startcheck(a) -> int:
     """Start `lab play` for a game and confirm the table is up and waiting for the human; then stop only that process tree."""
     sd, setp, keyp, _ = _paths(a.deck)
@@ -904,9 +1162,20 @@ def cmd_startcheck(a) -> int:
     while time.time() < deadline and not ready and p.poll() is None:
         time.sleep(1)
     print("table ready, waiting for the human seat" if ready else f"NOT READY (exit {p.poll()})")
-    print("\n".join(seen[-12:]))
+    if a.verbose:
+        print("\n".join(seen[-12:]))
     subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
-    return 0 if ready else 1
+    same = True
+    base = (key.get("baseline") or {}).get(str(n))
+    if base:
+        same, why = config_matches_baseline(cfg, Path(base["game_dir"]).parent / "cfg.toml", key["games"][str(n)]["seat"])
+        print(f"config vs baseline: {'MATCH' if same else 'DIFFERENT'} ({why})")
+    w = engine_warning(a.deck)
+    if w:
+        print(f"engine: {w}")
+    else:
+        print("engine: the pinned engine")
+    return 0 if ready and same and not w else 1
 
 
 def main(argv=None) -> int:
@@ -926,6 +1195,10 @@ def main(argv=None) -> int:
     s.add_argument("--slow-turn", type=int, help="a win is slow above this own turn (default the deck's goldfish target, 6)")
     s.add_argument("--build", help="pin the play worktree ..\\CommanderAILab-hgold2 at this tag and record it in key.json")
     s.add_argument("--n", type=int, default=10)
+    s.add_argument("--allow-uncertain", action="store_true", help="also take verdicts q1 == uncertain (never yes / mistake)")
+    s.add_argument("--exclude-set", nargs="+", help="state folders (e.g. sisay) whose games are not reused (read from set.json)")
+    s.add_argument("--exclude-game", nargs="+", help="game ids (or run_id/game_id) to leave out, e.g. after a baseline")
+    s.add_argument("--order", choices=["tier", "longest"], default="tier", help="tier first (default) or longest losses first")
     s.add_argument("--order-seed")
     s.add_argument("--force", action="store_true")
     for name in ("list", "status"):
@@ -951,15 +1224,27 @@ def main(argv=None) -> int:
     bl.add_argument("numbers", nargs="+")
     bl.add_argument("--runtime", type=int, default=60, help="minutes before a game is stopped")
     bl.add_argument("--stall", type=int, default=20)
+    pe = sub.add_parser("pin-engine", help="give the play tree its own frozen copy of the built engine")
+    deck_arg(pe)
+    pe.add_argument("--source", default=str(ROOT / "upstream" / "mage-bench"), help="the built engine to copy (read only)")
+    pe.add_argument("--dest", required=True, help="new folder for the engine copy")
+    pe.add_argument("--m2", required=True, help="new private Maven repository folder for its jars")
+    pe.add_argument("--tree", help="play tree (default: the set's pinned play tree)")
+    rn = sub.add_parser("_run")          # the detached game runner started by `play`
+    deck_arg(rn)
+    rn.add_argument("number")
+    rn.add_argument("--cfg", required=True)
+    rn.add_argument("--started", required=True)
     sc = sub.add_parser("startcheck")
     deck_arg(sc)
     sc.add_argument("number")
     sc.add_argument("--timeout", type=int, default=240)
+    sc.add_argument("--verbose", action="store_true", help="print the launcher's last lines (they name the deck file only)")
     a = ap.parse_args(argv)
     if a.set:
         SET = a.set
     return {"select": cmd_select, "list": cmd_list, "status": cmd_status, "menu": cmd_menu, "play": cmd_play, "record": cmd_record,
-            "compare": cmd_compare, "baseline": cmd_baseline, "dealcheck": cmd_dealcheck, "startcheck": cmd_startcheck}[a.cmd](a)
+            "compare": cmd_compare, "baseline": cmd_baseline, "dealcheck": cmd_dealcheck, "startcheck": cmd_startcheck, "pin-engine": cmd_pin_engine, "_run": cmd_run}[a.cmd](a)
 
 
 if __name__ == "__main__":

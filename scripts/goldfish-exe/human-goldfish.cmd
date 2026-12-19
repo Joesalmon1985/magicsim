@@ -9,10 +9,19 @@ if "%~1"=="" (
   echo Usage: human-goldfish ^<deck^> list ^| next ^| status ^| ^<number^>      deck: sisay ^(bluefarm, kinnan, rogthras when set up^)
   exit /b 2
 )
+set "MAIN=%~dp0..\CommanderAILab"
+rem Readiness gate: a NOT-READY.txt next to this file (while Claude prepares a benchmark) means no game can start.
+if exist "%~dp0NOT-READY.txt" (
+  echo.
+  echo   This goldfish benchmark is not ready yet: Claude is still preparing and checking the games.
+  echo   Nothing has been started. Please try again later.
+  echo.
+  pause
+  exit /b 3
+)
 set "DECK=%~1"
 set "WHAT=%~2"
 if "%WHAT%"=="" set "WHAT=list"
-set "MAIN=%~dp0..\CommanderAILab"
 set "PY=%MAIN%\.venv\Scripts\python.exe"
 if /i "%WHAT%"=="menu"   ("%PY%" "%MAIN%\scripts\human_goldfish.py" menu --deck %DECK% & exit /b)
 if /i "%WHAT%"=="list"   ("%PY%" "%MAIN%\scripts\human_goldfish.py" list --deck %DECK% & exit /b)
