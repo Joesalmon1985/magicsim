@@ -52,8 +52,17 @@ every losing seat reviewed after each round and the pilots improved.
     tr-r08fix-finish4 --seed 1725 --number 8 --size 24 --only ia-seen-single,ia-fresh-single --port-base 40500`.
     Then check ia-seen g02 (now BlueFarm T17, was Sisay T32) and run the whole suite WITHOUT the deterministic flag
     (wall-time tests fail with it). Remove the extra worktrees r08finish-base and r08finish-rep afterwards.
-- **wip/r08-rog** (..\CommanderAILab-r08rog): RogThras commitment and spare mana into Thrasios digs (F-119, about 12
-  seats), Chatterstorm, Wan Shi Tong cast failures. See the checkpoint commit.
+- **wip/r08-rog** (..\CommanderAILab-r08rog, head 4060916): checkpointed, suite 1496. 13 new tests. Only rogthras.py,
+  the tests and ROGTHRAS-LINES.md changed.
+  - Tutors follow the plan's assignment; Thrasios digs come before off-line casts, and also happen off-turn.
+    Candelabra and Magus untap Cradle before digs. The planner casts development permanents itself (F-119).
+  - Wan Shi Tong's X is set from payable mana (F-075). Chatterstorm is kept and cast with Squirrel Girl (F-074).
+    Library-search cards count as development.
+  - Replay tr-r08fix-rog3 was stopped part-way. 8de6 still wins own turn 5, and the other finished seeds keep their
+    winners: so far NO new RogThras wins in the 11 losses. ecdf reached a Snap/Witness dig loop on turn 5 but hit a
+    time limit without a kill (check whether that limit is wall-time in deterministic mode).
+  - To resume: rerun with `--round tr-r08fix-rog4 --port-base 41000 --max-games 4`, and compare using the agent's
+    cmp3.py in the session scratchpad (or compare_games.py).
 - **wip/hg2-sisay3** (..\CommanderAILab-hg2s3): Sisay lines from the owner's benchmark 2 games 1 and 3:
   - net-positive loop recognition: Selvala plus Emiel self-flicker, or Emiel flickering Derevi to untap Selvala;
   - Kinnan doubling Treasure mana; colour packing for two Sisay searches, keeping G for Selvala; then Mount Doom;
