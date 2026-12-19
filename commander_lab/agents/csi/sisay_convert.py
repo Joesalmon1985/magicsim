@@ -183,7 +183,22 @@ def _mana_lines(rules: list[str]) -> list[str]:
     return out
 
 
-def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None) -> Source | None:
+def imprint_colours(ctx: Context, p: Any) -> frozenset[str]:
+    """Chrome Mox's colours: those of the card the engine shows as '[Imprinted card - X]' (empty without one).
+    tr-r08 gf e91e Sisay1 row 124: the Mox (imprinted Spider-Woman, {1}{W/U}) was left out of the search's payment,
+    WUBRG had no exact plan, the generic payer rolled the activation back and the search was hidden for the turn."""
+    out: set[str] = set()
+    for r in p.rules or []:
+        r = str(r)
+        if r.startswith("[Imprinted card"):
+            name = r.split("-", 1)[1].strip(" ]") if "-" in r else ""
+            e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+            out |= set(re.findall(r"[WUBRG]", str(e.get("mana_cost") or "")))
+    return frozenset(out)
+
+
+def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None,
+              imprint: frozenset[str] | None = None) -> Source | None:
     lines = _mana_lines(p.rules)
     if not lines or any(re.match(r"^\s*\{\d+\}", ln) for ln in lines):
         return None
@@ -199,7 +214,9 @@ def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None
         cost, eff = (s.lower() for s in ln.split(":", 1))
         if re.search(r"\{[wubrg]\}", cost):
             continue                    # Selvala's '{G}, {T}: Add X': not a one-mana tap
-        if "could produce" in eff or "target" in eff or "exiled card" in eff:
+        if "exiled card" in eff and imprint:
+            pass                        # Chrome Mox with an imprint: the imprinted card's colours (below)
+        elif "could produce" in eff or "target" in eff or "exiled card" in eff:
             continue
         if "spend this mana only" in eff and "abilit" not in eff:
             continue                    # Sisay's 'only to cast a legendary spell': pays no ability (training round 7)
@@ -211,6 +228,10 @@ def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None
             # read as any colour, the ping counted a red that the engine's prompt never offered, the payment failed
             # and the bridge hid Mount Doom for the turn)
             cols = set(legend_colours)
+        if "exiled card" in eff and imprint:
+            cols = set(imprint)
+            if len(cols) > 1:
+                prompts.add(f"{p.id}:{i}" if len(lines) > 1 else str(p.id))
         this_pain = "life" in cost or "damage" in eff or tap_pain
         sac = sac or "sacrifice" in cost
         key = f"{p.id}:{i}" if len(lines) > 1 else str(p.id)
@@ -320,7 +341,7 @@ def read_model(ctx: Context, budget: int) -> Model:
         if rep is not None:
             sources.append(rep)
             continue
-        s = _one_shot(p, usable, legends)
+        s = _one_shot(p, usable, legends, imprint_colours(ctx, p))
         if s is not None:
             sources.append(s)
     doom = next((p for p in me.battlefield if p.name == DOOM), None)
