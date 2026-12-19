@@ -4,6 +4,17 @@ Brief: `docs/briefs/continuous-training-v1.md` (Joe, 18 Dec 2026). Branch `cedh-
 is the standing instruction for every agent in the programme. Results go in `SCOREBOARD.md`, findings in
 `FINDINGS.md`, both in this folder.
 
+Methodology v3: `docs/briefs/training-methodology-v3.md` (Joe, 19 Dec 2026), in force with v2. A round is the start of an
+investigation. Before the next round: every goldfish losing seat gets its earliest credible alternative winning turn and
+exact line; every substantive fix reproduces its original failure, is replayed on the original seed (cell replay under a
+new round id, `scripts/compare_games.py`) and, where the replay diverges, demonstrated by a `scripts/line_bench.py`
+scenario; the goldfish acceptance gate replays the previous round's 24 goldfish deals on the candidate build and
+compares seed by seed (`scripts/gate_compare.py`). Registers: `REGRESSION-REGISTER.md` (every confirmed mistake, its
+test and validation status) and `ISSUES.md` (everything open, with blockers). Report proposed / implemented / tested /
+replayed / fully validated separately. Known limit (19 Dec): seeded replays are exact only about half the time because
+of XMage's random object ids (docs/performance/p9-reproducibility.md); engine patch 0013 (deterministic random picks)
+is being built in a separate engine copy.
+
 Brief v2: `docs/briefs/autonomous-training-v2.md` (Joe, 19 Dec 2026). From 19 Dec Opus is the overseer (orchestration,
 review of fixes); Sonnet does game analysis and implementation; Haiku does log triage, classification and statistics;
 scripts run simulations. Additions to the round report: losing decks' potential winning turns where replay

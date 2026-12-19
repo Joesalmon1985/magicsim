@@ -1,0 +1,38 @@
+# Outstanding issues register
+
+Brief: `docs/briefs/training-methodology-v3.md` section 8. Every confirmed or credible problem not yet fixed and
+validated, with its blocker if it cannot be fixed. Root-cause IDs (F-NNN) are in `FINDINGS.md`; fixed and validated
+cases move to `REGRESSION-REGISTER.md`. Sources: round 7 reviews (`runs/tr-r07/verdicts/`), overseer checks.
+
+Status: open / in progress / blocked (with the blocker) / fixed -> R-NNN.
+
+| ID | Deck(s) | Problem | Evidence | Class (brief s.7) | Status |
+|---|---|---|---|---|---|
+| I-001 | RogThras | F-119: line planner flips target line turn to turn, holds lines whose missing pieces no tutor reaches, spends development mana off-line; Cradle loop that nets 0 gets no step to add creatures. Main reason RogThras goldfish is turn 9. | r07 RogThras-gf reviewer, about 11 of 19 seats | poor development planning | open (top goldfish priority) |
+| I-002 | Blue Farm | F-046: Gifts/Intuition piles valued as if every piece arrives; Vampiric Tutor took Gifts while the planner named Oracle + Tainted Pact (69d3 rows 123-139) | r07 BlueFarm-gf: 4 seats | tutor selection | open |
+| I-003 | all | F-076: mulligan chains and thin one/two-land keeps | r07: BlueFarm-gf 3, Sisay-gf 4, RogThras-gf 1 | mulligan | open |
+| I-004 | Blue Farm | Self-elimination: Final Fortune cast on a pile naming Breach not in hand (e534 rows 101-143); Ad Nauseam cast in goldfish at p=0.14 | r07 BlueFarm-gf 1 seat (F-081/F-006/F-015) | self-elimination | open |
+| I-005 | Blue Farm | Beseech/Mox Opal payment order still fails: Mana Vault untap tapped the B source, Beseech never offered (dff9 rows 256-265); tp-b8 fix did not hold | r07 BlueFarm-gf 1 seat | resource accounting; recurrence | open (recurrence: find why the tp-b8 test missed it) |
+| I-006 | Kinnan | F-071/F-070: upkeep payments, Mana Vault untaps and land/fetch choices tap or fetch the wrong colour; Kinnan a turn late | r07 Kinnan-gf 3 seats (521b x2, e1f9) | resource accounting | open |
+| I-007 | Kinnan | F-075: selector retries an unpayable spell (Chord of Calling GGG three times) | r07 Kinnan-gf 2 seats | resource accounting | open |
+| I-008 | Kinnan | F-094: Chrome Mox imprinted blue with three green cards in hand; Kinnan never cast (1a75) | r07 Kinnan-gf 1 | card knowledge | open |
+| I-009 | Kinnan | F-121 (new): Transmute Artifact difference declined on a fixed total >= 3 (competitive/specialists.py ~1362) with 2 mana untapped (90a4 rows 99-104); also a674 | r07 Kinnan-ia, Kinnan-gf | card knowledge | open |
+| I-010 | Kinnan | F-122 (new): verified plan names a tutor target not in the library (38a0 rows 462-471) | r07 Kinnan-ia 1 | combo execution | open |
+| I-011 | Kinnan | F-123 (new): refused Basalt Monolith cast not retried, mana spent elsewhere (af89 rows 105-106) | r07 Kinnan-ia 1 | combo execution | open |
+| I-012 | Kinnan | F-017: verified plan dropped for a harmless stack object (Kraum trigger, Mystic Remora); recurrence after tp-b8 fix | r07 Kinnan-ia 2 (a211 r216, 7888 r252) | combo execution; recurrence | open |
+| I-013 | Kinnan | F-055: Endurance evoked pitching Finale of Devastation (the finisher) | r07 Kinnan-ia 2 (9d4a 147-149, c852 185-186) | card knowledge | open |
+| I-014 | all | F-028: Voice of Victory / Grand Abolisher leave no window; Subtlety legal against Abolisher and passed (eb18 221-222); Boseiju named as answer to a creature | r07 Kinnan-ia 5 | threat assessment / interaction timing | open |
+| I-015 | Kinnan | F-060/F-068: engine idle or one dig a turn with mana spare | r07 Kinnan-ia 3 | development | open |
+| I-016 | all | F-027: free counters spent on low-value spells | r07 Kinnan-ia 2; earlier rounds | interaction timing | open |
+| I-017 | Sisay | Development planner plans one search a turn (g04-a674: Derevi searched, then cheap casts instead of the Emiel search) | r07 Sisay-gf 1 (plausible) | development planning | open |
+| I-018 | Blue Farm | Deafening Silence not modelled in the Blue Farm win search (g06, 9d4a) | r07 BlueFarm-ia 2 | state modelling | open |
+| I-019 | Blue Farm | Tutor/fetch order ignores Oracle's UU (F-053, F-054/F-070) | r07 BlueFarm-ia 2 | resource accounting | open |
+| I-020 | Blue Farm | Collector Ouphe-locked Mana Vault untapped for {4} (F-010), two own turns lost (4e97) | r07 BlueFarm-ia 1 | state modelling | open |
+| I-021 | all | F-014: Gamble's random discard hits a key card (Squirrel Girl fa96, Tainted Pact); recurrence after tp-b7 fix | r07 RogThras-gf 1, BlueFarm-ia 1 | card knowledge; recurrence | open |
+| I-022 | Blue Farm | Cavern of Souls names Human while Oracle is held (d0d9 row 41) | r07 BlueFarm-ia 1 | card knowledge | open |
+| I-023 | Blue Farm | d0d9: a third spell cast first enabled the opponent's free Mindbreak Trap while Silence was held (not covered by R-007) | r07 BlueFarm-ia | interaction timing | open |
+| I-024 | all | Stack order audit: records list the stack top first; some CSI comments assume top last | RESUME.md | state modelling | open |
+| I-025 | all | Countering an opposing The One Ring to keep a kill available is not implemented | RESUME.md | interaction | open |
+| I-026 | all | Seed replay cannot hold the other seats at the old code (one checkout runs all four pilots) | methodology | infrastructure | blocked: needs per-seat code isolation; mitigated by param switches and line_bench scenarios |
+
+Not yet reviewed in round 7: RogThras ia (18 seats), Sisay ia (19 seats).
