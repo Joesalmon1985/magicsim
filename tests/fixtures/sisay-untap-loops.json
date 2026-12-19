@@ -1,0 +1,697 @@
+{
+ "g5-1041": {
+  "schema": "commander-lab/decision/v1",
+  "game_id": "20261219-145323-g01-82bd",
+  "decision_id": "human-g5:seq1041",
+  "ts": "2026-12-19T14:56:11.680+00:00",
+  "seat": 1,
+  "player": "Sisay1",
+  "player_type": "competitive",
+  "commander": "Sisay, Weatherlight Captain",
+  "turn": 17,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Sisay1",
+  "context": "T17 Precombat Main/Precombat Main (Sisay1) YOUR_MAIN",
+  "game_seq": 1041,
+  "decision_type": "GAME_SELECT",
+  "message": "Play spells and abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 4,
+     "graveyard": [
+      {
+       "name": "Flooded Strand",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p37"
+      },
+      {
+       "name": "Misty Rainforest",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p40"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p41"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p255"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Basalt Monolith",
+       "id": "p186",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "{T}: Add {C}{C}{C}.",
+        "{3}: Untap {this}."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "id": "p189",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Forest",
+       "id": "p214",
+       "rules": [
+        "{T}: Add {G}."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Hedge Maze",
+       "id": "p221",
+       "rules": [
+        "{T}: Add {G}.",
+        "{T}: Add {U}.",
+        "{this} enters tapped.",
+        "When {this} enters, surveil 1."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Kinnan, Bonder Prodigy",
+       "id": "p5",
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order."
+       ],
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Simic Signet",
+       "id": "p250",
+       "rules": [
+        "{1}, {T}: Add {G}{U}."
+       ]
+      },
+      {
+       "tapped": false,
+       "name": "Stonework Packbeast",
+       "id": "p42",
+       "rules": [
+        "{this} is also a Cleric, Rogue, Warrior, and Wizard.",
+        "{2}: Add one mana of any color."
+       ],
+       "power": "2",
+       "toughness": "1",
+       "summoning_sick": true
+      },
+      {
+       "tapped": false,
+       "name": "Tezzeret the Seeker",
+       "id": "p257",
+       "rules": [
+        "+1: Untap up to two target artifacts.",
+        "-X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+        "-5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Tropical Island",
+       "id": "p43",
+       "rules": [
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ]
+      }
+     ],
+     "name": "Kinnan1",
+     "exile": [],
+     "library_size": 83,
+     "life": 26
+    },
+    {
+     "hand_size": 10,
+     "graveyard": [
+      {
+       "name": "Elvish Spirit Guide",
+       "rules": [
+        "Exile {this} from your hand: Add {G}."
+       ],
+       "id": "p45"
+      },
+      {
+       "name": "Legolas's Quick Reflexes",
+       "rules": [
+        "Split second <i>(As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)</i>",
+        "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+       ],
+       "id": "p291"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p176"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p49"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Breeding Pool",
+       "id": "p304",
+       "rules": [
+        "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "City of Brass",
+       "id": "p272",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Elvish Mystic",
+       "id": "p44",
+       "rules": [
+        "{T}: Add {G}."
+       ],
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Island",
+       "id": "p338",
+       "rules": [
+        "{T}: Add {U}."
+       ]
+      },
+      {
+       "tapped": false,
+       "name": "Kinnan, Bonder Prodigy",
+       "id": "p6",
+       "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order."
+       ],
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mana Vault",
+       "id": "p279",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+        "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+        "{T}: Add {C}{C}{C}."
+       ]
+      },
+      {
+       "tapped": false,
+       "name": "Mystic Remora",
+       "id": "p46",
+       "rules": [
+        "Cumulative upkeep {1}",
+        "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+       ],
+       "counters": {
+        "age": 2
+       }
+      },
+      {
+       "tapped": false,
+       "name": "Rhystic Study",
+       "id": "p48",
+       "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+       ]
+      },
+      {
+       "tapped": false,
+       "name": "Stonework Packbeast",
+       "id": "p364",
+       "rules": [
+        "{this} is also a Cleric, Rogue, Warrior, and Wizard.",
+        "{2}: Add one mana of any color."
+       ],
+       "power": "2",
+       "toughness": "1",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Tropical Island",
+       "id": "p50",
+       "rules": [
+        "{T}: Add {G}.",
+        "{T}: Add {U}."
+       ]
+      }
+     ],
+     "name": "Kinnan2",
+     "exile": [],
+     "library_size": 76,
+     "life": 26
+    },
+    {
+     "hand_size": 7,
+     "graveyard": [
+      {
+       "name": "Eladamri's Call",
+       "rules": [
+        "Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+       ],
+       "id": "p25"
+      },
+      {
+       "name": "Enlightened Tutor",
+       "rules": [
+        "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top."
+       ],
+       "id": "p26"
+      },
+      {
+       "name": "Flooded Strand",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p28"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p113"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Avacyn's Pilgrim",
+       "id": "p23",
+       "rules": [
+        "{T}: Add {W}."
+       ],
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Birds of Paradise",
+       "id": "p24",
+       "rules": [
+        "Flying",
+        "{T}: Add one mana of any color."
+       ],
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Command Tower",
+       "id": "p83",
+       "rules": [
+        "{T}: Add one mana of any color in your commander's color identity."
+       ]
+      },
+      {
+       "tapped": false,
+       "name": "Esper Sentinel",
+       "id": "p27",
+       "rules": [
+        "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+       ],
+       "power": "1",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Ioreth of the Healing House",
+       "id": "p107",
+       "rules": [
+        "{T}: Untap another target permanent.",
+        "{T}: Untap two other target legendary creatures."
+       ],
+       "power": "1",
+       "toughness": "4",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Mana Confluence",
+       "id": "p115",
+       "rules": [
+        "{T}, Pay 1 life: Add one mana of any color."
+       ]
+      },
+      {
+       "tapped": false,
+       "name": "Marvin, Murderous Mimic",
+       "id": "p118",
+       "rules": [
+        "{this} has all activated abilities of creatures you control that don't have the same name as this creature.",
+        "{T}: Add {W}.",
+        "{T}: Add one mana of any color.",
+        "{T}: Untap another target permanent.",
+        "{T}: Untap two other target legendary creatures.",
+        "{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.",
+        "{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle."
+       ],
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Samut, Hazoret's Champion",
+       "id": "p136",
+       "rules": [
+        "Creatures you control have haste."
+       ],
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Savannah",
+       "id": "p137",
+       "rules": [
+        "{T}: Add {G}.",
+        "{T}: Add {W}."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Selvala, Heart of the Wilds",
+       "id": "p139",
+       "rules": [
+        "Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+        "{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.",
+        ": ",
+        "Greatest power among creatures you control: 5"
+       ],
+       "power": "2",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Sisay, Weatherlight Captain",
+       "id": "p7",
+       "rules": [
+        "{this} gets +1/+1 for each color among other legendary permanents you control.",
+        "{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle.",
+        ": ",
+        "Colors among other legendary permanents you control: 3 (blue, red, green)"
+       ],
+       "power": "5",
+       "toughness": "5",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Smothering Tithe",
+       "id": "p142",
+       "rules": [
+        "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token."
+       ]
+      }
+     ],
+     "name": "Sisay1",
+     "exile": [],
+     "library_size": 77,
+     "life": 35,
+     "hand": [
+      {
+       "name": "Emiel the Blessed",
+       "rules": [
+        "{3}: Exile another target creature you control, then return it to the battlefield under its owner's control.",
+        "Whenever another creature you control enters, you may pay {G/W}. If you do, put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead."
+       ],
+       "id": "p70",
+       "mana_cost": "{2}{W}{W}"
+      },
+      {
+       "name": "Fierce Guardianship",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "Counter target noncreature spell."
+       ],
+       "id": "p97",
+       "mana_cost": "{2}{U}"
+      },
+      {
+       "name": "Flusterstorm",
+       "rules": [
+        "Counter target instant or sorcery spell unless its controller pays {1}.",
+        "Storm <i>(When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)</i>"
+       ],
+       "id": "p98",
+       "mana_cost": "{U}"
+      },
+      {
+       "name": "Legolas's Quick Reflexes",
+       "rules": [
+        "Split second <i>(As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)</i>",
+        "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+       ],
+       "id": "p110",
+       "mana_cost": "{G}"
+      },
+      {
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p120",
+       "mana_cost": "{2}{U}{U}"
+      },
+      {
+       "name": "Pact of Negation",
+       "rules": [
+        "Counter target spell. <br>At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+       ],
+       "id": "p129",
+       "mana_cost": "{0}"
+      },
+      {
+       "name": "Touch the Spirit Realm",
+       "rules": [
+        "When {this} enters, exile up to one target artifact or creature until {this} leaves the battlefield.",
+        "<i>Channel</i> &mdash; {1}{W}, Discard this card: Exile target artifact or creature. Return it to the battlefield under its owner's control at the beginning of the next end step."
+       ],
+       "id": "p29",
+       "mana_cost": "{2}{W}"
+      }
+     ],
+     "mana_pool": {}
+    },
+    {
+     "hand_size": 2,
+     "graveyard": [
+      {
+       "name": "Vampiric Tutor",
+       "rules": [
+        "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+       ],
+       "id": "p36"
+      }
+     ],
+     "is_active": false,
+     "is_you": false,
+     "battlefield": [
+      {
+       "tapped": true,
+       "name": "Chrome Mox",
+       "id": "p52",
+       "rules": [
+        "<i>Imprint</i> &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+        "{T}: Add one mana of any of the exiled card's colors."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "City of Brass",
+       "id": "p53",
+       "rules": [
+        "Whenever {this} becomes tapped, it deals 1 damage to you.",
+        "{T}: Add one mana of any color."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Deathrite Shaman",
+       "id": "p54",
+       "rules": [
+        "{T}: Exile target land card from a graveyard. Add one mana of any color.",
+        "{B}, {T}: Exile target instant or sorcery card from a graveyard. Each opponent loses 2 life.",
+        "{G}, {T}: Exile target creature card from a graveyard. You gain 2 life."
+       ],
+       "power": "1",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Gaea's Cradle",
+       "id": "p398",
+       "rules": [
+        "{T}: Add {G} for each creature you control."
+       ]
+      },
+      {
+       "tapped": true,
+       "name": "Ignoble Hierarch",
+       "id": "p267",
+       "rules": [
+        "Exalted <i>(Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)</i>",
+        "{T}: Add {B}.",
+        "{T}: Add {R}.",
+        "{T}: Add {G}."
+       ],
+       "power": "0",
+       "toughness": "1",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Marvin, Murderous Mimic",
+       "id": "p56",
+       "rules": [
+        "{this} has all activated abilities of creatures you control that don't have the same name as this creature."
+       ],
+       "power": "2",
+       "toughness": "2",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Ragavan, Nimble Pilferer",
+       "id": "p457",
+       "rules": [
+        "Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+        "Dash {1}{R} <i>(You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)</i>"
+       ],
+       "power": "2",
+       "toughness": "1",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Sisay, Weatherlight Captain",
+       "id": "p8",
+       "rules": [
+        "{this} gets +1/+1 for each color among other legendary permanents you control.",
+        "{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle."
+       ],
+       "power": "3",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Volcanic Island",
+       "id": "p57",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {R}."
+       ]
+      }
+     ],
+     "name": "Sisay2",
+     "exile": [],
+     "library_size": 87,
+     "life": 34
+    }
+   ],
+   "stack": [],
+   "land_drops_used": 1
+  },
+  "legal": {
+   "response_type": "index",
+   "required": false,
+   "can_cancel": true,
+   "respond_with": "choice=N",
+   "choices": [
+    {
+     "name": "Ioreth of the Healing House",
+     "index": 0,
+     "action": "activate",
+     "id": "p107",
+     "playable_abilities": [
+      "{T}: Untap another target permanent.",
+      "{T}: Untap two other target legendary creatures."
+     ]
+    },
+    {
+     "name": "Marvin, Murderous Mimic",
+     "index": 1,
+     "action": "activate",
+     "id": "p118",
+     "playable_abilities": [
+      "{T}: Untap another target permanent.",
+      "{T}: Untap two other target legendary creatures."
+     ]
+    }
+   ]
+  },
+  "decision": {},
+  "is_pass": false,
+  "source": "competitive",
+  "model": null,
+  "latency_ms": 21.3,
+  "usage": null,
+  "invalid_attempts": [],
+  "accepted": true,
+  "engine_error": null,
+  "restricted": false,
+  "note": "human benchmark game 5, server_game_events seq 1041 (state after Marvin's arrival; Selvala's draw trigger taken as resolved); Marvin's granted lines in the engine's seq-1050 order; legal choices reconstructed"
+ }
+}

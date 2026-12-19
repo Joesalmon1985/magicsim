@@ -769,6 +769,10 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if not view.my_turn:
         return []
     left, mem = _budget_left(ctx)  # counted from our first decision of the turn, before the engine is assembled
+    from . import sisay_loops      # I-037: untap loops (Ioreth, Marvin, Tyvar, Emiel) that build the loop board now
+    own = sisay_loops.evaluate(spec, ctx, left)
+    if own is not None:
+        return own
     names = {p.name for p in view.me.battlefield}
     if not {DEREVI, EMIEL} <= names:
         return []
