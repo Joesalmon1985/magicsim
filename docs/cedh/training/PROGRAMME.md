@@ -75,6 +75,29 @@ of each deck, duplicated pairs). Every deck has 48 seats a round.
   Farm's decision latency (REPORT.md, phase 1). Re-benchmark only if the game mix changes that picture.
 - The build is frozen for the round: the round's manifest records the commit, and the round runs from a clean tree.
 
+## Round layout v4
+
+From the round after tr-r07 (brief: `docs/briefs/training-methodology-v4.md`), `scripts/train_round.py` defaults to
+`--size 24`: eight groups of three games (mode gf/ia x seats seen/fresh x table single/dup), cells `<mode>-<seeds>-single`
+(3 games) and `<mode>-<seeds>-dup-<X>+<Y>` (one game each). The seen single games are games 1-3 of the registered seen
+seeds (1716 gf, 171701 ia); seen dup games use the registered 180000+p / 180100+p deals; fresh seeds are the round seed R as
+before. `--size 48` is the old layout: rounds 1-7 regenerate their manifests identically (tested against `runs/tr-r0N`).
+- **Dup rotation** (`dup_rotation(number)`, recorded in the manifest as `dup_rotation`): the six pairings, in the order
+  BF+K, BF+RT, BF+S, K+RT, K+S, RT+S, are cut into a window of three starting at `(number-1) % 6` and the other three. gf-seen and
+  ia-fresh play the window, gf-fresh and ia-seen the rest. In one round every pairing is played once by goldfish and once
+  by interactive; over six consecutive rounds each dup group plays each pairing three times.
+- **Every fifth round** (`number % 5 == 0`, manifest `eval_round`) is an evaluation: `--eval` plays 48 unseen games (gf and
+  ia x single [12 games] x dup [each pairing twice, with different seeds and seatings]); starting such a round without
+  `--eval` prints a warning. Manifests of v4 rounds also carry `layout` (`v4-24`, `v4-eval48`), `size` and `eval`.
+- **Dry run**: `train_round.py ... --manifest-only --runs-dir <scratch>` writes configs and manifest to a scratch folder and
+  launches nothing.
+- **Acceptance** (`scripts/accept_gate.py`): the round's 12 goldfish games on two builds (worktrees detached at tags,
+  PYTHONHASHSEED=0, separate port bases), then `gate_compare`. Rules are parameters (no deck loses wins or median speed;
+  target decks improve or stay equal; completeness); the printed result is advisory and the overseer decides acceptance.
+  `--dry-run` prints the commands only.
+- **Human benchmark 2**: `human_goldfish.py select --round ... --include-slow-wins --build <tag> --set v2`, then
+  `baseline` (AI-only full games on the pinned build), see `docs/cedh/HUMAN-GOLDFISH.md`.
+
 ## The cycle
 
 1. Tag the validated build `tp-bN`.

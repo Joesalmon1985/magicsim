@@ -59,3 +59,34 @@ difference, opponent divergence, outcome. Mana payment and trigger targets are i
    when no game is running.
 3. `dealcheck --deck kinnan 1 2 3`; copy the exe as `Play Kinnan Goldfish Benchmark.exe` (the deck comes from the name; source
    `exe-src\GoldfishBench.cs`, `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /reference:System.Windows.Forms.dll`).
+
+## Benchmark 2 (methodology v4)
+
+A second, ten-game Sisay benchmark on the newest accepted build, kept apart from benchmark 1 (whose state, set and play
+worktree `..\CommanderAILab-hgold` at tp-b8 are never changed by these commands).
+
+```
+python scripts\human_goldfish.py --set v2 select --deck sisay --round tr-r07 tr-r08 tr-r09 --n 10 --include-slow-wins --build tp-b10
+python scripts\human_goldfish.py --set v2 dealcheck --deck sisay 1 2 3 ...      # short AI-in-the-seat deal check
+python scripts\human_goldfish.py --set v2 baseline --deck sisay 1 2 3 ...       # full AI-only games, private
+python scripts\human_goldfish.py --set v2 play|list|status|compare --deck sisay ...
+```
+- **`--set v2`** (or the `HUMAN_GOLDFISH_SET` environment variable) puts the state in `runs\human-goldfish\sisay-v2\`;
+  the launcher `human-goldfish.cmd` that `select --build` writes into `..\CommanderAILab-hgold2` sets it, so Joe's command is
+  `cd ..\CommanderAILab-hgold2; .\human-goldfish.cmd sisay next`. (The exe launcher has not been rebuilt for set names; use the cmd.)
+- **`select --round R1 R2 ...`** takes the reviewed games of several rounds. **`--include-slow-wins`** adds reviewed games the
+  Sisay seat won on an own turn above `--slow-turn` (default the deck's goldfish target, 6); the review filter is unchanged
+  (verdict `q1 == no`, class `nothing` or `reasonable`, complete records), so a slow win needs a verdict row. Variety: after tier
+  and confidence, a candidate is penalised for the same opponents, seat position and table type as a chosen game, the same
+  engine (the planner's last non-dormant `plan.line` in the seat's decision records, else a card name in the review text) and an
+  opening hand sharing 40%+ of its cards. key.json records `kind` (`loss` / `slow-win`), `engine` and the game's own `round_cfg_round`.
+- **`--build <tag>`** creates or moves `..\CommanderAILab-hgold2` to the tag (detached, clean tree only), links `upstream`,
+  `data\xmage-client` and `engine-tools\target`, and records `play_tree` and `build` in key.json; every command then uses that
+  tree (play, dealcheck, startcheck, baseline), and `play` warns if it is not at the pinned commit. The pin is the benchmark's
+  fixed build: later automated rounds must use other worktrees.
+- **`baseline <n...>`** plays each game with all four seats on their AI pilots on the pinned build, for the whole game, with
+  the same in-process server and `seed = engine_seed` that `dealcheck` uses (not `commander_lab sim`, whose game seed differs),
+  `PYTHONHASHSEED=0` (it restarts itself with it) and the human game's limits (60 min, 20 min stall unless changed). The result
+  (winner, own turns, the seat's win turn, mulligans, opening seven, engine, whether the deal equals the recorded one, build) is
+  written under `"baseline"` in key.json and nothing but "baseline recorded" is printed. `compare <n>` shows it beside the human's game.
+- Confidentiality is as for benchmark 1: set.json and `list` carry only number, seat, opponents and played / not played.

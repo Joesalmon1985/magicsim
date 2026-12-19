@@ -1,4 +1,19 @@
-"""A training round: 48 four-player games, 8 groups of 6, crossing three dimensions.
+"""A training round of four-player games crossing three dimensions (layouts below; default v4 = 24 games).
+
+LAYOUTS (methodology v4, docs/briefs/training-methodology-v4.md; PROGRAMME.md "Round layout v4"):
+
+    --size 24 (default)  8 groups of 3 games: mode (gf, ia) x seeds (seen, fresh) x table (single, dup).
+                         single cells play 3 games; dup cells are 3 one-game pods each. Seen single = games 1-3 of the
+                         registered seen seeds (1716 gf / 171701 ia). The 6 duplicate-deck pairings rotate across rounds
+                         (dup_rotation): round n takes the window of 3 pairings starting at (n-1) % 6 for one half and the
+                         complementary 3 for the other, so over any 6 consecutive rounds every dup group plays every
+                         pairing 3 times. Recorded in the manifest ("dup_rotation").
+    --size 48            the original v3 layout described next (rounds 1-7 regenerate identically with it).
+    --eval               the 48-game evaluation, unseen seeds only (12 games per mode x table); every fifth round
+                         (number % 5 == 0) is flagged "eval_round" in the manifest, and a warning is printed when such a
+                         round is started without --eval.
+
+THE v3 LAYOUT (--size 48): 48 four-player games, 8 groups of 6, crossing three dimensions.
 
     mode   gf  active goldfish (every seat on its goldfish agent config)  |  ia  interactive (the normal configs)
     seeds  seen  fixed regression deals, identical every round             |  fresh  from the round's registered seed R
@@ -21,6 +36,9 @@ index and rotates the written seat order left by game_index % 4 when rotate_seat
     ia-fresh-dup pairing p   R*100+20+p  same
     (R = --seed, N = --number, 1 for the first round; p = 1..6 in the PAIRINGS order below)
 
+    --eval only (unseen): gf-eval-single R*100+1 and ia-eval-single R*100+2, 12 games each (rotate); dup pairing p twice:
+    gf R*100+10+p (rotation N) and R*100+30+p (rotation N+2), ia R*100+20+p and R*100+40+p, 1 game each.
+
 Files: runs/<round>/cfg/<cell>.toml, runs/<round>/manifest.json (written before anything is launched),
 runs/<round>/logs/<cell>.log; the sims' run folders are runs/<round>-<cell>/ (glob runs/<round>-*).
 
@@ -31,6 +49,7 @@ Only processes this script started are ever stopped (Ctrl-C ends this script's o
 
     .venv\\Scripts\\python.exe scripts\\train_round.py --round tr-r01 --seed 1718 --number 1 [--max-games 4]
         [--only gf-seen-single,ia-fresh-dup-BlueFarm+Kinnan] [--manifest-only] [--port-base 23000]
+        [--size 24|48] [--eval] [--runs-dir DIR]
 """
 from __future__ import annotations
 
@@ -62,6 +81,9 @@ SEEN_SINGLE_SEED = {"gf": 1716, "ia": 171701}
 SEEN_DUP_BASE = {"gf": 180000, "ia": 180100}
 MODES = ("gf", "ia")
 SEEDS = ("seen", "fresh")
+RUNS = ROOT / "runs"   # --runs-dir replaces it (dry runs into a scratch folder)
+EVAL_EVERY = 5
+SEEN_PER_GROUP = 3     # v4: games per group of the 24-game layout
 MAX_SIMS = 6          # concurrent sims: port bases 200 apart keep the bridge (20000 + port % 1000 * 5) and the
                       # health (26000 + port % 1000 * 2) ranges of different sims apart (checked in commander_lab/engine.py)
 MODE_LINE = {"gf": "MODE: active goldfish (no disruption expected)", "ia": "MODE: interactive"}
@@ -76,7 +98,7 @@ def deck_of(seat_name: str) -> str:
     return re.sub(r"\d+$", "", seat_name)
 
 
-def cell_defs(seed: int, number: int) -> list[dict]:
+def cell_defs_v3(seed: int, number: int) -> list[dict]:
     """The 28 cells of a round, in launch order (the long single cells first)."""
     out: list[dict] = []
     for seeds in SEEDS:
@@ -111,6 +133,93 @@ def cell_defs(seed: int, number: int) -> list[dict]:
     return out
 
 
+def dup_rotation(number: int) -> dict:
+    """Which dup pairings (indices into PAIRINGS) each dup group plays in round `number` (1-based).
+
+    Window S = three consecutive pairings starting at (number-1) % 6, C = the other three. gf-seen and ia-fresh take S,
+    gf-fresh and ia-seen take C. Over 6 consecutive rounds every group plays each pairing exactly 3 times, and in every
+    round each pairing is played once by goldfish and once by interactive (seen or fresh)."""
+    start = (number - 1) % len(PAIRINGS)
+    win = [(start + j) % len(PAIRINGS) for j in range(SEEN_PER_GROUP)]
+    comp = [(start + SEEN_PER_GROUP + j) % len(PAIRINGS) for j in range(SEEN_PER_GROUP)]
+    return {"gf-seen": win, "gf-fresh": comp, "ia-seen": comp, "ia-fresh": win}
+
+
+def _dup_cell(mode: str, seeds: str, p: int, run_seed: int, k: int, suffix: str = "") -> dict:
+    x, y = PAIRINGS[p - 1]
+    return {"id": f"{mode}-{seeds}-dup-{x}+{y}{suffix}", "group": f"{mode}-{seeds}-dup", "mode": mode, "seeds": seeds,
+            "table": "dup", "composition": f"{x}x2+{y}x2", "pairing": f"{x}+{y}", "games": 1, "run_seed": run_seed,
+            "rotate_seats": False, "seat_decks": rot([x, y, x, y], k),
+            "seat_names": rot([f"{x}1", f"{y}1", f"{x}2", f"{y}2"], k)}
+
+
+def cell_defs_v4(seed: int, number: int) -> list[dict]:
+    """The 24-game layout: 8 cells of 3 games (see the module docstring)."""
+    out: list[dict] = []
+    for seeds in SEEDS:
+        for mode in MODES:
+            if seeds == "seen":
+                run_seed, order = SEEN_SINGLE_SEED[mode], list(BASE_ORDER)
+            else:
+                run_seed, order = seed * 100 + (1 if mode == "gf" else 2), rot(BASE_ORDER, 2 * number)
+            out.append({"id": f"{mode}-{seeds}-single", "group": f"{mode}-{seeds}-single", "mode": mode,
+                        "seeds": seeds, "table": "single", "composition": "+".join(BASE_ORDER), "pairing": None,
+                        "games": SEEN_PER_GROUP, "run_seed": run_seed, "rotate_seats": True,
+                        "seat_decks": order, "seat_names": list(order)})
+    rotation = dup_rotation(number)
+    for seeds in SEEDS:
+        for mode in MODES:
+            for idx in rotation[f"{mode}-{seeds}"]:
+                p = idx + 1
+                if seeds == "seen":
+                    out.append(_dup_cell(mode, seeds, p, SEEN_DUP_BASE[mode] + p, 0))
+                else:
+                    out.append(_dup_cell(mode, seeds, p, seed * 100 + (10 if mode == "gf" else 20) + p, number))
+    for c in out:
+        check_names(c["seat_names"])
+    return out
+
+
+def cell_defs_eval(seed: int, number: int) -> list[dict]:
+    """The 48-game evaluation, unseen seeds only: 12 games per mode x table."""
+    out: list[dict] = []
+    for mode in MODES:
+        order = rot(BASE_ORDER, 2 * number)
+        out.append({"id": f"{mode}-eval-single", "group": f"{mode}-eval-single", "mode": mode, "seeds": "fresh",
+                    "table": "single", "composition": "+".join(BASE_ORDER), "pairing": None, "games": 12,
+                    "run_seed": seed * 100 + (1 if mode == "gf" else 2), "rotate_seats": True,
+                    "seat_decks": order, "seat_names": list(order)})
+    for mode in MODES:
+        for rep, (base, k) in enumerate(((10 if mode == "gf" else 20, number), (30 if mode == "gf" else 40, number + 2)), 1):
+            for p in range(1, len(PAIRINGS) + 1):
+                c = _dup_cell(mode, "fresh", p, seed * 100 + base + p, k, suffix=f"-s{rep}")
+                c["id"] = c["id"].replace("-fresh-", "-eval-")
+                c["group"] = f"{mode}-eval-dup"
+                out.append(c)
+    for c in out:
+        check_names(c["seat_names"])
+    return out
+
+
+def is_eval_round(number: int) -> bool:
+    return number % EVAL_EVERY == 0
+
+
+def cell_defs(seed: int, number: int, size: int = 24, eval_: bool = False) -> list[dict]:
+    """Cells of a round. size 24 = v4 layout, 48 = the original v3 layout, eval_ = the unseen-only 48-game evaluation."""
+    if eval_:
+        return cell_defs_eval(seed, number)
+    if size == 48:
+        return cell_defs_v3(seed, number)
+    if size == 24:
+        return cell_defs_v4(seed, number)
+    raise SystemExit(f"--size must be 24 or 48, not {size}")
+
+
+def layout_of(size: int, eval_: bool) -> str:
+    return "v4-eval48" if eval_ else ("v3-48" if size == 48 else "v4-24")
+
+
 def check_names(names: list[str]) -> None:
     bad = [(x, y) for x in names for y in names if x != y and x in y]
     if bad or len(set(names)) != len(names):
@@ -139,7 +248,7 @@ def config_text(cell: dict) -> str:
 
 
 def slots_for(cell: dict, max_games: int) -> int:
-    return min(max_games, 4) if cell["table"] == "single" else 1
+    return min(max_games, 4, cell["games"]) if cell["table"] == "single" else 1
 
 
 def manifest_games(cells: list[dict], round_id: str) -> list[dict]:
@@ -185,7 +294,7 @@ def finished_games(run_dir: Path) -> list[dict]:
 
 
 def cell_done(round_id: str, cell: dict) -> bool:
-    d = ROOT / "runs" / f"{round_id}-{cell['id']}"
+    d = RUNS / f"{round_id}-{cell['id']}"
     return d.exists() and len(finished_games(d)) >= cell["games"]
 
 
@@ -214,7 +323,7 @@ def run_cells(round_id: str, cells: list[dict], max_games: int, port_base: int, 
                 r["log"].close()
                 running.remove(r)
                 used -= r["slots"]
-                done = len(finished_games(ROOT / "runs" / f"{round_id}-{r['cell']['id']}"))
+                done = len(finished_games(RUNS / f"{round_id}-{r['cell']['id']}"))
                 stamp(f"END   {r['cell']['id']}: exit {rc}, {done}/{r['cell']['games']} games finished, "
                       f"{(time.time() - r['t0']) / 60:.1f} min")
             while pending and used + slots_for(pending[0], max_games) <= max_games and len(running) < MAX_SIMS:
@@ -228,7 +337,7 @@ def run_cells(round_id: str, cells: list[dict], max_games: int, port_base: int, 
                 # hash seed. Fixed here, two runs of a seed play the same game decision for decision with engine patch
                 # 0013 (docs/performance/p9-reproducibility.md). An explicit PYTHONHASHSEED in the environment wins.
                 env.setdefault("PYTHONHASHSEED", "0")
-                run_dir = ROOT / "runs" / f"{round_id}-{c['id']}"
+                run_dir = RUNS / f"{round_id}-{c['id']}"
                 set_aside(round_dir, run_dir)
                 c = dict(c, concurrency=slots if c["table"] == "single" else 1)
                 cfg = round_dir / "cfg" / f"{c['id']}.toml"
@@ -253,7 +362,7 @@ def run_cells(round_id: str, cells: list[dict], max_games: int, port_base: int, 
 def summary_line(round_id: str, games: list[dict]) -> str:
     ok = bad = 0
     for g in games:
-        d = ROOT / "runs" / g["run_id"]
+        d = RUNS / g["run_id"]
         found = None
         for fg in finished_games(d) if d.exists() else []:
             m = re.search(r"-g(\d+)-", fg.get("game_id", ""))
@@ -276,11 +385,35 @@ def main() -> None:
     ap.add_argument("--manifest-only", action="store_true", help="write the configs and manifest, launch nothing")
     ap.add_argument("--port-base", type=int, default=23000, help="first COMMANDER_LAB_PORT_BASE; sims use +200 each")
     ap.add_argument("--force", action="store_true", help="play the selected cells again even if finished")
+    ap.add_argument("--size", type=int, choices=(24, 48), default=24,
+                    help="24 = v4 layout (default); 48 = the original v3 layout (rounds 1-7)")
+    ap.add_argument("--eval", dest="eval_", action="store_true",
+                    help="the 48-game unseen-only evaluation (every fifth round); ignores --size")
+    ap.add_argument("--build-root", type=Path,
+                    help="run the round's sims, configs and runs/ in this checkout (e.g. a worktree detached at a tag) "
+                         "instead of the one holding this script; the layout code stays this script's (accept_gate.py)")
+    ap.add_argument("--runs-dir", type=Path, help="with --manifest-only: write configs and manifest here instead of runs/")
     a = ap.parse_args()
     if a.max_games < 1:
         raise SystemExit("--max-games must be at least 1")
-    cells = cell_defs(a.seed, a.number)
-    round_dir = ROOT / "runs" / a.round
+    global ROOT, BASE, RUNS
+    if a.build_root:
+        ROOT = a.build_root.resolve()
+        BASE = ROOT / "configs" / "cedh" / "pod-csi-v1.toml"
+        RUNS = ROOT / "runs"
+        sys.path.insert(0, str(ROOT))
+    if a.runs_dir:
+        if not a.manifest_only:
+            raise SystemExit("--runs-dir is for --manifest-only dry runs (the sims write to runs/ themselves)")
+        RUNS = a.runs_dir
+    layout = layout_of(a.size, a.eval_)
+    if is_eval_round(a.number) and not a.eval_:
+        print(f"WARNING: round {a.number} is an evaluation round (every {EVAL_EVERY}th): the 48-game unseen-only "
+              f"evaluation is --eval; this one plays layout {layout}.", file=sys.stderr)
+    if a.eval_ and not is_eval_round(a.number):
+        print(f"note: round {a.number} is not a fifth round; --eval used anyway.", file=sys.stderr)
+    cells = cell_defs(a.seed, a.number, a.size, a.eval_)
+    round_dir = RUNS / a.round
     (round_dir / "cfg").mkdir(parents=True, exist_ok=True)
     for c in cells:
         c1 = dict(c, concurrency=min(a.max_games, 4) if c["table"] == "single" else 1)
@@ -294,8 +427,14 @@ def main() -> None:
     builds = (old or {}).get("builds") or []
     if not builds or builds[-1]["head"] != now["head"] or builds[-1]["dirty"] != now["dirty"]:
         builds.append(now)
+    extra = {}
+    if layout != "v3-48":        # rounds 1-7 manifests keep their original keys
+        extra = {"layout": layout, "size": len(games), "eval": a.eval_, "eval_round": is_eval_round(a.number)}
+        if layout == "v4-24":
+            extra["dup_rotation"] = {g: [PAIRINGS[i][0] + "+" + PAIRINGS[i][1] for i in idx]
+                                     for g, idx in dup_rotation(a.number).items()}
     mpath.write_text(json.dumps({
-        "round": a.round, "seed": a.seed, "number": a.number, "build": builds[0], "builds": builds,
+        "round": a.round, "seed": a.seed, "number": a.number, **extra, "build": builds[0], "builds": builds,
         "cells": [{k: c[k] for k in ("id", "group", "mode", "seeds", "table", "composition", "pairing", "games",
                                      "run_seed", "rotate_seats", "seat_names")} for c in cells],
         "games": games}, indent=1), encoding="utf-8")
