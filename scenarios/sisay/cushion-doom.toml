@@ -1,0 +1,15 @@
+line = "derevi_emiel_selvala"
+level = 1
+expect = "win"
+own_turns = 1
+note = "mana cushion (Joe, 19 Dec 2026) and the Mount Doom multi-ping kill: Derevi, Emiel, Selvala (X = the greatest power), Mount Doom out; the loop floats black, red and green before the first ping, then pings fifteen times at 15, 15, 15; run with --interactions 3000 --max-decisions 3000"
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Mount Doom", "Bayou", "Savannah", "Plateau"]
+life = 40
+[position.BlueFarm]
+life = 15
+[position.Kinnan]
+life = 15
+[position.RogThras]
+life = 15

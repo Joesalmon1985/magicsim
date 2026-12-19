@@ -38,6 +38,13 @@ def test_kinnan_loop_measures_the_pool_afresh_once_finale_is_found():
                                        "goal": (4, "for a Thrasios draw"), "tap": True}
     d = a.decide(req)
     assert _pick(r, d) == "Basalt Monolith" and "untap Basalt Monolith from the pool" in d.rationale, d.rationale
+    # the same with Joe's draw-the-deck rule off (Finale's build-up, the case as recorded)
+    a = kinnan_agent()
+    a.config.params["kinnan_draw_deck"] = 0
+    a.memory.__dict__["csi_kinnan"] = {"turn": r["turn"], "pools": [7, 7, 7, 3, 4], "draws": 16, "steps": 120,
+                                       "goal": (4, "for a Thrasios draw"), "tap": True}
+    d = a.decide(req)
+    assert _pick(r, d) == "Basalt Monolith" and "untap Basalt Monolith from the pool" in d.rationale, d.rationale
 
 
 def test_collector_ouphe_switches_off_the_basalt_win():

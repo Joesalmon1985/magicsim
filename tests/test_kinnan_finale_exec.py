@@ -123,6 +123,7 @@ def test_the_kinnan_loop_logs_why_it_has_no_step():
             pl["hand_size"] -= 1
     req.legal.choices = [c for c in req.legal.choices if c.get("name") != "Spellskite"]
     a = kinnan_agent(seat=r["seat"])
+    a.config.params["kinnan_draw_deck"] = 0     # the pre-rule exit (with the rule Thrasios digs the library first)
     d = a.decide(req)
     plan = json.loads(d.plan) if isinstance(d.plan, str) else d.plan
     event = (plan.get("turn_plan") or {}).get("event", "")
