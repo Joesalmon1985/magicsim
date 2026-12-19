@@ -30,3 +30,13 @@ def test_planner_wall_time_cut_is_off_in_replay_mode(monkeypatch):
     assert v.late()
     monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
     assert not v.late()
+
+
+def test_rogthras_dig_clock_counts_interactions_in_replay_mode(monkeypatch):
+    from types import SimpleNamespace
+    from commander_lab.agents.csi import rogthras
+    b = SimpleNamespace(dig={"t0": 0.0, "used": 330})
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    assert rogthras._elapsed(b) == 110.0
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "0")
+    assert rogthras._elapsed(b) > 1000     # wall clock since t0 = 0

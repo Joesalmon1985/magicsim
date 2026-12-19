@@ -238,6 +238,8 @@ def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
                    dig={"t0": _time.monotonic(), "draws": 0})
     mem["n"] += 1
     used = max(mem["n"], int(getattr(ctx.req, "seq", 0) or 0) - mem["seq0"] + 1)
+    if isinstance(mem.get("dig"), dict):
+        mem["dig"]["used"] = used       # this turn's interactions: the dig's clock in exact-replay mode (_elapsed)
     return int(ctx.p("rog_lines_budget", ctx.p("sisay_convert_budget", 496))) - used, mem
 
 
@@ -876,8 +878,17 @@ def draw_cost(b: Board, eng: Engine, per_iter: int) -> int:
     return COST["thrasios"] + 2 * b.tithes + math.ceil(mana / max(1, eng.net)) * per_iter
 
 
+DET_INTERACTIONS_PER_SECOND = 3.0   # exact-replay clock: 300 interactions = the 100 s dig, 540 = the 180 s turn
+                                    # (the same calibration as Kinnan's kinnan_dig/turn_interactions)
+
+
 def _elapsed(b: Board) -> float:
+    """Seconds of this turn spent; in exact-replay mode (COMMANDER_LAB_DETERMINISTIC) this turn's interactions /
+    DET_INTERACTIONS_PER_SECOND, so no wall-clock cut decides an action (commander_lab/replay_mode.py)."""
     import time as _time
+    from ...replay_mode import deterministic
+    if deterministic():
+        return float((b.dig or {}).get("used", 0)) / DET_INTERACTIONS_PER_SECOND
     t0 = (b.dig or {}).get("t0")
     return 0.0 if t0 is None else _time.monotonic() - float(t0)
 
