@@ -1515,14 +1515,22 @@ class CsiSpecialist(Specialist):
         build, why = cushion.keep_building({"C": spare}, want, budget, self.KINNAN_ITERATION, kill)
         if build and drawn:
             import time as _time
+            from ...replay_mode import deterministic
             mem = ctx.memory.__dict__.get("csi_kinnan") or {}
-            elapsed = _time.monotonic() - float(mem.get("t0") or _time.monotonic())
-            limit = float(ctx.p("kinnan_turn_seconds", self.KINNAN_TURN_SECONDS))
+            if deterministic():
+                # exact replays: this turn's interactions, not wall time (commander_lab/replay_mode.py)
+                elapsed = int(ctx.p("sisay_convert_budget", 496)) - budget
+                limit = float(ctx.p("kinnan_turn_interactions", self.KINNAN_TURN_INTERACTIONS))
+                unit = "interactions"
+            else:
+                elapsed = _time.monotonic() - float(mem.get("t0") or _time.monotonic())
+                limit = float(ctx.p("kinnan_turn_seconds", self.KINNAN_TURN_SECONDS))
+                unit = "s"
             if limit and elapsed > limit and spare >= x_min:
                 # with the deck in hand every engine step is slow (bench drawall-k4: X=100 took 230 s after the dig
                 # and the turn ran 429 s, past the goldfish configs' 5-minute stall watchdog)
-                build, why = False, f"wall time: {elapsed:.0f} s of this turn spent, Finale goes at the X the pool " \
-                                    f"holds (lethal {x_min})"
+                build, why = False, f"{'wall time' if unit == 's' else 'turn length'}: {elapsed:.0f} {unit} of " \
+                                    f"this turn spent, Finale goes at the X the pool holds (lethal {x_min})"
         if build:
             cushion.note(ctx, "kinnan", want, {"C": max(0, spare)}, "building", budget=budget)
             return x_min, True, f"{max(0, spare)} of {want['C']} colourless, {budget} interactions left", \
@@ -1535,6 +1543,12 @@ class CsiSpecialist(Specialist):
     KINNAN_DIG_SECONDS = 100.0  # wall-clock cap on the dig (param kinnan_dig_seconds; 0 = none): stall watchdog
     KINNAN_TURN_SECONDS = 180.0  # after this much of the turn the X = 100 build-up stops at the lethal X
                                  # (param kinnan_turn_seconds): bench drawall-k4, 45 cards in hand, ~1 s a decision
+    # exact-replay counterparts (COMMANDER_LAB_DETERMINISTIC, commander_lab/replay_mode.py): this turn's interactions
+    # (the seat's decisions, as cushion.budget_left counts them) instead of seconds. Measured: tr-r07live0013 g01 turn
+    # 6, 100 s were 92 interactions (4 Thrasios draws at 23, two Tithe taxes a draw); tr-r07det10 g01 turn 5, 301
+    # interactions took 195 s (no tax). The round configs' stall watchdog is 20 minutes ([game] stall_minutes)
+    KINNAN_DIG_INTERACTIONS = 300   # param kinnan_dig_interactions (0 = none)
+    KINNAN_TURN_INTERACTIONS = 540  # param kinnan_turn_interactions
     KINNAN_DIG_WITHOUT_KILL = True   # dig with Finale gone too, down to LIBRARY_FLOOR (no kill this turn)
 
     def _kinnan_dig(self, ctx: Context, s: AState, mem: dict, lives: list[int], budget: int) -> bool:
@@ -1558,8 +1572,11 @@ class CsiSpecialist(Specialist):
         x_min = max(10, max(lives))
         kill = x_min * it + 30 + 4 * len(lives)      # Finale at the lethal X, a few bodies, the attack
         import time as _time
+        from ...replay_mode import deterministic
         elapsed = _time.monotonic() - float(mem.get("t0") or _time.monotonic())
         limit = float(ctx.p("kinnan_dig_seconds", self.KINNAN_DIG_SECONDS))
+        used = int(ctx.p("sisay_convert_budget", 496)) - budget       # this turn's interactions so far
+        count_limit = int(ctx.p("kinnan_dig_interactions", self.KINNAN_DIG_INTERACTIONS))
         why = ""
         if lib <= floor:
             why = "library empty" if floor == 0 else \
@@ -1567,6 +1584,11 @@ class CsiSpecialist(Specialist):
                 f"{floor} cards are kept against the next draw"
         elif budget - per_dig < kill + cushion.MARGIN:
             why = f"interaction budget: {budget} left, a draw costs {per_dig}, the kill keeps {kill} + {cushion.MARGIN}"
+        elif deterministic():
+            if count_limit and used > count_limit:
+                # exact replays: the watchdog guard counts interactions, not seconds (commander_lab/replay_mode.py)
+                why = f"turn length: {used} interactions of this turn used, the dig stops at {count_limit} so the " \
+                      f"kill finishes inside the stall watchdog"
         elif limit and elapsed > limit:
             # the runner's stall watchdog fails a game whose turn count stops for stall_minutes (5 in the goldfish
             # and pod configs): bench drawall-k3 drew 70 cards in 618 s (about 8 s a draw with two Tithes paid) and
@@ -1578,7 +1600,7 @@ class CsiSpecialist(Specialist):
         mem["dig_stop"] = why
         hand = [h.name for h in ctx.view.hand]
         rec = {"draws": mem.get("draws", 0), "library": lib, "stop": why, "per_dig": per_dig, "tax_per_draw": tax,
-               "budget": budget, "seconds": round(elapsed, 1), "hand_size": len(hand),
+               "budget": budget, "seconds": round(elapsed, 1), "interactions": used, "hand_size": len(hand),
                "creatures_in_hand": sorted(h for h in hand if "Creature" in ((ctx.catalogue or {}).get(h) or {})
                                            .get("types", []))}
         ctx.memory.__dict__["kinnan_dig_record"] = rec
