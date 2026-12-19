@@ -442,8 +442,8 @@ def body_first(ctx: Context, s) -> tuple[dict, int, str | None] | None:
     +X/+X attacker (tr-r05 ia 7a81 row 310: Finale with five attackers into eight untapped blockers killed two of
     three; Spellskite stayed in hand, castable from 25 colourless)."""
     from ..competitive.combo import pool_mana_plan
-    if blockers(ctx) == 0:
-        return None
+    if blockers(ctx) == 0 or kn.creatures_enter_tapped(ctx.view):
+        return None                             # a body that enters tapped is no attacker (Spider-Woman)
     for c in ctx.choices or []:
         n = _name(c)
         if c.get("action") == "cast" and n in kn.GENERIC_BODIES and n in s.hand:

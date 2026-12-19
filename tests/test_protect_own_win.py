@@ -100,7 +100,14 @@ def test_the_kinnan_loops_finale_is_defended_too():
     a = _agent(1, "Kinnan2")
     a.config.params["csi_cushion"] = 0          # the recorded Finale at X=24 (with the cushion the loop runs on first)
     a.config.params["kinnan_draw_deck"] = 0     # and without Joe's draw-the-deck rule (it digs the library first)
-    pick, d, _ev = _decide(a, ROWS["997c-839"], "Kinnan2")
+    row = copy.deepcopy(ROWS["997c-839"])
+    # tr-r07acc gate fix: Finale needs the lethal split to kill every opponent past untapped blockers (this row has
+    # six, four attackers); this test's subject is Finale's defence, so the opposing creatures are tapped
+    for pl in row["observation"]["board"]:
+        if not pl.get("is_you"):
+            for c in pl.get("battlefield") or []:
+                c["tapped"] = True
+    pick, d, _ev = _decide(a, row, "Kinnan2")
     assert pick == "Finale of Devastation", d.rationale
     _decide(a, ROWS["997c-840"], "Kinnan2")
     pick, d, _ev = _decide(a, ROWS["997c-853"], "Kinnan2")
