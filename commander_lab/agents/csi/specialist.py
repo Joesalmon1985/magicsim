@@ -63,6 +63,22 @@ def _cavern_type(ctx: Context) -> str | None:
     return None
 
 
+def mana_fingerprint(ctx: Context) -> tuple:
+    """Our untapped permanents and floating mana: a cast the engine rolled back is not retried while this is the
+    same (cast_rollback_guard)."""
+    untapped = tuple(sorted(str(p.name) for p in ctx.view.me.battlefield if not p.tapped))
+    me = next((pl for pl in (ctx.req.observation or {}).get("board") or [] if pl.get("is_you")), {}) \
+        if isinstance(ctx.req.observation, dict) else {}
+    return untapped + (str(me.get("mana_pool") or ""),)
+
+
+def note_cast_try(ctx: Context, action: dict) -> None:
+    """The cast chosen at this priority decision, read at the next one (cast_rollback_guard)."""
+    ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
+    if ch is not None and ch.get("action") == "cast":
+        ctx.memory.__dict__["csi_cast_try"] = (str(ch.get("name")), mana_fingerprint(ctx))
+
+
 class CsiSpecialist(Specialist):
     id = "csi"
 
@@ -218,6 +234,10 @@ class CsiSpecialist(Specialist):
                 return self._lose_from(ctx, csi, "hand")
             if all(n in s.graveyard for n in names) and "exile" in msg:
                 return self._lose_from(ctx, csi, "graveyard")
+            if "from your graveyard" in msg:
+                planned = self._recursion_target(ctx, names)
+                if planned:
+                    return planned
             if all(n in s.battlefield for n in names) and "sacrifice" in msg:
                 optional = self._optional_land_sacrifice(ctx, csi, names)
                 if optional is not None:
@@ -943,6 +963,83 @@ class CsiSpecialist(Specialist):
     STEALS = frozenset({"Commandeer", "Misdirection", "Deflecting Swat", "Redirect Lightning", "Imp's Mischief"})
     SELF_EXILE = frozenset({"Demonic Consultation", "Tainted Pact"})
 
+    def _rollback_guard(self, ctx: Context) -> list[Recommendation]:
+        """A cast the engine rolled back (the card still in hand, our mana untouched) is not chosen again while our
+        untapped permanents and pool are unchanged (tr-r05 g05-1f51 rows 105-127: Enlightened Tutor was cast four
+        times with Cavern of Souls the only untapped source; each payment failed and the cast was undone)."""
+        mem = ctx.memory.__dict__
+        fp = mana_fingerprint(ctx)
+        tried = mem.pop("csi_cast_try", None)
+        failed = mem.setdefault("csi_rolled_back", {})
+        stack_ours = {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
+        if tried and tried[0] in {h.name for h in ctx.view.hand} and tried[0] not in stack_ours and tried[1] == fp:
+            failed[tried[0]] = fp
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: the engine rolled this cast back and our "
+                         "mana has not changed since", csi_level=2)
+                for c in ctx.choices if c.get("action") == "cast" and failed.get(_name(c)) == fp]
+
+    def _cavern_guard(self, ctx: Context) -> list[Recommendation]:
+        """A spell whose coloured cost only Cavern of Souls' restricted mana could pay (it pays only for a creature
+        spell of the chosen type) is not cast: the payment fails and the engine rolls the cast back (tr-r05 g05-1f51
+        rows 105, 113, 120, 127: Enlightened Tutor's {W} with only Cavern untapped)."""
+        csi = getattr(ctx, "csi", None)
+        s = getattr(csi, "state", None)
+        if s is None or not any(x.name == "Cavern of Souls" for x in s.sources):
+            return []
+        chosen = _cavern_type(ctx) or "Human"
+        any_colour = replace(s, sources=tuple(replace(x, colours="WUBRG") if x.name == "Cavern of Souls" else x
+                                              for x in s.sources))
+        out = []
+        for c in ctx.choices:
+            if c.get("action") != "cast":
+                continue
+            entry = (ctx.catalogue.get(_name(c)) if ctx.catalogue else None) or {}
+            line = " ".join(str(x) for x in (entry.get("types") or []) + (entry.get("subtypes") or [])) + " " + \
+                str(entry.get("type_line") or "")
+            if "Creature" in line and chosen in line:
+                continue
+            text = str(c.get("mana_cost") or entry.get("mana_cost") or "")
+            cost = parse(text)
+            if not cost.pips or "X" in text.upper():
+                continue
+            if pay(s, cost) is None and pay(any_colour, cost) is not None:
+                out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only Cavern of Souls could pay "
+                                    f"its colour, and that mana is for a {chosen} creature spell", csi_level=2))
+        return out
+
+    PITCHES = {"pitch": 1, "pitch2": 2, "pitch_off_turn": 1}
+
+    def _pitch_guard(self, ctx: Context, casts: list[dict]) -> list[Recommendation]:
+        """A pitch spell (Force of Will, Force of Negation, Commandeer ...) with no blue card to exile and its mana
+        cost unpayable is not cast: the engine rolls it back (tr-r05 g01-ea30 seat 3 row 196: Force of Negation at
+        Demonic Consultation with no blue card in hand and every land tapped)."""
+        out: list[Recommendation] = []
+        cat = ctx.catalogue or {}
+        hand = [h.name for h in ctx.view.hand]
+
+        def blue(n: str) -> bool:
+            return int(((cat.get(n) or {}).get("pips") or {}).get("U", 0) or 0) > 0
+        for c in casts:
+            from ..competitive.roles import role_of
+            role = role_of(_name(c), ctx.catalogue)
+            need = self.PITCHES.get(str(role.get("free") or ""))
+            if not need:
+                continue
+            cards = sum(1 for n in hand if n != _name(c) and blue(n))
+            if role.get("free") == "pitch_off_turn" and ctx.view.my_turn:
+                cards = 0
+            if cards >= need:
+                continue
+            from ..competitive.mana import parse_cost
+            from ..competitive.specialists import cedh
+            st = cedh(ctx)
+            cost = role.get("cost") or str(c.get("mana_cost") or "")
+            if st is None or not cost or st.mana.can_pay(parse_cost(cost)):
+                continue
+            out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: no blue card to exile for its "
+                                "alternative cost and its mana cost cannot be paid", csi_level=2))
+        return out
+
     def _cast_guards(self, ctx: Context) -> list[Recommendation]:
         """Level-2 vetoes ('never') on casts that cannot work for us:
         - stealing or redirecting an opposing Demonic Consultation or Tainted Pact without a Thassa's Oracle of ours
@@ -951,11 +1048,12 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        out: list[Recommendation] = []
+        out: list[Recommendation] = self._rollback_guard(ctx) + self._cavern_guard(ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:
             return out
+        out += self._pitch_guard(ctx, casts)
         stack = list(v.stack or [])
         theirs = [it for it in stack if not _ours_item(ctx, it) and not it.get("ability_text")]
         oracle = strat.ORACLE in {p.name for p in v.me.battlefield} or strat.ORACLE in {h.name for h in v.hand}
@@ -1547,6 +1645,13 @@ class CsiSpecialist(Specialist):
             # the Oracle's escape needed)
             if all(_ours_item(ctx, it) for it in ctx.view.stack):
                 return [self.rec({"choice": "no"}, 1000.0, "Station loop: let our step resolve", csi_level=1)]
+            if running and any(_ours_item(ctx, it) for it in ctx.view.stack) \
+                    and all(_ours_item(ctx, it) or it.get("ability_text") for it in ctx.view.stack):
+                # an opponent's trigger over our step (another seat's Grinding Station untap trigger) is no reason
+                # to leave the loop (tr-r05 g01-55a1 rows 154 and 165: the staple cracked Lion's Eye Diamond for a
+                # Wheel line, discarding the hand the loop's last escapes needed; the Oracle's escape found one card)
+                return [self.rec({"choice": "no"}, 1000.0, "Station loop: let our step resolve (an opponent's trigger "
+                                 "above it)", csi_level=1)]
             return []
         if art is None:
             return []
@@ -1940,7 +2045,11 @@ class CsiSpecialist(Specialist):
         relevant = _tutor_relevance(s, cat) | {n for n, _v in csi.tutor_targets}
         opts = actions(s, cat, relevant)
         stack = ctx.view.stack or []
-        own_stack = bool(stack) and all(_ours_item(ctx, it) for it in stack) and not s.oracle_trigger and \
+        # an opponent's triggered ability above our spells (Rhystic Study's trigger) does not change what passing does:
+        # our spells still resolve (tr-r05 g06-075f row 121: with Rhystic Study's trigger over our Imperial Seal ->
+        # Thassa's Oracle, passing was valued without the Seal and Vampiric Tutor was cast for the same Oracle)
+        own_stack = bool(stack) and any(_ours_item(ctx, it) and not it.get("ability_text") for it in stack) \
+            and all(_ours_item(ctx, it) or it.get("ability_text") for it in stack) and not s.oracle_trigger and \
             ctx.view.my_turn and ctx.view.is_main_phase
         if own_stack:
             # passing lets our own spells resolve and gives us the main phase back; a response resolves before them
@@ -1998,8 +2107,9 @@ class CsiSpecialist(Specialist):
             v, a, val, c = best_of[i]
             scored.append((v, c, a, val))
             k = knowledge(a.card)
-            if a.target and k is not None and k.fx in ("tutor", "mox_diamond", "mox_chrome"):
-                # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint
+            if a.target and k is not None and k.fx in ("tutor", "mox_diamond", "mox_chrome", "reclamation"):
+                # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint,
+                # Sevinne's Reclamation's graveyard target (_recursion_target)
                 pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
         scored = self._look_ahead(ctx, csi, s, V, scored, nxt_of, base_v, own_stack)
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
@@ -2008,6 +2118,11 @@ class CsiSpecialist(Specialist):
         win_v = V.p.win_now * 0.9
         margin = self.p("csi_progress_margin", 1.0)
         veto_margin = self.p("csi_veto_margin", 4.0)
+        if self.p("csi_goldfish", 0):
+            from .goldfish import interaction_cards
+            skip = interaction_cards()
+        else:
+            skip = frozenset()
         top = max((v for v, *_ in scored), default=base_v)
         out.extend(self._hold_interaction(ctx))
         index_of = {id(c): i for i, c in enumerate(ctx.choices)}
@@ -2044,6 +2159,14 @@ class CsiSpecialist(Specialist):
                 # the game ended on one land)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} sacrifices lands for a win with "
                                     f"risk {val.win_now.risk:.2f}", csi_level=4, csi_value=round(v, 1)))
+            elif _speculative_nauseam(a) and not skip and val.p_next < self.p("csi_adn_dig_p", 0.6):
+                # Ad Nauseam with no win this turn reveals to the life floor, taps out, and cleanup bins all but
+                # seven of what it drew: against live opponents only for a likely next-turn win (tr-r05 g03-116d
+                # row 182 p=0.04, g03-bf73 row 198 p=0.15, e592 BlueFarm2 row 89 p=0.56: life 37 to 10, fourteen
+                # cards discarded incl. three tutors, then killed in combat; g06-075f row 85 p=0.51)
+                out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} with no win this turn (next-turn "
+                                    f"win p={val.p_next:.2f}) pays life to the floor and loses the cards to cleanup",
+                                    csi_level=4, csi_value=round(v, 1)))
             elif v - base_v >= margin and v >= top - 1e-6:
                 gain = v - base_v
                 level = 3 if val.p_next >= self.p("csi_next_turn_execution", 0.6) and base.p_next < val.p_next - 0.2 else 5
@@ -2056,7 +2179,7 @@ class CsiSpecialist(Specialist):
             elif base_v - v >= veto_margin and not (_mana_neutral(a) and not (s.top and _shuffles(a))):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
-            elif _temporary_mana(a) and v <= base_v + 1e-6 and not _newly_castable(s, nxt_of.get(i), cat):
+            elif _temporary_mana(a) and v <= base_v + 1e-6 and not _newly_castable(s, nxt_of.get(i), cat, skip):
                 # mana that empties this turn with no spell in hand it makes castable: the card is lost (csi-dev40e
                 # g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing to cast). A spell it enables
                 # keeps it open, valued or not (csi-dev40g g32: Dark Ritual for a turn-2 Gifts Ungiven was held,
@@ -2205,6 +2328,17 @@ class CsiSpecialist(Specialist):
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(src)
         return (src, pend[1]) if src and pend and pend[0] == ctx.view.turn else None
 
+    def _recursion_target(self, ctx: Context, names: list[str]) -> list[Recommendation]:
+        """Sevinne's Reclamation's graveyard target: the card the action CSI chose returns (tr-r05 g01-5b74 rows
+        148-149: 'flashback Sevinne's Reclamation -> Underworld Breach' was the verified win, and the generic
+        recursion rule returned Opposition Agent)."""
+        p = self._pending(ctx)
+        if p is None or p[0] != "Sevinne's Reclamation" or p[1] not in names:
+            return []
+        c = next(c for c in ctx.choices if _name(c) == p[1])
+        return [self.rec({"choice": choice_key(c)}, 200.0, f"Sevinne's Reclamation returns {p[1]} as planned",
+                         csi_level=3)]
+
     def _mox_diamond(self, ctx: Context) -> list[Recommendation]:
         """Mox Diamond's 'Discard land?': yes when CSI cast it this turn for a land to discard (csi-dev40a g35: the
         staple kept the land, Mox Diamond went to the graveyard and the verified Oracle + Pact line had one mana
@@ -2347,7 +2481,10 @@ class CsiSpecialist(Specialist):
         # the engine may list the whole library; only cards the search's restriction allows can be found, and a pick
         # the engine just refused for this same prompt is not offered again
         refused = ctx.memory.__dict__.setdefault("csi_refused", set())
-        prompt = (ctx.view.turn, ctx.req.message or "")
+        # the same prompt means the same search: its source and the stack under it (tr-r05 g06-075f rows 125-128:
+        # Vampiric Tutor's 'Select a card' took Thassa's Oracle, then Imperial Seal's 'Select a card' read the Oracle
+        # as a pick the engine had refused, and the tie went alphabetically to Beseech the Mirror)
+        prompt = (ctx.view.turn, ctx.req.message or "", source, len(ctx.view.stack or []))
         names = [n for n in names if _searchable(n, k, ctx.catalogue) and (prompt, n) not in refused]
         last = ctx.memory.__dict__.get("csi_last_pick")
         if last is not None and last[0] == prompt and last[1] in names:
@@ -2366,7 +2503,10 @@ class CsiSpecialist(Specialist):
         extra = [p for r in ROUTES for p in r.pieces] + [n for n, _v in csi.tutor_targets]
         shortlist += [n for n in dict.fromkeys(extra) if n in cheap and n not in shortlist]
         full = {n: V.value(_after_pick(s, n, kind), horizon=True) for n in shortlist}
-        ranked = sorted(full, key=lambda n: (-full[n].value, n))
+        # a tie goes to the target the cast was valued with (csi_pending), not to the alphabet
+        pend = ctx.memory.__dict__.get("csi_pending", {}).get(source or "")
+        planned = pend[1] if pend and pend[0] == ctx.view.turn else None
+        ranked = sorted(full, key=lambda n: (-round(full[n].value, 6), n != planned, n))
         ctx.csi_candidates = [(round(full[n].value, 2), f"{source or 'search'} -> {n}") for n in ranked[:5]]  # type: ignore[attr-defined]
         out = []
         if not ranked:
@@ -2478,6 +2618,17 @@ class CsiSpecialist(Specialist):
             # and the next land drops are kept, in that order, before the rest (tr-r01 g05-0fa8: Kinnan's ten
             # cleanup discards at 'suitability 0.95' began with Force of Negation and Force of Will)
             tier = {n: _keep_tier(n, csi.state, ev.get(n), n in lands[:2]) for n in worth}
+            if any(v == 4 for v in tier.values()):
+                # with a win piece kept, one-mana protection (Silence, Swan Song, An Offer You Can't Refuse) is the
+                # win turn's shield, kept with the tutors; with mana to spare the land drops go before it (tr-r05
+                # g06-3950 row 303: Necropotence's cleanup discarded Silence, Swan Song and Offer and kept Ancient
+                # Tomb and Flooded Strand on eight lands; the next turn's Oracle met Pact of Negation)
+                rich = len(csi.state.sources) + len(csi.state.tapped) >= 6
+                for n in tier:
+                    if tier[n] < 2 and _cheap_protection(n, ctx.catalogue):
+                        tier[n] = 2
+                    elif rich and tier[n] == 1:
+                        tier[n] = 0
             cands.sort(key=lambda t: (-t[0], tier[t[2]], -t[1], worth[t[2]], role_worth(t[2], ctx.catalogue), t[2]))
         else:
             cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
@@ -2532,6 +2683,15 @@ def _hand_mana_worth(name: str, s: AState) -> float:
 FREE_PROTECTION = frozenset({"Misdirection", "Commandeer", "Subtlety"})
 
 
+def _cheap_protection(name: str, catalogue) -> bool:
+    """A counterspell, silence or redirect for one mana or less."""
+    k = knowledge(name)
+    if k is None or k.adviser not in ("counterspell", "silence", "redirect") or k.params.get("static"):
+        return False
+    c = card_cost(name, catalogue)
+    return c is not None and len(c.pips) + c.generic <= 1
+
+
 def _keep_tier(name: str, s: AState, e, land_drop: bool) -> int:
     """Discard order between cards of equal planner value (higher: kept longer): 4 a piece of the nearest win, 3 a
     free counter or protection, 2 a tutor, 1 one of the next two land drops, 0 the rest."""
@@ -2577,13 +2737,18 @@ def _passive(s: AState, V=None) -> AState:
     return replace(s, sorcery=False, flash=0)
 
 
-def _newly_castable(s: AState, nxt: AState | None, cat: Any) -> bool:
+def _newly_castable(s: AState, nxt: AState | None, cat: Any, skip: frozenset[str] = frozenset()) -> bool:
     if nxt is None:
         return False
     # actions() lists casts by timing; apply() is where the model pays
     before = {a.card for a in actions(s, cat) if a.kind == "cast" and apply(s, a, cat) is not None}
-    return any(a.kind == "cast" and a.card not in before and apply(nxt, a, cat) is not None
-               for a in actions(nxt, cat))
+    # a line piece that does nothing alone (Underworld Breach, Brain Freeze, the Oracle's partners) is no reason:
+    # cast inside a win the search sees it, outside one it is not cast (tr-r05 g02-0d8e rows 16 and 52: Rite of
+    # Flame and Dark Ritual 'enable Underworld Breach' with no Oracle anywhere; the mana emptied unused)
+    # nor is another ritual, nor (goldfish) an interaction card the pilot will not cast (`skip`)
+    idle = set(FINISHER_ONLY) | {"Underworld Breach"} | set(skip)
+    return any(a.kind == "cast" and a.card not in before and a.card not in idle and not _temporary_mana(a)
+               and apply(nxt, a, cat) is not None for a in actions(nxt, cat))
 
 
 def _temporary_mana(a: Act) -> bool:
@@ -2592,6 +2757,12 @@ def _temporary_mana(a: Act) -> bool:
     k = knowledge(a.card)
     return bool(k and k.fx in ("ritual", "ritual_cabal", "ritual_culling", "rain_of_filth") or
                 (k and k.fx == "led" and a.kind != "cast"))
+
+
+def _speculative_nauseam(a: Act) -> bool:
+    """Ad Nauseam cast (reached only below the verified-win value: a dig, or a 'win' resting on its reveals)."""
+    k = knowledge(a.card)
+    return bool(k and k.fx == "ad_nauseam" and a.kind == "cast")
 
 
 def _rain_long_shot(a: Act, val, limit: float) -> bool:
@@ -2744,7 +2915,8 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
         # an X tutor pays X (its target's mana value) with the cast: the plan pays all of it (bench k5
         # kb-l1-no-outlet: Nature's Rhythm's plan paid only {G}{G}, X=2 was left and the engine dropped the cast)
         cost = replace(cost, generic=cost.generic + card_cost(a.target, ctx.catalogue).total)
-    if pay(s, cost, trace=trace) is None or not trace:
+    from .model import cast_preference
+    if pay(s, cost, trace=trace, prefer=cast_preference(s, a, ctx.catalogue)) is None or not trace:
         return
     book = ctx.memory.__dict__.get("csi_payment")
     if not book or book[0] != payment_prompt(ctx):

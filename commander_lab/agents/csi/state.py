@@ -71,6 +71,11 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         src = source_for_permanent(p.name, card, opp, ctx.catalogue)
         if src is None:
             continue
+        if k is not None and k.params.get("luck") and any("luck" in str(c).lower() and n
+                                                          for c, n in (getattr(p, "counters", None) or {}).items()):
+            # Gemstone Caverns put in from the opening hand keeps its luck counter: any colour (tr-r05 g02-0d8e: the
+            # model read it as {C}, saw no ritual it could pay, and the staple's rituals went unchecked)
+            src = Src(src.name, k.params["luck"], src.amount, src.one_shot, src.pain, src.land)
         if lock and "Artifact" in types:
             continue                          # an opponent's Collector Ouphe / Null Rod / Stony Silence
         if p.is_creature and p.summoning_sick:

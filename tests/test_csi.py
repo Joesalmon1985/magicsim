@@ -576,7 +576,11 @@ def test_colourless_sources_pay_first_and_a_source_with_a_painless_colourless_tw
     from tests.test_competitive import _replay
     req = _replay(fx["g25e:88"])
     req.player_name = "BlueFarm"
-    d = csi_agent().decide(req)
+    a = csi_agent()
+    # the cast is a dig with no win this turn, held by the tr-r05 B7 rule (csi_adn_dig_p); this test is about how the
+    # cast is paid, so the rule is switched off here
+    a.config.params["csi_adn_dig_p"] = 0.0
+    d = a.decide(req)
     plan = d.params.get("mana_plan", "").split(",")
     assert plan[0] == "p43" and plan[-1] == "p45:1", plan
 

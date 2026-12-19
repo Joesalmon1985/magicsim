@@ -31,7 +31,7 @@ from .arbiter import arbitrate_levels, decided_level
 from .context import StrategicContext, build_context
 from .knowledge import knowledge
 from .planner import Params, Valuer
-from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt
+from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
 from .strategy import choose as choose_strategy
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
@@ -270,6 +270,7 @@ class CsiPlayer(CompetitivePlayer):
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
         self._remember(ctx, verdict.action)
         if kind == "priority":
+            note_cast_try(ctx, verdict.action)          # a rolled-back cast is not retried (specialist._rollback_guard)
             self._note_answer_intent(ctx, verdict)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
             if ch is not None and ch.get("action") == "cast" and decided_level(verdict) == 1 and verdict.lead == "csi":
