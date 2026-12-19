@@ -1,0 +1,15 @@
+line = "derevi_emiel_selvala"
+level = 1
+expect = "win"
+own_turns = 1
+note = "selvala-l1 with all three opponents at 5: the lethal-hold guard must not hold the Mount Doom loop for an attack that cannot kill all three (selvala-s2/-s3)"
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+life = 40
+[position.BlueFarm]
+life = 5
+[position.Kinnan]
+life = 5
+[position.RogThras]
+life = 5
