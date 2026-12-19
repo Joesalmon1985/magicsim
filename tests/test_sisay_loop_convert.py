@@ -17,10 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/sisay-loop-convert.json").read_text(encoding="utf-8"))
 
 
-def _agent(budget=None):
+def _agent(budget=None, cushion=True):
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
     if budget is not None:
         a.config.params["sisay_convert_budget"] = budget
+    if not cushion:
+        a.config.params["csi_cushion"] = 0
     cmd, decklist = deck_lines("sisay")
     a.on_game_start(SeatInfo(game_id="t", seat=0, name="Sisay", commander=" + ".join(cmd), decklist=decklist))
     return a
@@ -68,7 +70,7 @@ def test_kill_count_pings_until_every_opponent_is_dead_or_abandons_with_a_reason
     plan pings twelve times, until the last opponent is dead, not until the first or the highest-but-one; with
     the turn's interactions nearly spent the same position is abandoned with the arithmetic in the reason."""
     row = _opponents(ROWS["c617-456"], [3, 7, 12])
-    d = _agent(budget=5000).decide(_req(row))
+    d = _agent(budget=5000, cushion=False).decide(_req(row))
     assert d.params.get("choice") == _ids(row)["Mount Doom"], d.rationale
     assert "kills every opponent: 12/12 pings" in d.rationale, d.rationale
 
@@ -78,7 +80,7 @@ def test_kill_count_pings_until_every_opponent_is_dead_or_abandons_with_a_reason
     real = sc.simulate
     sc.simulate = lambda m, *a, **k: seen.append((m, real(m, *a, **k))) or seen[-1][1]
     try:
-        _agent(budget=5000).decide(_req(row))
+        _agent(budget=5000, cushion=False).decide(_req(row))
     finally:
         sc.simulate = real
     m, plan = seen[-1]
@@ -176,11 +178,15 @@ def test_r2_0706_hidden_mount_doom_is_an_honest_abandon_and_stops_the_blinks():
 def test_r2_0706_fresh_bloom_tender_under_shang_chi_is_usable():
     """g01-0706 row 305: Bloom Tender entered this turn (summoning sick) but Shang-Chi lets creatures' abilities be
     activated as though they had haste, and the engine let it tap (rows 295-316). The model counted the tapped,
-    sick Bloom Tender as unusable, so the executor stayed silent and the reference engine blinked."""
+    sick Bloom Tender as unusable, so the executor stayed silent and the reference engine blinked.
+    (Round 7, mana cushion branch: this board has no red besides tapped City of Brass, Tarnished Citadel and a
+    Treasure; Mox Amber, once read as any colour, makes only the legends' colours, so the one 'payable' ping the old
+    model found here was the bf9e phantom (tests/test_mana_cushion.py) and no conversion is claimed.)"""
     row = R2["0706-305"]
     d, m = _model(_agent2(row), row)
     assert next(s for s in m.sources if s.name == "Bloom Tender").usable
-    assert "sisay convert: blink Derevi" in d.rationale, d.rationale
+    assert "R" not in next(s for s in m.sources if s.name == "Mox Amber").colours
+    assert "sisay convert: blink Derevi" not in d.rationale or "does not kill" in d.rationale, d.rationale
 
 
 def test_r2_a8f1_search_payment_answers_the_colour_prompts_from_the_plan():

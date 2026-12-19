@@ -106,14 +106,30 @@ def affordable(ctx: Context, s, name: str, extra: int = 0) -> bool:
     """The model can pay ``name`` (the commander with its tax) plus ``extra`` generic now. The engine offers spells
     its own payment check passes (tr-r05 gf 7d1f row 64 offered Kinnan with three mana and a filter); no model
     state: trust the offer."""
-    from .model import card_cost, pay, parse, Cost
+    from .model import card_cost, card_types, pay, parse, Cost
     if s is None:
         return True
     cmd = dict(getattr(s, "command", ()) or ())
     cost = parse(cmd[name]) if name in cmd else card_cost(name, getattr(ctx, "catalogue", None))
     if extra:
         cost = Cost(cost.pips, cost.generic + extra, cost.life_pips)
-    return pay(s, cost) is not None
+    if pay(s, cost) is not None:
+        return True
+    # the mana the model's sources leave out: this turn's land drop (an untapped land or a fetch in hand) and a
+    # spirit guide in hand, toward the generic part (game 5 82bd Kinnan2 row 163: Breeding Pool and City of Brass
+    # untapped, Scalding Tarn and Elvish Spirit Guide in hand; Basalt Monolith read as unaffordable and the ramp
+    # adviser cast Stonework Packbeast instead)
+    cat = getattr(ctx, "catalogue", None)
+    hand = list(getattr(s, "hand", ()) or ())
+    bonus = sum(1 for h in hand if h in ("Elvish Spirit Guide", "Simian Spirit Guide"))
+    if getattr(s, "land_drop", False) and getattr(s, "my_turn", True) and any(
+            "Land" in card_types(h, cat) and not ((cat.get(h) if cat is not None else None) or {}).get("enters_tapped")
+            for h in hand):
+        bonus += 1
+    if bonus and cost.generic:
+        cut = Cost(cost.pips, max(0, cost.generic - bonus), cost.life_pips)
+        return pay(s, cut) is not None
+    return False
 
 
 def kinnan_dig_choice(ctx: Context) -> dict | None:

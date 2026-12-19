@@ -67,12 +67,50 @@ def test_k1_finale_is_paid_through_packbeast_from_the_pool():
     its {2} from the pool, in that order (the player's _tap_order must not move the pool words first)."""
     row = copy.deepcopy(_rows()["k1-262"])
     _me(row)["mana_pool"] = {"C": 36}
-    d, _ = _decide(row)
+    agent = kinnan_agent(seat=row["seat"])
+    agent.config.params["csi_cushion"] = 0          # the payment's order (the cushion's own tests follow)
+    d, _ = _decide(row, agent)
     assert _name_of(row, d) == "Finale of Devastation", d.rationale
     pack = next(p["id"] for p in _me(row)["battlefield"] if p["name"] == "Stonework Packbeast")
     plan = d.params["mana_plan"].split(",")
     assert plan[:32] == ["COLORLESS"] * 32
     assert plan[32:] == [pack, "COLORLESS", "COLORLESS", pack, "COLORLESS", "COLORLESS"], plan[30:]
+
+
+def test_k1_cushion_loops_on_past_the_minimum_x_then_finale_at_large_x():
+    """Joe's rule (19 Dec 2026, csi/cushion.py): with the engine running, the pool at 36 pays Finale's X=32, but the
+    loop goes on until 250 colourless spare (after Packbeast's {2}{2} and Basalt's untap); then Finale is cast at
+    X = min(500, the pool), here 300 - 4 - 3 = 293, and the decision record carries the cushion."""
+    row = copy.deepcopy(_rows()["k1-262"])
+    _me(row)["mana_pool"] = {"C": 36}
+    d, _ = _decide(row)
+    assert _name_of(row, d) == "Basalt Monolith", d.rationale
+    assert "mana cushion" in d.rationale, d.rationale
+    cush = json.loads(d.plan)["cushion"]
+    assert cush["target"] == {"C": 250} and cush["stop"] == "building", cush
+    row = copy.deepcopy(_rows()["k1-262"])
+    _me(row)["mana_pool"] = {"C": 300}
+    d, _ = _decide(row)
+    assert _name_of(row, d) == "Finale of Devastation", d.rationale
+    assert "X=293" in d.rationale, d.rationale
+    plan = d.params["mana_plan"].split(",")
+    assert plan[:293] == ["COLORLESS"] * 293
+    cush = json.loads(d.plan)["cushion"]
+    assert cush["stop"] == "cushion reached" and cush["finale_x"] == 293, cush
+
+
+def test_k1_cushion_stops_short_when_the_turn_has_no_interactions_left():
+    """The cushion never makes the bridge's per-turn cap cut the turn off: with 60 interactions left the kill's own
+    decisions (about 32 with the margin) leave no room for more Basalt cycles, so Finale is cast now at the X the
+    pool pays, and the record says why the cushion stopped."""
+    row = copy.deepcopy(_rows()["k1-262"])
+    _me(row)["mana_pool"] = {"C": 50}
+    agent = kinnan_agent(seat=row["seat"])
+    agent.config.params["sisay_convert_budget"] = 60
+    d, _ = _decide(row, agent)
+    assert _name_of(row, d) == "Finale of Devastation", d.rationale
+    assert "X=43" in d.rationale, d.rationale
+    assert json.loads(d.plan)["cushion"]["stop"].startswith("interaction budget"), d.plan
 
 
 def test_k1_abandoned_loop_stops_making_mana():
