@@ -12,7 +12,7 @@ import hashlib
 from typing import Any
 
 from .knowledge import knowledge
-from .kinnan import KINNAN
+from .kinnan import KINNAN, model_source
 from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
 
 
@@ -69,7 +69,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         # g36: the catalogue's rules hid a white imprint and Chrome Mox made nothing in the model
         card["rules"] = list(p.rules or []) + list(card.get("rules") or [])
         src = source_for_permanent(p.name, card, opp, ctx.catalogue)
-        if src is None:
+        if src is None or not model_source(p.rules):   # a no-tap filter is no source (tr-r05 g06-7d1f, kinnan.py)
             continue
         if k is not None and k.params.get("luck") and any("luck" in str(c).lower() and n
                                                           for c, n in (getattr(p, "counters", None) or {}).items()):

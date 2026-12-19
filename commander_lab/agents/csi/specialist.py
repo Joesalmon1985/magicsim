@@ -22,6 +22,7 @@ from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from . import strategy as strat
 from .knowledge import knowledge
 from . import kinnan as kn
+from . import kinnan_dev
 from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
@@ -132,7 +133,7 @@ class CsiSpecialist(Specialist):
         if cavern:
             return cavern
         if ctx.kind != "priority":
-            kinnan = self._kinnan_prompt(ctx)
+            kinnan = self._kinnan_prompt(ctx) or kinnan_dev.prompt(self, ctx)
             if kinnan:
                 return kinnan
             station = self._station_prompt(ctx)
@@ -170,11 +171,11 @@ class CsiSpecialist(Specialist):
                 and ctx.memory.__dict__["csi_kinnan"].get("finale_cast")):
             # Finale cast this turn: it resolves, then straight to combat (bench k4 kb-l1-finale: with Finale gone
             # the engine no longer proved a win, the general advisers cast Mirage Mirror with both dorks)
-            return self._kinnan_step(ctx, csi.state)
+            return self._kinnan_step(ctx, csi.state) + kinnan_dev.guards(self, ctx)
         if ctx.kind == "priority" and csi.state.deck == "kinnan" and kn.check_win(csi.state, None).won:
             # Kinnan's engine and outlet are in place: CSI runs the loop to its outlet with an exact goal
             # (_kinnan_step); where it has no step, the reference's loop executor runs (LoopExecutionSpecialist)
-            return self._kinnan_step(ctx, csi.state)
+            return self._kinnan_step(ctx, csi.state) + kinnan_dev.guards(self, ctx)
         if ctx.kind == "priority":
             station = self._station_step(ctx, csi.state)
             if station:
@@ -186,7 +187,7 @@ class CsiSpecialist(Specialist):
             if held:
                 return held
             wheel = self._wheel_escape(ctx, csi.state)
-            return guard + wheel + self._necro(ctx, csi) + self._priority(ctx, csi) + self._conserve(ctx, csi)
+            return guard + wheel + self._necro(ctx, csi) + self._priority(ctx, csi) + self._conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -1298,6 +1299,11 @@ class CsiSpecialist(Specialist):
                 return self._kinnan_abandon(mem, pay_plan, ctx)
         if goal is not None:
             pass
+        elif finale and (body := kinnan_dev.body_first(ctx, s)) is not None:
+            c, cost, plan = body                                 # K10: bodies from the pool before Finale
+            if total >= cost + reserve and plan:
+                return rec(c, f"cast {_name(c)} from the pool before Finale: one more hasty attacker past blockers", plan)
+            goal, why = cost + reserve, f"for {_name(c)} before Finale"
         elif finale:
             x, lands, g_pool, attackers, fcost = pay_plan
             if total - g_pool >= x + fcost:

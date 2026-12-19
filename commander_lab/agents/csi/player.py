@@ -313,6 +313,8 @@ class CsiPlayer(CompetitivePlayer):
                                "mana": st.mana.total}
         if getattr(ctx, "sisay_dev", None):
             details["sisay_dev"] = ctx.sisay_dev  # type: ignore[attr-defined]   (sisay_dev.py's plan)
+        if getattr(ctx, "kinnan_dev", None):
+            details["kinnan_dev"] = ctx.kinnan_dev  # type: ignore[attr-defined]   (kinnan_dev.py's plan)
         rog = self.memory.__dict__.pop("rog_record", None)
         if rog:
             # RogThras's line planner (rogthras.py): the chosen line, its missing pieces, the step or the abandonment

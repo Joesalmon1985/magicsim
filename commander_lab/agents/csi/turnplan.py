@@ -168,7 +168,8 @@ def _harmless_trigger(it: dict, opp_permanents: frozenset[str], players: frozens
         return False
     for tg in it.get("targets") or []:
         n = str(tg.get("name") or "")
-        if not (n.endswith("(you)") or n in players):
+        # its controller's own permanent (Emiel's counter on Sisay's token; tr-r05 g06-4db9 rows 163, 235)
+        if not (n.endswith("(you)") or n in players or n.endswith(f"({it.get('owner')}'s)")):
             return False
     return True
 
