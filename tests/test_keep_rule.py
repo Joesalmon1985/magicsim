@@ -213,3 +213,31 @@ def test_the_loosening_parameters_are_in_every_generated_config():
         text = (ROOT / f"configs/agents/{name}.toml").read_text(encoding="utf-8")
         for k in ("csi_keep_one_land_down_to", "csi_keep_one_land_paid", "csi_keep_exempt_pieces"):
             assert re.search(rf"^{k} = ", text, flags=re.M), (name, k)
+
+
+def test_arcane_signet_costs_two_so_a_lone_land_does_not_cast_it_but_land_plus_sol_ring_does():
+    r = rule("bluefarm")
+    lone = ["Marsh Flats", "Arcane Signet", "Intuition", "Silence", "Chain of Vapor", "Redirect Lightning", "Flusterstorm"]
+    assert "Arcane Signet" not in r.analyse(lone).sources          # {2}: one land cannot cast it on turn 2
+    assert r.decide(lone, True).mulligan
+    with_ring = ["Marsh Flats", "Sol Ring", "Arcane Signet", "Intuition", "Silence", "Chain of Vapor", "Redirect Lightning"]
+    rep = r.analyse(with_ring)
+    assert "Sol Ring" in rep.t1_sources and "Arcane Signet" in rep.sources   # land + Sol Ring pay for it by turn 2
+
+
+def test_lion_eye_diamond_alone_is_not_mana_for_a_one_land_hand():
+    r = rule("bluefarm")
+    hand = ["Marsh Flats", "Lion's Eye Diamond", "Intuition", "Silence", "Chain of Vapor", "Redirect Lightning", "Flusterstorm"]
+    assert "Lion's Eye Diamond" not in r.analyse(hand).sources
+    assert r.decide(hand, True).mulligan
+    no_freeze = ["Marsh Flats", "Lion's Eye Diamond", "Underworld Breach", "Silence", "Chain of Vapor", "Redirect Lightning", "Flusterstorm"]
+    assert r.decide(no_freeze, True).mulligan
+
+
+def test_a_one_land_hand_with_the_breach_line_is_kept_for_lion_eye_diamond():
+    r = rule("bluefarm")
+    hand = ["Volcanic Island", "Lion's Eye Diamond", "Underworld Breach", "Brain Freeze", "Silence", "Chain of Vapor", "Redirect Lightning"]
+    assert r.decide(hand, True) is None
+    assert r.decide(hand, False) is None
+    nolands = ["Lion's Eye Diamond", "Underworld Breach", "Brain Freeze", "Silence", "Chain of Vapor", "Redirect Lightning", "Flusterstorm"]
+    assert r.decide(nolands, True).level == "no-land"

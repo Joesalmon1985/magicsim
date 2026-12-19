@@ -20,6 +20,10 @@ Blue Farm planner, the reference's cedh_mulligan score). The reasons are the one
 Mana is counted per unit with its colours: a Gemstone Caverns or Cavern of Souls is colourless, Gaea's Cradle makes
 nothing without a creature, Chrome Mox needs a coloured nonartifact card to exile, Mox Diamond a land to discard,
 dorks wait a turn, rituals and Lotus Petal are one-shot and never count as a second source.
+
+Arcane Signet, the Signets and the Talismans cost {2}: they are cast only from two mana (two lands, or a land and Sol
+Ring or a Mox), never from one land alone, so a one-lander holding only a Signet gets no turn-2 mana from it and it is
+not counted; with Sol Ring or a Mox beside the land it is. Lion's Eye Diamond counts only in the Breach line (_led_line).
 """
 
 from __future__ import annotations
@@ -336,6 +340,17 @@ class KeepRule:
         need = 2 if m.group(1) == "two" else 1
         return sum(1 for h in hand if h != name and any(letter in p for p in _cost(_entry(self.cat, h))[1])) >= need
 
+    def _led_line(self, hand: list[str]) -> bool:
+        """Lion's Eye Diamond is not a mana source for the keep: it taps only by discarding the hand, so it develops
+        nothing (it is in CONDITIONAL). The one hand where it is mana is the deck's own Breach line (breach.py):
+        a land plus Underworld Breach, LED and Brain Freeze. The land and LED's three mana (cracked while Breach is
+        on the stack) pay {1}{R}; the discarded hand, Brain Freeze included, is the fuel Breach then escapes. A
+        one-lander of that kind is kept; LED with anything less is judged as if LED were not there."""
+        need = {"Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"}
+        if not need <= set(self.cards) or not need <= set(hand):
+            return False
+        return any("Land" in (_entry(self.cat, h).get("types") or []) and self.land_units(h)[0] for h in hand)
+
     def _has_piece(self, hand: list[str]) -> bool:
         """A tutor or a piece of one of the deck's win lines (data/lines)."""
         if self._pieces is None:
@@ -390,6 +405,8 @@ class KeepRule:
                         ok = True                      # a tutor or a win-line piece with a turn-1 mana source
                 else:
                     ok = bool(rep.sources or rep.t1_sources or rep.bursts) or not self.param("csi_keep_one_land_paid", 1)
+                if not ok and self._led_line(hand):
+                    ok = True                          # land + Breach + LED + Brain Freeze: the deck's own line
                 if not ok:
                     return Verdict(True, f"mulligan: one land and {'too little else' if strict else 'no other mana at all'} ({mana}; castable by turn 3: {len(t3)})", "one-land")
         if not rep.feasible:
