@@ -163,6 +163,7 @@ class Board:
     catalogue: Any = None
     tax: dict = field(default_factory=dict)
     locks: dict = field(default_factory=dict)   # seat-visible opposing static effects (read_locks)
+    opps: list = field(default_factory=list)    # living opponents (the lethal assignment's targets)
 
     def has(self, name: str) -> bool:
         return name in self.bf
@@ -279,11 +280,16 @@ UNLOCKERS = (("Boseiju, Who Endures", "activate"), ("Cyclonic Rift", "cast"))
 
 def read_locks(ctx: Context) -> dict:
     """{'deafening': (id, owner) or None, 'noncreature_left': spells we may still cast this turn, 'lavinia': our land
-    count (the mana-value cap for our noncreature spells) or None, 'agent': owner or None}."""
-    out: dict = {"deafening": None, "noncreature_left": 99, "lavinia": None, "agent": None}
+    count (the mana-value cap for our noncreature spells) or None, 'agent': owner or None, 'enter_tapped': owner of
+    a permanent making our creatures enter tapped, or None}."""
+    out: dict = {"deafening": None, "noncreature_left": 99, "lavinia": None, "agent": None, "enter_tapped": None}
     view = ctx.view
     for o in view.opponents:
         for p in o.battlefield:
+            if out["enter_tapped"] is None and any(
+                    "enter tapped" in str(r).lower() and "creature" in str(r).lower() and "opponents control" in str(r).lower()
+                    for r in (p.rules or [])):
+                out["enter_tapped"] = o.name        # Spider-Woman, Stunning Savior: our new tokens cannot attack (tr-r07 77b9)
             if p.name == DEAFENING and out["deafening"] is None:
                 out["deafening"] = (str(p.id), o.name)
             elif p.name == LAVINIA:
@@ -337,7 +343,7 @@ def read_board(ctx: Context, budget: int) -> Board:
                  taps=taps, perms={str(p.id): p for p in me.battlefield}, lives=[int(o.life) for o in opps],
                  blockers=[len(blockers_of(o)) for o in opps], land_drop=int(view.land_drops_used or 0) == 0,
                  haste_all=SAMUT in names, ability_haste=bool(names & {SHANGCHI, SAMUT}), budget=budget,
-                 choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx))
+                 choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps)
 
 
 # ---- paying --------------------------------------------------------------------------------------------------------
@@ -596,10 +602,31 @@ def attack_power(b: Board, haste: bool) -> int:
     return sum(powers[sum(b.blockers):])
 
 
+def tokens_enter_tapped(b: Board) -> bool:
+    """An opposing permanent makes our creatures (so Squirrel Girl's tokens) enter tapped: they cannot attack this turn."""
+    return bool((b.locks or {}).get("enter_tapped"))
+
+
+def lethal_now(b: Board, haste: bool) -> bool:
+    """THE goal test of the Squirrel army (planner and executor share it): our untapped attackers (summoning-sick ones
+    only with haste) kill EVERY living opponent, by combat.py's per-opponent assignment (the one that declares the
+    attack), not by the sum of the life totals. Without the opponents' objects (a hand-built board) the sum test."""
+    if not b.lives:
+        return False
+    from .combat import MAX_OPPONENTS
+    if b.opps and len(b.opps) <= MAX_OPPONENTS:
+        from . import combat
+        pool = sorted((p for ps in b.bf.values() for p in ps if p.is_creature and not p.tapped and not p.has("defender")
+                       and (haste or b.haste_all or not p.summoning_sick or p.has("haste")) and combat._dmg(p) > 0),
+                      key=combat._dmg, reverse=True)
+        return bool(pool) and combat._allocate(pool, tuple(sorted(b.opps, key=lambda o: o.life))) is not None
+    return attack_power(b, haste) >= sum(b.lives)
+
+
 def already_lethal(b: Board) -> bool:
     """Our attack this turn already deals at least every living opponent's life past all blockers (combat.py
     splits it)."""
-    return bool(b.lives) and attack_power(b, False) >= sum(b.lives)
+    return lethal_now(b, False)
 
 
 def army_need(b: Board) -> int:
@@ -658,7 +685,7 @@ def simulate(b: Board) -> Plan:
     if FINALE in b.hand:
         x = max(10, lives_max)
         short = finale_need(b) - (attackers_now(b, True) + 1)
-        d = doublings_for(b.squirrels, short) if short > 0 and b.has(GIRL) else 0
+        d = doublings_for(b.squirrels, short) if short > 0 and b.has(GIRL) and not tokens_enter_tapped(b) else 0
         if short <= 0 or d:
             mana = 2 + x + 4 * d
             have = b.mana_total()
@@ -672,7 +699,9 @@ def simulate(b: Board) -> Plan:
                 return Plan("none", line, "finale_haste", f"interaction budget: Finale needs about {need}, "
                                                           f"{b.budget} left", d, x, need)
         elif short > 0:
-            reasons.append(f"Finale: {short} attackers short and no Squirrel Girl")
+            reasons.append(f"Finale: {short} attackers short and " + (
+                f"new tokens enter tapped ({b.locks['enter_tapped']})" if b.has(GIRL) and tokens_enter_tapped(b)
+                else "no Squirrel Girl"))
     # haste (Samut, Hazoret's Champion on the battlefield, castable, or found onto the battlefield by a creature
     # tutor with X = 2) with Squirrel Girl
     route, route_cost = "", 0
@@ -685,8 +714,12 @@ def simulate(b: Board) -> Plan:
                 if t in b.hand and tt is not None and b.castable(t) is not None and pay(b, tt.cost, x=2) is not None:
                     route, route_cost = t, 2 + len(re.findall(r"\{[WUBRGC]\}", tt.cost))
                     break
-    if b.has(GIRL) and (b.haste_all or route):
-        extra = sum(b.lives) - attack_power(b, True)
+    if b.has(GIRL) and (b.haste_all or route) and tokens_enter_tapped(b) and not lethal_now(b, True):
+        # the doublings add Squirrels that enter tapped (Spider-Woman, Stunning Savior): no hasty attackers come of them
+        reasons.append(f"Squirrel army: new tokens enter tapped ({b.locks['enter_tapped']}) and the untapped "
+                       f"attackers are not lethal")
+    elif b.has(GIRL) and (b.haste_all or route):
+        extra = 0 if lethal_now(b, True) else max(1, sum(b.lives) - attack_power(b, True))
         # creatures that tap for mana (Enduring Vitality, Cryptolith Rite) do not attack: count every mana spent
         # as one attacker lost; in the Squirrel engine 4 of each batch pay the next activation
         grant = b.has(VITALITY) or b.has(RITE)
@@ -695,7 +728,10 @@ def simulate(b: Board) -> Plan:
             d = doublings_for(b.squirrels, extra + ((4 * d + route_cost) if grant else 0))
         mana = 4 * d + route_cost
         have = b.mana_total(creature_ability=True)
-        if unbounded or have >= mana:
+        pay_why = "" if grant else army_unpayable(b, d)
+        if pay_why:
+            reasons.append(f"Squirrel army: {pay_why}")
+        elif unbounded or have >= mana:
             iters = 0 if have >= mana or line == "squirrel_vitality_shangchi" else \
                 math.ceil((mana - have) / max(1, eng.net))
             need = d * COST["squirrel"] + iters * per_iter + COST["attack"] + (COST["cast"] if route else 0)
@@ -906,18 +942,50 @@ def reserve(b: Board, line: str) -> list[set[str]]:
 
 def pay_outside(b: Board, line: str, cost: str, **kw) -> Payment | None:
     """``pay`` for a step that is not the loop's own: the reserve kept where possible."""
+    extra = set(kw.pop("avoid", set()))
     for avoid in reserve(b, line):
-        p = pay(b, cost, avoid=avoid | set(kw.pop("avoid", set())), **kw)
+        p = pay(b, cost, avoid=avoid | extra, **kw)
         if p is not None:
             return p
     return None
 
 
-def squirrel_step(b: Board, line: str = "") -> Step | None:
+def tapped_power(b: Board, p: Payment, haste: bool = True) -> int:
+    """Power of the attackers (creatures able to attack this turn) that payment ``p`` taps for mana."""
+    return sum(max(0, int(q.power or 0)) for sid in p.used for q in [b.perms.get(sid)]
+               if q is not None and q.is_creature and not q.tapped and not q.has("defender")
+               and (haste or b.haste_all or not q.summoning_sick or q.has("haste")))
+
+
+def army_unpayable(b: Board, d: int) -> str:
+    """'' when ``d`` Squirrel Girl activations can be paid one after the other from the untapped sources (colours as
+    well as the total: tr-r07 e90e row 348 counted 4 mana but had no {G}{G}{G}), else why not. Tokens made by the
+    activations are not counted as sources: only checked where no creature-mana grant lets them pay (the caller)."""
+    used: set[str] = set()
+    pool = None
+    for i in range(max(1, d)):
+        p = pay(b, "{1}{G}{G}{G}", creature_ability=True, used=used, pool=pool)
+        if p is None:
+            return f"activation {i + 1} of {d} cannot be paid"
+        used, pool = set(p.used), p.pool
+    return ""
+
+
+def squirrel_step(b: Board, line: str = "", protect: bool = False) -> Step | None:
+    """Squirrel Girl's activation. ``protect`` (a combat finisher): the payment taps no creature that attacks unless
+    the activation still adds attackers (new Squirrels minus the power tapped), and with nothing else to pay it the
+    step is not taken (tr-r07 77b9 row 330: the last activation tapped three attackers)."""
     c = b.choice(GIRL, "activate")
     if c is None:
         return None
-    p = pay_outside(b, line, "{1}{G}{G}{G}", creature_ability=True)
+    p = None
+    if protect:
+        creature_ids = {sid for sid, q in b.perms.items() if q.is_creature}
+        p = pay_outside(b, line, "{1}{G}{G}{G}", creature_ability=True, avoid=creature_ids)
+    if p is None:
+        p = pay_outside(b, line, "{1}{G}{G}{G}", creature_ability=True)
+        if p is not None and protect and (tokens_enter_tapped(b) or b.squirrels <= tapped_power(b, p)):
+            return None
     if p is None:
         return None
     return Step("squirrel", c, p, f"Squirrel Girl: {b.squirrels} more Squirrels", ability="create x")
@@ -959,7 +1027,7 @@ def next_step(b: Board, plan: Plan) -> Step | str:
     if plan.finisher == "finale_haste":
         c = b.castable(FINALE)
         short = finale_need(b) - (attackers_now(b, True) + 1)
-        if short > 0 and b.has(GIRL):
+        if short > 0 and b.has(GIRL) and not tokens_enter_tapped(b):
             s = squirrel_step(b, line)
             if s is not None:
                 return s
@@ -985,9 +1053,12 @@ def next_step(b: Board, plan: Plan) -> Step | str:
             if p is not None:
                 return Step("cast", c, p, "cast Samut, Hazoret's Champion (haste)")
             return "Samut, Hazoret's Champion cannot be cast"
-        if attack_power(b, True) >= sum(b.lives):
-            return Step("attack", None, None, f"attack: {attack_power(b, True)} hasty power for {sum(b.lives)} life")
-        s = squirrel_step(b, line)
+        if lethal_now(b, True):
+            return Step("attack", None, None, f"attack: {attack_power(b, True)} hasty power kills every opponent "
+                                              f"({sum(b.lives)} life)")
+        if tokens_enter_tapped(b):
+            return f"new tokens enter tapped ({b.locks['enter_tapped']}): Squirrel Girl adds no attackers"
+        s = squirrel_step(b, line, protect=True)
         if s is not None:
             return s
         return engine_step(b, line) if line and line != "squirrel_vitality_shangchi" else \
@@ -1079,7 +1150,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if out is not None:
         return out
     if ctx.kind in ("target", "choose_choice"):
-        return piece_target(spec, ctx, mem, left)
+        return tap_cost_target(spec, ctx, left) or piece_target(spec, ctx, mem, left)
     if ctx.kind != "priority" or not view.is_main_phase:
         return []
     if view.stack:
@@ -1107,6 +1178,17 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["log"].append(f"T{view.turn} abandoned ({plan.line or plan.finisher}): {step}")
         _record(ctx, {"plan": plan.summary(), "abandoned": step, "line": plan.line, "finisher": plan.finisher})
         return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan))
+    if step.kind == "squirrel" and plan.finisher == "samut_squirrel_army":
+        # the same activation twice must raise the hasty power: the goal test (lethal_now) is what it feeds
+        power = attack_power(b, True)
+        last = mem.get("army_power")
+        mem["army_power"] = power
+        if last is not None and power <= last:
+            mem["active"] = False
+            mem["log"].append(f"T{view.turn} abandoned: a Squirrel Girl activation did not raise the hasty power "
+                              f"({last} -> {power})")
+            _record(ctx, {"plan": plan.summary(), "abandoned": "an activation did not raise the hasty power"})
+            return with_finale_veto(spec, ctx, b, [])
     # progress guard: the plan's own measure must move within a few steps (never an open-ended loop)
     prog = (len(b.hand) + sum(b.pool.values()) // 4, b.squirrels, b.creatures, -b.library_size)
     hist = mem.setdefault("prog", [])
@@ -1890,6 +1972,30 @@ def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):
 
 SEARCH = re.compile(r"^select (a|an|up to one) [a-z ,'-]*card")
 NOT_SEARCH = ("graveyard", "discard", "sacrifice", "bottom", "exile", "reveal", "hand", "to put on top")
+
+
+def tap_cost_target(spec: Any, ctx: Context, left: int) -> list[Recommendation]:
+    """'Select an untapped creature you control' (the tap cost of Springleaf Drum and the like) with Squirrel Girl on
+    the battlefield: the creature that matters least, never Squirrel Girl, Samut, a commander or another piece of the
+    army's engine (tr-r07 e90e row 349 tapped Squirrel Girl for Thrasios's mana, so the second activation was lost)."""
+    msg = (ctx.req.message or "").lower()
+    if ctx.kind != "target" or "untapped creature you control" not in msg or not ctx.view.my_turn:
+        return []
+    keep = {GIRL, SAMUT, SHANGCHI, VITALITY, THRASIOS, ROGRAKH}
+    cands = []
+    for c in ctx.choices:
+        p = ctx.view.perms_by_id.get(str(choice_key(c)))
+        if p is None or not p.is_creature or p.tapped or str(c.get("controller") or ""):
+            continue
+        cands.append((p.name in keep, not p.summoning_sick or p.has("haste"), max(0, int(p.power or 0)), p.name, c))
+    if not cands or not any(p.name == GIRL for p in ctx.view.me.battlefield):
+        return []
+    cands.sort(key=lambda t: t[:4])
+    best = cands[0]
+    if best[0]:
+        return []
+    return [spec.rec({"choice": choice_key(best[4])}, SCORE,
+                     f"rog lines: tap {best[3]} for the cost, not Squirrel Girl or the army's pieces", csi_level=3)]
 
 
 def piece_target(spec: Any, ctx: Context, mem: dict[str, Any], left: int) -> list[Recommendation]:
