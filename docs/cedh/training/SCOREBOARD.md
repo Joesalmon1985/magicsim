@@ -10,7 +10,11 @@ Cumulative. One section per measure; later rounds append rows to (a) and add the
 | tr-r01g | 18 Dec 2026 | tp-b1g, `a304c9ed` (clean tree) | 1718 (1) | 24 | 0 | 1451.6 s | 59.52 | Goldfish replay of tr-r01's goldfish half: the same seeds, 24 goldfish games, all finished with a winner. The 24 interactive games were not replayed (the report counts them as missing, not as games without a winner). tp-b1g adds the goldfish guard. Valid round-1 goldfish baseline. 12 interaction casts still leaked through the guard in these 24 games (Endurance 7, Subtlety 4, Ertai Resurrected 1; F-050 in `FINDINGS.md`). |
 | tr-r02 | 18 Dec 2026 | tp-b2, `0019fc3f` (clean tree) | 1719 (2) | 48 | 0 | 2630.4 s | 65.69 | 48 of 48 games finished. RIG CHANGE in tp-b2: the bridge decision cap was raised from 500 to 3000 decisions per turn and from 3000 to 9000 per seat, because the old cap was cutting Sisay's loop off mid-turn (tr-r01 g04-29ce, F-020). Sisay results before and after this change are not like for like. tp-b2 = tp-b1g + the channel-land label fix + the Kinnan Finale execution and cleanup discard order fix + the Sisay loop-to-Mount-Doom executor. |
 
-Wall time is first game start to last game end, as the report gives it; it includes idle gaps if the round was run in several sittings.
+| tr-r03 | 18 Dec 2026 | tp-b4, `a60eaff8` (clean tree) | 1720 (3) | 47 | 1 | 3153.8 s | 54.79 | 48 games played, 47 with a winner. The one game without a winner is an engine stall (g04-652e, gf-fresh-single), listed in (d); it was probably the same cause as the tr-r04 stall kills (a long turn cut off by the 5-minute stall watchdog; probable, not proven). tp-b4 = tp-b3 + the card-use bundle, the opening-hand keep rule, the defence of an own verified win, and the Sisay executor round-2 fixes (see (g)). Loss reviews cover BlueFarm and Kinnan only; the RogThras and Sisay losses of tr-r03 were deliberately NOT reviewed (build superseded, usage limit), see (c3). |
+| tr-r04 | 18 Dec 2026 | tp-b5, `d932f705` (clean tree); four cells replayed on tp-b5r, `7636dee7` | 1721 (4) | 45 | 3 | 7431.4 s | 23.25 | The first run on tp-b5 finished 44 of 48 games; four cells (gf-fresh-single and three one-game dup cells, 9 games) were replayed on tp-b5r, identical pilot code plus a 20-minute stall watchdog (RIG CHANGE: 5 to 20 minutes without a new turn, after the watchdog killed four legitimate long loop and mass-attack turns). 45 of 48 games have a result. Three winning RogThras token attacks produced no result because declaring hundreds of attackers one at a time made the turn too long (two server exits, one watchdog kill); fixed in tp-b6 (F-113 in `FINDINGS.md`). The earlier 'stalls' in tr-r01 and tr-r03 were probably the same thing (probable, not proven). Wall time includes the replay and idle gaps. Loss reviews cover RogThras and Sisay only; the Blue Farm and Kinnan losses of tr-r04 were not reviewed (policy: review a deck only on a build that changed it). |
+| tr-r05 | 18 Dec 2026 | tp-b6, `91adc253` (clean tree) | 1722 (5) | 48 | 0 | 3488.2 s | 49.54 | 48 of 48 finished. tp-b6 = tp-b5r + the lethal split with few prompts, the Kinnan executor round-3 fixes and the loosened keep rule. Loss reviews cover BlueFarm and Kinnan only. |
+| tr-r06 | 18-19 Dec 2026 | tp-b7, `01d0f8c7` (clean tree) | 1723 (6) | 48 | 0 | 67282.1 s | 2.57 | 48 of 48 finished. The wall time is not a playing time: the loop stopped once on the account's weekly usage limit (18 Dec, mid round 6) and resumed on 19 Dec, so the idle gap is inside it (the report counts first game start to last game end). tp-b7 = tp-b6 + the RogThras lines round-4 fixes and the Sisay planner and executor round-4 fixes. Loss reviews cover RogThras goldfish only. |
+Wall time is first game start to last game end, as the report gives it; it includes idle gaps if the round was run in several sittings (tr-r04 and tr-r06 did).
 
 ## (b) tr-r01 results by deck and mode
 
@@ -798,47 +802,139 @@ Copied by script from `runs/tr-r02/report.md` (build tp-b2 `0019fc3f`, seed 1719
 | RogThras | 12 | 4 | 33% | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 1 | 0 | 1 | 0 | 7.5 | 5 | 10 |
 | Sisay | 12 | 2 | 17% | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 9.0 | 9 | 9 |
 
+## (b5) tr-r03 results by deck and mode
+
+Copied by script from `runs/tr-r03/report.json` (build tp-b4, `a60eaff8`, seed 1720). 47 of 48 games finished with a winner. Win rate = wins / seats played in games that had a winner; "Share of the mode's wins" is the deck's wins over all wins in that mode; wins by turn 10 are by the winner's own turn. The breakdowns by table, seeds and pairing are in `runs/tr-r03/report.md`.
+
+### mode gf
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 23 | 12 | 52% | 0 | 0 | 1 | 2 | 1 | 5 | 0 | 3 | 0 | 0 | 0 | 6 | 3 | 8 | 52% (12 of 23) | 12 of 12 (100%) |
+| Kinnan | 23 | 6 | 26% | 0 | 0 | 0 | 0 | 0 | 1 | 2 | 1 | 1 | 1 | 0 | 7.5 | 6 | 10 | 26% (6 of 23) | 6 of 6 (100%) |
+| RogThras | 23 | 1 | 4% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 7 | 7 | 7 | 4% (1 of 23) | 1 of 1 (100%) |
+| Sisay | 23 | 4 | 17% | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 2 | 0 | 0 | 0 | 7.5 | 5 | 8 | 17% (4 of 23) | 4 of 4 (100%) |
+
+### mode ia
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 24 | 10 | 42% | 0 | 0 | 0 | 1 | 3 | 2 | 2 | 0 | 1 | 0 | 1 | 6 | 4 | 11 | 42% (10 of 24) | 9 of 10 (90%) |
+| Kinnan | 24 | 3 | 12% | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 0 | 0 | 0 | 0 | 7 | 5 | 7 | 12% (3 of 24) | 3 of 3 (100%) |
+| RogThras | 24 | 3 | 12% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 2 | 11 | 7 | 12 | 12% (3 of 24) | 1 of 3 (33%) |
+| Sisay | 24 | 8 | 33% | 0 | 0 | 0 | 0 | 0 | 3 | 1 | 1 | 1 | 2 | 0 | 7.5 | 6 | 10 | 33% (8 of 24) | 8 of 8 (100%) |
+
+
+## (b6) tr-r04 results by deck and mode
+
+Copied by script from `runs/tr-r04/report.json` (build tp-b5 (four cells on tp-b5r), `d932f705`, seed 1721). 45 of 48 games finished with a winner. Win rate = wins / seats played in games that had a winner; "Share of the mode's wins" is the deck's wins over all wins in that mode; wins by turn 10 are by the winner's own turn. The breakdowns by table, seeds and pairing are in `runs/tr-r04/report.md`.
+
+### mode gf
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 23 | 12 | 52% | 0 | 0 | 0 | 4 | 3 | 4 | 1 | 0 | 0 | 0 | 0 | 5 | 4 | 7 | 52% (12 of 23) | 12 of 12 (100%) |
+| Kinnan | 23 | 3 | 13% | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 7 | 6 | 8 | 13% (3 of 23) | 3 of 3 (100%) |
+| RogThras | 23 | 4 | 17% | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 0 | 0 | 0 | 6.5 | 6 | 7 | 17% (4 of 23) | 4 of 4 (100%) |
+| Sisay | 23 | 4 | 17% | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 0 | 0 | 7.5 | 6 | 9 | 17% (4 of 23) | 4 of 4 (100%) |
+
+### mode ia
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 22 | 5 | 23% | 0 | 0 | 0 | 1 | 1 | 1 | 2 | 0 | 0 | 0 | 0 | 6 | 4 | 7 | 23% (5 of 22) | 5 of 5 (100%) |
+| Kinnan | 22 | 8 | 36% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 4 | 1 | 10 | 7 | 12 | 36% (8 of 22) | 7 of 8 (88%) |
+| RogThras | 20 | 3 | 15% | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 1 | 9 | 6 | 12 | 14% (3 of 22) | 2 of 3 (67%) |
+| Sisay | 24 | 6 | 25% | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 1 | 0 | 1 | 0 | 7 | 6 | 10 | 27% (6 of 22) | 6 of 6 (100%) |
+
+
+## (b7) tr-r05 results by deck and mode
+
+Copied by script from `runs/tr-r05/report.json` (build tp-b6, `91adc253`, seed 1722). 48 of 48 games finished with a winner. Win rate = wins / seats played in games that had a winner; "Share of the mode's wins" is the deck's wins over all wins in that mode; wins by turn 10 are by the winner's own turn. The breakdowns by table, seeds and pairing are in `runs/tr-r05/report.md`.
+
+### mode gf
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 24 | 13 | 54% | 0 | 0 | 0 | 3 | 2 | 7 | 1 | 0 | 0 | 0 | 0 | 6 | 4 | 7 | 54% (13 of 24) | 13 of 13 (100%) |
+| Kinnan | 24 | 3 | 12% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 8 | 7 | 9 | 12% (3 of 24) | 3 of 3 (100%) |
+| RogThras | 24 | 2 | 8% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 7.5 | 7 | 8 | 8% (2 of 24) | 2 of 2 (100%) |
+| Sisay | 24 | 6 | 25% | 0 | 0 | 0 | 0 | 0 | 1 | 2 | 2 | 1 | 0 | 0 | 7.5 | 6 | 9 | 25% (6 of 24) | 6 of 6 (100%) |
+
+### mode ia
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 24 | 6 | 25% | 0 | 0 | 0 | 1 | 3 | 2 | 0 | 0 | 0 | 0 | 0 | 5 | 4 | 6 | 25% (6 of 24) | 6 of 6 (100%) |
+| Kinnan | 24 | 4 | 17% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 0 | 8.5 | 7 | 10 | 17% (4 of 24) | 4 of 4 (100%) |
+| RogThras | 24 | 7 | 29% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 2 | 1 | 1 | 2 | 9 | 7 | 12 | 29% (7 of 24) | 5 of 7 (71%) |
+| Sisay | 24 | 7 | 29% | 0 | 0 | 0 | 0 | 0 | 4 | 2 | 0 | 1 | 0 | 0 | 6 | 6 | 9 | 29% (7 of 24) | 7 of 7 (100%) |
+
+
+## (b8) tr-r06 results by deck and mode
+
+Copied by script from `runs/tr-r06/report.json` (build tp-b7, `01d0f8c7`, seed 1723). 48 of 48 games finished with a winner. Win rate = wins / seats played in games that had a winner; "Share of the mode's wins" is the deck's wins over all wins in that mode; wins by turn 10 are by the winner's own turn. The breakdowns by table, seeds and pairing are in `runs/tr-r06/report.md`.
+
+### mode gf
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 24 | 15 | 62% | 0 | 0 | 0 | 2 | 7 | 3 | 3 | 0 | 0 | 0 | 0 | 5 | 4 | 7 | 62% (15 of 24) | 15 of 15 (100%) |
+| Kinnan | 24 | 4 | 17% | 0 | 0 | 0 | 0 | 0 | 1 | 2 | 1 | 0 | 0 | 0 | 7 | 6 | 8 | 17% (4 of 24) | 4 of 4 (100%) |
+| RogThras | 24 | 2 | 8% | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 7.5 | 7 | 8 | 8% (2 of 24) | 2 of 2 (100%) |
+| Sisay | 24 | 3 | 12% | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 0 | 0 | 0 | 0 | 7 | 5 | 7 | 12% (3 of 24) | 3 of 3 (100%) |
+
+### mode ia
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 24 | 7 | 29% | 0 | 0 | 0 | 1 | 3 | 1 | 1 | 0 | 0 | 1 | 0 | 5 | 4 | 10 | 29% (7 of 24) | 7 of 7 (100%) |
+| Kinnan | 24 | 6 | 25% | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 0 | 2 | 0 | 7.5 | 5 | 10 | 25% (6 of 24) | 6 of 6 (100%) |
+| RogThras | 24 | 6 | 25% | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 3 | 1 | 0 | 0 | 8 | 5 | 9 | 25% (6 of 24) | 6 of 6 (100%) |
+| Sisay | 24 | 5 | 21% | 0 | 0 | 0 | 0 | 0 | 1 | 3 | 0 | 1 | 0 | 0 | 7 | 6 | 9 | 21% (5 of 24) | 5 of 5 (100%) |
+
+
 ## (b4) Cumulative results across valid data
 
-Goldfish (gf): tr-r01g + tr-r02. Interactive (ia): tr-r01 + tr-r02. tr-r01's goldfish half is left out (interaction was not off). Computed by script from the `own_turns` lists in each round's `report.json`; the per-round medians below reproduce the reports. Medians are over few wins (the per-deck win counts are in the Wins column), so treat them as indicative, not as a measured speed. "Share of the mode's wins" is the deck's wins divided by all wins in that mode. Sisay results span the tp-b1 to tp-b2 rig change (decision cap 500 to 3000 a turn), see (a) and (g).
+Goldfish (gf): tr-r01g, tr-r02, tr-r03, tr-r04, tr-r05, tr-r06. Interactive (ia): tr-r01, tr-r02, tr-r03, tr-r04, tr-r05, tr-r06. tr-r01's goldfish half is left out (interaction was not off). **How the cumulative medians were computed:** the per-win own-turn lists (`own_turns`) of each deck in each round's `report.json` were pooled and the median taken over the pooled list, not by averaging the per-round medians; the per-round medians below reproduce the reports. Medians are over few wins (the Wins column), so treat them as indicative. "Share of the mode's wins" is the deck's wins divided by all wins in that mode. The rounds were played on different builds (tp-b1 to tp-b7), so the cumulative figures blend builds; Sisay results span the tp-b1 to tp-b2 rig change (decision cap 500 to 3000 a turn), see (a) and (g). Six valid rounds exist for each mode, so the approved four-round minimum is met.
 
-### Goldfish (gf): tr-r01g + tr-r02
-
-| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| BlueFarm | 48 | 27 | 56% | 0 | 0 | 2 | 6 | 5 | 10 | 3 | 0 | 0 | 0 | 1 | 6 | 3 | 11 | 56% (27 of 48) | 26 of 27 (96%) |
-| Kinnan | 48 | 5 | 10% | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 1 | 0 | 0 | 0 | 7 | 6 | 8 | 10% (5 of 48) | 5 of 5 (100%) |
-| RogThras | 48 | 10 | 21% | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 4 | 0 | 2 | 0 | 8 | 6 | 10 | 21% (10 of 48) | 10 of 10 (100%) |
-| Sisay | 48 | 6 | 12% | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 2 | 1 | 1 | 9 | 6 | 11 | 12% (6 of 48) | 5 of 6 (83%) |
-
-### Interactive (ia): tr-r01 + tr-r02
+### Goldfish (gf): tr-r01g + tr-r02 to tr-r06
 
 | Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| BlueFarm | 48 | 15 | 31% | 0 | 0 | 1 | 2 | 3 | 2 | 1 | 3 | 2 | 1 | 0 | 6 | 3 | 10 | 32% (15 of 47) | 15 of 15 (100%) |
-| Kinnan | 46 | 10 | 22% | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 3 | 1 | 5 | 10.5 | 6 | 15 | 21% (10 of 47) | 5 of 10 (50%) |
-| RogThras | 48 | 12 | 25% | 0 | 0 | 0 | 0 | 2 | 0 | 1 | 3 | 3 | 2 | 1 | 8.5 | 5 | 11 | 26% (12 of 47) | 11 of 12 (92%) |
-| Sisay | 46 | 10 | 22% | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 5 | 2 | 0 | 9 | 6 | 10 | 21% (10 of 47) | 10 of 10 (100%) |
+| BlueFarm | 142 | 79 | 56% | 0 | 0 | 3 | 17 | 18 | 29 | 8 | 3 | 0 | 0 | 1 | 6 | 3 | 11 | 56% (79 of 142) | 78 of 79 (99%) |
+| Kinnan | 142 | 21 | 15% | 0 | 0 | 0 | 0 | 0 | 5 | 8 | 5 | 2 | 1 | 0 | 7 | 6 | 10 | 15% (21 of 142) | 21 of 21 (100%) |
+| RogThras | 142 | 19 | 13% | 0 | 0 | 0 | 0 | 0 | 4 | 7 | 6 | 0 | 2 | 0 | 7 | 6 | 10 | 13% (19 of 142) | 19 of 19 (100%) |
+| Sisay | 142 | 23 | 16% | 0 | 0 | 0 | 0 | 2 | 3 | 7 | 5 | 4 | 1 | 1 | 7 | 5 | 11 | 16% (23 of 142) | 22 of 23 (96%) |
+
+### Interactive (ia): tr-r01 + tr-r02 to tr-r06
+
+| Deck | Seats | Wins | Rate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11+ | Median | Earliest | Latest | Share of the mode's wins | Wins by turn 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BlueFarm | 142 | 43 | 30% | 0 | 0 | 1 | 6 | 13 | 8 | 6 | 3 | 3 | 2 | 1 | 6 | 3 | 11 | 30% (43 of 141) | 42 of 43 (98%) |
+| Kinnan | 140 | 31 | 22% | 0 | 0 | 0 | 0 | 2 | 2 | 5 | 4 | 4 | 8 | 6 | 9 | 5 | 15 | 22% (31 of 141) | 25 of 31 (81%) |
+| RogThras | 140 | 31 | 22% | 0 | 0 | 0 | 0 | 3 | 1 | 4 | 8 | 6 | 3 | 6 | 8 | 5 | 12 | 22% (31 of 141) | 25 of 31 (81%) |
+| Sisay | 142 | 36 | 25% | 0 | 0 | 0 | 0 | 0 | 11 | 9 | 3 | 8 | 5 | 0 | 7 | 6 | 10 | 26% (36 of 141) | 36 of 36 (100%) |
 
 ### Wins / seats (median winning turn) by round
 
 #### gf
 
-| Deck | tr-r01g wins / seats (median) | tr-r02 wins / seats (median) |
-|---|---|---|
-| BlueFarm | 14 / 24 (6) | 13 / 24 (5) |
-| Kinnan | 2 / 24 (7.5) | 3 / 24 (6) |
-| RogThras | 5 / 24 (7) | 5 / 24 (8) |
-| Sisay | 3 / 24 (10) | 3 / 24 (7) |
+| Deck | tr-r01g wins / seats (median) | tr-r02 wins / seats (median) | tr-r03 wins / seats (median) | tr-r04 wins / seats (median) | tr-r05 wins / seats (median) | tr-r06 wins / seats (median) |
+|---|---|---|---|---|---|---|
+| BlueFarm | 14 / 24 (6) | 13 / 24 (5) | 12 / 23 (6) | 12 / 23 (5) | 13 / 24 (6) | 15 / 24 (5) |
+| Kinnan | 2 / 24 (7.5) | 3 / 24 (6) | 6 / 23 (7.5) | 3 / 23 (7) | 3 / 24 (8) | 4 / 24 (7) |
+| RogThras | 5 / 24 (7) | 5 / 24 (8) | 1 / 23 (7) | 4 / 23 (6.5) | 2 / 24 (7.5) | 2 / 24 (7.5) |
+| Sisay | 3 / 24 (10) | 3 / 24 (7) | 4 / 23 (7.5) | 4 / 23 (7.5) | 6 / 24 (7.5) | 3 / 24 (7) |
 
 #### ia
 
-| Deck | tr-r01 wins / seats (median) | tr-r02 wins / seats (median) |
-|---|---|---|
-| BlueFarm | 8 / 24 (6.5) | 7 / 24 (5) |
-| Kinnan | 5 / 22 (11) | 5 / 24 (10) |
-| RogThras | 5 / 24 (9) | 7 / 24 (8) |
-| Sisay | 5 / 22 (9) | 5 / 24 (9) |
+| Deck | tr-r01 wins / seats (median) | tr-r02 wins / seats (median) | tr-r03 wins / seats (median) | tr-r04 wins / seats (median) | tr-r05 wins / seats (median) | tr-r06 wins / seats (median) |
+|---|---|---|---|---|---|---|
+| BlueFarm | 8 / 24 (6.5) | 7 / 24 (5) | 10 / 24 (6) | 5 / 22 (6) | 6 / 24 (5) | 7 / 24 (5) |
+| Kinnan | 5 / 22 (11) | 5 / 24 (10) | 3 / 24 (7) | 8 / 22 (10) | 4 / 24 (8.5) | 6 / 24 (7.5) |
+| RogThras | 5 / 24 (9) | 7 / 24 (8) | 3 / 24 (11) | 3 / 20 (9) | 7 / 24 (9) | 6 / 24 (8) |
+| Sisay | 5 / 22 (9) | 5 / 24 (9) | 8 / 24 (7.5) | 6 / 24 (7) | 7 / 24 (6) | 5 / 24 (7) |
 
 
 ## (c) tr-r01 loss review by deck and mode
@@ -963,6 +1059,60 @@ First-pass reviewer verdicts (Sonnet agents) on the 144 losing seats of tr-r02, 
 
 Seats rated "none": 22 of 144.
 
+## (c3) Loss-review coverage, tr-r03 to tr-r06
+
+Counts of reviewed seats come from `runs/<round>/verdicts/*.jsonl`, losing seats from `runs/<round>/losses.json`. Reviews are first-pass Sonnet verdicts; the grouped findings are in `FINDINGS.md`. A deck is reviewed only on a build that changed it, so most rounds cover two decks.
+
+| Round | Deck | Mode | Losing seats | Reviewed | Not reviewed |
+|---|---|---|---|---|---|
+| tr-r03 | BlueFarm | gf | 11 | 11 | 0 |
+| tr-r03 | BlueFarm | ia | 14 | 14 | 0 |
+| tr-r03 | Kinnan | gf | 17 | 17 | 0 |
+| tr-r03 | Kinnan | ia | 21 | 21 | 0 |
+| tr-r03 | RogThras | gf | 22 | 0 | 22 |
+| tr-r03 | RogThras | ia | 21 | 0 | 21 |
+| tr-r03 | Sisay | gf | 19 | 0 | 19 |
+| tr-r03 | Sisay | ia | 16 | 0 | 16 |
+| tr-r03 | all (summed) | both | 141 | 63 | 78 |
+| tr-r04 | BlueFarm | gf | 11 | 0 | 11 |
+| tr-r04 | BlueFarm | ia | 17 | 0 | 17 |
+| tr-r04 | Kinnan | gf | 20 | 0 | 20 |
+| tr-r04 | Kinnan | ia | 14 | 0 | 14 |
+| tr-r04 | RogThras | gf | 19 | 19 | 0 |
+| tr-r04 | RogThras | ia | 17 | 17 | 0 |
+| tr-r04 | Sisay | gf | 19 | 19 | 0 |
+| tr-r04 | Sisay | ia | 18 | 18 | 0 |
+| tr-r04 | all (summed) | both | 135 | 73 | 62 |
+| tr-r05 | BlueFarm | gf | 11 | 11 | 0 |
+| tr-r05 | BlueFarm | ia | 18 | 18 | 0 |
+| tr-r05 | Kinnan | gf | 21 | 21 | 0 |
+| tr-r05 | Kinnan | ia | 20 | 20 | 0 |
+| tr-r05 | RogThras | gf | 22 | 0 | 22 |
+| tr-r05 | RogThras | ia | 17 | 0 | 17 |
+| tr-r05 | Sisay | gf | 18 | 0 | 18 |
+| tr-r05 | Sisay | ia | 17 | 0 | 17 |
+| tr-r05 | all (summed) | both | 144 | 70 | 74 |
+| tr-r06 | BlueFarm | gf | 9 | 0 | 9 |
+| tr-r06 | BlueFarm | ia | 17 | 0 | 17 |
+| tr-r06 | Kinnan | gf | 20 | 0 | 20 |
+| tr-r06 | Kinnan | ia | 18 | 0 | 18 |
+| tr-r06 | RogThras | gf | 22 | 22 | 0 |
+| tr-r06 | RogThras | ia | 18 | 0 | 18 |
+| tr-r06 | Sisay | gf | 21 | 0 | 21 |
+| tr-r06 | Sisay | ia | 19 | 0 | 19 |
+| tr-r06 | all (summed) | both | 144 | 22 | 122 |
+
+tr-r03: the RogThras and Sisay losses were deliberately NOT reviewed (superseded build, usage limit). tr-r04: the Blue Farm and Kinnan losses were not reviewed (policy). tr-r05: verdicts exist for Blue Farm and Kinnan only; RogThras and Sisay were not reviewed. tr-r06: verdicts exist for RogThras goldfish only.
+
+Reviewer category counts per round (first-pass, unverified):
+
+| Round | Verdicts | Categories |
+|---|---|---|
+| tr-r03 | 63 | development 23, none 8, mulligan 7, selection 7, mana_sequencing 5, self_inflicted 4, failed_execution 4, tutor_target 3, protection 1, missed_win 1 |
+| tr-r04 | 73 | development 18, mulligan 13, failed_execution 13, none 8, mana_sequencing 7, self_inflicted 5, selection 3, protection 3, missed_disruption 2, tutor_target 1 |
+| tr-r05 | 70 | development 21, failed_execution 13, mulligan 11, none 10, tutor_target 6, self_inflicted 3, protection 2, missed_win 2, mana_sequencing 1, missed_disruption 1 |
+| tr-r06 | 22 | development 7, tutor_target 6, none 4, mana_sequencing 3, failed_execution 1, mulligan 1 |
+
 ## (d) Games without a winner
 
 Not counted as losses. From `runs/tr-r01/report.json`.
@@ -972,7 +1122,16 @@ Not counted as losses. From `runs/tr-r01/report.json`.
 | tr-r01 | gf-seen-dup-Kinnan+RogThras | 20261218-075329-g01-edfe | failed | engine_stall | 34 |
 | tr-r01 | ia-seen-dup-Kinnan+Sisay | 20261218-080107-g01-0940 | timeout | max_decisions | 35 |
 
-tr-r01g: all 24 goldfish games had a winner; its 24 interactive games were not played (the report lists them as missing, not as games without a winner). tr-r02: none (48 of 48 games with a winner).
+tr-r01g: all 24 goldfish games had a winner; its 24 interactive games were not played (the report lists them as missing, not as games without a winner). tr-r02: none (48 of 48 games with a winner). tr-r03, tr-r04, tr-r05 and tr-r06 are in the table below (tr-r05 and tr-r06: none).
+
+From `runs/tr-r03/report.json` and `runs/tr-r04/report.json`. The tr-r04 games are the three winning RogThras token attacks whose turn was too long (F-113 in `FINDINGS.md`): two server exits and one watchdog kill. The tr-r03 stall and the tr-r01 stalls were probably the same thing (probable, not proven).
+
+| Round | Cell | Game | Status | Termination reason | Game turns |
+|---|---|---|---|---|---|
+| tr-r03 | gf-fresh-single | 20261218-105031-g04-652e | failed | engine_stall | 24 |
+| tr-r04 | gf-fresh-single | 20261218-123650-g04-81f0 | failed | process_exited | 33 |
+| tr-r04 | ia-seen-dup-BlueFarm+RogThras | 20261218-131506-g01-a34d | failed | engine_stall | 24 |
+| tr-r04 | ia-fresh-dup-Kinnan+RogThras | 20261218-131512-g01-26f8 | failed | process_exited | 21 |
 
 ## (e) By specialist
 
@@ -1021,24 +1180,30 @@ tr-r02 reviewer verdicts by the "responsible" field (first-pass, unverified). Th
 | tp-b1 | `2b42c295` | Round-1 build. | tr-r01 |
 | tp-b1g | `a304c9ed` | tp-b1 plus the goldfish guard (the reference counterspell and removal advisers must not act in goldfish mode). | tr-r01g |
 | tp-b2 | `0019fc3f` | tp-b1g + the channel-land label fix + the Kinnan Finale execution and cleanup discard order fix + the Sisay loop-to-Mount-Doom executor + a rig change: bridge decisions per turn 500 to 3000 and per seat 3000 to 9000 (Sisay's loop was being cut off by the rig). | tr-r02 |
-| tp-b3 | `9a657bb1` | tp-b2 + the lethal split attack (Kinnan sends attackers so that every killable opponent dies) + the Blue Farm Oracle and Consultation order under an opposing Teferi, Time Raveler. | not yet played |
+| tp-b3 | `9a657bb1` | tp-b2 + the lethal split attack (Kinnan sends attackers so that every killable opponent dies) + the Blue Farm Oracle and Consultation order under an opposing Teferi, Time Raveler. | not played on its own; inside tp-b4 (tr-r03) |
+| tp-b4 | `a60eaff8` | tp-b3 + the card-use bundle (Rain of Filth only in a verified win, goldfish never evokes Endurance or Subtlety, channel lands kept, Pact of Negation needs a payable upkeep) + the opening-hand keep rule (strict version, chained mulligans) + a verified own win is defended with a held counter and counters keep their target + the Sisay executor round-2 fixes (colours, payment prompts, Cradle fetch, Derevi target, stall guard). | tr-r03 |
+| tp-b5 | `d932f705` | tp-b4 + the goal-directed RogThras line table, loop executor, development planner and X-tutor payment + the Sisay development planner (power model, searched fetch plan, cast Sisay and use the search when payable). | tr-r04 (first run) |
+| tp-b5r | `7636dee7` | tp-b5 + rig change: the stall watchdog 5 to 20 minutes without a new turn (it had killed four legitimate long turns in tr-r04). Pilot code identical to tp-b5. | tr-r04 (four cells replayed: gf-fresh-single and three one-game dup cells) |
+| tp-b6 | `91adc253` | tp-b5r + the lethal split with few prompts (minimal declarations, one all-attack sweep, budget 40) + the Kinnan executor round-3 fixes (colour converters for Finale, first untap from other sources, no stolen Consultation, no free casts under Lavinia) + the keep rule loosened (no mulligan chains). | tr-r05 |
+| tp-b7 | `01d0f8c7` | tp-b6 + the RogThras lines round-4 fixes (Oboro and Talon payment, Finale not a small tutor, opposing locks read, Gamble and land sequencing, Ragavan hard-cast, Remora upkeep) + the Sisay planner and executor round-4 fixes (one fetch function for activation and prompt, land drop first, Mount Doom's zone read, The One Ring protection, City of Brass life). | tr-r06 |
+| tp-b8 | to be tagged (merged on cedh-agent-v1, last merge `ac78ee6`) | tp-b7 + the Blue Farm round-5 bundle (`dbbfba9`), the RogThras third pass (`6617107`: the planner holds a target line and emits a development step every turn; Zenith X, Squirrel engine readiness, Spellseeker targets) and the Kinnan round-5 fixes with a Kinnan development planner (`ac78ee6`: Tezzeret -X, harmless triggers, untap veto, Packbeast not a free source, bodies before Finale, Deafening Silence). | not yet played |
 
-The tag commits were read from the repository (`git rev-parse`); the tr-r01g and tr-r02 reports record `a304c9ed` and `0019fc3f` as their build heads.
+The tag commits were read from the repository (`git rev-parse`, `git log --merges`); the reports of tr-r01g to tr-r06 record the build heads in their manifests.
+
+Rig changes: per-turn bridge decision cap 500 to 3000 and per-seat cap 3000 to 9000 (tp-b2); stall watchdog 5 to 20 minutes (tp-b5r), after it killed four legitimate long turns in tr-r04; the earlier 'stalls' of tr-r01 and tr-r03 were probably the same thing (probable, not proven). The loop also stopped once on the account's weekly usage limit (18 Dec, mid round 6; resumed 19 Dec).
 
 ## (h) Targets
 
 Proposed by the overseer and approved by Joe on 18 Dec 2026: goldfish median winning turn — Blue Farm ≤5 (standing), Kinnan ≤5, RogThras ≤6, Sisay ≤6; 90% of wins by turn 10 for all four; share of goldfish wins — Blue Farm and Kinnan 20-35%, RogThras and Sisay 15-30%; share of interactive wins 20-30% each; measured cumulatively over at least four rounds.
 
-Not approved yet, so none of this is a pass or fail mark. Blue Farm's goldfish target (median winning turn 5 or better, 90% of wins by turn 10) already stood from Joe's decisions of 18 Dec 2026 (`PROGRAMME.md`). For orientation only, the valid data so far (two rounds of each mode, medians over few wins, see (b4)):
+The targets above were approved by Joe on 18 Dec 2026 (`PROGRAMME.md`) and are unchanged here. They are measured cumulatively over at least four rounds; six valid rounds now exist for each mode (goldfish: tr-r01g, tr-r02 to tr-r06; interactive: tr-r01, tr-r02 to tr-r06), so the figures below are the cumulative reading against them. Medians are over few wins and the rounds were played on different builds, see (b4).
 
-| Deck | Goldfish median winning turn: proposed | now | Goldfish wins by turn 10: proposed 90% | now | Goldfish share of wins: proposed | now | Interactive share of wins: proposed 20-30% | now |
+| Deck | Goldfish median winning turn: target | now | Goldfish wins by turn 10: target 90% | now | Goldfish share of wins: target | now | Interactive share of wins: target 20-30% | now |
 |---|---|---|---|---|---|---|---|---|
-| BlueFarm | 5 or better (standing) | 6 | 90% | 96% | 20-35% | 56% | 20-30% | 32% |
-| Kinnan | 5 or better | 7 | 90% | 100% | 20-35% | 10% | 20-30% | 21% |
-| RogThras | 6 or better | 8 | 90% | 100% | 15-30% | 21% | 20-30% | 26% |
-| Sisay | 6 or better | 9 | 90% | 83% | 15-30% | 12% | 20-30% | 21% |
-
-Measured cumulatively over at least four rounds; two valid rounds exist for each mode so far (goldfish: tr-r01g, tr-r02; interactive: tr-r01, tr-r02).
+| BlueFarm | 5 or better (standing) | 6 (not met) | 90% | 99% (met) | 20-35% | 56% (79 of 142; not met) | 20-30% | 30% (43 of 141; not met) |
+| Kinnan | 5 or better | 7 (not met) | 90% | 100% (met) | 20-35% | 15% (21 of 142; not met) | 20-30% | 22% (31 of 141; met) |
+| RogThras | 6 or better | 7 (not met) | 90% | 100% (met) | 15-30% | 13% (19 of 142; not met) | 20-30% | 22% (31 of 141; met) |
+| Sisay | 6 or better | 7 (not met) | 90% | 96% (met) | 15-30% | 16% (23 of 142; met) | 20-30% | 26% (36 of 141; met) |
 
 ## (f) LLM usage
 
