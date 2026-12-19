@@ -127,3 +127,17 @@ Double-click `C:\Users\joesa\Documents\Cursor\CommanderAILab-hgold2\Play Sisay G
 ### Running the script from a worktree
 `HUMAN_GOLDFISH_ROOT=<main checkout>` makes the script use that checkout's `runs\` (state and reviewed rounds), so a dev
 worktree's copy can work on the real state before it is merged.
+
+### Readiness gate
+`human-goldfish.cmd` refuses to start anything, and says the benchmark is not ready yet, while a `NOT-READY.txt` sits next
+to it (create it while preparing a set; delete it when `baseline` and `startcheck` pass). Benchmark 2's cmd also refuses
+while the main checkout's `scripts\human_goldfish.py` lacks the detached runner (`def cmd_run`), i.e. until this branch is
+merged, because the launcher always runs the main checkout's script.
+
+### Checks done for benchmark 2 (19 Dec 2026)
+- Engine copy against the live 0013 engine: the same two deals, four game turns each, on tp-b9. The decision streams of
+  every seat were identical, and every seat's opening hand equalled the original recording.
+- `baseline 1-5` recorded (private). No deal was replaced.
+- `startcheck 1-5`: the table is ready, the human config matches the baseline config, and the pinned engine is in use.
+- A closed-window test on a throwaway copy of the set. With the menu killed, the runner and the game kept going. With the
+  game window killed, the attempt was recorded as `interrupted` and the lock was cleared.
