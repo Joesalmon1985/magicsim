@@ -1531,8 +1531,11 @@ def next_step(b: Board, plan: Plan) -> Step | str:
             u = untap_step(b, line)
             if u is not None:
                 return u
-        if line:
-            return engine_step(b, line)
+        eline = line or engine_line(b)
+        if eline:
+            # the plan counted 0 iterations (its mana included the attackers': bench rog-routes-4 g01 row 614 abandoned
+            # here with the Witness loop running, and the reference spent Finale at X=41 for Shang-Chi)
+            return engine_step(b, eline)
         u = untap_step(b, line)
         return u if u is not None else "Finale cannot be paid yet without tapping its attackers, and no engine runs"
     if plan.kind == "win" and plan.finisher == "samut_squirrel_army":
@@ -1558,6 +1561,10 @@ def next_step(b: Board, plan: Plan) -> Step | str:
         s = squirrel_step(b, line, protect=True)
         if s is not None:
             return s
+        if b.choice(GIRL, "activate") is None and sum(b.pool.values()) >= 4 * max(1, plan.doublings):
+            # the pool already pays every activation but the engine does not offer it (bench rog-routes-4 g01: 850
+            # green floated, the loop ran on until the interaction cap): no more loop iterations for this finisher
+            return "Squirrel Girl's activation is not offered (the pool already pays it)"
         u = untap_step(b, line)
         if u is not None:
             return u
@@ -1973,12 +1980,17 @@ def _hold_stack(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommenda
     """Our loop's own object on top of the stack: let it resolve (no response from the reference's advisers)."""
     if not mem.get("active"):
         return []
-    top = ctx.view.stack[-1] if ctx.view.stack else None
-    if not isinstance(top, dict) or str(top.get("owner") or "") != ctx.view.me.name:
+    # every object on the stack is ours and one of them is the loop's (the records list the top first, I-024, so the
+    # whole stack is read: bench rog-routes-4 chatterstorm-finale-blockers row 659 cast Nature's Rhythm, the reference's,
+    # with Snap under one of our own triggers)
+    stack = [it for it in (ctx.view.stack or []) if isinstance(it, dict)]
+    if not stack or any(str(it.get("owner") or it.get("controller") or "") != ctx.view.me.name for it in stack):
         return []
-    src = str(top.get("source_card") or top.get("name") or "")
-    if src in (SNAP, WITNESS, OBORO, TALON, GIRL, THRASIOS, FINALE, SAMUT, NANTUKO, CANDELABRA, MAGUS, CHATTERSTORM,
-               "Veil of Summer", "Silence") or src == str((mem.get("step") or {}).get("card") or "~"):
+    loop = (SNAP, WITNESS, OBORO, TALON, GIRL, THRASIOS, FINALE, SAMUT, NANTUKO, CANDELABRA, MAGUS, CHATTERSTORM,
+            "Veil of Summer", "Silence", str((mem.get("step") or {}).get("card") or "~"))
+    src = next((str(it.get("source_card") or it.get("name") or "") for it in stack
+                if str(it.get("source_card") or it.get("name") or "") in loop), "")
+    if src:
         return [spec.rec({"choice": "no"}, SCORE, f"rog lines: let {src} resolve", csi_level=3)]
     return []
 

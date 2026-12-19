@@ -457,3 +457,51 @@ def test_talon_gates_does_not_phase_out_our_dig_outlet():
     assert row["decision"]["choice"] == _legal(row, "Thrasios, Triton Hero")
     d = _agent(row, GOLDFISH).decide(_req(row))
     assert d.params.get("choice") in ("no", None), d.params
+
+
+# ---- bench rog-routes-4 (rebuilt engine, patch 0013) -------------------------------------------------------------------------
+
+def test_our_trigger_above_snap_does_not_hand_priority_to_the_reference():
+    """chatterstorm-finale-blockers row 659: with Snap on the stack under one of our own triggers (the records list
+    the top first), the reference cast Nature's Rhythm mid-loop. Every object on the stack is ours and one is the
+    loop's: pass."""
+    row = ROWS["13f8-471"]
+    a = _agent(row, INTERACTIVE)
+    a.config.params["rog_draw_deck"] = 0
+    a.decide(_req(row, seq=1))
+    r = copy.deepcopy(row)
+    me = _me(r)["name"] if "name" in _me(r) else r["player"]
+    r["message"] = "Play instants and activated abilities"
+    r["observation"]["stack"] = [
+        {"owner": me, "name": "Valley Floodcaller", "source_card": "Valley Floodcaller",
+         "ability_text": "Whenever you cast a noncreature spell, ..."},
+        {"owner": me, "name": "Snap", "source_card": "Snap"}]
+    d = a.decide(_req(r, seq=2))
+    assert d.params.get("choice") == "no" and "let Snap resolve" in d.rationale, d.rationale
+
+
+def test_the_army_stops_looping_when_squirrel_girl_is_not_offered():
+    row = _candelabra_army()
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if "Squirrel Girl" not in c["name"]]
+    _me(row)["mana_pool"] = {"G": 100}
+    b, _ = _spy_board(_agent(row, INTERACTIVE), row)
+    plan = rog.Plan("win", "witness_snap_cradle", "samut_squirrel_army", "", doublings=2)
+    out = rog.next_step(b, plan)
+    assert isinstance(out, str) and "not offered" in out, out
+
+
+def test_finale_with_zero_iterations_runs_the_engine_when_unpayable():
+    """chatterstorm-finale-blockers row 614: the Finale plan counted 0 iterations (its mana included the attackers'),
+    Finale could not be paid without them, and the step said 'no engine runs' with the Witness loop on the battlefield;
+    the reference then spent Finale at X=41 for Shang-Chi. The loop on the battlefield makes the mana."""
+    row = ROWS["13f8-471"]
+    b, _ = _spy_board(_agent(row, INTERACTIVE), row)
+    b.cushion = {"off": True}
+    b.dig = None
+    orig = rog.finale_payment
+    rog.finale_payment = lambda *a, **k: None
+    try:
+        out = rog.next_step(b, rog.Plan("win", "", "finale_haste", "", x=27))
+    finally:
+        rog.finale_payment = orig
+    assert not isinstance(out, str) and out.kind in ("snap", "witness"), out
