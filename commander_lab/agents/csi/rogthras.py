@@ -3160,7 +3160,22 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 and "from your hand" not in str(r).lower() for r in e.get("rules") or [])
             return x.get("action") == "land" or n in keep or bool(mana_card(b, n)) or n in REDUCERS or ramp or (
                 best.line in CRADLE_LINES and best.deficit > 0 and _is_creature(b, n) and _mv(b, n) <= 2)
+        stray = [x for x in others if not useful(x) and x.get("action") == "cast"]
         others = [x for x in others if useful(x)]
+        if others and stray and c is not None:
+            # the reference would choose among both (tr-r08fix c11b replay T6: Rhystic Study before Wild Growth and
+            # the dig): the planner casts the development permanent itself (a land, mana, a cost reducer or the cheap
+            # body), so the rest of the turn's mana stays for the digs
+            for x in others:
+                n = str(x.get("name"))
+                if n in (FINALE, SNAP, GAMBLE, CHATTERSTORM) or x.get("action") not in ("cast", "land"):
+                    continue
+                if x.get("action") == "land":
+                    return done(act_of(x, None), f"play {n} (development before the digs)", f"land {n}")
+                px = pay(b, _cost_of(b, n)) if not noncreature_ok(b, n) else None
+                if px is not None:
+                    return done(act_of(x, px), f"cast {n} (development before the digs; not {stray[0].get('name')})",
+                                f"cast {n}")
     if c is not None and not others:
         u = untap_step(b) if best is not None and best.missing and b.creatures >= 3 and \
             ctx.p("rog_dig_first", 1) else None

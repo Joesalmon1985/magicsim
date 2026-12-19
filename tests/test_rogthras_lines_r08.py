@@ -206,3 +206,12 @@ def test_e91e_candelabra_untaps_cradle_before_the_digs():
     assert _name(row, d) == "Candelabra of Tawnos", d.rationale
     assert _plan(d)["develop"]["next"] == "untap for digs"
     assert a.memory.__dict__[rog.MEM]["untap"]["card"] == "Candelabra of Tawnos"
+
+
+def test_cf0c_the_planner_casts_the_development_permanent_before_the_reference_strays():
+    """cf0c seat 2 row 162 (the c11b seed replayed on c66d467, T6): the Oboro line one draw short, Wild Growth (ramp)
+    castable beside Rhystic Study and Elvish Spirit Guide. The dig waited for the 'useful' Wild Growth, the planner
+    left the choice to the reference, and it cast Rhystic Study. Now the planner casts Wild Growth itself."""
+    row, d, _ = _decide("cf0c-162")
+    assert _recorded_name(row) == "Rhystic Study"
+    assert _name(row, d) == "Wild Growth", d.rationale
