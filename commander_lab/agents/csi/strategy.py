@@ -193,25 +193,30 @@ def _through(powers: list[int], blockers: int) -> int:
 
 
 def our_lethal_attack(view: Any) -> tuple[str, int, int] | None:
-    """Before our combat: our untapped creatures able to attack now kill every opponent still alive, so the attack
-    wins the game. Each untapped opposing creature blocks our biggest attacker left, wherever it is (no evasion or
-    trample counted); with several opponents the damage through must cover all their lives together. Killing one
-    of several is not a win and does not hold the turn's plays (pod round 5 review: Sisay's g15 loop would have
-    been held for an attack on RogThras with Kinnan at 34). (opponents, damage, total life) or None."""
+    """Before our combat: our untapped creatures able to attack now kill EVERY opponent still alive, so the attack
+    wins the game. Lethal across a table means each opponent takes at least its own life from attackers assigned to
+    it (an attacker attacks one player and its damage is not split), after that opponent's untapped blockers stop the
+    biggest attackers they legally can. The assignment is combat.py's lethal split allocation (the same one that
+    declares the attack), so the guard and the declaration agree. Killing only some of the opponents is not a win and
+    does not hold the turn's plays (pod round 5 review: Sisay's g15 loop would have been held for an attack on
+    RogThras with Kinnan at 34; scenario runs selvala-s2/-s3: "16 through against life 15" summed three lives of 5,
+    the split killed two and the third survived). (opponents, damage assigned, total life) or None."""
     if not getattr(view, "my_turn", False) or not getattr(view, "precombat", False):
         return None
-    ready = [_power(p) for p in view.me.battlefield if getattr(p, "is_creature", False) and not p.tapped
+    from . import combat
+    ready = [p for p in view.me.battlefield if getattr(p, "is_creature", False) and not p.tapped
              and "defender" not in getattr(p, "keywords", set())
-             and (not getattr(p, "summoning_sick", False) or "haste" in getattr(p, "keywords", set()))]
+             and (not getattr(p, "summoning_sick", False) or "haste" in getattr(p, "keywords", set()))
+             and combat._dmg(p) > 0]
     alive = [o for o in view.opponents if getattr(o, "alive", True) and int(getattr(o, "life", 0) or 0) > 0]
-    if not ready or not alive:
+    if not ready or not alive or len(alive) > combat.MAX_OPPONENTS:
         return None
-    life = sum(int(o.life) for o in alive)
-    blockers = sum(1 for o in alive for p in o.battlefield if getattr(p, "is_creature", False) and not p.tapped)
-    dmg = _through(ready, blockers)
-    if dmg < life:
+    ready.sort(key=combat._dmg, reverse=True)
+    alloc = combat._allocate(ready, tuple(sorted(alive, key=lambda o: o.life)))
+    if alloc is None:
         return None
-    return (", ".join(o.name for o in alive), dmg, life)
+    dmg = sum(combat._dmg(p) for o in alive for p in alloc[o.name])
+    return (", ".join(o.name for o in alive), dmg, sum(int(o.life) for o in alive))
 
 
 def combat_threats(view: Any) -> list[Threat]:

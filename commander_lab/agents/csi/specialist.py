@@ -715,6 +715,13 @@ class CsiSpecialist(Specialist):
         if hit is None:
             return []
         opp, dmg, life = hit
+        # a running combo loop whose own simulation kills every opponent is never held for an attack (scenario runs
+        # selvala-s2/-s3: the guard held the Mount Doom loop for an attack that left one opponent alive)
+        from . import sisay_convert
+        mem = ctx.memory.__dict__.get(sisay_convert.MEM) or {}
+        if mem.get("active") and str(mem.get("plan") or "").startswith("kills every opponent") \
+                and mem.get("key") == [ctx.view.turn, str(ctx.req.active_player or "")]:
+            return []
         cat = getattr(ctx, "catalogue", None) or {}
 
         def paid(c: dict) -> bool:
