@@ -117,7 +117,11 @@ def test_iii_no_lethal_split_is_the_unchanged_decision():
     for atk, tgt in (("4c45-129", "4c45-130"), ("4c45-173", "4c45-174")):
         a = _agent("sisay", "Sisay")
         d = a.decide(_req(ROWS[atk], "Sisay"))
-        assert d.params == ROWS[atk]["decision"], d.rationale
+        if "engine guard" in d.rationale:
+            # engine_guard (F-087): the reference attack minus a line piece (Marvin, 1/1) a blocker would kill
+            assert ROWS[atk]["decision"] == {"attackers": "all"} and d.params["attackers"] not in ("", "all"), d.params
+        else:
+            assert d.params == ROWS[atk]["decision"], d.rationale
         assert "lethal split" not in d.rationale
         t = a.decide(_req(ROWS[tgt], "Sisay"))
         assert t.params == ROWS[tgt]["decision"], t.rationale

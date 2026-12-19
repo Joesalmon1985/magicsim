@@ -94,7 +94,7 @@ class CsiSpecialist(Specialist):
         if ctx.kind in ("attackers", "attack_target"):
             # kill-the-table split (combat.py): both pilot configs, goldfish and interactive
             from . import combat
-            return combat.evaluate(self, ctx) + (self._sisay_dev(ctx) if ctx.kind == "attackers" else [])
+            return combat.evaluate(self, ctx) + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
         if ctx.kind == "ask":
             # shared by every deck, with or without the card model
             m = SAC_OR_PAY.match(ctx.req.message or "")
@@ -695,6 +695,11 @@ class CsiSpecialist(Specialist):
         (sisay_convert.py; training round 1, Sisay 29ce, c617, 7e00, 3ac3)."""
         from . import sisay_convert
         return sisay_convert.evaluate(self, ctx)
+
+    def _engine_guard(self, ctx: Context) -> list[Recommendation]:
+        """Engine and win-line pieces do not attack into blockers that kill them (engine_guard.py, F-087)."""
+        from . import engine_guard
+        return engine_guard.evaluate(self, ctx)
 
     def _sisay_dev(self, ctx: Context) -> list[Recommendation]:
         """Sisay's development plan towards the loop board (sisay_dev.py; training round 2 F-061, F-062, F-067)."""

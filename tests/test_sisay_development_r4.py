@@ -109,10 +109,11 @@ def test_the_rest_attack_without_sisay():
 
 def test_no_guard_when_no_blocker_can_kill_her():
     """gf g01-d714 Sisay2 row 110 (reviewer: 'Sisay died'): the blockers took Selvala (row 115) and Sisay is still on
-    the battlefield at row 116. No defending creature can kill her, so the attack stands."""
+    the battlefield at row 116. No defending creature can kill her, so she still attacks. Selvala (a line piece,
+    2/3, with Subtlety 3/3 untapped: the very blocker that took her) now stays home (engine_guard, F-087)."""
     row = _row("d714-110x")
     d, _ = _decide(row)
-    assert d.params == row["decision"]
+    assert d.params == {"attackers": "p8"}, (d.params, d.rationale)
 
 
 # ---- S4: the goal test is the executor's own simulation -----------------------------------------------------------
