@@ -27,6 +27,7 @@ step, turns to engine.
 3. Find a missing outlet in this order: cast Thrasios; cast an affordable creature tutor.
 4. While a step exists, speculative digs are vetoed at level 4 (Prophet of Distortion, Faerie Mastermind, Thrasios
    without the engine, Kinnan's dig). With no step, Kinnan's dig is used while a piece is missing.
+   When a land drop is open, the land comes first (untapped lands before tapped ones), and then the step.
 5. Every library search takes the nearest missing piece. Finale's search during the loop takes a flyer.
 6. Under Deafening Silence, the turn's one noncreature spell belongs to the plan: Finale with the engine live, else
    the monolith, else its tutor. Other noncreature casts get a level-2 veto.

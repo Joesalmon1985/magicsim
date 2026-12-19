@@ -111,8 +111,14 @@ def test_k7_check_win_counts_the_untap_against_finale_green():
 
 def test_k8_kinnan_digs_for_the_outlet():
     row = ROWS["k8_d9f0_139"]
-    d, _ = _decide(row)
-    assert _name_of(row, d) == "Kinnan, Bonder Prodigy"
+    d, agent = _decide(row)
+    # a land drop is open: the land first (not Hullbreaker Horror, as recorded), then the dig
+    assert row["legal"]["choices"][[c.get("action") for c in row["legal"]["choices"]].index("land")]
+    assert d.params["choice"] in {c["id"] for c in row["legal"]["choices"] if c.get("action") == "land"}
+    after = copy.deepcopy(row)
+    after["legal"]["choices"] = [c for c in after["legal"]["choices"] if c.get("action") != "land"]
+    d, _ = _decide(after, agent)
+    assert _name_of(after, d) == "Kinnan, Bonder Prodigy"
     kd = _details(d)["kinnan_dev"]
     assert kd["missing"] == ["outlet"] and kd["next"] == "activate Kinnan's dig"
     assert set(kd) >= {"line", "missing", "next", "turns_to_engine"}

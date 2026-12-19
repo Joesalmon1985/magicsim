@@ -323,6 +323,15 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if c is None:
         _record(ctx, p)
         return []
+    lands = [x for x in ctx.choices or [] if x.get("action") == "land"]
+    if lands and not p["next"].startswith(f"activate {TEZZERET}"):
+        # the land drop first, then the step: the land's mana may pay it (tr-r05 scan, ab59 r92 dug before Tropical
+        # Island); an untapped land before one that enters tapped
+        cat = getattr(ctx, "catalogue", None) or {}
+        land = min(lands, key=lambda x: bool((cat.get(_name(x)) or {}).get("enters_tapped")))
+        _record(ctx, p, acted=f"play {_name(land)}, then {p['next']}")
+        return [spec.rec({"choice": choice_key(land)}, STEP, f"kinnan dev: play {_name(land)} before {p['next']}",
+                         csi_level=5)]
     _record(ctx, p, acted=p["next"])
     out: list[Recommendation] = []
     if p["next"].startswith(f"activate {TEZZERET}"):
