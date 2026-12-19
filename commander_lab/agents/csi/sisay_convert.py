@@ -523,6 +523,13 @@ def _blink_mana(m: Model, st: Sim) -> int:
     return sum(st.pool.values()) + sum(_yield(s) for s in m.sources if _rep_ready(m, st, s))
 
 
+def _spare_mana(m: Model, st: Sim) -> int:
+    """``_blink_mana`` plus the untapped usable one-mana sources (what ``_pay`` can tap for a blink's {3})."""
+    ones = sum(1 for s in m.sources if s.kind == "one" and s.usable and s.pid not in st.tapped
+               and not (s.pain and (st.life if st.life != 99 else m.life) - 1 <= m.floor))
+    return _blink_mana(m, st) + ones
+
+
 def _missing(m: Model, st: Sim, colours: str) -> list[str]:
     """The colours of ``colours`` that neither the pool nor an untapped one-mana source can pay (one source one
     colour, narrow sources first)."""
@@ -764,8 +771,11 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
             p = _pay(m, probe, "WUBRG", 0, set())
             # not when the fetch leaves no mana for the next blink while blinking first would (I-037, line bench run
             # sisloop3 row 33: WUBRG floating, Selvala tapped; the fetch emptied the pool and the loop never started)
-            if p is not None and st.budget >= COST["fetch"] and (_blink_mana(m, probe) >= BLINK
-                                                                 or _blink_mana(m, st) < BLINK):
+            # the untapped one-mana sources count too (scenario hg2-g3-emiel-selvala, run hg2s3-g3b row 6: Selvala
+            # tapped, the pool empty, five lands and creatures untapped; the fetch took all five and the first blink,
+            # which would have untapped Selvala through Derevi, was never paid)
+            if p is not None and st.budget >= COST["fetch"] and (_spare_mana(m, probe) >= BLINK
+                                                                 or _spare_mana(m, st) < BLINK):
                 _pay(m, st, "WUBRG", 0, set())
                 st.doom, st.budget = "ready", st.budget - COST["fetch"]
                 st.steps.append(("fetch", p[0], p[1], DOOM))
@@ -939,6 +949,12 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             return [spec.rec({"choice": choice_key(c)}, 450.0, f"sisay convert: untap our {c.get('name')}",
                              csi_level=3)]
         return []
+    if ctx.kind == "ask" and "pay {g/w}" in msg and "+1/+1 counter" in msg:
+        # Emiel's "you may pay {G/W}" for a counter, on the loop board, outside a running conversion too: the mana is
+        # the loop's (scenario hg2-g3-emiel-selvala, run hg2s3-g3a rows 5-7: answered yes with Derevi and Loki's
+        # Scepter, the loop's first blink was then unaffordable and the turn passed)
+        return [spec.rec({"choice": "no"}, 450.0, "sisay convert: Emiel's counter declined on the loop board: the "
+                         "mana is the loop's", csi_level=3)]
     if ctx.kind == "ask" and (mem.get("active") or mem.get("steps")):
         for frag, ans in TRIGGER_ANSWERS.items():
             if frag in msg:
@@ -974,8 +990,16 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         # g03-7d53 turns 8 and 10: 'kills every opponent' on every row while the remaining blinks stayed near 107
         # for 75 cycles (the untaps were landing on an opponent's permanent); a stalled plan is abandoned
         score = (-m.need, m.doom != "absent", -plan.blinks)
+        prev = mem.get("prev")
+        mem["prev"] = list(score)
         if mem.get("best") is None or tuple(score) > tuple(mem["best"]):
             mem["best"], mem["since"] = list(score), 0
+        elif prev is not None and tuple(score) > tuple(prev) and mem.get("reanchors", 0) < 3 \
+                and tuple(score[:2]) == tuple(mem["best"][:2]):
+            # a re-plan raised the remaining blinks (scenario hg2-g3-emiel-selvala run hg2s3-g3c rows 990-1181: 37
+            # estimated, then 61 once the pool was spent, then falling by one a blink to 47 when patience ran out
+            # with 13 pings to go): measure progress from the new estimate, a few times a turn at most
+            mem["best"], mem["since"], mem["reanchors"] = list(score), 0, mem.get("reanchors", 0) + 1
         else:
             mem["since"] = mem.get("since", 0) + 1
         if mem.get("since", 0) > int(ctx.p("sisay_convert_patience", 15)):

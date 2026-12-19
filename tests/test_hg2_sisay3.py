@@ -79,3 +79,32 @@ def test_starting_town_after_turn_three_is_a_tapped_land():
     h = NS(name="Starting Town", rules=["{this} enters tapped unless it's your first, second, or third turn of the game."])
     assert early_untapped(NS(view=NS(turn=3)), h)
     assert not early_untapped(NS(view=NS(turn=4)), h)
+
+
+# ---- the owner's turn-4 board (scenario hg2-g3-emiel-selvala): Emiel + Derevi + Selvala, Mount Doom in the library ----
+
+def _convert_agent(row):
+    a = _agent(row, "sisay", CFG)
+    a.config.params["sisay_convert_budget"] = 2990
+    return a
+
+
+def test_emiel_counter_declined_on_the_loop_board():
+    """Row 5: Emiel's 'Pay {G/W} and put a +1/+1 counter' was answered yes, tapping Derevi and Loki's Scepter (the
+    first blink's mana). On the loop board the mana is the loop's: no."""
+    row = ROWS["sc-5"]
+    d = _convert_agent(row).decide(_req(row))
+    assert d.params == {"choice": "no"}, d.rationale
+    assert "Emiel's counter declined" in d.rationale
+
+
+def test_loop_started_before_fetching_mount_doom():
+    """Row 6: Selvala tapped, the pool empty, Bayou, Plateau, Volcanic Island, Derevi and Loki's Scepter untapped,
+    Mount Doom in the library. Sisay's search for Doom took all five ('does not kill: ... no mana for the next
+    blink') and the loop never started. Now Emiel blinks Derevi first, Derevi untaps Selvala (7 for {G}: net +3 a
+    blink), and the plan kills every opponent."""
+    row = ROWS["sc-6"]
+    assert "mana_plan" in row["decision"] and row["decision"]["choice"] == "p20"     # Sisay's search
+    d = _convert_agent(row).decide(_req(row))
+    assert d.params["choice"] == "p13", d.rationale                                   # Emiel
+    assert "blink Derevi, untap Selvala" in d.rationale and "kills every opponent" in d.rationale, d.rationale
