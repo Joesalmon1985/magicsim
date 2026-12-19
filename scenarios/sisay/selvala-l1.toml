@@ -1,0 +1,15 @@
+line = "derevi_emiel_selvala"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Selvala converter: Derevi, Emiel, Selvala (X = Sisay's power), Mount Doom in the library, no Cradle, no Bloom Tender; opponents at 12, 12 and 30: the lethal-hold guard (sums the living opponents' lives against the attack) stays out until one opponent is left, and that attack is lethal"
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+life = 40
+[position.BlueFarm]
+life = 12
+[position.Kinnan]
+life = 12
+[position.RogThras]
+life = 30

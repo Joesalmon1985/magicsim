@@ -611,7 +611,8 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
                else f"Mount Doom is not in the library (it is in our {m.doom_gone})" if m.doom_gone
                else "Sisay is not on the battlefield or her power does not reach Mount Doom")
         return done(False, f"no outlet: Mount Doom is not on the battlefield and {why}", no_outlet=True)
-    if (not any(s.kind != "one" and s.usable and _yield(s) > BLINK for s in m.sources) and m.can_fetch
+    if (not any(s.kind != "one" and s.usable and _yield(s) > BLINK and (not s.cost or _can_pay(m, st, s.cost, 0))
+                for s in m.sources) and m.can_fetch
             and m.cradle_in_library and m.creatures > BLINK and not any(s.kind == "cradle" for s in m.sources)
             and st.budget >= COST["fetch"]):
         # no net-positive source: Sisay finds Gaea's Cradle first (legendary land, mana value 0; it enters

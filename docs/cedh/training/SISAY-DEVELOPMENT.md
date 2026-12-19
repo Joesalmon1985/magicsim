@@ -101,12 +101,15 @@ board is taken only when the same search without Selvala goals finds no Gaea's C
 Evidence: the line bench scenario `scenarios/sisay/selvala-l1.toml` (Derevi, Emiel, Selvala, Lotho, Magda, Sisay at
 power 7, three lands, Mount Doom in the library) run through XMage: the bridge tapped Selvala inside Emiel's payment,
 the split answers were accepted and the engine's pool after each matched the plan (three black eaten); Sisay fetched
-Mount Doom with Selvala's colours and the loop pinged. Tests: `tests/test_sisay_selvala.py` (fixture
+Mount Doom with Selvala's colours and the loop pinged (run selvala-s4, opponents at 12, 12 and 30: one fetch, 36
+blinks, 23 split answers, 14 pings killed the two at 12, and the attack finished the third at 16 on turn 1; 489
+decisions, no engine errors). When Selvala's {G} cannot be paid at the start, Gaea's Cradle is still fetched first as
+before. Tests: `tests/test_sisay_selvala.py` (fixture
 `tests/fixtures/sisay-selvala.json`, rows with `_source`).
 
 Not handled: Selvala tapped inside a ping's or a search's payment; Agatha's Soul Cauldron's "spend mana as though it
 were mana of any color" for her {G}; the lethal-hold guard (`_lethal_hold`, a level-3 veto) overrides the executor
-when it thinks the attack is lethal (in the first scenario run, opponents at 5: "16 through against life 15" summed
+when it thinks the attack is lethal (scenario run selvala-s2, opponents down to 5 each: "16 through against life 15" summed
 the three life totals, the split killed two of three, and the last kill came next turn).
 
 ## Size scan
