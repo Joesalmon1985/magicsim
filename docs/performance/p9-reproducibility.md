@@ -250,7 +250,7 @@ turn 23 against Kinnan on turn 25; Sisay on turn 28 against BlueFarm on turn 27)
 **Result:** each player now has their own seeded generator for everything that concerns their own cards. When one
 seat's decision changes, the other seats' shuffles and draws stay the same. They change only when the game itself
 changes for them, through an opponent's card or the game ending at another time. Same seed and same build still replay
-exactly: two pairs, both identical in strict order.
+exactly: 5 of 5 replayed goldfish pairs were identical in strict order.
 
 **Why.** The acceptance gate (`scripts/accept_gate.py`) replays the same 12 goldfish games on two builds. Before 0014
 all randomness came from one game-wide stream (`RandomUtil`, patch 0004). If one seat drew one more random number,
@@ -298,7 +298,7 @@ two traces seat by seat: how many shuffles and draws match before the first diff
 player names from another trace, for traces made with `perPlayer=false`, which have no `seat` lines.
 
 **Evidence.** Engine copy with 0001-0014 (`mage-bench-det`, the lab at `wip/seat-rng`), `gf-seen-single` game 1
-(sim seed 1716, game seed 415447270, seats BlueFarm, Kinnan, RogThras, Sisay), `PYTHONHASHSEED=0`,
+(sim seed 1716, game seed 40155333, seats BlueFarm, Kinnan, RogThras, Sisay), `PYTHONHASHSEED=0`,
 `COMMANDER_LAB_DETERMINISTIC=1`. The forced change is a copy of `csi-001-goldfish.toml` for BlueFarm only, with
 `csi_mull_free = 0`, so BlueFarm takes the free mulligan on its first decision (in the base game it keeps). Run
 folders `runs/tr-seatrng-*`, traces and configs in `runs/tr-seatrng/`.
@@ -306,6 +306,7 @@ folders `runs/tr-seatrng-*`, traces and configs in `runs/tr-seatrng/`.
 | Runs | Change | Result |
 |---|---|---|
 | A, B | none (0014) | `compare_games --strict`: **IDENTICAL**, 280 of 280 decisions (BlueFarm wins, turn 11). Traces identical for all four seats |
+| R1, R2 | none (0014), all three `gf-seen-single` games (game seeds 40155333, 415447270, 743623164) | `--strict`: **IDENTICAL**, 3 of 3 games (280, 221 and 298 decisions) |
 | F, F2 | none (both with BlueFarm's free mulligan) | `--strict`: **IDENTICAL**, 6,630 of 6,630 decisions (Sisay wins, turn 30). Traces identical: 24, 34, 30 and 26 events |
 | A, F | BlueFarm takes the free mulligan (0014) | BlueFarm differs from its first decision. **Kinnan, RogThras, Sisay: every shuffle and draw identical** over the whole of A (28, 20 and 10 events; F goes on to turn 30). Their own choices (non-pass decisions, choices by card name) stay the same until an opponent acts differently. Kinnan's first different decision is on turn 2: in A, BlueFarm's Intuition makes Kinnan pick a card for BlueFarm. RogThras (14 of 14) and Sisay (6 of 6) match over all of A |
 | F, H | BlueFarm also mulligans to six in H (0014) | Kinnan identical over 30 events and Sisay over 14 (all of H: BlueFarm wins on turn 19). RogThras matches 23 of 26 events and its own choices until turn 4. There, in H, it casts Borne Upon a Wind in a position that differs from F's, and the spell draws a card. That is an interaction, not the random stream |
