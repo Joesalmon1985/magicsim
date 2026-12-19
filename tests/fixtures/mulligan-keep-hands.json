@@ -1,0 +1,2025 @@
+{
+ "rogthras-4bd2-colourless-paid-seven": {
+  "deck": "rogthras",
+  "agent": "csi-001-basic-goldfish",
+  "expect": "yes",
+  "recorded": "yes",
+  "run": "tr-r07-gf-fresh-dup-BlueFarm+RogThras/20261219-105303-g01-4bd2",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-105303-g01-4bd2",
+   "decision_id": "20261219-105303-g01-4bd2:s0:00002",
+   "ts": "2026-12-19T10:53:09.251+00:00",
+   "seat": 0,
+   "player": "RogThras2",
+   "player_type": "competitive",
+   "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 16,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "name": "RogThras2",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "name": "Emergence Zone",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}.",
+         "{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+        ],
+        "id": "p47"
+       },
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Fierce Guardianship",
+        "rules": [
+         "If you control a commander, you may cast this spell without paying its mana cost.",
+         "Counter target noncreature spell."
+        ],
+        "id": "p48"
+       },
+       {
+        "mana_cost": "{X}{G}{G}",
+        "name": "Finale of Devastation",
+        "rules": [
+         "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+        ],
+        "id": "p49"
+       },
+       {
+        "mana_cost": "{1}{U}",
+        "name": "Snap",
+        "rules": [
+         "Return target creature to its owner's hand. Untap up to two lands."
+        ],
+        "id": "p50"
+       },
+       {
+        "name": "Taiga",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {G}.",
+         "{T}: Add {R}."
+        ],
+        "id": "p51"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Training Grounds",
+        "rules": [
+         "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+        ],
+        "id": "p52"
+       },
+       {
+        "mana_cost": "{X}{U}{U}",
+        "name": "Wan Shi Tong, Librarian",
+        "rules": [
+         "Flash",
+         "Flying",
+         "Vigilance",
+         "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+         "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+        ],
+        "power": "1",
+        "id": "p53",
+        "toughness": "1"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm1",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "name": "BlueFarm2",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras1",
+      "library_size": 91,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "name": "Emergence Zone",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {C}.",
+       "{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+      ]
+     },
+     {
+      "mana_cost": "{2}{U}",
+      "name": "Fierce Guardianship",
+      "rules": [
+       "If you control a commander, you may cast this spell without paying its mana cost.",
+       "Counter target noncreature spell."
+      ]
+     },
+     {
+      "mana_cost": "{X}{G}{G}",
+      "name": "Finale of Devastation",
+      "rules": [
+       "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+      ]
+     },
+     {
+      "mana_cost": "{1}{U}",
+      "name": "Snap",
+      "rules": [
+       "Return target creature to its owner's hand. Untap up to two lands."
+      ]
+     },
+     {
+      "name": "Taiga",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {G}.",
+       "{T}: Add {R}."
+      ]
+     },
+     {
+      "mana_cost": "{U}",
+      "name": "Training Grounds",
+      "rules": [
+       "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+      ]
+     },
+     {
+      "mana_cost": "{X}{U}{U}",
+      "name": "Wan Shi Tong, Librarian",
+      "rules": [
+       "Flash",
+       "Flying",
+       "Vigilance",
+       "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+       "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+      ],
+      "power": "1",
+      "toughness": "1"
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "csi: L4 protection: [csi] keep rule [colours]: mulligan: the colours this hand makes cast nothing in it (2 mana land(s) of 2, rocks/dorks by turn 2: none, colours: RG); [cedh_mulligan] mulligan: 2 lands, 0 fast mana/dorks, 1 tutors, 1 interaction, 1 engines, 1 pieces of one line, too few mana sources (score -4.0 vs 2.0); [mulligan] keep: 2 lands, 0 cheap ramp, 5 cheap spells",
+   "latency_ms": 7.0,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "sisay-8641-one-lander-hierarch": {
+  "deck": "sisay",
+  "agent": "csi-001-basic-goldfish",
+  "expect": "yes",
+  "recorded": "yes",
+  "run": "tr-r07-gf-fresh-dup-BlueFarm+Sisay/20261219-105430-g01-8641",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-105430-g01-8641",
+   "decision_id": "20261219-105430-g01-8641:s2:00003",
+   "ts": "2026-12-19T10:54:37.203+00:00",
+   "seat": 2,
+   "player": "Sisay1",
+   "player_type": "competitive",
+   "commander": "Sisay, Weatherlight Captain",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 16,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay1",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{3}{U}{U}",
+        "name": "Force of Will",
+        "rules": [
+         "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+         "Counter target spell."
+        ],
+        "id": "p53"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Noble Hierarch",
+        "rules": [
+         "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+         "{T}: Add {G}.",
+         "{T}: Add {W}.",
+         "{T}: Add {U}."
+        ],
+        "power": "0",
+        "id": "p54",
+        "toughness": "1"
+       },
+       {
+        "name": "Polluted Delta",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p55"
+       },
+       {
+        "mana_cost": "{W}",
+        "name": "Silence",
+        "rules": [
+         "Your opponents can't cast spells this turn. (Spells cast before this resolves are unaffected.)"
+        ],
+        "id": "p56"
+       },
+       {
+        "mana_cost": "{3}{W}",
+        "name": "Smothering Tithe",
+        "rules": [
+         "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token."
+        ],
+        "id": "p57"
+       },
+       {
+        "mana_cost": "{1}{W}",
+        "name": "Tataru Taru",
+        "rules": [
+         "When {this} enters, you draw a card and target opponent may draw a card.",
+         "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+        ],
+        "power": "0",
+        "id": "p58",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{2}{W}{U}",
+        "name": "Teferi, Who Slows the Sunset",
+        "rules": [
+         "+1: Choose up to one target artifact, up to one target creature, and up to one target land. Untap the chosen permanents you control. Tap the chosen permanents you don't control. You gain 2 life.",
+         "-2: Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+         "-7: You get an emblem with \"Untap all permanents you control during each other player's untap step.\" and \"You draw a card during each opponent's draw step.\""
+        ],
+        "id": "p31"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "name": "BlueFarm1",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "name": "BlueFarm2",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay2",
+      "library_size": 92,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "mana_cost": "{3}{U}{U}",
+      "name": "Force of Will",
+      "rules": [
+       "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+       "Counter target spell."
+      ]
+     },
+     {
+      "mana_cost": "{G}",
+      "name": "Noble Hierarch",
+      "rules": [
+       "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)",
+       "{T}: Add {G}.",
+       "{T}: Add {W}.",
+       "{T}: Add {U}."
+      ],
+      "power": "0",
+      "toughness": "1"
+     },
+     {
+      "name": "Polluted Delta",
+      "is_land": true,
+      "rules": [
+       "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+      ]
+     },
+     {
+      "mana_cost": "{W}",
+      "name": "Silence",
+      "rules": [
+       "Your opponents can't cast spells this turn. (Spells cast before this resolves are unaffected.)"
+      ]
+     },
+     {
+      "mana_cost": "{3}{W}",
+      "name": "Smothering Tithe",
+      "rules": [
+       "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token."
+      ]
+     },
+     {
+      "mana_cost": "{1}{W}",
+      "name": "Tataru Taru",
+      "rules": [
+       "When {this} enters, you draw a card and target opponent may draw a card.",
+       "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+      ],
+      "power": "0",
+      "toughness": "3"
+     },
+     {
+      "mana_cost": "{2}{W}{U}",
+      "name": "Teferi, Who Slows the Sunset",
+      "rules": [
+       "+1: Choose up to one target artifact, up to one target creature, and up to one target land. Untap the chosen permanents you control. Tap the chosen permanents you don't control. You gain 2 life.",
+       "-2: Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+       "-7: You get an emblem with \"Untap all permanents you control during each other player's untap step.\" and \"You draw a card during each opponent's draw step.\""
+      ]
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "cedh_mulligan: L6 general: [cedh_mulligan] mulligan: 1 lands, 1 fast mana/dorks, 0 tutors, 2 interaction, 2 engines, 0 pieces of one line, too few mana sources (score -3.5 vs 2.0); [mulligan] mulligan: 1 lands, 1 cheap ramp, 3 cheap spells, too few lands",
+   "latency_ms": 10.3,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "sisay-aa64-fetches-keep-unchanged": {
+  "deck": "sisay",
+  "agent": "csi-001-basic-goldfish",
+  "expect": "no",
+  "recorded": "no",
+  "run": "tr-r07-gf-fresh-dup-Kinnan+Sisay/20261219-105506-g01-aa64",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-105506-g01-aa64",
+   "decision_id": "20261219-105506-g01-aa64:s2:00002",
+   "ts": "2026-12-19T10:55:13.927+00:00",
+   "seat": 2,
+   "player": "Sisay1",
+   "player_type": "competitive",
+   "commander": "Sisay, Weatherlight Captain",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 17,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay1",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{2}{R}",
+        "name": "Deflecting Swat",
+        "rules": [
+         "If you control a commander, you may cast this spell without paying its mana cost.",
+         "You may choose new targets for target spell or ability."
+        ],
+        "id": "p50"
+       },
+       {
+        "mana_cost": "{3}{U}{U}",
+        "name": "Force of Will",
+        "rules": [
+         "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+         "Counter target spell."
+        ],
+        "id": "p51"
+       },
+       {
+        "mana_cost": "{1}{R}",
+        "name": "Magda, Brazen Outlaw",
+        "rules": [
+         "Other Dwarves you control get +1/+0.",
+         "Whenever a Dwarf you control becomes tapped, create a Treasure token.",
+         "Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
+        ],
+        "power": "2",
+        "id": "p52",
+        "toughness": "1"
+       },
+       {
+        "name": "Marsh Flats",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p53"
+       },
+       {
+        "mana_cost": "{X}{U}",
+        "name": "Mockingbird",
+        "rules": [
+         "Flying",
+         "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+        ],
+        "power": "1",
+        "id": "p54",
+        "toughness": "1"
+       },
+       {
+        "name": "Mount Doom",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life: Add {B}.",
+         "{T}, Pay 1 life: Add {R}.",
+         "{1}{B}{R}, {T}: {this} deals 1 damage to each opponent.",
+         "{5}{B}{R}, {T}, Sacrifice {this} and a legendary artifact: Choose up to two creatures, then destroy the rest. Activate only as a sorcery."
+        ],
+        "id": "p55"
+       },
+       {
+        "name": "Polluted Delta",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p56"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan1",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan2",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay2",
+      "library_size": 92,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "mana_cost": "{2}{R}",
+      "name": "Deflecting Swat",
+      "rules": [
+       "If you control a commander, you may cast this spell without paying its mana cost.",
+       "You may choose new targets for target spell or ability."
+      ]
+     },
+     {
+      "mana_cost": "{3}{U}{U}",
+      "name": "Force of Will",
+      "rules": [
+       "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+       "Counter target spell."
+      ]
+     },
+     {
+      "mana_cost": "{1}{R}",
+      "name": "Magda, Brazen Outlaw",
+      "rules": [
+       "Other Dwarves you control get +1/+0.",
+       "Whenever a Dwarf you control becomes tapped, create a Treasure token.",
+       "Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
+      ],
+      "power": "2",
+      "toughness": "1"
+     },
+     {
+      "name": "Marsh Flats",
+      "is_land": true,
+      "rules": [
+       "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle."
+      ]
+     },
+     {
+      "mana_cost": "{X}{U}",
+      "name": "Mockingbird",
+      "rules": [
+       "Flying",
+       "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+      ],
+      "power": "1",
+      "toughness": "1"
+     },
+     {
+      "name": "Mount Doom",
+      "is_land": true,
+      "rules": [
+       "{T}, Pay 1 life: Add {B}.",
+       "{T}, Pay 1 life: Add {R}.",
+       "{1}{B}{R}, {T}: {this} deals 1 damage to each opponent.",
+       "{5}{B}{R}, {T}, Sacrifice {this} and a legendary artifact: Choose up to two creatures, then destroy the rest. Activate only as a sorcery."
+      ]
+     },
+     {
+      "name": "Polluted Delta",
+      "is_land": true,
+      "rules": [
+       "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+      ]
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "no"
+   },
+   "is_pass": true,
+   "source": "competitive",
+   "model": null,
+   "rationale": "cedh_mulligan: L6 general: [cedh_mulligan] keep: 3 lands, 0 fast mana/dorks, 0 tutors, 2 interaction, 0 engines, 0 pieces of one line, enough mana (score 6.0 vs 2.0); [staple] opening-hand staples: Deflecting Swat +0.4, Force of Will +1.2, Marsh Flats +0.2, Mockingbird +0.2, Polluted Delta +0.2; [mulligan] keep: 3 lands, 0 cheap ramp, 3 cheap spells",
+   "latency_ms": 10.7,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "rogthras-77b9-one-land-no-mana": {
+  "deck": "rogthras",
+  "agent": "csi-001-basic-goldfish",
+  "expect": "yes",
+  "recorded": "yes",
+  "run": "tr-r07-gf-fresh-dup-RogThras+Sisay/20261219-105556-g01-77b9",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-105556-g01-77b9",
+   "decision_id": "20261219-105556-g01-77b9:s1:00002",
+   "ts": "2026-12-19T10:56:03.065+00:00",
+   "seat": 1,
+   "player": "RogThras1",
+   "player_type": "competitive",
+   "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 19,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "name": "RogThras1",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "name": "Ancient Tomb",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {C}{C}. {this} deals 2 damage to you."
+        ],
+        "id": "p39"
+       },
+       {
+        "name": "Gaea's Cradle",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {G} for each creature you control."
+        ],
+        "id": "p40"
+       },
+       {
+        "mana_cost": "{1}{U}",
+        "name": "Gilded Drake",
+        "rules": [
+         "Flying",
+         "When {this} enters, exchange control of {this} and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice {this}. This ability still resolves if its target becomes illegal."
+        ],
+        "power": "3",
+        "id": "p41",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{G}{U}",
+        "name": "Kinnan, Bonder Prodigy",
+        "rules": [
+         "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+         "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order."
+        ],
+        "power": "2",
+        "id": "p42",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{1}{G}",
+        "name": "Shang-Chi, Master of Kung Fu",
+        "rules": [
+         "You may activate abilities of creatures you control as though those creatures had haste.",
+         "{T}: Add two mana of any one color. Spend this mana only to activate abilities of creature sources."
+        ],
+        "power": "2",
+        "id": "p43",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{2}{U}",
+        "name": "Valley Floodcaller",
+        "rules": [
+         "Flash",
+         "You may cast noncreature spells as though they had flash.",
+         "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+        ],
+        "power": "2",
+        "id": "p44",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{X}{U}{U}",
+        "name": "Wan Shi Tong, Librarian",
+        "rules": [
+         "Flash",
+         "Flying",
+         "Vigilance",
+         "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+         "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+        ],
+        "power": "1",
+        "id": "p45",
+        "toughness": "1"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "name": "RogThras2",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay1",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay2",
+      "library_size": 92,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "name": "Ancient Tomb",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {C}{C}. {this} deals 2 damage to you."
+      ]
+     },
+     {
+      "name": "Gaea's Cradle",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {G} for each creature you control."
+      ]
+     },
+     {
+      "mana_cost": "{1}{U}",
+      "name": "Gilded Drake",
+      "rules": [
+       "Flying",
+       "When {this} enters, exchange control of {this} and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice {this}. This ability still resolves if its target becomes illegal."
+      ],
+      "power": "3",
+      "toughness": "3"
+     },
+     {
+      "mana_cost": "{G}{U}",
+      "name": "Kinnan, Bonder Prodigy",
+      "rules": [
+       "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+       "{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order."
+      ],
+      "power": "2",
+      "toughness": "2"
+     },
+     {
+      "mana_cost": "{1}{G}",
+      "name": "Shang-Chi, Master of Kung Fu",
+      "rules": [
+       "You may activate abilities of creatures you control as though those creatures had haste.",
+       "{T}: Add two mana of any one color. Spend this mana only to activate abilities of creature sources."
+      ],
+      "power": "2",
+      "toughness": "2"
+     },
+     {
+      "mana_cost": "{2}{U}",
+      "name": "Valley Floodcaller",
+      "rules": [
+       "Flash",
+       "You may cast noncreature spells as though they had flash.",
+       "Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+      ],
+      "power": "2",
+      "toughness": "2"
+     },
+     {
+      "mana_cost": "{X}{U}{U}",
+      "name": "Wan Shi Tong, Librarian",
+      "rules": [
+       "Flash",
+       "Flying",
+       "Vigilance",
+       "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+       "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+      ],
+      "power": "1",
+      "toughness": "1"
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "csi: L4 protection: [csi] keep rule [one-land]: mulligan: one land and no other mana at all (1 mana land(s) of 2, rocks/dorks by turn 2: none, colours: colourless only; castable by turn 3: 0); [mulligan] keep: 2 lands, 2 cheap ramp, 5 cheap spells; [cedh_mulligan] keep: 2 lands (1 making two), 0 fast mana/dorks, 0 tutors, 1 interaction, 3 engines, 1 pieces of one line, enough mana (score 7.5 vs 2.0)",
+   "latency_ms": 6.4,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "sisay-fa96-tundra-otawara-engine": {
+  "deck": "sisay",
+  "agent": "csi-001-basic-goldfish",
+  "expect": "no",
+  "recorded": "yes",
+  "run": "tr-r07-gf-fresh-single/20261219-103156-g01-fa96",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-103156-g01-fa96",
+   "decision_id": "20261219-103156-g01-fa96:s1:00002",
+   "ts": "2026-12-19T10:32:01.587+00:00",
+   "seat": 1,
+   "player": "Sisay",
+   "player_type": "competitive",
+   "commander": "Sisay, Weatherlight Captain",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 14,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{2}",
+        "name": "Agatha's Soul Cauldron",
+        "rules": [
+         "You may spend mana as though it were mana of any color to activate abilities of creatures you control.",
+         "Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with {this}.",
+         "{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control."
+        ],
+        "id": "p39"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Flusterstorm",
+        "rules": [
+         "Counter target instant or sorcery spell unless its controller pays {1}.",
+         "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)"
+        ],
+        "id": "p40"
+       },
+       {
+        "mana_cost": "{X}{G}",
+        "name": "Green Sun's Zenith",
+        "rules": [
+         "Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+        ],
+        "id": "p41"
+       },
+       {
+        "name": "Otawara, Soaring City",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {U}.",
+         "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control."
+        ],
+        "id": "p42"
+       },
+       {
+        "mana_cost": "{1}{R}",
+        "name": "Samut, Hazoret's Champion",
+        "rules": [
+         "Creatures you control have haste."
+        ],
+        "power": "2",
+        "id": "p43",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{1}{W}",
+        "name": "Tataru Taru",
+        "rules": [
+         "When {this} enters, you draw a card and target opponent may draw a card.",
+         "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+        ],
+        "power": "0",
+        "id": "p44",
+        "toughness": "3"
+       },
+       {
+        "name": "Tundra",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {W}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p45"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "name": "BlueFarm",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "name": "RogThras",
+      "library_size": 91,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "mana_cost": "{2}",
+      "name": "Agatha's Soul Cauldron",
+      "rules": [
+       "You may spend mana as though it were mana of any color to activate abilities of creatures you control.",
+       "Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with {this}.",
+       "{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control."
+      ]
+     },
+     {
+      "mana_cost": "{U}",
+      "name": "Flusterstorm",
+      "rules": [
+       "Counter target instant or sorcery spell unless its controller pays {1}.",
+       "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)"
+      ]
+     },
+     {
+      "mana_cost": "{X}{G}",
+      "name": "Green Sun's Zenith",
+      "rules": [
+       "Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+      ]
+     },
+     {
+      "name": "Otawara, Soaring City",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {U}.",
+       "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control."
+      ]
+     },
+     {
+      "mana_cost": "{1}{R}",
+      "name": "Samut, Hazoret's Champion",
+      "rules": [
+       "Creatures you control have haste."
+      ],
+      "power": "2",
+      "toughness": "2"
+     },
+     {
+      "mana_cost": "{1}{W}",
+      "name": "Tataru Taru",
+      "rules": [
+       "When {this} enters, you draw a card and target opponent may draw a card.",
+       "Scions' Secretary &mdash; Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn."
+      ],
+      "power": "0",
+      "toughness": "3"
+     },
+     {
+      "name": "Tundra",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {W}.",
+       "{T}: Add {U}."
+      ]
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "cedh_mulligan: L6 general: [cedh_mulligan] mulligan: 2 lands, 0 fast mana/dorks, 1 tutors, 1 interaction, 1 engines, 0 pieces of one line, too few mana sources (score -4.0 vs 2.0); [mulligan] keep: 2 lands, 0 cheap ramp, 5 cheap spells",
+   "latency_ms": 6.0,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "sisay-c548-tower-tundra-engines": {
+  "deck": "sisay",
+  "agent": "csi-001-basic-goldfish",
+  "expect": "no",
+  "recorded": "yes",
+  "run": "tr-r07-gf-seen-dup-RogThras+Sisay/20261219-104515-g01-c548",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-104515-g01-c548",
+   "decision_id": "20261219-104515-g01-c548:s3:00003",
+   "ts": "2026-12-19T10:45:21.511+00:00",
+   "seat": 3,
+   "player": "Sisay2",
+   "player_type": "competitive",
+   "commander": "Sisay, Weatherlight Captain",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 16,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay2",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "name": "Command Tower",
+        "is_land": true,
+        "rules": [
+         "{T}: Add one mana of any color in your commander's color identity."
+        ],
+        "id": "p51"
+       },
+       {
+        "mana_cost": "{G}{W}{U}",
+        "name": "Derevi, Empyrial Tactician",
+        "rules": [
+         "Flying",
+         "Whenever {this} enters or a creature you control deals combat damage to a player, you may tap or untap target permanent.",
+         "{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone."
+        ],
+        "power": "2",
+        "id": "p52",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{W}",
+        "name": "Esper Sentinel",
+        "rules": [
+         "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+        ],
+        "power": "1",
+        "id": "p53",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Legolas's Quick Reflexes",
+        "rules": [
+         "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+         "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+        ],
+        "id": "p54"
+       },
+       {
+        "mana_cost": "{X}{U}",
+        "name": "Mockingbird",
+        "rules": [
+         "Flying",
+         "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+        ],
+        "power": "1",
+        "id": "p55",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{U}",
+        "name": "Mystic Remora",
+        "rules": [
+         "Cumulative upkeep {1}",
+         "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+        ],
+        "id": "p56"
+       },
+       {
+        "name": "Tundra",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {W}.",
+         "{T}: Add {U}."
+        ],
+        "id": "p57"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras1",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Thrasios, Triton Hero",
+       "Rograkh, Son of Rohgahh"
+      ],
+      "name": "RogThras2",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay1",
+      "library_size": 92,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "name": "Command Tower",
+      "is_land": true,
+      "rules": [
+       "{T}: Add one mana of any color in your commander's color identity."
+      ]
+     },
+     {
+      "mana_cost": "{G}{W}{U}",
+      "name": "Derevi, Empyrial Tactician",
+      "rules": [
+       "Flying",
+       "Whenever {this} enters or a creature you control deals combat damage to a player, you may tap or untap target permanent.",
+       "{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone."
+      ],
+      "power": "2",
+      "toughness": "3"
+     },
+     {
+      "mana_cost": "{W}",
+      "name": "Esper Sentinel",
+      "rules": [
+       "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is {this}'s power."
+      ],
+      "power": "1",
+      "toughness": "1"
+     },
+     {
+      "mana_cost": "{G}",
+      "name": "Legolas's Quick Reflexes",
+      "rules": [
+       "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+       "Untap target creature. Until end of turn, it gains hexproof, reach, and \"Whenever this creature becomes tapped, it deals damage equal to its power to up to one target creature.\""
+      ]
+     },
+     {
+      "mana_cost": "{X}{U}",
+      "name": "Mockingbird",
+      "rules": [
+       "Flying",
+       "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+      ],
+      "power": "1",
+      "toughness": "1"
+     },
+     {
+      "mana_cost": "{U}",
+      "name": "Mystic Remora",
+      "rules": [
+       "Cumulative upkeep {1}",
+       "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+      ]
+     },
+     {
+      "name": "Tundra",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {W}.",
+       "{T}: Add {U}."
+      ]
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "cedh_mulligan: L6 general: [cedh_mulligan] mulligan: 2 lands, 0 fast mana/dorks, 0 tutors, 0 interaction, 3 engines, 1 pieces of one line, too few mana sources (score -6.0 vs 2.0); [mulligan] keep: 2 lands, 0 cheap ramp, 5 cheap spells",
+   "latency_ms": 6.7,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "rogthras-69d3-minamo-talon-cheap-plays": {
+  "deck": "rogthras",
+  "agent": "csi-001-basic-goldfish",
+  "expect": "no",
+  "recorded": "yes",
+  "run": "tr-r07-gf-seen-single/20261219-102411-g06-69d3",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-102411-g06-69d3",
+   "decision_id": "20261219-102411-g06-69d3:s1:00002",
+   "ts": "2026-12-19T10:24:16.466+00:00",
+   "seat": 1,
+   "player": "RogThras",
+   "player_type": "competitive",
+   "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 17,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{1}{U}",
+        "name": "Faerie Mastermind",
+        "rules": [
+         "Flash",
+         "Flying",
+         "Whenever an opponent draws their second card each turn, you draw a card.",
+         "{3}{U}: Each player draws a card."
+        ],
+        "power": "2",
+        "id": "p49",
+        "toughness": "1"
+       },
+       {
+        "name": "Minamo, School at Water's Edge",
+        "is_land": true,
+        "rules": [
+         "{T}: Add {U}.",
+         "{U}, {T}: Untap target legendary permanent."
+        ],
+        "id": "p50"
+       },
+       {
+        "mana_cost": "{X}{U}",
+        "name": "Mockingbird",
+        "rules": [
+         "Flying",
+         "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+        ],
+        "power": "1",
+        "id": "p51",
+        "toughness": "1"
+       },
+       {
+        "mana_cost": "{0}",
+        "name": "Pact of Negation",
+        "rules": [
+         "Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+        ],
+        "id": "p52"
+       },
+       {
+        "mana_cost": "{R}",
+        "name": "Ragavan, Nimble Pilferer",
+        "rules": [
+         "Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+         "Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)"
+        ],
+        "power": "2",
+        "id": "p29",
+        "toughness": "1"
+       },
+       {
+        "name": "Talon Gates of Madara",
+        "is_land": true,
+        "rules": [
+         "When {this} enters, up to one target creature phases out.",
+         "{T}: Add {C}.",
+         "{1}, {T}: Add one mana of any color.",
+         "{4}: Put {this} from your hand onto the battlefield."
+        ],
+        "id": "p53"
+       },
+       {
+        "mana_cost": "{X}{U}{U}",
+        "name": "Wan Shi Tong, Librarian",
+        "rules": [
+         "Flash",
+         "Flying",
+         "Vigilance",
+         "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+         "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+        ],
+        "power": "1",
+        "id": "p54",
+        "toughness": "1"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Tymna the Weaver",
+       "Kraum, Ludevic's Opus"
+      ],
+      "name": "BlueFarm",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 92,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "mana_cost": "{1}{U}",
+      "name": "Faerie Mastermind",
+      "rules": [
+       "Flash",
+       "Flying",
+       "Whenever an opponent draws their second card each turn, you draw a card.",
+       "{3}{U}: Each player draws a card."
+      ],
+      "power": "2",
+      "toughness": "1"
+     },
+     {
+      "name": "Minamo, School at Water's Edge",
+      "is_land": true,
+      "rules": [
+       "{T}: Add {U}.",
+       "{U}, {T}: Untap target legendary permanent."
+      ]
+     },
+     {
+      "mana_cost": "{X}{U}",
+      "name": "Mockingbird",
+      "rules": [
+       "Flying",
+       "You may have {this} enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast {this}, except it's a Bird in addition to its other types and it has flying."
+      ],
+      "power": "1",
+      "toughness": "1"
+     },
+     {
+      "mana_cost": "{0}",
+      "name": "Pact of Negation",
+      "rules": [
+       "Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+      ]
+     },
+     {
+      "mana_cost": "{R}",
+      "name": "Ragavan, Nimble Pilferer",
+      "rules": [
+       "Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+       "Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)"
+      ],
+      "power": "2",
+      "toughness": "1"
+     },
+     {
+      "name": "Talon Gates of Madara",
+      "is_land": true,
+      "rules": [
+       "When {this} enters, up to one target creature phases out.",
+       "{T}: Add {C}.",
+       "{1}, {T}: Add one mana of any color.",
+       "{4}: Put {this} from your hand onto the battlefield."
+      ]
+     },
+     {
+      "mana_cost": "{X}{U}{U}",
+      "name": "Wan Shi Tong, Librarian",
+      "rules": [
+       "Flash",
+       "Flying",
+       "Vigilance",
+       "When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+       "Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+      ],
+      "power": "1",
+      "toughness": "1"
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "cedh_mulligan: L6 general: [cedh_mulligan] mulligan: 2 lands, 0 fast mana/dorks, 0 tutors, 1 interaction, 2 engines, 1 pieces of one line, too few mana sources (score -4.5 vs 2.0); [mulligan] keep: 2 lands, 0 cheap ramp, 5 cheap spells",
+   "latency_ms": 2.1,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "rogthras-9d4a-one-land-dork-delta": {
+  "deck": "rogthras",
+  "agent": "csi-001-basic",
+  "expect": "yes",
+  "recorded": "yes",
+  "run": "tr-r07-ia-fresh-single/20261219-103757-g04-9d4a",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-103757-g04-9d4a",
+   "decision_id": "20261219-103757-g04-9d4a:s1:00003",
+   "ts": "2026-12-19T10:38:06.198+00:00",
+   "seat": 1,
+   "player": "RogThras",
+   "player_type": "competitive",
+   "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 17,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Rograkh, Son of Rohgahh",
+       "Thrasios, Triton Hero"
+      ],
+      "name": "RogThras",
+      "library_size": 91,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{1}{G}",
+        "name": "Badgermole Cub",
+        "rules": [
+         "When {this} enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)",
+         "Whenever you tap a creature for mana, add an additional {G}."
+        ],
+        "power": "2",
+        "id": "p52",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Delighted Halfling",
+        "rules": [
+         "{T}: Add {C}.",
+         "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+        ],
+        "power": "1",
+        "id": "p53",
+        "toughness": "2"
+       },
+       {
+        "mana_cost": "{1}{U}{U}",
+        "name": "Force of Negation",
+        "rules": [
+         "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.",
+         "Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
+        ],
+        "id": "p54"
+       },
+       {
+        "name": "Polluted Delta",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p55"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Veil of Summer",
+        "rules": [
+         "Draw a card if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn."
+        ],
+        "id": "p56"
+       },
+       {
+        "mana_cost": "{3}{R/G}{R/G}",
+        "name": "Vibrance",
+        "rules": [
+         "When {this} enters, if {R}{R} was spent to cast it, {this} deals 3 damage to any target.",
+         "When {this} enters, if {G}{G} was spent to cast it, search your library for a land card, reveal it, put it into your hand, then shuffle. You gain 2 life.",
+         "Evoke {R/G}{R/G} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters the battlefield.)"
+        ],
+        "power": "4",
+        "id": "p57",
+        "toughness": "4"
+       },
+       {
+        "mana_cost": "{G}",
+        "name": "Wild Growth",
+        "rules": [
+         "Enchant land",
+         "Whenever enchanted land is tapped for mana, its controller adds an additional {G}."
+        ],
+        "id": "p58"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kraum, Ludevic's Opus",
+       "Tymna the Weaver"
+      ],
+      "name": "BlueFarm",
+      "library_size": 91,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay",
+      "library_size": 92,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "mana_cost": "{1}{G}",
+      "name": "Badgermole Cub",
+      "rules": [
+       "When {this} enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)",
+       "Whenever you tap a creature for mana, add an additional {G}."
+      ],
+      "power": "2",
+      "toughness": "2"
+     },
+     {
+      "mana_cost": "{G}",
+      "name": "Delighted Halfling",
+      "rules": [
+       "{T}: Add {C}.",
+       "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+      ],
+      "power": "1",
+      "toughness": "2"
+     },
+     {
+      "mana_cost": "{1}{U}{U}",
+      "name": "Force of Negation",
+      "rules": [
+       "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.",
+       "Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
+      ]
+     },
+     {
+      "name": "Polluted Delta",
+      "is_land": true,
+      "rules": [
+       "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+      ]
+     },
+     {
+      "mana_cost": "{G}",
+      "name": "Veil of Summer",
+      "rules": [
+       "Draw a card if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn."
+      ]
+     },
+     {
+      "mana_cost": "{3}{R/G}{R/G}",
+      "name": "Vibrance",
+      "rules": [
+       "When {this} enters, if {R}{R} was spent to cast it, {this} deals 3 damage to any target.",
+       "When {this} enters, if {G}{G} was spent to cast it, search your library for a land card, reveal it, put it into your hand, then shuffle. You gain 2 life.",
+       "Evoke {R/G}{R/G} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters the battlefield.)"
+      ],
+      "power": "4",
+      "toughness": "4"
+     },
+     {
+      "mana_cost": "{G}",
+      "name": "Wild Growth",
+      "rules": [
+       "Enchant land",
+       "Whenever enchanted land is tapped for mana, its controller adds an additional {G}."
+      ]
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "cedh_mulligan: L6 general: [cedh_mulligan] mulligan: 1 lands, 1 fast mana/dorks, 0 tutors, 1 interaction, 0 engines, 0 pieces of one line, too few mana sources (score -8.0 vs 2.0); [mulligan] mulligan: 1 lands, 1 cheap ramp, 5 cheap spells, too few lands",
+   "latency_ms": 5.3,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ },
+ "sisay-9c84-fetches-lavinia-tutor": {
+  "deck": "sisay",
+  "agent": "csi-001-basic",
+  "expect": "no",
+  "recorded": "yes",
+  "run": "tr-r07-ia-seen-dup-Kinnan+Sisay/20261219-105032-g01-9c84",
+  "row": {
+   "schema": "commander-lab/decision/v1",
+   "game_id": "20261219-105032-g01-9c84",
+   "decision_id": "20261219-105032-g01-9c84:s3:00003",
+   "ts": "2026-12-19T10:50:39.119+00:00",
+   "seat": 3,
+   "player": "Sisay2",
+   "player_type": "competitive",
+   "commander": "Sisay, Weatherlight Captain",
+   "turn": 1,
+   "step": null,
+   "active_player": null,
+   "context": "T1 ()",
+   "game_seq": 15,
+   "decision_type": "GAME_ASK",
+   "message": "Mulligan down to 6 cards?",
+   "observation": {
+    "board": [
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": true,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay2",
+      "library_size": 92,
+      "life": 40,
+      "hand": [
+       {
+        "mana_cost": "{U}",
+        "name": "An Offer You Can't Refuse",
+        "rules": [
+         "Counter target noncreature spell. Its controller creates two Treasure tokens."
+        ],
+        "id": "p43"
+       },
+       {
+        "mana_cost": "{2}{B}{R}",
+        "name": "Deadpool, Trading Card",
+        "rules": [
+         "As {this} enters, you may exchange his text box and another creature's.",
+         "At the beginning of your upkeep, you lose 3 life.",
+         "{3}, Sacrifice this creature: Each other player draws a card."
+        ],
+        "power": "5",
+        "id": "p44",
+        "toughness": "3"
+       },
+       {
+        "mana_cost": "{1}{G}{G}",
+        "name": "Enduring Vitality",
+        "rules": [
+         "Vigilance",
+         "Creatures you control have \"{T}: Add one mana of any color.\"",
+         "When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+        ],
+        "power": "3",
+        "id": "p45",
+        "toughness": "3"
+       },
+       {
+        "name": "Flooded Strand",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p46"
+       },
+       {
+        "mana_cost": "{W}{U}",
+        "name": "Lavinia, Azorius Renegade",
+        "rules": [
+         "Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls.",
+         "Whenever an opponent casts a spell, if no mana was spent to cast it, counter that spell."
+        ],
+        "power": "2",
+        "id": "p47",
+        "toughness": "2"
+       },
+       {
+        "name": "Polluted Delta",
+        "is_land": true,
+        "rules": [
+         "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+        ],
+        "id": "p48"
+       },
+       {
+        "mana_cost": "{B}",
+        "name": "Vampiric Tutor",
+        "rules": [
+         "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+        ],
+        "id": "p49"
+       }
+      ]
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan1",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Kinnan, Bonder Prodigy"
+      ],
+      "name": "Kinnan2",
+      "library_size": 92,
+      "life": 40
+     },
+     {
+      "hand_size": 7,
+      "is_active": false,
+      "is_you": false,
+      "commanders": [
+       "Sisay, Weatherlight Captain"
+      ],
+      "name": "Sisay1",
+      "library_size": 92,
+      "life": 40
+     }
+    ],
+    "your_hand": [
+     {
+      "mana_cost": "{U}",
+      "name": "An Offer You Can't Refuse",
+      "rules": [
+       "Counter target noncreature spell. Its controller creates two Treasure tokens."
+      ]
+     },
+     {
+      "mana_cost": "{2}{B}{R}",
+      "name": "Deadpool, Trading Card",
+      "rules": [
+       "As {this} enters, you may exchange his text box and another creature's.",
+       "At the beginning of your upkeep, you lose 3 life.",
+       "{3}, Sacrifice this creature: Each other player draws a card."
+      ],
+      "power": "5",
+      "toughness": "3"
+     },
+     {
+      "mana_cost": "{1}{G}{G}",
+      "name": "Enduring Vitality",
+      "rules": [
+       "Vigilance",
+       "Creatures you control have \"{T}: Add one mana of any color.\"",
+       "When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+      ],
+      "power": "3",
+      "toughness": "3"
+     },
+     {
+      "name": "Flooded Strand",
+      "is_land": true,
+      "rules": [
+       "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."
+      ]
+     },
+     {
+      "mana_cost": "{W}{U}",
+      "name": "Lavinia, Azorius Renegade",
+      "rules": [
+       "Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls.",
+       "Whenever an opponent casts a spell, if no mana was spent to cast it, counter that spell."
+      ],
+      "power": "2",
+      "toughness": "2"
+     },
+     {
+      "name": "Polluted Delta",
+      "is_land": true,
+      "rules": [
+       "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+      ]
+     },
+     {
+      "mana_cost": "{B}",
+      "name": "Vampiric Tutor",
+      "rules": [
+       "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+      ]
+     }
+    ]
+   },
+   "legal": {
+    "response_type": "boolean",
+    "respond_with": "choice=yes or choice=no"
+   },
+   "decision": {
+    "choice": "yes"
+   },
+   "is_pass": false,
+   "source": "competitive",
+   "model": null,
+   "rationale": "cedh_mulligan: L6 general: [cedh_mulligan] mulligan: 2 lands, 0 fast mana/dorks, 1 tutors, 1 interaction, 1 engines, 0 pieces of one line, too few mana sources (score -4.0 vs 2.0); [mulligan] keep: 2 lands, 1 cheap ramp, 4 cheap spells",
+   "latency_ms": 7.5,
+   "invalid_attempts": [],
+   "accepted": true,
+   "engine_error": null,
+   "restricted": false
+  }
+ }
+}
