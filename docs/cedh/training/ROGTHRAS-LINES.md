@@ -329,3 +329,32 @@ payment, X = 4 announced for Squirrel Girl) is kept on a copy of the row with Et
 * A line whose pieces are all in place but which is not ready for reasons other than creatures (Squirrel Girl with too
   little mana) is not a candidate: the planner picks another line, as before.
 * Live play: see the replay results in the branch report (tr-r07rp-rogplan-*).
+
+### Live replays of the original seeds (build 4a38b119, `train_round.py --seed 1724 --number 7 --only <cell> --port-base 29000`)
+
+Runs are in `runs/tr-r07rp-rogplan-<cell>`. Other seats run at the same build, because the change only touches the RogThras pilot.
+Results are compared with `scripts/compare_games.py`, `scripts/rog_flip_stats.py` and a per-seat first-difference script.
+
+| Cell (original) | Original result | Replay result | First difference | RogThras planner effect |
+|---|---|---|---|---|
+| gf-fresh-dup-Kinnan+RogThras (e90e) | Kinnan2 won own turn 9 | Kinnan2 won own turn 8 | Kinnan1 index choice, T1; the board diverges on Kinnan1's T2 | RogThras1 held oboro for T1–T6 (the original flipped to witness on T2–T4). It reached Oboro on T6 but was one creature short with no body in hand. No win. |
+| gf-seen-dup-RogThras+Sisay (c548) | **RogThras2 won own turn 9** | Sisay2 won own turn 10 | RogThras2 T4: Formidable Speaker fetched Oboro, where the original fetched Witness (planner-caused) | **Worse.** At 4a38b11 oboro and witness were tied at 7.0, so commitment kept oboro, and Gaea's Cradle never came. The original's Witness line won on T9. RogThras1 assembled Witness + Snap on T5, dug without finding a kill, then switched to squirrel when witness became impossible. |
+| gf-seen-dup-Kinnan+RogThras (e9ea) | Kinnan2 won own turn 9 | **RogThras2 won own turn 9 (game turn 26)** | Kinnan2's attack choice, T3 | RogThras2 kept squirrel from T4 to T8 and won through it. RogThras1 held oboro for T1–T5. |
+| gf-fresh-dup-RogThras+Sisay (77b9) | RogThras2 won own turn 9 | Sisay2 won own turn 6 | RogThras1's board, T1 (engine; the old-code replay in tr-r07det also diverged on T1) | Neither seat flipped across turns. The game ended on own turn 6, before either RogThras seat could get there. |
+| gf-seen-dup-BlueFarm+RogThras (a374) | BlueFarm1 won own turn 3 | BlueFarm1 won own turn 3 | none | Identical game. BlueFarm wins too early for the change to have any effect. |
+| gf-fresh-dup-BlueFarm+RogThras (4bd2) | BlueFarm1 won own turn 5 | BlueFarm1 won own turn 5 | RogThras1 T2: Speaker fetched Oboro, where the original fetched Squirrel Girl | No effect on the outcome. |
+
+RogThras won 2 of the 6 original games and 1 of the 6 replays. The numbers are too small and the engine divergence too large to call that better or worse. The c548 loss is the one change clearly caused by the planner.
+
+That tie led to the follow-up in dfbdb6c: a draw now costs 3 + 4 / outs instead of a flat 5. In the c548 T4 state, Cradle costs 4.0 for both lines and the two lines still tie at 6.0, so commitment would still pick Oboro. The follow-up does not fix c548.
+
+What it does change: on recorded boards, squirrel targets rise from 34 to 49 turns, against 53 for the old code, and Cradle-dependent witness and oboro targets fall. The c548 and 4bd2 replays were not rerun on dfbdb6c.
+
+**The line_bench scenario** `scenarios/rogthras/commit-squirrel-dff9.toml` (dff9 row 247: get Squirrel Girl, Shang-Chi and Enduring Vitality onto the battlefield in two own turns):
+- On dfbdb6c, the first three attempts failed at the engine (join_table: bridge processor shut down) before any decision was made. The retry on port base 29500 **passed** after 97 decisions.
+- The old planner (239f5de) **also passed** (65 decisions). The scenario therefore demonstrates that the line can be executed, but it does not tell the old planner from the new one. The pilot draws and plays live cards, so the recorded misstep, Nature's Rhythm for Witness, did not recur on the old code either.
+
+**Still unproven**
+- No replay shows a RogThras win sooner than in the original game.
+- Commitment can lock onto a line whose last piece is a Cradle draw when another line ties (c548).
+- The body step was reached once on 141 recorded turns.
