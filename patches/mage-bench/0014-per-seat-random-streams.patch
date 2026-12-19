@@ -1,0 +1,671 @@
+diff --git a/Mage.Tests/src/test/java/org/mage/test/player/TestPlayer.java b/Mage.Tests/src/test/java/org/mage/test/player/TestPlayer.java
+index 1fb66017..217c78e8 100644
+--- a/Mage.Tests/src/test/java/org/mage/test/player/TestPlayer.java
++++ b/Mage.Tests/src/test/java/org/mage/test/player/TestPlayer.java
+@@ -3654,8 +3654,8 @@ public class TestPlayer implements Player {
+         }
+         this.chooseStrictModeFailed("flip coin result", game, "Use setFlipCoinResult to set it up in unit tests");
+ 
+-        // implementation from PlayerImpl:
+-        return RandomUtil.nextBoolean();
++        // implementation from PlayerImpl (Commander AI Lab patch 0014: the flipping player's generator):
++        return RandomUtil.nextBoolean(getId());
+     }
+ 
+     @Override
+@@ -3675,8 +3675,8 @@ public class TestPlayer implements Player {
+         }
+         this.chooseStrictModeFailed("die roll result", game, "Use setDieRollResult to set it up in unit tests");
+ 
+-        // implementation from PlayerImpl:
+-        return RandomUtil.nextInt(sides) + 1;
++        // implementation from PlayerImpl (Commander AI Lab patch 0014: the rolling player's generator):
++        return RandomUtil.nextInt(getId(), sides) + 1;
+     }
+ 
+     @Override
+diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/SeatRandomTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/SeatRandomTest.java
+new file mode 100644
+index 00000000..2578764f
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/utils/SeatRandomTest.java
+@@ -0,0 +1,147 @@
++package org.mage.test.utils;
++
++import mage.cards.Card;
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import mage.util.RandomUtil;
++import org.junit.After;
++import org.junit.Assert;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.List;
++import java.util.Random;
++import java.util.UUID;
++
++/**
++ * Commander AI Lab (engine patch 0014): in a seeded game each player's shuffles and random picks come from their
++ * own generator, so another player's random draws never change them.
++ */
++public class SeatRandomTest extends CardTestPlayerBase {
++
++    private static final long SEED = 415447270L;
++
++    @After
++    public void clearSeeds() {
++        RandomUtil.clearPlayerSeeds();
++    }
++
++    private void setUpLibraries() {
++        addCard(Zone.LIBRARY, playerA, "Island", 10);
++        addCard(Zone.LIBRARY, playerA, "Swamp", 10);
++        addCard(Zone.LIBRARY, playerA, "Gamble", 10);
++        addCard(Zone.LIBRARY, playerB, "Forest", 10);
++        addCard(Zone.LIBRARY, playerB, "Mountain", 10);
++        addCard(Zone.HAND, playerA, "Delighted Halfling");
++        addCard(Zone.HAND, playerA, "Magus of the Candelabra");
++        addCard(Zone.HAND, playerA, "Plains");
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++    }
++
++    private List<UUID> startA;
++    private List<UUID> startB;
++
++    private void restoreLibrary(mage.players.Player player, List<UUID> order) {
++        player.getLibrary().clear();
++        for (UUID id : order) {
++            player.getLibrary().putOnBottom(currentGame.getCard(id), currentGame);
++        }
++        Assert.assertEquals(order, player.getLibrary().getCardList());
++    }
++
++    private void seedPlayers() {
++        RandomUtil.setSeed(SEED);
++        RandomUtil.setPlayerSeeds(SEED, Arrays.asList(playerA.getId(), playerB.getId()), Arrays.asList(0L, 1L));
++    }
++
++    /**
++     * Player A's library order after three shuffles and a random discard pick, with or without player B and the
++     * game generator drawing in between.
++     */
++    private List<UUID> playerASequence(boolean othersDraw) {
++        restoreLibrary(playerA, startA);
++        restoreLibrary(playerB, startB);
++        seedPlayers();
++        List<UUID> seen = new ArrayList<>();
++        for (int i = 0; i < 3; i++) {
++            if (othersDraw) {
++                for (int k = 0; k <= i; k++) {
++                    playerB.getLibrary().shuffle();
++                }
++                RandomUtil.nextInt(1000); // game-level randomness (e.g. the starting-player roll)
++                playerB.flipCoinResult(currentGame);
++            }
++            playerA.getLibrary().shuffle();
++            seen.addAll(playerA.getLibrary().getCardList());
++        }
++        if (othersDraw) {
++            playerB.rollDieResult(20, currentGame);
++        }
++        Card picked = playerA.getHand().getRandom(currentGame);
++        seen.add(picked.getId());
++        seen.add(playerA.flipCoinResult(currentGame) ? UUID.nameUUIDFromBytes(new byte[]{1}) : UUID.nameUUIDFromBytes(new byte[]{0}));
++        return seen;
++    }
++
++    @Test
++    public void otherPlayersDrawsDoNotChangeAPlayersShuffles() {
++        setUpLibraries();
++        startA = new ArrayList<>(playerA.getLibrary().getCardList());
++        startB = new ArrayList<>(playerB.getLibrary().getCardList());
++        List<UUID> alone = playerASequence(false);
++        List<UUID> withOthers = playerASequence(true);
++        Assert.assertEquals(alone, withOthers);
++        Assert.assertEquals(alone, playerASequence(false)); // and it repeats
++    }
++
++    @Test
++    public void playersGetDifferentStreamsFromTheGameStream() {
++        long a = RandomUtil.playerSeed(SEED, 0);
++        long b = RandomUtil.playerSeed(SEED, 1);
++        Assert.assertNotEquals(a, b);
++        Assert.assertNotEquals(SEED, a);
++        Assert.assertNotEquals(a, RandomUtil.playerSeed(SEED + 1, 0));
++        Assert.assertEquals(a, RandomUtil.playerSeed(SEED, 0));
++    }
++
++    @Test
++    public void shuffleUsesTheOwnersStream() {
++        setUpLibraries();
++        seedPlayers();
++        List<UUID> before = new ArrayList<>(playerA.getLibrary().getCardList());
++        playerA.getLibrary().shuffle();
++        // the same Fisher-Yates walk with the expected generator
++        Random expected = new Random(RandomUtil.playerSeed(SEED, 0));
++        UUID[] arr = before.toArray(new UUID[0]);
++        for (int n = arr.length - 1; n > 0; n--) {
++            int r = expected.nextInt(n + 1);
++            UUID t = arr[n];
++            arr[n] = arr[r];
++            arr[r] = t;
++        }
++        Assert.assertEquals(Arrays.asList(arr), playerA.getLibrary().getCardList());
++    }
++
++    @Test
++    public void unseededGameUsesTheGameGenerator() {
++        setUpLibraries();
++        RandomUtil.setPlayerSeeds(0, Arrays.asList(playerA.getId(), playerB.getId()), Arrays.asList(0L, 1L));
++        Assert.assertFalse(RandomUtil.hasPlayerRandom(playerA.getId()));
++        Assert.assertSame(RandomUtil.getRandom(), RandomUtil.getRandom(playerA.getId()));
++        RandomUtil.setSeed(5L);
++        List<UUID> before = new ArrayList<>(playerA.getLibrary().getCardList());
++        playerA.getLibrary().shuffle();
++        Random expected = new Random(5L);
++        UUID[] arr = before.toArray(new UUID[0]);
++        for (int n = arr.length - 1; n > 0; n--) {
++            int r = expected.nextInt(n + 1);
++            UUID t = arr[n];
++            arr[n] = arr[r];
++            arr[r] = t;
++        }
++        Assert.assertEquals(Arrays.asList(arr), playerA.getLibrary().getCardList());
++    }
++}
+diff --git a/Mage/src/main/java/mage/abilities/Modes.java b/Mage/src/main/java/mage/abilities/Modes.java
+index 9db7c89c..2b773f1f 100644
+--- a/Mage/src/main/java/mage/abilities/Modes.java
++++ b/Mage/src/main/java/mage/abilities/Modes.java
+@@ -399,7 +399,8 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes>
+             // choose random
+             if (this.isRandom) {
+                 // TODO: research rules of Cult of Skaro after WHO release (is it random from all modes or from available/valid)
+-                this.addSelectedMode(availableModes.get(RandomUtil.nextInt(availableModes.size())).getId());
++                // Commander AI Lab (engine patch 0014): the controller's generator
++                this.addSelectedMode(availableModes.get(RandomUtil.nextInt(source.getControllerId(), availableModes.size())).getId());
+                 return isSelectedValid(source, game);
+             }
+ 
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java b/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java
+index a9e791b0..62095ad6 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/DraftFromSpellbookEffect.java
+@@ -50,7 +50,7 @@ public class DraftFromSpellbookEffect extends OneShotEffect {
+         }
+         Set<String> toSelect = new HashSet<>();
+         while (toSelect.size() < 3) {
+-            toSelect.add(RandomUtil.randomFromCollection(spellbook));
++            toSelect.add(RandomUtil.randomFromCollection(player.getId(), spellbook)); // Commander AI Lab (patch 0014)
+         }
+         Choice choice = new ChoiceImpl(true, ChoiceHintType.CARD);
+         choice.setMessage("Choose a card to draft");
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java b/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java
+index 599fa224..52acd319 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/PutRandomCardFromLibraryIntoGraveyardEffect.java
+@@ -52,7 +52,7 @@ public class PutRandomCardFromLibraryIntoGraveyardEffect extends OneShotEffect {
+                 .filter(card -> filter.match(card, getId(), source, game))
+                 .collect(Collectors.toList());
+ 
+-        Card card = RandomUtil.randomFromCollection(cards);
++        Card card = RandomUtil.randomFromCollection(controller.getId(), cards); // Commander AI Lab (patch 0014): own generator
+         if (card == null) {
+             return false;
+         }
+diff --git a/Mage/src/main/java/mage/abilities/effects/common/combat/AttackIfAbleTargetRandomOpponentSourceEffect.java b/Mage/src/main/java/mage/abilities/effects/common/combat/AttackIfAbleTargetRandomOpponentSourceEffect.java
+index 59843b03..6aa986f7 100644
+--- a/Mage/src/main/java/mage/abilities/effects/common/combat/AttackIfAbleTargetRandomOpponentSourceEffect.java
++++ b/Mage/src/main/java/mage/abilities/effects/common/combat/AttackIfAbleTargetRandomOpponentSourceEffect.java
+@@ -37,7 +37,8 @@ public class AttackIfAbleTargetRandomOpponentSourceEffect extends OneShotEffect
+             return false;
+         }
+         List<UUID> opponents = new ArrayList<>(game.getOpponents(controller.getId(), true));
+-        Player opponent = game.getPlayer(opponents.get(RandomUtil.nextInt(opponents.size())));
++        // Commander AI Lab (engine patch 0014): the controller's generator
++        Player opponent = game.getPlayer(opponents.get(RandomUtil.nextInt(controller.getId(), opponents.size())));
+         if (opponent != null) {
+             game.informPlayers(opponent.getLogName() + " was chosen at random.");
+             ContinuousEffect effect = new AttacksIfAbleTargetPlayerSourceEffect();
+diff --git a/Mage/src/main/java/mage/cards/Cards.java b/Mage/src/main/java/mage/cards/Cards.java
+index 49d055f4..8d6834b8 100644
+--- a/Mage/src/main/java/mage/cards/Cards.java
++++ b/Mage/src/main/java/mage/cards/Cards.java
+@@ -59,8 +59,18 @@ public interface Cards extends Set<UUID>, Serializable, Copyable<Cards> {
+      */
+     Collection<Card> getUniqueCards(Game game);
+ 
++    /**
++     * A random card. Commander AI Lab (engine patch 0014): in a seeded game it is drawn from the generator of the
++     * player who owns every card here (their hand, their library), or from the game's generator if the owners differ.
++     */
+     Card getRandom(Game game);
+ 
++    /**
++     * Commander AI Lab (engine patch 0014): a random card drawn from the given player's generator (in a seeded
++     * game; otherwise the game's generator), for random picks that concern that player's zone.
++     */
++    Card getRandom(Game game, UUID randomPlayerId);
++
+     /**
+      * Warning: this method ignores ObjectSourcePlayer predicates in the filter
+      */
+diff --git a/Mage/src/main/java/mage/cards/CardsImpl.java b/Mage/src/main/java/mage/cards/CardsImpl.java
+index e9f01a6e..91553452 100644
+--- a/Mage/src/main/java/mage/cards/CardsImpl.java
++++ b/Mage/src/main/java/mage/cards/CardsImpl.java
+@@ -78,6 +78,25 @@ public class CardsImpl extends LinkedHashSet<UUID> implements Cards, Serializabl
+ 
+     @Override
+     public Card getRandom(Game game) {
++        // Commander AI Lab (engine patch 0014): the common owner's generator (their hand, their library)
++        UUID commonOwnerId = null;
++        for (UUID objectId : this) {
++            Card card = game.getCard(objectId);
++            if (card == null) {
++                continue;
++            }
++            if (commonOwnerId == null) {
++                commonOwnerId = card.getOwnerId();
++            } else if (!commonOwnerId.equals(card.getOwnerId())) {
++                commonOwnerId = null;
++                break;
++            }
++        }
++        return getRandom(game, commonOwnerId);
++    }
++
++    @Override
++    public Card getRandom(Game game, UUID randomPlayerId) {
+         if (this.isEmpty()) {
+             return null;
+         }
+@@ -92,7 +111,7 @@ public class CardsImpl extends LinkedHashSet<UUID> implements Cards, Serializabl
+                 .filter(Card.class::isInstance)
+                 .collect(Collectors.toList());
+ 
+-        return (Card) RandomUtil.randomFromCollection(cardsForRandomPick);
++        return (Card) RandomUtil.randomFromCollection(randomPlayerId, cardsForRandomPick);
+     }
+ 
+     @Override
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index 123c5160..4b51ca8d 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -1116,6 +1116,9 @@ public abstract class GameImpl implements Game {
+         if (gameOptions != null && gameOptions.randomSeed != 0) {
+             RandomUtil.setSeed(gameOptions.randomSeed);
+         }
++        // Commander AI Lab (engine patch 0014): each player's own generator (shuffles, mulligans, random picks
++        // from their zones, their coin flips and die rolls), derived from the seed and the player's seat.
++        startPlayerRandoms();
+         // Commander AI Lab (engine patch 0013): in a seeded game, objects created on the game thread (tokens,
+         // copies, effects, abilities) get ids from the game's seeded stream, so id-keyed hash orders repeat.
+         Object previousIds = IdUtil.begin(gameOptions == null ? 0 : gameOptions.randomSeed, "game");
+@@ -1129,6 +1132,30 @@ public abstract class GameImpl implements Game {
+         }
+     }
+ 
++    /**
++     * Commander AI Lab (engine patch 0014): in a seeded game, gives each player an own generator derived from the
++     * game seed and a stable seat key: the player's index in the configured seat order ({@code seatOrder}, by name),
++     * or, for a player not listed there, a key from the player's name. So the generators do not depend on the order
++     * the clients joined in, and one player's random draws never shift another player's. Unseeded games clear them
++     * (every player then uses the game's generator, as before).
++     */
++    private void startPlayerRandoms() {
++        long seed = gameOptions == null ? 0 : gameOptions.randomSeed;
++        if (seed == 0 || !RandomUtil.perPlayerEnabled()) {
++            RandomUtil.clearPlayerSeeds();
++            return;
++        }
++        List<UUID> ids = new ArrayList<>();
++        List<Long> keys = new ArrayList<>();
++        for (Player player : state.getPlayers().values()) {
++            int seat = gameOptions.seatOrder == null ? -1 : gameOptions.seatOrder.indexOf(player.getName());
++            ids.add(player.getId());
++            keys.add(seat >= 0 ? (long) seat : (1L << 32) + (player.getName().hashCode() & 0xFFFFFFFFL));
++            RandomUtil.trace("seat " + player.getId() + " " + player.getName() + " key=" + keys.get(keys.size() - 1));
++        }
++        RandomUtil.setPlayerSeeds(seed, ids, keys);
++    }
++
+     protected void play(UUID nextPlayerId) {
+         boolean forcedToFinished = false;
+         if (!isPaused() && !checkIfGameIsOver()) {
+diff --git a/Mage/src/main/java/mage/game/mulligan/SmoothedLondonMulligan.java b/Mage/src/main/java/mage/game/mulligan/SmoothedLondonMulligan.java
+index 8fd9cf22..75a4d170 100644
+--- a/Mage/src/main/java/mage/game/mulligan/SmoothedLondonMulligan.java
++++ b/Mage/src/main/java/mage/game/mulligan/SmoothedLondonMulligan.java
+@@ -19,7 +19,8 @@ public class SmoothedLondonMulligan extends LondonMulligan {
+         super(mulligan);
+     }
+ 
+-    private static double countLands(Collection<Card> cards, boolean library){
++    // Commander AI Lab (engine patch 0014): random draws use the mulliganing player's generator
++    private static double countLands(Collection<Card> cards, boolean library, UUID playerId){
+         double land_count = 0;
+         for (Card card : cards){
+             if (card.isLand()) {
+@@ -27,7 +28,7 @@ public class SmoothedLondonMulligan extends LondonMulligan {
+             } else if (card instanceof ModalDoubleFacedCard && ((ModalDoubleFacedCard)card).getRightHalfCard().isLand()){
+                 if (library) { //count MDFCs with a nonland front and a land back as:
+                     land_count += 0.5;//half a land in a library
+-                } else if (RandomUtil.nextBoolean()){
++                } else if (RandomUtil.nextBoolean(playerId)){
+                     land_count += 1; //randomly as a land or nonland in a hand
+                     // This avoids the bias problem where adjusting the deck land ratio to be (integer vs X.5)/7
+                     // can greatly affect the chance of drawing an MDFC
+@@ -40,18 +41,18 @@ public class SmoothedLondonMulligan extends LondonMulligan {
+     public void drawHand(int numCards, Player player, Game game){
+         List<Card> library = player.getLibrary().getCards(game);
+         if (library.size() >= numCards*2 && numCards > 1) {
+-            double land_ratio = countLands(library, true) / (double) library.size();
++            double land_ratio = countLands(library, true, player.getId()) / (double) library.size();
+             Set<Card> hand1 = player.getLibrary().getTopCards(game, numCards);
+             Set<Card> hand2 = player.getLibrary().getTopCards(game, numCards * 2);
+             hand2.removeAll(hand1);
+-            double hand1_ratio = countLands(hand1, false) / (double) numCards;
+-            double hand2_ratio = countLands(hand2, false) / (double) numCards;
++            double hand1_ratio = countLands(hand1, false, player.getId()) / (double) numCards;
++            double hand2_ratio = countLands(hand2, false, player.getId()) / (double) numCards;
+             //distance = max(0,abs(land_ratio-hand_ratio)-0.15)+random()*0.3
+             //Where land_ratio is (deck lands/deck size) and hand_ratio is (hand lands/hand size)
+             //Keeps whichever hand's distance is smaller. Note that a 1-land difference is 1/7 = 0.143
+             //So -0.15 means that there's no change in relative probabilities if within +1/-1 of the expected amount
+-            double hand1_distance = Math.max(0,Math.abs(land_ratio - hand1_ratio)-0.15)+RandomUtil.nextDouble()*0.3;
+-            double hand2_distance = Math.max(0,Math.abs(land_ratio - hand2_ratio)-0.15)+RandomUtil.nextDouble()*0.3;
++            double hand1_distance = Math.max(0,Math.abs(land_ratio - hand1_ratio)-0.15)+RandomUtil.nextDouble(player.getId())*0.3;
++            double hand2_distance = Math.max(0,Math.abs(land_ratio - hand2_ratio)-0.15)+RandomUtil.nextDouble(player.getId())*0.3;
+             //game.debugMessage("1: "+hand1_ratio+", 2 = "+hand2_ratio+", expected = "+land_ratio);
+             //game.debugMessage("hand1: "+hand1_distance+", hand2: "+hand2_distance);
+             if (hand1_distance < hand2_distance) {
+diff --git a/Mage/src/main/java/mage/players/Library.java b/Mage/src/main/java/mage/players/Library.java
+index c4fa4413..359d265a 100644
+--- a/Mage/src/main/java/mage/players/Library.java
++++ b/Mage/src/main/java/mage/players/Library.java
+@@ -36,14 +36,19 @@ public class Library implements Serializable {
+      */
+     public void shuffle() {
+         UUID[] shuffled = library.toArray(new UUID[0]);
++        // Commander AI Lab (engine patch 0014): the library owner's own generator in a seeded game
++        Random ownerRandom = RandomUtil.getRandom(playerId);
+         for (int n = shuffled.length - 1; n > 0; n--) {
+-            int r = RandomUtil.nextInt(n + 1);
++            int r = ownerRandom.nextInt(n + 1);
+             UUID temp = shuffled[n];
+             shuffled[n] = shuffled[r];
+             shuffled[r] = temp;
+         }
+         library.clear();
+         library.addAll(Arrays.asList(shuffled));
++        if (RandomUtil.isTracing()) {
++            RandomUtil.trace("shuffle " + playerId + " " + shuffled.length + " " + library);
++        }
+     }
+ 
+     /**
+@@ -55,6 +60,9 @@ public class Library implements Serializable {
+         if (card == null) {
+             emptyDraw = true;
+         }
++        if (RandomUtil.isTracing() && !game.isSimulation()) {
++            RandomUtil.trace("draw " + playerId + " " + (card == null ? "-" : card.getName()));
++        }
+         return card;
+     }
+ 
+diff --git a/Mage/src/main/java/mage/players/PlayerImpl.java b/Mage/src/main/java/mage/players/PlayerImpl.java
+index 00212ba2..25b11841 100644
+--- a/Mage/src/main/java/mage/players/PlayerImpl.java
++++ b/Mage/src/main/java/mage/players/PlayerImpl.java
+@@ -912,7 +912,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+             if (theHand.isEmpty()) {
+                 break;
+             }
+-            Card card = theHand.getRandom(game);
++            Card card = theHand.getRandom(game, getId()); // Commander AI Lab (patch 0014): this player's generator
+             theHand.remove(card);
+             toDiscard.add(card);
+         }
+@@ -1059,7 +1059,8 @@ public abstract class PlayerImpl implements Player, Serializable {
+             if (!anyOrder) {
+                 // random order
+                 List<UUID> ids = new ArrayList<>(cards);
+-                Collections.shuffle(ids, RandomUtil.getRandom()); // Commander AI Lab (patch 0013): the game's seeded generator
++                // Commander AI Lab (patch 0013): a seeded generator; (patch 0014): the library owner's
++                Collections.shuffle(ids, randomForLibraryMove(cards, game));
+                 for (UUID id : ids) {
+                     moveObjectToLibrary(id, source, game, false);
+                 }
+@@ -1202,7 +1203,8 @@ public abstract class PlayerImpl implements Player, Serializable {
+             if (!anyOrder) {
+                 // random order
+                 List<UUID> ids = new ArrayList<>(cards);
+-                Collections.shuffle(ids, RandomUtil.getRandom()); // Commander AI Lab (patch 0013): the game's seeded generator
++                // Commander AI Lab (patch 0013): a seeded generator; (patch 0014): the library owner's
++                Collections.shuffle(ids, randomForLibraryMove(cards, game));
+                 for (UUID id : ids) {
+                     moveObjectToLibrary(id, source, game, true);
+                 }
+@@ -3038,6 +3040,27 @@ public abstract class PlayerImpl implements Player, Serializable {
+         return true;
+     }
+ 
++    /**
++     * Commander AI Lab (engine patch 0014): the generator for a random-order move into a library: the owner's, when
++     * every card has the same owner (the usual case: they go to that owner's library), else this player's.
++     */
++    private Random randomForLibraryMove(Cards cards, Game game) {
++        UUID ownerId = null;
++        for (UUID objectId : cards) {
++            UUID cardOwnerId = game.getOwnerId(objectId);
++            if (cardOwnerId == null) {
++                continue;
++            }
++            if (ownerId == null) {
++                ownerId = cardOwnerId;
++            } else if (!ownerId.equals(cardOwnerId)) {
++                ownerId = null;
++                break;
++            }
++        }
++        return RandomUtil.getRandom(ownerId != null ? ownerId : getId());
++    }
++
+     @Override
+     public boolean seekCard(FilterCard filter, Ability source, Game game) {
+         // Commander AI Lab (patch 0013): library order, not a HashSet of cards (identity hash order)
+@@ -3046,7 +3069,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+                 .stream()
+                 .filter(card -> filter.match(card, getId(), source, game))
+                 .collect(Collectors.toList());
+-        Card card = RandomUtil.randomFromCollection(cards);
++        Card card = RandomUtil.randomFromCollection(getId(), cards); // Commander AI Lab (patch 0014): own generator
+         if (card == null) {
+             return false;
+         }
+@@ -3194,7 +3217,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+      */
+     @Override
+     public boolean flipCoinResult(Game game) {
+-        return RandomUtil.nextBoolean();
++        return RandomUtil.nextBoolean(getId()); // Commander AI Lab (patch 0014): the flipping player's generator
+     }
+ 
+     private static final class RollDieResult {
+@@ -3225,7 +3248,7 @@ public abstract class PlayerImpl implements Player, Serializable {
+ 
+     @Override
+     public int rollDieResult(int sides, Game game) {
+-        return RandomUtil.nextInt(sides) + 1;
++        return RandomUtil.nextInt(getId(), sides) + 1; // Commander AI Lab (patch 0014): the rolling player's generator
+     }
+ 
+     /**
+diff --git a/Mage/src/main/java/mage/target/TargetImpl.java b/Mage/src/main/java/mage/target/TargetImpl.java
+index 317fa00f..bdf4af04 100644
+--- a/Mage/src/main/java/mage/target/TargetImpl.java
++++ b/Mage/src/main/java/mage/target/TargetImpl.java
+@@ -487,7 +487,7 @@ public abstract class TargetImpl implements Target {
+ 
+                 // add valid random target one by one
+                 while (!randomPossibleTargets.isEmpty()) {
+-                    UUID possibleTarget = RandomUtil.randomFromCollection(randomPossibleTargets);
++                    UUID possibleTarget = RandomUtil.randomFromCollection(targetController.getId(), randomPossibleTargets); // Commander AI Lab (patch 0014)
+                     if (this.canTarget(playerId, possibleTarget, source, game) && !this.contains(possibleTarget)) {
+                         this.addTarget(possibleTarget, source, game);
+                         randomPossibleTargets.remove(possibleTarget);
+diff --git a/Mage/src/main/java/mage/util/RandomUtil.java b/Mage/src/main/java/mage/util/RandomUtil.java
+index b0424863..b810ef17 100644
+--- a/Mage/src/main/java/mage/util/RandomUtil.java
++++ b/Mage/src/main/java/mage/util/RandomUtil.java
+@@ -2,9 +2,12 @@ package mage.util;
+ 
+ import java.awt.*;
+ import java.util.Collection;
++import java.util.List;
++import java.util.Map;
+ import java.util.Random;
+ import java.util.Set;
+ import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
+ 
+ /**
+  * Created by IGOUDT on 5-9-2016.
+@@ -13,9 +16,130 @@ public final class RandomUtil {
+ 
+     private static final Random random = new Random(); // thread safe with seed support
+ 
++    // Commander AI Lab (engine patch 0014): in a seeded game each player has their own generator for what concerns
++    // their own cards (library shuffles, mulligans, random picks from their hand or library, their coin flips and
++    // die rolls). It is derived from the game seed and the player's seat, so one player's decisions never move
++    // another player's shuffles. Empty outside a seeded game: every call then uses the game's generator, as before.
++    private static final Map<UUID, Random> playerRandoms = new ConcurrentHashMap<>();
++
+     private RandomUtil() {
+     }
+ 
++    /**
++     * Commander AI Lab (engine patch 0014): starts the per-player generators of a seeded game. Each player's seed
++     * comes from the game seed and the player's seat key (see {@link #playerSeed}). A game seed of 0 (unseeded
++     * game) clears them, so every player uses the game's generator.
++     *
++     * @param gameSeed  the game's seed (0 = unseeded)
++     * @param playerIds the players, in the same order as seatKeys
++     * @param seatKeys  each player's stable seat key
++     */
++    public static void setPlayerSeeds(long gameSeed, List<UUID> playerIds, List<Long> seatKeys) {
++        playerRandoms.clear();
++        if (gameSeed == 0) {
++            return;
++        }
++        for (int i = 0; i < playerIds.size(); i++) {
++            playerRandoms.put(playerIds.get(i), new Random(playerSeed(gameSeed, seatKeys.get(i))));
++        }
++    }
++
++    public static void clearPlayerSeeds() {
++        playerRandoms.clear();
++    }
++
++    /**
++     * Commander AI Lab (engine patch 0014): {@code -Dxmage.random.perPlayer=false} turns the per-player generators
++     * off (every player then shares the game's generator, as with patches 0004-0013), for comparisons.
++     */
++    public static boolean perPlayerEnabled() {
++        return !"false".equalsIgnoreCase(System.getProperty("xmage.random.perPlayer", "true"));
++    }
++
++    private static final String TRACE_FILE = System.getProperty("xmage.random.trace", "");
++    private static final Object TRACE_LOCK = new Object();
++
++    public static boolean isTracing() {
++        return !TRACE_FILE.isEmpty();
++    }
++
++    /**
++     * Commander AI Lab (engine patch 0014): diagnostics. With {@code -Dxmage.random.trace=<file>}, each library
++     * shuffle (the owner and the resulting order) and each draw is appended to the file. Off by default.
++     */
++    public static void trace(String line) {
++        if (TRACE_FILE.isEmpty()) {
++            return;
++        }
++        synchronized (TRACE_LOCK) {
++            try (java.io.Writer w = new java.io.OutputStreamWriter(
++                    new java.io.FileOutputStream(TRACE_FILE, true), java.nio.charset.StandardCharsets.UTF_8)) {
++                w.write(line);
++                w.write('\n');
++            } catch (java.io.IOException e) {
++                // diagnostics only
++            }
++        }
++    }
++
++    /**
++     * The seed of one player's generator: a SplitMix64 mix of the game seed and the seat key, so seats get
++     * unrelated streams and none of them is the game's own stream.
++     */
++    public static long playerSeed(long gameSeed, long seatKey) {
++        long z = gameSeed + 0x9E3779B97F4A7C15L * (seatKey + 1) + 0x5EA70014L;
++        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
++        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
++        z = z ^ (z >>> 31);
++        return z == 0 ? 1 : z;
++    }
++
++    /**
++     * Commander AI Lab (engine patch 0014): the generator for randomness that concerns this player's own cards.
++     * In a seeded game it is the player's own stream; otherwise (unseeded game, unknown player, null) it is the
++     * game's generator, as before.
++     */
++    public static Random getRandom(UUID playerId) {
++        if (playerId != null) {
++            Random playerRandom = playerRandoms.get(playerId);
++            if (playerRandom != null) {
++                return playerRandom;
++            }
++        }
++        return random;
++    }
++
++    public static boolean hasPlayerRandom(UUID playerId) {
++        return playerId != null && playerRandoms.containsKey(playerId);
++    }
++
++    public static int nextInt(UUID playerId, int max) {
++        return getRandom(playerId).nextInt(max);
++    }
++
++    public static boolean nextBoolean(UUID playerId) {
++        return getRandom(playerId).nextBoolean();
++    }
++
++    public static double nextDouble(UUID playerId) {
++        return getRandom(playerId).nextDouble();
++    }
++
++    public static <T> T randomFromCollection(UUID playerId, Collection<T> collection) {
++        if (collection.size() < 2) {
++            return collection.stream().findFirst().orElse(null);
++        }
++        int rand = nextInt(playerId, collection.size());
++        int count = 0;
++        for (T current : collection) {
++            if (count == rand) {
++                return current;
++            }
++            count++;
++        }
++        return null;
++    }
++
+     public static Random getRandom() {
+         return random;
+     }

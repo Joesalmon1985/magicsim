@@ -245,6 +245,94 @@ s without it. Kinnan's longer dig made g01 the longest game, at 605-1,172 s. The
 Games played with the flag are not a reference for games played without it: g02 and g03 changed winners (BlueFarm on
 turn 23 against Kinnan on turn 25; Sisay on turn 28 against BlueFarm on turn 27).
 
+## Patch 0014: one random stream per seat (December 2026)
+
+**Result:** each player now has their own seeded generator for everything that concerns their own cards. When one
+seat's decision changes, the other seats' shuffles and draws stay the same. They change only when the game itself
+changes for them, through an opponent's card or the game ending at another time. Same seed and same build still replay
+exactly: two pairs, both identical in strict order.
+
+**Why.** The acceptance gate (`scripts/accept_gate.py`) replays the same 12 goldfish games on two builds. Before 0014
+all randomness came from one game-wide stream (`RandomUtil`, patch 0004). If one seat drew one more random number,
+every later shuffle at the table moved. This happened, for example, when Kinnan fetched Tropical Island instead of
+Island, or took a mulligan. The other decks then played different games, although none of their own decisions had got
+worse, and most of the differences in the last gate were this kind of drift.
+
+**What is per seat now** (engine patch 0014, in seeded games only):
+
+| Randomness | Stream |
+|---|---|
+| Library shuffles: opening, mulligans, fetches, tutors, every `shuffleLibrary` (`Library.shuffle`) | the library owner's |
+| Smoothed London mulligan's random draws (`SmoothedLondonMulligan`; the lab's games use the plain London mulligan, which only shuffles) | the mulliganing player's |
+| "Put them on the top/bottom in a random order" (`PlayerImpl.putCardsOnTop/BottomOfLibrary` without a chosen order) | the owner of the cards (else the acting player's) |
+| A random card from a set of cards (`Cards.getRandom`: random discard, "at random" from a hand or library) | the player who owns every card in it; a random discard (`PlayerImpl.discard` at random) uses the discarding player's |
+| Seek (`PlayerImpl.seekCard`), "put a random card from your library into your graveyard" | the player's |
+| Coin flips and die rolls (`PlayerImpl.flipCoinResult`, `rollDieResult`) | the flipping or rolling player's |
+| Random modes ("choose one at random", `Modes`), random targets (`TargetImpl` random choice), "attacks a random opponent", Alchemy's draft from a spellbook | the controller's or the choosing player's |
+
+**Seeds.** Each player's seed is a SplitMix64 mix of the game seed and a stable seat key
+(`RandomUtil.playerSeed`). The key is the player's index in the configured seat order (`MatchOptions.seatOrder`, by
+name, as patch 0004 already fixes it). A player missing from that list gets a key from their name instead. So the streams do
+not depend on the order the bridges join in. With `rotate_seats` the seat order rotates per game, so a deck's stream
+follows its seat, not the deck. The game's own stream keeps the game seed, as before.
+
+**Still on the game's stream:** the "who chooses the starting player" roll (`GameImpl.pickChoosingPlayer`), the
+match's player shuffle (`MatchImpl`), the AI target pruning (`TargetOptimization`, server AI players only),
+`ChoiceImpl.setRandomChoice` (not called in the engine core), `MoveCounterTargetsEffect`'s random counter type, a random
+pick from cards with different owners, booster, draft, planechase and Momir code (not used in Commander games), and
+card code that calls `RandomUtil` itself. 67 card files in `Mage.Sets` do. None is in the four `cedh-pod-v1`
+lists. Those cards still shuffle with the owner's stream, because a shuffle always goes through `Library.shuffle`. A
+random pick through `Cards.getRandom` uses the owner's stream too. The five card files that call `Collections.shuffle`
+without the seeded generator are unchanged since 0013. `Session`'s random strings draw on the game stream, but only at
+login, before a game seeds it.
+
+**Unchanged:** the per-player generators live in a JVM-wide map, like the game stream. A draw made in a game copy (a
+simulation) advances the same stream as before. Unseeded games, and so all XMage unit tests, clear the map and use the
+game stream exactly as before. As before, a server runs one game at a time.
+
+**Switches and diagnostics.** `-Dxmage.random.perPlayer=false` turns the per-player streams off. Every player then
+shares the game stream again, which gives the 0013 deals. `-Dxmage.random.trace=<file>` appends one `seat` line per
+player at game start, then one line per shuffle (owner, size, resulting card-id order) and one per draw from the top of
+a library (owner, card name). Pass either through `[perf] jvm_flags`. `scripts/compare_seat_streams.py A B` compares
+two traces seat by seat: how many shuffles and draws match before the first difference. Its `--names` option reads the
+player names from another trace, for traces made with `perPlayer=false`, which have no `seat` lines.
+
+**Evidence.** Engine copy with 0001-0014 (`mage-bench-det`, the lab at `wip/seat-rng`), `gf-seen-single` game 1
+(sim seed 1716, game seed 415447270, seats BlueFarm, Kinnan, RogThras, Sisay), `PYTHONHASHSEED=0`,
+`COMMANDER_LAB_DETERMINISTIC=1`. The forced change is a copy of `csi-001-goldfish.toml` for BlueFarm only, with
+`csi_mull_free = 0`, so BlueFarm takes the free mulligan on its first decision (in the base game it keeps). Run
+folders `runs/tr-seatrng-*`, traces and configs in `runs/tr-seatrng/`.
+
+| Runs | Change | Result |
+|---|---|---|
+| A, B | none (0014) | `compare_games --strict`: **IDENTICAL**, 280 of 280 decisions (BlueFarm wins, turn 11). Traces identical for all four seats |
+| F, F2 | none (both with BlueFarm's free mulligan) | `--strict`: **IDENTICAL**, 6,630 of 6,630 decisions (Sisay wins, turn 30). Traces identical: 24, 34, 30 and 26 events |
+| A, F | BlueFarm takes the free mulligan (0014) | BlueFarm differs from its first decision. **Kinnan, RogThras, Sisay: every shuffle and draw identical** over the whole of A (28, 20 and 10 events; F goes on to turn 30). Their own choices (non-pass decisions, choices by card name) stay the same until an opponent acts differently. Kinnan's first different decision is on turn 2: in A, BlueFarm's Intuition makes Kinnan pick a card for BlueFarm. RogThras (14 of 14) and Sisay (6 of 6) match over all of A |
+| F, H | BlueFarm also mulligans to six in H (0014) | Kinnan identical over 30 events and Sisay over 14 (all of H: BlueFarm wins on turn 19). RogThras matches 23 of 26 events and its own choices until turn 4. There, in H, it casts Borne Upon a Wind in a position that differs from F's, and the spell draws a card. That is an interaction, not the random stream |
+| D, G | the same forced mulligan, `-Dxmage.random.perPlayer=false` (the shared stream of 0013) | the drift that 0014 removes. Opening hands still match, because all opening shuffles come before the mulligans. Then **each other seat's next shuffle differs**: Kinnan's mulligan shuffle (event 17), RogThras's and Sisay's (event 11). Kinnan put a different card on the bottom on turn 1 (Legolas's Quick Reflexes against Colossal Skyturtle), because its six-card hand was a different one |
+
+So with 0014, a changed decision in one seat leaves the other seats' library order and draws alone. Their games can
+still change through real interaction: an opponent's spell that targets them or asks them to choose, the pilots
+reading a different board, or a different game length. In the gate, a difference in a seat whose own decisions did
+not change now points to that interaction, not to random drift.
+
+**Tests.** `SeatRandomTest` (4 tests): another player's shuffles, coin flips and die rolls, and draws from the game
+stream do not change a player's shuffles, random discard pick or coin flip. A shuffle follows the owner's seeded
+Fisher-Yates walk. Seat seeds are distinct from each other and from the game seed. An unseeded game uses the game
+generator. `TestPlayer`'s copies of the coin and die implementations use the player's generator, as `PlayerImpl`
+does. Run with the existing tests: 157 tests (`SeatRandomTest`, `DeterministicIdsTest`, mulligan, shuffle, random,
+discard, coin, dice, library, Gamble and seek tests), no failures.
+
+**Effect on recorded seeds.** Deals change: every seat's opening hand now comes from its own stream (A against D:
+different hands from the same seed). Rebaseline every seed compared across this patch. Games played with 0014 are
+not a reference for games played before it. The two builds compared in a gate must both run 0014.
+
+**Deploying.** As for 0013: only while nothing runs on the live engine. Merge the branch, then run
+`powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`. 0014 changes `Mage` and `Mage.Tests` only (no card
+sets), so the rebuild of the patched modules is enough. To check it, run
+`git -C upstream\mage-bench apply --reverse --check patches\mage-bench\0014-per-seat-random-streams.patch` (exit 0),
+then replay one cell twice with `--strict`.
+
 ## How to check it yourself (PowerShell, repository root)
 
 ```powershell
