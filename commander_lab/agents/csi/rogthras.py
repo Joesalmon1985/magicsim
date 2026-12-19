@@ -3158,7 +3158,10 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             ramp = "Land" not in (e.get("types") or []) and any(
                 re.search(r"\badds? (an additional |one additional )?(\{|mana)", str(r), re.I)
                 and "from your hand" not in str(r).lower() for r in e.get("rules") or [])
-            return x.get("action") == "land" or n in keep or bool(mana_card(b, n)) or n in REDUCERS or ramp or (
+            # a card that searches the library is a tutor the line table may not list (Vibrance's land search found
+            # Talon Gates in tr-r08 8de6, RogThras's one goldfish win; the c66d467 replay dug instead and lost it)
+            search = any("search your library" in str(r).lower() for r in e.get("rules") or [])
+            return x.get("action") == "land" or n in keep or bool(mana_card(b, n)) or n in REDUCERS or ramp or search or (
                 best.line in CRADLE_LINES and best.deficit > 0 and _is_creature(b, n) and _mv(b, n) <= 2)
         stray = [x for x in others if not useful(x) and x.get("action") == "cast"]
         others = [x for x in others if useful(x)]

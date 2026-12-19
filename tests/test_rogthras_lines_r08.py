@@ -215,3 +215,14 @@ def test_cf0c_the_planner_casts_the_development_permanent_before_the_reference_s
     row, d, _ = _decide("cf0c-162")
     assert _recorded_name(row) == "Rhystic Study"
     assert _name(row, d) == "Wild Growth", d.rationale
+
+
+def test_a6ac_a_library_search_counts_as_development_before_the_dig():
+    """a6ac seat 2 row 122 (the 8de6 seed, RogThras's one tr-r08 goldfish win, replayed on c66d467, T4): the Oboro
+    line missing Talon Gates. tp-b9's reference cast Vibrance here, whose land search found Talon Gates (win on T5);
+    the first dig-first rule did not count Vibrance as development and dug instead, and the seat lost the win.
+    A card that searches the library now goes before the dig. (Regression guard for the intermediate build: tp-b9
+    already chose Vibrance.)"""
+    row, d, _ = _decide("a6ac-122")
+    assert _recorded_name(row) == "Thrasios, Triton Hero"
+    assert _name(row, d) == "Vibrance", d.rationale
