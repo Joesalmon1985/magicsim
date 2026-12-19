@@ -319,6 +319,10 @@ class CsiPlayer(CompetitivePlayer):
         if rog:
             # RogThras's line planner (rogthras.py): the chosen line, its missing pieces, the step or the abandonment
             details["rog_lines"] = rog
+        cush = self.memory.__dict__.pop("cushion_record", None)
+        if cush:
+            # the mana cushion (csi/cushion.py): target, amounts reached, why it stopped
+            details["cushion"] = cush
         if plan_event or self.turn_plan is not None:
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if strategy is not None:

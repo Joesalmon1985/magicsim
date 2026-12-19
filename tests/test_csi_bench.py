@@ -472,7 +472,9 @@ def test_csi_runs_the_kinnan_loop_to_finale_keeping_the_attackers():
                     c["tapped"] = False
         req = _replay(r)
         req.player_name = "Kinnan"
-        return _kinnan_agent().decide(req)
+        a = _kinnan_agent()
+        a.config.params["csi_cushion"] = 0      # the minimum-X arithmetic (the cushion: tests/test_mana_cushion.py)
+        return a.decide(req)
     d = decide("1")
     assert d.params == {"choice": "p15"} and "tap Basalt Monolith" in d.rationale, d.rationale
     d = decide("3")

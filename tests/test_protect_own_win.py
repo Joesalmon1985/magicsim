@@ -98,6 +98,7 @@ def test_the_kinnan_loops_finale_is_defended_too():
     # cast Finale of Devastation X=24 (row 839, outside a turn plan); Sisay2's An Offer You Can't Refuse went on it
     # and the pilot passed at rows 854-856 with Pact of Negation and Sink into Stupor offered
     a = _agent(1, "Kinnan2")
+    a.config.params["csi_cushion"] = 0          # the recorded Finale at X=24 (with the cushion the loop runs on first)
     pick, d, _ev = _decide(a, ROWS["997c-839"], "Kinnan2")
     assert pick == "Finale of Devastation", d.rationale
     _decide(a, ROWS["997c-840"], "Kinnan2")

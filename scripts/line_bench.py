@@ -91,7 +91,8 @@ def position_text(sc: dict, pilot: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, recording: str) -> Path:
+def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, recording: str,
+                 interactions: int = 750, max_decisions: int = 1500) -> Path:
     text = (ROOT / "configs" / "cedh" / f"goldfish-{deck}.toml").read_text(encoding="utf-8")
     text = re.sub(r'^agent_config = "configs/agents/cca-001\.toml"', f'agent_config = "{agent}"', text, count=1,
                   flags=re.M)
@@ -110,8 +111,8 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
     limit = max(int(sc.get("own_turns", 1)) for sc in scenarios)
     head = ("[game]\n"
             f"max_turns = {4 * limit}\n"
-            "max_decisions_per_seat = 1500\n"
-            "bridge_max_interactions_per_turn = 750\n"
+            f"max_decisions_per_seat = {max_decisions}\n"
+            f"bridge_max_interactions_per_turn = {interactions}\n"
             "stall_minutes = 10\n"
             "scenario_files = [" + ", ".join(json.dumps(f) for f in files) + "]\n")
     text = re.sub(r"^stall_minutes = .*$", "", text, flags=re.M)
@@ -124,13 +125,14 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
     return cfg
 
 
-def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, recording: str) -> None:
+def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, recording: str,
+        port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500) -> None:
     out_dir = ROOT / "runs" / f"bench-{label}-configs"
-    cfg = bench_config(deck, scenarios, out_dir, agent, recording)
+    cfg = bench_config(deck, scenarios, out_dir, agent, recording, interactions, max_decisions)
     shards = max(1, min(shards, MAX_SHARDS, len(scenarios)))
     procs = []
     for k in range(shards):
-        base = PORT_BASE + 100 * k
+        base = port_base + 100 * k
         env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(base))
         if shards > 1:
             env["COMMANDER_LAB_SHARD"] = f"{k}/{shards}"
@@ -281,12 +283,16 @@ def main() -> None:
     ap.add_argument("--agent-config", help="the pilot's agent config (default: the deck's current pilot)")
     ap.add_argument("--recording", default="full", choices=("full", "training", "benchmark", "minimal"))
     ap.add_argument("--summary-only", action="store_true")
+    ap.add_argument("--port-base", type=int, default=PORT_BASE, help="first port of the shards' ranges")
+    ap.add_argument("--interactions", type=int, default=750,
+                    help="bridge_max_interactions_per_turn (3000 in the training configs)")
+    ap.add_argument("--max-decisions", type=int, default=1500, help="max_decisions_per_seat")
     args = ap.parse_args()
     if not args.summary_only:
         scenarios = load_scenarios(args.deck, args.only)
         assert scenarios, "no scenarios selected"
         run(args.deck, args.label, scenarios, args.shards, args.agent_config or AGENT.get(args.deck,
-            "configs/agents/cca-001.toml"), args.recording)
+            "configs/agents/cca-001.toml"), args.recording, args.port_base, args.interactions, args.max_decisions)
     res = summarise(args.deck, args.label)
     text = table(res)
     (ROOT / "runs" / f"bench-{args.label}.md").write_text(text + "\n", encoding="utf-8")

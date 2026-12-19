@@ -121,6 +121,7 @@ class Model:
     doom_pid: str = ""
     cradle_in_library: bool = False # Gaea's Cradle still in the library (Sisay can find it: legendary, mana value 0)
     creatures: int = 0
+    cushion: dict = field(default_factory=dict)     # colour -> mana the pool should hold before the first ping
 
     def __post_init__(self) -> None:
         self.need = max(self.lives, default=0)
@@ -135,6 +136,12 @@ class Sim:
     budget: int = 0
     life: int = 99                  # our life after the plan's painful taps so far
     steps: list[tuple] = field(default_factory=list)
+    cushion_stop: str = ""          # why the mana cushion stopped ('' while it is being built)
+    cushion_at: dict = field(default_factory=dict)  # the pool when it stopped
+    cushion_best: int = -1          # the cushion's best progress so far, and blinks since it last grew
+    cushion_since: int = 0
+    cushion_dead: list = field(default_factory=list)  # colours the cushion found the loop does not make
+    kill: int | None = None         # interactions the kill needs without the cushion (its own simulation)
 
 
 @dataclass
@@ -146,6 +153,7 @@ class Plan:
     steps: list[tuple]
     reason: str
     no_outlet: bool = False
+    cushion: dict = field(default_factory=dict)     # target, reached, stop (csi/cushion.py)
 
     @property
     def first(self) -> tuple | None:
@@ -175,7 +183,7 @@ def _mana_lines(rules: list[str]) -> list[str]:
     return out
 
 
-def _one_shot(p: Any, usable: bool) -> Source | None:
+def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None) -> Source | None:
     lines = _mana_lines(p.rules)
     if not lines or any(re.match(r"^\s*\{\d+\}", ln) for ln in lines):
         return None
@@ -198,6 +206,11 @@ def _one_shot(p: Any, usable: bool) -> Source | None:
         if "luck counter" in eff and not (p.counters or {}).get("luck"):
             continue
         cols = set(COLOURS) if "any color" in eff else {c for c in COLOURS if "{" + c.lower() + "}" in eff}
+        if "any color among legendary" in eff and legend_colours is not None:
+            # Mox Amber: only the colours of our legendary creatures and planeswalkers (tr-r07 bf9e Sisay1 row 366:
+            # read as any colour, the ping counted a red that the engine's prompt never offered, the payment failed
+            # and the bridge hid Mount Doom for the turn)
+            cols = set(legend_colours)
         this_pain = "life" in cost or "damage" in eff or tap_pain
         sac = sac or "sacrifice" in cost
         key = f"{p.id}:{i}" if len(lines) > 1 else str(p.id)
@@ -211,6 +224,20 @@ def _one_shot(p: Any, usable: bool) -> Source | None:
         return None
     return Source(str(p.id), p.name, "one", 1, frozenset(entries), entries, str(p.id), bool(p.tapped), usable, pain,
                   frozenset(prompts), sac)
+
+
+def legend_colours(ctx: Context) -> frozenset[str]:
+    """Colours among our legendary creatures and planeswalkers (Mox Amber's mana): their mana costs' colours."""
+    out: set[str] = set()
+    for q in ctx.view.me.battlefield:
+        e = (ctx.catalogue.get(q.name) if ctx.catalogue is not None else None) or q.card or {}
+        if "Legendary" not in (e.get("supertypes") or []):
+            continue
+        if not (q.is_creature or "Planeswalker" in (e.get("types") or [])):
+            continue
+        cost = str(e.get("mana_cost") or "")
+        out |= {c for c in COLOURS if re.search(r"\{[^}]*" + c + r"[^}]*\}", cost)}
+    return frozenset(out)
 
 
 def _restricted(p: Any) -> bool:
@@ -275,6 +302,7 @@ def read_model(ctx: Context, budget: int) -> Model:
     me = ctx.view.me
     sources: list[Source] = []
     haste = any(q.name in HASTE_FOR_ABILITIES for q in me.battlefield)
+    legends = legend_colours(ctx)
     for p in me.battlefield:
         # a summoning-sick creature taps only with haste or a "as though it had haste" source (Shang-Chi, Samut,
         # Tyvar): g01-0706 tapped a fresh Bloom Tender under Shang-Chi; g03-613d (no such source) could not
@@ -292,7 +320,7 @@ def read_model(ctx: Context, budget: int) -> Model:
         if rep is not None:
             sources.append(rep)
             continue
-        s = _one_shot(p, usable)
+        s = _one_shot(p, usable, legends)
         if s is not None:
             sources.append(s)
     doom = next((p for p in me.battlefield if p.name == DOOM), None)
@@ -307,6 +335,14 @@ def read_model(ctx: Context, budget: int) -> Model:
               cradle_in_library=_in_library(ctx, CRADLE) and mv_of(ctx, CRADLE) < sisay_power(ctx),
               creatures=sum(1 for q in me.battlefield if q.is_creature),
               floor=int(ctx.p("sisay_convert_life_floor", LIFE_FLOOR)), protected=shield, doom_gone=gone)
+    if ctx.p("csi_cushion", 1):
+        m.cushion = cushion_target(m)
+        dead = ctx.memory.__dict__.get("sisay_cushion_dead") or {}
+        if dead.get("turn") == ctx.view.turn:
+            # colours an earlier plan this turn found the loop does not make: not chased again (bench cush-s1 rows
+            # 35-1068: each new plan spent six more blinks on Selvala's green before its first ping, so every live
+            # step was a blink and the pings never came)
+            m.cushion = {c: n for c, n in m.cushion.items() if c not in dead.get("colours", [])}
     if state == "ready" and not any(str(c.get("name") or "") == DOOM and c.get("action") == "activate"
                                     for c in ctx.choices):
         if _ping_pay(m, Sim(Counter(m.pool), {s.pid for s in sources if s.tapped}, state))[0] is not None:
@@ -591,14 +627,73 @@ def selvala_amounts(total: int, need: list[str], eat: int = BLINK, eaten: bool =
     return +out
 
 
+STALL = 6                           # cushion blinks without growth before the cushion stops
+
+
+def cushion_target(m: Model) -> dict[str, int]:
+    """Joe's mana cushion (csi/cushion.py) for this loop: 50 of each colour the repeatable sources leave in the pool
+    once a blink has taken its {3} (Gaea's Cradle: green; Bloom Tender: the colours past the engine's order C, B, U,
+    G, R, W; Selvala: black, red and green, the colours her split spreads). Empty without a net-positive source."""
+    from . import cushion
+    cols: set[str] = set()
+    for s in m.sources:
+        if s.kind == "one" or not s.usable or _yield(s) <= BLINK:
+            continue
+        cols |= set("BRG") if s.kind == "selvala" else _survives(s)
+    return cushion.target(cols) if cols else {}
+
+
+def _cushion_step(m: Model, st: Sim) -> bool:
+    """Whether the next blink builds the cushion (before the first ping): the pool lacks it and another blink fits
+    the interactions left with the kill's own decisions kept. Records why it stops."""
+    from . import cushion
+    if not m.cushion or st.cushion_stop:
+        return False
+    kill = st.kill if st.kill is not None else \
+        (m.need - st.dealt) * (COST["ping"] + COST["blink"]) + (COST["fetch"] if st.doom == "absent" else 0)
+    go, why = cushion.keep_building(st.pool, m.cushion, st.budget, COST["blink"], kill)
+    if go and not any(_rep_ready(m, st, s) for s in m.sources):
+        go, why = False, "no repeatable source ready to tap for the cushion"
+    got = sum(min(st.pool[c], n) for c, n in m.cushion.items())
+    if got > st.cushion_best:
+        st.cushion_best, st.cushion_since = got, 0
+    else:
+        st.cushion_since += 1
+    if go and st.cushion_since > STALL:
+        # a colour the loop as it runs does not make (Selvala's {G} eats her green; Bloom Tender's white with
+        # Selvala the larger source): the cushion is what the loop makes
+        lacking = cushion.short(st.pool, m.cushion)
+        lack = ", ".join(f"{c} {n}" for c, n in lacking.items())
+        go, why = False, f"the loop makes no more of the rest (short: {lack})"
+        st.cushion_dead = sorted(lacking)
+    if not go:
+        st.cushion_stop, st.cushion_at = why, dict(st.pool)
+    return go
+
+
 def simulate(m: Model, max_steps: int = 600) -> Plan:
-    st = Sim(Counter(m.pool), {s.pid for s in m.sources if s.tapped}, m.doom, budget=m.budget, life=m.life)
+    kill = None
+    if m.cushion:
+        # the kill's own cost first: the same board without the cushion, so the cushion keeps every interaction the
+        # kill needs (c617 row 456 at 300 left: a per-ping estimate let the cushion eat three of twelve pings)
+        from dataclasses import replace as dc_replace
+        base = simulate(dc_replace(m, cushion={}, sources=list(m.sources)), max_steps)
+        if base.win:
+            kill = sum(COST[s[0]] for s in base.steps)
+    st = Sim(Counter(m.pool), {s.pid for s in m.sources if s.tapped}, m.doom, budget=m.budget, life=m.life,
+             kill=kill)
     blinks = 0
 
     def done(win: bool, reason: str, no_outlet: bool = False) -> Plan:
         if m.protected and "not counted" not in reason:
             reason += "; " + "; ".join(f"{n} not counted ({why})" for n, why in m.protected.items())
-        return Plan(win, st.dealt, m.need, blinks, st.steps, reason, no_outlet)
+        cush = {}
+        if m.cushion:
+            from . import cushion
+            at = st.cushion_at if st.cushion_stop else dict(st.pool)
+            cush = {"target": dict(m.cushion), "reached": cushion.reached(at, m.cushion),
+                    "stop": st.cushion_stop or "not stopped", "dead": list(st.cushion_dead)}
+        return Plan(win, st.dealt, m.need, blinks, st.steps, reason, no_outlet, cush)
 
     shield = "; ".join(f"{n} not counted ({why})" for n, why in m.protected.items())
     if m.need <= 0:
@@ -633,7 +728,8 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
             if m.protected:
                 return done(True, f"every opponent our damage can reach is dead; {shield}")
             return done(True, "every living opponent is dead")
-        progress = (st.dealt, st.doom != "absent", min(sum(st.pool.values()), 60))
+        progress = (st.dealt, st.doom != "absent", min(sum(st.pool.values()), 60),
+                    sum(min(st.pool[c], n) for c, n in m.cushion.items()))
         if progress > best:
             best, since = progress, 0
         else:
@@ -649,7 +745,8 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
                 st.doom, st.budget = "ready", st.budget - COST["fetch"]
                 st.steps.append(("fetch", p[0], p[1], DOOM))
                 continue
-        if st.doom == "ready" and st.budget >= COST["ping"]:
+        building = st.doom != "absent" and st.dealt == 0 and _cushion_step(m, st)
+        if st.doom == "ready" and st.budget >= COST["ping"] and not building:
             p, probe = _ping_pay(m, st)
             if p is not None and (st.dealt + 1 >= m.need or _blink_mana(m, probe) >= BLINK
                                   or _blink_mana(m, st) < BLINK):
@@ -662,7 +759,7 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
         reps = [s for s in m.sources if _rep_ready(m, st, s)]
         pay = target = None
         split: list[str] | None = None
-        if reps and sum(n for c, n in st.pool.items() if c not in _keep(st, m)) >= BLINK:
+        if reps and not building and sum(n for c, n in st.pool.items() if c not in _keep(st, m)) >= BLINK:
             # enough spare mana floating: pay from the pool (keeping the outlet's colours) when this blink's untap
             # goes to Mount Doom or a colour source, so the untapped repeatable source can pay the ping instead
             probe = Sim(Counter(st.pool), set(st.tapped), st.doom, st.dealt, life=st.life)
@@ -694,6 +791,8 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
                 if not _auto_pay(st, BLINK):
                     return done(False, f"{src.name} makes {src.amount}, less than the blink's {BLINK}")
                 pay = ([], [src.entry])
+            if building:
+                target = src          # the cushion: Derevi untaps the source this blink tapped
         else:
             pay = _pay(m, st, "", BLINK, _keep(st, m))
             if pay is None:
@@ -787,6 +886,20 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             return [spec.rec({"choice": choice_key(c)}, 450.0, f"sisay convert: the plan taps this for {want}",
                              csi_level=3)]
         return []
+    if ctx.kind == "choose_choice" and mem.get("ping_colours") and ("color of mana" in msg or "mana color" in msg) \
+            and _ours(ctx, mem):
+        # an any-colour source the ping's automatic payment tapped: the pip it is for, black or red
+        from ..competitive.combo import pool
+        fl = pool(ctx)
+        words = {v: k for k, v in COLOUR_WORDS.items()}
+        offered = {str(c.get("description") or c.get("name") or "").lower(): c for c in ctx.choices}
+        want = [k for k in mem["ping_colours"] if words[k] in offered]
+        want.sort(key=lambda k: fl.get(k, 0) > 0)
+        if want:
+            mem["ping_colours"].remove(want[0])
+            return [spec.rec({"choice": choice_key(offered[words[want[0]]])}, 450.0,
+                             f"sisay convert: the ping's payment taps this for {want[0]}", csi_level=3)]
+        return []
     if ctx.kind == "target" and mem.get("untap_pid") and msg.startswith("select a permanent") and _ours(ctx, mem):
         # Derevi's trigger: the planned permanent by id. The step intent matches by name, and in g03-7d53 (rows
         # 361-388) it picked the opponent's Enduring Vitality instead of ours, so the loop gained nothing
@@ -807,6 +920,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.kind != "priority":
         return []
     mem["colours"] = []                             # a new priority step: earlier payment answers are spent
+    mem["ping_colours"] = []
     mem["split"] = None
     if not view.is_main_phase:
         return []
@@ -844,6 +958,12 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                     f"{int(ctx.p('sisay_convert_patience', 15))} steps", no_outlet=True)
     mem["plan"] = plan.summary()
     feats = {"csi_level": 3, "sisay_convert": plan.summary()}
+    if plan.cushion:
+        from . import cushion
+        c = plan.cushion
+        cushion.note(ctx, "sisay", c["target"], c["reached"], c["stop"], budget=m.budget)
+        if c.get("dead"):
+            ctx.memory.__dict__["sisay_cushion_dead"] = {"turn": ctx.view.turn, "colours": list(c["dead"])}
     if not useful:
         mem["active"], mem["reason"] = False, plan.reason
         out = [spec.rec({"choice": "no"}, 0.01, f"sisay convert abandoned: {plan.summary()}",
@@ -863,7 +983,12 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     kind = first[0]
     mem["active"] = True
     mem["steps"] = mem.get("steps", 0) + 1
-    mem["colours"] = [t.colour for t in (first[2] if kind != "ping" else []) if getattr(t, "colour", "")]
+    # the colours the plan taps any-colour sources for, the ping's included: its auto payment asks 'Pick a mana
+    # color' for an any-colour source (tr-r07 bf9e Sisay1 row 368: the general [mana] handler answered white for
+    # Mox Amber, the ping's {R} failed and the bridge hid Mount Doom for the turn)
+    mem["colours"] = [t.colour for t in first[2] if getattr(t, "colour", "")]
+    if kind == "ping":
+        mem["ping_colours"] = ["B", "R"]
     mem["untap_pid"] = ""
     if kind == "fetch":
         c = _choice(ctx, SISAY)

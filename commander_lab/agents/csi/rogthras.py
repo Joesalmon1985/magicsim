@@ -164,6 +164,7 @@ class Board:
     tax: dict = field(default_factory=dict)
     locks: dict = field(default_factory=dict)   # seat-visible opposing static effects (read_locks)
     opps: list = field(default_factory=list)    # living opponents (the lethal assignment's targets)
+    cushion: dict = field(default_factory=dict)  # the mana cushion's state when a Finale step looked at it
 
     def has(self, name: str) -> bool:
         return name in self.bf
@@ -689,7 +690,11 @@ def simulate(b: Board) -> Plan:
         if short <= 0 or d:
             mana = 2 + x + 4 * d
             have = b.mana_total()
-            if unbounded or have >= mana:
+            if not unbounded and have >= mana and not d and finale_payment(b, x) is None:
+                # the mana is there only by tapping the attackers (tr-r07 d0d9 row 375): counted after the payment
+                reasons.append(f"Finale X={x}: {have} mana only by tapping attackers it needs "
+                               f"({finale_need(b)} needed past blockers)")
+            elif unbounded or have >= mana:
                 iters = 0 if have >= mana else math.ceil((mana - have) / max(1, eng.net))
                 need = COST["finale"] + d * COST["squirrel"] + iters * per_iter + COST["attack"]
                 if need <= b.budget:
@@ -1007,6 +1012,119 @@ def land_step(b: Board) -> Step | None:
     return None
 
 
+# ---- the mana cushion and Finale at large X (Joe, 19 Dec 2026; csi/cushion.py) ------------------------------------------
+
+# colours each unbounded loop makes for the cushion: Gaea's Cradle's green (the Witness loop's blue land only pays
+# Snap's {U}). The Squirrel engine is left out: its mana is creatures (Squirrels, Enduring Vitality), Finale's attackers
+CUSHION_LINES = {"witness_snap_cradle": "G", "oboro_talon_cradle": "G"}
+
+
+def finale_cushion(b: Board, line: str) -> tuple[bool, str]:
+    """(True, why) while the running loop should go on before Finale: the pool lacks 50 of each colour the loop makes
+    and another iteration fits the interactions left with Finale's cast and the attack kept. The decision record
+    carries target, amounts and the reason it stopped (``finale_cushion_note``)."""
+    from . import cushion
+    if b.cushion.get("off"):
+        return False, "cushion off (csi_cushion = 0)"
+    if line not in CUSHION_LINES or not any(e.id == line and e.ready for e in engines(b)):
+        return False, "no unbounded loop running"
+    want = cushion.target(CUSHION_LINES[line])
+    per = COST["snap" if line == "witness_snap_cradle" else "oboro"] * 2
+    kill = COST["finale"] + COST["attack"] + 4 * len(b.lives)
+    build, why = cushion.keep_building(b.pool, want, b.budget, per, kill)
+    b.cushion = {"target": want, "pool": dict(b.pool), "stop": why or "building", "budget": b.budget}
+    return build, why or f"{dict(b.pool)} of {want}, {b.budget} interactions left"
+
+
+def cushion_line(b: Board) -> str:
+    """The unbounded loop on the board the cushion runs, when the plan needs no iterations for Finale's minimum X
+    (bench cush-r1: the pool reached 33 green, the plan dropped its line and Finale was cast at X=38 with no
+    cushion)."""
+    return next((e.id for e in engines(b) if e.ready and e.id in CUSHION_LINES), "")
+
+
+def attacker_ids(b: Board) -> set[str]:
+    """Our creatures that attack once Finale (X >= 10) gives haste: untapped, not defenders."""
+    return {sid for sid, q in b.perms.items() if q.is_creature and not q.tapped and not q.has("defender")}
+
+
+def finale_payment(b: Board, x_min: int) -> tuple[int, Payment] | None:
+    """Finale of Devastation's explicit payment and its X: the floating pool and noncreature sources first, never a
+    creature that attacks (tr-r07 d0d9 RogThras2 row 375: X=20 tapped Rograkh, Shang-Chi, Eternal Witness and
+    Enduring Vitality through Cryptolith Rite, and only Collector Ouphe attacked). X is as large as that payment
+    covers, up to 500 (csi/cushion.py), never below ``x_min`` (10 and every life total). With no such payment, the
+    least creature mana that still leaves one attacker per opponent past blockers (``finale_need``), counted after
+    the payment. None when Finale cannot be paid and still kill."""
+    from . import cushion
+    attackers = attacker_ids(b)
+    avoid = attackers | x_suspects(b)
+    avail = b.mana_total(exclude=avoid) - 2
+    x = cushion.finale_x(avail, b.lives) if avail >= x_min else 0
+    x = max(x, x_min)
+    for xx in sorted({x, max(x_min, x - 1), max(x_min, x - 2), x_min}, reverse=True):
+        p = pay(b, "{X}{G}{G}", x=xx, avoid=avoid)
+        if p is not None:
+            return xx, p
+    # below every life total: X of 10 or more still kills when the pumped, hasty attackers cover every opponent by
+    # combat.py's per-opponent assignment (d0d9 row 375: 15 mana without the attackers, X=13 on nine attackers
+    # kills 19, 19 and 20 past three blockers)
+    for xx in range(min(avail, x_min - 1), cushion.X_FLOOR - 1, -1):
+        if not pumped_lethal(b, attackers, xx):
+            continue
+        p = pay(b, "{X}{G}{G}", x=xx, avoid=avoid)
+        if p is not None:
+            return xx, p
+    # creature mana, as little as kills: only the attackers beyond one per opponent past blockers may tap (the
+    # plainest first: no evasion, least power), and the count is taken after the payment
+    spare = len(attackers) + 1 - finale_need(b)          # Finale's own creature attacks too
+    if spare <= 0:
+        return None
+    order = sorted(attackers, key=lambda sid: (b.perms[sid].has("flying") or b.perms[sid].has("can't be blocked"),
+                                               int(b.perms[sid].power or 0), sid))
+    for k in range(1, min(spare, len(order)) + 1):
+        p = pay(b, "{X}{G}{G}", x=x_min, avoid=(attackers - set(order[:k])) | x_suspects(b))
+        if p is not None and len(attackers - set(p.used)) + 1 >= finale_need(b):
+            return x_min, p
+    return None
+
+
+def pumped_lethal(b: Board, attackers: set[str], x: int) -> bool:
+    """Finale at ``x`` (10 or more): ``attackers`` and Finale's own creature (counted at power X) with +X/+X and haste
+    kill every living opponent after blocks, by combat.py's per-opponent assignment (the one that declares the
+    attack). Without the opponents' objects: one attacker per opponent past blockers and X >= every life."""
+    from dataclasses import replace as dc_replace
+    from . import combat
+    if x < 10 or not b.lives:
+        return False
+    if not b.opps or len(b.opps) > combat.MAX_OPPONENTS:
+        return len(attackers) + 1 >= finale_need(b) and x >= max(b.lives)
+    pool = [dc_replace(b.perms[sid], power=int(b.perms[sid].power or 0) + x, keywords=set(b.perms[sid].keywords)
+                       | {"haste"}) for sid in attackers]
+    if pool:
+        pool.append(dc_replace(pool[0], id="finale-creature", name="Finale's creature", power=x,
+                               keywords={"haste"}))
+    pool = [q for q in pool if combat._dmg(q) > 0]
+    pool.sort(key=combat._dmg, reverse=True)
+    return bool(pool) and combat._allocate(pool, tuple(sorted(b.opps, key=lambda o: o.life))) is not None
+
+
+def finale_held(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] | None:
+    """Finale has resolved this turn (the kill is set): nothing else is cast or activated before combat, so no
+    payment taps a pumped, hasty attacker (tr-r07 d0d9 row 382: Sol Ring after Finale tapped Samut for mana). A
+    creature cast now would gain neither haste nor +X/+X (Finale's effect is fixed at resolution). None otherwise."""
+    if mem.get("finale_turn") != ctx.view.turn or not getattr(ctx.view, "precombat", False) or ctx.view.stack:
+        return None
+    if any(h.name == FINALE for h in ctx.view.hand):
+        return None                              # rolled back: _x_retry handles it
+    out = [spec.rec({"choice": "no"}, 1000.0, "rog lines: Finale of Devastation has resolved: to combat with every "
+                    "attacker untapped", csi_level=2)]
+    for c in ctx.choices:
+        if c.get("action") in ("cast", "activate"):
+            out.append(spec.rec({"choice": choice_key(c)}, -SCORE, f"rog lines: Finale's attack is set; "
+                                f"{c.get('name')} is not cast or activated before combat", csi_level=4))
+    return out
+
+
 def next_step(b: Board, plan: Plan) -> Step | str:
     """The plan's next action (the simulation's first step), or the reason there is none."""
     line = plan.line
@@ -1032,12 +1150,21 @@ def next_step(b: Board, plan: Plan) -> Step | str:
             if s is not None:
                 return s
         if c is not None and short <= 0:
-            p = pay(b, "{X}{G}{G}", x=plan.x)
-            if p is not None:
+            cline = line or cushion_line(b)
+            build, cwhy = finale_cushion(b, cline)
+            if build:
+                step = engine_step(b, cline)
+                if isinstance(step, Step):
+                    step.text += f" (mana cushion: {cwhy})"
+                    return step
+            got = finale_payment(b, plan.x)
+            if got is not None:
+                x, p = got
                 target = next((n for n in (SAMUT, GIRL, VITALITY, WITNESS) if n in b.library), "")
-                return Step("finale", c, p, f"Finale of Devastation X={plan.x} (creatures +{plan.x}/+{plan.x}, haste)",
-                            names=[target] if target else [], x=plan.x)
-        return engine_step(b, line) if line else "Finale cannot be paid yet and no engine runs"
+                return Step("finale", c, p, f"Finale of Devastation X={x} (creatures +{x}/+{x}, haste; "
+                                            f"cushion: {cwhy})", names=[target] if target else [], x=x)
+        return engine_step(b, line) if line else "Finale cannot be paid yet without tapping its attackers, and " \
+                                                 "no engine runs"
     if plan.finisher == "samut_squirrel_army":
         if not b.haste_all:
             if plan.route and plan.route != SAMUT:
@@ -1123,6 +1250,12 @@ def _record(ctx: Context, rec: dict[str, Any]) -> None:
     ctx.memory.__dict__["rog_record"] = rec
 
 
+def _cushion_note(ctx: Context, b: Board) -> None:
+    from . import cushion
+    c = b.cushion
+    cushion.note(ctx, "rogthras", c["target"], c["pool"], c["stop"], budget=c["budget"])
+
+
 def _commander_tax(ctx: Context, b: Board, mem: dict[str, Any]) -> None:
     """Times each commander was cast from the command zone, read from its permanent's hint and remembered."""
     times = mem.setdefault("cmd_times", {})
@@ -1153,9 +1286,14 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return tap_cost_target(spec, ctx, left) or piece_target(spec, ctx, mem, left)
     if ctx.kind != "priority" or not view.is_main_phase:
         return []
+    held = finale_held(spec, ctx, mem)
+    if held is not None:
+        return held
     if view.stack:
         return _hold_stack(spec, ctx, mem)
     b = read_board(ctx, left)
+    if not ctx.p("csi_cushion", 1):
+        b.cushion = {"off": True}
     _commander_tax(ctx, b, mem)
     retry = _x_retry(spec, ctx, mem, b)
     if retry:
@@ -1215,7 +1353,10 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["tutor"] = {"by": card, "want": list(step.names), "line": plan.finisher, "turn": view.turn}
         mem["xcast"] = {"card": card, "x": step.x, "target": (step.names or [""])[0], "tries": 1, "turn": view.turn,
                         "plan": step.payment.plan if step.payment else "", "min_x": step.x}
+    if b.cushion and not b.cushion.get("off"):
+        _cushion_note(ctx, b)
     if step.kind == "finale":
+        mem["finale_turn"] = view.turn
         mem["xcast"] = {"card": FINALE, "x": step.x, "target": (step.names or [""])[0], "tries": 1,
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "pending": True}
     card = str((step.choice or {}).get("name") or "")
@@ -1400,6 +1541,10 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
             return [spec.rec({"choice": "yes"}, SCORE, "rog lines: Finale searches", csi_level=3)]
         if "command zone" in msg and k == "snap":
             return None
+        if k == "snap" and "lands to untap" in msg:
+            # Snap's 'Include your tapped lands to untap?': yes every time, before the repeated-question cap declines
+            # it (bench cush-r1 rows 67 and 77)
+            return [spec.rec({"choice": "yes"}, SCORE, "rog lines: Snap untaps our tapped lands", csi_level=3)]
         return None
     if kind == "target" and ctx.choices:
         ids = {str(c.get("id") or ""): c for c in ctx.choices}

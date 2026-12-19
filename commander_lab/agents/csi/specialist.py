@@ -1246,9 +1246,11 @@ class CsiSpecialist(Specialist):
         of order: with our own ability on the stack we pass. No step (an untap the pool cannot pay, too few
         attackers): the reference's executor runs."""
         from ..competitive.combo import pool, pool_mana_plan
+        from . import cushion
         v = ctx.view
         if not (v.my_turn and v.is_main_phase):
             return []
+        budget = cushion.budget_left(ctx)
         mem = ctx.memory.__dict__.setdefault("csi_kinnan", {})
         if mem.get("turn") != v.turn:
             mem.clear()
@@ -1320,7 +1322,11 @@ class CsiSpecialist(Specialist):
             goal, why = cost + reserve, f"for {_name(c)} before Finale"
         elif finale:
             x, lands, g_pool, attackers, fcost = pay_plan
-            if total - g_pool >= x + fcost:
+            x, build, cwhy, cgoal = self._kinnan_cushion(ctx, fl, lives, x, g_pool, fcost, reserve=untap,
+                                                         budget=budget)
+            if build:
+                goal, why = cgoal, f"for the mana cushion ({cwhy})"
+            elif total - g_pool >= x + fcost:
                 c = next((c for c in ctx.choices if _name(c) == kn.FINALE and c.get("action") == "cast"), None)
                 if c is None:
                     return []
@@ -1358,8 +1364,9 @@ class CsiSpecialist(Specialist):
                     ctx.memory.__dict__["csi_ordered_plan"] = plan
                 return rec(c, f"cast Finale of Devastation, X={x} from the pool, {{G}}{{G}} from "
                               f"{g_pool} floating, {len(rest)} source(s) and {len(filt)} pool filter activation(s); "
-                              f"{attackers} hasty attackers for {len(lives)} opponents", plan)
-            goal, why = x + g_pool + fcost, f"for Finale X={x}"
+                              f"{attackers} hasty attackers for {len(lives)} opponents; cushion: {cwhy}", plan)
+            if not build:
+                goal, why = x + g_pool + fcost, f"for Finale X={x}"
         else:
             if s.library_size <= 2:
                 return []
@@ -1422,6 +1429,30 @@ class CsiSpecialist(Specialist):
             return []
         mem["tap"] = False
         return rec(c, f"untap {rock} from the pool ({why}, goal {goal})", plan)
+
+    KINNAN_ITERATION = 3        # decisions a Basalt cycle costs (tap, untap, the untap's resolution: tr-r06 records)
+
+    def _kinnan_cushion(self, ctx: Context, fl: dict, lives: list[int], x_min: int, g_pool: int, fcost: int,
+                        reserve: int, budget: int) -> tuple[int, bool, str, int]:
+        """Joe's mana cushion for the Kinnan engine (csi/cushion.py): the engine makes colourless only (Kinnan +
+        Basalt Monolith, Nyxbloom Ancient + a monolith), so the loop runs on until the pool holds 250 colourless
+        beyond Finale's {G}{G} from the pool, a pool filter's costs and the monolith's untap, as far as the turn's
+        interactions allow with the kill's decisions kept. Then Finale's X is as large as the pool pays (up to 500).
+        Returns (X, keep looping, why, the pool total the loop aims at)."""
+        from . import cushion
+        want = cushion.target("C")
+        spare = sum(fl.values()) - g_pool - fcost - reserve
+        if not ctx.p("csi_cushion", 1):
+            return max(x_min, cushion.finale_x(spare, lives)), False, "cushion off (csi_cushion = 0)", 0
+        kill = 20 + 4 * len(lives)          # Finale's cast, X, search and pick; the declarations of the attack
+        build, why = cushion.keep_building({"C": spare}, want, budget, self.KINNAN_ITERATION, kill)
+        if build:
+            cushion.note(ctx, "kinnan", want, {"C": max(0, spare)}, "building", budget=budget)
+            return x_min, True, f"{max(0, spare)} of {want['C']} colourless, {budget} interactions left", \
+                want["C"] + g_pool + fcost + reserve
+        x = max(x_min, cushion.finale_x(spare, lives))
+        cushion.note(ctx, "kinnan", want, {"C": max(0, spare)}, why, finale_x=x, budget=budget)
+        return x, False, why, 0
 
     def _finale_plan(self, ctx: Context, s: AState, lives: list[int], fl: dict) -> tuple | str:
         """Finale of Devastation's payment that keeps the attackers: (X, plan entries for the {G}{G}, green taken from
