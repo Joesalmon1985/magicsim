@@ -97,3 +97,4 @@ Rules:
 | 1722 | 24 | training round 5 fresh half (tr-r05, build tp-b6): cells 172201, 172202, 172211-172216, 172221-172226 (assigned 18 Dec before any use) | held-out |
 | 1723 | 24 | training round 6 fresh half (tr-r06, build tp-b7): cells 172301, 172302, 172311-172316, 172321-172326 (assigned 18 Dec before any use) | held-out |
 | 1724 | 24 | training round 7 fresh half (tr-r07, build tp-b8): cells 172401, 172402, 172411-172416, 172421-172426 (assigned 19 Dec before any use; not yet played) | held-out |
+| 1725 | 24 | training round 8 (tr-r08, build tp-b9, v4 24-game layout: 3 seen + 3 unseen seeds per half; exact-replay mode) (assigned 19 Dec before any use) | held-out |

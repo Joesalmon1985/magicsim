@@ -40,3 +40,17 @@ R-008 (added 19 Dec):
 | tr-r07g-b9rc2 | tp-b9rc2 (guard off for Kinnan goldfish) | 11 (5) | 7 (6) | 2 (8) | 4 (7.5) | RogThras 4 vs 2 on identical RogThras code (rc1 vs rc2): run-to-run noise of about +-2 wins per deck at 24 seats |
 
 Reading: before engine patch 0013, the same code gives RogThras 2-4 goldfish wins on the same deals, so single 24-game gates cannot confirm a change of 1-2 wins. Decision: deploy patch 0013 (exact replays) and repeat R-004..R-007 acceptance as deterministic A/B gates; tp-b9 is not tagged until then.
+
+### v4 acceptance gates (19 Dec, exact replays: patch 0013 + COMMANDER_LAB_DETERMINISTIC=1, 12 goldfish games, seed 1724 round 7 layout)
+
+Old build = tp-b8det (tp-b8 with only the planner wall-time cut made count-based). Cells: wins / median own turn.
+
+| candidate | BF | Kinnan | RogThras | Sisay | verdict |
+|---|---|---|---|---|---|
+| tp-b8det (reference) | 6 / 4.5 | 4 / 6.0 | 2 / 8.0 | 0 / - | - |
+| tp-b9rc3 | 5 / 4 | 2 / 6.0 | 3 / 6 | 2 / 8 | FAIL: Kinnan Finale cast into blockers (3 attackers); BlueFarm protect-first vetoed a tutored Ad Nauseam |
+| tp-b9rc4 | 6 / 5.0 | 3 / 7 | 2 / 6.5 | 1 / - | FAIL |
+| tp-b9rc5 | 5 / 5 | 2 / 6.0 | 3 / 6 | 1 / 9 | INCOMPLETE: Kinnan+Sisay stall (general loop after the dig cut, Finale surveilled away) |
+| tp-b9rc6 | 6 / 5.0 | 3 / 5 | 2 / 6.5 | 1 / 9 | ACCEPTED as tp-b9 by the overseer, with Kinnan:wins and BlueFarm:median explained |
+
+tp-b9rc6 explanation: 7 pairs have the same winner on the same turn, including both regressed games (Kinnan T5, BlueFarm T5) and the stalled game (Kinnan1 T5). Each of the 5 changed pairs first diverges at another seat's changed choice, not at a rule of the losing deck: Sisay's keep-paid-seven mulligan, RogThras's tutor pick, and Kinnan's fetch tie-break (Tropical Island over Breeding Pool) three times. The overseer spot-checked seen-dup BlueFarm+Kinnan: the first decision difference is Kinnan1's at turn 2; the other seats differ only in game_seq. The cause is the shared game RNG, so every seat's draws move when one seat shuffles. Per-seat RNG (engine patch 0014) is in progress, to remove this drift from future gates.
