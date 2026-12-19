@@ -100,18 +100,20 @@ def test_sisay_text_and_power_come_from_the_engine():
     assert set(b.colours) == {"G", "W", "U", "R"}
 
 
-def test_plan_on_6265_fetches_cradle_before_emiel_because_of_next_turns_colours():
-    """g06-6265 row 246 (ia; Sisay power 6, Derevi out, Emiel and Gaea's Cradle in the library, six creatures). The
-    record fetched Emiel; next turn's sources (Bayou B/G, Plateau R/W, Savannah G/W, Sol Ring, Tundra W/U) then pay
-    no {W}{U}{B}{R}{G} and, with no land in hand, never do without a lucky draw. Cradle first: its green frees
-    Savannah for white, Emiel comes next turn: the loop board in one turn."""
+def test_plan_on_6265_either_order_reaches_the_loop_board_in_one_turn():
+    """g06-6265 row 246 (ia; Sisay power 6, Derevi out, Emiel and Gaea's Cradle in the library, six creatures). This
+    test once required Cradle first: next turn's sources (Bayou B/G, Plateau R/W, Savannah G/W, Sol Ring, Tundra W/U)
+    were read as paying no {W}{U}{B}{R}{G} after Emiel. That reading left out Chrome Mox, imprinted with Colossal
+    Skyturtle ({G}{U}); with the Mox (tr-r08 e91e fix: sisay_convert.imprint_colours) next turn pays WUBRG either way,
+    so both orders reach the loop board in one turn and the record's Emiel is the plan's pick."""
     from commander_lab.agents.csi import sisay_dev as sd
     b = _board(ROWS["6265-246"])
+    assert frozenset("GU") in b.nxt                                    # Chrome Mox (Colossal Skyturtle)
+    for first in ("Gaea's Cradle", "Emiel the Blessed"):
+        plan = sd.search(b, first_fetch=b.library[first])
+        assert plan.goal and plan.turns == 1, (first, plan.summary())
     want, plan = sd.best_fetch(b)
-    assert want == "Gaea's Cradle"
-    assert plan.goal and plan.turns == 1 and [s[2] for s in plan.steps] == ["Gaea's Cradle", "Emiel the Blessed"]
-    emiel_first = sd.search(b, first_fetch=b.library["Emiel the Blessed"])
-    assert not emiel_first.goal, emiel_first.summary()
+    assert want == "Emiel the Blessed" and plan.goal and plan.turns == 1
 
 
 def test_plan_on_d27d_casts_sisay_then_fetches_the_loop():
@@ -143,7 +145,7 @@ def test_plan_raises_power_before_the_loop_pieces_when_sisay_is_small():
     # Derevi, Emiel and Selvala (X = 6) out, opponents at 26: with Selvala as the loop's source (sisay_convert's
     # simulation kills) Mount Doom completes the board now; before Selvala was modelled the pick was Gaea's Cradle
     ("9d37-493", "Tyvar, Jubilant Brawler", "Mount Doom"),
-    ("6265-246", "Emiel the Blessed", "Gaea's Cradle"),
+    ("6265-246", "Emiel the Blessed", "Emiel the Blessed"),      # Chrome Mox's {G}{U} counted (see above)
 ])
 def test_search_prompt_takes_the_plans_piece(key, recorded, planned):
     row = ROWS[key]

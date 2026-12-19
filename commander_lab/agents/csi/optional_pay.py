@@ -31,6 +31,11 @@ CHECK_CAP = 4000          # covering sets examined at most; past it only the tot
 
 def _sources(ctx: Any) -> tuple[list, list[list]]:
     """(pool units, one unit list per untapped usable source), as sisay_dev.units_now counts them."""
+    pool_units, out, _names_ = _sources_named(ctx)
+    return pool_units, out
+
+
+def _sources_named(ctx: Any) -> tuple[list, list[list], list[str]]:
     from ..competitive.combo import pool
     ouphe = sd.ouphe_out(ctx)
     haste = sd._haste(ctx)
@@ -39,6 +44,7 @@ def _sources(ctx: Any) -> tuple[list, list[list]]:
     for c, n in pool(ctx).items():
         pool_units += [sd.COLOURLESS if c == "C" else sd.Unit(c)] * int(n)
     out: list[list] = []
+    names: list[str] = []
     for p in ctx.view.me.battlefield:
         if p.tapped or sd._restricted(p):
             continue
@@ -47,9 +53,11 @@ def _sources(ctx: Any) -> tuple[list, list[list]]:
         u, _ = sd.perm_units(ctx, p, ouphe=ouphe)
         if u:
             out.append(list(u) + (([sd.GENERIC] * len(u)) if kinnan and not p.is_land else []))
+            names.append(p.name)
     relic = sd.relic_units(ctx, ouphe, now=True)
     out += [[u] for u in relic]
-    return pool_units, out
+    names += ["Relic of Legends"] * len(relic)
+    return pool_units, out, names
 
 
 def untapped_total(ctx: Any) -> int:
@@ -110,7 +118,7 @@ def _sisay_steps(ctx: Any, seen: set[str]) -> list[tuple[str, list, int]]:
 def check(ctx: Any, n: int, refund: list | None = None) -> tuple[bool, str]:
     """(True, why) when paying {n} now, whichever sources the engine taps, leaves every planned play that fits now
     payable (``refund``: units the payment gives back); (False, why) naming the play it can cost."""
-    pool_units, srcs = _sources(ctx)
+    pool_units, srcs, src_names = _sources_named(ctx)
     avail = len(pool_units) + sum(len(x) for x in srcs)
     if avail < n:
         return False, f"{avail} untapped, {n} asked"
@@ -152,27 +160,11 @@ def check(ctx: Any, n: int, refund: list | None = None) -> tuple[bool, str]:
             remain = tuple(after_pool) + tuple(u for i, x in enumerate(srcs) if i not in combo for u in x)
             bad = _pay_all(remain + tuple(back), plays)
             if bad is not None:
-                tapped = ", ".join(_names(ctx)[i] for i in combo) if len(_names(ctx)) == len(srcs) else f"{size} source(s)"
+                tapped = ", ".join(src_names[i] for i in combo)
                 return False, f"paying {{{n}}} can tap {tapped}, and then {bad} cannot be paid"
         if not any_cover and size > n:
             break
     return True, f"{names} still payable whichever sources pay {{{n}}}"
-
-
-def _names(ctx: Any) -> list[str]:
-    """Names of the sources in _sources' order (for the reason)."""
-    ouphe = sd.ouphe_out(ctx)
-    haste = sd._haste(ctx)
-    out = []
-    for p in ctx.view.me.battlefield:
-        if p.tapped or sd._restricted(p):
-            continue
-        if p.is_creature and p.summoning_sick and not (haste or p.has("haste")):
-            continue
-        if sd.perm_units(ctx, p, ouphe=ouphe)[0]:
-            out.append(p.name)
-    out += ["Relic of Legends"] * len(sd.relic_units(ctx, ouphe, now=True))
-    return out
 
 
 def vault_answer(spec: Any, ctx: Any) -> list:
@@ -183,6 +175,12 @@ def vault_answer(spec: Any, ctx: Any) -> list:
     if "icon_good" in (ctx.req.message or "").lower():
         return []                                   # already untapped: the existing answer declines
     if not getattr(ctx.view, "my_turn", False):
+        return []
+    if getattr(ctx, "csi_model_enabled", True) and getattr(ctx, "csi", None) is not None:
+        # a deck with the card model (Blue Farm, Kinnan): its valuation of the untapped Vault decides
+        # (specialist._vault_untap, bench b1 adn-l1); this rule replaces the reference's '9 mana or more' for the
+        # decks without it. On the tr-r08 records it would also have declined three Blue Farm untaps the valuation
+        # took (0ba7 row 158, bbf3 row 240, d618 row 121); not shown to be mistakes, so not changed
         return []
     back = [sd.COLOURLESS] * 3 + ([sd.GENERIC] if sd._kinnan(ctx) else [])
     try:
