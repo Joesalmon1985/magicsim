@@ -36,9 +36,22 @@ every losing seat reviewed after each round and the pilots improved.
   - Chrome Mox and Mox Amber colours in Sisay's plan.
   - keep.py colour rule counts mana pieces.
   - Open: the Kinnan loop costs 2-3 s per decision; there is a 150-activation cap; engine_stall in 2 replays.
-- **wip/r08-finish** (..\CommanderAILab-r08finish): lethal split allocator (uncapped), verified kills complete
-  (Kinnan loop stopping at pool 34, Mount Doom over the 500-interaction cap), Bowmasters self-kill, Kinnan loop
-  speed and the 150 cap. See the agent's checkpoint commit message for what is verified.
+- **wip/r08-finish** (..\CommanderAILab-r08finish, head 2469409): checkpointed. 15 fail-before/pass-after tests.
+  - The lethal split is no longer capped, and trample is handled. Replay c227: RogThras wins own turn 7. Replay 59fb:
+    Kinnan wins own turn 6.
+  - No "verified win" under Deafening Silence or Lavinia; the card model applies Lavinia's limit for all decks.
+  - New kill_turn_budget param. Replay 2c4f: Sisay wins own turn 6.
+  - No Thrasios draw at a life total that Bowmasters-style triggers would kill.
+  - The Kinnan loop now redoes only the win search each step (about 0.14 s per decision); the dig for Finale's green
+    gets the find budget.
+  - Bridge caps raised in configs/cedh/pod-csi-v1.toml (decisions per seat 20000, interactions per turn 6000). This
+    changes the round baseline.
+  - NOT verified: the last replay (tr-r08fix-finish3) was stopped part-way, and no replay yet shows the turn-5
+    engine_stall is gone. To resume: in ..\CommanderAILab-r08finish-rep, run `git checkout --detach 2469409`, then
+    with PYTHONHASHSEED=0 and COMMANDER_LAB_DETERMINISTIC=1 run `train_round.py --build-root <rep> --round
+    tr-r08fix-finish4 --seed 1725 --number 8 --size 24 --only ia-seen-single,ia-fresh-single --port-base 40500`.
+    Then check ia-seen g02 (now BlueFarm T17, was Sisay T32) and run the whole suite WITHOUT the deterministic flag
+    (wall-time tests fail with it). Remove the extra worktrees r08finish-base and r08finish-rep afterwards.
 - **wip/r08-rog** (..\CommanderAILab-r08rog): RogThras commitment and spare mana into Thrasios digs (F-119, about 12
   seats), Chatterstorm, Wan Shi Tong cast failures. See the checkpoint commit.
 - **wip/hg2-sisay3** (..\CommanderAILab-hg2s3): Sisay lines from the owner's benchmark 2 games 1 and 3:
