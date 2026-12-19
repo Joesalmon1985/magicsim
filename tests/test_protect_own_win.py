@@ -105,6 +105,9 @@ def test_the_kinnan_loops_finale_is_defended_too():
     assert pick == "no"                                                 # Finale alone on the stack: let it resolve
     for i in (854, 856):                                                # with and without Sisay's harmless triggers
         assert ROWS[f"997c-{i}"]["decision"]["choice"] == "no"
+        # row 854's pick was never played (the record passed): forget it, or row 856, with the Pact still in hand and
+        # the same mana, reads as the engine having rolled the cast back (tr-r05 B4 rollback guard)
+        a.memory.__dict__.pop("csi_cast_try", None)
         pick, d, _ev = _decide(a, ROWS[f"997c-{i}"], "Kinnan2")
         assert pick == "Pact of Negation" and "An Offer You Can't Refuse" in d.rationale, (i, d.rationale)
 

@@ -190,11 +190,13 @@ def _keep_worth(cols: str) -> float:
 POOL = "<pool>"      # a trace entry paid from mana already floating, not from a source
 
 
-def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = None) -> AState | None:
+def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = None,
+        prefer: frozenset[str] = frozenset()) -> AState | None:
     """Pay `cost` from the pool and untapped sources; None when it cannot be paid. Greedy: coloured pips with the
     fewest suitable sources first, each from the source with the fewest colours (painless before painful,
     reusable before one-shot); generic last, colourless and leftover sources first. `trace` receives (source,
-    colour) per activation, so the player can ask the engine to pay the same way."""
+    colour) per activation, so the player can ask the engine to pay the same way. Sources named in `prefer` pay
+    first (a source the cast itself is about to switch off: cast_preference)."""
     pool = s.pool_counter()
     floating = Counter(pool)        # mana already in the pool: paid as pool entries (POOL) in the trace
     opp = s.opp_colours
@@ -225,7 +227,8 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
             sac = src.name.endswith(SACRIFICE)
             # and of a land already tapped before one that could still tap
             live = sac and any(x.land and x.name == src.name[:-len(SACRIFICE)] for x in sources)
-            k = (sac, live, len(cols), src.pain, src.one_shot, -src.amount, _keep_worth(cols), src.name)
+            k = (src.name not in prefer, sac, live, len(cols), src.pain, src.one_shot, -src.amount, _keep_worth(cols),
+                 src.name)
             if best is None or k < best[0]:
                 best = (k, i)
         if best is None:
@@ -264,7 +267,7 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
         # generic: the source whose colours matter least (colourless first, then the most flexible amount, then the
         # colours least worth keeping: csi-dev40a g36 paid Diabolic Intent's {1} with Otawara, the only mono-blue
         # source, and Thassa's Oracle then took the last {B} Demonic Consultation needed)
-        i = min(range(len(sources)), key=lambda j: (sources[j].name.endswith(SACRIFICE),
+        i = min(range(len(sources)), key=lambda j: (sources[j].name not in prefer, sources[j].name.endswith(SACRIFICE),
                                                     src_colours(sources[j], opp) != "C", sources[j].one_shot,
                                                     -sources[j].amount, _keep_worth(src_colours(sources[j], opp)),
                                                     len(src_colours(sources[j], opp))))
@@ -784,7 +787,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return None
     if k is not None and k.params.get("sacrifice") == "artifact" and kn.sacrifice_artifact(s)[0] is None:
         return None
-    s2 = pay(s, cost)
+    s2 = pay(s, cost, prefer=cast_preference(s, a, catalogue))
     if s2 is None:
         return None
     if k is not None and k.params.get("sacrifice") == "creature":
@@ -1106,6 +1109,20 @@ def bargain_victim(s: AState, allowed: frozenset[str] | None = None) -> str | No
     return next((t[0] for t in tiers if t), None)
 
 
+def cast_preference(s: AState, a: Act, catalogue: Any) -> frozenset[str]:
+    """Sources a cast should spend first because the cast itself switches them off: Beseech the Mirror bargained
+    sacrifices an artifact, and Mox Opal below three artifacts makes nothing (tr-r05 g01-5b74 rows 101-109: the
+    plan paid Beseech without Opal, bargained Chrome Mox away, and Demonic Consultation's {B} was to come from the
+    Opal that had just lost metalcraft)."""
+    if a.card != "Beseech the Mirror" or "free" not in a.extra or "Mox Opal" not in s.battlefield \
+            or not any(x.name == "Mox Opal" for x in s.sources):
+        return frozenset()
+    v = bargain_victim(s)
+    if v is None or v not in BARGAIN or card_cost(a.target, catalogue).total > 4 or s.artifacts - 1 >= 3:
+        return frozenset()
+    return frozenset({"Mox Opal"})
+
+
 def can_bargain(s: AState) -> bool:
     """Beseech the Mirror's bargain: an artifact, enchantment or token to sacrifice."""
     return bargain_victim(s) is not None
@@ -1125,10 +1142,12 @@ def bargained(s: AState) -> AState:
                 continue
             out.append(x)
         return tuple(out)
-    return replace(s, battlefield=s.battlefield - {v}, tapped=drop(s.tapped) if v in {x.name for x in s.tapped}
+    out = replace(s, battlefield=s.battlefield - {v}, tapped=drop(s.tapped) if v in {x.name for x in s.tapped}
                    else s.tapped, sources=s.sources if v in {x.name for x in s.tapped} else drop(s.sources),
                    artifacts=max(0, s.artifacts - (1 if v in BARGAIN else 0)),
                    graveyard=s.graveyard if v.endswith("Token") else s.graveyard | {v})
+    # an artifact fewer: Mox Opal may lose metalcraft (tr-r05 g01-5b74)
+    return metalcraft(out) if v in BARGAIN else out
 
 
 def beseech_free(s: AState, card: str, catalogue: Any, target: str | None = None) -> AState | None:

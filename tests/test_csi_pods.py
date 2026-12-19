@@ -69,7 +69,10 @@ def test_consultation_is_never_cast_under_an_opposing_spell():
     req = _replay(r)
     req.player_name = "BlueFarm"
     d = csi_agent().decide(req)
-    assert _pick(r, d) == "Force of Will" and "protect our win" in d.rationale, d.rationale
+    # tr-r05 B4: the Force of Will this test once expected cannot be cast here (no other blue card in hand to exile,
+    # untapped Badlands, Plateau and a Mox Opal without metalcraft: no {U}); the engine would roll it back. The point
+    # of the test stands: Demonic Consultation is not cast
+    assert _pick(r, d) not in ("Demonic Consultation", "Force of Will"), d.rationale
 
 
 def test_an_opponents_tax_trigger_does_not_drop_a_verified_win():

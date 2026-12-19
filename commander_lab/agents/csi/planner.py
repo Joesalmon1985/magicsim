@@ -102,6 +102,11 @@ class SearchResult:
     nodes: int = 0
     exhausted: bool = False
     fail_next: float = 0.0
+    length: int = 0          # steps including a pile's proven continuation (tr-r05 g01-3222: a two-step Gifts pile
+                             # whose worst split needs four more casts beat the three-step Oracle + Tainted Pact in hand)
+
+    def steps(self) -> int:
+        return self.length or len(self.acts)
 
 
 PILE_PROOFS = 3          # piles proved against every split per search position (bounded: each costs searches)
@@ -120,6 +125,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
     best = SearchResult()
     seen: set = set()
     nodes = 0
+    tails: dict[int, int] = {}       # a won pile state -> the steps its worst split still needs
 
     def dfs(st: AState, path: tuple[Act, ...], depth: int) -> None:
         nonlocal nodes, best
@@ -129,8 +135,10 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
         if not st.won and depth < p.depth and not may_win(st, catalogue):
             return
         if st.won:
-            if not best.won or (st.risk, len(path)) < (best.risk, len(best.acts)):
-                best = SearchResult(st.won, tuple(a.label() for a in path), path, st.risk, fail_next=st.fail_next)
+            n = len(path) + tails.get(id(st), 0)
+            if not best.won or (st.risk, n) < (best.risk, best.steps()):
+                best = SearchResult(st.won, tuple(a.label() for a in path), path, st.risk, fail_next=st.fail_next,
+                                    length=n)
             return
         if depth <= 0:
             return
@@ -174,10 +182,12 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                         worst = sub_r
                 if worst is not None:
                     won = replace(nxt, won=f"pile ({worst.won})", risk=max(nxt.risk, worst.risk))
+                    tails[id(won)] = worst.steps()
                     dfs(won, path + (a,), depth - 1)
+                    tails.pop(id(won), None)
                 continue
             dfs(nxt, path + (a,), depth - 1)
-            if best.won and best.risk == 0 and len(best.acts) <= 2:
+            if best.won and best.risk == 0 and best.steps() <= 2:
                 return
 
     dfs(s, (), p.depth)
