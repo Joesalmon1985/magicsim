@@ -20,8 +20,9 @@ The model (seat-visible only)
   rocks (Mana Vault); plus one land from hand per turn. Payment is an exact matching of the coloured pips to units,
   then generic from the rest. With Agatha's Soul Cauldron out, Sisay's search may use any unit for any colour (it
   is an activated ability of a creature). Under a Collector Ouphe (any player's) artifacts make no mana.
-* Not modelled: draws (no hindsight), Kinnan's bonus mana, Selvala's X, Shang-Chi's creature-only mana, Mox Amber,
-  Chrome Mox, opposing interaction beyond the hate pieces below. Each of these only makes the plan later than the
+* Not modelled: draws (no hindsight), Kinnan's bonus mana, Selvala's X as payment for plan steps (she counts only
+  as the loop's source), Shang-Chi's creature-only mana, Mox Amber, Chrome Mox, opposing interaction beyond the
+  hate pieces below. Each of these only makes the plan later than the
   truth, never sooner.
 
 The fetch-plan search
@@ -60,12 +61,16 @@ the card to its controller: no search and no library tutor, and the reference's 
 opposing Collector Ouphe (RogThras's list) removes our artifacts from the mana model. Grand Abolisher (BlueFarm)
 only matters on its controller's turn and is not handled. Opposing counterspells and removal are not modelled.
 
-Design only: Selvala as converter
----------------------------------
-Training round 2 ia g06-6265 (rows 246 onwards) had Derevi, Emiel and Selvala out. Selvala's "{G}, {T}: Add X mana
-in any combination of colors" with Derevi untapping her nets X - 4 per blink (X = greatest power: Sisay's power
-counts) and makes B and R directly. sisay_convert cannot steer the colour split prompt yet (its docstring), so it is
-not a goal here; when that prompt has an intent answer, add Selvala with X > 4 as a third net-positive source.
+Selvala as converter
+--------------------
+Selvala's "{G}, {T}: Add X mana in any combination of colors" with Derevi untapping her nets X - 4 per blink (X =
+greatest power: Sisay's power counts) and makes B and R directly; sisay_convert answers her colour split. On the real
+board the goal test is the executor's own simulation (which models her). On planned boards she is a third
+net-positive source when she can tap on that turn (on the battlefield untapped now, or a turn after she arrives),
+a green source pays her first {G}, and her X makes the kill fit the turn's interaction budget: per ping one blink
+for Mount Doom and ceil(6 / (X - 4)) blinks on Selvala (a ping's {1}{B}{R} and the blink after it). X on a planned
+board is the greatest of Sisay's power (when she is out), our other creatures' engine powers and Emiel's 4. She is
+a fetch candidate while the plan's board has no net-positive source.
 """
 
 from __future__ import annotations
@@ -80,6 +85,7 @@ from ..generalist.core import Context, Recommendation, choice_key
 SISAY, DEREVI, EMIEL, DOOM = ("Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed",
                               "Mount Doom")
 CRADLE, BLOOM, CAULDRON = "Gaea's Cradle", "Bloom Tender", "Agatha's Soul Cauldron"
+SELVALA = "Selvala, Heart of the Wilds"
 OUPHE, AGENT = "Collector Ouphe", "Opposition Agent"
 LOOP = (DEREVI, EMIEL)
 WUBRG = "WUBRG"
@@ -400,6 +406,10 @@ class Board:
     doom_fetch: bool = True         # Mount Doom may still be in the library (Sisay can find it)
     doom_hand: bool = False         # Mount Doom in hand (a land drop puts the outlet out)
     drop_doom: bool = False         # this turn's land drop is Mount Doom (its mana is not a loop colour source)
+    selvala: int = 99               # Selvala taps from this turn offset (0: out and untapped now, 1: out, 99: not out)
+    max_power: int = 0              # greatest engine power among our creatures other than Sisay
+    need: int = 40                  # Mount Doom pings that kill every living opponent (highest life)
+    budget: int = 2990              # sisay_convert's interaction budget a turn
 
     def power(self, colours: frozenset) -> int:
         return 2 + len(colours) + self.power_bonus
@@ -474,6 +484,14 @@ def read_board(ctx: Context) -> Board:
         from .sisay_convert import _bloom_colours
         sick = bloom.summoning_sick and not (_haste(ctx) or bloom.has("haste"))
         bloom_ready = len(_bloom_colours(ctx, bloom)) > 3 and not sick and not _restricted(bloom)
+    selvala = next((p for p in me.battlefield if p.name == SELVALA), None)
+    sel_turn = 99
+    if selvala is not None and not _restricted(selvala):
+        sick = selvala.summoning_sick and not (_haste(ctx) or selvala.has("haste"))
+        sel_turn = 0 if not (sick or selvala.tapped) else 1
+    max_power = max((int(p.power or 0) for p in me.battlefield if p.is_creature and p.name != SISAY), default=0)
+    lives = [int(o.life) for o in ctx.view.opponents if o.alive and int(o.life) > 0]
+    budget = int(ctx.p("sisay_convert_budget", 2990)) if hasattr(ctx, "p") else 2990
     cradle_hand = any(h.name == CRADLE for h in ctx.view.hand)
     if cradle_hand:
         hand[CRADLE] = card(ctx, CRADLE) or Card(CRADLE, "", 0, frozenset(), ("Land",), True)
@@ -489,6 +507,7 @@ def read_board(ctx: Context) -> Board:
         cauldron=any(p.name == CAULDRON for p in me.battlefield) and not ouphe_out(ctx),
         agent=agent_out(ctx), perm_colours=_perm_colours(ctx), srcs=tuple(_sorted_units(source_units(ctx))),
         doom_fetch=_doom_fetchable(ctx), doom_hand=any(h.name == DOOM for h in ctx.view.hand),
+        selvala=sel_turn, max_power=max_power, need=max(lives, default=0), budget=budget,
         **convert_checks(ctx))
 
 
@@ -580,6 +599,7 @@ class Node:
     lands_used: int
     srcs: tuple = ()                # one unit per mana source (the colour test)
     changed: bool = False           # the board differs from the real one (a step or a land was added)
+    selvala: int = 99               # first turn offset Selvala taps (99: not on this board)
 
 
 @dataclass
@@ -619,20 +639,45 @@ def _goal(b: Board, n: Node) -> bool:
     own simulation, now (turn 0) or with every source untapped (later turns); on a planned board: Derevi and Emiel,
     an outlet (Mount Doom out or in hand, or Sisay out with Mount Doom still in the library), a net-positive source,
     and the colours: {W}{U}{B}{R}{G} for Sisay's search (Mount Doom not out) and {B}{R} for a ping, each from its
-    own source (Gaea's Cradle pays one {G})."""
+    own source (Gaea's Cradle pays one {G}); or Selvala as the source (``selvala_closes``: her split makes the
+    colours)."""
+    return bool(_goal_via(b, n))
+
+
+def _goal_via(b: Board, n: Node) -> str:
+    """'' (no loop board), 'real' (the executor's own simulation), 'proven' (Gaea's Cradle or Bloom Tender) or
+    'selvala' (Selvala is the only net-positive source on the planned board)."""
     if not set(LOOP) <= n.legends:
-        return False
+        return ""
     if not n.changed and b.conv:
-        return bool(b.conv.get(0 if n.t == 0 else 1))
+        return "real" if b.conv.get(0 if n.t == 0 else 1) else ""
     doom = b.doom_out or b.doom_hand or DOOM in n.legends
     if not (doom or (n.sisay and b.doom_fetch)):
+        return ""
+    cradle = n.cradle and n.creatures > 3
+    bloom = n.bloom_turn <= n.t and (n.bloom_turn == 0 or
+                                     len(b.perm_colours | n.colours | {"G"} | ({"W"} if n.sisay else set())) > 3)
+    if (cradle or bloom) and _convertible(b, n, doom):
+        return "proven"
+    return "selvala" if selvala_closes(b, n) else ""
+
+
+def selvala_x(b: Board, n: Node) -> int:
+    """Selvala's X on a planned board: Sisay's power (out), our other creatures' engine powers, Emiel's 4."""
+    return max(b.power(n.colours) if n.sisay else 0, b.max_power, 4 if EMIEL in n.legends else 0)
+
+
+def selvala_closes(b: Board, n: Node) -> bool:
+    """Selvala as the net-positive source: she taps this turn offset, a green source pays her first {G}, and the
+    kill fits the interaction budget (per ping a blink for Mount Doom, ceil(6 / (X - 4)) blinks on her, the ping)."""
+    if n.selvala > n.t:
         return False
-    if n.cradle and n.creatures > 3:
-        pass
-    elif not (n.bloom_turn <= n.t and (n.bloom_turn == 0 or
-                                       len(b.perm_colours | n.colours | {"G"} | ({"W"} if n.sisay else set())) > 3)):
+    x = selvala_x(b, n)
+    if x <= 4 or not any("G" in u for u in n.srcs):
         return False
-    return _convertible(b, n, doom)
+    from .sisay_convert import COST
+    per_ping = COST["blink"] * (1 + -(-6 // (x - 4))) + COST["ping"]
+    return b.need * per_ping + COST["fetch"] <= b.budget
 
 
 def _convertible(b: Board, n: Node, doom: bool) -> bool:
@@ -650,7 +695,8 @@ def _value(n: Node) -> tuple:
 def _fetch_candidates(b: Board, n: Node) -> list[Card]:
     p = b.power(n.colours)
     legal = [b.library[x] for x in sorted(n.library) if b.library[x].mv < p]
-    out = [c for c in legal if c.name in LOOP or (c.name == CRADLE and not n.cradle)]
+    out = [c for c in legal if c.name in LOOP or (c.name == CRADLE and not n.cradle)
+           or (c.name == SELVALA and n.selvala == 99 and not (n.cradle and n.creatures > 3))]
     # a legendary mana source of a colour our sources lack (Otawara {U}, Boseiju {G}, Mount Doom {B}/{R}, Mox
     # Amber): the colour test needs one source per pip of Sisay's search and of a ping
     lack = set(WUBRG) - set().union(*n.srcs) if n.srcs else set(WUBRG)
@@ -688,9 +734,10 @@ def _add(b: Board, n: Node, c: Card, units: tuple, hand: frozenset | None = None
     bloom_turn = n.bloom_turn
     if c.name == BLOOM:
         bloom_turn = n.t + 1
+    selvala = n.t + 1 if c.name == SELVALA else n.selvala
     return Node(n.t, n.sisay if sisay is None else sisay, frozenset(legends), frozenset(colours),
                 n.library if library is None else library, n.hand if hand is None else hand, units, creatures,
-                cradle, bloom_turn, n.lands_used, tuple(_sorted_units(srcs)), True)
+                cradle, bloom_turn, n.lands_used, tuple(_sorted_units(srcs)), True, selvala)
 
 
 def _next_turn(b: Board, n: Node) -> Node:
@@ -703,11 +750,12 @@ def _next_turn(b: Board, n: Node) -> Node:
     srcs = n.srcs + (tuple(b.lands[lands_used - 1]) if lands_used > n.lands_used else ())
     return Node(n.t + 1, n.sisay, n.legends, n.colours, n.library, n.hand,
                 tuple(sorted(units, key=lambda u: (len(u), "".join(sorted(u))))), n.creatures, n.cradle,
-                n.bloom_turn, lands_used, tuple(_sorted_units(srcs)), n.changed or lands_used > n.lands_used)
+                n.bloom_turn, lands_used, tuple(_sorted_units(srcs)), n.changed or lands_used > n.lands_used,
+                n.selvala)
 
 
 def search(b: Board, *, horizon: int = HORIZON, cap: int = NODE_CAP, extra_now: tuple = (), extra_next: tuple = (),
-           first_cast: Card | None = None, first_fetch: Card | None = None) -> Plan:
+           first_cast: Card | None = None, first_fetch: Card | None = None, selvala: bool = True) -> Plan:
     """The shortest plan (turns, then steps) to the loop board. ``extra_*`` and ``first_cast`` are used by the
     Sisay-casting rule to try a mana source first."""
     bloom_turn = 0 if b.bloom_ready else 99
@@ -720,7 +768,7 @@ def search(b: Board, *, horizon: int = HORIZON, cap: int = NODE_CAP, extra_now: 
     srcs = b.srcs + (tuple(b.lands[0]) if dropped and not b.drop_doom else ())
     start = Node(0, b.sisay_out, b.legends, b.colours, frozenset(b.library), hand - {CRADLE}, units, b.creatures,
                  b.cradle_out, bloom_turn, 1 if dropped else 0, tuple(_sorted_units(srcs)),
-                 bool(dropped and b.lands[0]))
+                 bool(dropped and b.lands[0]), b.selvala)
     if cradle_drop:
         start = _add(b, start, b.hand[CRADLE], start.units)
     nxt_b = b
@@ -746,11 +794,21 @@ def search(b: Board, *, horizon: int = HORIZON, cap: int = NODE_CAP, extra_now: 
     best = (start, steps0)
     while heap and counter < cap:
         _, n, steps = heapq.heappop(heap)
-        key = (n.t, n.sisay, n.legends, n.library, n.hand, n.units, n.creatures, n.cradle, n.bloom_turn)
+        key = (n.t, n.sisay, n.legends, n.library, n.hand, n.units, n.creatures, n.cradle, n.bloom_turn, n.selvala)
         if key in seen:
             continue
         seen.add(key)
-        if _goal(b, n):
+        via = _goal_via(b, n)
+        if via == "selvala" and selvala:
+            # a Selvala-only loop board is taken when no Gaea's Cradle or Bloom Tender board comes as soon (those
+            # lines are proven in play): the same search without Selvala goals decides
+            alt = search(b, horizon=n.t, cap=cap, extra_now=extra_now, extra_next=extra_next, first_cast=first_cast,
+                         first_fetch=first_fetch, selvala=False)
+            if alt.goal and alt.turns <= n.t:
+                return alt
+            return Plan(True, steps, n.t, b.power(n.colours),
+                        "shortest plan to the loop board (Selvala as the source)", counter)
+        if via and via != "selvala":
             return Plan(True, steps, n.t, b.power(n.colours), "shortest plan to the loop board", counter)
         if _value(n) > _value(best[0]):
             best = (n, steps)
@@ -778,7 +836,7 @@ def search(b: Board, *, horizon: int = HORIZON, cap: int = NODE_CAP, extra_now: 
             c = b.hand[name]
             if name == CRADLE:
                 continue
-            useful = name in LOOP or name == BLOOM or (c.legendary and bool(c.colours - n.colours))
+            useful = name in LOOP or name in (BLOOM, SELVALA) or (c.legendary and bool(c.colours - n.colours))
             if not useful:
                 continue
             left = pay(n.units, *parse_cost(c.cost))
@@ -1310,7 +1368,7 @@ def _step_rec(spec: Any, ctx: Context, b: Board, plan: Plan, step: tuple) -> lis
 
 def _start(b: Board) -> Node:
     return Node(0, b.sisay_out, b.legends, b.colours, frozenset(b.library), frozenset(), b.now, b.creatures,
-                b.cradle_out, 0 if b.bloom_ready else 99, 0, b.srcs)
+                b.cradle_out, 0 if b.bloom_ready else 99, 0, b.srcs, False, b.selvala)
 
 
 def paid_board(b: Board) -> Board | None:

@@ -69,16 +69,45 @@ picks Gaea's Cradle at the prompt.
 
 ## Not modelled
 
-Draws, Selvala's X mana, Shang-Chi's creature-only mana, Mox Amber and Chrome Mox mana, Relic of Legends' tap of a
+Draws, Selvala's X mana as payment for plan steps (she counts as the loop's source, below), Shang-Chi's creature-only mana, Mox Amber and Chrome Mox mana, Relic of Legends' tap of a
 legendary creature, Chord of Calling and Green Sun's Zenith as plan tutors, opposing counterspells and removal,
 combat. Each makes the plan later than it could be, not sooner, except draws of opposing interaction.
 
-## Design only: Selvala as converter
+## Selvala as converter (branch wip/sisay-selvala, from tp-b8)
 
-tr-r02 ia g06-6265 later had Derevi, Emiel and Selvala out. Selvala's "{G}, {T}: Add X mana in any combination of
-colors" untapped by Derevi nets X - 4 a blink and makes B and R directly. sisay_convert cannot steer the colour
-split prompt yet, so Selvala is not a goal source here; once that prompt has an intent answer, add Selvala with
-X > 4 (Sisay's power counts) as a third net-positive source in `_goal` and in sisay_convert's Source kinds.
+Selvala's "{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you
+control" is sisay_convert's third repeatable source (Source kind `selvala`): X from the engine's hint line on the card
+("Greatest power among creatures you control: N"), every colour, and {G} to activate; Derevi untapping her nets
+X - 4 a blink. Only blinks tap her: the blink's mana plan is her tap entry and then her {G} (a pool GREEN or a green
+one-mana source), as the bridge pays a mana ability with a mana cost (the nested "Pay {G}" consumes the next plan
+entry). The engine then asks the split as `GAME_GET_MULTI_AMOUNT`, message "Distribute mana among colors", items
+W U B R G, total X (the owner's game play-20261217-225020 seq 897; training round 5 gf g02-0d8e row 130), answered by
+`selvala_amounts`: the colours the next steps need first ({G} for her next activation when nothing else makes green,
+then {W}{U}{B}{R}{G} for Sisay's search or {B}{R} for a ping), the rest spread over B, R, G, plus three black for the
+blink's {3}, which the engine pays from the new mana in its order (colourless, black, blue, ...). With Selvala out,
+generic costs spend green last. The same text granted by Agatha's Soul Cauldron to a creature is read when it is that
+creature's only mana ability (the order of granted abilities is not seen, so no ability index is guessed); Bloom
+Tender's text likewise. Cryptolith Rite needed nothing: its granted "{T}: Add one mana of any color." lines were
+already one-mana sources.
+
+sisay_dev: on the real board the goal is sisay_convert's simulation (which now models Selvala). On planned boards
+Selvala is a third net-positive source (`selvala_closes`): she taps that turn (out untapped now, or a turn after she
+arrives), a green source pays her first {G}, and the kill fits the interaction budget at ceil(6 / (X - 4)) blinks on
+her plus one for Mount Doom and the ping, per ping; X is the greatest of Sisay's power (out), our other creatures'
+engine powers and Emiel's 4. She is a fetch candidate while the board has no net-positive source. A Selvala-only loop
+board is taken only when the same search without Selvala goals finds no Gaea's Cradle or Bloom Tender board as soon
+(those lines are proven in play).
+
+Evidence: the line bench scenario `scenarios/sisay/selvala-l1.toml` (Derevi, Emiel, Selvala, Lotho, Magda, Sisay at
+power 7, three lands, Mount Doom in the library) run through XMage: the bridge tapped Selvala inside Emiel's payment,
+the split answers were accepted and the engine's pool after each matched the plan (three black eaten); Sisay fetched
+Mount Doom with Selvala's colours and the loop pinged. Tests: `tests/test_sisay_selvala.py` (fixture
+`tests/fixtures/sisay-selvala.json`, rows with `_source`).
+
+Not handled: Selvala tapped inside a ping's or a search's payment; Agatha's Soul Cauldron's "spend mana as though it
+were mana of any color" for her {G}; the lethal-hold guard (`_lethal_hold`, a level-3 veto) overrides the executor
+when it thinks the attack is lethal (in the first scenario run, opponents at 5: "16 through against life 15" summed
+the three life totals, the split killed two of three, and the last kill came next turn).
 
 ## Size scan
 

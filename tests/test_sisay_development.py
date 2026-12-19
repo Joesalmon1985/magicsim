@@ -140,7 +140,9 @@ def test_plan_raises_power_before_the_loop_pieces_when_sisay_is_small():
 
 @pytest.mark.parametrize("key,recorded,planned", [
     ("7d53-1072", "Ioreth of the Healing House", "Mount Doom"),   # Derevi in hand, Emiel and Cradle out
-    ("9d37-493", "Tyvar, Jubilant Brawler", "Gaea's Cradle"),     # Derevi, Emiel out; no net-positive source
+    # Derevi, Emiel and Selvala (X = 6) out, opponents at 26: with Selvala as the loop's source (sisay_convert's
+    # simulation kills) Mount Doom completes the board now; before Selvala was modelled the pick was Gaea's Cradle
+    ("9d37-493", "Tyvar, Jubilant Brawler", "Mount Doom"),
     ("6265-246", "Emiel the Blessed", "Gaea's Cradle"),
 ])
 def test_search_prompt_takes_the_plans_piece(key, recorded, planned):
