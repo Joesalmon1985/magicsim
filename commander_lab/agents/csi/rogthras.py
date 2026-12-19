@@ -3177,7 +3177,9 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                     return done(act_of(x, None), f"play {n} (development before the digs)", f"land {n}")
                 px = pay(b, _cost_of(b, n)) if not noncreature_ok(b, n) else None
                 if px is not None:
-                    return done(act_of(x, px), f"cast {n} (development before the digs; not {stray[0].get('name')})",
+                    # no explicit plan: the usual payment and its prompts (tr-r08 8de6 paid Vibrance by its alternative
+                    # cost; an explicit full-cost plan took the mana of one dig and the win moved from T5 to T7)
+                    return done(act_of(x, None), f"cast {n} (development before the digs; not {stray[0].get('name')})",
                                 f"cast {n}")
     if c is not None and not others:
         u = untap_step(b) if best is not None and best.missing and b.creatures >= 3 and \
