@@ -61,3 +61,14 @@ The failures confirm the audit:
 5. M4/M5: stack coordinator and plans, covering the hidden abilities and One Ring protection expiry.
 
 After each accepted step, replay the same 24 deals (`train_round.py --replay-of tr-r09`) and compare.
+
+## Replay scoreboard (same 24 deals)
+
+| Build | BlueFarm | Kinnan | RogThras | Sisay | Rolled-back casts (BF/K/R/S) |
+|---|---|---|---|---|---|
+| tp-b10m0 (tr-r09) | 14, med 4 | 4, med 6.5 | 1, med 7 | 5, med 6 | 5/14/16/30 |
+| tp-b10m1 (tr-r09m1) | 15, med 4 | 4, med 6.5 | 1, med 7 | 4, med 6 | 2/6/11/11 |
+
+M1 removed most payment failures but did not change the wins: the losing seats' main causes are mulligans,
+development planning and loop prerequisites (MK, M2). One replay game first failed to load its decklist
+(engine "unknown card", a transient card-database read during a concurrent build); it was rerun and finished.
