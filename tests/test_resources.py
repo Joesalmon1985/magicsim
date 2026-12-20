@@ -195,3 +195,21 @@ def test_group_units_never_merges_type_restricted_mana():
     o = Source(id="p12", name="Cavern of Souls", entry="p12:1", units=(frozenset("WUBRG"),), group="p12",
                cost=Cost((), 0), spend="other", index=1)
     assert group_units([c, o]) == [("Cavern of Souls", [frozenset("C")])]
+
+
+def test_kinnan_untap_plan_counts_one_extra_a_tap_not_one_a_unit():
+    """The Kinnan monolith loop's untap plan (CsiSpecialist._untap_plan_from): Sol Ring with Kinnan makes 3, not
+    (1 + 1) x 2 = 4; with Nyxbloom Ancient 3 x 2 + 1 = 7, not (3 + 1) x 2 = 8; Simic Signet + Kinnan 3, its {1} from
+    a land (tr-m0id g03-0ecd Kinnan row 52: Signet and Otawara were planned for a {4} untap; they make 3)."""
+    from commander_lab.agents.csi.specialist import CsiSpecialist
+    kinnan = P("k", "Kinnan, Bonder Prodigy", [], is_creature=True)
+    nyx = P("n", "Nyxbloom Ancient", [], is_creature=True)
+    signet = P("sg", "Simic Signet", ["{1}, {T}: Add {G}{U}."])
+    ota = P("o", "Otawara, Soaring City", ["{T}: Add {U}."], is_land=True)
+
+    def plan(perms, need):
+        return CsiSpecialist._untap_plan_from(None, ctx(perms), need, set(), {}, False, False)
+    assert plan([kinnan, SOL], 3) == "sol" and plan([kinnan, SOL], 4) is None
+    assert plan([kinnan, nyx, SOL], 7) == "sol" and plan([kinnan, nyx, SOL], 8) is None
+    assert plan([kinnan, signet, ota], 3) == "sg,o" and plan([kinnan, signet, ota], 4) is None
+    assert plan([kinnan, signet, ota, SOL], 4) == "sg,o,sol"
