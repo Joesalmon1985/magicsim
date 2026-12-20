@@ -187,7 +187,10 @@ def m0_for(rows: list[dict], deck: str) -> dict:
            "modules": {}, "win_seen_seats": 0, "converted": 0, "missed_win_turns": 0, "seats_with_missed_win": 0,
            "first_win_seen": [], "losses": {}, "self_inflicted_losses": 0,
            "goldfish_audited_seats": 0, "goldfish": {"interaction_casts": 0, "holds": 0, "risky_waits": 0,
-                                                     "interaction_recs": 0}, "goldfish_samples": []}
+                                                     "interaction_recs": 0}, "goldfish_samples": [],
+           "coord_prompts": 0, "coord_handled": {}, "coord_unexpected": 0, "coord_unexpected_by_key": {},
+           "coord_unexpected_samples": [], "coord_abandoned": 0, "coord_abandoned_by_objective": {},
+           "coord_ends": {"explained": 0, "silent": 0, "turn_ended_live": 0}, "coord_silent_samples": []}
     for r in rows:
         if r["status"] == "missing":
             continue
@@ -242,6 +245,26 @@ def m0_for(rows: list[dict], deck: str) -> dict:
                 for x in (g.get("samples") or [])[:3]:
                     if len(agg["goldfish_samples"]) < 10:
                         agg["goldfish_samples"].append(dict(x, game=r["game_id"], seat=s))
+            c = m.get("coord")                                 # M4: the stack coordinator's counters
+            if c is not None:
+                agg["coord_prompts"] += c.get("prompts", 0)
+                _merge(agg["coord_handled"], c.get("handled"))
+                cu = c.get("unexpected") or {}
+                agg["coord_unexpected"] += cu.get("count", 0)
+                _merge(agg["coord_unexpected_by_key"], cu.get("by_key"))
+                for x in (cu.get("samples") or [])[:3]:
+                    if len(agg["coord_unexpected_samples"]) < 10:
+                        agg["coord_unexpected_samples"].append(dict(x, game=r["game_id"], seat=s))
+                ca = c.get("abandoned") or {}
+                agg["coord_abandoned"] += ca.get("count", 0)
+                for obj, reasons in (ca.get("by_objective") or {}).items():
+                    _merge(agg["coord_abandoned_by_objective"].setdefault(obj, {}), reasons)
+                ce = c.get("ends") or {}
+                for k in agg["coord_ends"]:
+                    agg["coord_ends"][k] += ce.get(k, 0)
+                for x in (ce.get("samples") or [])[:3]:
+                    if len(agg["coord_silent_samples"]) < 10:
+                        agg["coord_silent_samples"].append(dict(x, game=r["game_id"], seat=s))
             w = m.get("wins") or {}
             if w.get("seen_turns"):
                 agg["win_seen_seats"] += 1
@@ -420,6 +443,12 @@ def m0_markdown(m0: dict) -> list[str]:
                   f"{_top(a['plans_abandoned'])}. Modules: {mods}. Unexpected prompts by kind: "
                   f"{_top(a['unexpected_by_kind'])}. Rolled back: {_top(a['rolled_back_cards'])}. Hidden: "
                   f"{_top(a['hidden_by_ability'])}. Losses: {_top(a['losses'])}."]
+            L.append(f"  - Stack coordinator (M4): {a['coord_prompts']} prompts during a live step, handled by "
+                     f"{_top(a['coord_handled'], 5)}; unexpected prompts {a['coord_unexpected']} "
+                     f"({_top(a['coord_unexpected_by_key'], 6)}); abandonments {a['coord_abandoned']} "
+                     f"({'; '.join(o + ': ' + _top(r, 3) for o, r in a['coord_abandoned_by_objective'].items()) or '-'}); "
+                     f"executor ends explained {a['coord_ends']['explained']}, silent {a['coord_ends']['silent']}, "
+                     f"turn ended with the loop live {a['coord_ends']['turn_ended_live']}.")
             if a.get("goldfish_audited_seats"):
                 gg = a["goldfish"]
                 L.append(f"  - Goldfish assertion ({a['goldfish_audited_seats']} seats): interaction casts "
