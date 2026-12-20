@@ -624,6 +624,54 @@ the Kinnan bench lines (kb-l1/kb-l2, fin-l4); `test_rogthras_squirrel`, the r08-
 success, kills per verified engine, interactions per kill (expected to fall, because quantities are computed instead of
 cushioned), and the brief's composition test: Mount Doom satisfied by three different engines.
 
+**Status (20 Dec 2026, wip/arch-mig, tag tp-b10m2): steps 1-2 done (contract, finishers as requirements, the three
+decks' simulators wrapped); step 3 (one executor) and step 4 (retiring the reference specialists) open.**
+`csi/modules.py` holds `ModuleOffer` (`produces` G | C | FLEX | tokens from M1's resource words, `net_per_iteration`,
+`unbounded`, `interactions_per_iteration`, `cards_per_iteration`, `prerequisites` (pieces, haste or summoning sickness,
+colours, outlet), `cost`, `consumes`, `limits`, `outlets`, `finishers`) and `Requirement`. `ping_outlet(lives,
+excluded, doom, can_fetch)` and `finale_x(lives, blockers, attackers, locks)` compute the quantities (pings = the
+largest reachable life; X = max(10, life); attackers past blockers; Deafening Silence and Lavinia block or cap X);
+`check(offer, req)` refuses a G-only or C-only engine against a B/R or GG requirement unless a filter or outside
+colour is named. The simulators are wrapped, not rewritten: `sisay_offer` (sisay_convert's Model; `Model.need` is
+`ping_outlet(...).n`), `sisay_loops_offer`, `kinnan_offer` (kinnan.engine: C only), `rogthras_offers`
+(rogthras.engines). Each plan records its offer and requirement in the decision JSON (`untap_loop`; ignored by
+`compare_games --plans` like `m0`) and bumps `untap_loop.<deck>`, which the M0 counters keep apart from planning calls.
+
+Round 9 defects folded in (tests: `tests/test_untap_loop_m2.py`, fixtures `tests/fixtures/untap-loop-m2.json`):
+1. Kinnan taxes come from mana outside the loop's requirement: `cushion.tax_answer` keeps `modules.restart_need`
+   (a tapped Basalt's {3}, Grim's {4} with Nyxbloom) (fresh-09, fresh-11; `test_c145_378` updated: with Basalt tapped
+   and 3 floating the Tithe is declined, with 5 it is paid).
+2. No loop runs as a dig without its outlet: `rogthras.outlet_missing` (seen-11 row 199 now develops instead of Snap).
+3. RogThras keeps Finale's attackers (`loop_payment`, Squirrel Girl `protect`), sees Finale in hand (a dig for
+   bodies, `Plan.bodies`), and the finisher veto allows X >= 10 only when a payment that leaves the attackers kills
+   (fresh-08 row 787; `test_x_tutor_casts...` runs its 93e0 Finale part with the veto off).
+4. Kinnan's dig (`kill_reach`) and cushion check Deafening Silence and Lavinia at the lethal X (abandon; X capped).
+5. Sisay: The One Ring's protection is seen to end from our own turns (g01-d3c9); a Gaea's Cradle planned loop board
+   must convert in sisay_convert's simulation (`sisay_dev.planned_converts`, g01-9ab1: no B/R supply), so a67a and
+   d27d now plan Selvala before Emiel (tests updated); Sisay's search answers Selvala's colour split
+   (`_split_answer`, found in the M2 replay of seen-12).
+6. `kinnan.check_win_cached`: one evaluation per distinct state per thread (model.apply, search_win, resolve,
+   specialist); hits are counted as `kinnan.check_win.cached`, outside planning calls.
+
+Checks: suite 1662 passed, 2 skipped (no deterministic flag). Step replays (gf-seen-single, deterministic) after
+Sisay, Kinnan and RogThras: identical to the step before, `--strict --plans` (those three short games reach none of
+the changed paths). line_bench at 3000/6000, tp-b10mk vs M2: sisay 6/6 = 6/6, kinnan 3/11 = 3/11, rogthras 4/5 = 4/5,
+every scenario's result unchanged. Full replay `tr-r09m2c` (`--replay-of tr-r09`, max-games 4) against `tr-r09mkd`,
+own turns by the corrected `train_report` (a 'TURN 1' log line was double-counted; tr-r09mkd's published
+medians/means carry it):
+
+| Deck | Wins mkd / M2 | Median own turn | Mean own turn | Planning calls | Modules started / failed | Missed turns | Rolled back |
+|---|---|---|---|---|---|---|---|
+| BlueFarm | 12 / 12 | 4.5 / 4.5 | 4.75 / 4.75 | 452,578 / 447,251 | - | 1 / 1 | 2 / 2 |
+| Kinnan | 4 / 4 | 6.0 / 6.0 | 5.75 / 5.75 | 2,771,217 / 1,690,622 | 5 / 1 -> 4 / 0 | 4 / 3 | 12 / 20 |
+| RogThras | 4 / 4 | 6.5 / 6.5 | 6.5 / 6.25 | 1,749 / 1,673 | 19 / 8 -> 16 / 5 | 3 / 2 | 29 / 29 |
+| Sisay | 4 / 4 | 5.5 / 5.0 | 5.5 / 5.25 | 2,995 / 2,234 | 10 / 6 -> 8 / 3 | 3 / 1 | 5 / 4 |
+
+`kinnan.check_win` evaluations 2,327,309 -> 1,262,061. Two games changed: seen-12 Sisay won on own turn 5 (was 6),
+fresh-12 RogThras on own turn 7 (was 8). Open: Kinnan's 8 extra rollbacks are the reference pilot's casts after the
+lethal attack in seen-07 (same winner and turn); step 3 (one module executor) and step 4; the composition test (Mount
+Doom from three engines) is a unit test of `check`, not yet a planner choosing between engines.
+
 ### M3. Goldfish as a component selection
 
 Generate goldfish configs that `disable_` the interaction specialists (`stack`, `removal`, `protection`, `threat`,
