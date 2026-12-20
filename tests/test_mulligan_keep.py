@@ -35,9 +35,12 @@ def pilot(case, **overrides):
 
 
 def ask(case, **overrides):
+    # keep.py's rule is what these cases pin: in goldfish configs the keep plan (MK, csi/handplan.py, tested in
+    # tests/test_keep_plan.py) answers first unless it is switched off
     from tests.test_competitive import _replay
     req = _replay(dict(case["row"], seat=0))
     req.player_name = "Me"
+    overrides.setdefault("csi_keep_plan", 0)
     return pilot(case, **overrides).decide(req)
 
 

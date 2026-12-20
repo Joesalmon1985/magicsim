@@ -141,10 +141,15 @@ class CsiSpecialist(Specialist):
             if named:
                 return named
         if ctx.kind == "mulligan":
-            # the opening-hand keep rule (keep.py): all four decks, with or without the card model
-            kept = self._keep_rule(ctx)
+            # the opening-hand keep rule (keep.py): all four decks, with or without the card model; in goldfish the
+            # deck's development plan on the shared resource model (MK, handplan.py)
+            kept = self._keep_plan(ctx) or self._keep_rule(ctx)
             if kept:
                 return kept
+        if ctx.kind == "target" and ctx.view.turn <= 1:
+            bottom = self._keep_plan_bottom(ctx)       # the London bottom, by the same evaluation (MK)
+            if bottom:
+                return bottom
         if not getattr(ctx, "csi_model_enabled", True):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
@@ -443,6 +448,49 @@ class CsiSpecialist(Specialist):
             return [self.rec({"choice": "yes"}, 500.0, f"sacrifice {what} ({fodder[0].name}): only {untapped} untapped "
                              f"mana source(s) for {{{n}}}", csi_level=2)]
         return []
+
+    def _keep_plan_deck(self, ctx: Context):
+        """The goldfish keep plan's deck (handplan.DeckPlan), or None: goldfish only, csi_keep_plan = 1, a known deck."""
+        if not (self.p("csi_goldfish", 0) and self.p("csi_keep_plan", 1) and self.p("csi_keep", 1)):
+            return None
+        cards, commanders = getattr(ctx, "csi_deck", None) or ([], [])
+        from . import handplan
+        if not cards or not handplan.deck_of(commanders):
+            return None
+        return handplan.plan_for(ctx.catalogue, cards, commanders)
+
+    def _keep_plan(self, ctx: Context) -> list[Recommendation]:
+        """MK (goldfish): keep when the deck's development plan reaches its first engine or win line no later than a
+        mulligan would (handplan.decide); interaction is worth nothing. Interactive mode keeps keep.py."""
+        plan = self._keep_plan_deck(ctx)
+        if plan is None:
+            return []
+        from . import handplan
+        hand = [h.name for h in ctx.view.hand]
+        v = handplan.decide(plan, hand, (ctx.req.message or "").startswith("Mulligan for free"),
+                            floor=int(self.p("csi_keep_floor", 4)), margin=self.p("csi_keep_plan_margin", 0.25))
+        return [self.rec({"choice": "yes" if v.mulligan else "no"}, 460.0, f"keep plan [{v.level}]: {v.why}",
+                         csi_level=4)]
+
+    def _keep_plan_bottom(self, ctx: Context) -> list[Recommendation]:
+        """MK (goldfish): the London mulligan's bottom card is the one whose loss leaves the earliest expected turn."""
+        from . import handplan
+        k = handplan.bottom_count(ctx.req.message or "")
+        if not k:
+            return []
+        plan = self._keep_plan_deck(ctx)
+        if plan is None:
+            return []
+        hand = [h.name for h in ctx.view.hand]
+        pick = handplan.bottom(plan, hand, 1)[0]
+        c = next((c for c in ctx.choices if str(c.get("name") or "") == pick), None)
+        if c is None:
+            return []
+        rest = list(hand)
+        rest.remove(pick)
+        est = handplan.hand_turns(plan, rest)
+        return [self.rec({"choice": choice_key(c)}, 460.0, f"keep plan bottom: {pick} ({k} to go); the rest: "
+                         f"{est.reason}", csi_level=4)]
 
     def _keep_rule(self, ctx: Context) -> list[Recommendation]:
         """keep.py's verdict on the opening hand (a mulligan, or a keep the reference's score would throw back); empty
