@@ -68,7 +68,20 @@ After each accepted step, replay the same 24 deals (`train_round.py --replay-of 
 |---|---|---|---|---|---|
 | tp-b10m0 (tr-r09) | 14, med 4 | 4, med 6.5 | 1, med 7 | 5, med 6 | 5/14/16/30 |
 | tp-b10m1 (tr-r09m1) | 15, med 4 | 4, med 6.5 | 1, med 7 | 4, med 6 | 2/6/11/11 |
+| tp-b10mk (tr-r09mkd) | 12, med 4.5 | 4, med 6.5 | 4, med 6.5 | 4, med 5.5 | mulligans 8/12/7/16 (m1: 11/14/15/14) |
 
 M1 removed most payment failures but did not change the wins: the losing seats' main causes are mulligans,
 development planning and loop prerequisites (MK, M2). One replay game first failed to load its decklist
 (engine "unknown card", a transient card-database read during a concurrent build); it was rerun and finished.
+
+MK accepted 20 Dec: shares move toward target (BlueFarm 62% to 50%, RogThras 4% to 17%); Sisay mulligans +14%, all within +20%.
+
+### Mean winning turn (owner's request, 20 Dec): median / mean own turn of each deck's wins
+
+| Build | BlueFarm | Kinnan | RogThras | Sisay |
+|---|---|---|---|---|
+| tp-b10m0 (tr-r09) | 4 / 4.29 | 6.5 / 6.25 | 7 / 7.0 | 6 / 6.4 |
+| tp-b10m1 (tr-r09m1) | 4 / 4.33 | 6.5 / 6.25 | 7 / 7.0 | 6 / 6.5 |
+| tp-b10mk (tr-r09mkd) | 4.5 / 4.83 | 6.5 / 6.0 | 6.5 / 6.5 | 5.5 / 5.75 |
+
+From now on every round report (scripts/train_report.py) shows both, and round summaries quote both.

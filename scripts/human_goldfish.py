@@ -198,25 +198,47 @@ def engine_of(v: dict, game_dir: Path, seat: int) -> str:
     return engine_from_plan(game_dir, seat) or engine_from_review(v) or "unknown"
 
 
+def any_result_rows(root: Path, round_id: str, name: str) -> list[dict]:
+    """Benchmark 3: every goldfish game of the round with this deck's seat, whoever won (the owner asked for the slowest
+    games regardless of the winner). Pseudo-verdict rows from the round's report.json, no review filter."""
+    rp = root / "runs" / round_id / "report.json"
+    if not rp.exists():
+        return []
+    rows = []
+    for g in _load(rp).get("games", []):
+        if g.get("mode") != "gf" or g.get("status") != "completed":
+            continue
+        for s in g.get("seats", []):
+            if seat_deck(s) == name:
+                rows.append({"cell": g["cell"], "game": g["game_id"], "seat": s, "mode": "gf", "q1": "n/a",
+                             "q2_note": "class: any", "confidence": "n/a"})
+    return rows
+
+
 def candidates(root: Path, round_id: str, deck: str, include_slow_wins: bool = False, slow_turn: int | None = None,
-               allow_uncertain: bool = False) -> list[dict]:
+               allow_uncertain: bool = False, any_result: bool = False) -> list[dict]:
     """Reviewed goldfish games of this deck's seat with no faster line found, with complete records: losses, and with
     include_slow_wins the seat's own wins on an own turn above slow_turn (default the deck's goldfish target).
     allow_uncertain also takes q1 == "uncertain" (no faster line demonstrated); q1 == "yes" / class "mistake" never."""
     name = DECKS[deck]
     slow = GOLDFISH_TARGET[deck] if slow_turn is None else slow_turn
     vf = root / "runs" / round_id / "verdicts" / f"{name}-gf.jsonl"
-    if not vf.exists():
+    if any_result:
+        rows = [json.dumps(v) for v in any_result_rows(root, round_id, name)]
+    elif not vf.exists():
         return []
+    else:
+        rows = vf.read_text(encoding="utf-8").splitlines()
     out = []
-    for line in vf.read_text(encoding="utf-8").splitlines():
+    for line in rows:
         if not line.strip():
             continue
         v = json.loads(line)
-        if v.get("mode") != "gf" or v.get("q1") not in (("no", "uncertain") if allow_uncertain else ("no",)):
-            continue
-        cls = verdict_class(v)
-        if cls not in ("nothing", "reasonable"):
+        if not any_result:
+            if v.get("mode") != "gf" or v.get("q1") not in (("no", "uncertain") if allow_uncertain else ("no",)):
+                continue
+        cls = "any" if any_result else verdict_class(v)
+        if cls not in ("nothing", "reasonable", "any"):
             continue
         run_id = f"{round_id}-{v['cell']}"
         gdir = root / "runs" / run_id / v["game"]
@@ -227,7 +249,9 @@ def candidates(root: Path, round_id: str, deck: str, include_slow_wins: bool = F
         if g.get("status") != "completed" or not g.get("winner"):
             continue
         kind, own = "loss", None
-        if g["winner"] == v["seat"]:
+        if g["winner"] == v["seat"] and any_result:
+            kind, own = "win", winner_own_turn(gdir, g["winner"])
+        elif g["winner"] == v["seat"]:
             if not include_slow_wins:
                 continue
             own = winner_own_turn(gdir, g["winner"])
@@ -533,7 +557,8 @@ def engine_warning(deck: str) -> str | None:
 def cmd_select(a) -> int:
     rounds = list(a.round)
     slow = GOLDFISH_TARGET[a.deck] if a.slow_turn is None else a.slow_turn
-    cands = [c for r in rounds for c in candidates(ROOT, r, a.deck, a.include_slow_wins, slow, a.allow_uncertain)]
+    cands = [c for r in rounds for c in candidates(ROOT, r, a.deck, a.include_slow_wins, slow, a.allow_uncertain,
+                                                         getattr(a, 'any_result', False))]
     excl = excluded_games(a.exclude_set or [], a.deck)
     drop = set(a.exclude_game or [])
     cands = [c for c in cands if (c["verdict"]["cell"], c["game"].get("game_seed")) not in excl
@@ -546,7 +571,7 @@ def cmd_select(a) -> int:
     for i, k in key["games"].items():
         k["cell"] = pub["games"][int(i) - 1]["cell"]
     if a.build:
-        tree = ensure_play_worktree(a.build)
+        tree = ensure_play_worktree(a.build, Path(a.tree) if getattr(a, 'tree', None) else HGOLD2)
         head = subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         key["play_tree"] = str(tree)
         key["build"] = {"tag": a.build, "head": head}
@@ -556,7 +581,7 @@ def cmd_select(a) -> int:
             print("note: the play tree uses the LIVE engine (main checkout upstream); pin it with `pin-engine` before "
                   "the live engine is rebuilt.")
     key["selection"] = {"rounds": rounds, "n": a.n, "order": a.order, "allow_uncertain": a.allow_uncertain,
-                        "include_slow_wins": a.include_slow_wins, "exclude_set": a.exclude_set or [],
+                        "include_slow_wins": a.include_slow_wins, "any_result": getattr(a, "any_result", False), "exclude_set": a.exclude_set or [],
                         "exclude_game": sorted(drop)}
     _save(setp, pub)
     _save(keyp, key)
@@ -1195,6 +1220,9 @@ def main(argv=None) -> int:
     s.add_argument("--slow-turn", type=int, help="a win is slow above this own turn (default the deck's goldfish target, 6)")
     s.add_argument("--build", help="pin the play worktree ..\\CommanderAILab-hgold2 at this tag and record it in key.json")
     s.add_argument("--n", type=int, default=10)
+    s.add_argument("--tree", help="play worktree for --build (default ..\\CommanderAILab-hgold2); benchmark 3 uses ..\\CommanderAILab-hgold3")
+    s.add_argument("--any-result", action="store_true",
+                   help="every goldfish game of the round with the deck's seat, whoever won (no review filter); use with --order longest")
     s.add_argument("--allow-uncertain", action="store_true", help="also take verdicts q1 == uncertain (never yes / mistake)")
     s.add_argument("--exclude-set", nargs="+", help="state folders (e.g. sisay) whose games are not reused (read from set.json)")
     s.add_argument("--exclude-game", nargs="+", help="game ids (or run_id/game_id) to leave out, e.g. after a baseline")
