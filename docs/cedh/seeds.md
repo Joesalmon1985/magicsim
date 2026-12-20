@@ -113,3 +113,4 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
    rounds (rule in PROGRAMME.md), not from R.
 4. When the round has been played and reviewed, mark the row `spent`: its 12 unseen deals are now seen and the next round
    takes them (unseen ones first) as part of its seen half. A replay (`--replay-of`) uses no new seed.
+| 1726 | 24 | training round 9 (tr-r09, build tp-b10m0, v5 gf24 layout: goldfish only, one of each deck per game, 12 seen deals from tr-r08/tr-r07 + 12 unseen; engine patch 0014 per-seat streams; baseline round for the architecture migration) (assigned 20 Dec before any use) | held-out |
