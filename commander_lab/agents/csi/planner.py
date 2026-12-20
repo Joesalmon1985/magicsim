@@ -119,7 +119,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
     Bounded by depth and node budget; repeated states are skipped (no cycles)."""
     budget = p.budget if budget is None else budget
     if s.deck == "kinnan" and not s.won:
-        s = kn.check_win(s, catalogue)          # an engine and outlet already in place
+        s = kn.check_win_cached(s, catalogue)   # an engine and outlet already in place
     if not may_win(s, catalogue):
         return SearchResult(nodes=1)
     rel = relevant if relevant is not None else _tutor_relevance(s, catalogue)

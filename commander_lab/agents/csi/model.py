@@ -701,7 +701,7 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     nxt = _apply(s, a, catalogue)
     if nxt is not None and nxt.deck == "kinnan" and not nxt.won:
         # Kinnan's engines: a win once an engine and an outlet are in place, whatever action completed them
-        nxt = kn.check_win(nxt, catalogue)
+        nxt = kn.check_win_cached(nxt, catalogue)
     return nxt
 
 
@@ -1411,7 +1411,7 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
                        tapped=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.tapped))
     out = replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1,
                   command=tuple(x for x in paid.command if x[0] != name))
-    return kn.check_win(out, None) if out.deck == "kinnan" else out
+    return kn.check_win_cached(out, None) if out.deck == "kinnan" else out
 
 
 def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -> AState:

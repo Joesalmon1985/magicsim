@@ -47,6 +47,7 @@ def own_turn(game_dir: Path, winner: str, winner_seat: int | None) -> tuple[int 
         first = None
         n = 0
         last = None
+        turn1 = False       # the log sometimes has a 'TURN 1' line: then the first active player is not added again
         with ev.open(encoding="utf-8") as f:
             for line in f:
                 if first is None and '"state_snapshot"' in line:
@@ -60,8 +61,9 @@ def own_turn(game_dir: Path, winner: str, winner_seat: int | None) -> tuple[int 
                     if m:
                         last = m.group(2)
                         n += m.group(2) == winner
+                        turn1 = turn1 or m.group(1) == "1"
         if first is not None:
-            n += first == winner
+            n += first == winner and not turn1
             last = last or first
             return n, last == winner, "game log"
     if winner_seat is not None:

@@ -397,6 +397,8 @@ class Board:
     max_power: int = 0              # greatest engine power among our creatures other than Sisay
     need: int = 40                  # Mount Doom pings that kill every living opponent (highest life)
     budget: int = 2990              # sisay_convert's interaction budget a turn
+    conv_model: Any = None          # sisay_convert's model of the real board (M2: planned boards are checked with it)
+    memo: dict = field(default_factory=dict)    # planned-board checks already made (key -> converts)
 
     def power(self, colours: frozenset) -> int:
         return 2 + len(colours) + self.power_bonus
@@ -495,7 +497,16 @@ def read_board(ctx: Context) -> Board:
         agent=agent_out(ctx), perm_colours=_perm_colours(ctx), srcs=tuple(_sorted_units(source_units(ctx))),
         doom_fetch=_doom_fetchable(ctx), doom_hand=any(h.name == DOOM for h in ctx.view.hand),
         selvala=sel_turn, max_power=max_power, need=max(lives, default=0), budget=budget,
-        **convert_checks(ctx))
+        conv_model=_real_model(ctx, budget), **convert_checks(ctx))
+
+
+def _real_model(ctx: Context, budget: int) -> Any:
+    """sisay_convert's model of the real board (its sources), for the planned-board check (``planned_converts``)."""
+    from . import sisay_convert as sc
+    try:
+        return sc.read_model(ctx, budget)
+    except Exception:  # noqa: BLE001 - a board the executor's model cannot read: the planned check is skipped
+        return None
 
 
 def _sorted_units(units: Any) -> list:
@@ -644,9 +655,58 @@ def _goal_via(b: Board, n: Node) -> str:
     cradle = n.cradle and n.creatures > 3
     bloom = n.bloom_turn <= n.t and (n.bloom_turn == 0 or
                                      len(b.perm_colours | n.colours | {"G"} | ({"W"} if n.sisay else set())) > 3)
-    if (cradle or bloom) and _convertible(b, n, doom):
+    if bloom and _convertible(b, n, doom):
+        return "proven"
+    if cradle and _convertible(b, n, doom) and planned_converts(b, n):
         return "proven"
     return "selvala" if selvala_closes(b, n) else ""
+
+
+def planned_converts(b: Board, n: Node) -> bool:
+    """M2 (the untap_loop prerequisite 'an outlet's colours each iteration'): a Gaea's Cradle loop board with no Bloom
+    Tender is a loop board only when sisay_convert's own simulation kills on it, with every source untapped (a
+    necessary condition for now, exact for a later turn): Cradle makes green only, so each ping's {B}{R} must come from
+    sources Derevi untaps one a blink. Round 9 tr-r09 g01-9ab1 (Sisay rows 231-254): Derevi + Emiel + Cradle + Mount
+    Doom with Avacyn's Pilgrim, Noble Hierarch and Starting Town was called 'loop board in 0 turn(s)' while the
+    executor's simulation said '1/31 pings ... no progress', and the planner stopped looking for Selvala or Bloom
+    Tender. Without a model of the real board the old colour rule stands."""
+    m0 = b.conv_model
+    if m0 is None:
+        return True
+    from collections import Counter
+    from . import sisay_convert as sc
+    doom_bf = b.doom_out or b.doom_hand or DOOM in n.legends
+    key = (n.creatures, doom_bf, n.sisay, n.srcs, n.cradle)
+    if key in b.memo:
+        return b.memo[key]
+    sources = [sc.Source(**{**x.__dict__, "tapped": False, "usable": True}) for x in m0.sources
+               if not (x.sac and x.tapped)]
+    cols = frozenset(b.perm_colours | n.colours | {"G"} | ({"W"} if n.sisay else set()))
+    for x in sources:
+        if x.kind == "cradle":
+            x.amount = n.creatures
+        elif x.kind == "bloom":
+            # Bloom Tender on the planned board: one mana of each colour among our permanents then (as _goal_via)
+            x.colours, x.amount = frozenset(x.colours) | cols, len(frozenset(x.colours) | cols)
+    extra = Counter(n.srcs) - Counter(b.srcs)
+    k = 0
+    for u, cnt in sorted(extra.items(), key=lambda kv: "".join(sorted(kv[0]))):
+        for _ in range(cnt):
+            if u == Unit("G") and n.cradle and not any(x.kind == "cradle" for x in sources):
+                sources.append(sc.Source("plan-cradle", CRADLE, "cradle", n.creatures, frozenset("G"), {},
+                                         "plan-cradle", False, True))
+                continue
+            k += 1
+            pid = f"plan-{k}"
+            sources.append(sc.Source(pid, "planned source", "one", 1, frozenset(u), {c: pid for c in u}, "", False,
+                                     True))
+    m = sc.Model(pool=Counter(), sources=sources, doom="ready" if doom_bf else "absent",
+                 can_fetch=bool(n.sisay and b.doom_fetch), lives=list(m0.lives) if (m0.lives or m0.protected) else [b.need], budget=b.budget,
+                 life=m0.life, doom_pid=m0.doom_pid, cradle_in_library=m0.cradle_in_library, creatures=n.creatures,
+                 floor=m0.floor, protected=dict(m0.protected), doom_gone=m0.doom_gone)
+    ok = bool(sc.simulate(m).win)
+    b.memo[key] = ok
+    return ok
 
 
 def selvala_x(b: Board, n: Node) -> int:
@@ -1033,6 +1093,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     names = {p.name for p in view.me.battlefield}
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
+    if ctx.kind == "multi_amount":
+        return _split_answer(spec, ctx)
     if set(LOOP) <= names and _convert_active(ctx):
         return []                               # the loop board is the executor's
     if ctx.kind == "target" and SEARCH_PROMPT in (ctx.req.message or "").lower():
@@ -1101,6 +1163,37 @@ def _colour_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     if c is None:
         return []
     return [spec.rec({"choice": choice_key(c)}, 450.0, f"sisay dev: the search's plan taps this for {want}",
+                     csi_level=3)]
+
+
+def _split_answer(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Selvala's 'Distribute mana among colors' (GAME_GET_MULTI_AMOUNT) when our search's mana plan tapped her:
+    one of each colour Sisay's {W}{U}{B}{R}{G} still needs (the plan's colours left first, then W, U, B, R, G),
+    the rest green. M2 replay of tr-r09 seen-12 (Sisay rows 175-177): with Selvala fetched first, the general mana
+    adviser made all 7 blue, the search could not be paid and Emiel was never fetched."""
+    from collections import Counter
+    from ..competitive.combo import current_intent
+    from .sisay_convert import SPLIT_PROMPT
+    mem = ctx.memory.__dict__.setdefault(MEM, {})
+    it = current_intent(ctx) or {}
+    if SPLIT_PROMPT not in (ctx.req.message or "").lower() or it.get("by") != MEM \
+            or it.get("step") != mem.get("pay_step"):
+        return []
+    legal = ctx.req.legal
+    items = list(legal.items or [])
+    total = int(legal.total_min or legal.total_max or 0)
+    order = []
+    for c in list(mem.get("colours") or []) + list(WUBRG):
+        if c in WUBRG and c not in order:
+            order.append(c)
+    want = Counter(order[:total])
+    want["G"] += total - sum(want.values())
+    amounts = [int(want.get(str(i.get("description") or "").strip().upper(), 0)) for i in items]
+    if not items or sum(amounts) != total:
+        return []
+    mem["colours"] = [c for c in (mem.get("colours") or []) if c not in want]
+    split = " ".join(f"{n}{str(i.get('description'))}" for n, i in zip(amounts, items) if n)
+    return [spec.rec({"amounts": amounts}, 450.0, f"sisay dev: Selvala's {total} as {split} for Sisay's search",
                      csi_level=3)]
 
 

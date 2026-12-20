@@ -180,8 +180,13 @@ def tax_answer(spec: Any, ctx: Any) -> list:
     if run.get("turn") != getattr(ctx.view, "turn", None):
         return untapped_tax_answer(spec, ctx, n)
     from ..competitive.combo import pool
+    from .modules import restart_need
     fl = pool(ctx)
     reserve = sum(int(v) for v in (run.get("reserve") or {}).values())
+    # M2: the loop's own requirement is kept too (round 9 fresh-09 row 206, fresh-11 rows 492-551: Smothering Tithe's
+    # and Esper Sentinel's taxes took the pool with Basalt Monolith tapped, 'reserve 0', and the untap was never paid)
+    keep, keep_why = restart_need(ctx, str(run.get("deck") or ""))
+    reserve += keep
     spare = pool_total(fl) - reserve
     top = (getattr(ctx.view, "stack", None) or [{}])[-1]
     who = top.get("source_card") or top.get("name") or "the trigger"
@@ -191,10 +196,12 @@ def tax_answer(spec: Any, ctx: Any) -> list:
     if spare < n:
         log["declined"] += 1
         return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who} {{{n}}} not paid: the pool ({pool_total(fl)}) holds "
-                         f"no {n} beyond the kill's reserve ({reserve})", csi_level=3)]
+                         f"no {n} beyond the kill's reserve ({reserve}{', with ' + keep_why if keep else ''})",
+                         csi_level=3)]
     log["paid"] += 1
     return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} from the floating pool ({pool_total(fl)}, "
-                     f"reserve {reserve}): our {run.get('deck')} loop runs, so the opponent gets nothing", csi_level=3)]
+                     f"reserve {reserve}{', with ' + keep_why if keep else ''}): our {run.get('deck')} loop runs, so "
+                     f"the opponent gets nothing", csi_level=3)]
 
 
 # spells the tax reserve does not count: castable without mana (pitch, Pact, free on the opponent's turn)

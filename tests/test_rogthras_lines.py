@@ -231,11 +231,20 @@ def test_x_tutor_casts_carry_an_explicit_payment_and_a_payable_x():
     """ca4a seat 2 rows 81-82: the reference cast Chord of Calling and announced X = 4 ('mana 7'), counting
     Shang-Chi's creature-only mana; the engine rolled the cast back. 93e0 seat 3 rows 268-269: Finale of Devastation
     X = 11 'from exact mana (13 available)' counted Mox Diamond, switched off by an opponent's Collector Ouphe;
-    rolled back. Now the cast carries an explicit mana_plan without those sources and the X it pays is announced."""
+    rolled back. Now the cast carries an explicit mana_plan without those sources and the X it pays is announced.
+
+    M2 (round 9 fresh-08): Finale at X >= 10 is no longer exempt from the finisher veto unless a payment that leaves
+    the attackers kills. 93e0 row 268 (X = 10 against 19 and 32 life, seven blockers, seven attackers for nine needed)
+    does not: Finale is kept for the finish, and the payment check runs with the veto off (rog_finale_veto = 0)."""
+    row = ROWS["93e0-268"]
+    d = _agent(row, INTERACTIVE).decide(_req(row))
+    assert d.params.get("choice") != _legal(row, "Finale of Devastation", "cast"), d.rationale
     for cast, amount, old_x, card, bad in (("ca4a-81", "ca4a-82", 4, "Chord of Calling", ("Shang-Chi, Master of Kung Fu", "Mox Amber")),
                                            ("93e0-268", "93e0-269", 11, "Finale of Devastation", ("Mox Diamond", "Shang-Chi, Master of Kung Fu"))):
         row = ROWS[cast]
         a = _agent(row, INTERACTIVE)
+        if card == "Finale of Devastation":
+            a.config.params["rog_finale_veto"] = 0
         d = a.decide(_req(row))
         assert d.params.get("choice") == _legal(row, card, "cast"), d.rationale
         plan = d.params.get("mana_plan", "")

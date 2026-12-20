@@ -664,6 +664,7 @@ class Plan:
     route: str = ""                         # how Samut arrives: "Samut, Hazoret's Champion" (cast) or the tutor
     storm: int = 0                          # Chatterstorm: storm copies (spells cast before it) the finisher needs
     then: str = ""                          # a dig before a verified kill (draw the deck first): the kill's finisher
+    bodies: int = 0                         # M2: attackers Finale (held in hand) is short: the dig casts bodies
 
     def summary(self) -> str:
         head = {"win": "wins this turn", "dig": "digs (not a verified win)", "none": "no line this turn"}[self.kind]
@@ -962,6 +963,35 @@ def draw_deck(b: Board, eng: Engine, line: str, per_iter: int, win: Plan) -> Pla
                 storm=win.storm, then=win.finisher)
 
 
+OUTLET_MIN_NET = 2      # a loop netting 1 an iteration does not build the dig's pool before its outlet (seen-11)
+
+
+def outlet_missing(b: Board, eng: Engine, line: str, per_iter: int) -> str:
+    """M2 (round 9 seen-11 rows 199-273): no loop runs as a dig without its outlet. With Thrasios off the battlefield
+    the dig step casts it from mana outside the loop, or (the Witness loop) builds the whole dig's pool first and then
+    lets the loop's blue land pay Thrasios's {U}. When neither is in reach (the build needs a loop netting at least
+    OUTLET_MIN_NET and the interactions left), the live engine is not run: '' when the outlet is in place or reachable,
+    else why (the plan is 'none' and the turn develops the outlet). seen-11 iterated Witness + Snap seven times with
+    Thrasios in the command zone and the pool at {G} each time, until the repeat-answer guard cut the loop."""
+    if b.has(THRASIOS):
+        return ""
+    cost = _commander_cost(b, THRASIOS)
+    if b.castable(THRASIOS) is not None and pay_outside(b, line, cost, legendary=True) is not None:
+        return ""
+    if line == "witness_snap_cradle":
+        build = max(0, dig_pool_target(b) - sum(b.pool.values()))
+    else:
+        mv = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]*)\}", cost))
+        build = max(0, mv - sum(b.pool.values()))
+    iters = math.ceil(build / max(1, eng.net))
+    need = iters * per_iter
+    if eng.net >= OUTLET_MIN_NET and need <= b.budget:
+        return ""
+    return (f"engine live, outlet not in place: Thrasios ({cost}) is not on the battlefield and cannot be paid outside "
+            f"the loop; building {build} mana at {eng.net} an iteration needs about {need} interactions "
+            f"({b.budget} left): develop the outlet instead")
+
+
 def assemble(b: Board, line: str) -> Plan | None:
     """An unbounded engine and half of the Samut + Squirrel Girl finisher: the other half from the hand (cast it) or a
     creature tutor in hand (tr-r07 846b row 209: Samut drawn, Green Sun's Zenith in hand, Squirrel Girl in the
@@ -1029,10 +1059,19 @@ def simulate(b: Board) -> Plan:
         fins = finisher_in_library(b)
         if not thr:
             return Plan("none", line, "", "engine assembled but Thrasios is not available and no finisher is held")
+        out = outlet_missing(b, eng, line, per_iter)
+        if out:
+            return Plan("none", line, "", out)
+        if not fins and FINALE in b.hand and b.library_size > DIG_RESERVE:
+            # M2 (round 9 fresh-08 row 759): the finisher is in hand, not the library. Finale is short of attackers:
+            # the dig draws bodies (cast from the loop's mana, body_step) and the loop keeps the attackers untapped
+            short = finale_need(b) - attackers_now(b, True) - 1
+            return Plan("dig", line, "thrasios_dig", f"Finale of Devastation in hand, {short} attackers short: the dig "
+                                                     "draws bodies for it", bodies=max(1, short))
         if not fins:
             held = f"; Finale in hand is {finale_need(b) - attackers_now(b, True) - 1} attackers short" \
                 if FINALE in b.hand else ""
-            return Plan("none", line, "thrasios_dig", "engine assembled; no finisher left in the library "
+            return Plan("none", line, "thrasios_dig", "engine assembled; no finisher left in the library or hand "
                                                       f"(Finale of Devastation, Samut with Squirrel Girl){held}")
         if b.dig is not None and b.dig.get("stop"):
             return Plan("none", line, "thrasios_dig", f"the dig has stopped this turn: {b.dig['stop']}")
@@ -1645,10 +1684,11 @@ def next_step(b: Board, plan: Plan) -> Step | str:
             step.text += f" (storm {b.storm} of {plan.storm} for Chatterstorm)"
         return step
     if plan.kind == "dig":
+        fin_held = finale_finisher(b, plan)
         if b.has(GIRL) and line in ("witness_snap_cradle", "oboro_talon_cradle", "squirrel_vitality_shangchi") \
                 and b.squirrels < 32:
             # each activation adds creatures, so Gaea's Cradle (and the loop's net) grows
-            s = squirrel_step(b, line)
+            s = squirrel_step(b, line, protect=fin_held)
             if s is not None:
                 return s
         if not b.has(THRASIOS):
@@ -1673,7 +1713,7 @@ def next_step(b: Board, plan: Plan) -> Step | str:
         if b.library_size <= floor:
             return f"the library is down to {b.library_size}: no more Thrasios draws"
         keep = engine_reserve(b, line)
-        if plan.then and line in CRADLE_LINES and engines_net(b, line) < 3:
+        if (plan.then and line in CRADLE_LINES and engines_net(b, line) < 3) or plan.bodies:
             # a cheap creature from the drawn cards raises Gaea's Cradle's N, so every later draw costs fewer
             # iterations (bodies are the kill's next step anyway)
             bs = body_step(b, line, lambda p: sum(p.pool.values()) >= keep,
@@ -1690,7 +1730,7 @@ def next_step(b: Board, plan: Plan) -> Step | str:
                 return step
         c = b.choice(THRASIOS, "activate")
         if c is not None:
-            p = pay_outside(b, line, "{4}", creature_ability=True)
+            p = loop_payment(b, line, "{4}", fin_held, creature_ability=True)
             if p is not None and (sum(p.pool.values()) >= keep + 2 * b.tithes or not isinstance(step, Step)):
                 if b.draw_pain and b.life <= b.draw_pain:
                     # F-009 (tr-r08 g03-ae54 rows 531-542: Thrasios dug at 1 life under Orcish Bowmasters and died):
@@ -1702,6 +1742,33 @@ def next_step(b: Board, plan: Plan) -> Step | str:
                 return Step("thrasios", c, p, "Thrasios: scry 1, then a land or a draw", ability="scry")
         return step if step is not None else engine_step(b, line)
     return plan.reason
+
+
+def finale_finisher(b: Board, plan: Plan | None = None) -> bool:
+    """M2 (round 9 fresh-08): Finale of Devastation is the kill's finisher (in hand, or the plan's finisher or next
+    step), so its attackers are not mana."""
+    return FINALE in b.hand or (plan is not None and "finale" in f"{plan.finisher} {plan.then}")
+
+
+def loop_payment(b: Board, line: str, cost: str, protect: bool, **kw) -> Payment | None:
+    """``pay_outside`` for a loop step (a Thrasios draw) that, with Finale the finisher (``protect``), taps none of the
+    attackers Finale needs: first with every attacker avoided, then with only the ones past Finale's count
+    (finale_need, one per opponent past blockers, Finale's fetched creature counted) free to tap. fresh-08 rows 731-797:
+    the dig tapped all 63 Squirrels, Rograkh, Samut and Shang-Chi while 61-76 green floated; Finale X=59 had no
+    attacker."""
+    if not protect:
+        return pay_outside(b, line, cost, **kw)
+    att = attacker_ids(b)
+    p = pay_outside(b, line, cost, avoid=att, **kw)
+    if p is not None:
+        return p
+    spare = len(att) + 1 - finale_need(b)
+    if spare <= 0:
+        return None
+    order = sorted(att, key=lambda sid: (b.perms[sid].has("flying") or b.perms[sid].has("can't be blocked"),
+                                         int(b.perms[sid].power or 0), sid))
+    p = pay_outside(b, line, cost, avoid=set(order[spare:]), **kw)
+    return p if p is not None and len(att - p.used) + 1 >= finale_need(b) else None
 
 
 def engines_net(b: Board, line: str) -> int:
@@ -1826,6 +1893,17 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             mem["log"].append(f"T{view.turn} latched kill dropped: {plan.summary()}")
             mem["latch"] = None
     mem["plan"] = plan.summary()
+    try:
+        # M2: the live engine (or the best assembled one) as an untap_loop offer with its outlets and finishers
+        from . import modules
+        offers = modules.rogthras_offers(b)
+        off = next((o for o in offers if o.engine == plan.line), None) or next((o for o in offers if o.live), None)
+        if off is not None:
+            req = modules.finale_x(b.lives, b.blockers, attackers_now(b, True), b.locks) \
+                if "finale" in f"{plan.finisher} {plan.then}" or plan.bodies else None
+            modules.note(ctx, off, req, plan.summary())
+    except Exception:  # noqa: BLE001 - the record is instrumentation; it never changes the step
+        pass
     if plan.kind == "win" or plan.then:
         from .metrics import win_found
         win_found("rogthras")                              # M0 counter (metrics.py)
@@ -2075,8 +2153,11 @@ def with_finale_veto(spec: Any, ctx: Context, b: Board, recs: list[Recommendatio
     if c is None:
         return recs
     got = safe_x(b, FINALE, 1)
-    if got is not None and got[0] >= 10:
-        return recs                 # X >= 10: haste and +X/+0, the reference's finishing cast stands
+    if got is not None and got[0] >= 10 and len(attacker_ids(b)) + 1 >= finale_need(b) \
+            and finale_payment(b, max([10] + list(b.lives))) is not None:
+        # X >= 10: haste and +X/+0, the reference's finishing cast stands, when a payment that leaves the attackers
+        # kills (M2, round 9 fresh-08 row 788: X=59 with every creature tapped fetched Kinnan and attacked with none)
+        return recs
     act = {"choice": choice_key(c)}
     if any(str(r.action.get("choice")) == act["choice"] and r.score > 0 for r in recs):
         return recs

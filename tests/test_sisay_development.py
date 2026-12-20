@@ -118,11 +118,23 @@ def test_plan_on_6265_either_order_reaches_the_loop_board_in_one_turn():
 
 def test_plan_on_d27d_casts_sisay_then_fetches_the_loop():
     """g04-d27d row 86 (ia; Sisay in the command zone, Kinnan and Lotho out: power 6 on arrival). The record spent
-    seven mana on Kinnan's dig. The plan: Sisay now, then Derevi, Emiel and Gaea's Cradle, one fetch a turn."""
+    seven mana on Kinnan's dig. The plan: Sisay now, then Derevi and Emiel with a source that makes the pings'
+    colours, one fetch a turn.
+
+    M2 (round 9 g01-9ab1): the Gaea's Cradle board this test used to expect (Derevi, Emiel, Cradle with six creatures,
+    the {B}{R} from Birds of Paradise, City of Brass and a fetched any-colour source) does not convert in
+    sisay_convert's own simulation: Cradle makes green only, so each of the 39 pings needs Derevi blinks for Mount
+    Doom, a black and a red source besides Cradle's refills (about 82 interactions a ping, over the 2990 budget). The
+    planner now agrees with the executor and plans Selvala (her split makes {B}{R}) instead."""
     from commander_lab.agents.csi import sisay_dev as sd
-    plan = sd.search(_board(ROWS["d27d-86"]))
+    b = _board(ROWS["d27d-86"])
+    plan = sd.search(b)
     assert plan.goal and plan.turns == 3
     assert plan.steps[0] == (0, "cast", SISAY)
+    assert [s[2] for s in plan.steps[1:]] == ["Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds",
+                                              "Emiel the Blessed"]
+    b.conv_model = None             # without the executor's model, the old colour rule: the Cradle board
+    plan = sd.search(b)
     assert [s[2] for s in plan.steps[1:]] == ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Gaea's Cradle"]
 
 
@@ -158,10 +170,14 @@ def test_search_prompt_takes_the_plans_piece(key, recorded, planned):
 
 def test_search_prompt_keeps_emiel_when_it_is_the_plans_piece():
     """a67a row 272: the recorded priority rationale named Tyvar (row 269) but the prompt took Emiel, which is also
-    the plan's piece (reviewer's F-062 claim not borne out at the prompt)."""
+    the plan's piece (reviewer's F-062 claim not borne out at the prompt).
+
+    M2 (round 9 g01-9ab1, the planned-board check ``sisay_dev.planned_converts``): Derevi, Mount Doom, Gaea's Cradle
+    with five creatures and one-shot black and red sources (Loki's Scepter, Underground Sea) do not convert in
+    sisay_convert's own simulation ('1/29 pings ... no progress in 40 simulated steps'): Cradle makes green only. The
+    plan's piece is now Selvala (her split makes {B}{R}), then Emiel; the prompt picks the plan's piece."""
     d, plan = _decide(ROWS["a67a-272"])
-    assert _picked(ROWS["a67a-272"], d).get("name") == "Emiel the Blessed"
-    assert plan["target"] == "Emiel the Blessed"
+    assert _picked(ROWS["a67a-272"], d).get("name") == plan["target"] == "Selvala, Heart of the Wilds"
 
 
 def test_payable_search_is_activated_for_the_plans_piece():
@@ -176,10 +192,12 @@ def test_payable_search_is_activated_for_the_plans_piece():
 
 
 def test_a67a_search_names_emiel_one_fetch_from_the_loop():
-    """a67a row 269: Derevi and Mount Doom out, Emiel the missing piece."""
+    """a67a row 269: Derevi and Mount Doom out, Emiel the missing piece. M2: with Gaea's Cradle the only repeatable
+    source the executor's simulation does not convert (see the test above), so the plan fetches Selvala first and Emiel
+    a turn later."""
     d, plan = _decide(ROWS["a67a-269"])
     assert _is_search(_picked(ROWS["a67a-269"], d))
-    assert plan["next"] == "fetch Emiel the Blessed", plan
+    assert plan["steps"] == ["+0 fetch Selvala, Heart of the Wilds", "+1 fetch Emiel the Blessed"], plan
 
 
 def test_no_activation_when_the_search_is_not_offered():

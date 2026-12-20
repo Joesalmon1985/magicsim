@@ -80,11 +80,22 @@ def test_c145_117_tithe_triggers_on_the_stack_do_not_hand_the_dig_to_the_referen
 
 def test_c145_378_the_tithe_is_paid_from_the_pool_while_the_loop_runs():
     """Row 378: 'Pay {2} to prevent this effect?' (Smothering Tithe, Sisay's), pool 3. Recorded: 'no' (a Treasure for
-    Sisay, 30 times this turn). With the loop running (row 377 first) it is paid."""
+    Sisay, 30 times this turn). With the loop running (row 377 first) it is paid from the pool beyond the loop's own
+    requirement.
+
+    M2 (round 9 fresh-09 row 206, fresh-11 rows 492-551): Basalt Monolith is tapped here, so the pool's 3 are its untap.
+    Paying {2} from them left the loop dead ('Basalt Monolith is tapped and the pool (0) cannot pay its untap'): the
+    tax is now declined with 3 floating, and paid once the pool holds the untap and the tax."""
     a = _agent()
     a.decide(_req(ROWS["377"], seq=5))
     d = a.decide(_req(ROWS["378"], seq=6))
-    assert d.params == {"choice": "yes"} and "Smothering Tithe" in d.rationale, d.rationale
+    assert d.params == {"choice": "no"} and "Basalt Monolith's untap" in d.rationale, d.rationale
+    a = _agent()
+    a.decide(_req(ROWS["377"], seq=5))
+    r5 = copy.deepcopy(ROWS["378"])
+    _me(r5)["mana_pool"] = {"C": 5}
+    d = a.decide(_req(r5, seq=6))
+    assert d.params == {"choice": "yes"} and "Smothering Tithe" in d.rationale and "untap" in d.rationale, d.rationale
     # no loop running this turn: the tax is left to the general advisers (declined, as before)
     d = _agent().decide(_req(ROWS["378"], seq=6))
     assert d.params == {"choice": "no"}, d.rationale

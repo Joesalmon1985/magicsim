@@ -10,7 +10,8 @@ from UUID.randomUUID, which no engine seed controls. Reports the first differenc
 compares outcome (winner, turns, elimination order). By default an indexed choice list counts as the same
 when it offers the same options and the same option was chosen, in any order (--strict requires the order).
 --plans also compares each decision's rationale and plan JSON (the pilot's reasons), leaving out the M0 counters'
-``m0`` key (csi/metrics.py), which is instrumentation only, and wall-clock ``timing_ms`` values.
+``m0`` key (csi/metrics.py) and M2's ``untap_loop`` record (csi/modules.py), which are instrumentation only, and
+wall-clock ``timing_ms`` values.
 Exit code 0 when the games are identical by this measure, 1 otherwise.
 """
 
@@ -39,7 +40,8 @@ def scrub(o):
 
 STRICT = False  # --strict: also require options in the same order
 PLANS = False   # --plans: also compare the rationale and the plan JSON (without the M0 counters)
-IGNORED_PLAN_KEYS = ("m0",)       # top level: the M0 counters (csi/metrics.py)
+IGNORED_PLAN_KEYS = ("m0", "untap_loop")  # top level: the M0 counters (csi/metrics.py) and M2's untap_loop record
+                                          # (csi/modules.py: the offer read from the same simulation, no decision)
 VOLATILE_PLAN_KEYS = ("timing_ms", "seconds")  # anywhere: wall-clock timings (context snapshot, Kinnan's dig record)
 
 

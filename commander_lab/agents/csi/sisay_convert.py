@@ -124,7 +124,10 @@ class Model:
     cushion: dict = field(default_factory=dict)     # colour -> mana the pool should hold before the first ping
 
     def __post_init__(self) -> None:
-        self.need = max(self.lives, default=0)
+        # M2: Mount Doom is a consumer of the untap_loop contract; its requirement is n pings = the highest life among
+        # the opponents our damage can reach (csi/modules.ping_outlet)
+        from .modules import ping_outlet
+        self.need = ping_outlet(self.lives).n
 
 
 @dataclass
@@ -412,6 +415,9 @@ def protected_opponents(ctx: Context) -> dict[str, str]:
     and protects that player until a later turn of theirs begins (remembered per permanent id)."""
     mem = ctx.memory.__dict__.setdefault("sisay_protect", {})
     turn, active = ctx.view.turn, str(ctx.req.active_player or "")
+    own = ctx.memory.__dict__.setdefault("sisay_own_turns", [])
+    if ctx.view.my_turn and turn not in own:
+        own.append(turn)                # our own turns, so the protection's end is seen without a decision on theirs
     out: dict[str, str] = {}
     for o in ctx.view.opponents:
         for q in o.battlefield:
@@ -422,6 +428,14 @@ def protected_opponents(ctx: Context) -> dict[str, str]:
                 continue
             if active == o.name and not (seen["active"] == o.name and seen["turn"] == turn):
                 seen["expired"] = True      # its controller's next turn has begun: the protection has ended
+                continue
+            # round 9 tr-r09 g01-d3c9 (Sisay rows 1788-1852): evaluate returns early on other players' turns, so the
+            # line above never saw Kinnan's turn and the shield stayed up for good. Counted from our own turns: seen
+            # on our turn (it was cast earlier), every other player has had a turn by our next one; seen on its
+            # controller's turn (or another player's), by our second
+            later = sum(1 for t in own if t > int(seen["turn"] or 0))
+            if later >= (1 if seen["active"] == ctx.view.me.name else 2):
+                seen["expired"] = True
                 continue
             out[o.name] = f"{RING}: protection from everything until {o.name}'s next turn"
     return out
@@ -895,6 +909,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     stack passes while a conversion is running."""
     view = ctx.view
     if not view.my_turn:
+        if any(q.name == RING for o in view.opponents for q in o.battlefield):
+            protected_opponents(ctx)   # The One Ring's protection ends on its controller's turn: seen when we are asked
         return []
     left, mem = _budget_left(ctx)  # counted from our first decision of the turn, before the engine is assembled
     from . import sisay_loops      # I-037: untap loops (Ioreth, Marvin, Tyvar, Emiel) that build the loop board now
@@ -1022,6 +1038,9 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                     f"no progress: the plan's remaining blinks have not fallen in "
                     f"{int(ctx.p('sisay_convert_patience', 15))} steps", no_outlet=True)
     mem["plan"] = plan.summary()
+    from . import modules
+    _req = modules.ping_outlet(m.lives, m.protected, m.doom, m.can_fetch)
+    modules.note(ctx, modules.sisay_offer(m, plan), _req, "kill" if plan.win else plan.reason)
     if plan.win:
         from .metrics import win_found
         win_found("sisay_convert")                         # M0 counter (metrics.py)
