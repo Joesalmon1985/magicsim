@@ -201,26 +201,25 @@ def _colourless_units(rules: list[str]) -> int:
 
 
 def perm_units(ctx: Context, p: Any, *, ouphe: bool) -> tuple[list[Unit], bool]:
-    """The units one tap of ``p`` makes (empty when it makes none we model) and whether it is sacrificed."""
-    from .sisay_convert import _bloom_colours, _one_shot, imprint_colours
-    rules = list(p.rules or [])
-    if ouphe and ("Artifact" in ((p.card or {}).get("types") or []) or p.name == "Treasure Token"
-                  or "Artifact" in (card(ctx, p.name).types if card(ctx, p.name) else ())):
-        return [], False
-    if p.name == CRADLE:
-        n = sum(1 for q in ctx.view.me.battlefield if q.is_creature)
-        return [Unit("G")] * n, False
-    if p.name == BLOOM:
-        return [Unit(c) for c in sorted(_bloom_colours(ctx, p))], False
-    special = _special_land(ctx, rules)
-    if special is not None:
-        return ([Unit(special)] if special else []), False
-    from .sisay_convert import legend_colours
-    s = _one_shot(p, True, legend_colours(ctx), imprint_colours(ctx, p))
-    if s is not None:
-        return [Unit(s.colours)], bool(s.sac)
-    n = _colourless_units(rules)
-    return [COLOURLESS] * n, False
+    """The units one tap of ``p`` makes (empty when it makes none we model) and whether it is sacrificed: the shared
+    source model (csi/resources.py, M1) without Kinnan's extra (``kinnan_extra`` adds it, one a tap). A fetch land
+    counts one unit of the colours its targets in the library make (it is cracked, and the land it finds stays)."""
+    from . import resources
+    srcs = resources.perm_sources(ctx, p, ouphe=ouphe, check_tap=False, kinnan=False)
+    if not srcs:
+        f = None if resources.restricted(p) else resources.fetch_source(ctx, p)
+        return ([f.units[0]] if f is not None else []), False
+    groups = resources.group_units(srcs)
+    return (list(groups[0][1]) if groups else []), any(x.sac for x in srcs)
+
+
+def kinnan_extra(units: list[Unit]) -> list[Unit]:
+    """Kinnan's one extra mana a tap of a nonland source, of the type it made: the source's colour when it makes one,
+    else a generic unit (its colour is the one the first unit made). Before M1 each unit got an extra (Sol Ring with
+    Kinnan counted four)."""
+    if not units:
+        return []
+    return [units[0] if len(units[0]) == 1 else GENERIC]
 
 
 def _produced(rules: list[str]) -> set[str]:
@@ -259,8 +258,8 @@ def _special_land(ctx: Context, rules: list[str]) -> frozenset | None:
 
 
 def _haste(ctx: Context) -> bool:
-    from ..competitive.combo import HASTE_FOR_ABILITIES
-    return any(q.name in HASTE_FOR_ABILITIES for q in ctx.view.me.battlefield)
+    from .resources import haste_for_abilities
+    return haste_for_abilities(ctx.view)
 
 
 def _restricted(p: Any) -> bool:
@@ -268,7 +267,8 @@ def _restricted(p: Any) -> bool:
 
 
 def ouphe_out(ctx: Context) -> bool:
-    return any(p.name == OUPHE for pl in [ctx.view.me] + list(ctx.view.opponents) for p in pl.battlefield)
+    from .resources import ouphe_out as _ouphe
+    return _ouphe(ctx.view)
 
 
 def agent_out(ctx: Context) -> str:
@@ -280,39 +280,21 @@ def agent_out(ctx: Context) -> str:
 
 
 def units_now(ctx: Context) -> list[Unit]:
-    from ..competitive.combo import pool
-    ouphe = ouphe_out(ctx)
-    haste = _haste(ctx)
-    out: list[Unit] = []
-    for c, n in pool(ctx).items():
-        out += [COLOURLESS if c == "C" else Unit(c)] * int(n)
-    kinnan = _kinnan(ctx)
-    for p in ctx.view.me.battlefield:
-        if p.tapped or _restricted(p):
-            continue
-        if p.is_creature and p.summoning_sick and not (haste or p.has("haste")):
-            continue
-        u, _ = perm_units(ctx, p, ouphe=ouphe)
-        out += u + (([GENERIC] * len(u)) if kinnan and not p.is_land else [])
-    return out + relic_units(ctx, ouphe, now=True)
+    """Floating mana and one tap of each untapped usable source (csi/resources.py: Kinnan's extra one a tap, Relic of
+    Legends' legends, fetch lands)."""
+    from . import resources
+    out = resources.pool_units(resources.floating(ctx))
+    for _name, u in resources.group_units(resources.read(ctx, relic=True, fetch=True)):
+        out += u
+    return out
 
 
 def relic_units(ctx: Context, ouphe: bool, *, now: bool) -> list[Unit]:
     """Relic of Legends: "Tap an untapped legendary creature you control: Add one mana of any color." One WUBRG
-    unit per legendary creature of ours that makes no mana of its own (Sisay herself among them; no {T} in the cost,
-    so summoning sickness does not matter), untapped now (``now``) or next turn. Under a Collector Ouphe nothing
-    (Relic is an artifact). Training: primer gap analysis, Sisay section (Relic appeared in no code)."""
-    if ouphe or not any(p.name == "Relic of Legends" and not _restricted(p) for p in ctx.view.me.battlefield):
-        return []
-    n = 0
-    for q in ctx.view.me.battlefield:
-        e = q.card or ctx.catalogue.get(q.name) or {}
-        if not q.is_creature or "Legendary" not in (e.get("supertypes") or []) or (now and q.tapped):
-            continue
-        if perm_units(ctx, q, ouphe=ouphe)[0]:
-            continue                        # it taps for its own mana instead
-        n += 1
-    return [Unit(frozenset(WUBRG))] * n
+    unit per legendary creature of ours that makes no mana of its own (resources.relic_sources), untapped now
+    (``now``) or next turn. Under a Collector Ouphe nothing (Relic is an artifact)."""
+    from .resources import relic_sources
+    return [x.units[0] for x in relic_sources(ctx, now=now, ouphe=ouphe)]
 
 
 def _kinnan(ctx: Context) -> bool:
@@ -332,7 +314,7 @@ def units_next(ctx: Context) -> list[Unit]:
             continue
         u, sac = perm_units(ctx, p, ouphe=ouphe)
         if not sac:
-            out += u + (([GENERIC] * len(u)) if _kinnan(ctx) and not p.is_land else [])
+            out += u + (kinnan_extra(u) if _kinnan(ctx) and not p.is_land else [])
     return out + relic_units(ctx, ouphe, now=False)
 
 
@@ -376,35 +358,10 @@ def hand_land_units(ctx: Context) -> list[list[Unit]]:
 
 def pay(units: tuple, pips: list[frozenset], generic: int, *, any_colour: bool = False) -> tuple | None:
     """Pay ``pips`` (exact matching, narrowest units first) and ``generic`` from ``units``; the units left (sorted),
-    or None. ``any_colour``: every unit pays any coloured pip (Agatha's Soul Cauldron, creature abilities)."""
-    order = sorted(range(len(units)), key=lambda i: (len(units[i]), "".join(sorted(units[i]))))
-    pips = sorted(pips, key=len)
-
-    def ok(u: Unit, pip: frozenset) -> bool:
-        if pip == COLOURLESS:
-            return u == COLOURLESS
-        return any_colour or bool(u & pip)
-
-    used: set[int] = set()
-
-    def assign(k: int) -> bool:
-        if k == len(pips):
-            return True
-        for i in order:
-            if i not in used and ok(units[i], pips[k]):
-                used.add(i)
-                if assign(k + 1):
-                    return True
-                used.discard(i)
-        return False
-
-    if not assign(0):
-        return None
-    rest = [i for i in order if i not in used]
-    if len(rest) < generic:
-        return None
-    left = rest[generic:]                     # generic takes the narrowest (colourless first)
-    return tuple(sorted((units[i] for i in left), key=lambda u: (len(u), "".join(sorted(u)))))
+    or None. ``any_colour``: every unit pays any coloured pip (Agatha's Soul Cauldron, creature abilities). The
+    shared matcher: resources.pay_units."""
+    from .resources import pay_units
+    return pay_units(units, pips, generic, any_colour=any_colour)
 
 
 # ---- the board model ------------------------------------------------------------------------------------------------
@@ -1173,7 +1130,7 @@ def _land_rec(spec: Any, ctx: Context, b: Board) -> tuple[list[Recommendation], 
                 rest.remove(u)
             b2 = Board(**{**b.__dict__, "lands": [u] + rest, "hand": {k: v for k, v in b.hand.items() if k != CRADLE},
                           "doom_out": b.doom_out or name == DOOM, "drop_doom": name == DOOM})
-        plan = search(b2, cap=NODE_CAP // 2)
+        plan = search(b2)       # the full cap (M1: Gemstone Caverns' {C} counted, 9b12 row 210 needs 3497 nodes)
         sisay_t = 0 if b.sisay_out else next((t for t, k, n in plan.steps if k == "cast" and n == SISAY), 99)
         # ties: Mount Doom, then a land that enters untapped only in our first three turns while it still does
         # (any other land is as good later; it is not)
@@ -1335,65 +1292,25 @@ def intent(*a: Any, **k: Any) -> dict[str, Any]:
 
 
 def search_payment(ctx: Context, b: Board) -> tuple[str, list[str]] | None:
-    """An exact {W}{U}{B}{R}{G} payment: pool first, then Bloom Tender (one of each of its colours), then one source
-    per remaining pip (painless and narrow first; Gaea's Cradle pays {G}). Returns the mana_plan and the colours the
-    any-colour taps must be answered with, in tap order; None when no exact payment exists (the bridge pays)."""
-    from collections import Counter
-    from .sisay_convert import POOL_WORDS, Tap, read_model
+    """An exact {W}{U}{B}{R}{G} payment by the shared payer (csi/resources.py, M1): floating mana first, never Sisay
+    herself (the bridge never taps the object it pays for) nor spell-only mana, Mount Doom's painful mana only while
+    the Derevi + Emiel loop is not on the battlefield (it is the outlet then). Returns the mana_plan and the colours
+    the prompting taps must be answered with, in tap order; None when no exact payment exists (the bridge pays)."""
+    from . import resources
     if b.cauldron:
         return None
+    bf = ctx.view.me.battlefield
+    ex = [str(q.id) for q in bf if q.name == SISAY]
+    if set(LOOP) <= {q.name for q in bf}:
+        ex += [str(q.id) for q in bf if q.name == DOOM]
     try:
-        m = read_model(ctx, 999)
+        p = resources.pay("{W}{U}{B}{R}{G}", resources.read(ctx, exclude=ex), resources.floating(ctx), ability=True)
     except Exception:  # noqa: BLE001 - unreadable board: leave the payment to the bridge
         return None
-    pool = Counter(m.pool)
-    words: list[str] = []
-    need: list[str] = []
-    for c in WUBRG:
-        if pool[c] > 0:
-            pool[c] -= 1
-            words.append(POOL_WORDS[c])
-        else:
-            need.append(c)
-    taps: list[Any] = []
-    from .sisay_convert import _one_shot
-    doom = next((q for q in ctx.view.me.battlefield if q.name == DOOM and not q.tapped), None)
-    if doom is not None and not set(LOOP) <= {q.name for q in ctx.view.me.battlefield}:
-        d = _one_shot(doom, True)               # '{T}, Pay 1 life: Add {B}' / '{R}': a painful source before the loop
-        if d is not None:
-            m.sources.append(d)
-    bloom = next((x for x in m.sources if x.kind == "bloom" and x.usable and not x.tapped and x.colours & set(need)),
-                 None)
-    if bloom is not None:
-        taps.append(Tap.of(bloom.entry, ""))
-        need = [c for c in need if c not in bloom.colours]
-    me_id = next((str(q.id) for q in ctx.view.me.battlefield if q.name == SISAY), "")
-    ones = sorted((x for x in m.sources if not x.tapped and x.usable and x.pid != me_id and
-                   (x.kind == "one" and x.colours - {"C"} or x.kind == "cradle" and x.amount > 0)),
-                  key=lambda x: (x.pain, len(x.colours)))
-    used: dict[str, Any] = {}
-
-    def assign(k: int) -> bool:
-        if k == len(need):
-            return True
-        for x in ones:
-            if x.pid not in used.values() and need[k] in x.colours:
-                used[need[k]] = x.pid
-                if assign(k + 1):
-                    return True
-                used.pop(need[k])
-        return False
-
-    if not assign(0):
+    plan = resources.plan_of(p) if p is not None else None
+    if not plan:
         return None
-    by_pid = {x.pid: x for x in ones}
-    for col in need:
-        x = by_pid[used[col]]
-        if x.kind == "cradle":
-            taps.append(Tap.of(x.entry, ""))
-        else:
-            taps.append(Tap.of(x.entries[col], col if x.entries[col] in x.prompts else ""))
-    return ",".join(words + list(taps)), [t.colour for t in taps if getattr(t, "colour", "")]
+    return plan, [c for c in p.colours]
 
 
 def _step_rec(spec: Any, ctx: Context, b: Board, plan: Plan, step: tuple) -> list[Recommendation]:
@@ -1430,8 +1347,8 @@ def best_fetch(b: Board, legal: set[str] | None = None) -> tuple[str | None, Pla
     already paid (the prompt's board, or ``paid_board`` at activation: the same computation on the same state,
     training round 4 S1). Each candidate (loop pieces, Gaea's Cradle, a legend per new colour set, a legendary
     source of a missing colour, Mount Doom) is put on the board and the search run from there; ``legal``: the
-    names the engine's prompt lists. Ties: Mount Doom once the loop board is reachable (the executor's first step),
-    then the candidate order."""
+    names the engine's prompt lists. Ties: a proven loop board before a Selvala-only one, Mount Doom once the loop
+    board is reachable (the executor's first step), then the candidate order."""
     p = b.power(b.colours)
     cands = _fetch_candidates(b, _start(b))
     if DOOM in b.library and not b.doom_out and b.library[DOOM].mv < p and b.library[DOOM] not in cands:
@@ -1442,7 +1359,9 @@ def best_fetch(b: Board, legal: set[str] | None = None) -> tuple[str | None, Pla
     for i, c in enumerate(cands):
         plan = search(b, first_fetch=c, cap=NODE_CAP // 3)
         if plan.goal:
-            key = (0, plan.turns, len(plan.steps), 0 if c.name == DOOM else 1, i)
+            # a Selvala-only loop board after a proven (Gaea's Cradle / Bloom Tender) one as soon, as in ``search``
+            selv = 1 if plan.reason.endswith("(Selvala as the source)") else 0
+            key = (0, plan.turns, len(plan.steps), selv, 0 if c.name == DOOM else 1, i)
         else:
             # no loop board in sight: power matters only up to 5 (Emiel, mana value 4, is the deck's dearest
             # legend); then loop pieces, Gaea's Cradle, Mount Doom, other legends, the reference pilot's

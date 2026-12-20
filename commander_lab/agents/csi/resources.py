@@ -194,11 +194,12 @@ def mana_lines(rules: Iterable[str]) -> list[str]:
 
 
 def _rules(p: Any) -> list[str]:
-    return [str(r) for r in (list(p.rules or []) or list((p.card or {}).get("rules", []) or []))]
+    card = getattr(p, "card", None) or {}
+    return [str(r) for r in (list(getattr(p, "rules", None) or []) or list(card.get("rules", []) or []))]
 
 
 def _types(ctx: Any, p: Any) -> list[str]:
-    e = p.card or ((ctx.catalogue.get(p.name) if getattr(ctx, "catalogue", None) is not None else None) or {})
+    e = getattr(p, "card", None) or ((ctx.catalogue.get(p.name) if getattr(ctx, "catalogue", None) is not None else None) or {})
     return list(e.get("types") or [])
 
 
@@ -316,7 +317,7 @@ def _line_units(ctx: Any, p: Any, eff: str, creatures: int) -> tuple[tuple, bool
     if "target" in low:
         return None                 # not a mana ability (Deathrite Shaman's line uses the stack)
     if "luck counter" in low:
-        luck = any("luck" in str(k).lower() and v for k, v in (p.counters or {}).items())
+        luck = any("luck" in str(k).lower() and v for k, v in (getattr(p, "counters", None) or {}).items())
         return ((COLOURLESS,), False) if not luck else ((ANY,), True)
     if "exiled card" in low:
         cols = imprint_colours(ctx, p)
@@ -392,7 +393,7 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
         creatures = sum(1 for q in view.me.battlefield if q.is_creature)
     if kinnan is None:
         kinnan = any(q.name == KINNAN and not restricted(q) for q in view.me.battlefield)
-    land = bool(p.is_land or "Land" in types)
+    land = bool(getattr(p, "is_land", False) or "Land" in types)
     lines = mana_lines(rules)
     out: list[Source] = []
     for i, line in enumerate(lines):
@@ -412,7 +413,8 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
         out.append(Source(id=str(p.id), name=p.name, entry=f"{p.id}:{i}" if len(lines) > 1 else str(p.id),
                           units=units, group=str(p.id), cost=cost, life=_life(cl, eff.lower(), rules),
                           sac="sacrifice" in cl, spend=_spend(eff), prompt=prompt, extra=kinnan and not land,
-                          land=land, creature=bool(p.is_creature), artifact=artifact, index=i))
+                          land=land, creature=bool(getattr(p, "is_creature", False)), artifact=artifact,
+                          index=i))
     return out
 
 
@@ -429,8 +431,8 @@ def relic_sources(ctx: Any, *, now: bool = True, ouphe: bool | None = None) -> l
         e = q.card or ((ctx.catalogue.get(q.name) if ctx.catalogue is not None else None) or {})
         if not q.is_creature or "Legendary" not in (e.get("supertypes") or []) or (now and q.tapped):
             continue
-        if perm_sources(ctx, q, check_tap=False):
-            continue                # it taps for its own mana instead
+        if any(not x.cost.total for x in perm_sources(ctx, q, check_tap=False)):
+            continue                # it taps for its own mana instead (Selvala's {G}, {T} line does not count)
         out.append(Source(id="", name="Relic of Legends", entry="", units=(ANY,), group=f"relic:{q.id}",
                           prompt=True, artifact=True))
     return out
@@ -923,6 +925,9 @@ def group_units(srcs: Iterable[Source]) -> list[tuple[str, list[Unit]]]:
     for s in srcs:
         if s.cost.total:
             continue                # a filter nets nothing a count can rely on without its input
+        if s.spend in ("other", "creature_ability"):
+            continue                # Cavern of Souls' chosen type is not observed (its {C} line counts); Shang-Chi's
+            #                         mana casts no spell (pay(..., creature_ability=True) still uses it)
         by.setdefault(s.key, []).append(s)
     out = []
     for _k, alts in by.items():

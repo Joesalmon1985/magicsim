@@ -185,3 +185,13 @@ def test_colour_pay_rest_payable_is_a_thin_caller():
     c.view.stack = []
     # Cradle's three green pay two green pips (the old one-unit-per-source count said no)
     assert rest_payable(c, ["U", "G", "G"], "U", "Tropical Island") is True
+
+
+def test_group_units_never_merges_type_restricted_mana():
+    """g01-3ac2 BlueFarm: Cavern of Souls' any-colour line (a creature of the chosen type only) merged with its {C}
+    line into one six-way unit, so {U}{U} looked payable with Watery Grave the only blue source."""
+    from commander_lab.agents.csi.resources import Source, group_units, Cost
+    c = Source(id="p12", name="Cavern of Souls", entry="p12:0", units=(frozenset("C"),), group="p12", cost=Cost((), 0))
+    o = Source(id="p12", name="Cavern of Souls", entry="p12:1", units=(frozenset("WUBRG"),), group="p12",
+               cost=Cost((), 0), spend="other", index=1)
+    assert group_units([c, o]) == [("Cavern of Souls", [frozenset("C")])]
