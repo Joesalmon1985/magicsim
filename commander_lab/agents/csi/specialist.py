@@ -3497,7 +3497,8 @@ def _extra_turn_win(s: AState, V, cat) -> str:
     hand = list(paid.hand)
     if "Final Fortune" in hand:
         hand.remove("Final Fortune")
-    after = next_turn(replace(paid, hand=tuple(hand), graveyard=paid.graveyard | {"Final Fortune"}), None)
+    after = next_turn(replace(paid, hand=tuple(hand), graveyard=paid.graveyard | {"Final Fortune"}), None,
+                      extra_turn=True)
     w = V.win(after)
     return w.won if w.won and w.risk == 0 else ""
 
