@@ -168,13 +168,16 @@ def test_b2_goldfish_never_casts_mnemonic_betrayal():
 
 
 def test_b2_unchanged_goldfish_still_hard_casts_endurance_and_subtlety():
-    for key_cast, key_prompt, card in (("hard-7e00-918", "hard-7e00-919", "Endurance"),
-                                       ("hard-ede0-302", "hard-ede0-303", "Subtlety")):
-        c, d = _decide(_row(key_cast), goldfish=True)
-        assert _label(c) == card, (card, d.rationale)
-        p = _row(key_prompt)
-        c, d = _decide(p, goldfish=True)
-        assert str(c["description"]).startswith("Cast with no alternative cost"), d.rationale
+    # M3: Subtlety's hard cast in hard-ede0-302 was the stack specialist's counter of Shang-Chi (danger 7.5), an
+    # interaction cast. With the stack specialist not loaded it is no longer made; Endurance's hard cast is development
+    c, d = _decide(_row("hard-7e00-918"), goldfish=True)
+    assert _label(c) == "Endurance", d.rationale
+    c, d = _decide(_row("hard-7e00-919"), goldfish=True)
+    assert str(c["description"]).startswith("Cast with no alternative cost"), d.rationale
+    c, d = _decide(_row("hard-ede0-302"), goldfish=True)
+    assert _label(c) != "Subtlety", d.rationale
+    c, d = _decide(_row("hard-ede0-303"), goldfish=True)
+    assert str(c["description"]).startswith("Cast with no alternative cost"), d.rationale
 
 
 # ---- B2b: interactive Endurance evoked with nothing to aim at ------------------------------------------------------

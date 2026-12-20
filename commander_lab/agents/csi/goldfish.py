@@ -28,11 +28,23 @@ hand for a creature whose enter trigger bottoms or tops an opponent's graveyard 
 interaction casts, tr-r02 gf g03-613d seat 3 rows 163-168). Hard-casting them as creatures stays; the evoke choice is
 vetoed, the cast is not made when evoking is the only way, and their enter trigger takes no target (the prompt is
 'up to one', cancellable). A line step on the same action keeps it.
+
+M3 (docs/cedh/architecture/AUDIT.md): the goldfish configs now do the main work by component selection (the interaction
+specialists are not loaded, the staple interaction categories are silent, no RISKY wait). This module is the last line:
+
+  * ``SHIELDS`` (Grand Abolisher, Voice of Victory, Myrel, Dosan) are vetoed as casts unless a line step supports them
+    (the frozen WinPlannerSpecialist reads no goldfish switch and casts protection first, like Silence);
+  * ``goldfish_channel_vetoes``: Colossal Skyturtle's channel (it is offered as a cast the mana cannot pay as a creature)
+    bounces an opposing creature or returns a card from our graveyard; only a development plan's use of the second
+    (Sisay's Mount Doom recovery) is kept (round 9 g01-d9ae, g01-cfea, g01-9ab1: the bounce cost Sisay a turn);
+  * ``audit`` logs every interaction cast, hold or RISKY wait that still gets through in ``csi_stats['m0']['goldfish']``
+    (target: all 0; a count is a defect to fix, not a behaviour).
 """
 
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from typing import Any
 
@@ -72,8 +84,16 @@ def interaction_cards() -> frozenset[str]:
     return frozenset(names)
 
 
+def shield_cards() -> frozenset[str]:
+    from .strategy import PROTECT_SPELLS, SHIELDS
+    return frozenset(SHIELDS) | frozenset(PROTECT_SPELLS)      # Veil of Summer was cast 'for card advantage' (tr-r09 e53f)
+
+
 def forbidden_choice(c: dict[str, Any]) -> bool:
-    return c.get("action") in ACTIONS and str(c.get("name")) in interaction_cards()
+    name = str(c.get("name"))
+    if c.get("action") == "cast" and name in shield_cards():
+        return True                              # M3: a shield is cast only as a plan or line step
+    return c.get("action") in ACTIONS and name in interaction_cards()
 
 
 def goldfish_vetoes(choices: list[dict[str, Any]], recs: list[Recommendation], specialist, kind: str) -> list[Recommendation]:
@@ -160,4 +180,138 @@ def goldfish_pitch_vetoes(player, ctx, recs: list[Recommendation], kind: str) ->
         if trig and not any(r.score > 0 and level_of(r) <= 3 and r.specialist != "stack" for r in recs):
             out.append(sp.rec({"choice": "no"}, 100.0, "goldfish mode: the enter trigger takes no target",
                               csi_level=2))
+    return out
+
+
+def make_staple_goldfish():
+    """The SCS specialist for the goldfish configs (a subclass: the staple package is part of the frozen reference).
+    ``scs_disable_interaction = 1``: the advisers of the interaction categories (counterspell, redirect,
+    targeted_removal, mana_land_removal, stax, board_wipe, protection) give no advice for any hook (cast, activate,
+    modify, target, answer, reservation, hand value); a land of those categories is still played as a land.
+    ``scs_remora_goldfish = 1``: Mystic Remora's cumulative upkeep is paid only from mana the hand cannot use this
+    turn (round 9: three decks paid it every turn with development uncast in hand, F-090)."""
+    from ..staple.categories.cards import _braces, _spare_mana_use, _total
+    from ..staple.specialist import StapleCardSpecialist
+
+    class GoldfishStaple(StapleCardSpecialist):
+        def _call(self, s, name, hook, stats, *args):
+            if s.p("scs_disable_interaction", 0):
+                reg = self.registry.registration(name)
+                if reg is not None and reg.category in INTERACTION_CATEGORIES and not (
+                        hook == "cast" and args and isinstance(args[0], dict) and args[0].get("action") == "land"):
+                    stats["interaction_off"] = stats.get("interaction_off", 0) + 1
+                    return None
+            res = super()._call(s, name, hook, stats, *args)
+            if s.p("scs_remora_goldfish", 0) and name == "Mystic Remora" and hook == "ask" and res \
+                    and (res[0].features or {}).get("upkeep") and res[0].action.get("choice") == "yes":
+                n = max(1, _total(_braces(args[0])))
+                lost = _spare_mana_use(s, n)
+                if lost > 0:
+                    return [self.registry.get(name).advise(
+                        {"choice": "no"}, 8.5, f"goldfish: let Remora go, the {lost} mana develops the board",
+                        features={"upkeep": n, "lost_spending": lost}, avoid=["cumulative upkeep"])]
+            return res
+
+    return GoldfishStaple
+
+
+# the registry categories that interact with opponents or hold resources for it (M3)
+INTERACTION_CATEGORIES = frozenset({"counterspell", "redirect", "targeted_removal", "mana_land_removal", "stax",
+                                    "board_wipe", "protection"})
+
+
+def install_goldfish_staple(player) -> None:
+    """Swap the player's SCS specialist for the goldfish one when the config asks for it (CsiPlayer.__init__)."""
+    if not (player._param("scs_disable_interaction", 0) or player._param("scs_remora_goldfish", 0)):
+        return
+    from ..staple.specialist import StapleCardSpecialist
+    cls = make_staple_goldfish()
+    player.specialists = [cls(sp.registry, sp._player) if type(sp) is StapleCardSpecialist else sp
+                          for sp in player.specialists]
+
+
+CHANNEL_CREATURES = ("Colossal Skyturtle",)
+DEV_PREFIXES = ("sisay dev:",)            # a development plan's own reason (sisay_dev: Skyturtle returns Mount Doom)
+
+
+def goldfish_channel_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[Recommendation]:
+    """Goldfish: a channel creature offered while its creature cost cannot be paid is a channel, and a channel is
+    interaction (bounce an opposing creature) unless a development step wants its graveyard mode (level 2 'never',
+    kept by a line step or by sisay_dev's own recommendation on the same action)."""
+    if kind != "priority":
+        return []
+    from .model import card_cost, pay
+    sp = player.csi
+    supported = _supported_keys(recs)
+    for r in recs:
+        if r.score > 0 and r.specialist == "csi" and str(r.reason).startswith(DEV_PREFIXES):
+            supported.add(r.key)
+    s = None
+    out: list[Recommendation] = []
+    for c in ctx.choices:
+        if c.get("action") != "cast" or str(c.get("name")) not in CHANNEL_CREATURES:
+            continue
+        if json.dumps({"choice": choice_key(c)}, sort_keys=True) in supported:
+            continue
+        if s is None:
+            s = player._plan_state(ctx)
+        try:
+            payable = pay(s, card_cost(str(c.get("name")), ctx.catalogue)) is not None
+        except Exception:  # noqa: BLE001
+            continue
+        if not payable:
+            out.append(sp.rec({"choice": choice_key(c)}, -1000.0, f"goldfish mode: {c.get('name')} can only be "
+                              "channelled, and nothing in the plan needs it", csi_level=2))
+    if out:
+        out.append(sp.rec({"choice": "no"}, 0.001, "goldfish mode: the vetoed channel is not used", csi_level=6))
+    return out
+
+
+HOLD_SPECIALISTS = frozenset({"stack", "removal", "protection", "threat", "board_wipe"})
+HOLD_RE = re.compile(r"\b(hold|held|keep|kept|reserve[ds]?|save[ds]?|wait(?:ing)?)\b[^;]{0,60}\b(protection|counter(?:spell)?|"
+                     r"answer|interaction|removal|silence|abolisher|force of|swan song|fierce guardianship)", re.I)
+
+
+def audit(player, ctx, recs: list[Recommendation], verdict, plan_rec) -> list[tuple[str, str]]:
+    """The last-line assertion (M3). Returns the breaches of this decision as (counter, detail):
+    ``interaction_casts`` (the verdict casts or activates an interaction card, a shield or a channel with no line step
+    behind it), ``holds`` (the verdict passes or holds back for protection, a counter or an answer),
+    ``risky_waits`` (a recommendation that waits for a risky win window) and ``interaction_recs`` (a recommendation of
+    a specialist or staple adviser that the goldfish configs switch off). Counted in ``m0.stats['goldfish']``."""
+    out: list[tuple[str, str]] = []
+    if plan_rec is not None:
+        return out
+    if ctx.kind == "priority":
+        ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
+        if ch is not None and ch.get("action") in ACTIONS and (forbidden_choice(ch) or
+                                                                 str(ch.get("name")) in CHANNEL_CREATURES):
+            from .arbiter import decided_level
+            if decided_level(verdict) not in (1, 3) and verdict.lead not in LINE_SPECIALISTS \
+                    and not str(verdict.reason).startswith(DEV_PREFIXES) \
+                    and not any(str(c.get("reason", "")).startswith(DEV_PREFIXES) for c in verdict.contributions[:3]):
+                out.append(("interaction_casts", f"{ch.get('name')}: {str(verdict.reason)[:100]}"))
+        texts = [str(verdict.reason)] + [str(c.get("reason", "")) for c in verdict.contributions[:3]]
+        hit = next((x for x in texts if HOLD_RE.search(x)), None)
+        if hit is not None:
+            out.append(("holds", hit[:120]))
+    reg = None
+    for r in recs:
+        if r.score == 0:
+            continue
+        txt = str(r.reason).lower()
+        if "win window risky" in txt:
+            out.append(("risky_waits", f"{r.specialist}: {str(r.reason)[:100]}"))
+        elif r.specialist in HOLD_SPECIALISTS:
+            out.append(("interaction_recs", f"{r.specialist}: {str(r.reason)[:100]}"))
+        elif r.specialist == "staple":
+            card = str((r.features or {}).get("card") or "")
+            if reg is None:
+                from ..staple import build_registry
+                reg = build_registry()
+            registration = reg.registration(card) if card else None
+            if registration is not None and registration.category in INTERACTION_CATEGORIES and \
+                    str((r.features or {}).get("adviser")) != "land":
+                is_land = any(c.get("name") == card and c.get("action") == "land" for c in ctx.choices)
+                if not is_land:
+                    out.append(("interaction_recs", f"staple {card}: {str(r.reason)[:100]}"))
     return out

@@ -20,6 +20,13 @@ CSI_PARAMS = [
     ("kill_turn_budget", 5990, "interactions a loop executor may plan for in one turn once its own simulation verifies the kill (csi/killbudget.py: Sisay's Mount Doom, RogThras's kill plans); just under the bridge's per-turn cut-off of 6000 in configs/cedh/pod-csi-v1.toml, about 13 minutes at 0.13 s an interaction, inside the 20-minute stall watchdog; development and partial plans keep sisay_convert_budget"),
     ("csi_split_budget", 40, "kill-the-table attack (csi/combat.py): most attackers it may declare one by one (two engine prompts each) for a partial kill; beyond that it kills fewer opponents, finishing with one All attack. A split that kills every living opponent is never capped (tr-r08 c227)"),
     ("csi_goldfish", 0, "pure goldfish mode (loss-driven brief addendum 1): the earliest reliable win, with the multiplayer executioners (protect, disrupt, conserve) at weight 0 and the speed win mode; the win engine is the same code"),
+    ("disable_stack", 0, "1: the stack interaction specialist (counters, counter wars) is not loaded (M3: goldfish configs)"),
+    ("disable_removal", 0, "1: the generalist removal specialist is not loaded (M3: goldfish configs)"),
+    ("disable_protection", 0, "1: the generalist protection specialist is not loaded (M3: goldfish configs)"),
+    ("disable_threat", 0, "1: the generalist threat-targeting specialist is not loaded (M3: goldfish configs)"),
+    ("disable_board_wipe", 0, "1: the generalist board wipe specialist is not loaded (M3: goldfish configs)"),
+    ("scs_disable_interaction", 0, "1: the staple advisers of the interaction categories (counterspell, redirect, targeted_removal, mana_land_removal, stax, board_wipe, protection) give no advice, reservations included (M3: goldfish configs)"),
+    ("scs_remora_goldfish", 0, "1: Mystic Remora's cumulative upkeep is paid only from mana the hand cannot use this turn (M3: goldfish configs)"),
     ("csi_model", 1, "the card model (Blue Farm, Kinnan) on; 0 for a deck it does not model: the reference play with the shared strategy experts (csi-001-basic)"),
     ("csi_keep", 1, "opening-hand keep rule (csi/keep.py) on for every deck: one-land and colour-dead hands go back, a hand of four or fewer cards stays (0: the pilots' own mulligan logic alone)"),
     ("csi_keep_floor", 4, "keep rule: a hand of this many cards or fewer is always kept (never mulligan to oblivion)"),
@@ -98,6 +105,19 @@ CSI_OVERRIDES = {
 }
 
 
+# M3 (AUDIT.md): goldfish is a component selection. The interaction specialists are not loaded, the staple interaction
+# categories and their reservations are silent, nothing waits for protection (risk tolerance 1.0: a win window is never
+# RISKY; no protection pieces required) and Remora's upkeep is paid only from idle mana. goldfish.py stays as the
+# last-line veto and assertion.
+GOLDFISH_PARAMS = {"csi_goldfish": 1, "disable_stack": 1, "disable_removal": 1, "disable_protection": 1,
+                   "disable_threat": 1, "disable_board_wipe": 1, "scs_disable_interaction": 1,
+                   "scs_remora_goldfish": 1}
+GOLDFISH_OVERRIDES = {
+    "combo_risk_tolerance": (1.0, "goldfish: a win window is never RISKY, no waiting for protection (M3)"),
+    "scs_combo_risk_tolerance": (1.0, "goldfish: no waiting for protection (M3)"),
+    "scs_protection_required": (0, "goldfish: no protection pieces wanted before a risky win attempt (M3)"),
+}
+
 BASIC = ROOT / "configs" / "agents" / "csi-001-basic.toml"
 GOLD = ROOT / "configs" / "agents" / "csi-001-goldfish.toml"
 BASIC_GOLD = ROOT / "configs" / "agents" / "csi-001-basic-goldfish.toml"
@@ -110,8 +130,9 @@ def main() -> None:
     write(BASIC, {}, {"csi_model": 0}, name="csi-001-basic")
     # goldfish mode (brief addendum 1, 17 Dec 22:50): the same pilots, multiplayer executioners off
     # Kinnan without the engine attack guard in goldfish: gate tr-r07g-b9rc1 vs -noguard, 6 wins without, 4 with
-    write(GOLD, CSI_OVERRIDES, {"csi_goldfish": 1, "csi_engine_attack_guard_kinnan": 0}, name="csi-001-goldfish")
-    write(BASIC_GOLD, {}, {"csi_model": 0, "csi_goldfish": 1}, name="csi-001-basic-goldfish")
+    write(GOLD, dict(CSI_OVERRIDES, **GOLDFISH_OVERRIDES), dict(GOLDFISH_PARAMS, csi_engine_attack_guard_kinnan=0),
+          name="csi-001-goldfish")
+    write(BASIC_GOLD, GOLDFISH_OVERRIDES, dict(GOLDFISH_PARAMS, csi_model=0), name="csi-001-basic-goldfish")
 
 
 def write(out, overrides, params, name="csi-001") -> None:
