@@ -82,6 +82,34 @@ every losing seat reviewed after each round and the pilots improved.
     are not valued.
   - NOT started: game 1 and docs/cedh/training/SISAY-WIN-LINES.md. Driver: scripts/hg2_replay.py.
 
+## Round-8 integration (20 Dec): wip/r08-integrate, candidate tp-b10rc2 (7fbb79a), NOT accepted yet
+
+- **Merged** wip/hg2-sisay3 (with r08-mana), wip/r08-finish and wip/r08-rog into cedh-agent-v1 with no textual
+  conflicts. One budget mechanism: r08-finish's kill_turn_budget (csi/killbudget.py) is the only per-turn extra;
+  hg2-sisay3 added no competing budget (its convert re-anchoring is patience, not interactions). The one semantic
+  clash was test_b5cf_305 (it expected 20/34 pings; with the kill budget the re-plan holds 34/34): test updated.
+  Configs regenerate unchanged. Suite: 1543 passed, 2 skipped.
+- **Fixes on the branch:** (1) RogThras's dig has no counted clock in exact-replay mode (rogthras.dig_clocks): the
+  300-interaction "100 s" clock contradicted the line planner (ecdf deal: 6 of ~15 planned draws). (2) The lethal split
+  re-issues the planned attackers still offered (L2) and sweeps once none is offered: the engine guard had dropped two
+  attackers and the All attack never came (gate game gf-fresh-dup-Kinnan+RogThras).
+- **3a** (tr-r08fix-int ia singles): 6/6 completed, no engine_stall. ae54-equivalent (ia-fresh g03 fbd3): Kinnan dug
+  under Sisay's Deafening Silence + Lavinia, built a 100-mana cushion for an uncastable Finale, then handed over
+  silently (row 3385); no win existed, but the dig/cushion do not consult the locks. Open.
+- **3b** (RogThras gf cells of tr-r08): 8de6 still wins own turn 5; no new RogThras wins in the other 8 deals. ecdf
+  (now g03-29e9): the Snap/Witness/Cradle loop nets 0, not the modelled N-4: Witness is paid by tapping Cradle while
+  Witness is on the stack (N-1), so Cradle never taps with Witness on the battlefield (rows 1535-1586). Open: a
+  resource-accounting defect in engines()/engine_step.
+- **3c** hg2-g3 line bench on the merged tip: PASS, won own turn 1 of the scenario, 1772 decisions (round caps: 6000
+  interactions a turn, 20000 decisions a seat).
+- **Gate** tr-r07acc3 vs tp-b9 (runs/tr-r07acc3-accept-tp-b10rc2-vs-tp-b9.md in the gate-rc2 tree): BlueFarm 6->5,
+  Kinnan 3->4, RogThras 2->1, Sisay 1->2 (Sisay median 9->7.5). The four changed pairs all first diverge at a rule
+  change of another seat: Sisay's keep rule (fresh-single 0), RogThras's dig-before-Rhystic (seen-single 2),
+  RogThras's GSZ as development (fresh-dup Kinnan+RogThras: Kinnan2 T7->T8). rc1 stalled that pair (Kinnan2's dig at
+  about 5 s an interaction beside RogThras2's 156 tokens hit the 20-minute watchdog): the stall watchdog is wall time
+  even in exact-replay mode. Also open: the split does not read player protection (The One Ring).
+- Worktrees: ..\CommanderAILab-r08int (branch), ..\CommanderAILab-gate-b9, -gate-rc1, -gate-rc2 (detached).
+
 ## Brief v5 (20 Dec): docs/briefs/goldfish-architecture-v5.md supersedes the round plan above
 
 Finish the outstanding fixes, then suspend interactive training. Audit the architecture and move to layers: card
