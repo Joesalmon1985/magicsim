@@ -218,7 +218,9 @@ def test_a127_recorded_kill_lost_its_pool_to_chord_of_calling():
 def test_a127_verified_kill_lets_our_own_stack_resolve():
     row = _row("a127-303")
     a = _sisay()
-    a.memory.__dict__["sisay_convert"] = {"key": [row["turn"], row["active_player"]], "seq0": 0, "n": 170,
+    from commander_lab.agents.csi import coordinator
+    coordinator.seed_budget(a.memory, row["turn"], row["active_player"], 170)
+    a.memory.__dict__["sisay_convert"] = {"key": [row["turn"], row["active_player"]],
                                           "active": True, "steps": 20, "reason": "",
                                           "plan": "kills every opponent: 32/32 pings, 408 blinks; every living "
                                                   "opponent is dead"}
@@ -244,22 +246,22 @@ def test_fde3_dig_for_a_green_rock_keeps_the_find_budget(monkeypatch):
     Thrasios digging for a green rock; at 301 interactions the 300 dig stop (meant for a dig with Finale castable)
     cut it and the loop stopped silently ('activated 150 times'). Now the dig for the kill's missing piece has the
     find budget (kinnan_dig_find_interactions 900)."""
-    from commander_lab.agents.csi import cushion
+    from commander_lab.agents.csi import coordinator
     monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")     # the dig stops count interactions (as in rounds)
     row = _row("fde3-404")
     assert row["decision"] == {"choice": "no"}
     a = _kinnan(row["seat"])
-    a.memory.__dict__[cushion.MEM + "_budget"] = {"key": [row["turn"], row["active_player"]], "seq0": 0, "n": 320}
+    coordinator.seed_budget(a.memory, row["turn"], row["active_player"], 320)
     d = a.decide(_req(row))
     assert "Kinnan loop (kinnan_basalt)" in d.rationale and d.params.get("choice") != "no", d.rationale
 
 
 def test_fde3_a_stopped_dig_abandons_with_the_reason(monkeypatch):
-    from commander_lab.agents.csi import cushion
+    from commander_lab.agents.csi import coordinator
     monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
     row = _row("fde3-404")
     a = _kinnan(row["seat"])
-    a.memory.__dict__[cushion.MEM + "_budget"] = {"key": [row["turn"], row["active_player"]], "seq0": 0, "n": 950}
+    coordinator.seed_budget(a.memory, row["turn"], row["active_player"], 950)
     d = a.decide(_req(row))
     mem = a.memory.__dict__["csi_kinnan"]
     assert any("the kill needs the dig and it has stopped" in x for x in mem.get("log") or []), mem

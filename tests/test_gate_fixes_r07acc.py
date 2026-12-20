@@ -321,8 +321,8 @@ def test_fetch_tie_break_keeps_colours_before_life_cost():
 
 def _used(a, row, n):
     """This turn's interactions so far, as cushion.budget_left counts them."""
-    a.memory.__dict__["csi_cushion_budget"] = {"key": [row["turn"], str(row.get("active_player") or "")],
-                                              "seq0": 1 - n, "n": n}
+    from commander_lab.agents.csi import coordinator
+    coordinator.seed_budget(a.memory, row["turn"], str(row.get("active_player") or ""), n, seq0=1 - n)
 
 
 def test_the_loop_stop_is_final_for_the_turn():

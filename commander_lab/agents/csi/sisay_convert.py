@@ -858,16 +858,15 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
 # ---- the executor ---------------------------------------------------------------------------------------------------
 
 def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
-    """Interactions left this turn under the bridge's cap: decisions counted since our turn began (the seat's
-    decision counter ``req.seq`` when it is live, else this module's own count)."""
+    """Interactions left this turn under the bridge's cap (the stack coordinator's one counter) and this executor's
+    turn memory."""
+    from . import coordinator
     mem = ctx.memory.__dict__.setdefault(MEM, {})
     key = [ctx.view.turn, str(ctx.req.active_player or "")]
     if mem.get("key") != key:
         mem.clear()
-        mem.update(key=key, seq0=int(getattr(ctx.req, "seq", 0) or 0), n=0, active=False, reason="", steps=0)
-    mem["n"] += 1
-    used = max(mem["n"], int(getattr(ctx.req, "seq", 0) or 0) - mem["seq0"] + 1)
-    return int(ctx.p("sisay_convert_budget", 496)) - used, mem
+        mem.update(key=key, active=False, reason="", steps=0)
+    return coordinator.budget_left(ctx), mem
 
 
 def _choice(ctx: Context, name: str) -> dict[str, Any] | None:

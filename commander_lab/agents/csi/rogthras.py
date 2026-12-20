@@ -228,8 +228,9 @@ def _pool(ctx: Context) -> Counter:
 
 
 def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
-    """Interactions left this turn under the bridge's cap (sisay_convert's count: the seat's decision counter since
-    our turn began, else this module's own count)."""
+    """Interactions left this turn under the bridge's cap (the stack coordinator's one counter) and this executor's
+    turn memory."""
+    from . import coordinator
     mem = ctx.memory.__dict__.setdefault(MEM, {})
     key = [ctx.view.turn, str(ctx.req.active_player or "")]
     if mem.get("key") != key:
@@ -238,10 +239,8 @@ def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
         keep = {k: mem[k] for k in ("scan", "cmd_times", "target", "target_since") if k in mem}
         mem.clear()
         import time as _time
-        mem.update(keep, key=key, seq0=int(getattr(ctx.req, "seq", 0) or 0), n=0, steps=0, log=[],
-                   dig={"t0": _time.monotonic(), "draws": 0})
-    mem["n"] += 1
-    used = max(mem["n"], int(getattr(ctx.req, "seq", 0) or 0) - mem["seq0"] + 1)
+        mem.update(keep, key=key, steps=0, log=[], dig={"t0": _time.monotonic(), "draws": 0})
+    used = coordinator.interactions_used(ctx)
     if isinstance(mem.get("dig"), dict):
         mem["dig"]["used"] = used       # this turn's interactions: the dig's clock in exact-replay mode (_elapsed)
     return int(ctx.p("rog_lines_budget", ctx.p("sisay_convert_budget", 496))) - used, mem
