@@ -133,6 +133,7 @@ class M0:
             "self": {"own_turn_life_lost": 0, "last_life": None, "last_library": None},
         }
         self.live: dict[str, bool] = {}
+        self.live_turn: dict[str, int] = {}
         self.run_turns: dict[str, set] = {}
         self.turn: int | None = None
         self._life: tuple[int, int] | None = None     # (turn, life) at the previous decision on our own turn
@@ -149,6 +150,23 @@ class M0:
         g[what] = g.get(what, 0) + 1
         if len(g["samples"]) < MAX_SAMPLES:
             g["samples"].append({"turn": turn, "what": what, "detail": detail[:160]})
+
+    def _end_explained(self, mem: dict[str, Any], name: str, my_turn: bool, reason: str, turn: int,
+                       rec: dict[str, Any]) -> None:
+        """M4: an executor went from live to not live. The stack coordinator holds the reason when the executor gave one
+        (coordinator.abandon / end_loop, in the turn it was last live); with none it is a silent abandonment on our own
+        turn, or a turn that ended with the loop running."""
+        co = (mem.get("csi_coord") or {})
+        ab = self.stats.setdefault("coord", {}).setdefault("ends", {"explained": 0, "silent": 0, "turn_ended_live": 0,
+                                                                    "samples": []})
+        if (co.get("explained") or {}).get(name) == self.live_turn.get(name):
+            ab["explained"] += 1
+            return
+        key = "silent" if my_turn else "turn_ended_live"
+        ab[key] += 1
+        rec.setdefault("silent_end", []).append(name)
+        if len(ab["samples"]) < MAX_SAMPLES:
+            ab["samples"].append({"turn": turn, "objective": name, "kind": key, "reason": str(reason)[:160]})
 
     # -- per decision ----------------------------------------------------------------------------------------------
     def begin(self, unsupported: Counter, turn_plans: dict[str, Any], plan_live: bool) -> None:
@@ -231,8 +249,10 @@ class M0:
                 reason = why if my_turn else "the turn ended with the loop running"
                 _add(m["ended"], _reason_key(reason))
                 rec.setdefault("module", {})[name] = f"ended: {reason[:120]}"
+                self._end_explained(mem, name, my_turn, reason, turn, rec)
             if live:
                 self.run_turns.setdefault(name, set()).add(turn)
+                self.live_turn[name] = turn
             self.live[name] = live
         # winning-position recognition: a verified win in the model or a deck simulator's verified kill
         srcs = set(b["wins"]) | ({"model"} if model_win else set())
@@ -253,6 +273,11 @@ class M0:
             st["self"]["last_life"] = life
         if library is not None:
             st["self"]["last_library"] = library
+        co = mem.get("csi_coord")
+        if co:
+            # M4: the stack coordinator's counters (prompts by handler, unexpected prompts by objective/step/kind,
+            # abandonments by objective and reason); the 'ends' check above is added to the same record
+            st.setdefault("coord", {}).update(co["stats"])
         return rec
 
     # -- game end ---------------------------------------------------------------------------------------------------

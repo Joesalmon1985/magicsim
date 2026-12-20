@@ -39,7 +39,7 @@ def _mem(ctx_or_memory: Any) -> dict[str, Any]:
                                                                                          "samples": []},
                                                "abandoned": {"count": 0, "silent": 0, "by_objective": {}},
                                                "completed": {}},
-                       "pending": None, "ended": []}
+                       "pending": None, "ended": [], "explained": {}}
     return st
 
 
@@ -84,3 +84,45 @@ def seed_budget(memory: Any, turn: Any, active_player: str, n: int, seq0: int = 
     b = _mem(memory)["budget"]
     b.clear()
     b.update(key=[turn, str(active_player or "")], seq0=seq0, n=n, last=None)
+
+
+# ---- abandonments with their reasons ---------------------------------------------------------------------------------
+
+def _reason(reason: Any) -> str:
+    return " ".join(str(reason or "").split())[:120] or "(no reason given)"
+
+
+def abandon(ctx: Any, objective: str, reason: Any, step: str = "", kind: str = "abandoned") -> None:
+    """A live executor ends its loop or plan: the reason is recorded under the objective. ``kind`` is ``abandoned`` (the
+    line cannot go on), ``handover`` (another executor takes the board over) or ``done`` (the line finished). Only
+    ``abandoned`` counts as an abandonment; every kind counts as explained (M0 counts an executor that went from live to
+    not live with none of the three as a silent abandonment)."""
+    st = _mem(ctx)
+    why = _reason(reason)
+    st["ended"].append({"objective": objective, "kind": kind, "reason": why, "step": step})
+    st["explained"][objective] = getattr(getattr(ctx, "view", None), "turn", None)
+    s = st["stats"]
+    if kind == "abandoned":
+        a = s["abandoned"]
+        a["count"] += 1
+        _bump(a["by_objective"].setdefault(objective, {}), why)
+    else:
+        _bump(s["completed"], f"{objective}:{kind}")
+
+
+def end_loop(ctx: Any, objective: str, mem: dict[str, Any], reason: Any, kind: str = "abandoned",
+             key: str = "active") -> bool:
+    """``mem[key] = False``, and ``abandon`` when it was live. True when it was live."""
+    was = bool(mem.get(key))
+    mem[key] = False
+    if was:
+        abandon(ctx, objective, reason, step=str((mem.get("step") or {}).get("kind") or mem.get("step_kind") or ""),
+                kind=kind)
+    return was
+
+
+def take_ended(memory: Any) -> list[dict[str, Any]]:
+    """The ends recorded since the last call (M0 reads them once a decision)."""
+    st = _mem(memory)
+    out, st["ended"] = st["ended"], []
+    return out

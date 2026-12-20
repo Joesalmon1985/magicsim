@@ -536,6 +536,8 @@ class CsiPlayer(CompetitivePlayer):
         tp = self.csi_stats["turn_plans"]
         key = reason.split(":")[0]
         tp["aborted"][key] = tp["aborted"].get(key, 0) + 1
+        from . import coordinator
+        coordinator.abandon(self.memory, "turn_plan", reason, step=str(getattr(self.turn_plan, "objective", "") or ""))
         self.turn_plan = None
         return f"abandoned: {reason}"
 

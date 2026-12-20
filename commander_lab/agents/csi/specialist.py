@@ -1786,6 +1786,8 @@ class CsiSpecialist(Specialist):
         if not why:
             return True
         mem["dig_stop"] = why
+        from . import coordinator
+        coordinator.abandon(ctx, "kinnan_loop", f"dig stopped: {why}", step="dig")
         mem["dig_used"], mem["dig_t"] = used, _time.monotonic()     # the X build's allowance counts from here
         hand = [h.name for h in ctx.view.hand]
         rec = {"draws": mem.get("draws", 0), "library": lib, "stop": why, "per_dig": per_dig, "tax_per_draw": tax,
@@ -2134,9 +2136,13 @@ class CsiSpecialist(Specialist):
         record (player: turn_plan event), never a silent hand-over to the advisers. An abandoned loop makes no more
         mana: the monoliths' activations are vetoed while mana floats (tr-r03 g01-a31a: CSI abandoned at row 178,
         the reference's loop executor kept untapping Basalt to a pool of 32 that nothing spent)."""
+        first = not mem.get("abandoned")
         mem["abandoned"] = reason
         mem["ended"] = True         # the player builds full strategic contexts again (player._csi_context)
         mem.setdefault("log", []).append(reason)
+        if ctx is not None and first:
+            from . import coordinator
+            coordinator.abandon(ctx, "kinnan_loop", reason, step="loop")
         if ctx is None:
             return []
         from ..competitive.combo import pool

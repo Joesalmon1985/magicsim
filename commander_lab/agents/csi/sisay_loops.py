@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
+from . import coordinator
 from . import sisay_convert as sc
 
 MEM = "sisay_loops"
@@ -756,7 +757,8 @@ def evaluate(spec: Any, ctx: Context, budget: int) -> list[Recommendation] | Non
     mem["targets"], mem["colours"], mem["split"], mem["relic"], mem["untap_pid"], mem["search"] = [], [], None, [], \
         "", ""
     if {sc.DEREVI, sc.EMIEL} <= names:
-        mem["active"] = False
+        coordinator.end_loop(ctx, "sisay_loops", mem, "Derevi and Emiel are in play: sisay_convert's loop board",
+                             kind="handover")
         return prime(spec, ctx, budget, mem)        # the loop board: sisay_convert's, once Emiel's blink is offered
     b = read_board(ctx, budget)
     if b is None or not b.sisay or not (b.untappers or b.producers):
@@ -766,11 +768,11 @@ def evaluate(spec: Any, ctx: Context, budget: int) -> list[Recommendation] | Non
     mem["plan"] = lp.summary()
     ctx.sisay_loops = {"plan": lp.summary(), "steps": [str(s) for s in lp.steps[:12]]}  # type: ignore[attr-defined]
     if not lp.win or not lp.steps:
-        mem["active"] = False
+        coordinator.end_loop(ctx, "sisay_loops", mem, f"no verified win with steps: {lp.summary()}")
         return None
     rec = _step_rec(spec, ctx, b, s0, lp, mem)
     if rec is None:
-        mem["active"] = False
+        coordinator.end_loop(ctx, "sisay_loops", mem, "the plan's next step is not offered")
         return None
     from . import modules
     modules.note(ctx, modules.sisay_loops_offer(lp), None, lp.summary())   # M2: the untap module's offer
@@ -876,6 +878,7 @@ def _step_rec(spec: Any, ctx: Context, b: Board, s0: St, lp: LoopPlan, mem: dict
     kind = step[0]
     mem["steps"] = int(mem.get("steps", 0)) + 1
     mem["active"] = True
+    mem["step_kind"] = str(kind)
     feats = {"csi_level": 3, "sisay_loops": lp.summary()}
     plan_txt = "; ".join(_describe(ctx, st) for st in lp.steps[:8])
     if kind in ("untap1", "untap2", "tyvar"):

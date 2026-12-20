@@ -414,6 +414,7 @@ def read_board(ctx: Context, budget: int) -> Board:
 
 from .drawpain import draw_damage  # noqa: E402  (F-009: the dig counts its draws' life loss)
 from .killbudget import kill_extra  # noqa: E402  (a verified kill's interactions)
+from . import coordinator  # noqa: E402  (M4: the budget counter, abandonments with their reasons)
 
 
 # ---- paying --------------------------------------------------------------------------------------------------------
@@ -1908,7 +1909,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         win_found("rogthras")                              # M0 counter (metrics.py)
     if plan.kind == "none":
         if mem.get("active"):
-            mem["active"] = False
+            coordinator.end_loop(ctx, "rogthras", mem, plan.reason)
             mem["log"].append(f"T{view.turn} abandoned: {plan.reason}")
         _record(ctx, dict({"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind}, **dig_rec))
         return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan) or land_order(spec, ctx, b))
@@ -1932,12 +1933,12 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         step = next_step(b, plan) if plan.kind == "win" else f"no kill after the dig stopped: {plan.summary()}"
         stall = ""
     if stall:
-        mem["active"] = False
+        coordinator.end_loop(ctx, "rogthras", mem, stall)
         mem["log"].append(f"T{view.turn} abandoned: {stall}")
         _record(ctx, {"plan": plan.summary(), "abandoned": stall})
         return with_finale_veto(spec, ctx, b, [])
     if isinstance(step, str):
-        mem["active"] = False
+        coordinator.end_loop(ctx, "rogthras", mem, f"{plan.line or plan.finisher}: {step}")
         mem["log"].append(f"T{view.turn} abandoned ({plan.line or plan.finisher}): {step}")
         _record(ctx, dict({"plan": plan.summary(), "abandoned": step, "line": plan.line, "finisher": plan.finisher},
                           **dig_rec))
@@ -1948,7 +1949,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         last = mem.get("army_power")
         mem["army_power"] = power
         if last is not None and power <= last:
-            mem["active"] = False
+            coordinator.end_loop(ctx, "rogthras", mem, "a Squirrel Girl activation did not raise the hasty power")
             mem["log"].append(f"T{view.turn} abandoned: a Squirrel Girl activation did not raise the hasty power "
                               f"({last} -> {power})")
             _record(ctx, {"plan": plan.summary(), "abandoned": "an activation did not raise the hasty power"})
