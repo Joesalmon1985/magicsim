@@ -404,6 +404,9 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
             continue
         units, prompt = got
         cl = cost_part.lower()
+        if "tap an untapped creature you control" in cl and not any(
+                q.is_creature and not q.tapped and q is not p for q in view.me.battlefield):
+            continue                # Springleaf Drum: a creature to tap (summoning sickness does not matter)
         pips = [s for s in re.findall(r"\{([^}]+)\}", cost_part) if s.upper() != "T"]
         cost = parse("".join("{" + s + "}" for s in pips))
         out.append(Source(id=str(p.id), name=p.name, entry=f"{p.id}:{i}" if len(lines) > 1 else str(p.id),

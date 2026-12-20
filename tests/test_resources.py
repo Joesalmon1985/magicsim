@@ -169,3 +169,19 @@ def test_plan_pays_reads_chrome_mox():
     assert rs.plan_pays("m,s:1", srcs, "{G}{W}") is True
     assert rs.plan_pays("m,s:0", srcs, "{G}{W}") is False
     assert rs.plan_pays("zz", srcs, "{G}") is None
+
+
+def test_colour_pay_rest_payable_is_a_thin_caller():
+    """hg2 game 3 rows 33-35 (colour_pay.py): Savannah's colour inside {G}{W} with Chrome Mox (G/U) untapped."""
+    from commander_lab.agents.csi.colour_pay import rest_payable, source_colours
+    c = ctx([MOX, SAV])
+    c.view.stack = []
+    assert rest_payable(c, ["G", "W"], "W", "Savannah") is True
+    assert rest_payable(c, ["G", "W"], "G", "Savannah") is False
+    assert source_colours(c, MOX) == {"G", "U"}
+    cradle = P("cr", "Gaea's Cradle", ["{T}: Add {G} for each creature you control."], is_land=True)
+    elves = [P(f"e{i}", "Llanowar Elves", [], is_creature=True) for i in range(3)]
+    c = ctx([cradle, TROP] + elves)
+    c.view.stack = []
+    # Cradle's three green pay two green pips (the old one-unit-per-source count said no)
+    assert rest_payable(c, ["U", "G", "G"], "U", "Tropical Island") is True
