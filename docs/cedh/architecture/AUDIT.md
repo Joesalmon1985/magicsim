@@ -599,6 +599,10 @@ Sisay 3 -> 3 (6 -> 8, 12 -> 13). RogThras's lost win (fresh-01) is not its keep:
 tp-b10m1 and kept the same paid seven; BlueFarm kept a seven instead of going to five and won on turn 4. The first
 version (tr-r09mk, e64c710) had Kinnan at 23 mulligans: its goal needed Basalt or Monolith. Open: RogThras goals
 are coarse (the paid-seven bodies rule is a hand-written guard); Sisay's winning turns are later on these cells.
+Full replay of all 24 round 9 deals on 2a0dec9 (free-seven margin 1.0, Sisay 0.6 per card), `tr-r09mkd` against
+tr-r09m1 (wins, median winning own turn, mulligans counted from `[csi] keep ...: mulligan`): BlueFarm 15 -> 12 (4 ->
+4.5, 11 -> 8), Kinnan 4 -> 4 (6.5 -> 6.5, 14 -> 12), RogThras 1 -> 4 (7 -> 6.5, 15 -> 7), Sisay 4 -> 4 (6 -> 5.5,
+14 -> 16). The first 2a0dec9 baseline (tr-r09mkb on be5cafa) had Sisay at 32 and BlueFarm at 18 mulligans.
 
 ### M2. Loop engines behind one `untap_loop` contract; Mount Doom and Finale as consumers
 
