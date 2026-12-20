@@ -554,6 +554,29 @@ show identical decisions.
 offered"), and payment-related abandonment reasons per round (M0 counters). Target: I-005, I-006, I-007, I-019,
 I-027, I-028 closed without new per-card code.
 
+**Status (20 Dec 2026, wip/arch-mig, tag tp-b10m1): done.** `csi/resources.py` holds `Source` (units, life, sac,
+spend restriction, prompt, Kinnan extra, rank) and `pay(cost, sources, pool, keep, exclude, ...)`: an exact pip
+matching where unbounded G, C and FLEX mana stay distinct (`group_units` never merges type-restricted or creature-ability
+mana). Facts in one place: Chrome Mox by its imprint, Mox Opal metalcraft, Mox Amber legends, Relic legends (lines
+that cost nothing), Gemstone Caverns without luck = {C}, Springleaf Drum needs another creature, Ouphe-locked sources
+out, Kinnan one extra per nonland tap (not tripled by Nyxbloom), spirit guides in hand last (never for themselves).
+All six consumers switched in order, one commit each with suite + `gf-seen-single` replay (`compare_games --strict
+--plans`): M1.1 1614599, M1.2 96bb468, M1.3 a8392ed, M1.4 46713a8, M1.5 c9f0451, M1.6 719adb7. Replays s1-s4 and
+s6 were identical to the step before; s5 changed one RogThras cast (Thrasios paid with Drum + Island, not Gemstone
+Caverns' {C}). Not switched: the Finale GG payer in `specialist.py` (its count was already right; it still reads
+`_taps`). Defects fixed through the model: RogThras Witness accounting (net N-4 only when Witness is paid off Cradle,
+else N-5; tr-r08fix-int g03-29e9 rows 201/305), Kinnan's Treasure/extra count in the untap plans, round 9's Starting
+Town auto-pay (BlueFarm 3416 Intuition), the extra-turn proof counting Tithe Treasures, guide-only casts, and Dash
+chosen when unpayable. Parity: `scripts/m1_parity.py`; every difference triaged as a fact fix or order only. M0
+counters: `gf-seen-single` rolled back 3 -> 0 (hidden 0 -> 0); `--replay-of tr-r09` on seen-11, seen-02, fresh-08,
+fresh-12: rolled back 41 -> 12, hidden 0 -> 0. Line bench, tp-b10m0 vs tp-b10m1 (csi-001-basic-goldfish; the
+scenarios whose notes name caps at `--interactions 3000 --max-decisions 6000`; the default 750 interactions cut the
+Witness lines short on both sides): every scenario that wins on tp-b10m0 wins on tp-b10m1. hg2-g3 PASS/PASS (1772
+decisions each); Sisay 5/5 both; Kinnan 3/11 both (cushion-finale, fin-l4, kb-l1-finale, kb-l1-thrasios, kb-l2,
+kb-l3-fabricate, nb-l1-basalt, nb-l1-grim fail on both); RogThras 5/5 both, the Witness lines in fewer decisions
+(chatterstorm 1072 -> 873, cushion-finale-witness 1380 -> 1232). Open: RogThras casts Vibrance when neither its cost nor evoke is payable;
+Chrome Mox imprint choice unchanged (the white card was needed in r09 3416); Cavern of Souls' chosen type is not read.
+
 ### M2. Loop engines behind one `untap_loop` contract; Mount Doom and Finale as consumers
 
 1. Define `ModuleOffer` (3.2). Wrap the **existing** simulators unchanged as offers: `sisay_convert` engines (Cradle,
