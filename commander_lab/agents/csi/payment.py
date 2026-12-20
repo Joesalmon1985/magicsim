@@ -99,8 +99,8 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     """'You may choose an alternative cost': the frozen reference rule (competitive cedh_ask) takes any alternative
     whose text names no card cost as 'free', so Ragavan's Dash ({1}{R}) was chosen over its {R} with one red source
     and a Deathrite Shaman that had no land to exile, and the cast was rolled back (tr-m1-s5 g02-9672 Sisay rows
-    32-33). An alternative that costs more mana than the normal cost is declined while the normal cost is payable
-    (csi/resources.py, spirit guides in hand included)."""
+    32-33). An alternative that costs more mana than the normal cost and cannot be paid is declined while the normal
+    cost can (csi/resources.py, spirit guides in hand included); a payable Dash (haste) stays the reference's call."""
     from ..generalist.core import choice_key
     from . import resources
     if not (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
@@ -116,9 +116,11 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     base = mana(normal)
     if base is None:
         return []
-    dearer = [c for c in ctx.choices if c is not normal and (mana(c) is not None and mana(c).total > base.total)]
-    if not dearer or not resources.payable(base, resources.read(ctx, hand=True), resources.floating(ctx)):
+    srcs, pool = resources.read(ctx, hand=True), resources.floating(ctx)
+    dearer = [c for c in ctx.choices if c is not normal and mana(c) is not None and mana(c).total > base.total
+              and not resources.payable(mana(c), srcs, pool)]
+    if not dearer or not resources.payable(base, srcs, pool):
         return []
     names = ", ".join(str(c.get("description", "")).split(":", 1)[0] for c in dearer)
-    return [spec.rec({"choice": choice_key(normal)}, 30.0, f"alternative cost: the normal cost ({base.total} mana) is "
-                     f"payable and cheaper than {names}", csi_level=3)]
+    return [spec.rec({"choice": choice_key(normal)}, 30.0, f"alternative cost: {names} cannot be paid; the normal cost "
+                     f"({base.total} mana) can", csi_level=3)]

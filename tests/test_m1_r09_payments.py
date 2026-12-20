@@ -78,7 +78,7 @@ def test_a_cast_that_needs_the_spirit_guide_names_it():
     assert d.params.get("choice") == "p37" and guide in str(d.params.get("mana_plan") or "").split(","), d.params
 
 
-def test_a_dearer_alternative_cost_is_declined_while_the_normal_cost_is_payable():
+def test_an_unpayable_dearer_alternative_cost_is_declined_for_the_payable_normal_cost():
     """g02-9672 Sisay row 33: Ragavan's Dash ({1}{R}) was taken as a 'free alternative' over {R} with Mount Doom the
     one red source (Deathrite Shaman had no land to exile): the cast was rolled back."""
     row, d = _sisay("9672-33")
