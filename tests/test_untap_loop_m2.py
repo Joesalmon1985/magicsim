@@ -220,3 +220,9 @@ def test_loop_payment_keeps_finales_attackers():
         assert seen["avoid"] == [set()]
     finally:
         rog.pay_outside = orig
+
+
+def test_records_and_cache_hits_are_not_planning_calls():
+    from commander_lab.agents.csi import metrics
+    assert metrics._not_planning("untap_loop.kinnan") and metrics._not_planning("kinnan.check_win.cached")
+    assert not metrics._not_planning("kinnan.check_win") and not metrics._not_planning("sisay_convert.simulate")

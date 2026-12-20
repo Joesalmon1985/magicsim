@@ -109,6 +109,14 @@ def _executor_states(mem: dict[str, Any], turn: int, my_turn: bool) -> dict[str,
     return out
 
 
+NOT_PLANNING_PREFIXES = ("untap_loop.",)      # M2: an offer recorded (csi/modules.note), not a simulation
+NOT_PLANNING_SUFFIXES = (".cached",)          # M2: an answer served from a cache (kinnan.check_win_cached)
+
+
+def _not_planning(name: str) -> bool:
+    return name.startswith(NOT_PLANNING_PREFIXES) or name.endswith(NOT_PLANNING_SUFFIXES)
+
+
 class M0:
     """One seat's M0 counters for one game."""
 
@@ -146,8 +154,14 @@ class M0:
         rec: dict[str, Any] = {}
         b = drain()
         self.turn = turn
-        # planning calls
-        calls = {k: v for k, v in b["calls"].items() if v}
+        # planning calls; NOT_PLANNING counters (M2: untap_loop records, check_win cache hits) are kept apart
+        notes = {k: v for k, v in b["calls"].items() if v and _not_planning(k)}
+        if notes:
+            nt = st.setdefault("notes", {})
+            for k, v in notes.items():
+                nt[k] = nt.get(k, 0) + v
+            rec["notes"] = notes
+        calls = {k: v for k, v in b["calls"].items() if v and not _not_planning(k)}
         if calls:
             n = sum(calls.values())
             pl = st["planning"]
