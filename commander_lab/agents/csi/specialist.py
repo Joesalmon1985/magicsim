@@ -162,7 +162,7 @@ class CsiSpecialist(Specialist):
             if ctx.kind in ("amount", "choose_ability"):
                 return self._rog_lines(ctx)
             if ctx.kind == "multi_amount":
-                return self._sisay_convert(ctx)
+                return self._sisay_convert(ctx) or self._sisay_dev(ctx)     # M2: Selvala's split for the search
             return []
         remora = self._remora_upkeep(ctx)
         if remora:
