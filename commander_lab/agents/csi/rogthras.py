@@ -1846,6 +1846,9 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             mem["log"].append(f"T{view.turn} latched kill dropped: {plan.summary()}")
             mem["latch"] = None
     mem["plan"] = plan.summary()
+    if plan.kind == "win" or plan.then:
+        from .metrics import win_found
+        win_found("rogthras")                              # M0 counter (metrics.py)
     if plan.kind == "none":
         if mem.get("active"):
             mem["active"] = False

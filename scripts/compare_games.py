@@ -9,6 +9,8 @@ hand) and the chosen parameters. Random identifiers (UUIDs) are masked, because 
 from UUID.randomUUID, which no engine seed controls. Reports the first difference per seat, if any, and
 compares outcome (winner, turns, elimination order). By default an indexed choice list counts as the same
 when it offers the same options and the same option was chosen, in any order (--strict requires the order).
+--plans also compares each decision's rationale and plan JSON (the pilot's reasons), leaving out the M0 counters'
+``m0`` key (csi/metrics.py), which is instrumentation only, and wall-clock ``timing_ms`` values.
 Exit code 0 when the games are identical by this measure, 1 otherwise.
 """
 
@@ -36,6 +38,32 @@ def scrub(o):
 
 
 STRICT = False  # --strict: also require options in the same order
+PLANS = False   # --plans: also compare the rationale and the plan JSON (without the M0 counters)
+IGNORED_PLAN_KEYS = ("m0",)       # top level: the M0 counters (csi/metrics.py)
+VOLATILE_PLAN_KEYS = ("timing_ms",)  # anywhere: wall-clock timings (the strategic context's snapshot)
+
+
+def _drop_volatile(o):
+    if isinstance(o, dict):
+        return {k: _drop_volatile(v) for k, v in o.items() if k not in VOLATILE_PLAN_KEYS}
+    if isinstance(o, list):
+        return [_drop_volatile(v) for v in o]
+    return o
+
+
+def plan_sans_counters(plan):
+    """The decision's plan JSON without the instrumentation keys and wall-clock timings (a truncated record is
+    compared as it stands)."""
+    if not isinstance(plan, str):
+        return plan
+    try:
+        d = json.loads(plan)
+    except ValueError:
+        return plan
+    if isinstance(d, dict):
+        for k in IGNORED_PLAN_KEYS:
+            d.pop(k, None)
+    return _drop_volatile(d)
 
 
 def _order_free(legal, decision):
@@ -66,6 +94,7 @@ def signature(row: dict) -> dict:
         "type": row.get("decision_type"), "message": row.get("message"),
         "observation": row.get("observation"), "legal": legal,
         "decision": decision, "accepted": row.get("accepted"),
+        **({"rationale": row.get("rationale"), "plan": plan_sans_counters(row.get("plan"))} if PLANS else {}),
     })
 
 
@@ -144,9 +173,11 @@ def main() -> int:
     ap.add_argument("b", type=Path)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--strict", action="store_true", help="also require choice lists in the same order")
+    ap.add_argument("--plans", action="store_true", help="also compare rationale and plan JSON (without the M0 counters)")
     args = ap.parse_args()
-    global STRICT
+    global STRICT, PLANS
     STRICT = args.strict
+    PLANS = args.plans
     rep = compare(args.a, args.b)
     if args.json:
         print(json.dumps(rep, indent=1))
