@@ -883,8 +883,11 @@ class KeepVerdict:
     value: float | None = None          # the mulligan's expected turn (the table)
 
 
+FREE_MARGIN = 1.0       # csi_keep_plan_margin_free: the free seven's margin (see decide)
+
+
 def decide(plan: DeckPlan, hand: list[str], free: bool, *, floor: int = 4, margin: float = 0.25,
-           on_play: bool = False) -> KeepVerdict | None:
+           on_play: bool = False, free_margin: float | None = FREE_MARGIN) -> KeepVerdict | None:
     """Keep when the hand's expected turn is no later than the mulligan's (the calibrated table) plus ``margin``.
     A hand of ``floor`` cards or fewer is kept. Without a table entry the hand is kept (and the reason says so).
     (None is reserved for a prompt the plan leaves to keep.py; no deck does today.)"""
@@ -921,6 +924,11 @@ def decide(plan: DeckPlan, hand: list[str], free: bool, *, floor: int = 4, margi
         est = Estimate(round(est.turn + cost, 3), est.confidence,
                        est.reason + f" + {cost:.2f} for {7 - n} card(s) fewer than seven", est.goal, est.firsts)
     v = mulligan_value(plan.deck, n, free)
+    if free and n == 7 and free_margin is not None:
+        # the free seven: the estimate's noise (20 samples, a pessimistic simulator: BlueFarm ~7.6 against a real
+        # median of 4) makes a small margin throw back average sevens - tr-r09mkb doubled Sisay's mulligans
+        # (14 -> 32) and BlueFarm's (11 -> 18) on the free seven; a free mulligan needs a clearly worse hand
+        margin = free_margin
     nxt = "the paid seven" if (free and n == 7) else f"{n - 1} cards"
     if v is None:
         return KeepVerdict(False, f"keep: {est.reason}; no calibrated mulligan value for {plan.deck}", "plan-no-table",

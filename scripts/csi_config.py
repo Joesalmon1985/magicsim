@@ -30,6 +30,7 @@ CSI_PARAMS = [
     ("csi_keep_exempt_pieces", 1, "keep rule: a one-land free seven with a tutor or a win-line piece and a turn-1 mana source is kept"),
     ("csi_keep_plan", 1, "goldfish keep plan (MK, csi/handplan.py): with csi_goldfish = 1 the keep and the London bottom ask the deck's development plan, on the shared resource model, for the expected turn of its first engine or win line, against the mulligan's calibrated value (data/csi/keep-plan-table.json); 0: keep.py's rules in goldfish too"),
     ("csi_keep_plan_margin", 0.25, "goldfish keep plan: a hand is kept while its expected turn is no more than this many turns later than the mulligan's"),
+    ("csi_keep_plan_margin_free", 1.0, "goldfish keep plan: the same margin on the free seven (the estimate is noisy; a free mulligan needs a clearly worse hand)"),
     ("csi_depth", 6, "planner: actions searched per turn"),
     ("csi_budget", 2500, "planner: nodes per search"),
     ("csi_draw_budget", 400, "planner: nodes per enumerated next-turn draw"),

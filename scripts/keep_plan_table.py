@@ -77,20 +77,20 @@ def sample(deck: str, hands: int, seed: int) -> dict:
     return {"deck": deck, "seed": seed, "T": T, "U": U, "seconds": round(time.time() - t0, 1)}
 
 
-def values(T: dict, U: dict, margin: float, card: float) -> dict:
+def values(T: dict, U: dict, margin: float, card: float, free_margin: float | None = None) -> dict:
     """The policy's values from raw samples (see the module docstring); ``card`` turns per card under seven are
     added to every estimate (handplan.CARD_COST: the cards a first engine still needs for the win)."""
     def adj(k: str, xs: list[float]) -> list[float]:
         return [x + card * (7 - int(k)) for x in xs]
 
-    def policy(k: str, nxt: float) -> float:
+    def policy(k: str, nxt: float, m: float = margin) -> float:
         t, u = adj(k, T[k]), adj(k, U[k])
-        return sum((b if a <= nxt + margin else nxt) for a, b in zip(t, u)) / len(t)
+        return sum((b if a <= nxt + m else nxt) for a, b in zip(t, u)) / len(t)
     v4 = sum(adj("4", U["4"])) / len(U["4"])
     v5 = policy("5", v4)
     v6 = policy("6", v5)
     p7 = policy("7", v6)
-    f7 = policy("7", p7)
+    f7 = policy("7", p7, margin if free_margin is None else free_margin)
     return {"4": round(v4, 3), "5": round(v5, 3), "6": round(v6, 3), "paid7": round(p7, 3), "free7": round(f7, 3)}
 
 
@@ -108,6 +108,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--jobs", type=int, default=12)
     ap.add_argument("--margin", type=float, default=0.25, help="csi_keep_plan_margin the policy is valued with")
+    ap.add_argument("--free-margin", type=float, default=None, help="the free seven's margin (handplan.FREE_MARGIN)")
     ap.add_argument("--card", type=float, default=CARD_COST, help="turns per card under seven (handplan.CARD_COST)")
     ap.add_argument("--from-samples", action="store_true", help="recompute the values from the saved samples only")
     ap.add_argument("--out", default=str(ROOT / "data/csi/keep-plan-table.json"))
@@ -136,7 +137,10 @@ def main() -> int:
            "values": dict(old.get("values", {})), "detail": dict(old.get("detail", {}))}
     for d in decks:
         r = raw[d]
-        out["values"][d] = values(r["T"], r["U"], a.margin, a.card)
+        fm = a.free_margin
+        if fm is None:
+            from commander_lab.agents.csi.handplan import FREE_MARGIN as fm
+        out["values"][d] = values(r["T"], r["U"], a.margin, a.card, fm)
         out["detail"][d] = {"U": {k: spread(v) for k, v in r["U"].items()}, "hands": len(r["U"]["7"]),
                             "seeds": r["seeds"], "margin": a.margin, "card": a.card}
         print(d, out["values"][d], out["detail"][d]["U"])
