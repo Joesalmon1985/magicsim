@@ -21,30 +21,39 @@ from ..generalist.core import Context, Recommendation, choice_key
 
 
 def imprinted_colours(ctx: Context, rules: list[str] | None) -> set[str]:
-    """Chrome Mox's colours: those of the card the engine shows as '[Imprinted card - X]'."""
+    """Chrome Mox's colours: those of the card the engine shows as '[Imprinted card - X]' (resources.imprint_colours)."""
+    from types import SimpleNamespace
+    from . import resources
     if not rules or not any("exiled card's colo" in str(r) for r in rules):
         return set()
-    out: set[str] = set()
-    for r in rules:
-        r = str(r)
-        if r.startswith("[Imprinted card") and "-" in r:
-            card = r.split("-", 1)[1].strip(" ]")
-            out |= set(re.findall(r"[WUBRG]", str(((ctx.catalogue.get(card) if ctx.catalogue else None) or {})
-                                                   .get("mana_cost") or "")))
-    return out
+    return set(resources.imprint_colours(ctx, SimpleNamespace(rules=list(rules), card=None)))
 
 
 def source_colours(ctx: Context, perm: Any) -> set[str]:
+    """The colours ``perm``'s mana abilities make (the shared source model, imprint and all)."""
+    from . import resources
     from ..competitive.combo import colours_produced
     rules = list(perm.rules or [])
-    return set(colours_produced(ctx, perm.name, rules or None)) | imprinted_colours(ctx, rules)
+    made = {c for s in resources.perm_sources(ctx, perm, check_tap=False) for u in s.units for c in u if c in "WUBRG"}
+    return made or (set(colours_produced(ctx, perm.name, rules or None)) | imprinted_colours(ctx, rules))
+
+
+def _paying_legendary(ctx: Context) -> bool:
+    """The spell being paid for (our newest stack object) is legendary: legendary-only mana may pay it."""
+    me = getattr(ctx.view.me, "name", None)
+    for o in reversed(list(getattr(ctx.view, "stack", None) or [])):
+        if isinstance(o, dict) and (o.get("controller") or o.get("owner")) == me:
+            e = (ctx.catalogue.get(str(o.get("name") or "")) if ctx.catalogue else None) or {}
+            return "Legendary" in (e.get("supertypes") or [])
+    return False
 
 
 def rest_payable(ctx: Context, need: list[str], col: str, exclude: str) -> bool:
-    """Whether the coloured pips left after this source pays ``col`` can each be paid by a different untapped source
-    of ours or floating mana, the source being tapped (``exclude``, by name, once) left out. Pips: 'G' or 'RG'."""
-    from ..competitive.combo import pool
-    from ..competitive.mana import is_filter_source
+    """Whether the coloured pips left after this source pays ``col`` stay payable from floating mana and our other
+    untapped sources, the source being tapped (``exclude``, by name, once) left out. Pips: 'G' or 'RG'. Paid by the
+    shared payer (csi/resources.py, M1): Chrome Mox by its imprint, Gaea's Cradle's mana per creature, filters with
+    their own cost, legendary-only mana only for a legendary spell, Relic of Legends' untapped legends."""
+    from . import resources
     rest = list(need)
     pip = next((x for x in rest if x == col), None) or next((x for x in rest if col in x), None)
     if pip is None:
@@ -52,30 +61,11 @@ def rest_payable(ctx: Context, need: list[str], col: str, exclude: str) -> bool:
     rest.remove(pip)
     if not rest:
         return True
-    sets: list[set[str]] = []
-    for k, n in pool(ctx).items():
-        sets += [{k}] * int(n)
-    skipped = False
-    for perm in ctx.view.me.battlefield:
-        if perm.tapped:
-            continue
-        if exclude and perm.name == exclude and not skipped:
-            skipped = True
-            continue
-        rules = list(perm.rules or [])
-        if rules and is_filter_source(rules):
-            continue
-        if perm.is_creature and perm.summoning_sick and not perm.has("haste"):
-            continue
-        made = source_colours(ctx, perm)
-        if made:
-            sets.append(made)
-
-    def match(i: int, used: frozenset[int]) -> bool:
-        if i == len(rest):
-            return True
-        return any(j not in used and set(rest[i]) & sets[j] and match(i + 1, used | {j}) for j in range(len(sets)))
-    return match(0, frozenset())
+    srcs = resources.read(ctx, relic=True)
+    gone = next((s.key for s in srcs if exclude and s.name == exclude), None)
+    srcs = [s for s in srcs if s.key != gone]
+    cost = resources.Cost(tuple(frozenset(x) for x in rest), 0)
+    return resources.pay(cost, srcs, resources.floating(ctx), legendary=_paying_legendary(ctx)) is not None
 
 
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:

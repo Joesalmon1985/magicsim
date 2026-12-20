@@ -271,8 +271,12 @@ def test_fde3_loop_steps_carry_the_strategic_context():
     runs and only mana and tapped state change, the context is carried with the win search redone; every recorded
     decision is unchanged."""
     a = _kinnan(1)
+    # M1 (csi/resources.py): Basalt Monolith's untap ({3}) is paid with Sol Ring alone, Kinnan's extra {C} counted
+    # (rows 449, 464); the recorded plans also tapped Boseiju (a green source Finale of Devastation wants)
+    old, new = {"choice": "p366", "mana_plan": "p23,p46"}, {"choice": "p366", "mana_plan": "p23"}
     for i in range(446, 471):
         row = _row(f"fde3-{i}")
         d = a.decide(_req(row))
-        assert json.dumps(d.params, sort_keys=True) == json.dumps(row["decision"], sort_keys=True), (i, d.rationale)
+        want = new if row["decision"] == old else row["decision"]
+        assert json.dumps(d.params, sort_keys=True) == json.dumps(want, sort_keys=True), (i, d.rationale)
     assert a.csi_stats.get("loop_light", 0) >= 10, a.csi_stats.get("loop_light")

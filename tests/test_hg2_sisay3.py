@@ -43,7 +43,12 @@ def test_call_paid_g_from_the_mox_and_w_from_savannah():
     cast, prompt = ROWS["g3-33"], ROWS["g3-34"]
     a = _agent(cast, "sisay", CFG)
     d = a.decide(_req(cast, 1))
-    assert d.params == {"choice": "p35"}, d.rationale
+    assert d.params["choice"] == "p35", d.rationale
+    if d.params.get("mana_plan"):
+        # M1 (csi/resources.py): the shared payer reads the Mox's imprint, so the cast carries an exact plan: the
+        # Mox (G) and Savannah's second ability ({W}); no colour prompt is left to answer
+        assert set(d.params["mana_plan"].split(",")) == {"p33", "p231:1"}, d.params
+        return
     assert prompt["decision"] == {"choice": "0"}
     d = a.decide(_req(prompt, 2))
     assert d.params == {"choice": "1"}, d.rationale

@@ -36,28 +36,11 @@ def _sources(ctx: Any) -> tuple[list, list[list]]:
 
 
 def _sources_named(ctx: Any) -> tuple[list, list[list], list[str]]:
-    from ..competitive.combo import pool
-    ouphe = sd.ouphe_out(ctx)
-    haste = sd._haste(ctx)
-    kinnan = sd._kinnan(ctx)
-    pool_units: list = []
-    for c, n in pool(ctx).items():
-        pool_units += [sd.COLOURLESS if c == "C" else sd.Unit(c)] * int(n)
-    out: list[list] = []
-    names: list[str] = []
-    for p in ctx.view.me.battlefield:
-        if p.tapped or sd._restricted(p):
-            continue
-        if p.is_creature and p.summoning_sick and not (haste or p.has("haste")):
-            continue
-        u, _ = sd.perm_units(ctx, p, ouphe=ouphe)
-        if u:
-            out.append(list(u) + (([sd.GENERIC] * len(u)) if kinnan and not p.is_land else []))
-            names.append(p.name)
-    relic = sd.relic_units(ctx, ouphe, now=True)
-    out += [[u] for u in relic]
-    names += ["Relic of Legends"] * len(relic)
-    return pool_units, out, names
+    """(pool units, one unit list per untapped usable source, their names): the shared source model (csi/resources.py,
+    M1), Relic of Legends' legends included, Kinnan's one extra a tap."""
+    from . import resources
+    groups = resources.group_units(resources.read(ctx, relic=True, fetch=True))
+    return resources.pool_units(resources.floating(ctx)), [u for _n, u in groups], [n for n, _u in groups]
 
 
 def untapped_total(ctx: Any) -> int:
@@ -68,9 +51,10 @@ def untapped_total(ctx: Any) -> int:
 
 def _pay_all(units: tuple, plays: list[tuple[str, list, int]]) -> str | None:
     """None when every play pays in turn from ``units``; else the first play that does not."""
+    from .resources import pay_units
     left = tuple(units)
     for name, pips, generic in plays:
-        nxt = sd.pay(left, pips, generic)
+        nxt = pay_units(left, pips, generic)
         if nxt is None:
             return name
         left = nxt
@@ -125,8 +109,9 @@ def check(ctx: Any, n: int, refund: list | None = None) -> tuple[bool, str]:
     plays_all = _plays(ctx, avail)
     units = tuple(pool_units) + tuple(u for x in srcs for u in x)
     plays, left = [], units
+    from .resources import pay_units
     for name, pips, generic in plays_all:           # the plays that fit now, packed in order
-        nxt = sd.pay(left, pips, generic)
+        nxt = pay_units(left, pips, generic)
         if nxt is not None:
             plays.append((name, pips, generic))
             left = nxt
@@ -182,7 +167,7 @@ def vault_answer(spec: Any, ctx: Any) -> list:
         # decks without it. On the tr-r08 records it would also have declined three Blue Farm untaps the valuation
         # took (0ba7 row 158, bbf3 row 240, d618 row 121); not shown to be mistakes, so not changed
         return []
-    back = [sd.COLOURLESS] * 3 + ([sd.GENERIC] if sd._kinnan(ctx) else [])
+    back = [sd.COLOURLESS] * (4 if sd._kinnan(ctx) else 3)     # Kinnan: one more {C} for the tap
     try:
         ok, why = check(ctx, 4, back)
     except Exception as e:  # noqa: BLE001 - the existing answers still decide

@@ -1414,9 +1414,11 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
     return kn.check_win(out, None) if out.deck == "kinnan" else out
 
 
-def next_turn(s: AState, draw: str | None = None) -> AState:
+def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -> AState:
     """Our next turn: everything untaps (one-shots stay spent), a new land drop, and one draw (the known top card,
-    or `draw` when the planner enumerates library cards)."""
+    or `draw` when the planner enumerates library cards). ``extra_turn`` (Final Fortune): the turn follows this one
+    at once, so no opponent draws first and Smothering Tithe makes nothing (tr-r09 seen-11 g01-3416 BlueFarm row 123
+    counted two Tithe Treasures, in place of the two Final Fortune spent, and proved an unpayable Pact + Oracle)."""
     # Rain of Filth's sacrifice sources end with the turn, and the lands sacrificed to them are gone
     sources = tuple(x for x in s.sources + s.tapped if not x.name.endswith(SACRIFICE)
                     and not (x.land and x.name in s.sacrificed))
@@ -1435,7 +1437,7 @@ def next_turn(s: AState, draw: str | None = None) -> AState:
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
     # the opponents' three draw steps before our turn
-    return _tithe_treasures(nxt, 3)
+    return nxt if extra_turn else _tithe_treasures(nxt, 3)
 
 
 def relevant_cards(s: AState, catalogue: Any) -> set[str]:

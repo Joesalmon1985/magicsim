@@ -99,6 +99,11 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
+            from . import payment
+            alt = payment.alternative_cost(self, ctx)
+            if alt:
+                return alt
         if ctx.kind == "choose_ability":
             # every deck: a dual's colour that keeps the rest of the cost payable (colour_pay.py, hg2 game 3)
             from . import colour_pay
@@ -2091,40 +2096,42 @@ class CsiSpecialist(Specialist):
 
     def _untap_plan_from(self, ctx: Context, need: int, keep: set, fl: dict, reserve_green: bool,
                          attackers: bool) -> str | None:
-        from ..competitive.mana import _taps as mana_taps, is_filter_source
-        from ..competitive.specialists import cedh
-        st = cedh(ctx)
-        if st is None:
-            return None
+        """A mana_plan making ``need`` mana for the monolith loop's untap, from floating mana (``fl``) and our other
+        sources, read by the shared model (csi/resources.py, M1): Nyxbloom Ancient triples what a tap makes, Kinnan
+        adds one mana a tap of a nonland source (before M1 one a unit: Sol Ring counted (1 + 1) x 2 = 4, not 3; with
+        Nyxbloom (3 + 1) x 2 = 8, not 7). Filters (Signets) are paid from a land; the monoliths, ``keep`` and two green
+        sources (``reserve_green``) are left alone, creatures and Springleaf Drum unless ``attackers``."""
+        from . import resources
         v = ctx.view
-        taps = mana_taps(v, st.mana)
-        bonus = 1 if any(p.name == kn.KINNAN for p in v.me.battlefield) else 0
         nyx = 3 if any(p.name == kn.NYX for p in v.me.battlefield) else 1
         words = [POOL_WORDS[k] for k, n in fl.items() for _ in range(n)]
-        lands, others, filters = [], [], []
-        greens_kept = 0
-        for p in v.me.battlefield:
-            if p.tapped or p.name in (kn.BASALT, kn.GRIM) or str(p.id) in keep:
-                continue
-            if p.is_creature and p.summoning_sick:
+        perms = {str(p.id): p for p in v.me.battlefield}
+        by: dict[str, list] = {}
+        for src in resources.read(ctx):
+            p = perms.get(src.id)
+            if p is None or p.name in (kn.BASALT, kn.GRIM) or src.id in keep or src.spend:
                 continue
             if not attackers and (p.is_creature or p.name == kn.DRUM):
                 continue
-            rules = p.rules or (p.card or {}).get("rules") or []
-            per = nyx + (0 if p.is_land else bonus)
-            if is_filter_source(rules):
-                m = re.search(r"add ((?:\{[wubrgc]\})+)", " ".join(rules), re.I)
-                filters.append((str(p.id), per * (len(re.findall(r"\{", m.group(1))) if m else 1)))
-                continue
-            opts = taps.get(p.id) or []
+            by.setdefault(src.id, []).append(src)
+        lands, others, filters = [], [], []
+        greens_kept = 0
+        for p in v.me.battlefield:
+            opts = by.get(str(p.id)) or []
             if not opts:
                 continue
-            if reserve_green and greens_kept < 2 and any("G" in u.colors for o in opts for u in o.units):
+            plain = [o for o in opts if not o.cost.total]
+            if not plain:
+                f = max(opts, key=lambda o: len(o.units))
+                if f.cost.total == 1 and not f.cost.pips:
+                    filters.append((f.entry, nyx * len(f.units) + (1 if f.extra else 0)))
+                continue
+            if reserve_green and greens_kept < 2 and any("G" in u for o in plain for u in o.units):
                 greens_kept += 1
                 continue
-            o = min(opts, key=lambda o: (o.pain, -len(o.units)))
-            entry = f"{p.id}:{o.index}" if len(opts) > 1 else str(p.id)
-            (lands if p.is_land and not p.is_creature else others).append((o.pain, entry, per * len(o.units)))
+            o = min(plain, key=lambda o: (o.life > 0, -len(o.units)))
+            n = nyx * len(o.units) + (1 if o.extra else 0)
+            (lands if p.is_land and not p.is_creature else others).append((o.life > 0, o.entry, n))
         lands.sort()
         others.sort(key=lambda t: (t[0], -t[2]))
         plan: list[str] = []
@@ -3497,7 +3504,8 @@ def _extra_turn_win(s: AState, V, cat) -> str:
     hand = list(paid.hand)
     if "Final Fortune" in hand:
         hand.remove("Final Fortune")
-    after = next_turn(replace(paid, hand=tuple(hand), graveyard=paid.graveyard | {"Final Fortune"}), None)
+    after = next_turn(replace(paid, hand=tuple(hand), graveyard=paid.graveyard | {"Final Fortune"}), None,
+                      extra_turn=True)
     w = V.win(after)
     return w.won if w.won and w.risk == 0 else ""
 

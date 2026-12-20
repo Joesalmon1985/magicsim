@@ -7,7 +7,7 @@ of Madara + Gaea's Cradle; The Unbeatable Squirrel Girl with Enduring Vitality a
 for other things or not at all. This module works backwards from the deck's wins (data/csi/rogthras-lines.toml,
 docs/cedh/training/ROGTHRAS-LINES.md):
 
-* engines: ``witness_snap_cradle`` (N - 4 green an iteration), ``oboro_talon_cradle`` (N - 5, N - 4 with Training
+* engines: ``witness_snap_cradle`` (N - 4 green an iteration once Witness is paid off Gaea's Cradle, else N - 5), ``oboro_talon_cradle`` (N - 5, N - 4 with Training
   Grounds or Biomancer's Familiar), ``squirrel_vitality_shangchi`` (S - 4 an activation, S doubles);
 * finishers: Finale of Devastation with X >= 10 (+X/+X and haste), Samut, Hazoret's Champion (haste) with Squirrel
   Girl's army, and the Thrasios dig (unbounded mana into draws: honest about not being a verified win).
@@ -293,6 +293,48 @@ def fix_taps(view, taps: dict[str, list]) -> dict[str, list]:
     return out
 
 
+def read_taps(ctx: Context) -> dict[str, list]:
+    """Our untapped usable mana sources in the shape the lines read (source id -> its mana abilities as
+    competitive.mana._Tap), from the shared source model (csi/resources.py, M1): Gaea's Cradle as one {G} a creature,
+    Chrome Mox by its imprint, Mox Amber by our legends, no source under Collector Ouphe or a "can't use activated
+    abilities", summoning sickness with Samut / Shang-Chi's ability haste, Treasures. Filters (Talon Gates' {1}
+    line) are left out: a tap here costs nothing but the tap and life."""
+    from . import resources
+    from ..competitive.mana import Unit, _Tap
+    out: dict[str, list] = {}
+    for s in resources.read(ctx):
+        if not s.id or s.cost.total or not s.units:
+            continue
+        sid, _, idx = s.entry.partition(":")
+        restricted = {"other": "creature_type"}.get(s.spend, s.spend)
+        units = [Unit(sid, frozenset(u), restricted) for u in s.units]
+        out.setdefault(sid, []).append(_Tap(sid, int(idx) if idx else 0, 2 if idx else 1, units, s.life > 0))
+    return out
+
+
+def _sources(b: "Board") -> list:
+    """``b.taps`` as the shared payer's sources (one per tap option; the permanent is the group)."""
+    from . import resources
+    out = []
+    for sid, opts in b.taps.items():
+        for k, t in enumerate(opts):
+            units = tuple(frozenset(u.colors) for u in t.units)
+            if not units:
+                continue
+            spend = {"creature_type": "other"}.get(t.units[0].restricted, t.units[0].restricted)
+            entry = f"{t.source_id}:{t.index}" if t.n_abilities > 1 else str(t.source_id)
+            p = b.perms.get(str(sid))
+            heads = [str(r).lower().split(":", 1)[0] for r in (p.rules or [] if p is not None else [])
+                     if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()]
+            sac = any("sacrifice" in h for h in heads)
+            crew = any("tap an untapped creature" in h for h in heads)     # Springleaf Drum: after plain sources
+            out.append(resources.Source(id=str(sid), name=str(getattr(p, "name", sid)), entry=entry, units=units,
+                                        group=str(sid), life=1 if t.pain else 0, sac=sac, spend=spend,
+                                        prompt=len(units) == 1 and len(units[0]) > 1, index=k,
+                                        rank=(1,) if crew else ()))
+    return out
+
+
 # opposing static effects in the four pod lists (decks/benchmark/cedh-pod-v1/*.txt) that change what our lines can
 # do on our own turn: Deafening Silence and Lavinia, Azorius Renegade (Sisay), Opposition Agent (BlueFarm), Collector
 # Ouphe (RogThras mirror: artifacts' mana abilities, already left out of the payer). Grand Abolisher and Voice of
@@ -339,7 +381,6 @@ def noncreature_ok(b: Board, card: str, x: int = 0) -> str:
 
 
 def read_board(ctx: Context, budget: int) -> Board:
-    from ..competitive.mana import _taps, build_plan
     from .combat import blockers_of
     view = ctx.view
     me = view.me
@@ -353,10 +394,7 @@ def read_board(ctx: Context, budget: int) -> Board:
     library = set(getattr(getattr(st, "zones", None), "library_assumed", set()) or set())
     if not command:
         command = {n for n in (me.commanders or []) if n not in bf}
-    plan = getattr(st, "mana", None) if st is not None else None
-    if plan is None:
-        plan = build_plan(view, ctx.catalogue)
-    taps = fix_taps(view, _taps(view, plan))
+    taps = read_taps(ctx)
     names = set(bf)
     squirrels = sum(1 for p in me.battlefield if p.is_creature and ("Squirrel" in (p.subtypes or set())
                                                                     or "Squirrel" in p.name or p.name == GIRL))
@@ -397,120 +435,30 @@ class Payment:
 def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool = False, prefer: tuple[str, ...] = (),
         avoid: set[str] = frozenset(), pool: Counter | None = None, used: set[str] | None = None,
         x: int = 0, fresh: Counter | None = None) -> Payment | None:
-    """An explicit payment of ``cost`` from the pool, then untapped sources: coloured pips first (the narrowest
-    source), generic from the pool (colourless first), then sources listed in ``prefer`` (Gaea's Cradle while
-    Witness is on the battlefield), then single-mana painless sources. Restricted mana (Shang-Chi's two: creature
-    abilities only; Delighted Halfling's colour: legendary spells only) is used only where it is allowed. A tap
-    making more than needed floats the rest (green for an any-colour unit). None when the cost cannot be paid."""
-    from ..competitive.mana import parse_cost
-    c = parse_cost(cost, x_value=x)
-    generic = c.generic
-    pips = sorted(c.pips, key=len)
-    pool_in, used_in = pool, used
-    pool = Counter(pool if pool is not None else b.pool)
-    floating = Counter(pool)                # mana already in the pool: paid by naming it (pool words)
-    pool.update(fresh or {})                # mana from taps already in the plan (forced entries): no words
-    used = set(used or ())
-    words: list[str] = []
-    entries: list[str] = []
-    colours: list[str] = []
-
-    def options(sid: str):
-        out = []
-        for t in b.taps.get(sid, []):
-            units = _usable(t.units, creature_ability, legendary)
-            if units:
-                out.append((t, units))
-        return out
-
-    def tap(sid: str, want: str | None) -> bool:
-        opts = options(sid)
-        if want is not None:
-            opts = [(t, u) for t, u in opts if any(want in x.colors for x in u)]
-        if not opts:
-            return False
-        t, units = min(opts, key=lambda tu: (tu[0].pain, len(tu[1]) if want else -len(tu[1])))
-        entry = f"{t.source_id}:{t.index}" if t.n_abilities > 1 else str(t.source_id)
-        used.add(sid)
-        entries.append(entry)
-        made = []
-        for u in units:
-            col = want if (want and want in u.colors and want not in made) else (
-                "G" if "G" in u.colors else ("C" if "C" in u.colors else sorted(u.colors)[0]))
-            made.append(col)
-        if len(units) == 1 and len(units[0].colors) > 1:
-            colours.append(made[0])
-        for col in made:
-            pool[col] += 1
-        return True
-
-    def free(sid: str) -> bool:
-        return sid not in used and sid not in avoid and sid in b.taps
-
-    for pip in pips:
-        col = next((k for k in sorted(pip) if pool[k] > 0), None)
-        if col is None:
-            cands = [sid for sid in b.taps if free(sid) and any(any(ch in u.colors for ch in pip)
-                                                               for _t, units in options(sid) for u in units)]
-            cands.sort(key=lambda sid: (sid not in prefer, min((t.pain for t in b.taps[sid]), default=False),
-                                        max(len(u.colors) for t in b.taps[sid] for u in t.units),
-                                        -max((len(t.units) for t in b.taps[sid]), default=1)))
-            want = next(iter(sorted(pip)))
-            done = False
-            for sid in cands:
-                for ch in sorted(pip):
-                    if tap(sid, ch):
-                        want, done = ch, True
-                        break
-                if done:
-                    break
-            if not done:
-                return None
-            col = want if pool[want] > 0 else next((k for k in sorted(pip) if pool[k] > 0), None)
-            if col is None:
-                return None
-            pool[col] -= 1
-            continue
-        pool[col] -= 1
-        if floating[col] > 0:
-            floating[col] -= 1
-            words.append(POOL_WORDS[col])
-    need = generic
-    while need > 0:
-        col = next((k for k in ["C"] + sorted("WUBRG", key=lambda k: -pool[k]) if pool[k] > 0), None)
-        if col is not None:
-            pool[col] -= 1
-            if floating[col] > 0:
-                floating[col] -= 1
-                words.append(POOL_WORDS[col])
-            need -= 1
-            continue
-        cands = [sid for sid in b.taps if free(sid) and options(sid)]
-        if not cands:
-            return None
-        cands.sort(key=lambda sid: (sid not in prefer, min(t.pain for t in b.taps[sid]),
-                                    0 if max(len(u) for _t, u in options(sid)) <= need else 1,
-                                    -max(len(u) for _t, u in options(sid))))
-        before = sum(pool.values())
-        if not tap(cands[0], None) or sum(pool.values()) <= before:
-            return None
-        k = min(need, sum(pool.values()) - before)
-        for _ in range(k):
-            col = next(c2 for c2 in ["C"] + sorted("WUBRG", key=lambda k2: -pool[k2]) if pool[c2] > 0)
-            pool[col] -= 1
-        need -= k
+    """An explicit payment of ``cost`` from the pool, then untapped sources, by the shared payer (csi/resources.py,
+    M1: exact pip matching; painless, narrow sources first; ``prefer`` first, e.g. Gaea's Cradle while Witness is on
+    the battlefield). Restricted mana (Shang-Chi's two: creature abilities only; Delighted Halfling's colour:
+    legendary spells only) is used only where it is allowed. A tap making more than needed floats the rest.
+    ``fresh``: mana from taps already in the plan (no pool words). None when the cost cannot be paid."""
+    from . import resources
+    used_in = set(used or ())
+    p = resources.pay(cost, _sources(b), pool if pool is not None else b.pool, exclude=used_in | set(avoid),
+                      creature_ability=creature_ability, legendary=legendary, prefer=prefer, x=x, fresh=fresh)
+    if p is None:
+        return None
+    tapped = set(p.used)
     # Springleaf Drum ('{T}, Tap an untapped creature you control') needs a creature this plan does not tap for mana:
     # tr-r04 b074 RogThras1 rows 115-117, 153-155, 404 planned Drum with every creature as Cryptolith Rite mana and
     # Nature's Rhythm was cancelled after its X three turns running
-    crew = [sid for sid in used if sid in b.perms and any("tap an untapped creature" in str(r).lower()
-                                                          for r in (b.perms[sid].rules or []))]
+    crew = [sid for sid in tapped if sid in b.perms and any("tap an untapped creature" in str(r).lower()
+                                                            for r in (b.perms[sid].rules or []))]
     if crew:
-        free_creatures = [q for sid2, q in b.perms.items() if q.is_creature and not q.tapped and sid2 not in used]
+        free_creatures = [q for sid2, q in b.perms.items() if q.is_creature and not q.tapped
+                          and sid2 not in tapped | used_in]
         if len(free_creatures) < len(crew):
             return pay(b, cost, creature_ability=creature_ability, legendary=legendary, prefer=prefer,
-                       avoid=set(avoid) | set(crew), pool=pool_in, used=used_in, x=x, fresh=fresh)
-    # the words of pips paid by fresh taps are implicit: the tap entries pay them
-    return Payment(words, entries, +pool, used, colours)
+                       avoid=set(avoid) | set(crew), pool=pool, used=used, x=x, fresh=fresh)
+    return Payment(list(p.words), list(p.entries), +Counter(p.left), used_in | tapped, list(p.colours))
 
 
 # ---- engines -----------------------------------------------------------------------------------------------------------
@@ -569,8 +517,10 @@ def engines(b: Board) -> list[Engine]:
         lock = f"Lavinia: Snap's mana value 2 above our {lk['lavinia']} lands"
     if b.has(CRADLE) and (w_bf or w_hand) and snap_ok and blue is not None:
         nn = n + (0 if w_bf else 1)
-        why = lock or ("" if nn >= 5 else f"{nn} creatures: an iteration nets {nn - 4} (Cradle needs 5)")
-        out.append(Engine("witness_snap_cradle", nn - 4 >= 1 and not lock, nn - 4, why=why))
+        net = nn - 4 if witness_off_cradle(b, blue) else nn - 5
+        why = lock or ("" if net >= 1 else f"{nn} creatures: an iteration nets {net}" + (
+            " (Cradle needs 5)" if net == nn - 4 else " (Witness is paid by tapping Cradle: Cradle needs 6)"))
+        out.append(Engine("witness_snap_cradle", net >= 1 and not lock, net, why=why))
     else:
         miss = [x for x, ok in ((WITNESS, w_bf or w_hand), (SNAP, snap_ok), (CRADLE, b.has(CRADLE)),
                                 ("a blue land", blue is not None)) if not ok]
@@ -595,6 +545,36 @@ def engines(b: Board) -> list[Engine]:
                                 ("Shang-Chi or Samut, Hazoret's Champion", b.ability_haste)) if not ok]
         out.append(Engine("squirrel_vitality_shangchi", False, 0, why="missing " + ", ".join(miss)))
     return out
+
+
+def witness_off_cradle(b: Board, blue=None) -> bool:
+    """Whether the Witness loop reaches its N - 4 phase: Snap taps Gaea's Cradle with Eternal Witness on the
+    battlefield (N green) and Witness is paid from the pool or other sources. Otherwise Witness is paid by tapping
+    Cradle while it is on the stack (N - 1 green) and Snap from the pool, every iteration: N - 5 (tr-r08fix-int
+    g03-29e9 RogThras rows 1534-1586: Snap on 'GREEN, Island', Witness on 'GREEN, Gaea's Cradle', the pool stuck at
+    1-2 green). Once Witness is paid off Cradle the pool keeps it so (each iteration nets N - 4 >= 1 more)."""
+    blue = blue if blue is not None else _blue_land(b)
+    cid = _cradle_id(b)
+    keep = {x for x in (cid, str(blue.id) if blue is not None else "") if x}
+    if b.has(WITNESS) and cid in b.taps:
+        # Snap next, Cradle untapped: its N green (less Snap's {1}) and the pool pay Witness
+        return sum(b.pool.values()) + b.creatures - 1 >= 3
+    # Witness to cast (from hand, or after a Snap paid from the pool): {1}{G}{G} without Cradle or the blue land,
+    # plus Snap's {1} first when Witness is still on the battlefield
+    cost = "{2}{G}{G}" if b.has(WITNESS) else "{1}{G}{G}"
+    return pay(b, cost, avoid=keep) is not None
+
+
+def witness_payment(b: Board) -> Payment | None:
+    """Eternal Witness's {1}{G}{G}: off Gaea's Cradle and the blue land when the pool and other sources pay (Snap
+    then taps Cradle with Witness on the battlefield), otherwise Cradle first, the blue land (Snap's {U}) last
+    (witness_off_cradle)."""
+    blue = _blue_land(b)
+    cid = _cradle_id(b)
+    keep = {x for x in (cid, str(blue.id) if blue is not None else "") if x}
+    bid = {str(blue.id)} if blue is not None else set()
+    return pay(b, "{1}{G}{G}", avoid=keep) or pay(b, "{1}{G}{G}", avoid=bid, prefer=(cid,)) or \
+        pay(b, "{1}{G}{G}", prefer=(cid,))
 
 
 def chatter_kick(b: Board) -> Step | None:
@@ -1195,7 +1175,7 @@ def engine_step(b: Board, line: str) -> Step | str:
             c = b.castable(WITNESS)
             if c is None:
                 return "Eternal Witness is not offered"
-            p = pay(b, "{1}{G}{G}", prefer=(_cradle_id(b),))
+            p = witness_payment(b)
             if p is None:
                 return "Eternal Witness's {1}{G}{G} cannot be paid"
             return Step("witness", c, p, "cast Eternal Witness, return Snap", names=[SNAP])
@@ -3233,7 +3213,10 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             mem["untap"] = {"turn": ctx.view.turn, "target": u.targets[0], "card": str(u.choice.get("name") or ""),
                             "done": False}
             return done(act_of(u.choice, u.payment), f"{u.text}: more mana for Thrasios draws", "untap for digs")
-        p = pay(b, "{4}", creature_ability=True)
+        # the target line's reserve kept where possible (M1 replay of tr-r08fix-int g03-29e9 row 189: the shared
+        # payer's narrow-first order tapped Island, the Witness loop's only blue land, with Snap cast seven rows later)
+        p = pay_outside(b, best.line, "{4}", creature_ability=True) if best is not None else \
+            pay(b, "{4}", creature_ability=True)
         if p is not None:
             return done(act_of(c, p), "Thrasios: dig for the missing pieces with spare mana", "Thrasios draw")
     _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next="nothing in hand advances a line")))
