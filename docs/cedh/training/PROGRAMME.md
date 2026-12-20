@@ -98,6 +98,33 @@ before. `--size 48` is the old layout: rounds 1-7 regenerate their manifests ide
 - **Human benchmark 2**: `human_goldfish.py select --round ... --include-slow-wins --build <tag> --set v2`, then
   `baseline` (AI-only full games on the pinned build), see `docs/cedh/HUMAN-GOLDFISH.md`.
 
+## Round layout v5 (goldfish only)
+
+Owner brief `docs/briefs/goldfish-architecture-v5.md` section 8. A round is 24 goldfish games, no interactive games and
+no duplicate pods: every game has one BlueFarm, Kinnan, RogThras and Sisay. Run with
+`scripts/train_round.py --round tr-r09 --seed R --number 9 --layout gf24` (`--manifest-only` to check).
+
+- **Seats.** A deal is (game seed, seat order); the seat order is the base order BlueFarm, Kinnan, RogThras, Sisay
+  rotated left by k = 0..3. The 12 seen deals take each k three times and so do the 12 unseen ones, so every deck sits
+  in every seat 6 times (the manifest records `seat_balance`).
+- **Cells.** One 1-game cell per deal (`gf24-seen-NN`, `gf24-fresh-NN`, alternating, so a partial round stays balanced).
+  The sim plays the deal's own game seed (`COMMANDER_LAB_GAME_SEEDS`, `commander_lab/sim.py`); seat rotation by the sim is
+  off. PYTHONHASHSEED=0 and COMMANDER_LAB_DETERMINISTIC=1 apply as before, so the same seed replays the same game.
+- **Seen deals (chosen per round, recorded in the manifest as `seen_from`, `seen_rule` and each game's `origin`).**
+  Pool: the earlier rounds named by `--seen-from` (default: every earlier round of the series, newest first, so the
+  previous round first; tr-r08 for tr-r09). From each, its goldfish single-pod games (one of each deck), that round's
+  unseen deals before its seen ones, a game seed counted once. Walk the pool and take a deal while its seat rotation has
+  been taken fewer than 3 times, until there are 12. Deals keep the seed and seats they were played with. A gf24 round
+  is itself a source (its 24 deals qualify), so round n+1 reuses round n's deals (its unseen ones first). Only
+  deals actually played and reviewed belong in the named rounds.
+- **Unseen deals.** Game seeds 1-12 of `Random(R*100 + 50)`, R the newly registered seed (docs/cedh/seeds.md), seat
+  rotation (i + N) % 4.
+- **Replay.** `--replay-of tr-r09 --round tr-r09b` plays that round's exact 24 deals and seats (any round layout) under the
+  new id; `--seed`/`--number` default to the source's. Use it to replay the same 24 games after an improvement and compare
+  seed by seed.
+- Layouts v3 (`--size 48`), v4 (default) and `--eval` are unchanged; rounds 1-8 regenerate identically.
+  Tests: `tests/test_rounds_v5.py`.
+
 ## The cycle
 
 1. Tag the validated build `tp-bN`.

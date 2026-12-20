@@ -39,6 +39,18 @@ index and rotates the written seat order left by game_index % 4 when rotate_seat
     --eval only (unseen): gf-eval-single R*100+1 and ia-eval-single R*100+2, 12 games each (rotate); dup pairing p twice:
     gf R*100+10+p (rotation N) and R*100+30+p (rotation N+2), ia R*100+20+p and R*100+40+p, 1 game each.
 
+LAYOUT gf24 (methodology v5, docs/briefs/goldfish-architecture-v5.md section 8; PROGRAMME.md "Round layout v5"):
+    --layout gf24        24 goldfish games, every one a single pod with one of each deck (no duplicate pods). A deal is
+                         (game seed, seat order); each game is its own 1-game cell played with the game seed forced
+                         (COMMANDER_LAB_GAME_SEEDS). The seat order of a deal is BASE_ORDER rotated left by k (k = 0..3):
+                         each deck sits in each seat 6 times over the round. 12 deals are SEEN (already played: chosen
+                         from earlier rounds' goldfish single-pod games, see seen_deals), 12 are UNSEEN: game i of
+                         Random(R*100+50) (R = --seed, a newly registered seed), seat rotation (i + N) % 4.
+    --seen-from IDS     comma-separated round ids, newest first, to pick seen deals from (default: every earlier round
+                         tr-rNN of the same series, newest first). A gf24 round is itself a source: its 24 deals count.
+    --replay-of ROUND   replay ROUND's exact deals and seats (every game of its manifest, any layout) under the new
+                         --round id; --seed/--number default to the source's.
+
 Files: runs/<round>/cfg/<cell>.toml, runs/<round>/manifest.json (written before anything is launched),
 runs/<round>/logs/<cell>.log; the sims' run folders are runs/<round>-<cell>/ (glob runs/<round>-*).
 
@@ -54,6 +66,7 @@ Only processes this script started are ever stopped (Ctrl-C ends this script's o
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import os
 import random
@@ -216,8 +229,121 @@ def cell_defs(seed: int, number: int, size: int = 24, eval_: bool = False) -> li
     raise SystemExit(f"--size must be 24 or 48, not {size}")
 
 
-def layout_of(size: int, eval_: bool) -> str:
+def layout_of(size: int, eval_: bool, layout: str = "default") -> str:
+    if layout in ("gf24", "replay"):
+        return layout
     return "v4-eval48" if eval_ else ("v3-48" if size == 48 else "v4-24")
+
+
+# ---------------------------------------------------------------- methodology v5: the 24-game goldfish layout
+
+GF24_SEEN = 12
+GF24_FRESH_BASE = 50      # unseen deals: Random(R*100 + 50); 1-30 are taken by the v3/v4 cells
+ROUND_SEEDS = {n: 1717 + n for n in range(1, 9)}   # the registered seed of tr-r01..tr-r08 (docs/cedh/seeds.md)
+
+
+def seat_rotation(seat_decks: list[str]) -> int:
+    """k such that seat_decks == rot(BASE_ORDER, k)."""
+    for k in range(len(BASE_ORDER)):
+        if rot(BASE_ORDER, k) == list(seat_decks):
+            return k
+    raise ValueError(f"{seat_decks} is not a rotation of {BASE_ORDER}")
+
+
+def round_number(round_id: str) -> tuple[str, int] | None:
+    m = re.match(r"^(.*?)(\d+)$", round_id)
+    return (m.group(1), int(m.group(2))) if m else None
+
+
+def round_games(round_id: str) -> list[dict]:
+    """The manifest games of an earlier round: its manifest if runs/ holds it, else regenerated (rounds 1-8)."""
+    mp = RUNS / round_id / "manifest.json"
+    if mp.exists():
+        return json.loads(mp.read_text(encoding="utf-8"))["games"]
+    rn = round_number(round_id)
+    if rn and rn[1] in ROUND_SEEDS:
+        return manifest_games(cell_defs(ROUND_SEEDS[rn[1]], rn[1], size=48 if rn[1] < 8 else 24), round_id)
+    raise SystemExit(f"no manifest for round {round_id} under {RUNS} and it is not a regenerable round (1-8)")
+
+
+def default_seen_from(round_id: str, number: int) -> list[str]:
+    rn = round_number(round_id)
+    prefix = rn[0] if rn else round_id
+    width = len(round_id) - len(prefix)
+    return [f"{prefix}{n:0{width}d}" for n in range(number - 1, 0, -1)]
+
+
+def deal_pool(round_ids: list[str]) -> list[dict]:
+    """Candidate seen deals, in preference order: per round (newest first as given) the goldfish single-pod games with
+    one of each deck, a gf24/replay round's previously unseen deals before its seen ones; duplicates (same game seed)
+    dropped. Each deal: {game_seed, seat_decks, origin}."""
+    pool, seen_seeds = [], set()
+    for rid in round_ids:
+        games = [g for g in round_games(rid) if g["mode"] == "gf" and sorted(deck_of(x) for x in g["seats"]) == sorted(BASE_ORDER)]
+        games = [g for g in games if g["table"] == "single"]
+        games.sort(key=lambda g: g["seeds"] != "fresh")        # stable: unseen-in-that-round first
+        for g in games:
+            if g["game_seed"] in seen_seeds:
+                continue
+            seen_seeds.add(g["game_seed"])
+            pool.append({"game_seed": g["game_seed"], "seat_decks": [deck_of(x) for x in g["seats"]],
+                         "origin": {"round": rid, "cell": g["cell"], "game_index": g["game_index"]}})
+    return pool
+
+
+def seen_deals(pool: list[dict], count: int = GF24_SEEN) -> list[dict]:
+    """The seen rule: walk the pool in order; take a deal if its seat rotation has been taken fewer than count/4 times.
+    Keeps the deals as played (same seed, same seats) while balancing the seats."""
+    cap = count // len(BASE_ORDER)
+    taken, per_k = [], Counter()
+    for d in pool:
+        k = seat_rotation(d["seat_decks"])
+        if per_k[k] < cap:
+            per_k[k] += 1
+            taken.append(dict(d, rotation=k))
+        if len(taken) == count:
+            return taken
+    raise SystemExit(f"only {len(taken)} balanced seen deals in the pool ({dict(per_k)}); add earlier rounds with --seen-from")
+
+
+def cell_defs_gf24(seed: int, number: int, seen: list[dict]) -> list[dict]:
+    """24 one-game cells: the 12 seen deals, then 12 unseen deals from Random(seed*100+50). Cells alternate seen/unseen
+    so a partial round is balanced; game_seed is forced on the sim."""
+    rng = random.Random(seed * 100 + GF24_FRESH_BASE)
+    fresh = []
+    for i in range(GF24_SEEN):
+        k = (i + number) % len(BASE_ORDER)
+        fresh.append({"game_seed": rng.randrange(2**31), "seat_decks": rot(BASE_ORDER, k), "rotation": k,
+                      "origin": {"seed": seed * 100 + GF24_FRESH_BASE, "draw": i}})
+    out = []
+    for i in range(GF24_SEEN):
+        for kind, d in (("seen", seen[i]), ("fresh", fresh[i])):
+            out.append(_deal_cell(f"gf24-{kind}-{i + 1:02d}", f"gf24-{kind}", "gf", kind, d["seat_decks"],
+                                  list(d["seat_decks"]), d["game_seed"], d["origin"]))
+    for c in out:
+        check_names(c["seat_names"])
+    return out
+
+
+def _deal_cell(cid: str, group: str, mode: str, seeds: str, decks: list[str], names: list[str], game_seed: int,
+               origin: dict) -> dict:
+    comp = "+".join(BASE_ORDER) if sorted(decks) == sorted(BASE_ORDER) else "+".join(decks)
+    return {"id": cid, "group": group, "mode": mode, "seeds": seeds, "table": "single", "composition": comp,
+            "pairing": None, "games": 1, "run_seed": game_seed, "game_seed": game_seed, "rotate_seats": False,
+            "seat_decks": decks, "seat_names": names, "origin": origin}
+
+
+def cell_defs_replay(source_id: str) -> list[dict]:
+    """One 1-game cell per game of the source round: its exact game seed and seating."""
+    out = []
+    for g in round_games(source_id):
+        names = list(g["seats"])
+        out.append(_deal_cell(f"rp-{g['cell']}-g{g['game_index'] + 1}", f"rp-{g['group']}", g["mode"], g["seeds"],
+                              [deck_of(n) for n in names], names, g["game_seed"],
+                              {"round": source_id, "cell": g["cell"], "game_index": g["game_index"]}))
+    for c in out:
+        check_names(c["seat_names"])
+    return out
 
 
 def check_names(names: list[str]) -> None:
@@ -258,6 +384,8 @@ def manifest_games(cells: list[dict], round_id: str) -> list[dict]:
     for c in cells:
         rng = random.Random(c["run_seed"])
         seeds = [rng.randrange(2**31) for _ in range(c["games"])]
+        if "game_seed" in c:                                      # a chosen deal (gf24, replay): one forced game seed
+            seeds = [c["game_seed"]]
         class _S:                                                 # seating_for only reorders
             def __init__(self, name): self.name = name
         for idx in range(c["games"]):
@@ -265,7 +393,7 @@ def manifest_games(cells: list[dict], round_id: str) -> list[dict]:
             games.append({"cell": c["id"], "group": c["group"], "mode": c["mode"], "seeds": c["seeds"],
                           "table": c["table"], "composition": c["composition"], "pairing": c["pairing"],
                           "run_seed": c["run_seed"], "game_index": idx, "game_seed": seeds[idx], "seats": seats,
-                          "run_id": f"{round_id}-{c['id']}"})
+                          "run_id": f"{round_id}-{c['id']}", **({"origin": c["origin"]} if "origin" in c else {})})
     return games
 
 
@@ -340,6 +468,10 @@ def run_cells(round_id: str, cells: list[dict], max_games: int, port_base: int, 
                 # ... and no wall-clock limit decides a game action (planner cuts, Kinnan's dig): counted instead
                 # (commander_lab/replay_mode.py); COMMANDER_LAB_DETERMINISTIC=0 in the environment restores wall time
                 env.setdefault("COMMANDER_LAB_DETERMINISTIC", "1")
+                if "game_seed" in c:
+                    env["COMMANDER_LAB_GAME_SEEDS"] = str(c["game_seed"])
+                else:
+                    env.pop("COMMANDER_LAB_GAME_SEEDS", None)
                 run_dir = RUNS / f"{round_id}-{c['id']}"
                 set_aside(round_dir, run_dir)
                 c = dict(c, concurrency=slots if c["table"] == "single" else 1)
@@ -381,8 +513,12 @@ def summary_line(round_id: str, games: list[dict]) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--round", required=True, help="round id and run-id prefix, e.g. tr-r01")
-    ap.add_argument("--seed", type=int, required=True, help="the round's registered seed R")
-    ap.add_argument("--number", type=int, required=True, help="round number N (1 for the first round)")
+    ap.add_argument("--seed", type=int, help="the round's registered seed R (required unless --replay-of)")
+    ap.add_argument("--number", type=int, help="round number N, 1 for the first round (required unless --replay-of)")
+    ap.add_argument("--layout", choices=("default", "gf24"), default="default",
+                    help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5)")
+    ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
+    ap.add_argument("--replay-of", help="replay this round's exact deals and seats under the new --round id")
     ap.add_argument("--max-games", type=int, default=4, help="games in progress at once (a single cell uses min(this, 4))")
     ap.add_argument("--only", help="comma-separated cell ids (or group names such as gf-seen-dup) to run")
     ap.add_argument("--manifest-only", action="store_true", help="write the configs and manifest, launch nothing")
@@ -409,13 +545,38 @@ def main() -> None:
         if not a.manifest_only:
             raise SystemExit("--runs-dir is for --manifest-only dry runs (the sims write to runs/ themselves)")
         RUNS = a.runs_dir
-    layout = layout_of(a.size, a.eval_)
-    if is_eval_round(a.number) and not a.eval_:
+    if a.replay_of:
+        if a.layout != "default" or a.eval_ or a.seen_from:
+            raise SystemExit("--replay-of replays an existing round as is: no --layout, --eval or --seen-from")
+        src = RUNS / a.replay_of / "manifest.json"
+        sm = json.loads(src.read_text(encoding="utf-8")) if src.exists() else None
+        rn = round_number(a.replay_of)
+        a.seed = a.seed if a.seed is not None else (sm["seed"] if sm else ROUND_SEEDS.get(rn[1] if rn else 0))
+        a.number = a.number if a.number is not None else (sm["number"] if sm else (rn[1] if rn else None))
+    if a.seed is None or a.number is None:
+        raise SystemExit("--seed and --number are required (except with --replay-of)")
+    layout = layout_of(a.size, a.eval_, "replay" if a.replay_of else a.layout)
+    if layout == "gf24" and a.eval_:
+        raise SystemExit("--layout gf24 and --eval are separate layouts")
+    if layout in ("gf24", "replay"):
+        pass                                     # no evaluation-round nag: the v5 rounds are goldfish training rounds
+    elif is_eval_round(a.number) and not a.eval_:
         print(f"WARNING: round {a.number} is an evaluation round (every {EVAL_EVERY}th): the 48-game unseen-only "
               f"evaluation is --eval; this one plays layout {layout}.", file=sys.stderr)
     if a.eval_ and not is_eval_round(a.number):
         print(f"note: round {a.number} is not a fifth round; --eval used anyway.", file=sys.stderr)
-    cells = cell_defs(a.seed, a.number, a.size, a.eval_)
+    seen_meta = None
+    if a.replay_of:
+        cells = cell_defs_replay(a.replay_of)
+    elif layout == "gf24":
+        src_ids = [x.strip() for x in a.seen_from.split(",") if x.strip()] if a.seen_from else default_seen_from(a.round, a.number)
+        chosen = seen_deals(deal_pool(src_ids))
+        cells = cell_defs_gf24(a.seed, a.number, chosen)
+        seen_meta = {"seen_from": src_ids, "fresh_seed": a.seed * 100 + GF24_FRESH_BASE,
+                     "seen_rule": "walk the pool (rounds newest first; per round goldfish single-pod games, that round's unseen "
+                                  "deals first; same game seed once); take a deal while its seat rotation has been taken < 3 times"}
+    else:
+        cells = cell_defs(a.seed, a.number, a.size, a.eval_)
     round_dir = RUNS / a.round
     (round_dir / "cfg").mkdir(parents=True, exist_ok=True)
     for c in cells:
@@ -433,13 +594,22 @@ def main() -> None:
     extra = {}
     if layout != "v3-48":        # rounds 1-7 manifests keep their original keys
         extra = {"layout": layout, "size": len(games), "eval": a.eval_, "eval_round": is_eval_round(a.number)}
+        if layout in ("gf24", "replay"):
+            extra["size"] = len(games)
+            extra["eval_round"] = False
+        if layout == "gf24":
+            extra.update(seen_meta)
+            extra["seat_balance"] = {d: dict(Counter(g["seats"].index(d) for g in games)) for d in BASE_ORDER}
+        if layout == "replay":
+            extra["replay_of"] = a.replay_of
         if layout == "v4-24":
             extra["dup_rotation"] = {g: [PAIRINGS[i][0] + "+" + PAIRINGS[i][1] for i in idx]
                                      for g, idx in dup_rotation(a.number).items()}
     mpath.write_text(json.dumps({
         "round": a.round, "seed": a.seed, "number": a.number, **extra, "build": builds[0], "builds": builds,
         "cells": [{k: c[k] for k in ("id", "group", "mode", "seeds", "table", "composition", "pairing", "games",
-                                     "run_seed", "rotate_seats", "seat_names")} for c in cells],
+                                     "run_seed", "rotate_seats", "seat_names")}
+                  | {k: c[k] for k in ("game_seed", "origin") if k in c} for c in cells],
         "games": games}, indent=1), encoding="utf-8")
     stamp(f"manifest: {len(games)} games in {len(cells)} cells -> {mpath} (build {now['head'][:8]}"
           f"{' dirty' if now['dirty'] else ''})")

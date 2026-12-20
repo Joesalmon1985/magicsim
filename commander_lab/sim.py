@@ -74,6 +74,12 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
     stop = threading.Event()
     rng = random.Random(cfg.sim.seed)
     seeds = [rng.randrange(2**31) for _ in range(cfg.sim.games)]
+    # COMMANDER_LAB_GAME_SEEDS="s1,s2,...": the game seeds themselves (one per game), replacing those derived from the
+    # run seed; lets a round replay or play chosen deals (scripts/train_round.py --layout gf24 / --replay-of)
+    forced = os.environ.get("COMMANDER_LAB_GAME_SEEDS")
+    if forced:
+        seeds = [int(x) for x in forced.split(",") if x.strip()]
+        assert len(seeds) == cfg.sim.games, "COMMANDER_LAB_GAME_SEEDS needs one seed per game"
     results: list[GameOutcome] = []
     lock = threading.Lock()
     llm_requests = {"n": 0}

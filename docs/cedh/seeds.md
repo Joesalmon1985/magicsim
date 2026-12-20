@@ -98,3 +98,18 @@ Rules:
 | 1723 | 24 | training round 6 fresh half (tr-r06, build tp-b7): cells 172301, 172302, 172311-172316, 172321-172326 (assigned 18 Dec before any use) | held-out |
 | 1724 | 24 | training round 7 fresh half (tr-r07, build tp-b8): cells 172401, 172402, 172411-172416, 172421-172426 (assigned 19 Dec before any use; not yet played) | held-out |
 | 1725 | 24 | training round 8 (tr-r08, build tp-b9, v4 24-game layout: 3 seen + 3 unseen seeds per half; exact-replay mode) (assigned 19 Dec before any use) | held-out |
+
+## Registering a seed for a gf24 round (methodology v5)
+
+A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5") needs one new registered seed R for its
+12 unseen deals. The owner registers it; agents never pick one.
+
+1. Choose R not used anywhere above, in `runs/` or in the docs (check `runs/*/manifest.json` seeds) and not reserved by a
+   held-out row. R is a four- to six-digit integer.
+2. Before any game is run or looked at, add a row to the "Four-pilot pods" table: `R | 24 | training round N (tr-rNN, gf24:
+   12 unseen goldfish deals = game seeds 1-12 of Random(R*100+50)) (registered <date> before any use) | held-out`.
+   The gf24 layout uses base seed R*100+50 only, so it cannot collide with the v3/v4 cells of the same R (R*100+1..R*100+40).
+3. Run `--layout gf24 --seed R --number N --manifest-only` and commit the row. The round's 12 seen deals come from earlier
+   rounds (rule in PROGRAMME.md), not from R.
+4. When the round has been played and reviewed, mark the row `spent`: its 12 unseen deals are now seen and the next round
+   takes them (unseen ones first) as part of its seen half. A replay (`--replay-of`) uses no new seed.
