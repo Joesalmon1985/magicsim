@@ -577,24 +577,28 @@ kb-l3-fabricate, nb-l1-basalt, nb-l1-grim fail on both); RogThras 5/5 both, the 
 (chatterstorm 1072 -> 873, cushion-finale-witness 1380 -> 1232). Open: RogThras casts Vibrance when neither its cost nor evoke is payable;
 Chrome Mox imprint choice unchanged (the white card was needed in r09 3416); Cavern of Souls' chosen type is not read.
 
-**MK status (20 Dec 2026, wip/arch-mig, tag tp-b10mk): done; Kinnan over-mulligans (open).** Round 9's largest
+**MK status (20 Dec 2026, wip/arch-mig, tag tp-b10mk): done (revised after review).** Round 9's largest
 layer (ROUND-09.md). `csi/handplan.py`: `hand_turns(plan, hand, on_play, mode)` per deck (Sisay, Kinnan, RogThras,
 BlueFarm) simulates goldfish turns on `csi/resources.py` (lands, fetches, Mox Diamond/Chrome Mox/Opal, Gemstone
 Caverns, Cavern of Souls, rituals, tutors, Rhystic/Remora/Necro/Ad Nauseam, commanders) over 20 draws seeded from
 the hand (no library peeking; interaction is worth nothing) and returns the estimated own turn of the deck's first
-engine or win line, a confidence and the reason. `decide` keeps when the estimate is within `csi_keep_plan_margin`
-(0.25) of the mulligan's value from `data/csi/keep-plan-table.json` (`scripts/keep_plan_table.py`: 150 random hands
-per size and deck, values by backward induction, independent re-estimates against the winner's curse, 0.3 turns per
-card under seven). keep.py's no-land floor stays; five cards with land are kept. The London bottom uses the same
-evaluation. Interactive configs unchanged; `csi_keep_plan = 0` restores keep.py. Tests: `tests/test_keep_plan.py`
-over all 50 prompts of the 14 round 9 mulligan seats: 13 of 18 verdict readings matched (loose keeps now
-mulliganed 5/8, good throw-backs kept 4/5), the other 5 pinned with the planner's reason (2 within the margin).
-Keep decision 0.09 s median, 0.56 s worst. Suite 1647 passed. Replay `--replay-of tr-r09 --round tr-r09mk` on the
-12 cells with mulligan seats against tr-r09m1 (wins, median winning own turn, mulligans): BlueFarm 6 -> 7 (4.5 ->
-4, 8 -> 8), Kinnan 2 -> 2 (7.5 -> 6, 8 -> 23), RogThras 1 -> 0 (7 -> -, 15 -> 9), Sisay 3 -> 3 (6 -> 7, 12 -> 13).
-Open: Kinnan's plan rates good mana hands at 7.7-8.4 (it needs Kinnan + Basalt or Nyxbloom + Monolith and gives
-mana no value of its own), so it mulligans about twice as often; a higher per-card cost for Kinnan, or a mana-led
-Kinnan goal, is the next step. RogThras goals are rarely reached inside the horizon (ordering by distance).
+engine or win line, a confidence and the reason. Goals: Sisay's first fetch; Kinnan's loop or, mana-led
+(kinnan_dev), Kinnan with {5}{G}{U} for its dig or Thrasios with {4}; RogThras's engine lines or its first engine
+piece with Thrasios (Cradle making three or more, or a line's piece); BlueFarm's routes with their mana. `decide`
+keeps when the estimate is within `csi_keep_plan_margin` (0.25) of the mulligan's value from
+`data/csi/keep-plan-table.json` (`scripts/keep_plan_table.py`: 150 random hands per size and deck, backward
+induction, independent re-estimates against the winner's curse; turns per card under seven 0.3, Kinnan and
+RogThras 0.6). keep.py's no-land floor stays; five cards with land are kept; a RogThras paid seven with three lands
+and two cheap creatures is kept (tp-b10m1 fresh-01's win). The London bottom uses the same evaluation. Interactive
+configs unchanged; `csi_keep_plan = 0` restores keep.py. Tests: `tests/test_keep_plan.py` over all 50 prompts of the
+14 round 9 mulligan seats: 14 of 18 verdict readings matched (loose keeps mulliganed 5/8, good throw-backs kept
+5/5), the other 4 pinned with the planner's reason. Keep decision about 0.1 s median, under 0.6 s worst. Suite 1650
+passed. Replay `tr-r09mk2` (12 cells with mulligan seats) against tr-r09m1 (wins, median winning own turn,
+mulligans): BlueFarm 6 -> 6 (4.5 -> 4, 8 -> 8), Kinnan 2 -> 3 (7.5 -> 7, 8 -> 6), RogThras 1 -> 0 (7 -> -, 15 -> 5),
+Sisay 3 -> 3 (6 -> 8, 12 -> 13). RogThras's lost win (fresh-01) is not its keep: it made the same two decisions as
+tp-b10m1 and kept the same paid seven; BlueFarm kept a seven instead of going to five and won on turn 4. The first
+version (tr-r09mk, e64c710) had Kinnan at 23 mulligans: its goal needed Basalt or Monolith. Open: RogThras goals
+are coarse (the paid-seven bodies rule is a hand-written guard); Sisay's winning turns are later on these cells.
 
 ### M2. Loop engines behind one `untap_loop` contract; Mount Doom and Finale as consumers
 
