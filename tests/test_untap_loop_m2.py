@@ -110,3 +110,59 @@ def test_one_ring_protection_ends_without_a_decision_on_its_controllers_turn():
     mem3 = NS()
     assert "Kinnan" in protected_opponents(_ring_ctx(mem3, 23, "Sisay"))
     assert protected_opponents(_ring_ctx(mem3, 24, "Kinnan")) == {}                # its controller's turn (old rule)
+
+
+# ---- Kinnan: the offer, the loop's requirement before taxes, check_win per state ------------------------------
+
+def _kstate(**k):
+    from commander_lab.agents.csi.model import AState, Src
+    base = dict(hand=("Island",), sources=(Src("Basalt Monolith", "C", 3), Src("Forest", "G", land=True),
+                                           Src("Forest", "G", land=True)),
+                battlefield=frozenset({"Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Forest"}),
+                library=frozenset({"Finale of Devastation", "Island"}), creatures=2, deck="kinnan")
+    base.update(k)
+    return AState(**base)
+
+
+def test_kinnan_offer_is_colourless_with_its_outlets():
+    s = _kstate()
+    o = modules.kinnan_offer(s)
+    assert o.produces == modules.C and o.net_per_iteration == 1 and o.unbounded and o.live
+    assert o.outlets == ["Thrasios"] and o.finishers == ["Finale of Devastation (library)"]
+    assert o.cards_per_iteration == 1
+    lav = modules.kinnan_offer(s, locks={"lavinia": 6})
+    assert "Finale X at most 4 (Lavinia)" in lav.limits
+    assert modules.kinnan_offer(_kstate(battlefield=frozenset({"Thrasios, Triton Hero"}))) is None
+
+
+def _bf_ctx(names_tapped, opponents=()):
+    perms = [NS(name=n, tapped=t) for n, t in names_tapped]
+    return NS(view=NS(me=NS(battlefield=perms), opponents=list(opponents)))
+
+
+def test_restart_need_keeps_a_tapped_monoliths_untap():
+    """Round 9 fresh-09 row 206 and fresh-11 rows 492-551: the taxes were paid 'reserve 0' with Basalt tapped."""
+    k = "Kinnan, Bonder Prodigy"
+    assert modules.restart_need(_bf_ctx([(k, False), ("Basalt Monolith", True)]), "kinnan") == (3, "Basalt Monolith's untap")
+    assert modules.restart_need(_bf_ctx([(k, False), ("Basalt Monolith", False)]), "kinnan") == (0, "")
+    assert modules.restart_need(_bf_ctx([("Nyxbloom Ancient", False), ("Grim Monolith", True)]), "kinnan")[0] == 4
+    assert modules.restart_need(_bf_ctx([(k, False), ("Grim Monolith", True)]), "kinnan")[0] == 0   # Kinnan + Grim nets 0
+    assert modules.restart_need(_bf_ctx([("Basalt Monolith", True)]), "kinnan")[0] == 0
+    assert modules.restart_need(_bf_ctx([(k, False), ("Basalt Monolith", True)]), "sisay")[0] == 0
+
+
+def test_check_win_cached_answers_as_check_win_and_counts_the_hits():
+    """Round 9: kinnan.check_win ran 1.6M times a round, once per model.apply. The cached call evaluates a state's
+    inputs once; the answer is check_win's."""
+    from commander_lab.agents.csi import kinnan as kn, metrics
+    kn._WIN_CACHE.d = {}
+    states = [_kstate(), _kstate(hand=("Finale of Devastation",), library=frozenset({"Island"})),
+              _kstate(battlefield=frozenset({"Kinnan, Bonder Prodigy", "Basalt Monolith"})),
+              _kstate(noncreature_left=0), _kstate(trail=("a", "b"))]
+    metrics.drain()
+    for st in states + states:
+        a, b = kn.check_win(st, None), kn.check_win_cached(st, None)
+        assert (a.won, a.risk) == (b.won, b.risk)
+    calls = metrics.drain()["calls"]
+    assert calls.get("kinnan.check_win.cached", 0) >= 5       # the second pass and the trail-only variant
+    assert kn.check_win_cached(_kstate(battlefield=frozenset({"Forest"})), None).won == ""

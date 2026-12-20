@@ -121,6 +121,52 @@ def check_win(s, catalogue: Any):
     return s
 
 
+# ---- check_win per state (round 9: 1.6M calls a round) -----------------------------------------------------------
+import threading as _threading
+
+_WIN_CACHE = _threading.local()
+WIN_CACHE_MAX = 20000
+
+
+def _win_key(s) -> tuple:
+    """Everything check_win reads: the battlefield, sources and pool (model.pay), life, the opponents' colours (Fellwar
+    Stone), the locks, hand, library, sorcery timing and the attackers. Not the trail, storm or other bookkeeping, so
+    states the search reaches by different orders share one answer."""
+    return (s.deck, s.battlefield, s.sources, s.pool, s.life, s.opp_colours, s.noncreature_left, s.noncreature_mv_cap,
+            s.artifact_lock, tuple(sorted(s.hand)), s.library, s.sorcery, s.creatures, s.tapped_bodies)
+
+
+def check_win_cached(s, catalogue: Any = None):
+    """``check_win`` once per distinct state (its inputs, ``_win_key``), per thread (each seat decides on its own
+    thread); the answer is the same function of those inputs, so the cached result is rebuilt on ``s`` (its won line and
+    risk). States without an engine maker and its monolith on the battlefield return at once without a lookup. The M0
+    counter ``kinnan.check_win`` counts the evaluations; ``kinnan.check_win.cached`` the answers served from the cache."""
+    if s.won or getattr(s, "artifact_lock", False):
+        return s if s.won else check_win(s, catalogue)
+    bf = s.battlefield
+    if not ((KINNAN in bf and BASALT in bf) or (NYX in bf and (BASALT in bf or GRIM in bf))):
+        return s
+    cache = getattr(_WIN_CACHE, "d", None)
+    if cache is None or len(cache) > WIN_CACHE_MAX:
+        cache = _WIN_CACHE.d = {}
+    key = _win_key(s)
+    hit = cache.get(key)
+    if hit is None:
+        out = check_win(s, catalogue)
+        cache[key] = (out.won, out.risk) if out.won else ("", None)
+        return out
+    try:
+        from .metrics import bump
+        bump("kinnan.check_win.cached")
+    except Exception:  # noqa: BLE001 - counters are optional
+        pass
+    won, risk = hit
+    if not won:
+        return s
+    from .model import replace
+    return replace(s, won=won, risk=risk)
+
+
 # rocks the engine's colourless casts that tap for green at once (with Kinnan: two green, Finale's {G}{G}); Arcane
 # Signet makes the commander's colours, Mox Amber needs a legendary creature (Kinnan, Thrasios)
 GREEN_ROCKS = {"Arcane Signet": 2, "Talisman of Curiosity": 2, "Fellwar Stone": 2, "Mox Amber": 0, "Lotus Petal": 0,
@@ -241,7 +287,7 @@ def resolve(s, a, k, catalogue: Any):
         s = replace(s, sources=s.sources + (Src(BASALT, "C", 3),))
     elif k.fx == "dork":
         s = replace(s, tapped=s.tapped + (Src(a.card, str(k.params.get("colours", "G"))),))
-    return check_win(s, catalogue)
+    return check_win_cached(s, catalogue)
 
 
 def put_onto_battlefield(s, card: str, catalogue: Any, trail):
@@ -323,4 +369,4 @@ CREATURE_TUTORS = ("Finale of Devastation", "Green Sun's Zenith", "Chord of Call
 ARTIFACT_TUTORS = ("Fabricate", "Trophy Mage", "Reshape", "Transmute Artifact", "Tezzeret the Seeker")
 
 __all__ = ["KINNAN", "BASALT", "GRIM", "NYX", "THRASIOS", "FINALE", "PIECES", "OUTLETS", "FX", "amount", "engine",
-           "GREEN_ROCKS", "GENERIC_BODIES", "green_rock", "attackers", "check_win", "resolve", "progress", "put_onto_battlefield", "sacrifice_artifact", "may_win"]
+           "GREEN_ROCKS", "GENERIC_BODIES", "green_rock", "attackers", "check_win", "check_win_cached", "resolve", "progress", "put_onto_battlefield", "sacrifice_artifact", "may_win"]

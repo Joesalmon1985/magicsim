@@ -211,7 +211,7 @@ class CsiSpecialist(Specialist):
             # the engine no longer proved a win, the general advisers cast Mirage Mirror with both dorks)
             return self._kinnan_step(ctx, csi.state) + kinnan_dev.guards(self, ctx)
         if ctx.kind == "priority" and csi.state.deck == "kinnan" and (
-                kn.check_win(csi.state, None).won or self._kinnan_draw_engine(ctx, csi.state)):
+                kn.check_win_cached(csi.state, None).won or self._kinnan_draw_engine(ctx, csi.state)):
             # Kinnan's engine and outlet are in place: CSI runs the loop to its outlet with an exact goal
             # (_kinnan_step); where it has no step, the reference's loop executor runs (LoopExecutionSpecialist)
             step = self._kinnan_step(ctx, csi.state)
@@ -1387,6 +1387,14 @@ class CsiSpecialist(Specialist):
             return []
         fl0 = pool(ctx)
         cushion.loop_running(ctx, "kinnan", {"G": min(2, fl0.get("G", 0))})
+        from . import modules
+        from .rogthras import read_locks
+        locks = read_locks(ctx)
+        lives0 = [o.life for o in v.opponents if o.alive and o.life > 0]
+        # M2: the engine as an untap_loop offer (C only), and Finale of Devastation's requirement from the lives,
+        # our attackers and the opposing locks (Deafening Silence, Lavinia)
+        fin_req = modules.finale_x(lives0, attackers=kn.attackers(s) - 1, locks=locks) if finale else None
+        modules.note(ctx, modules.kinnan_offer(s, v, locks), fin_req, fin_req.blocked if fin_req else "")
         tax_goal = 0
         if v.stack:
             if all(_ours_item(ctx, it) for it in v.stack):
@@ -1475,8 +1483,14 @@ class CsiSpecialist(Specialist):
             if short and not ctx.p("kinnan_finale_partial", 0):
                 # nothing in hand adds an attacker: Finale is held rather than spent on a partial kill
                 return self._kinnan_hold(mem, ctx, short)
+            if fin_req is not None and fin_req.blocked:
+                # M2 (round 9): the cushion checks the opposing locks before it builds. Deafening Silence with our
+                # noncreature spell spent, or Lavinia below Finale's mana value: no mana makes the kill castable
+                return self._kinnan_abandon(mem, f"Finale of Devastation cannot be cast for the kill: "
+                                                 f"{fin_req.blocked}", ctx)
+            x_cap = modules.finale_x_cap(locks)
             x, build, cwhy, cgoal = self._kinnan_cushion(ctx, fl, lives, x, g_pool, fcost, reserve=untap,
-                                                         budget=budget, drawn=drawn, lethal=not short)
+                                                         budget=budget, drawn=drawn, lethal=not short, x_cap=x_cap)
             if build:
                 goal, why = cgoal, f"for the mana cushion ({cwhy})"
             elif total - g_pool >= x + fcost:
@@ -1630,7 +1644,7 @@ class CsiSpecialist(Specialist):
 
     def _kinnan_cushion(self, ctx: Context, fl: dict, lives: list[int], x_min: int, g_pool: int, fcost: int,
                         reserve: int, budget: int, drawn: bool = False,
-                        lethal: bool = False) -> tuple[int, bool, str, int]:
+                        lethal: bool = False, x_cap: int | None = None) -> tuple[int, bool, str, int]:
         """Joe's mana cushion for the Kinnan engine (csi/cushion.py): the engine makes colourless only (Kinnan +
         Basalt Monolith, Nyxbloom Ancient + a monolith), so the loop runs on until the pool holds 250 colourless
         beyond Finale's {G}{G} from the pool, a pool filter's costs and the monolith's untap, as far as the turn's
@@ -1640,6 +1654,11 @@ class CsiSpecialist(Specialist):
         # the deck drawn (Joe, 19 Dec: "cast finale for 100"): X = 100 overrides the 250 cushion and X = 500
         cap = self.KINNAN_DRAWN_X if drawn else cushion.X_CAP
         want = {"C": self.KINNAN_DRAWN_X} if drawn else cushion.target("C")
+        if x_cap is not None and x_min <= x_cap < cap:
+            # M2: Lavinia caps Finale's mana value at our land count, so X above (lands - 2) cannot be cast: the
+            # cushion stops at the X the lock allows instead of building mana Finale cannot use
+            cap = x_cap
+            want = {"C": min(want["C"], x_cap)}
         spare = sum(fl.values()) - g_pool - fcost - reserve
         if not ctx.p("csi_cushion", 1) and not drawn:
             return max(x_min, cushion.finale_x(spare, lives)), False, "cushion off (csi_cushion = 0)", 0
@@ -1712,6 +1731,12 @@ class CsiSpecialist(Specialist):
         # the kill this turn needs Finale castable under the opposing locks (tr-r08 g03-ae54: Silence spent, Lavinia):
         # otherwise the whole library drawn only decks us
         kill_reach = (kn.FINALE in s.hand or kn.FINALE in s.library) and kn.finale_castable(s)
+        if kill_reach:
+            # M2 (round 9): Finale at the lethal X, not only at X = 10: Lavinia caps its mana value at our land count
+            # and Deafening Silence allows one noncreature spell (csi/modules.finale_x)
+            from . import modules
+            from .rogthras import read_locks
+            kill_reach = not modules.finale_x(lives, locks=read_locks(ctx)).blocked
         floor = 0 if kill_reach else self.LIBRARY_FLOOR
         mem["dig_floor"] = floor
         lib = int(getattr(ctx.view.me, "library_size", None) or getattr(s, "library_size", 0) or 0)
@@ -1728,7 +1753,7 @@ class CsiSpecialist(Specialist):
         used = int(ctx.p("sisay_convert_budget", 496)) - budget       # this turn's interactions so far
         count_limit = int(ctx.p("kinnan_dig_interactions", self.KINNAN_DIG_INTERACTIONS))
         if (kn.FINALE not in s.hand and kn.FINALE in s.library) or (
-                kn.FINALE in s.hand and kn.check_win(s, None).won.endswith("_thrasios")):
+                kn.FINALE in s.hand and kn.check_win_cached(s, None).won.endswith("_thrasios")):
             # (or Finale is in hand with no green but the engine's, and the dig is for a green rock: tr-r08fix-mana
             # ia-seen g01-fde3 row 404, the 300-interaction dig stop came first and the kill was lost)
             # the kill this turn waits on Finale: the dig has its own, larger budget to find it (tr-r07acc2 tp-b9rc5
