@@ -107,7 +107,17 @@ on Chord of Calling in the draw step, and passed again with the loop still marke
    (line 980-981). `sisay_dev._upkeep_veto` (1058-1078) protects only a planned fetch or cast, and the plan step was
    empty, so nothing stopped Chord of Calling in the draw step.
 
+**Engine finding (M4 agent, 20 Dec, reproduced on the current build from the #747 and #788 boards).** The engine
+itself does not list Emiel's blink or Mount Doom's ping at #747: XMage does not apply Agatha's Soul Cauldron's "spend
+mana as though it were mana of any colour" to Selvala's {G}. So the pilot model was not the only gap: the engine's
+handling of the Cauldron for creature mana-ability costs has to be checked first (a card-implementation bug in the
+mage-bench fork, to be fixed with an engine patch and a Java test, or, if XMage's rules reading is right, the pilot must
+plan around it). The search also has to leave a mana that keeps Emiel offerable: at #744 it spent 5 of the 6 floating
+mana and the engine left W, after which Emiel was no longer listed.
+
 **Fix.**
+0. Check the engine: does the Cauldron let any mana pay a creature's mana ability's {G} (rule 609.4c and the card's
+   rulings)? If XMage is wrong, an engine patch with a Java test; then the pilot model.
 1. Pass `any_colour` to the payment model for creature-ability costs (Selvala's {G}, Sisay's WUBRG) when the Cauldron
    is on Sisay's battlefield and not switched off by Collector Ouphe; predict the engine's leftover mana rather than
    assuming a kept G.
