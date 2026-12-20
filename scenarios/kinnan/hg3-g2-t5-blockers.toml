@@ -1,0 +1,24 @@
+line = "kinnan_basalt"
+level = 1
+expect = "win"
+own_turns = 1
+note = "hgold3 game 2 (play-20261220-221943) Kinnan seat0 row 110, turn 5: Kinnan, Basalt Monolith, Finale and Thrasios in hand against RogThras's board of 8 potential blockers (tokens replaced by Memnite)"
+[position.Kinnan]
+life = 34
+hand = ["Endurance", "Finale of Devastation", "Into the Flood Maw", "Springleaf Drum", "Thrasios, Triton Hero", "Valley Floodcaller"]
+battlefield = ["Basalt Monolith", "Boseiju, Who Endures", "Delighted Halfling", "Kinnan, Bonder Prodigy", "Llanowar Elves", "Mana Confluence", "Talisman of Curiosity"]
+tapped = ["Talisman of Curiosity"]
+graveyard = ["Drift of Phantasms"]
+[position.BlueFarm]
+life = 36
+battlefield = ["Gemstone Caverns", "Mox Opal", "Underground Sea"]
+graveyard = ["Bloodstained Mire", "Demonic Tutor", "Orcish Bowmasters"]
+[position.RogThras]
+life = 37
+battlefield = ["Birds of Paradise", "Formidable Speaker", "Gaea's Cradle", "Kinnan, Bonder Prodigy", "Magus of the Candelabra", "Mox Amber", "Rograkh, Son of Rohgahh", "Samut, Hazoret's Champion", "Sowing Mycospawn", "Memnite", "Taiga", "The Unbeatable Squirrel Girl", "Thrasios, Triton Hero", "Tropical Island", "Wild Growth"]
+tapped = ["Birds of Paradise", "Formidable Speaker", "Gaea's Cradle", "Magus of the Candelabra", "Mox Amber", "Taiga", "Tropical Island"]
+graveyard = ["Elvish Spirit Guide", "Wooded Foothills"]
+[position.Sisay]
+life = 34
+battlefield = ["Avacyn's Pilgrim", "Ignoble Hierarch", "Mount Doom", "Ragavan, Nimble Pilferer", "Sisay, Weatherlight Captain", "Starting Town", "Tundra"]
+tapped = ["Avacyn's Pilgrim", "Ignoble Hierarch", "Mount Doom", "Sisay, Weatherlight Captain", "Starting Town", "Tundra"]
