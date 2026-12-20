@@ -34,6 +34,10 @@ The deck goals (each the deck's own development planner's target)
 * Kinnan (kinnan_dev / kinnan.py): Kinnan (or Nyxbloom Ancient) with Basalt Monolith (Grim Monolith with Nyxbloom) on
   the battlefield, and an outlet (Thrasios on the battlefield, or Finale of Devastation in hand with {G}{G}); an
   engine with no outlet counts a turn later (kinnan_dev: Kinnan's dig finds Thrasios).
+* Kinnan, mana-led (kinnan_dev rules 1, 3, 4): Kinnan on the battlefield with {5}{G}{U} for its dig, or with
+  Thrasios and {4} for a draw: a turn later than an assembled engine.
+* RogThras, first engine piece (rogthras's development planner): Thrasios on the battlefield with Gaea's Cradle
+  making three or more, or with a line's own piece on the battlefield (Witness + Snap in hand): a turn later.
 * RogThras (rogthras.py, data/csi/rogthras-lines.toml): an engine line's pieces in their zones with the line's
   creature count (Witness + Snap + Cradle + a blue land, N >= 5; Oboro + Talon + Cradle, N >= 6, 5 with a reducer;
   Squirrel Girl + Enduring Vitality or Cryptolith Rite + Shang-Chi or Samut), and Thrasios on the battlefield.
@@ -414,6 +418,14 @@ class DeckPlan:
                     if extra == 0 and THRASIOS not in bf and not st.pay("{G}{G}", dry=True):
                         extra = 1                  # Finale in hand without {G}{G}
                     return name, extra
+            # kinnan_dev's mana-led development: Kinnan on the battlefield with the mana for its dig ({5}{G}{U}, a
+            # non-Human creature from the top five: Thrasios, Packbeast) or for Thrasios's draws runs the deck into
+            # the loop or Finale (rules 1, 3 and 4: the dig is used while a piece is missing)
+            if KINNAN in bf:
+                if st.pay("{5}{G}{U}", ability=True, dry=True):
+                    return "kinnan_dig", 1
+                if THRASIOS in bf and st.pay("{4}", ability=True, dry=True):
+                    return "kinnan_thrasios", 1
             return None
         if d == "rogthras":
             n = st.creatures()
@@ -426,6 +438,15 @@ class DeckPlan:
                     return name, 0
                 if name == "squirrel_vitality_shangchi":
                     return name, 0
+            # rogthras's development target: the first engine piece online with Thrasios (its outlet and dig) -
+            # Gaea's Cradle making three or more, or a line's own piece on the battlefield (Witness and Snap from
+            # hand); the line itself still needs creatures and its other pieces (a turn later)
+            if THRASIOS in bf:
+                if CRADLE in bf and n >= 3:
+                    return "rogthras_cradle", 1
+                if any(p in bf for p in (OBORO, GIRL, VITALITY, RITE, SHANGCHI, TALON)) or \
+                        (WITNESS in hand | bf and SNAP in hand):
+                    return "rogthras_piece", 1
             return None
         if d == "bluefarm":
             ready = [(n, ROUTE_MANA[n] + ("{2}" if n == "breach_grinding_station" and STATION not in bf else ""))
@@ -863,9 +884,10 @@ class KeepVerdict:
 
 
 def decide(plan: DeckPlan, hand: list[str], free: bool, *, floor: int = 4, margin: float = 0.25,
-           on_play: bool = False) -> KeepVerdict:
+           on_play: bool = False) -> KeepVerdict | None:
     """Keep when the hand's expected turn is no later than the mulligan's (the calibrated table) plus ``margin``.
-    A hand of ``floor`` cards or fewer is kept. Without a table entry the hand is kept (and the reason says so)."""
+    A hand of ``floor`` cards or fewer is kept. Without a table entry the hand is kept (and the reason says so).
+    (None is reserved for a prompt the plan leaves to keep.py; no deck does today.)"""
     n = len(hand)
     if n <= floor:
         return KeepVerdict(False, f"keep: {n} cards is the floor ({floor})", "floor")
@@ -878,6 +900,15 @@ def decide(plan: DeckPlan, hand: list[str], free: bool, *, floor: int = 4, margi
         kr = None
     if kr is not None and kr.mulligan and kr.level in ("no-land", "no-mana"):
         return KeepVerdict(True, f"mulligan: {kr.why} (keep.py's no-land floor)", kr.level)
+    if plan.deck == "rogthras" and not free and n == 7:
+        lands = sum(1 for h in hand if plan.is_land(h))
+        bodies = sum(1 for h in hand if h in plan.bodies)
+        if lands >= 3 and bodies >= 2:
+            # rogthras's Cradle lines are built from cheap bodies, which the plan's horizon undervalues against a
+            # paid mulligan's card: tp-b10m1 fresh-01 won on turn 7 from such a paid seven (Tropical Island, two
+            # fetches, Badgermole Cub, Faerie Mastermind) that the plan rated 7.45 against 5.41 (MK review)
+            return KeepVerdict(False, f"keep: paid seven with {lands} lands and {bodies} cheap creatures "
+                                      "(rogthras's Cradle bodies)", "rogthras-bodies")
     if n == floor + 1:
         # the table's V(floor) keeps every random four-card hand and CARD_COST is linear: a four-card hand's real
         # handicap is larger, so a five-card hand with land goes to four only by the no-land floor above

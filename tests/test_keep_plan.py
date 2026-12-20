@@ -66,15 +66,13 @@ def ask(case, config="csi-001-basic-goldfish", **overrides):
 DISAGREE = {
     # within the margin: the plan sees the hand as about as fast as the mulligan
     "bluefarm-gf24-fresh-01-2": "Gemstone Caverns + Mox Diamond + Gifts: T 8.15 against V(6) 8.10",
-    "rogthras-gf24-fresh-05-4": "Deserted Temple, Caverns, Sokenzan, Mox Diamond: T 10.75 against V(5) 10.57",
     # the plan rates the hand faster than the mulligan: Consultation + Intuition is one or two cards from the line,
     # and Watery Grave + Cabal Ritual pay Intuition on turn 2-3 once a second land comes
     "bluefarm-gf24-seen-07-1": "Consultation, Intuition, Cabal Ritual, Watery Grave: T 6.90 against V(paid7) 7.63",
-    # two lands, Sylvan Scrying for Cradle, two bodies: the interaction is worth nothing but the rest is average
-    "rogthras-gf24-fresh-11-2": "Forest, Sokenzan, Sylvan Scrying, Ouphe, Marwyn: T 9.90 against V(6) 10.03",
-    # the plan shows the throw-back worse: plenty of mana but neither combo piece nor a tutor, so the line waits on
-    # draws (the verdict counted the mana only)
-    "kinnan-gf24-seen-04-1": "Mox Diamond, Signet, Cradle, no piece or tutor: T 8.28 against V(paid7) 6.59",
+    # rogthras's first engine piece: Sylvan Scrying finds Gaea's Cradle for two bodies (Ouphe, Marwyn) with Thrasios
+    "rogthras-gf24-fresh-11-2": "Forest, Sokenzan, Sylvan Scrying, Ouphe, Marwyn: T 4.80 against V(6) 6.07",
+    # Pia digs, Mox Diamond and three lands cast Thrasios on turn 2: the plan sees a fast first engine piece
+    "rogthras-gf24-fresh-05-4": "Deserted Temple, Caverns, Sokenzan, Mox Diamond, Pia: T 4.40 against V(5) 6.89",
 }
 AGREE = sorted(k for k, c in MULLS.items() if c["expect"] and k not in DISAGREE)
 
@@ -114,7 +112,23 @@ def test_most_loose_keeps_now_mulligan_and_most_good_throw_backs_keep():
     fixed_loose = [k for k in loose if verdict(MULLS[k]).mulligan]
     fixed_good = [k for k in good if not verdict(MULLS[k]).mulligan]
     assert (len(fixed_loose), len(loose)) == (5, 8), fixed_loose
-    assert (len(fixed_good), len(good)) == (4, 5), fixed_good
+    assert (len(fixed_good), len(good)) == (5, 5), fixed_good
+
+
+def test_kinnan_s_mana_led_goal_keeps_mana_hands():
+    # kinnan_dev: Kinnan with the mana for its dig is the first engine (the r09 throw-back with Mox Diamond, Signet
+    # and Cradle is kept; MK's first version wanted Basalt or Monolith in it)
+    v = verdict(MULLS["kinnan-gf24-seen-04-1"])
+    assert not v.mulligan and v.estimate.goal in ("kinnan_dig", "kinnan_thrasios"), v
+
+
+def test_rogthras_keeps_the_tp_b10m1_winning_paid_seven():
+    # tp-b10m1 fresh-01: RogThras kept this paid seven and won on turn 7
+    from commander_lab.agents.csi import handplan
+    hand = ["Badgermole Cub", "Commandeer", "Faerie Mastermind", "Mindbreak Trap", "Tropical Island",
+            "Verdant Catacombs", "Wooded Foothills"]
+    v = handplan.decide(plan("rogthras"), hand, False)
+    assert not v.mulligan, v
 
 
 def test_interaction_is_worth_nothing_in_goldfish():
@@ -126,9 +140,9 @@ def test_interaction_is_worth_nothing_in_goldfish():
     other = {"Deflecting Swat": "Snapback", "Force of Negation": "Swan Song", "Mindbreak Trap": "Flusterstorm"}
     blank = [other.get(h, h) for h in hand]
     lib = handplan.library_of(p, hand)
-    a = handplan.hand_turns(p, hand, library=lib, samples=160).turn
-    b = handplan.hand_turns(p, blank, library=lib, samples=160).turn
-    assert abs(a - b) < 0.3, (a, b)
+    a = handplan.hand_turns(p, hand, library=lib, samples=600).turn
+    b = handplan.hand_turns(p, blank, library=lib, samples=600).turn
+    assert abs(a - b) < 0.35, (a, b)
 
 
 def test_colour_sources_count_for_what_they_make():

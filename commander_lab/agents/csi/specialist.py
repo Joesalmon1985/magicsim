@@ -469,6 +469,8 @@ class CsiSpecialist(Specialist):
         hand = [h.name for h in ctx.view.hand]
         v = handplan.decide(plan, hand, (ctx.req.message or "").startswith("Mulligan for free"),
                             floor=int(self.p("csi_keep_floor", 4)), margin=self.p("csi_keep_plan_margin", 0.25))
+        if v is None:                     # the deck's SCOPE leaves this prompt to keep.py
+            return []
         return [self.rec({"choice": "yes" if v.mulligan else "no"}, 460.0, f"keep plan [{v.level}]: {v.why}",
                          csi_level=4)]
 
