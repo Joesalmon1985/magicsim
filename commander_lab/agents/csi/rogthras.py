@@ -7,7 +7,7 @@ of Madara + Gaea's Cradle; The Unbeatable Squirrel Girl with Enduring Vitality a
 for other things or not at all. This module works backwards from the deck's wins (data/csi/rogthras-lines.toml,
 docs/cedh/training/ROGTHRAS-LINES.md):
 
-* engines: ``witness_snap_cradle`` (N - 4 green an iteration), ``oboro_talon_cradle`` (N - 5, N - 4 with Training
+* engines: ``witness_snap_cradle`` (N - 4 green an iteration once Witness is paid off Gaea's Cradle, else N - 5), ``oboro_talon_cradle`` (N - 5, N - 4 with Training
   Grounds or Biomancer's Familiar), ``squirrel_vitality_shangchi`` (S - 4 an activation, S doubles);
 * finishers: Finale of Devastation with X >= 10 (+X/+X and haste), Samut, Hazoret's Champion (haste) with Squirrel
   Girl's army, and the Thrasios dig (unbounded mana into draws: honest about not being a verified win).
@@ -517,8 +517,10 @@ def engines(b: Board) -> list[Engine]:
         lock = f"Lavinia: Snap's mana value 2 above our {lk['lavinia']} lands"
     if b.has(CRADLE) and (w_bf or w_hand) and snap_ok and blue is not None:
         nn = n + (0 if w_bf else 1)
-        why = lock or ("" if nn >= 5 else f"{nn} creatures: an iteration nets {nn - 4} (Cradle needs 5)")
-        out.append(Engine("witness_snap_cradle", nn - 4 >= 1 and not lock, nn - 4, why=why))
+        net = nn - 4 if witness_off_cradle(b, blue) else nn - 5
+        why = lock or ("" if net >= 1 else f"{nn} creatures: an iteration nets {net}" + (
+            " (Cradle needs 5)" if net == nn - 4 else " (Witness is paid by tapping Cradle: Cradle needs 6)"))
+        out.append(Engine("witness_snap_cradle", net >= 1 and not lock, net, why=why))
     else:
         miss = [x for x, ok in ((WITNESS, w_bf or w_hand), (SNAP, snap_ok), (CRADLE, b.has(CRADLE)),
                                 ("a blue land", blue is not None)) if not ok]
@@ -543,6 +545,36 @@ def engines(b: Board) -> list[Engine]:
                                 ("Shang-Chi or Samut, Hazoret's Champion", b.ability_haste)) if not ok]
         out.append(Engine("squirrel_vitality_shangchi", False, 0, why="missing " + ", ".join(miss)))
     return out
+
+
+def witness_off_cradle(b: Board, blue=None) -> bool:
+    """Whether the Witness loop reaches its N - 4 phase: Snap taps Gaea's Cradle with Eternal Witness on the
+    battlefield (N green) and Witness is paid from the pool or other sources. Otherwise Witness is paid by tapping
+    Cradle while it is on the stack (N - 1 green) and Snap from the pool, every iteration: N - 5 (tr-r08fix-int
+    g03-29e9 RogThras rows 1534-1586: Snap on 'GREEN, Island', Witness on 'GREEN, Gaea's Cradle', the pool stuck at
+    1-2 green). Once Witness is paid off Cradle the pool keeps it so (each iteration nets N - 4 >= 1 more)."""
+    blue = blue if blue is not None else _blue_land(b)
+    cid = _cradle_id(b)
+    keep = {x for x in (cid, str(blue.id) if blue is not None else "") if x}
+    if b.has(WITNESS) and cid in b.taps:
+        # Snap next, Cradle untapped: its N green (less Snap's {1}) and the pool pay Witness
+        return sum(b.pool.values()) + b.creatures - 1 >= 3
+    # Witness to cast (from hand, or after a Snap paid from the pool): {1}{G}{G} without Cradle or the blue land,
+    # plus Snap's {1} first when Witness is still on the battlefield
+    cost = "{2}{G}{G}" if b.has(WITNESS) else "{1}{G}{G}"
+    return pay(b, cost, avoid=keep) is not None
+
+
+def witness_payment(b: Board) -> Payment | None:
+    """Eternal Witness's {1}{G}{G}: off Gaea's Cradle and the blue land when the pool and other sources pay (Snap
+    then taps Cradle with Witness on the battlefield), otherwise Cradle first, the blue land (Snap's {U}) last
+    (witness_off_cradle)."""
+    blue = _blue_land(b)
+    cid = _cradle_id(b)
+    keep = {x for x in (cid, str(blue.id) if blue is not None else "") if x}
+    bid = {str(blue.id)} if blue is not None else set()
+    return pay(b, "{1}{G}{G}", avoid=keep) or pay(b, "{1}{G}{G}", avoid=bid, prefer=(cid,)) or \
+        pay(b, "{1}{G}{G}", prefer=(cid,))
 
 
 def chatter_kick(b: Board) -> Step | None:
@@ -1143,7 +1175,7 @@ def engine_step(b: Board, line: str) -> Step | str:
             c = b.castable(WITNESS)
             if c is None:
                 return "Eternal Witness is not offered"
-            p = pay(b, "{1}{G}{G}", prefer=(_cradle_id(b),))
+            p = witness_payment(b)
             if p is None:
                 return "Eternal Witness's {1}{G}{G} cannot be paid"
             return Step("witness", c, p, "cast Eternal Witness, return Snap", names=[SNAP])
@@ -3181,7 +3213,10 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             mem["untap"] = {"turn": ctx.view.turn, "target": u.targets[0], "card": str(u.choice.get("name") or ""),
                             "done": False}
             return done(act_of(u.choice, u.payment), f"{u.text}: more mana for Thrasios draws", "untap for digs")
-        p = pay(b, "{4}", creature_ability=True)
+        # the target line's reserve kept where possible (M1 replay of tr-r08fix-int g03-29e9 row 189: the shared
+        # payer's narrow-first order tapped Island, the Witness loop's only blue land, with Snap cast seven rows later)
+        p = pay_outside(b, best.line, "{4}", creature_ability=True) if best is not None else \
+            pay(b, "{4}", creature_ability=True)
         if p is not None:
             return done(act_of(c, p), "Thrasios: dig for the missing pieces with spare mana", "Thrasios draw")
     _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next="nothing in hand advances a line")))
