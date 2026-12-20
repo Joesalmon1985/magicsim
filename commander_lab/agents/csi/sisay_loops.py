@@ -772,6 +772,8 @@ def evaluate(spec: Any, ctx: Context, budget: int) -> list[Recommendation] | Non
     if rec is None:
         mem["active"] = False
         return None
+    from . import modules
+    modules.note(ctx, modules.sisay_loops_offer(lp), None, lp.summary())   # M2: the untap module's offer
     return rec
 
 
