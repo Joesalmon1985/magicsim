@@ -56,3 +56,6 @@ Status: open / in progress / blocked (with the blocker) / fixed -> R-NNN.
 | I-046 | Sisay | Selvala + Emiel + Tyvar line and Relic of Legends not modelled | primer gap analysis | combo lines | in progress (wip/sisay-untap-loops) |
 
 All eight round 7 review batches are done (144 losing seats).
+| I-047 | all | Trigger floods: every AI seat is asked about every trigger; the bridge exposes no server-side F-key skips, so 128 Selvala triggers took about 5 minutes (benchmark 3 game 1) | `HG3-GAME1-ISSUES.md` | speed / engine bridge | open (after M4; needs engine patch 0015) |
+| I-048 | Kinnan | Basalt + Kinnan + Prophet of Distortion never used to draw the deck: Prophet is not a draw outlet anywhere in the Kinnan code (only Thrasios or Finale) | `HG3-GAME1-ISSUES.md`; round 9 fresh-01 x3 | combo knowledge | open (after M4) |
+| I-049 | Sisay | Unbounded loop and Mount Doom found, then passed: Agatha's Soul Cauldron not modelled for Selvala's {G}, search payment mispredicted, Mount Doom not counted as mana, draw-step Chord spent the loop's mana | `HG3-GAME1-ISSUES.md` | resource accounting | open (after M4) |
