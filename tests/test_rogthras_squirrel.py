@@ -76,10 +76,16 @@ def test_77b9_the_tap_effect_is_read_from_the_opposing_board():
 
 def test_e90e_a_second_activation_that_cannot_be_paid_is_not_announced_as_a_win():
     """Row 346 announced 2 activations, paid the first with three sources and at row 348 could not pay {G}{G}{G}
-    again: the plan was dropped with Squirrel Girl's mana spent. Now the colours of every activation are checked."""
-    for key in ("e90e-346", "e90e-348"):
-        _name, _d, plan = _run(ROWS[key])
-        assert not plan["plan"].startswith("wins this turn"), (key, plan)
+    again: the plan was dropped with Squirrel Girl's mana spent. Now the colours of every activation are checked.
+    M1 (csi/resources.py): Chrome Mox (Veil of Summer imprinted) makes {G}, which the old tap model missed; row 346's
+    first activation is paid with it, Taiga, Tropical Island and Emergence Zone, and Shang-Chi's two plus Springleaf
+    Drum (Squirrel Girl or a new Squirrel taps for it) pay the second: the win is announced only on that payment."""
+    _name, d, plan = _run(ROWS["e90e-346"])
+    if plan["plan"].startswith("wins this turn"):
+        first = str(d.params.get("mana_plan") or "").split(",")
+        assert "p70" in first and "p139" not in first and "p37" not in first, d.params
+    _name, _d, plan = _run(ROWS["e90e-348"])
+    assert not plan["plan"].startswith("wins this turn"), plan
 
 
 def test_e90e_the_tap_cost_creature_is_not_squirrel_girl():

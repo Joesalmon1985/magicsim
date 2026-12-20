@@ -414,7 +414,7 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
                           units=units, group=str(p.id), cost=cost, life=_life(cl, eff.lower(), rules),
                           sac="sacrifice" in cl, spend=_spend(eff), prompt=prompt, extra=kinnan and not land,
                           land=land, creature=bool(getattr(p, "is_creature", False)), artifact=artifact,
-                          index=i))
+                          index=i, rank=(1,) if "tap an untapped creature" in cl else ()))  # Drum: its crew last
     return out
 
 
@@ -549,7 +549,8 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         legendary: bool = False, creature_ability: bool = False, any_colour: bool = False,
         unbounded: Iterable[str] = (), life: int | None = None, floor: int | None = None,
         prefer: Iterable[str] = (), x: int = 0, pool_first: bool = True,
-        generic_order: Callable[[Counter, set], list[str]] | None = None) -> Payment | None:
+        generic_order: Callable[[Counter, set], list[str]] | None = None,
+        fresh: Counter | dict | None = None) -> Payment | None:
     """An exact payment of ``cost`` (see the module docstring), or None.
 
     Order of spending: mana already floating (when ``pool_first``) and a tap's surplus before a new tap; pips with
@@ -557,7 +558,8 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
     consumer's ``rank``. Generic: floating mana (colourless, then colours no ``keep`` cost needs, most plentiful
     first; ``generic_order`` overrides), then sources that make colourless, painless, largest first. ``life`` and
     ``floor``: a painful source only while life stays above the floor. Every cost in ``keep`` must still be payable,
-    in order, from what is left; otherwise the next assignment is tried (None when none keeps them)."""
+    in order, from what is left; otherwise the next assignment is tried (None when none keeps them). ``fresh``: mana
+    in the pool from taps already in the plan (spent like floating mana, but paid by those taps' entries: no words)."""
     c = parse(cost, x)
     ex = {str(e) for e in exclude}
     pref = {str(p) for p in prefer}
@@ -567,6 +569,8 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
     keep_cols = {col for k in keeps for p in k.pips for col in p}
     unb = set(unbounded)
     pool0 = Counter({k: int(v) for k, v in (pool or {}).items() if v and k in POOL_WORDS})
+    fresh0 = Counter({k: int(v) for k, v in (fresh or {}).items() if v and k in POOL_WORDS})
+    pool0.update(fresh0)
     nodes = [0]
 
     def ok(u: Unit, pip: frozenset) -> bool:
@@ -795,7 +799,7 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
     spent = pool0 - final.pool
     used_words = Counter()
     for col in "CWUBRG":
-        n = min(spent[col], pool0[col])
+        n = min(spent[col], pool0[col] - fresh0[col])
         used_words[col] = n
     # pool words in pip order is not needed by the engine: colours, then colourless
     for col in WUBRG + "C":
