@@ -60,6 +60,8 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_params = Params.from_config(self._param)
         self.csi = CsiSpecialist(self._param)
         self.specialists = list(self.specialists) + [self.csi]
+        from .metrics import wrap_planners
+        wrap_planners()                           # M0 planning-call counters (metrics.py; no behaviour change)
 
     def _param(self, key: str, default: float) -> float:
         return float(self.config.params.get(key, default))
@@ -83,6 +85,8 @@ class CsiPlayer(CompetitivePlayer):
         # reference pilot's way with the shared strategy experts on top (pod brief phase 3)
         self.model_enabled = bool(self._param("csi_model", 1.0))
         self.dev_planned: tuple | None = None
+        from .metrics import M0
+        self.m0 = M0()                            # M0 counters (metrics.py), csi_stats['m0'] at game end
 
     def describe(self) -> dict[str, Any]:
         d = super().describe()
@@ -211,6 +215,9 @@ class CsiPlayer(CompetitivePlayer):
         except Exception as e:  # noqa: BLE001
             ctx.cedh = None  # type: ignore[attr-defined]
             self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
+        m0 = getattr(self, "m0", None)
+        if m0 is not None:
+            m0.begin(self.memory.unsupported, self.csi_stats["turn_plans"], self.turn_plan is not None)
         csi = None
         if kind == "priority":
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
@@ -402,9 +409,21 @@ class CsiPlayer(CompetitivePlayer):
                     details["mana_plan"] = gx[0]
                     details["rog_lines"] = dict(details.get("rog_lines") or {}, x_cast=gx[1])
         tag = f"[{strategy.name}] " if strategy is not None else ("[win] " if plan_rec is not None and kind == "priority" else "")
+        plan_json = json.dumps(details, separators=(",", ":"), default=str)
+        if m0 is not None:
+            # M0 (metrics.py): appended as the last key, and only when the record stays whole; the rest of the
+            # decision JSON is byte for byte what it was before the counters
+            m0rec = m0.end(mem=self.memory.__dict__, unsupported=self.memory.unsupported,
+                           turn_plans=self.csi_stats["turn_plans"], turn=view.turn, my_turn=view.my_turn, kind=kind,
+                           message=req.message or "", model_win=bool(csi is not None and csi.base.win_now.won),
+                           life=getattr(view.me, "life", None), library=getattr(view.me, "library_size", None))
+            if m0rec and len(plan_json) < 24000 and plan_json.endswith("}"):
+                extra = json.dumps(m0rec, separators=(",", ":"), default=str)
+                if len(plan_json) + len(extra) + 6 <= 24000:
+                    plan_json = plan_json[:-1] + (',' if len(plan_json) > 2 else '') + '"m0":' + extra + "}"
         return Decision(params=verdict.action, source=source, rationale=f"{tag}{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
-                        plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
+                        plan=plan_json[:24000])
 
     def _loop_defence(self, ctx: Context) -> None:
         """A win step cast this turn outside a turn plan (the Kinnan loop executor's Finale of Devastation) with an
@@ -1020,6 +1039,12 @@ class CsiPlayer(CompetitivePlayer):
     def game_stats(self) -> dict[str, Any]:
         d = super().game_stats()
         d["csi"] = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in self.csi_stats.items()}
+        m0 = getattr(self, "m0", None)
+        if m0 is not None:
+            res = getattr(self, "last_result", None) or {}
+            me = self.info.name if getattr(self, "info", None) is not None else None
+            won = (res.get("winner") == me) if res.get("winner") is not None and me else (False if res else None)
+            d["csi"]["m0"] = m0.summary(won)
         return d
 
 

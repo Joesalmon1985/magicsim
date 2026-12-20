@@ -58,6 +58,14 @@ class GameConfig:
     max_decisions_per_seat: int = 3000
     show_spectator_window: bool = False
     stall_minutes: float = 10.0                    # fail a game whose turn count stops advancing this long
+    # exact-replay mode (COMMANDER_LAB_DETERMINISTIC=1, commander_lab/replay_mode.py): the stall watchdog counts decisions,
+    # not minutes, so machine load cannot fail a slow but legitimate game. A game fails as engine_stall when one seat has
+    # made this many decisions since the turn last advanced (a Mount Doom kill is about 1,800; the bridge cuts a seat off
+    # at bridge_max_interactions_per_turn, 6000 in the training configs). 0 turns the count off.
+    stall_decisions_per_turn: int = 12000
+    # ... and the wall-time watchdog stays only as a last-resort safety net (an engine hang makes no decisions): this many
+    # minutes without a new turn, at least stall_minutes. 0 = stall_minutes.
+    stall_minutes_deterministic: float = 120.0
     bridge_max_interactions_per_turn: int = 500    # the bridge's own loop cut-off (it auto-answers past this)
     loop_guard_repeats: int = 8                    # identical question answered the same way this often: try the other answer
     engine_seed: bool = False                      # P9: seed XMage's RNG with the game's seed (patch 0004), fixed seat order, deterministic hashes

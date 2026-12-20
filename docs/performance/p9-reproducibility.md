@@ -220,8 +220,22 @@ different lands.
 Interactions are counted as the interaction budget already counts them (`cushion.budget_left`: the seat's decision
 counter since its first decision of the turn). `scripts/train_round.py` and `scripts/accept_gate.py` set the variable
 for their sims (`COMMANDER_LAB_DETERMINISTIC=0` in the environment restores wall time for a round). Live and human play
-keep the wall-time limits. In both modes the runner's stall watchdog (`[game] stall_minutes`, 20 in the round configs)
-remains the safety timeout.
+keep the wall-time limits. The runner's stall watchdog counts too in this mode (below, "Stall watchdog").
+
+**Stall watchdog in exact-replay mode** (`runner.StallWatch`, migration step M0, December 2026). The watchdog used to
+fail a game after `stall_minutes` (20 in the round configs) of wall time without a new turn, in every mode, so a slow
+but legitimate turn (a Kinnan dig, a Mount Doom kill under machine load) failed or not depending on the machine. With
+`COMMANDER_LAB_DETERMINISTIC=1`:
+* the game fails as `engine_stall` when one seat has made `[game] stall_decisions_per_turn` decisions (default 12000)
+  since the turn count last advanced. A Mount Doom kill is about 1,800 decisions; the round configs cap a seat's turn at
+  `bridge_max_interactions_per_turn = 6000` and a seat's game at `max_decisions_per_seat = 20000`, so only a runaway
+  reaches the count;
+* the wall-time check stays only as a last-resort safety net for an engine hang, which makes no decisions:
+  `[game] stall_minutes_deterministic` (default 120) without a new turn, never less than `stall_minutes`.
+
+The engine event records which check fired (`stall_watchdog`, `kind` = `decisions` or `wall_time`). Live and human play
+keep `stall_minutes`. `max_runtime_minutes` (60 in the round configs) is still wall time in both modes; it now binds
+before the 120-minute safety net, so a round game slower than an hour is still cut by the clock.
 
 Calibration: 100 s was 92 interactions in `tr-r07live0013` g01, turn 6 (4 draws at 23 interactions, two Tithe taxes per
 draw). In `tr-r07det10` g01, turn 5, 301 interactions took 195 s (no tax). Under the count, Kinnan digs further in a

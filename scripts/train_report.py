@@ -8,10 +8,17 @@ counted from the engine's game log (privileged/game_events.jsonl: 'TURN n for <p
 no such line, for the starting player); if that log is absent, the highest turn among the winner's own decision rows.
 A game with no winner (stalled, timed out, failed, drawn) is listed separately and never counted as a loss or as seats
 played. Deck = seat name without its trailing digit.
+
+M0 metrics (docs/cedh/architecture/AUDIT.md section 5; csi/metrics.py): each game's agents.json csi.m0 per seat, summed
+per deck and mode: planning calls, plans committed / completed / abandoned (by reason), unexpected prompts, rolled-back
+casts and hidden abilities, module and loop runs, winning-position recognition, conversion and missed wins. Losses are
+classified from the engine's 'lost the game due ...' lines: decked, or life lost on the seat's own turn (self-inflicted
+in goldfish, where opponents never act on our turn).
 """
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import re
 import statistics
@@ -105,6 +112,136 @@ def load_games(round_dir: Path) -> tuple[dict, list[dict]]:
     return manifest, rows
 
 
+def _events(game_dir: Path):
+    priv = game_dir / "privileged"
+    for name in ("server_game_events.jsonl", "server_game_events.jsonl.gz"):
+        f = priv / name
+        if f.exists():
+            opener = gzip.open if f.suffix == ".gz" else open
+            with opener(f, "rt", encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    if '"turn_change"' in line or "lost the game due" in line:
+                        try:
+                            yield json.loads(line)
+                        except ValueError:
+                            continue
+            return
+
+
+LOSS_RE = re.compile(r"^(?P<name>\S+) lost the game due (?P<why>.+)$")
+
+
+def losses(game_dir: Path) -> dict[str, dict]:
+    """{seat name: {why, turn, active, self_inflicted}} from the engine's loss lines."""
+    out: dict[str, dict] = {}
+    active, turn = None, None
+    for e in _events(game_dir):
+        if e.get("type") == "turn_change":
+            active, turn = e.get("active_player"), e.get("turn")
+            continue
+        m = LOSS_RE.match(str(e.get("message") or ""))
+        if not m or m.group("name") in out:
+            continue
+        why = m.group("why").strip()
+        kind = "decked" if "library" in why else ("own_turn_life" if active == m.group("name") and "life" in why
+                                                  else "other")
+        out[m.group("name")] = {"why": why, "turn": turn, "active": active, "kind": kind}
+    return out
+
+
+def load_m0(row: dict) -> dict[str, dict]:
+    """{seat name: csi.m0} for the game (seats in played order = agents.json's seat indices)."""
+    if not row.get("dir"):
+        return {}
+    f = Path(row["dir"]) / "agents.json"
+    if not f.exists():
+        return {}
+    try:
+        agents = json.loads(f.read_text(encoding="utf-8"))
+    except ValueError:
+        return {}
+    g = json.loads((Path(row["dir"]) / "game.json").read_text(encoding="utf-8"))
+    names = {str(s.get("seat")): s.get("name") for s in g.get("seats") or []}
+    out = {}
+    for idx, a in agents.items():
+        m0 = ((a or {}).get("csi") or {}).get("m0")
+        if m0 and names.get(idx):
+            out[names[idx]] = m0
+    return out
+
+
+def _merge(d: dict, add: dict) -> None:
+    for k, v in (add or {}).items():
+        d[k] = d.get(k, 0) + v
+
+
+def m0_for(rows: list[dict], deck: str) -> dict:
+    """The M0 counters of every seat of `deck` in `rows`, summed."""
+    agg = {"seats": 0, "seats_with_m0": 0, "planning_calls": 0, "planning_by_name": {}, "planning_while_live": 0,
+           "max_planning_per_decision": 0, "turns_with_planning": 0,
+           "plans_committed": 0, "plans_completed": 0, "plans_handed_over": 0, "plans_abandoned": {},
+           "unexpected_prompts": 0, "unexpected_by_kind": {}, "unexpected_samples": [],
+           "rolled_back_casts": 0, "rolled_back_cards": {}, "hidden_abilities": 0, "hidden_by_ability": {},
+           "modules": {}, "win_seen_seats": 0, "converted": 0, "missed_win_turns": 0, "seats_with_missed_win": 0,
+           "first_win_seen": [], "losses": {}, "self_inflicted_losses": 0}
+    for r in rows:
+        if r["status"] == "missing":
+            continue
+        m0s = r.get("_m0") or {}
+        lost = r.get("_losses") or {}
+        for s in r["seats"]:
+            if deck_of(s) != deck:
+                continue
+            agg["seats"] += 1
+            if s in lost:
+                k = lost[s]["kind"]
+                agg["losses"][k] = agg["losses"].get(k, 0) + 1
+                if k == "decked" or (k == "own_turn_life" and r["mode"] == "gf"):
+                    agg["self_inflicted_losses"] += 1
+            m = m0s.get(s)
+            if not m:
+                continue
+            agg["seats_with_m0"] += 1
+            pl = m.get("planning") or {}
+            agg["planning_calls"] += pl.get("total", 0)
+            _merge(agg["planning_by_name"], pl.get("by_name"))
+            agg["planning_while_live"] += pl.get("while_live", 0)
+            agg["max_planning_per_decision"] = max(agg["max_planning_per_decision"], pl.get("max_per_decision", 0))
+            agg["turns_with_planning"] += len(pl.get("by_turn") or {})
+            p = m.get("plans") or {}
+            agg["plans_committed"] += p.get("committed", 0)
+            agg["plans_completed"] += p.get("completed", 0)
+            agg["plans_handed_over"] += p.get("handed_over", 0)
+            _merge(agg["plans_abandoned"], p.get("abandoned"))
+            u = m.get("unexpected") or {}
+            agg["unexpected_prompts"] += u.get("count", 0)
+            _merge(agg["unexpected_by_kind"], u.get("by_kind"))
+            for x in (u.get("samples") or [])[:3]:
+                if len(agg["unexpected_samples"]) < 10:
+                    agg["unexpected_samples"].append(dict(x, game=r["game_id"], seat=s))
+            rb = m.get("rolled_back") or {}
+            agg["rolled_back_casts"] += rb.get("count", 0)
+            _merge(agg["rolled_back_cards"], rb.get("cards"))
+            h = m.get("hidden") or {}
+            agg["hidden_abilities"] += h.get("count", 0)
+            _merge(agg["hidden_by_ability"], h.get("by_ability"))
+            for name, mod in (m.get("modules") or {}).items():
+                a = agg["modules"].setdefault(name, {"started": 0, "runs": 0, "completed": 0, "failed": 0, "ended": {}})
+                for k in ("started", "runs", "completed", "failed"):
+                    a[k] += mod.get(k, 0)
+                _merge(a["ended"], mod.get("ended"))
+            w = m.get("wins") or {}
+            if w.get("seen_turns"):
+                agg["win_seen_seats"] += 1
+                agg["first_win_seen"].append(w.get("first_seen"))
+            agg["converted"] += bool(w.get("converted"))
+            missed = w.get("missed_turns") or []
+            agg["missed_win_turns"] += len(missed)
+            agg["seats_with_missed_win"] += bool(missed)
+    agg["conversion_rate"] = round(agg["converted"] / agg["win_seen_seats"], 3) if agg["win_seen_seats"] else None
+    return agg
+
+
 def decided(r: dict) -> bool:
     return r["status"] == "completed" and bool(r["winner"])
 
@@ -136,6 +273,11 @@ def build(manifest: dict, rows: list[dict]) -> dict:
                 sp.setdefault(val, {})[mode] = {d: stats_for(sub, d) for d in DECK_ORDER}
         out["splits"][name] = sp
     nowin = [r for r in rows if not decided(r)]
+    for r in rows:
+        r["_m0"] = load_m0(r)
+        r["_losses"] = losses(Path(r["dir"])) if r.get("dir") else {}
+    out["m0"] = {mode: {d: m0_for([r for r in rows if r["mode"] == mode], d) for d in DECK_ORDER}
+                 for mode in ("gf", "ia") if any(r["mode"] == mode for r in rows)}
     out["no_winner"] = {"by_reason": dict(Counter(f"{r['status']}/{r['termination_reason']}" for r in nowin)),
                         "games": [{k: r[k] for k in ("cell", "game_id", "status", "termination_reason", "game_turns")}
                                   for r in nowin]}
@@ -198,6 +340,7 @@ def markdown(rep: dict) -> str:
                 L += [f"### {title}", "", head, sep]
                 L += [fmt_row(d, sp[val][mode][d]) for d in DECK_ORDER]
                 L.append("")
+    L += m0_markdown(rep.get("m0") or {})
     nw = rep["no_winner"]
     L += ["## Games with no winner (not counted as losses)", ""]
     if nw["games"]:
@@ -223,6 +366,49 @@ def markdown(rep: dict) -> str:
                  f"{g['winner_deck'] or '-'} | {g['game_turns'] if g['game_turns'] is not None else '-'} | {own} | "
                  f"{g['status']}{'/' + str(g['termination_reason']) if g['status'] != 'completed' else ''} |")
     return "\n".join(L) + "\n"
+
+
+def _top(d: dict, n: int = 4) -> str:
+    return "; ".join(f"{k} x{v}" for k, v in sorted(d.items(), key=lambda kv: -kv[1])[:n]) or "-"
+
+
+def m0_markdown(m0: dict) -> list[str]:
+    if not m0:
+        return []
+    L = ["## M0 metrics (csi/metrics.py; AUDIT.md section 5)", "",
+         "Per deck, summed over its seats. Planning = strategic-context builds are in csi_stats; here: win searches, "
+         "valuations and deck simulator runs. While live = planning calls made while a plan or loop was running. "
+         "Recognised = seats where a verified win (model or deck simulator kill) was found; converted = won on that "
+         "turn; missed = turns with a verified win the seat did not win on. Self-inflicted = decked, or (goldfish) "
+         "died on its own turn.", ""]
+    for mode, decks in m0.items():
+        L += [f"### mode {mode}", "",
+              "| Deck | Seats (m0) | Planning calls | While live | Max/decision | Plans c/done/abandoned | Unexpected "
+              "prompts | Rolled back | Hidden | Recognised | Converted | Missed turns | Self-inflicted |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for d in DECK_ORDER:
+            a = decks.get(d)
+            if not a:
+                continue
+            ab = sum(a["plans_abandoned"].values())
+            L.append(f"| {d} | {a['seats']} ({a['seats_with_m0']}) | {a['planning_calls']} | {a['planning_while_live']} | "
+                     f"{a['max_planning_per_decision']} | {a['plans_committed']}/{a['plans_completed']}/{ab} | "
+                     f"{a['unexpected_prompts']} | {a['rolled_back_casts']} | {a['hidden_abilities']} | "
+                     f"{a['win_seen_seats']} | {a['converted']} | {a['missed_win_turns']} | {a['self_inflicted_losses']} |")
+        L.append("")
+        for d in DECK_ORDER:
+            a = decks.get(d)
+            if not a or not a["seats_with_m0"]:
+                continue
+            mods = "; ".join(f"{n}: {x['started']} started, {x['runs']} turns, {x['completed']} won, {x['failed']} not "
+                             f"(ended: {_top(x['ended'], 3)})" for n, x in a["modules"].items()
+                             if x["started"] or x["runs"] or x["ended"]) or "-"
+            L += [f"- **{d}** planning by name: {_top(a['planning_by_name'], 6)}. Plans abandoned: "
+                  f"{_top(a['plans_abandoned'])}. Modules: {mods}. Unexpected prompts by kind: "
+                  f"{_top(a['unexpected_by_kind'])}. Rolled back: {_top(a['rolled_back_cards'])}. Hidden: "
+                  f"{_top(a['hidden_by_ability'])}. Losses: {_top(a['losses'])}."]
+        L.append("")
+    return L
 
 
 def main() -> None:

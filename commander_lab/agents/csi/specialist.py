@@ -1021,6 +1021,8 @@ class CsiSpecialist(Specialist):
         stack_ours = {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
         if tried and tried[0] in {h.name for h in ctx.view.hand} and tried[0] not in stack_ours and tried[1] == fp:
             failed[tried[0]] = fp
+            from .metrics import rolled_back
+            rolled_back(tried[0])                       # M0 counter (metrics.py)
         return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: the engine rolled this cast back and our "
                          "mana has not changed since", csi_level=2)
                 for c in ctx.choices if c.get("action") == "cast" and failed.get(_name(c)) == fp]

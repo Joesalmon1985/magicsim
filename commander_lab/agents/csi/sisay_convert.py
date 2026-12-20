@@ -369,12 +369,18 @@ def read_model(ctx: Context, budget: int) -> Model:
         if _ping_pay(m, Sim(Counter(m.pool), {s.pid for s in sources if s.tapped}, state))[0] is not None:
             # untapped and payable but not offered: the bridge hid it after a failed payment this turn
             m.doom_hidden = True
+            if ctx.kind == "priority":
+                from .metrics import hidden as _m0_hidden
+                _m0_hidden("Mount Doom")                       # M0 counter (metrics.py)
     offered = any(str(c.get("name") or "") == SISAY and c.get("action") == "activate" for c in ctx.choices)
     if can_fetch and not offered and _can_pay(m, Sim(Counter(m.pool), {s.pid for s in sources if s.tapped}, state),
                                               "WUBRG", 0):
         # payable but not offered: the bridge hides an ability whose payment failed earlier this turn
         # (BridgeInteractionState.failedManaCasts, cleared at the next turn; 29ce rows 260-265)
         m.can_fetch, m.hidden = False, True
+        if ctx.kind == "priority":
+            from .metrics import hidden as _m0_hidden
+            _m0_hidden("Sisay's search")                      # M0 counter (metrics.py)
     return m
 
 
@@ -1028,6 +1034,9 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                     f"no progress: the plan's remaining blinks have not fallen in "
                     f"{int(ctx.p('sisay_convert_patience', 15))} steps", no_outlet=True)
     mem["plan"] = plan.summary()
+    if plan.win:
+        from .metrics import win_found
+        win_found("sisay_convert")                         # M0 counter (metrics.py)
     feats = {"csi_level": 3, "sisay_convert": plan.summary()}
     if plan.cushion:
         from . import cushion

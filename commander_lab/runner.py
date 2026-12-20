@@ -27,6 +27,7 @@ from .engine import (REPO_ROOT, Engine, EngineError, ProcessGroup, bridge_port_b
 from .engine import players_config, wait_for
 from .players.base import Player, SeatInfo
 from .recorder import GameRecorder, read_jsonl
+from .replay_mode import deterministic
 from .seat import SeatController, SeatLimits
 
 def _spectator_gave_up(log: Path) -> bool:
@@ -342,6 +343,8 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             human_launcher(server.port, [s for s in seats if s.type == "human"][0])
         deadline = t_start + cfg.game.max_runtime_minutes * 60
         last_turns, last_progress = None, time.monotonic()
+        watch = StallWatch(cfg.game, deterministic())
+        watch.progress(controllers)
         tracker = OutcomeTracker(game_dir, names) if perf.incremental_outcome else None
         while True:
             polls += 1
@@ -367,6 +370,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             outcome_now = tracker.update() if tracker else parse_privileged_outcome(game_dir, names)
             if outcome_now["turns"] != last_turns:
                 last_turns, last_progress = outcome_now["turns"], time.monotonic()
+                watch.progress(controllers)
             elif not last_turns and time.monotonic() - last_progress > START_STALL_S:
                 # no first turn: a bridge missed the game's start (gate run csi-dev40e g02/g03: two inert seats
                 # ignored GAME_ASK 'no currentGameId' and the mulligan waited for ever). The game never started
@@ -376,11 +380,11 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 rec.event("engine_error", seat=None, where="start_watchdog", message="no first turn")
                 status_final, reason = "failed", "start_stall"
                 break
-            elif cfg.game.stall_minutes and time.monotonic() - last_progress > cfg.game.stall_minutes * 60:
-                errors.append({"ts": time.time(), "where": "engine",
-                               "message": f"no new turn for {cfg.game.stall_minutes} minutes (turn {last_turns})"})
-                rec.event("engine_error", seat=None, where="stall_watchdog",
-                          message=f"no new turn for {cfg.game.stall_minutes} minutes at turn {last_turns}")
+            elif watch.stalled(controllers, time.monotonic() - last_progress):
+                why = watch.why
+                errors.append({"ts": time.time(), "where": "engine", "message": f"{why} (turn {last_turns})"})
+                rec.event("engine_error", seat=None, where="stall_watchdog", kind=watch.kind,
+                          message=f"{why} at turn {last_turns}")
                 status_final, reason = "failed", "engine_stall"
                 break
             if cfg.game.max_turns and outcome_now["turns"] and outcome_now["turns"] > cfg.game.max_turns \
@@ -538,6 +542,46 @@ def apply_retention(game_dir: Path, mode: str, status: str) -> list[str]:
 
 
 START_STALL_S = 180.0      # a game that reaches no first turn this long after its seats joined never started
+
+
+class StallWatch:
+    """The stall watchdog: a game whose turn count stops advancing is failed as engine_stall.
+
+    Live and human play: ``stall_minutes`` of wall time without a new turn. Exact-replay mode
+    (``COMMANDER_LAB_DETERMINISTIC=1``): counted instead, so machine load cannot decide which slow games fail. The game
+    fails when one seat has made ``stall_decisions_per_turn`` decisions since the turn last advanced; the wall-time
+    limit stays only as a last-resort safety net (an engine hang makes no decisions), ``stall_minutes_deterministic``
+    and never below ``stall_minutes``."""
+
+    def __init__(self, game_cfg, det: bool):
+        self.det = det
+        self.minutes = float(game_cfg.stall_minutes or 0)
+        self.decisions = int(getattr(game_cfg, "stall_decisions_per_turn", 0) or 0) if det else 0
+        if det:
+            safety = float(getattr(game_cfg, "stall_minutes_deterministic", 0) or 0)
+            self.minutes = max(self.minutes, safety) if self.minutes else safety
+        self.base: dict[int, int] = {}
+        self.kind = ""
+        self.why = ""
+
+    def progress(self, controllers) -> None:
+        """The turn advanced: decisions are counted from here."""
+        self.base = {id(c): c.stats.decisions for c in controllers}
+
+    def stalled(self, controllers, idle_s: float) -> bool:
+        if self.decisions:
+            for c in controllers:
+                n = c.stats.decisions - self.base.get(id(c), 0)
+                if n >= self.decisions:
+                    self.kind = "decisions"
+                    self.why = (f"no new turn in {n} decisions of seat {getattr(c, 'name', '?')} "
+                                f"(stall_decisions_per_turn {self.decisions}, exact-replay mode)")
+                    return True
+        if self.minutes and idle_s > self.minutes * 60:
+            self.kind = "wall_time"
+            self.why = f"no new turn for {self.minutes:g} minutes" + (" (exact-replay safety net)" if self.det else "")
+            return True
+        return False
 
 
 def new_game_id(index: int) -> str:
