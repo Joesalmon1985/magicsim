@@ -157,6 +157,19 @@ Round 9's metrics already showed the Kinnan dig stopping at 300 interactions. It
 
 **Fix.** With an unbounded engine live, the dig budget comes from the stall watch's real limit less the kill's own
 cost, not 300; a held finisher sends the loop back to drawing; the "drawn" label reads the library.
+Owner's rule (20 Dec): with the deck drawn and unbounded mana, blockers are not a reason to hold. Kinnan clears the
+board with Hullbreaker Horror (each spell cast bounces an opposing nonland permanent; repeatable cheap casts make it
+unbounded), then attacks. Modelled as a board-clear module the finisher can require, with its {U}{U} paid from a named
+blue source (unbounded colourless does not pay it). The deck's other kills are considered too.
+
+## Acceptance gate for I-048 to I-050 (owner, 20 Dec)
+
+Before any further step, the AI pilots must win the exact positions they failed in, in real engine games in
+exact-replay mode (scenario positions with every permanent and life total):
+- game 1 Kinnan, its turn 5 (and turns 7–9): Kinnan + Basalt + Prophet;
+- game 1 Sisay, before the Mount Doom search (#744) and on its turn 9 (#788);
+- game 2 Kinnan, its turn 5: Kinnan + Basalt + Thrasios against 8 blockers.
+Then the 24-deal replay, then the tag.
 
 **Check.** The `drawall-*` scenarios at full length; a scenario with the finisher in hand but too few attackers
 (expect it to draw on and win); a replay of the round 9 deals.
