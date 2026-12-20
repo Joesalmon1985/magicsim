@@ -63,11 +63,30 @@ every losing seat reviewed after each round and the pilots improved.
     time limit without a kill (check whether that limit is wall-time in deterministic mode).
   - To resume: rerun with `--round tr-r08fix-rog4 --port-base 41000 --max-games 4`, and compare using the agent's
     cmp3.py in the session scratchpad (or compare_games.py).
-- **wip/hg2-sisay3** (..\CommanderAILab-hg2s3): Sisay lines from the owner's benchmark 2 games 1 and 3:
-  - net-positive loop recognition: Selvala plus Emiel self-flicker, or Emiel flickering Derevi to untap Selvala;
-  - Kinnan doubling Treasure mana; colour packing for two Sisay searches, keeping G for Selvala; then Mount Doom;
-  - engine scenarios from the owner's boards; the public doc SISAY-WIN-LINES.md;
-  - a mulligan check (the owner suspects the keeps are too aggressive; decide later, together).
+- **wip/hg2-sisay3** (..\CommanderAILab-hg2s3, head c70db78; includes wip/r08-mana): checkpointed, suite 1504,
+  8 new tests.
+  - Game 3 is analysed (runs/human-goldfish/sisay-v2/compare-3-analysis.md, private). The owner's own-turn-4 line:
+    Loki's Scepter steals Lotho; Sisay chains searches for Selvala, Derevi, Tyvar and Emiel; Emiel flickers Derevi,
+    untapping Selvala (+3 a loop); then Mount Doom, 38 pings.
+  - The AI kept the same seven but lost. It first diverged on own turn 1 (Wooded Foothills over Starting Town), then
+    Eladamri's Call was rolled back twice on a colour payment.
+  - Fixes:
+    - Starting Town counts as untapped early;
+    - csi/colour_pay.py (costs kept payable, Chrome Mox imprint read);
+    - the Emiel loop executor (decline Emiel's optional counter, fetch Mount Doom only when a flicker stays
+      affordable, re-anchor);
+    - sisay_loops can start the loop by untapping a mana source.
+  - The scenario from the owner's board fails on cedh-agent-v1 and wins on 341c7a3; not re-run on the tip.
+  - All-AI replay of the deal: Sisay won own turn 6 on 341c7a3. On the tip, BlueFarm won own turn 5 (not analysed).
+  - The AI is still about 2 turns slower than the owner: haste (Samut), Enduring Vitality's taps and Loki's Scepter
+    are not valued.
+  - NOT started: game 1 and docs/cedh/training/SISAY-WIN-LINES.md. Driver: scripts/hg2_replay.py.
+
+## Brief v5 (20 Dec): docs/briefs/goldfish-architecture-v5.md supersedes the round plan above
+
+Finish the outstanding fixes, then suspend interactive training. Audit the architecture and move to layers: card
+specialists, resource modules, combo planners, turn planners, executors and a stack coordinator, with committed
+plans. Train with goldfish-only 24-game rounds: one of each deck per game, 12 seen and 12 unseen seeds.
 
 ## Human benchmark 2 (Sisay, 5 games, pinned tp-b9 plus its own engine copy)
 
