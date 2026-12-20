@@ -540,8 +540,10 @@ def squirrel_runs(b: Board) -> tuple[bool, str]:
     Squirrels that tap for one each (the grant and ability haste), so S doubles while the mana lasts. tr-r06 f2f4 row
     154 started a Thrasios dig on '-2 mana an iteration' with one Squirrel, tapping Squirrel Girl's mana, and row 166
     then announced a Squirrel army win with nothing untapped."""
-    m = b.mana_total(creature_ability=True)
-    s = max(1, b.squirrels)
+    return _squirrels_run(b, b.mana_total(creature_ability=True), max(1, b.squirrels))
+
+
+def _squirrels_run(b: Board, m: int, s: int) -> tuple[bool, str]:
     for _ in range(12):
         if s >= 64:
             return True, ""
@@ -593,6 +595,26 @@ def engines(b: Board) -> list[Engine]:
                                 ("Shang-Chi or Samut, Hazoret's Champion", b.ability_haste)) if not ok]
         out.append(Engine("squirrel_vitality_shangchi", False, 0, why="missing " + ", ".join(miss)))
     return out
+
+
+def chatter_kick(b: Board) -> Step | None:
+    """F-074: Squirrel Girl with the mana grant and ability haste assembled, but too few Squirrels for the
+    activations to pay for themselves (squirrel_runs): Chatterstorm ({1}{G}: a Squirrel and a copy per spell cast
+    before it this turn) when its Squirrels make the doubling run away. The engine then runs on the next decision
+    and simulate takes its finisher (or the dig)."""
+    if not (b.has(GIRL) and (b.has(VITALITY) or b.has(RITE)) and b.ability_haste) or not chatter_ok(b):
+        return None
+    if (b.locks or {}).get("deafening") or squirrel_runs(b)[0]:
+        return None
+    c = b.castable(CHATTERSTORM)
+    p = pay(b, "{1}{G}", avoid={sid for sid, q in b.perms.items() if q.name == GIRL}) if c is not None else None
+    if p is None:
+        return None
+    m = b.mana_total(creature_ability=True) - 2
+    if not _squirrels_run(b, m, b.squirrels + 1 + b.storm)[0]:
+        return None
+    return Step("chatter", c, p, f"Chatterstorm: {b.storm + 1} Squirrels start Squirrel Girl's doubling "
+                                 f"({b.squirrels} now, {m} mana after it)")
 
 
 # ---- Candelabra of Tawnos / Magus of the Candelabra: Gaea's Cradle untapped once a turn each ---------------------------
@@ -1733,11 +1755,19 @@ def _commander_tax(ctx: Context, b: Board, mem: dict[str, Any]) -> None:
 
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     """Entry point from CsiSpecialist for RogThras (csi-001-basic, goldfish and interactive)."""
+    recs = _evaluate(spec, ctx)
+    if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
+        recs = list(recs) + x_vetoes(spec, ctx)
+    return recs
+
+
+def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if not ctx.p("rog_lines", 1):
         return []
     view = ctx.view
+    _note_order(ctx)
     if not view.my_turn:
-        return []
+        return offturn_dig(spec, ctx)
     left, mem = _budget_left(ctx)
     out = _prompt(spec, ctx, mem)
     if out is not None:
@@ -1746,7 +1776,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if out is not None:
         return out
     if ctx.kind in ("target", "choose_choice"):
-        return tap_cost_target(spec, ctx, left) or piece_target(spec, ctx, mem, left)
+        return discard_keep(spec, ctx) or tap_cost_target(spec, ctx, left) or piece_target(spec, ctx, mem, left)
     if ctx.kind == "priority" and not view.is_main_phase and int(view.me.library_size or 0) == 0 and \
             all(isinstance(it, dict) and str(it.get("owner") or it.get("controller") or "") == view.me.name
                 for it in (view.stack or [])):
@@ -1883,6 +1913,78 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "pending": True}
     card = str((step.choice or {}).get("name") or "")
     return [spec.rec(step.action(), SCORE, reason, combo_intent=_intent(mem, card, step.ability), **feats)]
+
+
+ORDER = "rog_order"
+OFFTURN_STEPS = ("UPKEEP", "DRAW", "PRECOMBAT_MAIN", "POSTCOMBAT_MAIN", "END_TURN", "END", "END_STEP", "CLEANUP")
+LATE_STEPS = ("POSTCOMBAT_MAIN", "END_TURN", "END", "END_STEP", "CLEANUP")
+
+
+def _note_order(ctx: Context) -> None:
+    """Seat-visible turn order: the player whose turn came last before ours (their turn ends just before our untap
+    step, so mana still untapped then is lost)."""
+    o = ctx.memory.__dict__.setdefault(ORDER, {})
+    act = str(ctx.req.active_player or "")
+    if not act:
+        return
+    if act == ctx.view.me.name:
+        if o.get("last") and o.get("last") != act:
+            o["before_us"] = o["last"]
+    o["last"] = act
+
+
+def draw_punisher(ctx: Context) -> str:
+    """An opposing permanent that punishes our extra draws (Orcish Bowmasters, Smothering Tithe...): its name, or ''."""
+    for o in ctx.view.opponents:
+        for p in o.battlefield:
+            if any(re.search(r"opponent draws|player draws a card except", str(r), re.I) for r in p.rules or []) or \
+                    p.name == "Orcish Bowmasters":
+                return p.name
+    return ""
+
+
+def offturn_dig(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Mana left untapped on an opponent's turn goes into Thrasios draws (F-119: tr-r08 6068 RogThras1 ended T6-T9
+    with mana open and the committed line one draw short; c11b, ecdf). Our lands untap in our untap step, so mana
+    unspent by the end of the turn before ours is lost. Goldfish: any opponent's turn, stack empty, outside combat
+    (nothing of ours wants the mana: interaction is not cast). Interactive: only on the turn of the player just
+    before us, after their combat, and only while no interaction card of ours is castable (its mana is held).
+    Never with a draw punisher on the table, never with the library at DIG_RESERVE, never during our own turn."""
+    if not ctx.p("rog_eot_dig", 1) or ctx.kind != "priority" or ctx.view.my_turn or ctx.view.stack:
+        return []
+    view = ctx.view
+    step = str(view.step or "").upper()
+    goldfish = bool(ctx.p("csi_goldfish", 0))
+    if step not in (OFFTURN_STEPS if goldfish else LATE_STEPS):
+        return []
+    if not goldfish:
+        o = ctx.memory.__dict__.get(ORDER) or {}
+        if not o.get("before_us") or str(ctx.req.active_player or "") != o["before_us"]:
+            return []
+        from .goldfish import interaction_cards
+        lines, tutors = table()
+        ours = {x for ln in lines.values() for pc in ln.pieces for x in ln.slot_cards(pc)} | set(tutors)
+        inter = interaction_cards() - ours          # Snap is a loop piece, not held interaction
+        if any(c.get("action") == "cast" and str(c.get("name")) in inter for c in ctx.choices):
+            return []
+    if int(view.me.library_size or 0) <= DIG_RESERVE + 1 or draw_punisher(ctx):
+        return []
+    c = next((c for c in ctx.choices if str(c.get("name") or "") == THRASIOS and c.get("action") == "activate"
+              and not any(str(a).lower().startswith("cast ") for a in c.get("playable_abilities") or [])), None)
+    if c is None:
+        return []
+    b = read_board(ctx, 0)
+    if not b.has(THRASIOS):
+        return []
+    p = pay(b, "{4}", creature_ability=True)
+    if p is None:
+        return []
+    act: dict[str, Any] = {"choice": choice_key(c)}
+    if p.plan:
+        act["mana_plan"] = p.plan
+    why = f"rog lines: Thrasios draws with mana left open on {ctx.req.active_player}'s turn (it untaps on ours)"
+    _record(ctx, {"offturn_dig": why})
+    return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
 
 
 def _stalled(mem: dict[str, Any], b: Board, plan: Plan, step: Step) -> str:
@@ -2204,7 +2306,7 @@ def _x_retry(spec: Any, ctx: Context, mem: dict[str, Any], b: Board) -> list[Rec
         mem["xcast"] = None
         return []
     t = table()[1].get(card)
-    cost = t.cost if t is not None else "{X}{G}{G}"
+    cost = t.cost if t is not None else (_cost_of(b, card) or "{X}{G}{G}")
     # the failed payment's suspects stay out: Mox Amber (it made no usable mana in g01-ca4a) and Shang-Chi (its two
     # mana are for creature abilities: pay() never spends them on a spell anyway)
     suspects = x_suspects(b)
@@ -2247,7 +2349,7 @@ def safe_x(b: Board, card: str, floor: int = 0) -> tuple[int, Payment] | None:
     """The largest X an explicit payment covers for X tutor ``card`` without the suspect sources (Mox Amber,
     Shang-Chi), and that payment; None below ``floor``."""
     t = table()[1].get(card)
-    cost = t.cost if t is not None else "{X}{G}{G}"
+    cost = t.cost if t is not None else (_cost_of(b, card) or "{X}{G}{G}")
     suspects = x_suspects(b)
     x = max(0, b.mana_total(exclude=suspects) - len(re.findall(r"\{[WUBRGC]\}", cost)))
     while x >= floor:
@@ -2266,9 +2368,14 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
         if not ctx.p("rog_lines", 1) or not ctx.view.my_turn:
             return None
         ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
-        if ch is None or ch.get("action") != "cast" or str(ch.get("name")) not in X_TUTORS:
+        if ch is None or ch.get("action") != "cast":
             return None
         card = str(ch.get("name"))
+        if card not in X_TUTORS:
+            # any other X spell (F-075, tr-r08 6068 RogThras1 row 155: Wan Shi Tong cast with a one-source plan
+            # computed for X = 0 and announced at X = 4 from 'available mana'; the engine undid the cast, no event,
+            # on four turns): an explicit payment and the largest X it covers, announced at the X prompt
+            return guard_x_spell(ctx, card)
         mem = ctx.memory.__dict__.setdefault(MEM, {})
         xc = mem.get("xcast") or {}
         if xc.get("card") == card and xc.get("turn") == ctx.view.turn and xc.get("plan") \
@@ -2302,6 +2409,53 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
         return p.plan, f"{card} X={x} paid by {p.plan}" + (f" for {target}" if target else "")
     except Exception:  # noqa: BLE001 - the reference's own payment stands if this breaks
         return None
+
+
+def _x_cost(ctx: Context, card: str) -> str:
+    e = (ctx.catalogue.get(card) if ctx.catalogue is not None else None) or {}
+    cost = str(e.get("mana_cost") or "")
+    return cost if "{X}" in cost.upper() else ""
+
+
+def guard_x_spell(ctx: Context, card: str) -> tuple[str, str] | None:
+    """A non-tutor X spell the reference casts: the planner's payer (suspects left out) picks the largest X it can
+    pay and the explicit plan; the X prompt announces that X (_prompt) and a rolled-back cast is retried once
+    (_x_retry). None when the card has no X or nothing pays it (x_vetoes then keeps it uncast)."""
+    if not _x_cost(ctx, card):
+        return None
+    mem = ctx.memory.__dict__.setdefault(MEM, {})
+    b = read_board(ctx, 0)
+    got = safe_x(b, card, 0)
+    if got is None:
+        return None
+    x, p = got
+    mem["xcast"] = {"card": card, "x": x, "target": "", "tries": 1, "turn": ctx.view.turn, "plan": p.plan,
+                    "announced": False, "by": "reference", "min_x": 0}
+    return p.plan, f"{card} X={x} paid by {p.plan}"
+
+
+def x_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
+    """F-075 (tr-r08 60c6 RogThras1 rows 53/73: Wan Shi Tong's {U}{U} from Minamo and Talon Gates, whose any-colour
+    mana costs {1} more; the engine offered the cast and undid it, no event, every turn): an X spell whose cost at
+    X = 0 the planner's payer cannot cover is not cast (level-2 veto). Convoke spells are left alone (the payer
+    does not model convoke)."""
+    if not ctx.p("rog_x_veto", 1) or ctx.kind != "priority" or not ctx.view.my_turn:
+        return []
+    cands = [c for c in ctx.choices if c.get("action") == "cast" and _x_cost(ctx, str(c.get("name") or ""))]
+    if not cands:
+        return []
+    b = read_board(ctx, 0)
+    out = []
+    for c in cands:
+        name = str(c.get("name") or "")
+        e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+        if any("convoke" in str(r).lower() for r in e.get("rules") or []):
+            continue
+        if safe_x(b, name, 0) is None:
+            why = f"rog lines: {name} cannot be paid even at X=0 ({_x_cost(ctx, name)} from {b.mana_total()} " \
+                  "usable mana): not cast"
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, why, csi_level=2, rog_lines=why))
+    return out
 
 
 # ---- the development planner ---------------------------------------------------------------------------------------------
@@ -2748,6 +2902,15 @@ def mana_card(b: Board, name: str) -> str:
 KIND_ORDER = {"land": 0, "cast": 1, "tutor": 2, "body": 3}
 
 
+def assigned_tutors(d: Distance | None) -> set[tuple[str, str]]:
+    """(tutor, slot) pairs of the estimate's assignment (_estimate / _assign: each tutor in hand serves one slot, the
+    least total cost), so the step casts a tutor for the slot it was counted against."""
+    if d is None:
+        return set()
+    return {(how.split(" finds ")[0], pc) for pc, (_cost, how) in d.costs.items()
+            if isinstance(how, str) and " finds " in how and not how.startswith("in hand")}
+
+
 def target_line(b: Board, prev: str = "") -> Distance | None:
     """The committed line to develop towards (I-001 / F-119). Lines are ranked by the seat-visible estimate
     (_estimate: pieces in hand, tutors in hand and what they reach, payable now or not, creatures a Cradle loop is
@@ -2818,6 +2981,15 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         return []
     if plan.line:
         return []                   # an engine is already assembled: another one adds nothing (its finisher is missing)
+    kick = chatter_kick(b) if ctx.p("rog_chatter_kick", 1) else None
+    if kick is not None:
+        why = "rog lines: " + kick.text
+        _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop={"line": "squirrel_vitality_shangchi",
+                                                                               "next": "Chatterstorm kick"}))
+        act = {"choice": choice_key(kick.choice)}
+        if kick.payment is not None and kick.payment.plan:
+            act["mana_plan"] = kick.payment.plan
+        return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
     if not ctx.p("csi_goldfish", 0):
         # interactive: a castable interaction card (counter, removal, bounce, stax) stays the reference's call; the
         # planner biases development, not the choice to interact
@@ -2859,6 +3031,13 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         return a
 
     acts = best.actions if best is not None else []
+    # each tutor goes to the slot the estimate assigned it (tr-r08 c11b row 259: Nature's Rhythm, first by name, took
+    # Enduring Vitality, which Pia also finds, and Shang-Chi, which only Nature's Rhythm found, stayed missing)
+    assigned = assigned_tutors(best)
+
+    def act_key(a):
+        return (KIND_ORDER[a[0]], a[0] == "tutor" and (a[1], a[2]) not in assigned, a[1] in (GAMBLE, FINALE),
+                acts.index(a) if a[0] == "body" else 0, a[1])
     # 1. the land drop: a line piece, else the land the hand needs
     other_land = any(c.get("action") == "land" and str(c.get("name")) not in (CRADLE, TALON) for c in b.choices)
     for a in acts:
@@ -2866,8 +3045,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             if a[1] in (CRADLE, TALON):
                 mem["tutor"] = None
             return done(act_of(a[3], None), f"play {a[1]}", f"land {a[1]}")
-    if acts and b.land_drop and sorted(acts, key=lambda a: (KIND_ORDER[a[0]], a[1] in (GAMBLE, FINALE),
-                                                         a[1]))[0][1] == GAMBLE:
+    if acts and b.land_drop and sorted(acts, key=act_key)[0][1] == GAMBLE:
         # Gamble is the next tutor: the line's own land in hand goes down first, out of the random discard's reach
         ln = table()[0][best.line]
         for pc in ln.pieces:
@@ -2893,8 +3071,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 return done(act_of(c, p), f"cast {h} (mana now, nothing lost this turn)", f"cast {h}")
     # 3. the line's piece, then a tutor for a missing piece
     if acts:
-        order = sorted(acts, key=lambda a: (KIND_ORDER[a[0]], a[1] in (GAMBLE, FINALE),
-                                            acts.index(a) if a[0] == "body" else 0, a[1]))
+        order = sorted(acts, key=act_key)
         a = order[0]
         if a[1] == GAMBLE:
             # Gamble discards at random: the line pieces in hand that can be deployed (lands, permanents) go first,
@@ -2984,21 +3161,57 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     c = b.choice(THRASIOS, "activate")
     others = [x for x in b.choices if str(x.get("name")) not in (THRASIOS, ROGRAKH) and (
         x.get("action") in ("cast", "land") or any("search" in str(a).lower() for a in x.get("playable_abilities") or []))]
-    if best is not None and best.missing and len(best.unreachable) == len(best.missing):
-        # every missing piece of the committed line is a draw: the dig comes before casts that serve no line
-        # (tr-r07 75b8: one piece short, no tutor, the mana went elsewhere). Still first: lands, mana permanents,
-        # line pieces, tutors, a Cradle line's creatures and Oboro's cost reducers.
+    if best is not None and best.missing and (len(best.unreachable) == len(best.missing) or not acts) \
+            and ctx.p("rog_dig_first", 1):
+        # nothing payable advances the committed line (every missing piece a draw, or its tutor not payable now): the
+        # dig comes before casts that serve no line (tr-r07 75b8; tr-r08 F-119 c11b T5, ecdf T4, 6068 T6-T9: Samut,
+        # Rhystic Study, Ragavan, Flesh Duplicate and a Wan Shi Tong that never resolved took the mana and the turn
+        # ended with no dig or one). Still first: lands, mana permanents, line pieces, tutors and Oboro's cost
+        # reducers; a Cradle line's creature only while the loop is short of creatures and it is cheap (mana value
+        # 2 or less): a dearer body waits until the missing piece is found.
         lines_ = table()[0]
         keep = {x for ln in lines_.values() for pc in ln.pieces for x in ln.slot_cards(pc)} | set(table()[1])
 
         def useful(x):
             n = str(x.get("name"))
             e = (b.catalogue.get(n) if b.catalogue is not None else None) or {}
-            ramp = any(re.search(r"\badds? (an additional |one additional )?(\{|mana)", str(r), re.I) for r in e.get("rules") or [])
-            return x.get("action") == "land" or n in keep or bool(mana_card(b, n)) or n in REDUCERS or ramp or (
-                best.line in CRADLE_LINES and _is_creature(b, n))
+            # lasting mana only: Elvish Spirit Guide's 'Exile ... from your hand: Add {G}' is one-shot (c11b T5); a
+            # land's own mana ability is not ramp when the offer is its channel (Boseiju, e91e RogThras2 row 251)
+            ramp = "Land" not in (e.get("types") or []) and any(
+                re.search(r"\badds? (an additional |one additional )?(\{|mana)", str(r), re.I)
+                and "from your hand" not in str(r).lower() for r in e.get("rules") or [])
+            # a card that searches the library is a tutor the line table may not list (Vibrance's land search found
+            # Talon Gates in tr-r08 8de6, RogThras's one goldfish win; the c66d467 replay dug instead and lost it)
+            search = any("search your library" in str(r).lower() for r in e.get("rules") or [])
+            return x.get("action") == "land" or n in keep or bool(mana_card(b, n)) or n in REDUCERS or ramp or search or (
+                best.line in CRADLE_LINES and best.deficit > 0 and _is_creature(b, n) and _mv(b, n) <= 2)
+        stray = [x for x in others if not useful(x) and x.get("action") == "cast"]
         others = [x for x in others if useful(x)]
+        if others and stray and c is not None:
+            # the reference would choose among both (tr-r08fix c11b replay T6: Rhystic Study before Wild Growth and
+            # the dig): the planner casts the development permanent itself (a land, mana, a cost reducer or the cheap
+            # body), so the rest of the turn's mana stays for the digs
+            for x in others:
+                n = str(x.get("name"))
+                if n in (FINALE, SNAP, GAMBLE, CHATTERSTORM) or x.get("action") not in ("cast", "land"):
+                    continue
+                if x.get("action") == "land":
+                    return done(act_of(x, None), f"play {n} (development before the digs)", f"land {n}")
+                px = pay(b, _cost_of(b, n)) if not noncreature_ok(b, n) else None
+                if px is not None:
+                    # no explicit plan: the usual payment and its prompts (tr-r08 8de6 paid Vibrance by its alternative
+                    # cost; an explicit full-cost plan took the mana of one dig and the win moved from T5 to T7)
+                    return done(act_of(x, None), f"cast {n} (development before the digs; not {stray[0].get('name')})",
+                                f"cast {n}")
     if c is not None and not others:
+        u = untap_step(b) if best is not None and best.missing and b.creatures >= 3 and \
+            ctx.p("rog_dig_first", 1) else None
+        if u is not None:
+            # the digs take the turn's mana: Candelabra / Magus untaps Gaea's Cradle first (N - 1 more for them;
+            # tr-r08 e91e RogThras2 T6: Candelabra and Cradle with five creatures, one dig and the untap unused)
+            mem["untap"] = {"turn": ctx.view.turn, "target": u.targets[0], "card": str(u.choice.get("name") or ""),
+                            "done": False}
+            return done(act_of(u.choice, u.payment), f"{u.text}: more mana for Thrasios draws", "untap for digs")
         p = pay(b, "{4}", creature_ability=True)
         if p is not None:
             return done(act_of(c, p), "Thrasios: dig for the missing pieces with spare mana", "Thrasios draw")
@@ -3090,6 +3303,42 @@ def _search_pick_slots(b: Board, names: dict[str, Any], mem: dict[str, Any]):
 
 SEARCH = re.compile(r"^select (a|an|up to one) [a-z ,'-]*card")
 NOT_SEARCH = ("graveyard", "discard", "sacrifice", "bottom", "exile", "reveal", "hand", "to put on top")
+
+
+def discard_keep(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A discard we choose (cleanup's hand size, a discard cost): never a line piece, a tutor or a finisher (Finale,
+    Samut, Chatterstorm) while another card can go (F-074: tr-r08 e91e RogThras1 row 189 and RogThras2 row 194
+    discarded Chatterstorm at cleanup as 'the least useful'). Goldfish: an interaction card first (it is never
+    cast), then a non-land, the dearest first; interactive: the kept cards are vetoed and the reference chooses
+    among the rest."""
+    msg = (ctx.req.message or "").lower()
+    if not ctx.p("rog_discard_keep", 1) or ctx.kind != "target" or "discard" not in msg or not ctx.choices:
+        return []
+    hand = {h.name for h in ctx.view.hand}
+    names = [str(c.get("name") or "") for c in ctx.choices]
+    if not names or any(n not in hand for n in names):
+        return []
+    lines, tutors = table()
+    keep = {c for ln in lines.values() for pc in ln.pieces for c in ln.slot_cards(pc)} | set(tutors) | \
+        {FINALE, SAMUT, CHATTERSTORM}
+    spare = [c for c in ctx.choices if str(c.get("name") or "") not in keep]
+    kept = [c for c in ctx.choices if str(c.get("name") or "") in keep]
+    if not spare or not kept:
+        return []
+    out = [spec.rec({"choice": choice_key(c)}, -1000.0, f"rog lines: {c.get('name')} is kept (a line piece, tutor or "
+                    "finisher)", csi_level=2) for c in kept]
+    if ctx.p("csi_goldfish", 0):
+        from .goldfish import interaction_cards
+        inter = interaction_cards()
+
+        def order(c):
+            n = str(c.get("name") or "")
+            e = (ctx.catalogue.get(n) if ctx.catalogue is not None else None) or {}
+            return (n not in inter, "Land" in (e.get("types") or []), -int(e.get("mana_value") or 0), n)
+        pick = min(spare, key=order)
+        why = f"rog lines: discard {pick.get('name')} (kept: {', '.join(str(c.get('name')) for c in kept)})"
+        out.append(spec.rec({"choice": choice_key(pick)}, 60.0, why, csi_level=5, rog_lines=why))
+    return out
 
 
 def tap_cost_target(spec: Any, ctx: Context, left: int) -> list[Recommendation]:

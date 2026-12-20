@@ -560,3 +560,58 @@ Time and decisions in rog-routes-3:
 - The untap prompts are confirmed live in the bench. Magus asked "Announce the value for {X}", then "Select a lands (1 targets)", answered with Gaea's Cradle. Candelabra asked only for X; the engine chose its one legal target itself, because Cradle was the only tapped land.
 - How long a full RogThras dig takes. Each Thrasios draw costs about 14-26 decisions in the Witness or Oboro loops, so the 100 s bound and the interaction budget will usually stop it well before an 80-card library is empty.
 - Whether `csi_casts` matches XMage's storm count. It misses opponents' spells, which is safe, and copies are not casts.
+
+## Round 8 (tr-r08, build tp-b9): spare mana, tutor order, X spells, Chatterstorm
+
+RogThras won 1 of 12 goldfish seats. Branch `wip/r08-rog`. Tests: `tests/test_rogthras_lines_r08.py` (rows in
+`tests/fixtures/rogthras-lines-r08.json`; every test fails on tp-b9).
+
+### What the records showed
+
+- **The target line rarely flipped without cause.** Across the 11 goldfish losses the development target changed
+  about once a game, each time by the margin rule (a tutor or a draw made another line clearly nearer). The
+  "flips" in the verdicts are mostly the reference's own `[assembly]` tutoring for other lines while the planner
+  returned nothing.
+- **Mana went to off-line casts, not digs.** With the committed line one draw short, the dig waited while any
+  "useful" cast was offered. Every creature counted for a Cradle line, every mana-producing rule counted as ramp
+  (Elvish Spirit Guide's exile-from-hand, a land's channel). The planner then left the choice to the reference,
+  which cast Rhystic Study, Samut, Ragavan, Flesh Duplicate (c11b T5, ecdf T4, 6068 T6-T9).
+- **Tutor order ignored the estimate's assignment.** c11b row 259: Nature's Rhythm (first by name) took Enduring
+  Vitality, which Pia also finds. Shang-Chi, which only Rhythm found, stayed missing on T7.
+- **Wan Shi Tong (F-075).** 60c6: {U}{U} from Minamo plus Talon Gates, whose any-colour mana costs {1} more, so it
+  cannot be paid. 6068: the reference's plan named one colourless source, and the generic X prompt announced
+  X = 4 from "available mana" (the payer covers X = 1). The engine undid each cast without an event.
+- **Chatterstorm (F-074).** It never had a winning use in these games (no engine assembled with it in hand), and
+  it was discarded at cleanup twice (e91e) as "the least useful".
+
+### The rules
+
+1. **Tutors follow the assignment** (`assigned_tutors`): a tutor is cast for the slot `_estimate` / `_assign`
+   counted it against.
+2. **Digs before off-line casts** (`rog_dig_first`): when nothing payable advances the committed line, the only
+   casts that still go before a Thrasios dig are lands, lasting mana, line pieces, tutors and cost reducers. A
+   Cradle line's creature also goes first, but only while the loop is short of creatures and it costs 2 or less.
+   If such a cast exists and the reference could pick an off-line one instead, the planner casts it itself. With
+   Candelabra or Magus able to untap Gaea's Cradle (three or more creatures), the untap comes first.
+3. **Off-turn digs** (`rog_eot_dig`): mana still open on an opponent's turn goes into Thrasios draws.
+   - Goldfish: any opponent's turn, stack empty, outside combat.
+   - Interactive: only on the turn of the player just before us (learned from the active player), after combat,
+     and only with no interaction castable.
+   - Never with a draw punisher (Orcish Bowmasters) on the table, and never at `DIG_RESERVE`.
+4. **X spells** (`guard_x_spell`, `x_vetoes`, `rog_x_veto`): any X spell the reference casts gets the planner's
+   explicit payment, and the X prompt announces the X that payment covers. If even X = 0 is unpayable, the cast is
+   vetoed. Convoke spells are exempt.
+5. **Discards keep the lines** (`discard_keep`, `rog_discard_keep`): a line piece, tutor, Finale, Samut or
+   Chatterstorm is never discarded while another card can go. In goldfish, an interaction card goes first.
+6. **Chatterstorm kick** (`chatter_kick`, `rog_chatter_kick`): Squirrel Girl with the grant and ability haste,
+   and too few Squirrels for the doubling to run. Chatterstorm is cast when its 1 + storm Squirrels make the
+   doubling run away.
+
+### Candelabra / Magus and draw-the-deck in these games
+
+- **Draw-the-deck** (`rog_draw_deck`) had no chance in any goldfish loss: no unbounded engine was ever assembled
+  (every planner record is `none`).
+- **Candelabra untaps** were available on three boards and went unused:
+  - e91e RogThras2 T6: five or six creatures and the Oboro line one draw short. Rule 2 now untaps before the digs.
+  - c499 T4-T5 and 8de6 T4-T5: Candelabra was on the battlefield with Cradle, but no line piece was payable with
+    the untap and no dig followed.
