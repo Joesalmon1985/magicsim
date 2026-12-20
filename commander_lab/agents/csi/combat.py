@@ -254,19 +254,33 @@ def evaluate(spec, ctx) -> list[Recommendation]:
         if ctx.req.legal.response_type == "boolean" or not ctx.choices or not view.my_turn:
             return []
         if st.get("turn") == view.turn:
-            # planned this turn: after the individual declarations, one All attack at the sweep opponent
-            if st.get("sweep") and not st.get("swept") and st["asked"] >= len(st["order"]) \
-                    and any(choice_key(c) == "all" for c in ctx.choices):
+            # planned this turn: the planned attackers still offered, one by one, then one All attack at the sweep
+            # opponent. Followed by what the engine still offers, not by a count of target prompts, and re-issued
+            # each prompt so a whole-table kill stays above the engine guard (L5). tp-b10rc1 gate
+            # gf-fresh-dup-Kinnan+RogThras (RogThras2, rows 3391-3459): 'All attack at Kinnan2, 36 at RogThras1;
+            # kills every living opponent after blocks'; after the first declaration the split went quiet, the
+            # engine guard dropped Eternal Witness and Samut from the rest, the general attack adviser declared the
+            # other 34 at RogThras1 and then stopped: the count never reached 36, the All attack at Kinnan2 never
+            # came, and nobody died
+            level = 2 if st.get("all") else 5
+            offered = {choice_key(c) for c in ctx.choices}
+            rest = [a for a in st.get("order", []) if a in offered and a not in st.get("declared", [])]
+            if rest:
+                st["pending"] = rest[0]
+                return [spec.rec({"attackers": ",".join(rest)}, SCORE,
+                                 f"lethal split: the planned attackers, {len(rest)} left", csi_level=level)]
+            st["pending"] = None
+            if st.get("sweep") and not st.get("swept") and "all" in offered:
                 st["swept"] = True
                 return [spec.rec({"attackers": "all"}, SCORE, f"lethal split: All attack at {st['sweep']} for the rest",
-                                 csi_level=2 if st.get("all") else 5)]
+                                 csi_level=level)]
             return []
         plan = plan_split(ctx, int(spec.p("csi_split_budget", 40)))
         if plan is None:
             return []
         st.clear()
         st.update(turn=view.turn, order=list(plan["order"]), assign=dict(plan["assign"]), asked=0, all=plan["all"],
-                  sweep=plan["sweep"], swept=False)
+                  sweep=plan["sweep"], swept=False, declared=[], pending=plan["order"][0] if plan["order"] else None)
         ctx.memory.attack_plan = {"turn": view.turn, "order": list(plan["order"]), "declared": [],
                                   "defender_by_attacker": dict(plan["assign"]), "primary": plan["sweep"] or plan["kills"][0],
                                   "split": True}
@@ -280,8 +294,14 @@ def evaluate(spec, ctx) -> list[Recommendation]:
         if st.get("turn") != view.turn:
             return []
         order = st.get("order", [])
-        if st["asked"] < len(order):
-            want = st["assign"].get(order[st["asked"]])
+        pending = st.get("pending")
+        if "pending" in st and pending:
+            # the attacker the last selection declared (the first planned one still offered)
+            want = st["assign"].get(pending)
+            st.setdefault("declared", []).append(pending)
+            st["pending"] = None
+        elif "pending" not in st and st["asked"] < len(order):
+            want = st["assign"].get(order[st["asked"]])      # (state from before the pending field)
         elif st.get("swept"):
             want = st.get("sweep")
         else:
