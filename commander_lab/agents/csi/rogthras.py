@@ -930,6 +930,25 @@ def _elapsed(b: Board) -> float:
     return 0.0 if t0 is None else _time.monotonic() - float(t0)
 
 
+def dig_clocks(ctx: Context) -> tuple[float, float]:
+    """The dig's and the turn's clock bounds in seconds (0: none).
+
+    Live play: the wall-clock bounds rog_dig_seconds (100) and rog_turn_seconds (180), Kinnan's.
+    Exact-replay mode: no clock by default (rog_dig_interactions / rog_turn_interactions, 0), the interaction budget
+    alone bounds the dig: the line planner only starts a dig whose estimate fits the budget (dig_plan) and draw_deck
+    keeps the kill's estimate and cushion.MARGIN. The counted clock (300 interactions for the 100 s) contradicted the
+    planner: tr-r08fix-rog3 gf-fresh-single g03 (ecdf deal) turn 5 rows 1170-1510, the Snap/Eternal Witness/Cradle
+    loop (2 mana an iteration, about 45 interactions a Thrasios draw) was planned at 'about 15 draws' inside a
+    2990-interaction budget, the clock stopped it after 6 draws at 303 interactions ('wall time: 101 s') and the turn
+    passed without a kill. A whole 2990-interaction turn is about 6.5 minutes at the 0.13 s an interaction measured
+    in tr-r08 2c4f, inside the 20-minute stall watchdog."""
+    from ...replay_mode import deterministic
+    if deterministic():
+        return (float(ctx.p("rog_dig_interactions", 0)) / DET_INTERACTIONS_PER_SECOND,
+                float(ctx.p("rog_turn_interactions", 0)) / DET_INTERACTIONS_PER_SECOND)
+    return float(ctx.p("rog_dig_seconds", 100.0)), float(ctx.p("rog_turn_seconds", 180.0))
+
+
 def draw_deck(b: Board, eng: Engine, line: str, per_iter: int, win: Plan) -> Plan | None:
     """Parity with Kinnan's rule (Joe, 19 Dec 2026: 'draw the whole deck'): with an unbounded engine, Thrasios and a
     kill verified this turn, Thrasios draws until the library is empty or a bound: the interactions left (the kill's
@@ -1799,8 +1818,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     b.protected = bool(mem.get("protected")) or not ctx.p("rog_protect", 1)
     if ctx.p("rog_draw_deck", 1):
         b.dig = mem.setdefault("dig", {"draws": 0})
-        b.dig_seconds = float(ctx.p("rog_dig_seconds", 100.0))
-        b.turn_seconds = float(ctx.p("rog_turn_seconds", 180.0))
+        b.dig_seconds, b.turn_seconds = dig_clocks(ctx)
         b.dig_keep = int(ctx.p("rog_dig_keep", 1))
     _commander_tax(ctx, b, mem)
     retry = _x_retry(spec, ctx, mem, b)
