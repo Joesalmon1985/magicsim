@@ -683,6 +683,92 @@ last-line assertion: it logs any interaction recommendation or hold that still a
 **Benefit:** brief s.7, proven by a gameplay test counting interaction casts, holds and RISKY waits in goldfish (all 0).
 **Safe:** config-only plus a log; gated.
 
+**Status (20 Dec 2026, wip/arch-mig, tag tp-b10m3): done.**
+*Component selection.* `scripts/csi_config.py` now generates the two goldfish configs with `disable_stack`, `disable_removal`,
+`disable_protection`, `disable_threat`, `disable_board_wipe` (the existing `disable_<id>` switch of `CompetitivePlayer`),
+`scs_disable_interaction = 1`, `scs_remora_goldfish = 1`, `combo_risk_tolerance = 1.0` (a win window is never RISKY: the
+frozen WinPlanner's `risk > tolerance` cannot hold), `scs_combo_risk_tolerance = 1.0`, `scs_protection_required = 0`.
+Interactive configs get the same keys at the old values (0 / 0.6 / 1) and are byte-for-byte unchanged otherwise.
+Not disabled, deliberately: the competitive `reservation` specialist. It reserves mana for the *line* in hand (and exempts
+fast mana, Silence and counters); it is development, not protection. The protection reservations are the staple
+reservation book's, and those are silent through `scs_disable_interaction`.
+*Frozen files.* `staple/specialist.py` and `staple/categories/cards.py` are in the reference manifest
+(`tests/test_reference_freeze.py`), so the staple switches live in the CSI layer: `goldfish.make_staple_goldfish` is a
+subclass of `StapleCardSpecialist` that `CsiPlayer.__init__` swaps in when either switch is set. `scs_disable_interaction`:
+no hook (cast, activate, modify, target, ask, reserve, mulligan) of an adviser in the categories counterspell, redirect,
+targeted_removal, mana_land_removal, stax, board_wipe, protection; a land of those categories is still played as a land. This
+also stops the staple mulligan hook valuing vetoed interaction cards in a hand (F-104's SCS half).
+*Last line (`csi/goldfish.py`).* (1) `shield_cards()` = `strategy.SHIELDS | PROTECT_SPELLS`: Grand Abolisher, Voice of
+Victory, Myrel, Dosan, Silence, Veil of Summer are vetoed as casts at level 2 unless a line step supports the same action
+(Veil of Summer was cast "for card advantage" in tr-r09 e53f). (2) `goldfish_channel_vetoes`: Colossal Skyturtle offered as a
+cast its creature cost cannot pay is a channel; vetoed (level 2) unless sisay_dev's own recommendation or a line step wants
+it, so the bounce of an opposing creature (g01-d9ae row 28, g01-cfea row 41, g01-9971 row 15) is gone and Sisay's Mount Doom
+recovery ("sisay dev: Colossal Skyturtle returns Mount Doom") stays. (3) `goldfish.audit`, called from `CsiPlayer.decide`
+after the verdict in goldfish seats, counts into `csi_stats['m0']['goldfish']` four counters: `interaction_casts` (verdict
+casts/activates an interaction card, shield or channel with no line step), `holds` (the verdict or a top contribution says
+hold/keep/reserve/save/wait for protection, a counter or an answer), `risky_waits` ("win window risky" in any
+recommendation) and `interaction_recs` (a recommendation of a switched-off specialist or staple interaction adviser). Each
+breach keeps up to 20 samples. `scripts/train_report.py` shows them under the M0 table; `scripts/goldfish_audit.py <round>`
+prints them per deck and exits 1 when any is not 0 or a goldfish seat has no record.
+*Round 9 items for this layer.* Skyturtle (3 Sisay seats) and Remora (BlueFarm d3c9, Kinnan 90ff, 16ba, d51b, RogThras 004e)
+as above; Remora's upkeep is now paid only from mana the hand cannot use this turn (`_spare_mana_use(n) == 0`, the staple's
+own measure), declined with "goldfish: let Remora go" otherwise. Veil of Summer (RogThras e53f) as a shield. Looked at and
+left, because they belong to other layers: Mox Diamond cast with no land to discard and Elvish Spirit Guide cast as a body
+(card_knowledge), Mockingbird at an opposing creature instead of a Thrasios dig and Chord of Calling at X=1 (development
+planning), a generic L6 adviser firing while a planned fetch is on the stack (the Skyturtle case is fixed by the veto; the
+ordering itself is M5's plan ownership).
+*Tests.* New `tests/test_goldfish_m3.py` (18 tests: config selection, specialists not loaded, Skyturtle rows of rounds 9
+with and without the component selection, Sisay dev's graveyard channel kept, shield veto, Remora rows 66/95/123 of d3c9,
+audit sensitivity, the goldfish staple's category gate) and `tests/fixtures/goldfish-m3.json` (rows taken from tr-r09).
+Changed existing expectations, each one:
+(a) `test_goldfish_mode.py`: the "unguarded pilot" probes (`goldfish=0` on a goldfish config) now put the interactive values
+of the switched-off components back (`INTERACTIVE_PARAMS`), otherwise the config itself no longer chooses the interaction card
+and the probe would test nothing; `test_the_goldfish_pilot_does_not_choose_it` runs twice, "configured" (component
+selection) and "guard-alone" (components restored), the snapback support test uses the guard-alone agent. 
+(b) `test_card_use_bundle.py::test_b2_unchanged_goldfish_still_hard_casts_endurance_and_subtlety`: row hard-ede0-302's hard
+cast of Subtlety was the `stack` specialist's counter of an opposing Shang-Chi ("counter ... with Subtlety via mana"), an
+interaction cast that the old guard never vetoed (it only vetoes evoke). With `stack` not loaded it is not made, so the test
+now expects Endurance's hard cast (development, unchanged) and no Subtlety cast; the two "no alternative cost" prompt rows are
+unchanged.
+Suite (no deterministic flag): 1696 passed, 2 skipped, 5 deselected (M2: 1662 passed, 2 skipped).
+*Line bench* (`csi-001-basic-goldfish`, 3000/6000, ports 46000+), M3 against the tp-b10m2 runs (bench-m2-*): sisay 6/6 = 6/6
+(hg2-g3-emiel-selvala PASS own turn 1, 1772 decisions, identical), kinnan 3/11 = 3/11, rogthras 4/5 = 4/5; every scenario has the
+same result and own turn; decisions identical but kb-l1-finale 368 -> 367, nb-l1-basalt 238 -> 239 and
+drawall-witness-magus 1129 -> 1101.
+*Gameplay test.* Full 24-game deterministic replay `tr-r09m3` (`--replay-of tr-r09`, max-games 4, build root the worktree,
+PYTHONHASHSEED=0 COMMANDER_LAB_DETERMINISTIC=1; train_round refuses `--layout` with `--replay-of`). `goldfish_audit.py`:
+96 goldfish seats audited, **interaction casts 0, holds 0, RISKY waits 0, interaction recommendations 0** for all four decks.
+Independent cross-check on seven short games of tr-r09m2c / tr-r09m3 (4,229 / 4,236 decisions), counting every chosen cast
+or activation of an interaction card, a shield or Skyturtle straight from the decision logs: M2 Skyturtle 2, Snap 43; M3
+Skyturtle 0, Snap 43 (Snap is RogThras's loop piece, supported by its line steps, so it is not a breach).
+
+| Deck | Wins M2c / M3 | Median own turn | Mean own turn | Planning calls | Modules started / failed | Missed turns | Rolled back |
+|---|---|---|---|---|---|---|---|
+| BlueFarm | 12 / 10 | 4.5 / 4.0 | 4.75 / 4.4 | 447,251 / 546,827 | - | 1 / 1 | 2 / 2 |
+| Kinnan | 4 / 4 | 6.0 / 5.0 | 5.75 / 5.5 | 1,690,622 / 821,311 | 4 / 0 -> 5 / 1 | 3 / 4 | 20 / 9 |
+| RogThras | 4 / 4 | 6.5 / 6.0 | 6.25 / 6.0 | 1,673 / 1,501 | 16 / 5 -> 18 / 5 | 2 / 2 | 29 / 18 |
+| Sisay | 4 / 6 | 5.0 / 5.5 | 5.25 / 5.83 | 2,234 / 3,034 | 8 / 3 -> 9 / 2 | 1 / 1 | 4 / 6 |
+
+Unexpected prompts: BlueFarm 32 -> 23, Kinnan 128 -> 80, RogThras 56 -> 41, Sisay 40 -> 57.
+*Games that changed.* `compare_games --strict --plans` reports all 24 games DIFFERENT, because the staple mulligan line of
+the first decision no longer lists interaction cards (e.g. "opening-hand staples: Force of Will +1.2, ..." gone) and the
+"vetoed (protection)" rejected-reason text changes ("Swan Song: reserved" -> "goldfish mode"); in seen-03, -04, -06, -11 and
+fresh-06 that is the only difference: with choices alone (`compare_games` without `--plans`) those five games are IDENTICAL
+(same decisions, winner and length) and 19 diverge (the other 14 were not each traced to their first changed choice). Winners changed in five games, and for those the first real choice is:
+seen-01 Kinnan (16 turns) -> Sisay (22): Sisay's turn-2 Colossal Skyturtle channel (row 28) is not made, Sisay comes down on
+time. fresh-02 BlueFarm -> Sisay: Sisay's turn-4 channel (row 101) not made. seen-08 RogThras -> Kinnan (24 -> 18 turns),
+fresh-07 BlueFarm -> Kinnan, fresh-10 Kinnan -> RogThras (26 -> 21): the first changed choice is the turn-2/3 Remora upkeep,
+"Pay {1}? yes" -> "no" ("goldfish: let Remora go, the 1 mana develops the board"), the mana is spent on development.
+fresh-08 BlueFarm kept the win and finished three turns sooner (24 -> 21 game turns). The BlueFarm loss of two wins is the
+race the goldfish pods are meant to run: in both games another deck now wins first because Sisay lost its channel and Kinnan
+its Remora payment; BlueFarm's own winning turns are earlier (median 4.0, mean 4.4).
+*Open.* The audit found nothing in 96 seats; it is covered by `test_the_audit_counts_what_gets_through`
+only, and a deliberate breach in a real game has not been staged. Remora's rule is a threshold on idle mana, not a model of
+the draws (the generic ramp and sequencing advisers can still pay it for something else: Kinnan's 16ba dig). The csi
+`strategy` executioners `protect`, `disrupt` and `conserve` are still weight 0 by the older csi_goldfish switch, not by
+component selection. Kinnan's M0 `kinnan_loop` has 5 started / 1 failed (was 4 / 0): the failed run is not a goldfish
+breach and was not investigated here. `csi_goldfish` itself stays (keep plan, pitch vetoes, the keep rule read it).
+
 ### M4. Stack coordinator v1 with unexpected-prompt logging
 
 Create `coordinator.py`. Move the prompt handlers of `_plan_execute`, `sisay_convert`, `sisay_loops`, `rogthras._prompt`

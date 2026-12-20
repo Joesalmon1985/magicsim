@@ -27,7 +27,10 @@ def audit(round_dir: Path) -> tuple[dict[str, dict], list[str]]:
     per: dict[str, dict] = {}
     problems: list[str] = []
     for r in rows:
-        if r["status"] == "missing" or r["mode"] != "gf":
+        if r["mode"] != "gf":
+            continue
+        if r["status"] != "completed":
+            problems.append(f"{r['game_id']}: status {r['status']} (not audited)")
             continue
         m0s = tr.load_m0(r)
         for seat in r["seats"]:
