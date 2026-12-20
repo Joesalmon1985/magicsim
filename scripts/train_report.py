@@ -185,7 +185,9 @@ def m0_for(rows: list[dict], deck: str) -> dict:
            "unexpected_prompts": 0, "unexpected_by_kind": {}, "unexpected_samples": [],
            "rolled_back_casts": 0, "rolled_back_cards": {}, "hidden_abilities": 0, "hidden_by_ability": {},
            "modules": {}, "win_seen_seats": 0, "converted": 0, "missed_win_turns": 0, "seats_with_missed_win": 0,
-           "first_win_seen": [], "losses": {}, "self_inflicted_losses": 0}
+           "first_win_seen": [], "losses": {}, "self_inflicted_losses": 0,
+           "goldfish_audited_seats": 0, "goldfish": {"interaction_casts": 0, "holds": 0, "risky_waits": 0,
+                                                     "interaction_recs": 0}, "goldfish_samples": []}
     for r in rows:
         if r["status"] == "missing":
             continue
@@ -232,6 +234,14 @@ def m0_for(rows: list[dict], deck: str) -> dict:
                 for k in ("started", "runs", "completed", "failed"):
                     a[k] += mod.get(k, 0)
                 _merge(a["ended"], mod.get("ended"))
+            g = m.get("goldfish")
+            if g is not None:                                  # M3: goldfish.audit's last-line assertion
+                agg["goldfish_audited_seats"] += 1
+                for k in agg["goldfish"]:
+                    agg["goldfish"][k] += g.get(k, 0)
+                for x in (g.get("samples") or [])[:3]:
+                    if len(agg["goldfish_samples"]) < 10:
+                        agg["goldfish_samples"].append(dict(x, game=r["game_id"], seat=s))
             w = m.get("wins") or {}
             if w.get("seen_turns"):
                 agg["win_seen_seats"] += 1
@@ -410,6 +420,13 @@ def m0_markdown(m0: dict) -> list[str]:
                   f"{_top(a['plans_abandoned'])}. Modules: {mods}. Unexpected prompts by kind: "
                   f"{_top(a['unexpected_by_kind'])}. Rolled back: {_top(a['rolled_back_cards'])}. Hidden: "
                   f"{_top(a['hidden_by_ability'])}. Losses: {_top(a['losses'])}."]
+            if a.get("goldfish_audited_seats"):
+                gg = a["goldfish"]
+                L.append(f"  - Goldfish assertion ({a['goldfish_audited_seats']} seats): interaction casts "
+                         f"{gg['interaction_casts']}, holds {gg['holds']}, RISKY waits {gg['risky_waits']}, interaction "
+                         f"recommendations {gg['interaction_recs']}." + "".join(
+                             f" [{x['game']} {x['seat']} t{x['turn']} {x['what']}: {x['detail']}]"
+                             for x in a["goldfish_samples"][:3]))
         L.append("")
     return L
 

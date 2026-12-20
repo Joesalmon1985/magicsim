@@ -60,6 +60,8 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_params = Params.from_config(self._param)
         self.csi = CsiSpecialist(self._param)
         self.specialists = list(self.specialists) + [self.csi]
+        from .goldfish import install_goldfish_staple
+        install_goldfish_staple(self)             # M3: the goldfish configs' staple specialist (interaction off)
         from .metrics import wrap_planners
         wrap_planners()                           # M0 planning-call counters (metrics.py; no behaviour change)
 
@@ -296,6 +298,8 @@ class CsiPlayer(CompetitivePlayer):
             recs = recs + goldfish_vetoes(ctx.choices, recs, self.csi, kind)
             from .goldfish import goldfish_pitch_vetoes
             recs = recs + goldfish_pitch_vetoes(self, ctx, recs, kind)
+            from .goldfish import goldfish_channel_vetoes
+            recs = recs + goldfish_channel_vetoes(self, ctx, recs, kind)
         if plan_rec is None:
             from .card_use import card_use_vetoes       # Rain of Filth, channel lands, Pact of Negation, evoke (card_use.py)
             recs = recs + card_use_vetoes(self, ctx, recs, kind)
@@ -305,6 +309,14 @@ class CsiPlayer(CompetitivePlayer):
         verdict = arbitrate_levels(recs, weights, req.legal)
         if verdict.fallback or kind == "unknown":
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
+        if self.goldfish and m0 is not None:
+            from .goldfish import audit as goldfish_audit
+            m0.goldfish_stats()
+            try:
+                for what, detail in goldfish_audit(self, ctx, recs, verdict, plan_rec):
+                    m0.goldfish_breach(what, detail, view.turn)      # M3: the last-line assertion (target all 0)
+            except Exception as e:  # noqa: BLE001
+                self.memory.unsupported[f"goldfish_audit_error:{type(e).__name__}"] += 1
         self._remember(ctx, verdict.action)
         if kind == "target":
             from .optional_pay import note_pick

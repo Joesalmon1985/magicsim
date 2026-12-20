@@ -139,6 +139,17 @@ class M0:
         self._unsupported: dict[str, int] = {}
         self._tp: dict[str, Any] = {}
 
+    def goldfish_stats(self) -> dict[str, Any]:
+        return self.stats.setdefault("goldfish", {"interaction_casts": 0, "holds": 0, "risky_waits": 0,
+                                                  "interaction_recs": 0, "samples": []})
+
+    def goldfish_breach(self, what: str, detail: str, turn: int) -> None:
+        """M3 (goldfish.audit): an interaction cast, hold, RISKY wait or interaction recommendation in a goldfish game."""
+        g = self.goldfish_stats()
+        g[what] = g.get(what, 0) + 1
+        if len(g["samples"]) < MAX_SAMPLES:
+            g["samples"].append({"turn": turn, "what": what, "detail": detail[:160]})
+
     # -- per decision ----------------------------------------------------------------------------------------------
     def begin(self, unsupported: Counter, turn_plans: dict[str, Any], plan_live: bool) -> None:
         drain()                                    # anything left from outside a decision is not this decision's

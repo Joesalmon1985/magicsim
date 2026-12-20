@@ -23,10 +23,19 @@ GOLDFISH = {"bluefarm": "csi-001-goldfish", "kinnan": "csi-001-goldfish",
 INTERACTIVE = {"bluefarm": "csi-001", "kinnan": "csi-001", "sisay": "csi-001-basic", "rogthras": "csi-001-basic"}
 
 
-def _agent(deck, name, cfg_name, goldfish=None):
+# M3: the goldfish configs also switch the interaction components off; the guard tests below put them back (the
+# interactive pilot's values) so that goldfish.py is tested alone, as the last line behind the component selection
+INTERACTIVE_PARAMS = {"disable_stack": 0, "disable_removal": 0, "disable_protection": 0, "disable_threat": 0,
+                      "disable_board_wipe": 0, "scs_disable_interaction": 0, "scs_remora_goldfish": 0,
+                      "combo_risk_tolerance": 0.6, "scs_combo_risk_tolerance": 0.6, "scs_protection_required": 1}
+
+
+def _agent(deck, name, cfg_name, goldfish=None, components=True):
     cfg = AgentConfig.load(ROOT / "configs/agents" / f"{cfg_name}.toml")
     if goldfish is not None:
         cfg.params["csi_goldfish"] = goldfish
+    if not components or goldfish is not None:
+        cfg.params.update(INTERACTIVE_PARAMS)
     # the rows probe the goldfish guard: Sisay's development planner (sisay_dev.py) is off, or it casts Sisay
     # first on sisay-abrupt-decay (she is affordable there), which says nothing about the guard
     cfg.params["csi_sisay_dev"] = 0
@@ -37,8 +46,8 @@ def _agent(deck, name, cfg_name, goldfish=None):
     return a
 
 
-def _decide(row, cfg_name, goldfish=None):
-    a = _agent(row["deck"], row["name"], cfg_name, goldfish)
+def _decide(row, cfg_name, goldfish=None, components=True):
+    a = _agent(row["deck"], row["name"], cfg_name, goldfish, components)
     req = _replay(row)
     req.player_name = row["name"]
     d = a.decide(req)
@@ -68,10 +77,11 @@ def test_the_unguarded_pilot_chose_the_interaction_card_as_recorded(key):
     assert picked == r["card"], d.rationale
 
 
+@pytest.mark.parametrize("components", [True, False], ids=["configured", "guard-alone"])
 @pytest.mark.parametrize("key", KEYS)
-def test_the_goldfish_pilot_does_not_choose_it(key):
+def test_the_goldfish_pilot_does_not_choose_it(key, components):
     r = ROWS[key]
-    picked, d = _decide(r, GOLDFISH[r["deck"]])
+    picked, d = _decide(r, GOLDFISH[r["deck"]], components=components)
     assert picked != r["card"], d.rationale
 
 
@@ -114,7 +124,7 @@ def _snapback_recs():
     r = ROWS["bluefarm-snapback"]
     cs = r["legal"]["choices"]
     sb = next(c for c in cs if c["name"] == "Snapback" and c["action"] == "cast")
-    agent = _agent("bluefarm", "BlueFarm", GOLDFISH["bluefarm"])
+    agent = _agent("bluefarm", "BlueFarm", GOLDFISH["bluefarm"], components=False)
     key = {"choice": choice_key(sb)}
     return goldfish_vetoes, Recommendation, agent, cs, key
 
