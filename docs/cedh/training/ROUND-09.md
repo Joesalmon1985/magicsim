@@ -68,7 +68,8 @@ After each accepted step, replay the same 24 deals (`train_round.py --replay-of 
 |---|---|---|---|---|---|
 | tp-b10m0 (tr-r09) | 14, med 4 | 4, med 6.5 | 1, med 7 | 5, med 6 | 5/14/16/30 |
 | tp-b10m1 (tr-r09m1) | 15, med 4 | 4, med 6.5 | 1, med 7 | 4, med 6 | 2/6/11/11 |
-| tp-b10mk (tr-r09mkd) | 12, med 4.5 | 4, med 6.5 | 4, med 6.5 | 4, med 5.5 | mulligans 8/12/7/16 (m1: 11/14/15/14) |
+| tp-b10mk (tr-r09mkd) | 12, med 4.5 | 4, med 6.0 | 4, med 6.5 | 4, med 5.5 | mulligans 8/12/7/16 (m1: 11/14/15/14) |
+| tp-b10m2 (tr-r09m2c) | 12, med 4.5 | 4, med 6.0 | 4, med 6.5 | 4, med 5.0 | Kinnan rolled back 12 to 20 (all post-kill casts, seen-07) |
 
 M1 removed most payment failures but did not change the wins: the losing seats' main causes are mulligans,
 development planning and loop prerequisites (MK, M2). One replay game first failed to load its decklist
@@ -82,6 +83,14 @@ MK accepted 20 Dec: shares move toward target (BlueFarm 62% to 50%, RogThras 4% 
 |---|---|---|---|---|
 | tp-b10m0 (tr-r09) | 4 / 4.29 | 6.5 / 6.25 | 7 / 7.0 | 6 / 6.4 |
 | tp-b10m1 (tr-r09m1) | 4 / 4.33 | 6.5 / 6.25 | 7 / 7.0 | 6 / 6.5 |
-| tp-b10mk (tr-r09mkd) | 4.5 / 4.83 | 6.5 / 6.0 | 6.5 / 6.5 | 5.5 / 5.75 |
+| tp-b10mk (tr-r09mkd) | 4.5 / 4.75 | 6.0 / 5.75 | 6.5 / 6.5 | 5.5 / 5.5 |
+| tp-b10m2 (tr-r09m2c) | 4.5 / 4.75 | 6.0 / 5.75 | 6.5 / 6.25 | 5.0 / 5.25 |
+
+The tr-r09mkd rows were recounted after the train_report fix (ae92e8d): the first player's own turn was counted
+twice when the log caught its TURN 1 line. Rounds tr-r09 and tr-r09m1 are unchanged by the fix.
+
+M2 accepted 20 Dec (merged, tag tp-b10m2): same wins, two games a turn sooner (seen-12 Sisay, fresh-12 RogThras);
+missed winning turns K 4 to 3, R 3 to 2, S 3 to 1; module failures K 1 to 0, R 8 to 5, S 6 to 3; Kinnan planning
+calls 2.77M to 1.69M. Suite 1662 passed, 2 skipped (agent run); line_bench unchanged.
 
 From now on every round report (scripts/train_report.py) shows both, and round summaries quote both.
