@@ -177,6 +177,10 @@ class Board:
     dig_seconds: float = 100.0                  # draw-the-deck wall-clock bounds (Kinnan's: 100 s dig, 180 s turn)
     turn_seconds: float = 180.0
     dig_keep: int = 1                           # library cards a draw-the-deck dig keeps (rog_dig_keep)
+    life: int = 40                              # our life total
+    kill_budget: int = -1                       # interactions a verified kill may plan with (-1: the ordinary budget;
+                                                # csi/killbudget.py)
+    draw_pain: int = 0                          # life one extra draw of ours costs (Orcish Bowmasters: csi/drawpain.py)
 
     def has(self, name: str) -> bool:
         return name in self.bf
@@ -366,7 +370,13 @@ def read_board(ctx: Context, budget: int) -> Board:
                  choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps,
                  interactive=not ctx.p("csi_goldfish", 0),
                  storm=int(casts[1]) if casts[0] == view.turn else 0,
-                 tithes=sum(1 for o in opps for p in o.battlefield if p.name == "Smothering Tithe"))
+                 tithes=sum(1 for o in opps for p in o.battlefield if p.name == "Smothering Tithe"),
+                 life=int(me.life or 0), draw_pain=draw_damage(view),
+                 kill_budget=budget + kill_extra(ctx, "rog_lines_budget"))
+
+
+from .drawpain import draw_damage  # noqa: E402  (F-009: the dig counts its draws' life loss)
+from .killbudget import kill_extra  # noqa: E402  (a verified kill's interactions)
 
 
 # ---- paying --------------------------------------------------------------------------------------------------------
@@ -800,7 +810,7 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
                 need = COST["finale"] + d * COST["squirrel"] + iters * per_iter + COST["attack"] + \
                     ((COST["cast"] + short) if chat else 0)
                 how = f"; Chatterstorm with {storm} storm copies" if chat else ""
-                if need <= b.budget:
+                if need <= _kill_budget(b):
                     return Plan("win", line if iters else "", "finale_haste",
                                 f"Finale X={x}: {attackers_now(b, True) + 1 + pending + (2 ** d - 1) * max(1, b.squirrels) * (d > 0)} "
                                 f"attackers for {finale_need(b)} needed; {d} doublings, {iters} iterations{how}", d, x,
@@ -847,7 +857,7 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
             iters = 0 if have >= mana or line == "squirrel_vitality_shangchi" else \
                 math.ceil((mana - have) / max(1, eng.net))
             need = d * COST["squirrel"] + iters * per_iter + COST["attack"] + (COST["cast"] if route else 0)
-            if need <= b.budget:
+            if need <= _kill_budget(b):
                 how = {"": "", SAMUT: "; cast Samut"}.get(route, f"; {route} X=2 for Samut")
                 return Plan("win", line, "samut_squirrel_army",
                             f"{d} Squirrel Girl activations for {sum(b.lives)} hasty power past blockers{how}",
@@ -862,13 +872,18 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
         got = chatter_iters(b, line, tokens - 1)
         if tokens and got is not None:
             need = got * per_iter + 2 * COST["cast"] + tokens + COST["attack"]
-            if need <= b.budget:
+            if need <= _kill_budget(b):
                 return Plan("win", line, "chatter_army", f"Chatterstorm with {tokens - 1} storm copies: {tokens} hasty "
                                                          f"Squirrels for {sum(b.lives)} life past blockers; {got} "
                                                          f"iterations" + ("" if b.haste_all else "; cast Samut"),
                             budget=need, storm=tokens - 1, route="" if b.haste_all else SAMUT)
             reasons.append(f"Chatterstorm army needs about {need} interactions, {b.budget} left")
     return None
+
+
+def _kill_budget(b: Board) -> int:
+    """A verified kill's interactions: the ordinary budget, or the larger kill budget when configured (killbudget)."""
+    return b.kill_budget if b.kill_budget >= 0 else b.budget
 
 
 def draw_cost(b: Board, eng: Engine, per_iter: int) -> int:
@@ -1656,6 +1671,13 @@ def next_step(b: Board, plan: Plan) -> Step | str:
         if c is not None:
             p = pay_outside(b, line, "{4}", creature_ability=True)
             if p is not None and (sum(p.pool.values()) >= keep + 2 * b.tithes or not isinstance(step, Step)):
+                if b.draw_pain and b.life <= b.draw_pain:
+                    # F-009 (tr-r08 g03-ae54 rows 531-542: Thrasios dug at 1 life under Orcish Bowmasters and died):
+                    # the draw's life loss is counted before it is taken (csi/drawpain.py)
+                    if b.dig is not None and not b.dig.get("stop"):
+                        b.dig.update(stop=f"life {b.life}: a draw costs {b.draw_pain}", library=b.library_size,
+                                     budget=b.budget)
+                    return f"the dig stops: life {b.life} and each draw costs {b.draw_pain} (opposing draw punishers)"
                 return Step("thrasios", c, p, "Thrasios: scry 1, then a land or a draw", ability="scry")
         return step if step is not None else engine_step(b, line)
     return plan.reason

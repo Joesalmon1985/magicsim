@@ -67,6 +67,12 @@ def engine(s) -> str:
 ENGINE_ROCK = {"kinnan_basalt": (BASALT, "{3}"), "nyxbloom_basalt": (BASALT, "{3}"), "nyxbloom_grim": (GRIM, "{4}")}
 
 
+def finale_castable(s) -> bool:
+    """Finale of Devastation's kill (X >= 10, mana value 12 or more) is castable this turn under the opposing locks:
+    Deafening Silence's one noncreature spell not spent, Lavinia's land count at least 12."""
+    return getattr(s, "noncreature_left", 99) >= 1 and getattr(s, "noncreature_mv_cap", 99) >= 12
+
+
 def check_win(s, catalogue: Any):
     """A win once an engine is live and an outlet is in play or castable with mana besides the engine's colourless.
     Thrasios draws until Finale while Finale is in the library; Finale in hand needs {G}{G} and one hasty attacker per
@@ -80,15 +86,26 @@ def check_win(s, catalogue: Any):
     lid = engine(s)
     if not lid:
         return s
+    # Finale of Devastation is a noncreature spell whose kill needs X >= 10 (mana value 12 or more): an opposing
+    # Deafening Silence with our one noncreature spell of the turn spent, or Lavinia, Azorius Renegade with fewer than
+    # 12 lands, makes it uncastable this turn, so no route ending in Finale is a win (tr-r08 ia-fresh-single g03-ae54
+    # rows 221-692: Basalt Monolith was cast as the turn's one noncreature spell under Sisay's Silence and Lavinia, the
+    # plan still read 'verified win (kinnan_basalt_finale)' and the loop ran 470 decisions for a Finale the engine never
+    # offered)
+    nc_left = getattr(s, "noncreature_left", 99)
+    if not finale_castable(s):
+        return s
     # a tapped monolith's first untap comes from the same sources as Finale's {G}{G} (tr-r05 g04-892b row 163:
     # Basalt tapped, pool empty, three lands: the untap took both green lands and Finale was never castable)
     rock, untap = ENGINE_ROCK[lid]
     first = "" if any(x.name == rock for x in s.sources) else untap
     rest = replace(s, sources=tuple(x for x in s.sources if x.name != rock))
+    # a green rock cast from hand or the library is a second noncreature spell (Packbeast is a creature)
+    rock_ok = (lambda n: nc_left >= 2 or n in GENERIC_BODIES)
     green = pay(rest, parse(first + "{G}{G}")) is not None or (
-        (any(green_rock(s, h) for h in s.hand) or PACKBEAST in s.battlefield)
+        (any(green_rock(s, h) and rock_ok(h) for h in s.hand) or PACKBEAST in s.battlefield)
         and (not first or pay(rest, parse(first)) is not None))
-    dig = THRASIOS in s.battlefield and any(green_rock(s, n) for n in s.library)
+    dig = THRASIOS in s.battlefield and any(green_rock(s, n) and rock_ok(n) for n in s.library)
     if THRASIOS in s.battlefield and FINALE in s.library and (green or dig):
         # Thrasios draws until Finale (the deck's one modelled finisher: bench k3 kb-l2 spent Finale at X=8 on
         # Thrasios, and a Thrasios with no Finale left to draw only decks us)

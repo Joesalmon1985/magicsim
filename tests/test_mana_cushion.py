@@ -30,6 +30,7 @@ SISAY = json.loads((ROOT / "tests/fixtures/sisay-loop-convert.json").read_text(e
 def _agent(row, deck, config="csi-001-basic.toml", budget=2990):
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents" / config))
     a.config.params["sisay_convert_budget"] = budget
+    a.config.params["kill_turn_budget"] = budget  # no verified-kill extra (csi/killbudget.py)
     cmd, decklist = deck_lines(deck)
     a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd),
                              decklist=decklist))
@@ -122,6 +123,7 @@ def _sisay_req(key, lives):
 def _sisay_agent(budget):
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
     a.config.params["sisay_convert_budget"] = budget
+    a.config.params["kill_turn_budget"] = budget  # no verified-kill extra (csi/killbudget.py)
     cmd, decklist = deck_lines("sisay")
     a.on_game_start(SeatInfo(game_id="t", seat=0, name="Sisay", commander=" + ".join(cmd), decklist=decklist))
     return a

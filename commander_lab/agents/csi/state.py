@@ -50,6 +50,10 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     silence = any(p.name == "Deafening Silence" for o in [me] + list(view.opponents) for p in o.battlefield)
     nc = (ctx.memory.__dict__.get("csi_noncreature") or (None, 0)) if getattr(ctx, "memory", None) is not None else (None, 0)
     noncreature_left = max(0, 1 - (nc[1] if nc[0] == view.turn else 0)) if silence else 99
+    # an opposing Lavinia, Azorius Renegade: our noncreature spells' mana value is capped by our land count
+    lavinia = any(p.name == "Lavinia, Azorius Renegade" for o in view.opponents if getattr(o, "alive", True)
+                  for p in o.battlefield)
+    mv_cap = sum(1 for p in me.battlefield if p.is_land) if lavinia else 99
     fetches: list[str] = []
     for p in me.battlefield:
         bf.add(p.name)
@@ -128,7 +132,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
     return AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
-                  artifact_lock=lock, noncreature_left=noncreature_left,
+                  artifact_lock=lock, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
                   creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
                   life=int(me.life), sorcery=sorcery, my_turn=view.my_turn,
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,

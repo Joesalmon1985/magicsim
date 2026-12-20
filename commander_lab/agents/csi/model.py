@@ -132,6 +132,8 @@ class AState:
     library_gone: bool = False        # a partner resolved: the library is exiled
     devotion: int = 0                 # blue devotion from permanents already on the battlefield
     noncreature_left: int = 99        # noncreature spells we may still cast this turn (Deafening Silence: one a turn)
+    noncreature_mv_cap: int = 99      # highest mana value our noncreature spells may have (an opposing Lavinia, Azorius
+                                      # Renegade: our land count); read by the Kinnan win check (kinnan.check_win)
     artifact_lock: bool = False       # an opponent's Collector Ouphe, Null Rod or Stony Silence: artifacts' activated
                                       # abilities (mana rocks, Basalt Monolith's untap) cannot be activated
     top: tuple[str, ...] = ()         # known cards on top of the library (Vampiric Tutor, Imperial Seal)
@@ -833,6 +835,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
     if "Creature" not in t and "Land" not in t:
         if s.noncreature_left <= 0:
             return None               # Deafening Silence (pod round 1 g05: Nature's Rhythm after Transmute Artifact)
+        if s.noncreature_mv_cap < 99 and catalogue is not None and \
+                int((catalogue.get(a.card) or {}).get("mana_value") or 0) > s.noncreature_mv_cap:
+            return None               # an opposing Lavinia, Azorius Renegade (F-080; tr-r08 ae54)
         s = replace(s, noncreature_left=s.noncreature_left - 1)
     storm = s.storm + 1
     perm = bool(t & {"Artifact", "Creature", "Enchantment", "Planeswalker"})

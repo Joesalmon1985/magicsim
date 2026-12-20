@@ -90,12 +90,21 @@ def test_b1_also_in_the_interactive_config(key):
     assert _label(c) not in ("Rain of Filth", "Tymna the Weaver"), d.rationale
 
 
-@pytest.mark.parametrize("key", ["rainwin-6c8c-130", "rainwin-c617-279"])
+@pytest.mark.parametrize("key", ["rainwin-c617-279"])
 def test_b1_unchanged_rain_of_filth_inside_a_verified_win_is_still_cast(key):
     r = _row(key)
     c, d = _decide(r, goldfish=(key == "rainwin-c617-279"))
     assert _label(c) == "Rain of Filth", d.rationale
     assert "verified win" in d.rationale
+
+
+def test_rain_of_filth_win_through_gifts_is_no_win_under_lavinia():
+    # 6c8c row 130: the 'verified win' began with Gifts Ungiven (mana value 4) while Sisay's Lavinia, Azorius
+    # Renegade capped our noncreature spells at our 3 lands (F-080, the card model now reads the cap: tr-r08 finish);
+    # with no win, Rain of Filth is not cast
+    r = _row("rainwin-6c8c-130")
+    c, d = _decide(r)
+    assert _label(c) != "Rain of Filth", d.rationale
 
 
 def test_b1_unchanged_rain_of_filth_for_necropotence_is_still_cast():

@@ -109,6 +109,10 @@ class CsiSpecialist(Specialist):
             # kill-the-table split (combat.py): both pilot configs, goldfish and interactive
             from . import combat
             return combat.evaluate(self, ctx) + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
+        if ctx.kind == "multi_amount" and (ctx.req.message or "").lower().startswith("assign combat damage"):
+            # our attackers' damage among blockers, every deck: lethal to each blocker, trample over (tr-r08 59fb)
+            from . import combat
+            return combat.assign_damage(self, ctx)
         if ctx.kind == "ask":
             # shared by every deck, with or without the card model
             from . import cushion as _cushion
@@ -1420,7 +1424,16 @@ class CsiSpecialist(Specialist):
             elif total - g_pool >= x + fcost:
                 c = next((c for c in ctx.choices if _name(c) == kn.FINALE and c.get("action") == "cast"), None)
                 if c is None:
-                    return []
+                    # never a silent stop with the pool built (tr-r08 g03-ae54 row 692): the reason is recorded and
+                    # the monoliths stop making mana nothing will spend
+                    from .rogthras import read_locks
+                    lk = read_locks(ctx)
+                    lock = ("Deafening Silence: our one noncreature spell this turn is spent"
+                            if lk.get("deafening") and lk.get("noncreature_left", 99) < 1 else
+                            f"Lavinia: mana value {x + 2} above our {lk['lavinia']} lands"
+                            if lk.get("lavinia") is not None and x + 2 > lk["lavinia"] else "")
+                    return self._kinnan_abandon(mem, "Finale of Devastation is not offered" +
+                                                (f" ({lock})" if lock else ""), ctx)
                 words = []
                 left = {k: n for k, n in fl.items()}
                 left["G"] = left.get("G", 0) - g_pool
@@ -1460,7 +1473,12 @@ class CsiSpecialist(Specialist):
                 goal, why = x + g_pool + fcost, f"for Finale X={x}"
         else:
             if not dig:
-                return []
+                # the route needs the dig (Finale to find, or a green rock for Finale's {G}{G}) and the dig has
+                # stopped: the loop is over for the turn, with the reason recorded, never a silent hand-over
+                # (tr-r08fix-mana ia-seen g01-fde3 row 404: 'no green' with the dig stopped, the general advisers
+                # then drew with spare mana)
+                return self._kinnan_abandon(mem, f"the kill needs the dig and it has stopped "
+                                                 f"({mem.get('dig_stop') or 'no draw step'})", ctx)
             perm = next((p for p in v.me.battlefield if p.name == rock), None)
             tax = cushion.tax_per_draw(ctx)
             # each draw leaves the monolith's untap in the pool when it is tapped (bench k3 kb-l1-thrasios: the first
@@ -1633,7 +1651,9 @@ class CsiSpecialist(Specialist):
             return False
         if kn.FINALE in s.hand and not ctx.p("kinnan_draw_deck", 1):
             return False                             # the rule off (param kinnan_draw_deck = 0): Finale at once
-        kill_reach = kn.FINALE in s.hand or kn.FINALE in s.library
+        # the kill this turn needs Finale castable under the opposing locks (tr-r08 g03-ae54: Silence spent, Lavinia):
+        # otherwise the whole library drawn only decks us
+        kill_reach = (kn.FINALE in s.hand or kn.FINALE in s.library) and kn.finale_castable(s)
         floor = 0 if kill_reach else self.LIBRARY_FLOOR
         mem["dig_floor"] = floor
         lib = int(getattr(ctx.view.me, "library_size", None) or getattr(s, "library_size", 0) or 0)
@@ -1649,14 +1669,21 @@ class CsiSpecialist(Specialist):
         limit = float(ctx.p("kinnan_dig_seconds", self.KINNAN_DIG_SECONDS))
         used = int(ctx.p("sisay_convert_budget", 496)) - budget       # this turn's interactions so far
         count_limit = int(ctx.p("kinnan_dig_interactions", self.KINNAN_DIG_INTERACTIONS))
-        if kn.FINALE not in s.hand and kn.FINALE in s.library:
+        if (kn.FINALE not in s.hand and kn.FINALE in s.library) or (
+                kn.FINALE in s.hand and kn.check_win(s, None).won.endswith("_thrasios")):
+            # (or Finale is in hand with no green but the engine's, and the dig is for a green rock: tr-r08fix-mana
+            # ia-seen g01-fde3 row 404, the 300-interaction dig stop came first and the kill was lost)
             # the kill this turn waits on Finale: the dig has its own, larger budget to find it (tr-r07acc2 tp-b9rc5
             # gf-fresh-dup Kinnan+Sisay, Kinnan1 turn 5: the dig stopped at 300 interactions, 20 draws, with Finale
             # still among 60 cards; at about 0.15 s an interaction the dig itself is quick)
             count_limit = int(ctx.p("kinnan_dig_find_interactions", self.KINNAN_DIG_FIND_INTERACTIONS))
             limit = float(ctx.p("kinnan_dig_find_seconds", self.KINNAN_DIG_FIND_SECONDS))
         why = ""
-        if lib <= floor:
+        from .drawpain import draw_kills
+        pain = draw_kills(ctx.view)                  # F-009: a draw under Orcish Bowmasters costs life (tr-r08 ae54)
+        if pain:
+            why = pain
+        elif lib <= floor:
             why = "library empty" if floor == 0 else \
                 f"library down to {lib}: no kill this turn (Finale of Devastation in neither hand nor library), so " \
                 f"{floor} cards are kept against the next draw"
@@ -2025,6 +2052,7 @@ class CsiSpecialist(Specialist):
         mana: the monoliths' activations are vetoed while mana floats (tr-r03 g01-a31a: CSI abandoned at row 178,
         the reference's loop executor kept untapping Basalt to a pool of 32 that nothing spent)."""
         mem["abandoned"] = reason
+        mem["ended"] = True         # the player builds full strategic contexts again (player._csi_context)
         mem.setdefault("log", []).append(reason)
         if ctx is None:
             return []

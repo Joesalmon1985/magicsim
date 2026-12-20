@@ -977,12 +977,30 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             # 29ce row 260: a Sisay search made under the loop's own triggers, without a mana plan, failed its
             # payment and the bridge hid the ability for the rest of the turn
             return [spec.rec({"choice": "no"}, 450.0, f"sisay convert: let {src}'s trigger resolve", csi_level=3)]
+        if mem.get("active") and msg.startswith("play") and str(mem.get("plan") or "").startswith("kills") and all(
+                isinstance(it, dict) and str(it.get("owner") or "") == view.me.name for it in view.stack):
+            # a verified kill under way with only our own objects on the stack (Sisay's search for Mount Doom and
+            # Forbidden Orchard's trigger): they resolve first. tr-r08 2c4f row 303 (and the replay's): the general
+            # advisers cast Chord of Calling with the pool the kill had reserved, the search resolved, and the
+            # executor abandoned with 1 floating
+            return [spec.rec({"choice": "no"}, 450.0, f"sisay convert: the kill is under way, let our {src or 'stack'} "
+                                                       f"resolve", csi_level=3)]
         return []
     mem["untap_pid"] = ""                           # empty stack: Derevi's trigger has resolved
     m = read_model(ctx, left)
     if not m.lives and not m.protected:
         return []
     plan = simulate(m)
+    if not plan.win and "interaction budget" in plan.reason:
+        # a kill the ordinary budget cannot hold: planned again with the verified-kill budget, taken only if it
+        # then kills (csi/killbudget.py; tr-r08 2c4f row 136: 19 of 32 pings fit)
+        from .killbudget import kill_extra
+        extra = kill_extra(ctx)
+        if extra:
+            m2 = read_model(ctx, left + extra)
+            plan2 = simulate(m2)
+            if plan2.win:
+                m, plan = m2, plan2
     first = plan.first
     useful = first is not None and (plan.win or plan.pings > 0 or first[0] == "fetch")
     if useful:
