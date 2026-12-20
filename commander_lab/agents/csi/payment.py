@@ -13,15 +13,13 @@ activate abilities of creatures you control') turns the cost's coloured pips int
 
 from __future__ import annotations
 
-import dataclasses
 import re
 from typing import Any
 
 from ..competitive.combo import cost_of_text
-from ..competitive.mana import Cost, explicit_mana_plan, parse_cost
+from ..competitive.mana import parse_cost
 
 CAULDRON = "Agatha's Soul Cauldron"
-_DEAD = "{T}: Add one mana of any color. (target; spell-only mana, not a source of an ability)"
 
 
 def _mana_lines(rules: list[str]) -> list[str]:
@@ -70,31 +68,17 @@ def bad_entries(ctx: Any, payer: Any, plan: str) -> list[str]:
     return bad
 
 
-def _view_for(ctx: Any, payer: Any) -> Any:
-    """``ctx.view`` with the payer and every spell-only mana line neutralised (positions kept)."""
-    bf = []
-    for p in ctx.view.me.battlefield:
-        if str(p.id) == str(payer.id):
-            continue
-        rules = list(p.rules or []) or list((p.card or {}).get("rules", []))
-        if any(":" in r and _spell_only(r) and "add" in r.lower() and "{t}" in r.split(":", 1)[0].lower()
-               for r in rules):
-            rules = [_DEAD if (":" in r and "add" in r.split(":", 1)[1].lower() and _spell_only(r)
-                               and "{t}" in r.split(":", 1)[0].lower()) else r for r in rules]
-            p = dataclasses.replace(p, rules=rules)
-        bf.append(p)
-    return dataclasses.replace(ctx.view, me=dataclasses.replace(ctx.view.me, battlefield=bf))
-
-
 def ability_plan(ctx: Any, st: Any, cost: str, payer: Any) -> str | None:
-    """An explicit plan for ``cost`` that spares the payer and spell-only mana; None when none pays it."""
+    """An explicit plan for ``cost`` that spares the payer and spell-only mana; None when none pays it. Paid by the
+    shared payer (csi/resources.py, M1): the payer excluded, spell-only and legendary-only mana never paying an
+    ability, Chrome Mox by its imprint, Agatha's Soul Cauldron's any-colour payment for a creature's ability."""
+    from . import resources
     c = parse_cost(cost)
     if c.x or c.phyrexian or not c.total:
         return None
-    if getattr(payer, "is_creature", False) and any(p.name == CAULDRON for p in ctx.view.me.battlefield):
-        c = Cost(pips=[], generic=c.total)              # any mana pays any colour for a creature's ability
-    plan = dataclasses.replace(st.mana, sources=[s for s in st.mana.sources if s.id != str(payer.id)])
-    return explicit_mana_plan(_view_for(ctx, payer), plan, c, None)
+    cauldron = getattr(payer, "is_creature", False) and any(p.name == CAULDRON for p in ctx.view.me.battlefield)
+    return resources.explicit_plan(ctx, cost, exclude=[str(payer.id)], ability=True,
+                                   creature_ability=bool(getattr(payer, "is_creature", False)), any_colour=cauldron)
 
 
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:

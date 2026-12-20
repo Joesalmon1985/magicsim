@@ -22,7 +22,7 @@ from ...decisions import Decision, DecisionRequest
 from ...players.base import SeatInfo
 from ..competitive.player import BULK, SOURCE, CompetitivePlayer, _prune_bulk
 from ..competitive.combo import pool
-from ..competitive.mana import _taps as mana_taps, explicit_mana_plan, parse_cost
+from ..competitive.mana import _taps as mana_taps, parse_cost
 from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
@@ -821,7 +821,7 @@ class CsiPlayer(CompetitivePlayer):
         cost_p = parse_cost(cost)
         if cost_p.x or cost_p.phyrexian or not cost_p.total:
             return None
-        explicit = explicit_mana_plan(ctx.view, st.mana, cost_p, None)
+        explicit = _explicit(ctx, cost, str(c.get("name") or ""))
         if not explicit:
             return None
         taps = mana_taps(ctx.view, st.mana)
@@ -860,7 +860,7 @@ class CsiPlayer(CompetitivePlayer):
         # (it used Mox Diamond and Loki's Scepter); the engine's auto-pay did not
         if not answer and auto_tap_outcome(ctx.view, st.mana, cost_p) is not None:
             return None
-        explicit = explicit_mana_plan(ctx.view, st.mana, cost_p, None)
+        explicit = _explicit(ctx, cost, str(c.get("name") or ""))
         return _tap_order(explicit, mana_taps(ctx.view, st.mana)) if explicit else None
 
     def _pool_plan(self, ctx: Context, action: dict[str, Any]) -> str | None:
@@ -928,15 +928,16 @@ class CsiPlayer(CompetitivePlayer):
         cost_p = parse_cost(cost)
         if cost_p.x or cost_p.phyrexian or not cost_p.pips:
             return plan
-        taps = _true_taps(ctx, mana_taps(ctx.view, st.mana))
-        if _plan_pays(plan, taps, cost_p) is not False:
+        from . import resources
+        srcs = resources.read(ctx)
+        if resources.plan_pays(plan, srcs, cost) is not False:
             return plan
         from .model import card_cost, pay as model_pay
         trace: list = []
         if model_pay(self._plan_state(ctx), card_cost(name, self.catalogue), trace=trace) is None or not trace:
             return plan
         alt = self._trace_plan(ctx, st, trace)
-        if alt and _plan_pays(alt, taps, cost_p):
+        if alt and resources.plan_pays(alt, srcs, cost):
             return alt
         return plan
 
@@ -1051,51 +1052,12 @@ class CsiPlayer(CompetitivePlayer):
 MANA_TYPE = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
 
 
-def _true_taps(ctx: Context, taps: dict) -> dict:
-    """The tap options with Gemstone Caverns making {C} when it has no luck counter (the competitive tap options read
-    its rules text, which names any colour)."""
-    from dataclasses import replace as dc_replace
-    from ..competitive.mana import Unit
-    out = dict(taps)
-    for p in ctx.view.me.battlefield:
-        if str(p.id) in out and any("luck counter on it, instead add" in str(r).lower() for r in (p.rules or [])) \
-                and not any("luck" in str(k).lower() and v for k, v in (p.counters or {}).items()):
-            out[str(p.id)] = [dc_replace(t, units=[Unit(p.name, frozenset({"C"}))]) for t in out[str(p.id)]]
-    return out
-
-
-def _plan_pays(plan: str, taps: dict, cost) -> bool | None:
-    """Whether the taps a mana plan names can pay `cost`'s coloured pips and its generic: None when an entry cannot
-    be judged (a card in hand, an unknown source or ability)."""
-    colour_of = {v: k for k, v in MANA_TYPE.items()}
-    units: list[frozenset] = []
-    for entry in (e for e in plan.split(",") if e):
-        sid, _, idx = entry.partition(":")
-        if sid.isupper():
-            if sid not in colour_of:
-                return None
-            units.append(frozenset({colour_of[sid]}))
-            continue
-        opts = taps.get(sid)
-        if not opts:
-            return None
-        if idx == "":
-            # XMage picks the ability: any colour one of them makes
-            best = max(opts, key=lambda o: len(o.units))
-            cols = frozenset().union(*(u.colors for o in opts for u in o.units))
-            units += [cols] * len(best.units)
-            continue
-        t = next((o for o in opts if str(o.index) == idx), None)
-        if t is None:
-            return None
-        units += [frozenset(u.colors) for u in t.units]
-    pips = sorted(cost.pips, key=len)
-
-    def fit(i: int, used: frozenset) -> bool:
-        if i == len(pips):
-            return len(units) - len(used) >= cost.generic
-        return any(fit(i + 1, used | {j}) for j, u in enumerate(units) if j not in used and u & pips[i])
-    return fit(0, frozenset())
+def _explicit(ctx: Context, cost: str, name: str) -> str | None:
+    """The shared payer's explicit plan for a cast (csi/resources.py, M1): legendary-only mana (Sisay's, Delighted
+    Halfling's) only for a legendary spell, Chrome Mox by its imprint, Gemstone Caverns without a luck counter {C}."""
+    from . import resources
+    e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+    return resources.explicit_plan(ctx, cost, legendary="Legendary" in (e.get("supertypes") or []))
 
 
 def _tap_order(plan: str, taps: dict) -> str:

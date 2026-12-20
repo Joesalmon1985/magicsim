@@ -1,0 +1,945 @@
+"""One resource model and one payer for every CSI deck (architecture migration step M1, docs/cedh/architecture/AUDIT.md).
+
+Before M1 about sixteen places (AUDIT.md 2.1) each read the board into their own structure and paid costs with their
+own matcher, and each fixed the same facts separately (Chrome Mox's imprint, spell-only mana, the permanent being
+paid for, Collector Ouphe, summoning sickness, pain). This module is the shared contract:
+
+``Source``
+    One mana ability of one permanent (alternatives of a permanent share its ``group``): the plan entry the bridge
+    takes (``id`` or ``id:index``, the index among the permanent's ``{T}: Add`` lines, competitive.mana._taps's
+    order), the units one activation makes (a unit is the frozenset of colours that mana may be: ``{'G'}``,
+    ``{'C'}``, WUBRG), the mana it costs to activate (filters: Simic Signet's {1}, Talon Gates' {1}, Selvala's {G}),
+    the life it costs, whether it is sacrificed, what its mana may be spent on, whether the engine asks for its colour,
+    and Kinnan's extra mana.
+
+``read(ctx, ...)``
+    The sources of our untapped permanents with the facts each consumer used to re-derive: Chrome Mox by its imprinted
+    card's colours, Mox Amber by our legends' colours, Mox Opal's metalcraft, Gemstone Caverns without a luck counter
+    ({C}), Bloom Tender by the colours among our permanents, Exotic Orchard by the opponents' lands, Gaea's Cradle per
+    creature, Selvala's X, Collector Ouphe (no artifact mana), summoning sickness unless haste or a "as though it had
+    haste" permanent (Samut, Shang-Chi, Tyvar), "can't use activated abilities", creatures tapped by Enduring Vitality
+    or Cryptolith Rite (their granted line), Treasures and Lotus Petal (sacrificed), City of Brass / Mana Confluence /
+    Mount Doom / Ancient Tomb / Talismans (life), and Kinnan's extra mana for a nonland source (of the type it made).
+
+``pay(cost, sources, pool, keep=[later costs], exclude=...) -> Payment | None``
+    An exact payment: coloured pips matched to units (bipartite, backtracking), generic from what is left, so that
+    every later cost in ``keep`` stays payable, in order, from what remains. Never a source in ``exclude`` (the
+    permanent being activated), never spell-only mana for an ability, legendary-only mana only for a legendary spell.
+    Unbounded supplies are three distinct types (brief s.3): unbounded {G} pays only green pips and generic,
+    unbounded {C} only generic and {C}, unbounded FLEX anything. The payment reports which it drew on.
+
+``pay_units(units, pips, generic)``
+    The same exact matching on plain units (sisay_dev's units, the keep rule's units, optional payments).
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field, replace
+from typing import Any, Callable, Iterable
+
+WUBRG = "WUBRG"
+ANY = frozenset(WUBRG)
+COLOURLESS = frozenset("C")
+GENERIC = frozenset("*")            # pays generic only (an extra of unknown colour)
+POOL_WORDS = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
+WORD_COLOUR = {v: k for k, v in POOL_WORDS.items()}
+HASTE_FOR_ABILITIES = {"Samut, Hazoret's Champion", "Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler"}
+KINNAN = "Kinnan, Bonder Prodigy"
+OUPHE = "Collector Ouphe"
+CRADLE = "Gaea's Cradle"
+UNBOUNDED = ("G", "C", "FLEX")      # the three unbounded mana types, never interchangeable
+NODE_CAP = 4000
+
+Unit = frozenset
+
+
+# ---- costs --------------------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Cost:
+    pips: tuple = ()                # each a frozenset of the colours that pay it ({C}: COLOURLESS)
+    generic: int = 0
+
+    @property
+    def total(self) -> int:
+        return len(self.pips) + self.generic
+
+
+def parse(cost: str | Cost | None, x: int = 0) -> Cost:
+    """'{2}{U}{U}' -> Cost((U, U), 2). Hybrid {W/U} either colour, {2/W} as W, Phyrexian {U/P} as U, {C} colourless
+    only, {X} = ``x``."""
+    if isinstance(cost, Cost):
+        return cost
+    pips: list[frozenset] = []
+    generic = 0
+    for sym in re.findall(r"\{([^}]+)\}", cost or ""):
+        s = sym.upper()
+        if s.isdigit():
+            generic += int(s)
+        elif s in ("X", "Y"):
+            generic += x
+        elif s == "C":
+            pips.append(COLOURLESS)
+        elif s in ("S",):
+            generic += 1
+        else:
+            cols = frozenset(c for c in s.split("/") if c in WUBRG)
+            if cols:
+                pips.append(cols)
+            elif "/" in s:
+                generic += int(next((p for p in s.split("/") if p.isdigit()), "1"))
+    return Cost(tuple(pips), generic)
+
+
+# ---- the unit matcher ---------------------------------------------------------------------------------------------
+
+def _unit_key(u: Unit) -> tuple:
+    return (len(u), "".join(sorted(u)))
+
+
+def fits(u: Unit, pip: frozenset, any_colour: bool = False) -> bool:
+    """Whether a mana unit pays a pip: {C} only from colourless, GENERIC never a pip, else a shared colour (or any
+    colour under Agatha's Soul Cauldron for a creature's ability)."""
+    if u == GENERIC:
+        return False
+    if pip == COLOURLESS:
+        return u == COLOURLESS
+    if any_colour:
+        return u != COLOURLESS or False
+    return bool(u & pip)
+
+
+def pay_units(units: Iterable[Unit], pips: Iterable[frozenset], generic: int, *,
+              any_colour: bool = False) -> tuple | None:
+    """Pay ``pips`` (exact matching, narrowest units first) and ``generic`` from ``units``; the units left (sorted
+    narrowest first), or None. Generic takes the narrowest units left (colourless first). ``any_colour``: every
+    coloured unit pays any coloured pip (Agatha's Soul Cauldron, creature abilities)."""
+    units = tuple(units)
+    order = sorted(range(len(units)), key=lambda i: _unit_key(units[i]))
+    pips = sorted(pips, key=len)
+
+    def ok(u: Unit, pip: frozenset) -> bool:
+        if pip == COLOURLESS:
+            return u == COLOURLESS
+        if u == GENERIC:
+            return False
+        return any_colour or bool(u & pip)
+
+    used: set[int] = set()
+
+    def assign(k: int) -> bool:
+        if k == len(pips):
+            return True
+        for i in order:
+            if i not in used and ok(units[i], pips[k]):
+                used.add(i)
+                if assign(k + 1):
+                    return True
+                used.discard(i)
+        return False
+
+    if not assign(0):
+        return None
+    rest = [i for i in order if i not in used]
+    if len(rest) < generic:
+        return None
+    return tuple(sorted((units[i] for i in rest[generic:]), key=_unit_key))
+
+
+# ---- sources ------------------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Source:
+    id: str                         # permanent id ('' for a source no plan can name: Relic of Legends' legends)
+    name: str
+    entry: str                      # the bridge's mana_plan entry: 'id' or 'id:index'
+    units: tuple = ()               # what one activation makes
+    group: str = ""                 # the permanent: one activation of one of its abilities at most
+    cost: Cost = Cost()             # mana the activation costs (filters, Selvala's {G})
+    life: int = 0                   # life the activation costs (pay N life, N damage to you, City of Brass's trigger)
+    sac: bool = False               # sacrificed (Treasure, Lotus Petal): never back
+    spend: str = ""                 # '' | 'legendary' | 'creature_ability' | 'other': where its mana may go
+    prompt: bool = False            # the engine asks which colour (an any-colour line, a two-colour imprint)
+    extra: bool = False             # Kinnan: one more mana of a type it made (a nonland permanent)
+    land: bool = False
+    creature: bool = False
+    artifact: bool = False
+    index: int = 0
+    rank: tuple = ()                # a consumer's own preference among equals (lower first)
+
+    @property
+    def key(self) -> str:
+        return self.group or self.id or self.name
+
+    @property
+    def amount(self) -> int:
+        return len(self.units) + (1 if self.extra and self.units else 0)
+
+    @property
+    def colours(self) -> frozenset:
+        return frozenset().union(*self.units) if self.units else frozenset()
+
+    @property
+    def pain(self) -> bool:
+        return self.life > 0
+
+
+def mana_lines(rules: Iterable[str]) -> list[str]:
+    """A permanent's mana abilities in the bridge's order: rules lines with {T} in the cost and 'add' in the effect
+    (competitive.mana._taps, payment._mana_lines)."""
+    return [str(r) for r in rules if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()
+            and "{t}" in str(r).split(":", 1)[0].lower()]
+
+
+def _rules(p: Any) -> list[str]:
+    return [str(r) for r in (list(p.rules or []) or list((p.card or {}).get("rules", []) or []))]
+
+
+def _types(ctx: Any, p: Any) -> list[str]:
+    e = p.card or ((ctx.catalogue.get(p.name) if getattr(ctx, "catalogue", None) is not None else None) or {})
+    return list(e.get("types") or [])
+
+
+def restricted(p: Any) -> bool:
+    return any("can't use activated abilities" in r.lower() or "can't be activated" in r.lower() for r in _rules(p))
+
+
+def ouphe_out(view: Any) -> bool:
+    return any(p.name == OUPHE for pl in [view.me] + list(view.opponents) for p in pl.battlefield)
+
+
+def haste_for_abilities(view: Any) -> bool:
+    return any(q.name in HASTE_FOR_ABILITIES for q in view.me.battlefield)
+
+
+def can_tap_now(view: Any, p: Any) -> bool:
+    """Not summoning sick, or hasted, or under Samut / Shang-Chi / Tyvar (their abilities as though they had haste)."""
+    return not (p.is_creature and p.summoning_sick and not (p.has("haste") or haste_for_abilities(view)))
+
+
+def imprint_colours(ctx: Any, p: Any) -> frozenset:
+    """Chrome Mox: the colours of the card the engine shows as '[Imprinted card - X]' (empty without one)."""
+    out: set[str] = set()
+    for r in _rules(p):
+        if r.startswith("[Imprinted card") and "-" in r:
+            name = r.split("-", 1)[1].strip(" ]")
+            e = (ctx.catalogue.get(name) if getattr(ctx, "catalogue", None) is not None else None) or {}
+            out |= set(re.findall(r"[WUBRG]", str(e.get("mana_cost") or "")))
+    return frozenset(out)
+
+
+def legend_colours(ctx: Any) -> frozenset:
+    """Mox Amber's colours: those among our legendary creatures' and planeswalkers' mana costs."""
+    out: set[str] = set()
+    for q in ctx.view.me.battlefield:
+        e = (ctx.catalogue.get(q.name) if getattr(ctx, "catalogue", None) is not None else None) or q.card or {}
+        if "Legendary" not in (e.get("supertypes") or []):
+            continue
+        if not (q.is_creature or "Planeswalker" in (e.get("types") or [])):
+            continue
+        cost = str(e.get("mana_cost") or "")
+        out |= {c for c in WUBRG if re.search(r"\{[^}]*" + c + r"[^}]*\}", cost)}
+    return frozenset(out)
+
+
+COLOUR_WORDS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def bloom_colours(ctx: Any, p: Any) -> frozenset:
+    """Bloom Tender: the engine's hint ('Colors among permanents you control: 4 (blue, ...)'), else the colours of
+    our nonland, nontoken permanents' mana costs (not colour identity)."""
+    for line in _rules(p):
+        m = re.search(r"colors among permanents you control:\s*\d+\s*\(([^)]*)\)", line, re.I)
+        if m:
+            return frozenset(COLOUR_WORDS[w.strip().lower()] for w in m.group(1).split(",")
+                             if w.strip().lower() in COLOUR_WORDS)
+        if re.search(r"colors among permanents you control:\s*0\b", line, re.I):
+            return frozenset()
+    out: set[str] = set()
+    for q in ctx.view.me.battlefield:
+        if q.is_land or q.is_token:
+            continue
+        cost = str(((ctx.catalogue.get(q.name) if ctx.catalogue is not None else None) or {}).get("mana_cost") or "")
+        out |= {c for c in WUBRG if re.search(r"\{[^}]*" + c + r"[^}]*\}", cost)}
+    return frozenset(out)
+
+
+def greatest_power(view: Any, p: Any = None) -> int:
+    for line in _rules(p) if p is not None else []:
+        m = re.search(r"greatest power among creatures you control:\s*(-?\d+)", line, re.I)
+        if m:
+            return int(m.group(1))
+    return max((int(q.power or 0) for q in view.me.battlefield if q.is_creature), default=0)
+
+
+def _produced(rules: Iterable[str]) -> set[str]:
+    out: set[str] = set()
+    for r in rules or []:
+        r = str(r)
+        if ":" not in r or "add" not in r.split(":", 1)[1].lower():
+            continue
+        eff = r.split(":", 1)[1]
+        if "any color" in eff.lower() and "could produce" not in eff.lower():
+            return set(WUBRG)
+        out |= set(re.findall(r"\{([WUBRG])\}", eff))
+    return out
+
+
+def opposing_land_colours(view: Any) -> frozenset:
+    out: set[str] = set()
+    for o in view.opponents:
+        for q in o.battlefield:
+            if q.is_land:
+                out |= _produced(q.rules)
+    return frozenset(out)
+
+
+def _life(cost: str, eff: str, rules: list[str]) -> int:
+    m = re.search(r"pay (\d+) life", cost)
+    n = int(m.group(1)) if m else 0
+    m = re.search(r"deals (\d+) damage to you", eff)
+    n += int(m.group(1)) if m else 0
+    for r in rules:
+        m = re.search(r"becomes tapped, (?:it|\{this\}|[^,]+) deals (\d+) damage to you", r, re.I)
+        if m:
+            n += int(m.group(1))
+            break
+    return n
+
+
+def _line_units(ctx: Any, p: Any, eff: str, creatures: int) -> tuple[tuple, bool] | None:
+    """(units, prompt) one activation of a line makes, the facts applied; None when it makes nothing usable."""
+    low = eff.lower()
+    view = ctx.view
+    if "target" in low:
+        return None                 # not a mana ability (Deathrite Shaman's line uses the stack)
+    if "luck counter" in low:
+        luck = any("luck" in str(k).lower() and v for k, v in (p.counters or {}).items())
+        return ((COLOURLESS,), False) if not luck else ((ANY,), True)
+    if "exiled card" in low:
+        cols = imprint_colours(ctx, p)
+        return ((frozenset(cols),), len(cols) > 1) if cols else None
+    if "any color among legendary" in low:
+        cols = legend_colours(ctx)
+        return ((cols,), len(cols) > 1) if cols else None
+    if "a land an opponent controls could produce" in low:
+        cols = opposing_land_colours(view)
+        return ((cols,), len(cols) > 1) if cols else None
+    if "for each color among permanents you control" in low:
+        cols = bloom_colours(ctx, p)
+        return (tuple(frozenset(c) for c in sorted(cols)), False) if cols else None
+    if re.search(r"add x mana in any combination of colors, where x is the greatest power", low):
+        n = greatest_power(view, p)
+        return ((ANY,) * n, False) if n > 0 else None
+    m = re.search(r"add \{(\w)\} for each creature you control", low)
+    if m:
+        return ((frozenset(m.group(1).upper()),) * creatures, False) if creatures > 0 else None
+    if "three mana of any one color" in low:
+        return ((ANY,) * 3, True)
+    if "two mana of any one color" in low:
+        return ((ANY,) * 2, True)
+    if "one mana of any color" in low or "one mana of any one color" in low:
+        return ((ANY,), True)
+    ma = re.search(r"add ((?:\{[^}]+\})+)", eff, re.I)
+    if not ma:
+        return None
+    out: list[frozenset] = []
+    for s in re.findall(r"\{([^}]+)\}", ma.group(1)):
+        s = s.upper()
+        if s.isdigit():
+            out += [COLOURLESS] * int(s)
+        elif s in WUBRG or s == "C":
+            out.append(frozenset(s))
+    if not out:
+        return None
+    # "{T}: Add {B} or {R}." lines: XMage prints them as separate abilities (one each); a single 'or' line is one unit
+    if " or {" in eff and len(out) > 1:
+        return ((frozenset().union(*out),), True)
+    return tuple(out), False
+
+
+def _spend(eff: str) -> str:
+    low = eff.lower()
+    if "spend this mana only" not in low:
+        return ""
+    if "legendary" in low:
+        return "legendary"
+    if "abilities of creature" in low or "activate abilities" in low:
+        return "creature_ability"
+    return "other"
+
+
+def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool | None = None,
+                 ouphe: bool | None = None, check_tap: bool = True) -> list[Source]:
+    """Every mana ability of our permanent ``p`` as a Source (tapped or not; empty when it makes no usable mana)."""
+    view = ctx.view
+    rules = _rules(p)
+    if restricted(p):
+        return []
+    types = _types(ctx, p)
+    artifact = "Artifact" in types or p.name in ("Treasure Token", "Treasure")
+    if (ouphe if ouphe is not None else ouphe_out(view)) and artifact:
+        return []                   # Collector Ouphe: activated abilities of artifacts can't be activated
+    if check_tap and not can_tap_now(view, p):
+        return []
+    if p.name == "Mox Opal" and sum(1 for q in view.me.battlefield if "Artifact" in _types(ctx, q)) < 3:
+        return []
+    if p.name == "Lion's Eye Diamond":
+        return []                   # discards the hand: never a payment source
+    if creatures is None:
+        creatures = sum(1 for q in view.me.battlefield if q.is_creature)
+    if kinnan is None:
+        kinnan = any(q.name == KINNAN and not restricted(q) for q in view.me.battlefield)
+    land = bool(p.is_land or "Land" in types)
+    lines = mana_lines(rules)
+    out: list[Source] = []
+    for i, line in enumerate(lines):
+        cost_part, eff = line.split(":", 1)
+        if '"' in line and line.index('"') < line.index(":"):
+            continue                # an ability granted to others (Cryptolith Rite's own text)
+        got = _line_units(ctx, p, eff, creatures)
+        if got is None:
+            continue
+        units, prompt = got
+        cl = cost_part.lower()
+        pips = [s for s in re.findall(r"\{([^}]+)\}", cost_part) if s.upper() != "T"]
+        cost = parse("".join("{" + s + "}" for s in pips))
+        out.append(Source(id=str(p.id), name=p.name, entry=f"{p.id}:{i}" if len(lines) > 1 else str(p.id),
+                          units=units, group=str(p.id), cost=cost, life=_life(cl, eff.lower(), rules),
+                          sac="sacrifice" in cl, spend=_spend(eff), prompt=prompt, extra=kinnan and not land,
+                          land=land, creature=bool(p.is_creature), artifact=artifact, index=i))
+    return out
+
+
+def relic_sources(ctx: Any, *, now: bool = True, ouphe: bool | None = None) -> list[Source]:
+    """Relic of Legends: 'Tap an untapped legendary creature you control: Add one mana of any color.' One WUBRG
+    source per legendary creature of ours that makes no mana of its own (no {T} in the cost: summoning sickness does
+    not matter). No plan names them (``id`` empty): they count, the engine pays them."""
+    view = ctx.view
+    if (ouphe if ouphe is not None else ouphe_out(view)) or not any(
+            p.name == "Relic of Legends" and not restricted(p) for p in view.me.battlefield):
+        return []
+    out = []
+    for q in view.me.battlefield:
+        e = q.card or ((ctx.catalogue.get(q.name) if ctx.catalogue is not None else None) or {})
+        if not q.is_creature or "Legendary" not in (e.get("supertypes") or []) or (now and q.tapped):
+            continue
+        if perm_sources(ctx, q, check_tap=False):
+            continue                # it taps for its own mana instead
+        out.append(Source(id="", name="Relic of Legends", entry="", units=(ANY,), group=f"relic:{q.id}",
+                          prompt=True, artifact=True))
+    return out
+
+
+FETCH_RE = re.compile(r"search your library for an? (plains|island|swamp|mountain|forest) or "
+                      r"(plains|island|swamp|mountain|forest) card")
+
+
+def fetch_source(ctx: Any, p: Any) -> Source | None:
+    """A fetch land counts as one mana of the colours its targets still in the library make (the land fetched makes
+    one of them, untapped): sisay_dev's count. No plan names it (``id`` empty): it is cracked, not tapped."""
+    text = " ".join(_rules(p)).lower()
+    m = FETCH_RE.search(text)
+    if not m or "sacrifice" not in text:
+        return None
+    st = getattr(ctx, "cedh", None)
+    try:
+        library = set(st.zones.library_assumed) if st is not None else set()
+    except AttributeError:
+        library = set()
+    types = {m.group(1).capitalize(), m.group(2).capitalize()}
+    out: set[str] = set()
+    for n in library:
+        e = (ctx.catalogue.get(n) if ctx.catalogue is not None else None) or {}
+        if "Land" in (e.get("types") or []) and types & set(e.get("subtypes") or []):
+            out |= _produced(list(e.get("rules") or []))
+    if not out:
+        return None
+    return Source(id="", name=p.name, entry="", units=(frozenset(out),), group=str(p.id), sac=True, land=True,
+                  prompt=len(out) > 1)
+
+
+def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: bool = False,
+         fetch: bool = False, skip: Callable[[Any], bool] | None = None) -> list[Source]:
+    """Our usable mana sources now: untapped permanents (``tapped``: tapped ones too, for next-turn counts), the
+    facts above applied. ``exclude``: permanent ids or names left out (the permanent being paid for)."""
+    view = ctx.view
+    ex = {str(x) for x in exclude}
+    creatures = sum(1 for q in view.me.battlefield if q.is_creature)
+    kinnan = any(q.name == KINNAN and not restricted(q) for q in view.me.battlefield)
+    ouphe = ouphe_out(view)
+    out: list[Source] = []
+    for p in view.me.battlefield:
+        if (p.tapped and not tapped) or str(p.id) in ex or p.name in ex:
+            continue
+        if skip is not None and skip(p):
+            continue
+        got = perm_sources(ctx, p, creatures=creatures, kinnan=kinnan, ouphe=ouphe, check_tap=not tapped)
+        if not got and fetch and not restricted(p):
+            f = fetch_source(ctx, p)
+            got = [f] if f is not None else []
+        out += got
+    if relic:
+        out += relic_sources(ctx, now=not tapped, ouphe=ouphe)
+    return out
+
+
+def floating(ctx: Any) -> Counter:
+    """Our floating mana by symbol (W U B R G C), from our own board entry."""
+    for pl in (ctx.req.observation or {}).get("board") or []:
+        if isinstance(pl, dict) and (pl.get("is_you") or pl.get("name") == ctx.view.me.name):
+            return Counter({k: int(v) for k, v in (pl.get("mana_pool") or {}).items()
+                            if isinstance(v, (int, float)) and v and k in POOL_WORDS})
+    return Counter()
+
+
+# ---- the payer ----------------------------------------------------------------------------------------------------
+
+@dataclass
+class Payment:
+    words: list[str]                # pool words paid from floating mana
+    entries: list[str]              # tap entries, in tap order
+    colours: list[str]              # the colour each prompting tap is answered with, in tap order
+    used: set[str]                  # groups (permanents) tapped
+    left: Counter                   # floating after paying: the pool's rest and taps' surplus
+    life: int = 0                   # life the taps cost
+    unbounded: Counter = field(default_factory=Counter)   # mana drawn from unbounded supplies, by type (G, C, FLEX)
+    taps: list = field(default_factory=list)              # (Source, colour or '') per tap, in order
+
+    @property
+    def plan(self) -> str:
+        return ",".join(self.words + [e for e in self.entries if e])
+
+    @property
+    def explicit(self) -> bool:
+        """Every tap can be named in a mana_plan (no Relic of Legends legend)."""
+        return all(e for e in self.entries)
+
+
+@dataclass
+class _St:
+    pool: Counter                   # spendable floating mana by colour (pool and taps' surplus)
+    words: Counter                  # of which: mana that was floating before (paid with words)
+    used: set
+    taps: list                      # (Source, colour)
+    extras: list                    # surplus units from taps not yet spent (frozensets)
+    life: int
+    unb: Counter
+
+
+def _allowed(s: Source, ability: bool, legendary: bool, creature_ability: bool) -> bool:
+    if not s.spend:
+        return True
+    if s.spend == "legendary":
+        return legendary and not ability
+    if s.spend == "creature_ability":
+        return creature_ability
+    return False
+
+
+def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None = None, *,
+        keep: Iterable[str | Cost] = (), exclude: Iterable[str] = (), ability: bool = False,
+        legendary: bool = False, creature_ability: bool = False, any_colour: bool = False,
+        unbounded: Iterable[str] = (), life: int | None = None, floor: int | None = None,
+        prefer: Iterable[str] = (), x: int = 0, pool_first: bool = True,
+        generic_order: Callable[[Counter, set], list[str]] | None = None) -> Payment | None:
+    """An exact payment of ``cost`` (see the module docstring), or None.
+
+    Order of spending: mana already floating (when ``pool_first``) and a tap's surplus before a new tap; pips with
+    the fewest candidates first; among sources ``prefer`` first, painless, not sacrificed, the narrowest unit, a
+    consumer's ``rank``. Generic: floating mana (colourless, then colours no ``keep`` cost needs, most plentiful
+    first; ``generic_order`` overrides), then sources that make colourless, painless, largest first. ``life`` and
+    ``floor``: a painful source only while life stays above the floor. Every cost in ``keep`` must still be payable,
+    in order, from what is left; otherwise the next assignment is tried (None when none keeps them)."""
+    c = parse(cost, x)
+    ex = {str(e) for e in exclude}
+    pref = {str(p) for p in prefer}
+    srcs = [s for s in sources if s.key not in ex and s.id not in ex and s.name not in ex
+            and _allowed(s, ability, legendary, creature_ability)]
+    keeps = [parse(k) for k in keep]
+    keep_cols = {col for k in keeps for p in k.pips for col in p}
+    unb = set(unbounded)
+    pool0 = Counter({k: int(v) for k, v in (pool or {}).items() if v and k in POOL_WORDS})
+    nodes = [0]
+
+    def ok(u: Unit, pip: frozenset) -> bool:
+        return fits(u, pip, any_colour)
+
+    def src_key(s: Source, pip: frozenset | None) -> tuple:
+        best = min((len(u) for u in s.units if pip is None or ok(u, pip)), default=9)
+        return (s.key not in pref and s.id not in pref, s.life > 0, s.sac, s.cost.total > 0, best,
+                len(s.units) > 1 if pip is not None else 0, s.rank, s.index)
+
+    def life_ok(st: _St, s: Source) -> bool:
+        if not s.life or floor is None:
+            return True
+        base = life if life is not None else 99
+        return base - st.life - s.life > floor
+
+    def activate(st: _St, s: Source) -> _St:
+        st2 = _St(Counter(st.pool), Counter(st.words), set(st.used) | {s.key}, list(st.taps), list(st.extras),
+                  st.life + s.life, Counter(st.unb))
+        st2.taps.append([s, ""])
+        st2.extras += list(s.units)
+        if s.extra and s.units:
+            st2.extras.append(("extra", len(st2.taps) - 1))     # Kinnan: a copy of the type the first unit made
+        return st2
+
+    def take_extra(st: _St, pip: frozenset | None) -> _St | None:
+        """Spend a tap's surplus unit on ``pip`` (generic when None)."""
+        for i, u in enumerate(st.extras):
+            if isinstance(u, tuple):            # Kinnan's extra: the type its source's first unit made
+                src, col = st.taps[u[1]]
+                if not col:
+                    made = src.units[0]
+                    if pip is not None:
+                        if not ok(made, pip):
+                            continue
+                        col = next(iter(sorted(made & pip))) if (made & pip) else "C"
+                        st.taps[u[1]][1] = col
+                    u2 = frozenset(col) if col else made
+                else:
+                    u2 = frozenset(col)
+                if pip is not None and not ok(u2, pip):
+                    continue
+            else:
+                u2 = u
+                if pip is not None and not ok(u2, pip):
+                    continue
+            st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps],
+                      st.extras[:i] + st.extras[i + 1:], st.life, Counter(st.unb))
+            if not isinstance(u, tuple) and pip is not None:
+                # the tap that made this unit is answered with the pip's colour when it prompts
+                for t in reversed(st2.taps):
+                    if u in t[0].units and t[0].prompt and not t[1]:
+                        t[1] = next(iter(sorted(u & pip))) if (u & pip) and pip != COLOURLESS else ""
+                        break
+            return st2
+        return None
+
+    def from_pool(st: _St, pip: frozenset) -> _St | None:
+        for col in sorted(st.pool, key=lambda k: (k not in pip, len(pip), k)):
+            if st.pool[col] > 0 and ok(frozenset(col), pip):
+                st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps],
+                          list(st.extras), st.life, Counter(st.unb))
+                st2.pool[col] -= 1
+                return st2
+        return None
+
+    def from_unbounded(st: _St, pip: frozenset | None) -> _St | None:
+        for kind in ("C", "G", "FLEX"):
+            if kind not in unb:
+                continue
+            u = COLOURLESS if kind == "C" else (frozenset("G") if kind == "G" else ANY)
+            if pip is None or ok(u, pip) or (kind == "FLEX" and pip == COLOURLESS):
+                st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps],
+                          list(st.extras), st.life, Counter(st.unb))
+                st2.unb[kind] += 1
+                return st2
+        return None
+
+    def candidates(st: _St, pip: frozenset) -> list[Source]:
+        out = [s for s in srcs if s.key not in st.used and any(ok(u, pip) for u in s.units) and life_ok(st, s)]
+        return sorted(out, key=lambda s: src_key(s, pip))
+
+    def pay_pips(st: _St, pips: list[frozenset], gen: int) -> _St | None:
+        nodes[0] += 1
+        if nodes[0] > NODE_CAP:
+            return None
+        if not pips:
+            return leaf(st, gen)
+        pips = sorted(pips, key=lambda p: (len([s for s in srcs if s.key not in st.used
+                                                 and any(ok(u, p) for u in s.units)]), len(p)))
+        pip, rest = pips[0], pips[1:]
+        tries: list[_St] = []
+        e = take_extra(st, pip)
+        if e is not None:
+            tries.append(e)
+        if pool_first:
+            q = from_pool(st, pip)
+            if q is not None:
+                tries.append(q)
+            q = from_unbounded(st, pip)
+            if q is not None:
+                tries.append(q)
+        for s in candidates(st, pip):
+            st2 = activate(st, s)
+            st3 = take_extra(st2, pip)
+            if st3 is None:
+                continue
+            tries.append((st3, s))      # type: ignore[arg-type]
+        if not pool_first:
+            q = from_pool(st, pip)
+            if q is not None:
+                tries.append(q)
+            q = from_unbounded(st, pip)
+            if q is not None:
+                tries.append(q)
+        for t in tries:
+            if isinstance(t, tuple):
+                st3, s = t
+                got = pay_pips(st3, rest + list(s.cost.pips), gen + s.cost.generic)
+            else:
+                got = pay_pips(t, rest, gen)
+            if got is not None:
+                return got
+        return None
+
+    def gen_order(st: _St) -> list[str]:
+        if generic_order is not None:
+            return generic_order(st.pool, keep_cols)
+        return ["C"] + sorted((k for k in WUBRG if k not in keep_cols), key=lambda k: -st.pool[k]) + \
+            sorted((k for k in WUBRG if k in keep_cols), key=lambda k: -st.pool[k])
+
+    def leaf(st: _St, gen: int) -> _St | None:
+        """Generic paid, then ``keep`` checked: a failure backtracks into the pip assignment."""
+        for avoid in ((False, True) if keeps else (False,)):
+            got = pay_generic(st, gen, avoid)
+            if got is not None and kept(got):
+                return got
+        return None
+
+    def pay_generic(st: _St, gen: int, avoid_keep: bool = False) -> _St | None:
+        st = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps], list(st.extras),
+                 st.life, Counter(st.unb))
+        need = gen
+        while need > 0:
+            # a tap's surplus first (it floats otherwise), colourless and narrow units first
+            if st.extras:
+                st.extras.sort(key=lambda u: (0, 0) if isinstance(u, tuple) else _unit_key(u))
+                got = take_extra(st, None)
+                if got is not None:
+                    st, need = got, need - 1
+                    continue
+            if pool_first or not [s for s in srcs if s.key not in st.used]:
+                col = next((k for k in gen_order(st) if st.pool[k] > 0), None)
+                if col is not None:
+                    st.pool[col] -= 1
+                    need -= 1
+                    continue
+                q = from_unbounded(st, None)
+                if q is not None:
+                    st, need = q, need - 1
+                    continue
+            cands = [s for s in srcs if s.key not in st.used and s.units and life_ok(st, s)
+                     and len(s.units) + (1 if s.extra else 0) > s.cost.total]
+            if not cands:
+                col = next((k for k in gen_order(st) if st.pool[k] > 0), None)
+                if col is not None:
+                    st.pool[col] -= 1
+                    need -= 1
+                    continue
+                q = from_unbounded(st, None)
+                if q is not None:
+                    st, need = q, need - 1
+                    continue
+                return None
+
+            def gkey(s: Source) -> tuple:
+                cols = s.colours
+                useful = len(cols & keep_cols) if avoid_keep else 0
+                return (s.key not in pref and s.id not in pref, s.life > 0, s.sac, s.cost.total > 0, useful,
+                        not cols <= COLOURLESS, 0 if s.amount <= need else 1, -min(s.amount, need), len(cols),
+                        s.rank, s.index)
+            s = min(cands, key=gkey)
+            st = activate(st, s)
+            if s.cost.total:
+                got = pay_pips(st, list(s.cost.pips), s.cost.generic + need)
+                return got
+        return st
+
+    def kept(st: _St) -> bool:
+        if not keeps:
+            return True
+        left_srcs = [s for s in srcs if s.key not in st.used]
+        left_pool = Counter(st.pool)
+        for u in st.extras:
+            if isinstance(u, tuple):
+                src, col = st.taps[u[1]]
+                u = frozenset(col) if col else src.units[0]
+            if len(u) == 1:
+                left_pool[next(iter(u))] += 1
+            else:
+                left_pool["*" + "".join(sorted(u))] += 1
+        for k in keeps:
+            got = _pay_rest(k, left_srcs, left_pool)
+            if got is None:
+                return False
+            left_srcs, left_pool = got
+        return True
+
+    def _pay_rest(k: Cost, left_srcs: list[Source], left_pool: Counter):
+        # surplus multi-colour units ('*GU') count as one unit of either colour
+        plain = Counter({kk: v for kk, v in left_pool.items() if kk in POOL_WORDS})
+        multi = [frozenset(kk[1:]) for kk, v in left_pool.items() if kk.startswith("*") for _ in range(v)]
+        srcs2 = left_srcs + [Source(id=f"~{i}", name="surplus", entry="", units=(u,), group=f"~{i}")
+                             for i, u in enumerate(multi)]
+        p = pay(k, srcs2, plain, ability=ability, legendary=legendary, creature_ability=creature_ability,
+                any_colour=any_colour, unbounded=unb, life=(life - 0) if life is not None else None, floor=floor)
+        if p is None:
+            return None
+        rest_srcs = [s for s in left_srcs if s.key not in p.used]
+        return rest_srcs, Counter({kk: v for kk, v in p.left.items() if v})
+
+    final = pay_pips(_St(Counter(pool0), Counter(pool0), set(), [], [], 0, Counter()), list(c.pips), c.generic)
+    if final is None:
+        return None
+    words: list[str] = []
+    spent = pool0 - final.pool
+    used_words = Counter()
+    for col in "CWUBRG":
+        n = min(spent[col], pool0[col])
+        used_words[col] = n
+    # pool words in pip order is not needed by the engine: colours, then colourless
+    for col in WUBRG + "C":
+        words += [POOL_WORDS[col]] * used_words[col]
+    entries = [t[0].entry for t in final.taps]
+    colours = []
+    for s, col in final.taps:
+        if s.prompt:
+            colours.append(col or ("G" if "G" in s.colours else sorted(s.colours - {"C"})[0] if s.colours - {"C"}
+                                   else "C"))
+    left = Counter({k: v for k, v in final.pool.items() if v > 0})
+    for u in final.extras:
+        if isinstance(u, tuple):
+            src, col = final.taps[u[1]]
+            u = frozenset(col) if col else src.units[0]
+        k = "G" if "G" in u else ("C" if "C" in u else sorted(u)[0])
+        left[k] += 1
+    return Payment(words, entries, colours, set(final.used), left, final.life, Counter(final.unb),
+                   [(t[0], t[1]) for t in final.taps])
+
+
+def payable(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None = None, **kw: Any) -> bool:
+    return pay(cost, sources, pool, **kw) is not None
+
+
+# ---- plans and unbounded mana -------------------------------------------------------------------------------------
+
+def plan_units(plan: str, sources: Iterable[Source]) -> list[Unit] | None:
+    """The units a mana_plan's entries make (pool words by colour), or None when an entry names no known source."""
+    by_entry: dict[str, list[Source]] = {}
+    for s in sources:
+        by_entry.setdefault(s.entry, []).append(s)
+        by_entry.setdefault(s.id, []).append(s)
+    out: list[Unit] = []
+    for e in (e for e in plan.split(",") if e):
+        if e.isupper():
+            if e not in WORD_COLOUR:
+                return None
+            out.append(frozenset(WORD_COLOUR[e]))
+            continue
+        opts = by_entry.get(e)
+        if not opts:
+            return None
+        if ":" in e:
+            s = opts[0]
+            out += list(s.units)
+        else:
+            # XMage picks the ability: any colour one of them makes, as many units as the largest
+            best = max(opts, key=lambda s: len(s.units))
+            cols = frozenset().union(*(u for s in opts for u in s.units))
+            out += [cols] * len(best.units)
+    return out
+
+
+def plan_pays(plan: str, sources: Iterable[Source], cost: str | Cost) -> bool | None:
+    """Whether the taps a mana_plan names pay ``cost`` (None when an entry cannot be judged)."""
+    units = plan_units(plan, sources)
+    if units is None:
+        return None
+    c = parse(cost)
+    return pay_units(units, c.pips, c.generic) is not None
+
+
+@dataclass(frozen=True)
+class Mana:
+    """A resource a module produces (brief s.3): ``kind`` 'G', 'C' or 'FLEX' for unbounded engines (never
+    interchangeable: unbounded green pays no blue pip, unbounded colourless no coloured pip), or a colour letter;
+    ``n`` None when unbounded this turn."""
+    kind: str
+    n: int | None = None
+
+    @property
+    def unbounded(self) -> bool:
+        return self.n is None
+
+    def pays(self, pip: frozenset) -> bool:
+        if self.kind == "FLEX":
+            return True
+        if self.kind == "C":
+            return pip == COLOURLESS
+        return self.kind in pip
+
+
+def unbounded_covers(kinds: Iterable[str], cost: str | Cost) -> tuple[bool, list[str]]:
+    """Whether unbounded supplies of ``kinds`` alone pay ``cost``; the pips they leave unpaid (by colour)."""
+    c = parse(cost)
+    have = [Mana(k) for k in kinds]
+    missing = ["".join(sorted(p)) for p in c.pips if not any(m.pays(p) for m in have)]
+    return (not missing and (bool(have) or c.generic == 0)), missing
+
+
+def replace_units(s: Source, units: tuple) -> Source:
+    return replace(s, units=units)
+
+
+# ---- the bridge's mana_plan ---------------------------------------------------------------------------------------
+
+def plan_of(p: Payment, *, words: bool = True) -> str | None:
+    """A payment as the bridge's mana_plan: pool words, then taps, sacrificed sources last (an artifact leaving first
+    can switch off Mox Opal's metalcraft: competitive.mana.explicit_mana_plan). None when a tap cannot be named."""
+    if not p.explicit:
+        return None
+    taps = [t for t, _c in p.taps]
+    order = sorted(range(len(taps)), key=lambda i: taps[i].sac)
+    return ",".join((p.words if words else []) + [taps[i].entry for i in order]) or None
+
+
+def explicit_plan(ctx: Any, cost: str | Cost, *, exclude: Iterable[str] = (), ability: bool = False,
+                  legendary: bool = False, creature_ability: bool = False, any_colour: bool = False,
+                  keep: Iterable[str | Cost] = (), with_pool: bool = False) -> str | None:
+    """An explicit mana_plan of ``cost`` from our untapped sources (and the pool with ``with_pool``), or None."""
+    c = parse(cost)
+    if not c.total:
+        return None
+    p = pay(c, read(ctx, exclude=exclude), floating(ctx) if with_pool else None, keep=keep, ability=ability,
+            legendary=legendary, creature_ability=creature_ability, any_colour=any_colour)
+    return plan_of(p) if p is not None else None
+
+
+# ---- unit lists (counting consumers: sisay_dev, optional payments, the keep rule) --------------------------------
+
+def group_units(srcs: Iterable[Source]) -> list[tuple[str, list[Unit]]]:
+    """(name, units) per permanent: its largest production, single-unit alternatives merged into one unit of either
+    colour (Tropical Island: one {G, U} unit), and Kinnan's one extra a tap (of the source's colour when it makes one
+    colour, else a generic unit: its colour is the one the first unit made)."""
+    by: dict[str, list[Source]] = {}
+    for s in srcs:
+        if s.cost.total:
+            continue                # a filter nets nothing a count can rely on without its input
+        by.setdefault(s.key, []).append(s)
+    out = []
+    for _k, alts in by.items():
+        longest = max(len(s.units) for s in alts)
+        if longest == 0:
+            continue
+        tops = [s for s in alts if len(s.units) == longest]
+        if longest == 1 and len(tops) > 1:
+            units = [frozenset().union(*(s.units[0] for s in tops))]
+        else:
+            units = list(max(tops, key=lambda s: sum(len(u) for u in s.units)).units)
+        if any(s.extra for s in tops):
+            units.append(units[0] if len(units[0]) == 1 else GENERIC)
+        out.append((alts[0].name, units))
+    return out
+
+
+def pool_units(pool: Counter | dict) -> list[Unit]:
+    out: list[Unit] = []
+    for c, n in (pool or {}).items():
+        if c in POOL_WORDS:
+            out += [frozenset(c)] * int(n)
+    return out
