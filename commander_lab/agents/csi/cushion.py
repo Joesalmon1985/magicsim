@@ -148,9 +148,20 @@ def tax_amount(ctx: Any) -> int | None:
     if not isinstance(top, dict):
         return None
     owner = top.get("controller") or top.get("owner")
-    if owner in (None, me) or not TAX_TEXT.search(str(top.get("ability_text") or top.get("rules") or "")):
+    if owner in (None, me) or not TAX_TEXT.search(_stack_text(ctx, top)):
         return None
     return int(m.group(1))
+
+
+def _stack_text(ctx: Any, top: dict) -> str:
+    """A stack object's rules text: its own (abilities carry ``ability_text``), else the catalogue's text for the
+    card of that name (a spell on the stack carries only its name: tr-r08 ia 6068 row 123, Flusterstorm)."""
+    own = top.get("ability_text") or top.get("rules")
+    if own:
+        return str(own)
+    cat = getattr(ctx, "catalogue", None)
+    e = (cat.get(str(top.get("name") or "")) if cat is not None else None) or {}
+    return " ".join(str(r) for r in e.get("rules") or [])
 
 
 def tax_answer(spec: Any, ctx: Any) -> list:
@@ -208,24 +219,38 @@ def tax_need(ctx: Any, s: Any, avail: int) -> tuple[int, str]:
     paid only from what is left after these (tr-r07acc gf-fresh-single g01 Kinnan turn 4, rows 106-110: Smothering
     Tithe's {2} and Mystic Remora's {4} took 6 of 7 mana, '0 kept for nothing planned', and Kinnan's dig, which the
     old count skipped with Thrasios on the battlefield, never happened)."""
+    need, names = 0, []
+    for cost, name, _text in planned_plays(ctx, s, avail):
+        if need + cost <= avail:
+            need += cost
+            names.append(name)
+    return need, (" and ".join(names) if names else "nothing planned")
+
+
+def planned_plays(ctx: Any, s: Any, avail: int) -> list[tuple[int, str, str]]:
+    """The plays tax_need counts, in its order, as (mana value, name, mana cost): a tapped monolith's untap, Kinnan's
+    dig while his engine is not assembled, Sisay's search, the largest spell in hand of mana value <= ``avail`` (on
+    an opponent's turn the largest instant-speed one), a Thrasios draw. ``s`` (the card model's state) may be None
+    (RogThras and Sisay play without it): then Kinnan's dig is not counted. Shared with optional_pay.py, which pays
+    the same plays in colour."""
     from .model import card_cost, card_types
     cat = getattr(ctx, "catalogue", None)
     mine = bool(getattr(ctx.view, "my_turn", False))
     perms = list(getattr(ctx.view.me, "battlefield", []) or [])
     bf = {getattr(p, "name", "") for p in perms}
-    plays: list[tuple[int, str]] = []
+    plays: list[tuple[int, str, str]] = []
     if mine:
         for p in perms:
             n = getattr(p, "name", "")
             if n in MONOLITH_UNTAP and getattr(p, "tapped", False) and (
                     "Kinnan, Bonder Prodigy" in bf or "Nyxbloom Ancient" in bf):
-                plays.append((MONOLITH_UNTAP[n], f"{n}'s untap"))
-        if "Kinnan, Bonder Prodigy" in bf and getattr(s, "deck", "") == "kinnan":
+                plays.append((MONOLITH_UNTAP[n], f"{n}'s untap", "{%d}" % MONOLITH_UNTAP[n]))
+        if s is not None and "Kinnan, Bonder Prodigy" in bf and getattr(s, "deck", "") == "kinnan":
             from . import kinnan as kn
             if not kn.engine(s):
-                plays.append((KINNAN_DIG, "Kinnan's dig"))
+                plays.append((KINNAN_DIG, "Kinnan's dig", "{5}{G}{U}"))
         if "Sisay, Weatherlight Captain" in bf:
-            plays.append((SISAY_SEARCH, "Sisay's search"))
+            plays.append((SISAY_SEARCH, "Sisay's search", "{W}{U}{B}{R}{G}"))
     best, best_name = 0, ""
     for h in getattr(ctx.view, "hand", []) or []:
         name = getattr(h, "name", "") or ""
@@ -241,15 +266,14 @@ def tax_need(ctx: Any, s: Any, avail: int) -> tuple[int, str]:
         if 0 < mv <= avail and mv > best:
             best, best_name = mv, name
     if best:
-        plays.append((best, best_name))
+        e = (cat.get(best_name) if cat is not None else None) or {}
+        plays.append((best, best_name, str(e.get("mana_cost") or "{%d}" % best)))
     if mine and "Thrasios, Triton Hero" in bf:
-        plays.append((THRASIOS_DRAW, "a Thrasios draw"))
-    need, names = 0, []
-    for cost, name in plays:
-        if need + cost <= avail:
-            need += cost
-            names.append(name)
-    return need, (" and ".join(names) if names else "nothing planned")
+        plays.append((THRASIOS_DRAW, "a Thrasios draw", "{4}"))
+    return plays
+
+
+COUNTER_TAX = re.compile(r"\bcounter target\b[^.]*\bunless\b", re.I)
 
 
 def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
@@ -258,6 +282,20 @@ def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
     sources when what is left still covers the mana our planned plays need this turn cycle (tax_need), on any turn and
     for every deck. Otherwise declined, with the reason. Without the card model, no answer (the advisers decide)."""
     s = getattr(getattr(ctx, "csi", None), "state", None)
+    top = (getattr(ctx.view, "stack", None) or [{}])[-1]
+    who = top.get("source_card") or top.get("name") or "the trigger"
+    if COUNTER_TAX.search(_stack_text(ctx, top)):
+        # 'counter target spell unless its controller pays {N}' aimed at our spell (tr-r08 ia 6068 RogThras1 rows
+        # 118-124: Flusterstorm's {1} on our Green Sun's Zenith declined by the generic 'decline costs that hurt us'
+        # with Chrome Mox and Mox Amber untapped): the spell is already paid for, so the tax is paid whenever our
+        # untapped sources cover it. Counted from the untapped sources, not the floating pool.
+        from . import optional_pay
+        avail = int(s.mana_total) if s is not None else optional_pay.untapped_total(ctx)
+        if avail >= n:
+            return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} (counter unless paid) from "
+                             f"untapped sources ({avail}): our spell resolves", csi_level=3)]
+        return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} (counter unless paid) cannot be paid: "
+                         f"{avail} untapped", csi_level=3)]
     if s is None:
         return []
     from .model import card_types
@@ -268,8 +306,6 @@ def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
         for h in s.hand)
     avail_turn = avail + (1 if drop else 0)          # our land drop this turn adds to what the plays can use
     need, why = tax_need(ctx, s, avail_turn)
-    top = (getattr(ctx.view, "stack", None) or [{}])[-1]
-    who = top.get("source_card") or top.get("name") or "the trigger"
     log = ctx.memory.__dict__.setdefault("csi_tax_log", {"turn": None, "paid": 0, "declined": 0})
     if log.get("turn") != getattr(ctx.view, "turn", None):
         log.update(turn=getattr(ctx.view, "turn", None), paid=0, declined=0)

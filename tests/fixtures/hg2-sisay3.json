@@ -1,0 +1,2324 @@
+{
+"g3-14": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261219-214834-g01-1932",
+"decision_id": "20261219-214834-g01-1932:s0:00014",
+"ts": "2026-12-19T21:49:00.995+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 1,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Sisay",
+"context": "T1 Precombat Main/Precombat Main (Sisay) YOUR_MAIN",
+"game_seq": 110,
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 8,
+"is_active": true,
+"is_you": true,
+"commanders": [
+"Sisay, Weatherlight Captain"
+],
+"name": "Sisay",
+"library_size": 91,
+"life": 40,
+"hand": [
+{
+"name": "Bayou",
+"is_land": true,
+"rules": [
+"{T}: Add {B}.",
+"{T}: Add {G}."
+],
+"id": "p32",
+"playable": true
+},
+{
+"mana_cost": "{0}",
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors."
+],
+"id": "p33",
+"playable": true
+},
+{
+"mana_cost": "{4}{G}{G}{U}",
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"power": "6",
+"id": "p34",
+"toughness": "5"
+},
+{
+"mana_cost": "{G}{W}",
+"name": "Eladamri's Call",
+"rules": [
+"Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+],
+"id": "p35"
+},
+{
+"mana_cost": "{1}{G}{G}",
+"name": "Enduring Vitality",
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+],
+"power": "3",
+"id": "p162",
+"toughness": "3"
+},
+{
+"mana_cost": "{0}",
+"name": "Pact of Negation",
+"rules": [
+"Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+],
+"id": "p36"
+},
+{
+"name": "Starting Town",
+"is_land": true,
+"rules": [
+"{this} enters tapped unless it's your first, second, or third turn of the game.",
+"{T}: Add {C}.",
+"{T}, Pay 1 life: Add one mana of any color.",
+": ",
+"ICON_GOODIt's your first, second, or third turn of the game"
+],
+"id": "p37",
+"playable": true
+},
+{
+"name": "Wooded Foothills",
+"is_land": true,
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38",
+"playable": true
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p45"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p41"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p153"
+}
+],
+"commanders": [
+"Kraum, Ludevic's Opus",
+"Tymna the Weaver"
+],
+"name": "BlueFarm",
+"library_size": 89,
+"life": 39
+},
+{
+"hand_size": 2,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Into the Flood Maw]"
+],
+"id": "p53"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p56"
+},
+{
+"tapped": false,
+"name": "Mirage Mirror",
+"rules": [
+"{2}: {this} becomes a copy of target artifact, creature, enchantment, or land until end of turn."
+],
+"id": "p57"
+},
+{
+"tapped": true,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p23"
+}
+],
+"commanders": [
+"Kinnan, Bonder Prodigy"
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Into the Flood Maw",
+"rules": [
+"Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+"Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+],
+"id": "p70"
+}
+],
+"library_size": 92,
+"life": 40
+},
+{
+"hand_size": 7,
+"is_active": false,
+"is_you": false,
+"commanders": [
+"Thrasios, Triton Hero",
+"Rograkh, Son of Rohgahh"
+],
+"name": "RogThras",
+"library_size": 91,
+"life": 40
+}
+],
+"land_drops_used": 0
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"name": "Bayou",
+"index": 0,
+"action": "land",
+"id": "p32"
+},
+{
+"mana_cost": "{0}",
+"name": "Chrome Mox",
+"index": 1,
+"action": "cast",
+"id": "p33"
+},
+{
+"name": "Starting Town",
+"index": 2,
+"action": "land",
+"id": "p37"
+},
+{
+"name": "Wooded Foothills",
+"index": 3,
+"action": "land",
+"id": "p38"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p38"
+},
+"is_pass": false,
+"source": "human benchmark 2 game 3 all-AI baseline (tp-b9), g01-1932 decisions/seat0.jsonl row 14",
+"model": null,
+"rationale": "[develop_cards] csi: L5 progress: [csi] sisay dev: land drop first: Wooded Foothills (no loop board in 4 turns: ); [land] play a land; [staple] Wooded Foothills: untapped fixer: 5 target(s) remain",
+"plan": "{\"kind\":\"priority\",\"lead\":\"csi\",\"total\":73.7,\"contributions\":[{\"specialist\":\"csi\",\"score\":60.0,\"weighted\":60.0,\"reason\":\"sisay dev: land drop first: Wooded Foothills (no loop board in 4 turns: )\",\"level\":5},{\"specialist\":\"land\",\"score\":8.5,\"weighted\":8.5,\"reason\":\"play a land\",\"level\":6},{\"specialist\":\"staple\",\"score\":3.2,\"weighted\":3.2,\"reason\":\"Wooded Foothills: untapped fixer: 5 target(s) remain\",\"level\":6},{\"specialist\":\"sequencing\",\"score\":2.0,\"weighted\":2.0,\"reason\":\"land before spells\",\"level\":6}],\"rejected\":[],\"candidates\":5,\"level\":5,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":0},\"sisay_dev\":{\"goal\":false,\"next\":null,\"steps\":[],\"turns_to_loop\":null,\"power\":2,\"reason\":\"no loop board within 4 turns: best board found\"},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"next-turn win 0.00\",\"expert\":\"valuer\",\"answers\":[\"Pact of Negation\"],\"threats\":[{\"opp\":\"BlueFarm\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"},{\"opp\":\"Kinnan\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"}],\"utilities\":{\"develop_cards\":0.4},\"acted\":\"csi\"}}",
+"latency_ms": 5.5,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false
+},
+"g3-33": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261219-214834-g01-1932",
+"decision_id": "20261219-214834-g01-1932:s0:00033",
+"ts": "2026-12-19T21:49:05.929+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 2,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Kinnan",
+"context": "T2 Precombat Main/Precombat Main (Kinnan)",
+"game_seq": 201,
+"decision_type": "GAME_SELECT",
+"message": "Play instants and activated abilities",
+"observation": {
+"board": [
+{
+"hand_size": 5,
+"graveyard": [
+{
+"name": "Wooded Foothills",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38"
+}
+],
+"is_active": false,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Chrome Mox",
+"modified": true,
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p33"
+},
+{
+"tapped": false,
+"name": "Savannah",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {W}."
+],
+"id": "p231"
+}
+],
+"commanders": [
+"Sisay, Weatherlight Captain"
+],
+"name": "Sisay",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p34"
+}
+],
+"library_size": 90,
+"life": 39,
+"hand": [
+{
+"name": "Bayou",
+"is_land": true,
+"rules": [
+"{T}: Add {B}.",
+"{T}: Add {G}."
+],
+"id": "p32"
+},
+{
+"mana_cost": "{G}{W}",
+"name": "Eladamri's Call",
+"rules": [
+"Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+],
+"id": "p35",
+"playable": true
+},
+{
+"mana_cost": "{1}{G}{G}",
+"name": "Enduring Vitality",
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+],
+"power": "3",
+"id": "p162",
+"toughness": "3"
+},
+{
+"mana_cost": "{0}",
+"name": "Pact of Negation",
+"rules": [
+"Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+],
+"id": "p36"
+},
+{
+"name": "Starting Town",
+"is_land": true,
+"rules": [
+"{this} enters tapped unless it's your first, second, or third turn of the game.",
+"{T}: Add {C}.",
+"{T}, Pay 1 life: Add one mana of any color.",
+": ",
+"ICON_BADIt's your first, second, or third turn of the game"
+],
+"id": "p37"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p45"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p41"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p153"
+}
+],
+"commanders": [
+"Kraum, Ludevic's Opus",
+"Tymna the Weaver"
+],
+"name": "BlueFarm",
+"library_size": 89,
+"life": 39
+},
+{
+"hand_size": 3,
+"is_active": true,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Into the Flood Maw]"
+],
+"id": "p53"
+},
+{
+"tapped": false,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p56"
+},
+{
+"tapped": false,
+"name": "Mirage Mirror",
+"rules": [
+"{2}: {this} becomes a copy of target artifact, creature, enchantment, or land until end of turn."
+],
+"id": "p57"
+},
+{
+"tapped": false,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p23"
+}
+],
+"commanders": [
+"Kinnan, Bonder Prodigy"
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Into the Flood Maw",
+"rules": [
+"Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+"Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+],
+"id": "p70"
+}
+],
+"library_size": 91,
+"life": 40
+},
+{
+"hand_size": 7,
+"graveyard": [
+{
+"name": "Polluted Delta",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+],
+"id": "p28"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p306"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p9",
+"power": "0",
+"toughness": "1",
+"summoning_sick": true
+}
+],
+"commanders": [
+"Thrasios, Triton Hero"
+],
+"name": "RogThras",
+"library_size": 89,
+"life": 39
+}
+],
+"untapped_lands": 1
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{G}{W}",
+"name": "Eladamri's Call",
+"index": 0,
+"action": "cast",
+"id": "p35"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p35"
+},
+"is_pass": false,
+"source": "human benchmark 2 game 3 all-AI baseline (tp-b9), g01-1932 decisions/seat0.jsonl row 33",
+"model": null,
+"rationale": "[develop_cards] assembly: L6 general: [assembly] tutor for Derevi, Empyrial Tactician (derevi_emiel_selvala missing 3)",
+"plan": "{\"kind\":\"priority\",\"lead\":\"assembly\",\"total\":6.0,\"contributions\":[{\"specialist\":\"assembly\",\"score\":6.0,\"weighted\":6.0,\"reason\":\"tutor for Derevi, Empyrial Tactician (derevi_emiel_selvala missing 3)\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"no\"},\"problem\":\"lower at level 6\"}],\"candidates\":2,\"level\":6,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":2},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"next-turn win 0.00\",\"expert\":\"valuer\",\"answers\":[\"Pact of Negation\"],\"threats\":[{\"opp\":\"BlueFarm\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"},{\"opp\":\"Kinnan\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"}],\"utilities\":{\"develop_cards\":0.4},\"acted\":\"assembly\"}}",
+"latency_ms": 2.6,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false
+},
+"g3-34": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261219-214834-g01-1932",
+"decision_id": "20261219-214834-g01-1932:s0:00034",
+"ts": "2026-12-19T21:49:06.038+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 2,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Kinnan",
+"context": "T2 Precombat Main/Precombat Main (Kinnan)",
+"game_seq": 203,
+"decision_type": "GAME_CHOOSE_ABILITY",
+"message": "Choose which mana to produce from Savannah (tapping to pay for a spell)",
+"observation": {
+"board": [
+{
+"hand_size": 4,
+"graveyard": [
+{
+"name": "Wooded Foothills",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38"
+}
+],
+"is_active": false,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Chrome Mox",
+"modified": true,
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p33"
+},
+{
+"tapped": false,
+"name": "Savannah",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {W}."
+],
+"id": "p231"
+}
+],
+"commanders": [
+"Sisay, Weatherlight Captain"
+],
+"name": "Sisay",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p34"
+}
+],
+"library_size": 90,
+"life": 39,
+"hand": [
+{
+"name": "Bayou",
+"is_land": true,
+"rules": [
+"{T}: Add {B}.",
+"{T}: Add {G}."
+],
+"id": "p32"
+},
+{
+"mana_cost": "{1}{G}{G}",
+"name": "Enduring Vitality",
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+],
+"power": "3",
+"id": "p162",
+"toughness": "3"
+},
+{
+"mana_cost": "{0}",
+"name": "Pact of Negation",
+"rules": [
+"Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+],
+"id": "p36",
+"playable": true
+},
+{
+"name": "Starting Town",
+"is_land": true,
+"rules": [
+"{this} enters tapped unless it's your first, second, or third turn of the game.",
+"{T}: Add {C}.",
+"{T}, Pay 1 life: Add one mana of any color.",
+": ",
+"ICON_BADIt's your first, second, or third turn of the game"
+],
+"id": "p37"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p45"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p41"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p153"
+}
+],
+"commanders": [
+"Kraum, Ludevic's Opus",
+"Tymna the Weaver"
+],
+"name": "BlueFarm",
+"library_size": 89,
+"life": 39
+},
+{
+"hand_size": 3,
+"is_active": true,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Into the Flood Maw]"
+],
+"id": "p53"
+},
+{
+"tapped": false,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p56"
+},
+{
+"tapped": false,
+"name": "Mirage Mirror",
+"rules": [
+"{2}: {this} becomes a copy of target artifact, creature, enchantment, or land until end of turn."
+],
+"id": "p57"
+},
+{
+"tapped": false,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p23"
+}
+],
+"commanders": [
+"Kinnan, Bonder Prodigy"
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Into the Flood Maw",
+"rules": [
+"Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+"Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+],
+"id": "p70"
+}
+],
+"library_size": 91,
+"life": 40
+},
+{
+"hand_size": 7,
+"graveyard": [
+{
+"name": "Polluted Delta",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+],
+"id": "p28"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p306"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p9",
+"power": "0",
+"toughness": "1",
+"summoning_sick": true
+}
+],
+"commanders": [
+"Thrasios, Triton Hero"
+],
+"name": "RogThras",
+"library_size": 89,
+"life": 39
+}
+],
+"stack": [
+{
+"owner": "Sisay",
+"name": "Eladamri's Call"
+}
+],
+"untapped_lands": 1
+},
+"legal": {
+"response_type": "index",
+"choices": [
+{
+"index": 0,
+"description": "{T}: Add {G}."
+},
+{
+"index": 1,
+"description": "{T}: Add {W}."
+}
+],
+"respond_with": "choice=0, choice=1, etc. (not yes/no)"
+},
+"decision": {
+"choice": "0"
+},
+"is_pass": false,
+"source": "human benchmark 2 game 3 all-AI baseline (tp-b9), g01-1932 decisions/seat0.jsonl row 34",
+"model": null,
+"rationale": "mana_pay: L6 general: [mana_pay] pay: G for the cost; [mana] produce the colour our hand needs",
+"plan": "{\"kind\":\"choose_ability\",\"lead\":\"mana_pay\",\"total\":35.0,\"contributions\":[{\"specialist\":\"mana_pay\",\"score\":30.0,\"weighted\":30.0,\"reason\":\"pay: G for the cost\",\"level\":6},{\"specialist\":\"mana\",\"score\":5.0,\"weighted\":5.0,\"reason\":\"produce the colour our hand needs\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"1\"},\"problem\":\"lower at level 6\"}],\"candidates\":2,\"level\":6,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":2}}",
+"latency_ms": 1.7,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false
+},
+"g3-45": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261219-214834-g01-1932",
+"decision_id": "20261219-214834-g01-1932:s0:00045",
+"ts": "2026-12-19T21:49:09.565+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 2,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Sisay",
+"context": "T2 Precombat Main/Precombat Main (Sisay) YOUR_MAIN",
+"game_seq": 266,
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Wooded Foothills",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Chrome Mox",
+"modified": true,
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p33"
+},
+{
+"tapped": false,
+"name": "Savannah",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {W}."
+],
+"id": "p231"
+}
+],
+"commanders": [
+"Sisay, Weatherlight Captain"
+],
+"name": "Sisay",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p34"
+}
+],
+"library_size": 89,
+"life": 39,
+"hand": [
+{
+"name": "Bayou",
+"is_land": true,
+"rules": [
+"{T}: Add {B}.",
+"{T}: Add {G}."
+],
+"id": "p32",
+"playable": true
+},
+{
+"mana_cost": "{G}{W}",
+"name": "Eladamri's Call",
+"rules": [
+"Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+],
+"id": "p35",
+"playable": true
+},
+{
+"mana_cost": "{2}{G}",
+"name": "Elvish Spirit Guide",
+"rules": [
+"Exile {this} from your hand: Add {G}."
+],
+"power": "2",
+"id": "p185",
+"toughness": "2",
+"playable": true
+},
+{
+"mana_cost": "{1}{G}{G}",
+"name": "Enduring Vitality",
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+],
+"power": "3",
+"id": "p162",
+"toughness": "3",
+"playable": true
+},
+{
+"mana_cost": "{0}",
+"name": "Pact of Negation",
+"rules": [
+"Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+],
+"id": "p36"
+},
+{
+"name": "Starting Town",
+"is_land": true,
+"rules": [
+"{this} enters tapped unless it's your first, second, or third turn of the game.",
+"{T}: Add {C}.",
+"{T}, Pay 1 life: Add one mana of any color.",
+": ",
+"ICON_GOODIt's your first, second, or third turn of the game"
+],
+"id": "p37",
+"playable": true
+}
+]
+},
+{
+"hand_size": 5,
+"graveyard": [
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p45"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p103"
+},
+{
+"tapped": true,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p41"
+},
+{
+"tapped": true,
+"name": "Starting Town",
+"rules": [
+"{this} enters tapped unless it's your first, second, or third turn of the game.",
+"{T}: Add {C}.",
+"{T}, Pay 1 life: Add one mana of any color.",
+": ",
+"ICON_BADIt's your first, second, or third turn of the game"
+],
+"id": "p75"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p153"
+},
+{
+"tapped": false,
+"name": "Tymna the Weaver",
+"rules": [
+"Lifelink",
+"At the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"commanders": [
+"Kraum, Ludevic's Opus"
+],
+"name": "BlueFarm",
+"library_size": 88,
+"life": 38
+},
+{
+"hand_size": 3,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Into the Flood Maw]"
+],
+"id": "p53"
+},
+{
+"tapped": false,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p56"
+},
+{
+"tapped": false,
+"name": "Mirage Mirror",
+"rules": [
+"{2}: {this} becomes a copy of target artifact, creature, enchantment, or land until end of turn."
+],
+"id": "p57"
+},
+{
+"tapped": false,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p23"
+}
+],
+"commanders": [
+"Kinnan, Bonder Prodigy"
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Into the Flood Maw",
+"rules": [
+"Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+"Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+],
+"id": "p70"
+}
+],
+"library_size": 91,
+"life": 40
+},
+{
+"hand_size": 7,
+"graveyard": [
+{
+"name": "Polluted Delta",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+],
+"id": "p28"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p306"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p9",
+"power": "0",
+"toughness": "1",
+"summoning_sick": true
+}
+],
+"commanders": [
+"Thrasios, Triton Hero"
+],
+"name": "RogThras",
+"library_size": 89,
+"life": 39
+}
+],
+"untapped_lands": 1,
+"land_drops_used": 0
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"name": "Bayou",
+"index": 0,
+"action": "land",
+"id": "p32"
+},
+{
+"mana_cost": "{G}{W}",
+"name": "Eladamri's Call",
+"index": 1,
+"action": "cast",
+"id": "p35"
+},
+{
+"mana_cost": "{2}{G}",
+"name": "Elvish Spirit Guide",
+"index": 2,
+"action": "cast",
+"id": "p185",
+"power": "2",
+"toughness": "2"
+},
+{
+"mana_cost": "{1}{G}{G}",
+"name": "Enduring Vitality",
+"index": 3,
+"action": "cast",
+"id": "p162",
+"power": "3",
+"toughness": "3"
+},
+{
+"name": "Sisay, Weatherlight Captain",
+"index": 4,
+"action": "activate",
+"playable_abilities": [
+"Cast Sisay, Weatherlight Captain"
+],
+"id": "p10"
+},
+{
+"name": "Starting Town",
+"index": 5,
+"action": "land",
+"id": "p37"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p32"
+},
+"is_pass": false,
+"source": "human benchmark 2 game 3 all-AI baseline (tp-b9), g01-1932 decisions/seat0.jsonl row 45",
+"model": null,
+"rationale": "[develop_cards] csi: L5 progress: [csi] sisay dev: land drop first: Bayou (no loop board in 4 turns: ); [land] play a land; covers needed colours; [sequencing] land before spells",
+"plan": "{\"kind\":\"priority\",\"lead\":\"csi\",\"total\":71.5,\"contributions\":[{\"specialist\":\"csi\",\"score\":60.0,\"weighted\":60.0,\"reason\":\"sisay dev: land drop first: Bayou (no loop board in 4 turns: )\",\"level\":5},{\"specialist\":\"land\",\"score\":9.5,\"weighted\":9.5,\"reason\":\"play a land; covers needed colours\",\"level\":6},{\"specialist\":\"sequencing\",\"score\":2.0,\"weighted\":2.0,\"reason\":\"land before spells\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"p35\"},\"problem\":\"vetoed (protection): [csi] Eladamri's Call: the engine rolled this cast back and our mana has not changed since\"}],\"candidates\":7,\"level\":5,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":2},\"sisay_dev\":{\"goal\":false,\"next\":null,\"steps\":[],\"turns_to_loop\":null,\"power\":2,\"reason\":\"no loop board within 4 turns: best board found\"},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"next-turn win 0.00\",\"expert\":\"valuer\",\"answers\":[\"Pact of Negation\"],\"threats\":[{\"opp\":\"BlueFarm\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"},{\"opp\":\"Kinnan\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"}],\"utilities\":{\"develop_cards\":0.4},\"acted\":\"csi\"}}",
+"latency_ms": 3.6,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false
+},
+"g3-65": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261219-214834-g01-1932",
+"decision_id": "20261219-214834-g01-1932:s0:00065",
+"ts": "2026-12-19T21:49:17.329+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Sisay",
+"context": "T3 Precombat Main/Precombat Main (Sisay) YOUR_MAIN",
+"game_seq": 404,
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 5,
+"graveyard": [
+{
+"name": "Wooded Foothills",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Bayou",
+"rules": [
+"{T}: Add {B}.",
+"{T}: Add {G}."
+],
+"id": "p32"
+},
+{
+"tapped": false,
+"name": "Chrome Mox",
+"modified": true,
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p33"
+},
+{
+"tapped": false,
+"name": "Enduring Vitality",
+"modified": true,
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment.",
+"{T}: Add one mana of any color."
+],
+"id": "p162",
+"power": "3",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Savannah",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {W}."
+],
+"id": "p231"
+}
+],
+"commanders": [
+"Sisay, Weatherlight Captain"
+],
+"name": "Sisay",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p34"
+}
+],
+"library_size": 88,
+"life": 39,
+"hand": [
+{
+"mana_cost": "{G}{W}",
+"name": "Eladamri's Call",
+"rules": [
+"Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+],
+"id": "p35",
+"playable": true
+},
+{
+"mana_cost": "{2}{G}",
+"name": "Elvish Spirit Guide",
+"rules": [
+"Exile {this} from your hand: Add {G}."
+],
+"power": "2",
+"id": "p185",
+"toughness": "2",
+"playable": true
+},
+{
+"mana_cost": "{0}",
+"name": "Pact of Negation",
+"rules": [
+"Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+],
+"id": "p36"
+},
+{
+"name": "Starting Town",
+"is_land": true,
+"rules": [
+"{this} enters tapped unless it's your first, second, or third turn of the game.",
+"{T}: Add {C}.",
+"{T}, Pay 1 life: Add one mana of any color.",
+": ",
+"ICON_GOODIt's your first, second, or third turn of the game"
+],
+"id": "p37",
+"playable": true
+},
+{
+"name": "Underground Sea",
+"is_land": true,
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p251",
+"playable": true
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p45"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p103"
+},
+{
+"tapped": true,
+"name": "Kraum, Ludevic's Opus",
+"rules": [
+"Flying",
+"Haste",
+"Whenever an opponent casts their second spell each turn, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 4 combat damage to player Kinnan."
+],
+"id": "p5",
+"power": "4",
+"toughness": "4",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p41"
+},
+{
+"tapped": true,
+"name": "Starting Town",
+"rules": [
+"{this} enters tapped unless it's your first, second, or third turn of the game.",
+"{T}: Add {C}.",
+"{T}, Pay 1 life: Add one mana of any color.",
+": ",
+"ICON_BADIt's your first, second, or third turn of the game"
+],
+"id": "p75"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Tymna the Weaver",
+"rules": [
+"Lifelink",
+"At the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Kinnan."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p43"
+}
+],
+"name": "BlueFarm",
+"library_size": 86,
+"life": 39
+},
+{
+"hand_size": 4,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": false,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Into the Flood Maw]"
+],
+"id": "p53"
+},
+{
+"tapped": false,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p56"
+},
+{
+"tapped": false,
+"name": "Mirage Mirror",
+"rules": [
+"{2}: {this} becomes a copy of target artifact, creature, enchantment, or land until end of turn."
+],
+"id": "p57"
+},
+{
+"tapped": false,
+"name": "Sol Ring",
+"rules": [
+"{T}: Add {C}{C}."
+],
+"id": "p23"
+}
+],
+"commanders": [
+"Kinnan, Bonder Prodigy"
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Into the Flood Maw",
+"rules": [
+"Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+"Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+],
+"id": "p70"
+}
+],
+"library_size": 90,
+"life": 34
+},
+{
+"hand_size": 7,
+"graveyard": [
+{
+"name": "Borne Upon a Wind",
+"rules": [
+"You may cast spells this turn as though they had flash. : Draw a card."
+],
+"id": "p266"
+},
+{
+"name": "Polluted Delta",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+],
+"id": "p28"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p306"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p9",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Sokenzan, Crucible of Defiance",
+"rules": [
+"{T}: Add {R}.",
+"Channel &mdash; {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 1"
+],
+"id": "p30"
+}
+],
+"commanders": [
+"Thrasios, Triton Hero"
+],
+"name": "RogThras",
+"library_size": 87,
+"life": 39
+}
+],
+"untapped_lands": 2,
+"land_drops_used": 0
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{G}{W}",
+"name": "Eladamri's Call",
+"index": 0,
+"action": "cast",
+"id": "p35"
+},
+{
+"mana_cost": "{2}{G}",
+"name": "Elvish Spirit Guide",
+"index": 1,
+"action": "cast",
+"id": "p185",
+"power": "2",
+"toughness": "2"
+},
+{
+"name": "Sisay, Weatherlight Captain",
+"index": 2,
+"action": "activate",
+"playable_abilities": [
+"Cast Sisay, Weatherlight Captain"
+],
+"id": "p10"
+},
+{
+"name": "Starting Town",
+"index": 3,
+"action": "land",
+"id": "p37"
+},
+{
+"name": "Underground Sea",
+"index": 4,
+"action": "land",
+"id": "p251"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p251"
+},
+"is_pass": false,
+"source": "human benchmark 2 game 3 all-AI baseline (tp-b9), g01-1932 decisions/seat0.jsonl row 65",
+"model": null,
+"rationale": "[develop_cards] csi: L5 progress: [csi] sisay dev: land drop first: Underground Sea (no loop board in 4 turns: +0 cast Sisay, Weatherlight Captain); [land] play a land; [sequencing] land before spells",
+"plan": "{\"kind\":\"priority\",\"lead\":\"csi\",\"total\":70.3,\"contributions\":[{\"specialist\":\"csi\",\"score\":60.0,\"weighted\":60.0,\"reason\":\"sisay dev: land drop first: Underground Sea (no loop board in 4 turns: +0 cast Sisay, Weatherlight Captain)\",\"level\":5},{\"specialist\":\"land\",\"score\":8.0,\"weighted\":8.0,\"reason\":\"play a land\",\"level\":6},{\"specialist\":\"sequencing\",\"score\":2.0,\"weighted\":2.0,\"reason\":\"land before spells\",\"level\":6},{\"specialist\":\"staple\",\"score\":0.3,\"weighted\":0.3,\"reason\":\"Underground Sea: untapped dual; fixing we do not need yet\",\"level\":6}],\"rejected\":[],\"candidates\":6,\"level\":5,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":4},\"sisay_dev\":{\"goal\":false,\"next\":\"cast Sisay, Weatherlight Captain\",\"steps\":[\"+0 cast Sisay, Weatherlight Captain\"],\"turns_to_loop\":null,\"power\":2,\"reason\":\"no loop board within 4 turns: best board found\"},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"next-turn win 0.00\",\"expert\":\"valuer\",\"answers\":[\"Pact of Negation\"],\"threats\":[{\"opp\":\"BlueFarm\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"},{\"opp\":\"Kinnan\",\"score\":0.3,\"why\":\"one piece from hullbreaker_sol_ring (missing Hullbreaker Horror)\",\"target\":\"Hullbreaker Horror\"}],\"utilities\":{\"develop_cards\":0.4},\"acted\":\"csi\"}}",
+"latency_ms": 7.5,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false
+},
+"sc-5": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261219-230346-g01-258b",
+"decision_id": "20261219-230346-g01-258b:s2:00005",
+"ts": "2026-12-19T23:03:57.070+00:00",
+"seat": 2,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 1,
+"step": "UPKEEP",
+"active_player": "Sisay",
+"context": "T1 Beginning/Upkeep (Sisay)",
+"game_seq": 39,
+"decision_type": "GAME_ASK",
+"message": "Pay {G/W} and put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead?",
+"observation": {
+"board": [
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Eladamri's Call",
+"rules": [
+"Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+],
+"id": "p23"
+},
+{
+"name": "Wooded Foothills",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p24"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Bayou",
+"rules": [
+"{T}: Add {B}.",
+"{T}: Add {G}."
+],
+"id": "p10"
+},
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors."
+],
+"id": "p11"
+},
+{
+"tapped": false,
+"name": "Derevi, Empyrial Tactician",
+"modified": true,
+"rules": [
+"Flying",
+"Whenever {this} enters or a creature you control deals combat damage to a player, you may tap or untap target permanent.",
+"{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p12",
+"power": "2",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Emiel the Blessed",
+"modified": true,
+"rules": [
+"{3}: Exile another target creature you control, then return it to the battlefield under its owner's control.",
+"Whenever another creature you control enters, you may pay {G/W}. If you do, put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p13",
+"power": "4",
+"toughness": "4",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Enduring Vitality",
+"modified": true,
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p14",
+"power": "3",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Loki's Scepter",
+"rules": [
+"When {this} enters, gain control of target creature until end of turn. Untap that creature. Until end of turn, it becomes a Villain in addition to its other types and gains haste.",
+"{T}: Add one mana of any color."
+],
+"id": "p15"
+},
+{
+"tapped": false,
+"name": "Plateau",
+"rules": [
+"{T}: Add {R}.",
+"{T}: Add {W}."
+],
+"id": "p16"
+},
+{
+"tapped": true,
+"name": "Ragavan, Nimble Pilferer",
+"modified": true,
+"rules": [
+"Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+"Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p17",
+"power": "2",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Samut, Hazoret's Champion",
+"modified": true,
+"rules": [
+"Creatures you control have haste.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p18",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Selvala, Heart of the Wilds",
+"modified": true,
+"rules": [
+"Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+"{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.",
+"{T}: Add one mana of any color.",
+"Haste",
+": ",
+"Greatest power among creatures you control: 7"
+],
+"id": "p19",
+"power": "2",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Sisay, Weatherlight Captain",
+"modified": true,
+"rules": [
+"{this} gets +1/+1 for each color among other legendary permanents you control.",
+"{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle.",
+"{T}: Add one mana of any color.",
+"Haste",
+": ",
+"Colors among other legendary permanents you control: 5 (blue, white, black, red, green)"
+],
+"id": "p20",
+"power": "7",
+"toughness": "7",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"counters": {
+"loyalty": 3
+},
+"loyalty": 3,
+"name": "Tyvar, Jubilant Brawler",
+"rules": [
+"You may activate abilities of creatures you control as though those creatures had haste.",
+"+1: Untap up to one target creature.",
+"-2: Mill three cards, then you may return a creature card with mana value 2 or less from your graveyard to the battlefield."
+],
+"id": "p21"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p22"
+}
+],
+"name": "Sisay",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p25"
+}
+],
+"library_size": 82,
+"life": 36,
+"hand": [
+{
+"mana_cost": "{0}",
+"name": "Pact of Negation",
+"rules": [
+"Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+],
+"id": "p26"
+},
+{
+"mana_cost": "{U}",
+"name": "Swan Song",
+"rules": [
+"Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+],
+"id": "p41"
+}
+]
+},
+{
+"hand_size": 0,
+"is_active": false,
+"is_you": false,
+"commanders": [
+"Tymna the Weaver",
+"Kraum, Ludevic's Opus"
+],
+"name": "BlueFarm",
+"library_size": 98,
+"life": 38
+},
+{
+"hand_size": 0,
+"is_active": false,
+"is_you": false,
+"commanders": [
+"Kinnan, Bonder Prodigy"
+],
+"name": "Kinnan",
+"library_size": 99,
+"life": 32
+},
+{
+"hand_size": 0,
+"is_active": false,
+"is_you": false,
+"commanders": [
+"Thrasios, Triton Hero",
+"Rograkh, Son of Rohgahh"
+],
+"name": "RogThras",
+"library_size": 98,
+"life": 33
+}
+],
+"stack": [
+{
+"owner": "Sisay",
+"ability_text": "Whenever another creature you control enters, you may pay {G/W}. If you do, put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead.",
+"name": "Emiel the Blessed",
+"source_card": "Emiel the Blessed",
+"targets": [
+{
+"name": "Sisay, Weatherlight Captain (7/7) [tapped] (yours)",
+"id": "p20"
+}
+]
+}
+],
+"untapped_lands": 3
+},
+"legal": {
+"response_type": "boolean",
+"respond_with": "choice=yes or choice=no"
+},
+"decision": {
+"choice": "no"
+},
+"is_pass": true,
+"source": "line bench scenario hg2-g3-emiel-selvala (the owner's game 3 board), run bench-hg2s3-g3b 20261219-230346-g01-258b decisions/seat2.jsonl row 5",
+"model": null,
+"rationale": "csi: L3 execution: [csi] sisay convert: Emiel's counter declined on the loop board: the mana is the loop's",
+"plan": "{\"kind\":\"ask\",\"lead\":\"csi\",\"total\":450.0,\"contributions\":[{\"specialist\":\"csi\",\"score\":450.0,\"weighted\":450.0,\"reason\":\"sisay convert: Emiel's counter declined on the loop board: the mana is the loop's\",\"level\":3}],\"rejected\":[],\"candidates\":2,\"level\":3,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"develop\",\"lines\":{\"derevi_emiel_bloomtender\":\"develop\",\"derevi_emiel_cradle\":\"develop\",\"derevi_emiel_selvala\":\"develop\",\"derevi_emiel_vault\":\"develop\",\"selvala_tyvar_emiel\":\"ready\"},\"mana\":6}}",
+"latency_ms": 1.9,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false
+},
+"sc-6": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261219-230346-g01-258b",
+"decision_id": "20261219-230346-g01-258b:s2:00006",
+"ts": "2026-12-19T23:03:57.566+00:00",
+"seat": 2,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 1,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Sisay",
+"context": "T1 Precombat Main/Precombat Main (Sisay) YOUR_MAIN",
+"game_seq": 43,
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Eladamri's Call",
+"rules": [
+"Search your library for a creature card, reveal that card, put it into your hand, then shuffle."
+],
+"id": "p23"
+},
+{
+"name": "Wooded Foothills",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p24"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Bayou",
+"rules": [
+"{T}: Add {B}.",
+"{T}: Add {G}."
+],
+"id": "p10"
+},
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors."
+],
+"id": "p11"
+},
+{
+"tapped": false,
+"name": "Derevi, Empyrial Tactician",
+"modified": true,
+"rules": [
+"Flying",
+"Whenever {this} enters or a creature you control deals combat damage to a player, you may tap or untap target permanent.",
+"{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p12",
+"power": "2",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Emiel the Blessed",
+"modified": true,
+"rules": [
+"{3}: Exile another target creature you control, then return it to the battlefield under its owner's control.",
+"Whenever another creature you control enters, you may pay {G/W}. If you do, put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p13",
+"power": "4",
+"toughness": "4",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Enduring Vitality",
+"modified": true,
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p14",
+"power": "3",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Loki's Scepter",
+"rules": [
+"When {this} enters, gain control of target creature until end of turn. Untap that creature. Until end of turn, it becomes a Villain in addition to its other types and gains haste.",
+"{T}: Add one mana of any color."
+],
+"id": "p15"
+},
+{
+"tapped": false,
+"name": "Plateau",
+"rules": [
+"{T}: Add {R}.",
+"{T}: Add {W}."
+],
+"id": "p16"
+},
+{
+"tapped": true,
+"name": "Ragavan, Nimble Pilferer",
+"modified": true,
+"rules": [
+"Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+"Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p17",
+"power": "2",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Samut, Hazoret's Champion",
+"modified": true,
+"rules": [
+"Creatures you control have haste.",
+"{T}: Add one mana of any color.",
+"Haste"
+],
+"id": "p18",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Selvala, Heart of the Wilds",
+"modified": true,
+"rules": [
+"Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+"{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.",
+"{T}: Add one mana of any color.",
+"Haste",
+": ",
+"Greatest power among creatures you control: 7"
+],
+"id": "p19",
+"power": "2",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Sisay, Weatherlight Captain",
+"modified": true,
+"rules": [
+"{this} gets +1/+1 for each color among other legendary permanents you control.",
+"{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle.",
+"{T}: Add one mana of any color.",
+"Haste",
+": ",
+"Colors among other legendary permanents you control: 5 (blue, white, black, red, green)"
+],
+"id": "p20",
+"power": "7",
+"toughness": "7",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"counters": {
+"loyalty": 3
+},
+"loyalty": 3,
+"name": "Tyvar, Jubilant Brawler",
+"rules": [
+"You may activate abilities of creatures you control as though those creatures had haste.",
+"+1: Untap up to one target creature.",
+"-2: Mill three cards, then you may return a creature card with mana value 2 or less from your graveyard to the battlefield."
+],
+"id": "p21"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p22"
+}
+],
+"name": "Sisay",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p25"
+}
+],
+"library_size": 82,
+"life": 36,
+"hand": [
+{
+"mana_cost": "{0}",
+"name": "Pact of Negation",
+"rules": [
+"Counter target spell. : At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+],
+"id": "p26"
+},
+{
+"mana_cost": "{U}",
+"name": "Swan Song",
+"rules": [
+"Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+],
+"id": "p41"
+}
+]
+},
+{
+"hand_size": 0,
+"is_active": false,
+"is_you": false,
+"commanders": [
+"Tymna the Weaver",
+"Kraum, Ludevic's Opus"
+],
+"name": "BlueFarm",
+"library_size": 98,
+"life": 38
+},
+{
+"hand_size": 0,
+"is_active": false,
+"is_you": false,
+"commanders": [
+"Kinnan, Bonder Prodigy"
+],
+"name": "Kinnan",
+"library_size": 99,
+"life": 32
+},
+{
+"hand_size": 0,
+"is_active": false,
+"is_you": false,
+"commanders": [
+"Thrasios, Triton Hero",
+"Rograkh, Son of Rohgahh"
+],
+"name": "RogThras",
+"library_size": 98,
+"life": 33
+}
+],
+"untapped_lands": 3,
+"land_drops_used": 0
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"name": "Emiel the Blessed",
+"index": 0,
+"action": "activate",
+"playable_abilities": [
+"{3}: Exile another target creature you control, t..."
+],
+"id": "p13"
+},
+{
+"name": "Sisay, Weatherlight Captain",
+"index": 1,
+"action": "activate",
+"playable_abilities": [
+"{W}{U}{B}{R}{G}: Search your library for a legend..."
+],
+"id": "p20"
+},
+{
+"name": "Tyvar, Jubilant Brawler",
+"index": 2,
+"action": "activate",
+"playable_abilities": [
+"+1: Untap up to one target creature.",
+"-2: Mill three cards, then you may return a creat..."
+],
+"id": "p21"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p20",
+"mana_plan": "p16:1,p22:0,p10:0,p12,p13"
+},
+"is_pass": false,
+"source": "line bench scenario hg2-g3-emiel-selvala (the owner's game 3 board), run bench-hg2s3-g3b 20261219-230346-g01-258b decisions/seat2.jsonl row 6",
+"model": null,
+"rationale": "[develop_cards] csi: L3 execution: [csi] sisay convert: Sisay finds Mount Doom (does not kill: 0/38 pings, 0 blinks; no mana for the next blink (pool 0))",
+"plan": "{\"kind\":\"priority\",\"lead\":\"csi\",\"total\":400.0,\"contributions\":[{\"specialist\":\"csi\",\"score\":400.0,\"weighted\":400.0,\"reason\":\"sisay convert: Sisay finds Mount Doom (does not kill: 0/38 pings, 0 blinks; no mana for the next blink (pool 0))\",\"level\":3}],\"rejected\":[],\"candidates\":5,\"level\":3,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"develop\",\"lines\":{\"derevi_emiel_bloomtender\":\"develop\",\"derevi_emiel_cradle\":\"develop\",\"derevi_emiel_selvala\":\"develop\",\"derevi_emiel_vault\":\"develop\",\"selvala_tyvar_emiel\":\"ready\"},\"mana\":6},\"cushion\":{\"deck\":\"sisay\",\"target\":{\"B\":50,\"R\":50,\"G\":50},\"reached\":{\"B\":0,\"R\":0,\"G\":0},\"stop\":\"no repeatable source ready to tap for the cushion\",\"budget\":2984},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"next-turn win 0.00\",\"expert\":\"valuer\",\"answers\":[\"Pact of Negation\",\"Swan Song\"],\"threats\":[],\"utilities\":{\"develop_cards\":0.4},\"acted\":\"csi\"},\"mana_plan\":\"p16:1,p22:0,p10:0,p12,p13\"}",
+"latency_ms": 7.5,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false
+}
+}

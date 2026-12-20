@@ -99,6 +99,12 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        if ctx.kind == "choose_ability":
+            # every deck: a dual's colour that keeps the rest of the cost payable (colour_pay.py, hg2 game 3)
+            from . import colour_pay
+            colour = colour_pay.answer(self, ctx)
+            if colour:
+                return colour
         if ctx.kind in ("attackers", "attack_target"):
             # kill-the-table split (combat.py): both pilot configs, goldfish and interactive
             from . import combat
@@ -109,6 +115,10 @@ class CsiSpecialist(Specialist):
             tax = _cushion.tax_answer(self, ctx)      # opposing 'pay {N}' taxes while our loop runs (c145)
             if tax:
                 return tax
+            from . import optional_pay
+            vault = optional_pay.vault_answer(self, ctx) or optional_pay.transmute_answer(self, ctx)
+            if vault:                                  # optional costs: surplus and untapped sources (tr-r08)
+                return vault
             m = SAC_OR_PAY.match(ctx.req.message or "")
             if m:
                 sac = self._sac_or_pay(ctx, m)
