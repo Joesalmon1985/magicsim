@@ -777,6 +777,48 @@ counter. Every prompt during a live step that no handler recognises is logged as
 same scenarios as M2. **Measurable:** unexpected prompts per round (target: each one becomes an issue with a test), and
 silent abandonments (target 0: every abandonment has a logged reason).
 
+**Status (20 Dec 2026, wip/arch-mig, M4 v1 checkpoint, NOT tagged): the refactor and the logging are done and gated; the move of the
+handler bodies is not.**
+*What changed* (`csi/coordinator.py`, new):
+1. One interaction-budget counter (`interactions_used` / `budget_left`): `cushion.budget_left`, `sisay_convert._budget_left` and
+   `rogthras._budget_left` call it; a decision counts once however many modules ask (before: three counters, each counting its own
+   calls). Counter starts at the first call in a (turn, active player), as each module's own did.
+2. Abandonments with reasons: `abandon` / `end_loop(ctx, objective, mem, reason, kind)` replace the bare `mem["active"] = False` at every
+   end of `sisay_convert` (4 sites), `sisay_loops` (3, two of them hand-overs), `rogthras` (4), the Kinnan loop (`_kinnan_abandon`, the dig
+   stop) and the turn plan (`_plan_abandon`). `csi_stats['m0']['coord']` holds `abandoned` (count, by objective and reason),
+   `completed` (hand-overs) and `ends` (`explained`, `silent`, `turn_ended_live`): M0 compares each live -> not-live transition of an
+   executor with the coordinator's record, so a silent abandonment is one the executor made with no record.
+3. Prompt dispatch: the specialist's prompt branches (the card-less decks' ask / target / choose / amount / multi_amount chains; Remora,
+   cavern colour, Kinnan's prompts, stations, freeze and mill prompts) call `coordinator.prompt`, which holds the handler chain in the
+   same order as before (`_chain`) and records which handler answered. `live_step(ctx, turn_plan)` reads the live (objective, step) from
+   the executors' memory; `begin`/`finish` in `player.decide` count each prompt of a live step per handler and log `unexpected_prompt`
+   (objective, step, kind, message, choices, who answered) when no registered handler answered. The turn plan's prompt branch was moved
+   out of `player._plan_execute` into `coordinator.plan_prompt` (verbatim).
+4. `scripts/train_report.py` shows the coordinator counters under each deck's M0 line.
+*Not done in v1:* the handler bodies of `sisay_convert`, `sisay_loops`, `rogthras._prompt` and the Kinnan prompts stay in their modules
+(registered, not moved); they also answer priority steps in the same functions, so a split by (objective, step) is M5's work with the Plan
+object. The loop's own target prompts (Derevi's untap, Emiel's blink target) are answered through the `combo_intent` of the step by the
+intent specialist, not by a registered handler, so they count as unexpected (Sisay 2,792 `blink/target`): the next step is to register
+the intent answer as the coordinator's handler for the live step. Same for `turn_plan` `ask` prompts (66 `oracle_pact/ask`).
+*Tests.* New `tests/test_coordinator.py` (9). Changed existing expectations: the tests that injected a budget by writing the executors' own
+`n`/`seq0` (`test_gate_fixes_r07acc._used`, `test_r08_finish` x3, `test_r08_finish` a127) now call `coordinator.seed_budget` (the
+counter moved; the numbers they seed are unchanged). Suite (no deterministic flag): see the checkpoint commit message.
+*Line bench* (`csi-001-basic-goldfish`, 3000/6000, ports 46000+) against bench-m2: sisay 6/6 (decisions identical), kinnan 3/11 (kb-l1-finale
+368 -> 367, as M3), rogthras 4/5. Two RogThras scenarios counted 799 and 916 decisions in the full run (873 / 1129 in M2): the dig runs on
+wall time outside the deterministic mode, so the count follows machine load; run again alone (2 shards) twice both gave 873 and 876, and
+the tp-b10m3 build (main checkout) gives 873 and 876 under the same command.
+*Gameplay test.* Full 24-game deterministic replay `tr-r09m4` (`--replay-of tr-r09`, max-games 4, build root the worktree): **all 24 games
+identical to tr-r09m3 by choices, winner and length** (`compare_games`, no `--plans`). BlueFarm 10 wins median 4.0 mean 4.4, Kinnan 4
+5.0 / 5.5, RogThras 4 6.0 / 6.0, Sisay 6 5.5 / 5.83 (= tr-r09m3). `goldfish_audit.py`: 24 seats a deck audited, all 0.
+*M0 counters, tr-r09m4 (24 games):* abandonments by the coordinator: Kinnan 21 (3 dig stops at 300 interactions, 2 "kill needs the dig and
+it has stopped", 2 Grim Monolith not offered, 9 turn-plan "step not offered"), RogThras 15 (11 "no progress in 24 steps", 3 Oboro/Talon Gates
+not offered), Sisay 3 (no progress), BlueFarm 7 (turn plan: Selvala on the stack). Executor ends: explained 20, **silent 0**, turn ended
+with the loop live 0. Unexpected prompts in live steps: BlueFarm 98 (turn_plan `ask` 66, `target`/`choose_choice` rest), Kinnan 190 (dig
+`target` 164: Thrasios's scry/land picks answered by the generic scry rule), RogThras 23, Sisay 2,967 (see above): triage list, not defects.
+*Round 9 items:* Kinnan's failed loop in tr-r09m3 fresh-11 was the 300-interaction dig stop (not a prompt or coordinator fault): it is
+I-050 (the dig stopped after about 20 draws at 15 interactions a draw under two opposing taxes, Finale never found). The post-kill
+rolled-back casts of seen-07 are gone since M3 (0 Kinnan rollbacks in tr-r09m3 and tr-r09m4 seen-07; the M2c ones came from the pre-M3 goldfish).
+
 ### M5. Plans for every deck, with reserved resources and replan triggers
 
 Generalise `TurnPlan` to `Plan` (3.4). Let module-based victories (M2) create plans for Sisay and RogThras, which today have
@@ -841,3 +883,39 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
   in the engine until the line bench scenario runs it") may need bridge changes. Neither blocks M1 to M5.
 * **Scale of M2.** The step is large. Split it: Sisay first (three engines, one finisher), then Kinnan (C-only engines
   with a filter), then RogThras. Gate after each.
+
+### Resume here (20 Dec 2026, close-down; owner's order: the F-key skips come first)
+Owner's order tonight: engine F-key skips (I-047) first; then the three missed-win fixes. Nothing below was tagged; `tp-b10m4` and `tp-b10fx`
+are not set.
+* **M4 v1: done** as above, gated (suite, bench, replay identical). Not done: moving handler bodies; registering the intent answers.
+* **I-048 (Prophet of Distortion as a draw outlet): not started in code.** Done: the exact positions as fixtures
+  (`tests/fixtures/hg3-kinnan.json`: game 1 rows 162 and 469, game 2 row 110) and scenarios (`scenarios/kinnan/hg3-g1-t6-prophet`,
+  `hg3-g1-t8-prophet`, `hg3-g2-t5-blockers`, built by `scripts/hg3_scenario.py` from the pilot's own observation, tokens replaced by
+  Memnite, no floating mana). Plan: `kinnan.PROPHET`, `kinnan.draw_outlet(bf)`; use it in `kinnan.check_win` (3 sites), `kinnan_dev.plan`
+  (outlet test) and `kinnan_dev` veto, `specialist._kinnan_step` (`thr`, the draw step at "Thrasios draw", `_kinnan_draw_engine`,
+  `_kinnan_turn_cut`, `DRAW_ACTIVATORS`), `modules.kinnan_offer`, `data/cedh/lines.toml` outlets.
+* **I-049 (Sisay, Cauldron): not started in code.** Fixtures `tests/fixtures/hg3-game1-sisay.json` (rows 746, 747, 788) and scenarios
+  `hg3-g1-t8-cauldron-doom` (row 744, lands untapped in place of 6 floating mana), `hg3-g1-t9-cauldron-doom` (788), `hg3-g1-t9-draw-chord`
+  (777, `draw_first`). Reproduced on 747 and 788: `sisay_convert` says "does not kill ... no mana for the next blink (pool 1 / 0)".
+  Finding: at 747 the engine lists neither Emiel nor Mount Doom's ping (it counts only 2 mana: it does not apply the Cauldron to Selvala's
+  {G}), so the executor cannot blink even once its model is right; the fix has to keep Emiel offerable (after the search, at least {3}
+  visible without Selvala) as well as model the Cauldron: pass `any_colour` for Selvala's {G} and Sisay's WUBRG in `sisay_convert._pay`
+  (not for the ping), gate the fetch under the Cauldron on "{3} left that the engine counts" (row 744 spent 5 of 6 floating mana, the
+  engine left W, Emiel was no longer listed), count Mount Doom's B/R tap for visibility, and veto casts in our upkeep/draw step when
+  `simulate(read_model)` wins (Chord of Calling, row 777).
+* **I-050 (Kinnan dig limit): not started in code.** Cause confirmed on tr-r09m3 fresh-11 too: `KINNAN_DIG_INTERACTIONS = 300`
+  (specialist ~1714, 1776). Plan: dig budget from `kill_turn_budget` (5990) less the kill's cost, keep a wall-time net; "drawn" from the
+  library size; a held finisher sends the loop back to drawing.
+* **Hullbreaker Horror board clear and other kills from the drawn deck: not started.** Design notes: a `ModuleOffer`-style board-clear
+  requirement; blue must be named (Kinnan doubles a blue nonland source: Birds, Talisman of Curiosity; or two blue lands); each spell cast
+  bounces one opposing nonland permanent (blockers first) and one cast per rock re-cast bounces it back. Cheaper first: with the deck
+  drawn the existing body step (`_kinnan_body`) may reach 11 attackers (3 opponents + 8 blockers); test that on game 2 row 110 first.
+* **Exact-position gate (engine games, deterministic): not run.** Scenarios are written and unrun; no real-engine result exists for any of
+  the five positions. Approximations: no floating mana (row 744), tokens as Memnite, opponents' hands empty, own library only
+  placed by the engine's shuffle. Run with `scripts/line_bench.py --deck kinnan|sisay --only hg3 --agent-config
+  configs/agents/csi-001-basic-goldfish.toml --interactions 6000 --max-decisions 12000 --port-base 46000` (with
+  `COMMANDER_LAB_DETERMINISTIC=1`).
+* **I-047 (F-key skips, engine patch 0015): not started** (needs an engine rebuild; do it with no replay running).
+* Next concrete step: I-047 per the owner's order, then I-048 (smallest, positions ready), I-049, I-050, then run the gate and the 24-game
+  replay against tr-r09m4 (same as tr-r09m3).
+
