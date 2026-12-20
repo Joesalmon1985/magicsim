@@ -254,6 +254,7 @@ def stats_for(rows: list[dict], deck: str) -> dict:
     return {"seats": seats, "wins": len(wins), "win_rate": round(len(wins) / seats, 4) if seats else None,
             "own_turns": turns, "dist": {b: dist.get(b, 0) for b in BUCKETS},
             "median": statistics.median(turns) if turns else None,
+            "mean": round(statistics.fmean(turns), 2) if turns else None,
             "earliest": turns[0] if turns else None, "latest": turns[-1] if turns else None}
 
 
@@ -315,7 +316,7 @@ def build(manifest: dict, rows: list[dict]) -> dict:
 def fmt_row(label: str, s: dict) -> str:
     rate = f"{s['win_rate'] * 100:.0f}%" if s["win_rate"] is not None else "-"
     return (f"| {label} | {s['seats']} | {s['wins']} | {rate} | " + " | ".join(str(s["dist"][b]) for b in BUCKETS) +
-            f" | {s['median'] if s['median'] is not None else '-'} | {s['earliest'] or '-'} | {s['latest'] or '-'} |")
+            f" | {s['median'] if s['median'] is not None else '-'} | {s['mean'] if s.get('mean') is not None else '-'} | {s['earliest'] or '-'} | {s['latest'] or '-'} |")
 
 
 def markdown(rep: dict) -> str:
@@ -326,8 +327,8 @@ def markdown(rep: dict) -> str:
          f"with a winner, {rep['counts']['no_winner']} without ({rep['counts']['missing']} never recorded).", "",
          "Winner's own turn: turns the winner itself had taken (not game turns / 4). Win rate = wins / seats played in "
          "games that had a winner.", ""]
-    head = "| Deck | Seats | Wins | Rate | " + " | ".join(BUCKETS) + " | Median | Earliest | Latest |"
-    sep = "|---|---|---|---|" + "---|" * (len(BUCKETS) + 3)
+    head = "| Deck | Seats | Wins | Rate | " + " | ".join(BUCKETS) + " | Median | Mean | Earliest | Latest |"
+    sep = "|---|---|---|---|" + "---|" * (len(BUCKETS) + 4)
     names = {"overall": "Overall", "table": "By table class", "seeds": "By seeds class",
              "table+seeds": "By table class and seeds class", "pairing": "By pairing"}
     for sname, sp in rep["splits"].items():
