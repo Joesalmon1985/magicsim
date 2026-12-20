@@ -40,7 +40,7 @@ def scrub(o):
 STRICT = False  # --strict: also require options in the same order
 PLANS = False   # --plans: also compare the rationale and the plan JSON (without the M0 counters)
 IGNORED_PLAN_KEYS = ("m0",)       # top level: the M0 counters (csi/metrics.py)
-VOLATILE_PLAN_KEYS = ("timing_ms",)  # anywhere: wall-clock timings (the strategic context's snapshot)
+VOLATILE_PLAN_KEYS = ("timing_ms", "seconds")  # anywhere: wall-clock timings (context snapshot, Kinnan's dig record)
 
 
 def _drop_volatile(o):

@@ -401,7 +401,8 @@ def m0_markdown(m0: dict) -> list[str]:
             if not a or not a["seats_with_m0"]:
                 continue
             mods = "; ".join(f"{n}: {x['started']} started, {x['runs']} turns, {x['completed']} won, {x['failed']} not "
-                             f"(ended: {_top(x['ended'], 3)})" for n, x in a["modules"].items()) or "-"
+                             f"(ended: {_top(x['ended'], 3)})" for n, x in a["modules"].items()
+                             if x["started"] or x["runs"] or x["ended"]) or "-"
             L += [f"- **{d}** planning by name: {_top(a['planning_by_name'], 6)}. Plans abandoned: "
                   f"{_top(a['plans_abandoned'])}. Modules: {mods}. Unexpected prompts by kind: "
                   f"{_top(a['unexpected_by_kind'])}. Rolled back: {_top(a['rolled_back_cards'])}. Hidden: "
