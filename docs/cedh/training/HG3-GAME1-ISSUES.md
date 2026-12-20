@@ -124,6 +124,75 @@ Related round 9 cases to recheck: `tr-r09m3 seen-07` (Cradle loop assembled, man
 
 ## Order of work
 
-All three go on `wip/arch-mig` after M4 (one code branch at a time). I-048 and I-049 are pilot code and come first:
-they turn three lost wins into wins on this deal. I-047 needs an engine patch and rebuild, so it goes last, when no
-replay is using the live engine.
+All go on `wip/arch-mig` after M4 (one code branch at a time), in this order:
+1. I-048, I-049 and I-050 (pilot code, priority 1: lost wins), with I-051's win audit built alongside, so the
+   fixes are checked by something that does not share the pilot's model.
+2. I-047 (engine patch 0015 and rebuild) last, when no replay is using the live engine.
+
+---
+
+# Game 2 (same evening): one more Kinnan failure
+
+Game: benchmark 3, RogThras game 2 (`CommanderAILab-hgold3/runs/play-20261220-221943/20261220-222044-g01-3fac`).
+The owner reached a winning board. Kinnan had Kinnan + Basalt Monolith + Thrasios (unbounded colourless and the draw
+outlet) on its turn 5 and did not win.
+
+## I-050 Kinnan: the draw loop stopped by a stale 300-interaction limit (resource budget)
+
+**What happened.** On Kinnan's turn 5 the loop ran and Thrasios drew 18 cards (library 86 to 68). Then the pilot stopped
+drawing: "turn length: 301 interactions of this turn used, the dig stops at 300". Its finisher was not lethal
+(5 hasty attackers against 8 untapped blockers), so it held it, cast some creatures, discarded to hand size and passed.
+The record also says "the deck is drawn" when 68 cards were still in the library.
+
+**Root cause.**
+1. `specialist.py:1714` `KINNAN_DIG_INTERACTIONS = 300`, applied in exact-replay mode, which the benchmark and the
+   training rounds use (`specialist.py:1776-1779`). It was sized in round 7 to finish inside the old 20-minute stall
+   watchdog. Since M0 the stall watch fails a game only after 12000 decisions per seat without a new turn, so the
+   limit is obsolete and now cuts off a live, unbounded loop. The larger 900 "find" budget applies only while the
+   finisher is still in the library, not when it is in hand but not lethal.
+2. When the finisher is held for lack of attackers, nothing sends the loop back to drawing for bodies or for the
+   deck's other kills: the dig stop is final for the turn (`mem["dig_stop"]`).
+3. The "(the deck is drawn)" label follows the stop, not the library size (`specialist.py:1465`).
+Round 9's metrics already showed the Kinnan dig stopping at 300 interactions. It was noted and not fixed.
+
+**Fix.** With an unbounded engine live, the dig budget comes from the stall watch's real limit less the kill's own
+cost, not 300; a held finisher sends the loop back to drawing; the "drawn" label reads the library.
+
+**Check.** The `drawall-*` scenarios at full length; a scenario with the finisher in hand but too few attackers
+(expect it to draw on and win); a replay of the round 9 deals.
+
+---
+
+# How these slipped through (I-051, process)
+
+All four failures are "a win on the table, not taken" by an AI opponent. The training rounds review every losing seat,
+yet none was caught. The reasons:
+
+1. **The checks share the pilot's blind spots.** The "missed winning turn" counter and the reviewers' `missed_win`
+   field both rely on the pilot's own win check (`win_found`). If the pilot does not know a line (Prophet as an outlet,
+   the Cauldron paying {G}), the instruments cannot see it either. The round 9 reviewer of this exact Kinnan deal
+   wrote "No outlet (Thrasios/Finale) was ever in hand or on the battlefield, so no win was verified" and set
+   `missed_win` to false, adopting the pilot's definition while Prophet sat on the battlefield.
+2. **Known gaps were documented but not scheduled.** Prophet as a colourless outlet was listed as a known gap in
+   `docs/cedh/cards/kinnan.md`, CARD-CAPABILITIES and COMBO-CATALOGUE; the Cauldron is listed in `sisay_convert.py`'s
+   own docstring as "not executed"; the 300-interaction dig stop showed in round 9's metrics. All three were filed and
+   left behind the architecture migration (M2 to M4), which was ordered by structure rather than by lost wins.
+3. **Reviews ask "why did this deck lose?", not "could any deck have won earlier?"** A seat that loses to a faster deck
+   is judged on its development. Three replays of this deal were recorded as "another deck won", with no check of
+   whether Kinnan had a win before that.
+4. **Tests use the owner's exact boards.** The scenarios cover the boards the owner reported, not "every engine with
+   every outlet in the deck". A new outlet or a mana-fixing permanent is not tested until someone meets it.
+5. **Safety limits outlived their reason.** The 300-interaction stop guarded an old watchdog; when M0 changed the
+   watchdog, the guards that depended on it were not revisited.
+
+**Process fixes.**
+1. An independent win-position audit (`scripts/win_audit.py`), built from the card and combo catalogues, not from pilot
+   code: for every decision state, flag any board with an unbounded engine plus an outlet or finisher the deck holds,
+   or lethal on board, that was not converted that turn. It runs on every round, replay and benchmark game (the AI
+   seats of the owner's games included) and appears in the round report.
+2. Reviewers judge `missed_win` against the catalogues and the card text and list the unbounded resources and outlets
+   on board; the pilot's own `win_found` is evidence, not the verdict.
+3. A known gap that blocks a win is priority 1 and goes ahead of architecture steps; the issues register marks it.
+4. Composition tests: for each deck, every engine module crossed with every outlet and finisher it can reach must win
+   in a generated scenario (brief v5, section 6).
+5. Every budget or stop rule names the limit it protects; when that limit changes, the rule is rechecked.
