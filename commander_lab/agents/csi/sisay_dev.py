@@ -1093,6 +1093,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     names = {p.name for p in view.me.battlefield}
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
+    if ctx.kind == "multi_amount":
+        return _split_answer(spec, ctx)
     if set(LOOP) <= names and _convert_active(ctx):
         return []                               # the loop board is the executor's
     if ctx.kind == "target" and SEARCH_PROMPT in (ctx.req.message or "").lower():
@@ -1161,6 +1163,37 @@ def _colour_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     if c is None:
         return []
     return [spec.rec({"choice": choice_key(c)}, 450.0, f"sisay dev: the search's plan taps this for {want}",
+                     csi_level=3)]
+
+
+def _split_answer(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Selvala's 'Distribute mana among colors' (GAME_GET_MULTI_AMOUNT) when our search's mana plan tapped her:
+    one of each colour Sisay's {W}{U}{B}{R}{G} still needs (the plan's colours left first, then W, U, B, R, G),
+    the rest green. M2 replay of tr-r09 seen-12 (Sisay rows 175-177): with Selvala fetched first, the general mana
+    adviser made all 7 blue, the search could not be paid and Emiel was never fetched."""
+    from collections import Counter
+    from ..competitive.combo import current_intent
+    from .sisay_convert import SPLIT_PROMPT
+    mem = ctx.memory.__dict__.setdefault(MEM, {})
+    it = current_intent(ctx) or {}
+    if SPLIT_PROMPT not in (ctx.req.message or "").lower() or it.get("by") != MEM \
+            or it.get("step") != mem.get("pay_step"):
+        return []
+    legal = ctx.req.legal
+    items = list(legal.items or [])
+    total = int(legal.total_min or legal.total_max or 0)
+    order = []
+    for c in list(mem.get("colours") or []) + list(WUBRG):
+        if c in WUBRG and c not in order:
+            order.append(c)
+    want = Counter(order[:total])
+    want["G"] += total - sum(want.values())
+    amounts = [int(want.get(str(i.get("description") or "").strip().upper(), 0)) for i in items]
+    if not items or sum(amounts) != total:
+        return []
+    mem["colours"] = [c for c in (mem.get("colours") or []) if c not in want]
+    split = " ".join(f"{n}{str(i.get('description'))}" for n, i in zip(amounts, items) if n)
+    return [spec.rec({"amounts": amounts}, 450.0, f"sisay dev: Selvala's {total} as {split} for Sisay's search",
                      csi_level=3)]
 
 
