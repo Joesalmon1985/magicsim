@@ -166,3 +166,57 @@ def test_check_win_cached_answers_as_check_win_and_counts_the_hits():
     calls = metrics.drain()["calls"]
     assert calls.get("kinnan.check_win.cached", 0) >= 5       # the second pass and the trail-only variant
     assert kn.check_win_cached(_kstate(battlefield=frozenset({"Forest"})), None).won == ""
+
+
+# ---- RogThras: no dig without its outlet; Finale's finisher in hand and its attackers ------------------------------
+
+def _rog_rows():
+    import json
+    from pathlib import Path
+    return json.loads((Path(__file__).resolve().parent / "fixtures/untap-loop-m2.json").read_text(encoding="utf-8"))
+
+
+def test_seen11_the_witness_loop_does_not_run_as_a_dig_without_thrasios():
+    """tr-r09 seen-11 g01-3416 RogThras row 199: Snap on Eternal Witness started the Witness + Snap + Cradle 'dig' with
+    Thrasios in the command zone and unpayable outside the loop; the pool stayed at {G} for seven iterations until the
+    repeat-answer guard cut it. Now the live engine is not run: the turn develops (a creature for Cradle here)."""
+    from tests.test_rogthras_lines import _agent, _req, _legal
+    row = _rog_rows()["seen11-199"]
+    d = _agent(row).decide(_req(row))
+    assert d.params.get("choice") != _legal(row, "Snap", "cast"), d.rationale
+    assert "rog lines: Snap" not in d.rationale, d.rationale
+
+
+def test_fresh08_finale_in_hand_is_the_finisher_the_dig_casts_bodies_for_it():
+    """tr-r09 fresh-08 g01-d51b RogThras row 787: Finale of Devastation in hand all turn, the module's note 'no finisher
+    left in the library', every creature tapped for mana, and the reference cast Finale X=59 as a tutor with no
+    attacker. Now the finisher in hand is seen, the Finale cast is vetoed (no payment kills), and the dig casts bodies."""
+    from tests.test_rogthras_lines import _agent, _req, _legal
+    row = _rog_rows()["fresh08-787"]
+    d = _agent(row).decide(_req(row))
+    assert d.params.get("choice") != _legal(row, "Finale of Devastation", "cast"), d.rationale
+    assert "Finale of Devastation in hand" in d.rationale and "attackers short" in d.rationale, d.rationale
+
+
+def test_loop_payment_keeps_finales_attackers():
+    from collections import Counter
+    from commander_lab.agents.csi import rogthras as rog
+    seen = {}
+    orig = rog.pay_outside
+
+    def spy(b, line, cost, **kw):
+        seen.setdefault("avoid", []).append(set(kw.get("avoid", set())))
+        return None
+
+    rog.pay_outside = spy
+    try:
+        perms = {f"s{i}": NS(is_creature=True, tapped=False, power=1, has=lambda k: False) for i in range(4)}
+        b = NS(perms=perms, blockers=[0, 0], pool=Counter())
+        assert rog.loop_payment(b, "x", "{4}", True) is None
+        assert seen["avoid"][0] == set(perms)                    # every attacker avoided first
+        assert len(seen["avoid"][1]) == 1    # then three may tap: one left plus the creature Finale fetches = two needed
+        seen.clear()
+        rog.loop_payment(b, "x", "{4}", False)
+        assert seen["avoid"] == [set()]
+    finally:
+        rog.pay_outside = orig
