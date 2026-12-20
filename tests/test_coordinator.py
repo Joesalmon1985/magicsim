@@ -67,3 +67,56 @@ def test_m0_counts_an_executor_that_ends_without_a_reason_as_silent():
     e = m.stats["coord"]["ends"]
     assert (e["explained"], e["silent"], e["turn_ended_live"]) == (1, 1, 1)
     assert e["samples"][0]["objective"] == "rogthras"
+
+
+# ---- decisions: the live step, the handler that answered, the unexpected prompt ---------------------------------------
+
+import copy  # noqa: E402
+
+from commander_lab.agents.competitive.combo import INTENT, intent  # noqa: E402
+from commander_lab.agents.csi import sisay_convert as sc  # noqa: E402
+from tests.test_mana_cushion import ROWS, _agent, _req  # noqa: E402
+
+
+def _live_ping_row():
+    row = copy.deepcopy(ROWS["bf9e-368"])
+    row["legal"]["choices"] = [{"index": 0, "description": "Blue"}, {"index": 1, "description": "Red"},
+                               {"index": 2, "description": "White"}]
+    a = _agent(row, "sisay")
+    mem = a.memory.__dict__
+    mem[sc.MEM] = {"key": [row["turn"], row["active_player"]], "active": True, "reason": "", "steps": 3,
+                   "step_kind": "ping", "colours": [], "ping_colours": ["B", "R"], "split": None, "untap_pid": ""}
+    mem[INTENT] = dict(intent(sc.DOOM, "damage to each opponent"), by=sc.MEM, step=3, turn=row["turn"])
+    return a, row
+
+
+def test_a_prompt_of_a_live_step_is_counted_under_the_handler_that_answered_it():
+    a, row = _live_ping_row()
+    d = a.decide(_req(row))
+    assert d.params == {"choice": "1"}
+    s = coordinator.stats(a.memory)
+    assert s["prompts"] == 1 and s["unexpected"]["count"] == 0
+    assert s["handled"] == {"sisay_convert:sisay_convert": 1}
+
+
+def test_a_prompt_no_handler_recognises_during_a_live_step_is_an_unexpected_prompt():
+    a, row = _live_ping_row()
+    row["message"] = "Choose a thing nobody planned for"        # not a colour prompt: sisay_convert has no answer
+    row["legal"]["choices"] = [{"index": 0, "description": "Alpha"}, {"index": 1, "description": "Beta"}]
+    a.decide(_req(row))
+    u = coordinator.stats(a.memory)["unexpected"]
+    assert u["count"] == 1
+    assert list(u["by_key"]) == [f"sisay_convert/ping/{u['samples'][0]['kind']}"]
+    smp = u["samples"][0]
+    assert smp["objective"] == "sisay_convert" and smp["step"] == "ping"
+    assert smp["message"].startswith("Choose a thing") and smp["choices"] == ["Alpha", "Beta"]
+    assert smp["answered_by"]
+
+
+def test_no_live_step_no_unexpected_prompt():
+    a, row = _live_ping_row()
+    a.memory.__dict__[sc.MEM]["active"] = False
+    row["message"] = "Choose a thing nobody planned for"
+    a.decide(_req(row))
+    assert coordinator.stats(a.memory)["unexpected"]["count"] == 0
+    assert coordinator.stats(a.memory)["prompts"] == 0
