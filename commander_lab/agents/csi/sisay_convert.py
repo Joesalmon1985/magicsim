@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
+from . import coordinator
 
 DEREVI, EMIEL, DOOM, SISAY = ("Derevi, Empyrial Tactician", "Emiel the Blessed", "Mount Doom",
                               "Sisay, Weatherlight Captain")
@@ -858,16 +859,15 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
 # ---- the executor ---------------------------------------------------------------------------------------------------
 
 def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
-    """Interactions left this turn under the bridge's cap: decisions counted since our turn began (the seat's
-    decision counter ``req.seq`` when it is live, else this module's own count)."""
+    """Interactions left this turn under the bridge's cap (the stack coordinator's one counter) and this executor's
+    turn memory."""
+    from . import coordinator
     mem = ctx.memory.__dict__.setdefault(MEM, {})
     key = [ctx.view.turn, str(ctx.req.active_player or "")]
     if mem.get("key") != key:
         mem.clear()
-        mem.update(key=key, seq0=int(getattr(ctx.req, "seq", 0) or 0), n=0, active=False, reason="", steps=0)
-    mem["n"] += 1
-    used = max(mem["n"], int(getattr(ctx.req, "seq", 0) or 0) - mem["seq0"] + 1)
-    return int(ctx.p("sisay_convert_budget", 496)) - used, mem
+        mem.update(key=key, active=False, reason="", steps=0)
+    return coordinator.budget_left(ctx), mem
 
 
 def _choice(ctx: Context, name: str) -> dict[str, Any] | None:
@@ -1055,7 +1055,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         from . import cushion as _cushion
         _cushion.loop_running(ctx, "sisay", {"B": 1, "R": 1, "C": 1})   # opposing taxes from the pool (c145)
     if not useful:
-        mem["active"], mem["reason"] = False, plan.reason
+        coordinator.end_loop(ctx, "sisay_convert", mem, plan.reason)
+        mem["reason"] = plan.reason
         out = [spec.rec({"choice": "no"}, 0.01, f"sisay convert abandoned: {plan.summary()}",
                         sisay_convert=plan.summary())]
         if not any(str(c.get("name") or "") == SISAY and any(
@@ -1073,6 +1074,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     kind = first[0]
     mem["active"] = True
     mem["steps"] = mem.get("steps", 0) + 1
+    mem["step_kind"] = kind
     # the colours the plan taps any-colour sources for, the ping's included: its auto payment asks 'Pick a mana
     # color' for an any-colour source (tr-r07 bf9e Sisay1 row 368: the general [mana] handler answered white for
     # Mox Amber, the ping's {R} failed and the bridge hid Mount Doom for the turn)
@@ -1083,7 +1085,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if kind == "fetch":
         c = _choice(ctx, SISAY)
         if c is None:
-            mem["active"] = False
+            coordinator.end_loop(ctx, "sisay_convert", mem, "Sisay's search is not offered")
             return []
         plan_str = ",".join(list(first[1]) + list(first[2]))
         return [spec.rec({"choice": choice_key(c), "mana_plan": plan_str}, SCORE,
@@ -1092,7 +1094,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if kind == "ping":
         c = _choice(ctx, DOOM)
         if c is None:
-            mem["active"] = False
+            coordinator.end_loop(ctx, "sisay_convert", mem, "Mount Doom's ping is not offered")
             return []
         # no mana_plan: with one the bridge answers Mount Doom's 'choose ability' prompt with its first ability
         # (sisay.py, gate run g4); the intent picks the damage ability
@@ -1101,7 +1103,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                          combo_intent=_intent(mem, DOOM, "damage to each opponent"), **feats)]
     c = _choice(ctx, EMIEL)
     if c is None:
-        mem["active"] = False
+        coordinator.end_loop(ctx, "sisay_convert", mem, "Emiel's blink is not offered")
         return []
     words, taps, target = first[1], first[2], first[3]
     mem["untap_pid"] = first[4]

@@ -1,0 +1,24 @@
+line = "kinnan_basalt"
+level = 1
+expect = "win"
+own_turns = 1
+note = "hgold3 game 1 Kinnan seat0 row 469, turn 8: as turn 6 with Stonework Packbeast and Springleaf Drum in hand"
+[position.Kinnan]
+life = 27
+hand = ["Birds of Paradise", "Commandeer", "Dramatic Reversal", "Force of Will", "Llanowar Elves", "Springleaf Drum"]
+battlefield = ["Basalt Monolith", "Drift of Phantasms", "Grim Monolith", "Hedge Maze", "Kinnan, Bonder Prodigy", "Mox Amber", "Prophet of Distortion", "Rejuvenating Springs", "Stonework Packbeast", "Tropical Island", "Waterlogged Grove", "Yavimaya Coast"]
+tapped = ["Grim Monolith"]
+graveyard = ["Scalding Tarn"]
+[position.BlueFarm]
+life = 29
+battlefield = ["City of Brass", "Faerie Mastermind", "Gemstone Caverns", "Kraum, Ludevic's Opus", "Lotho, Corrupt Shirriff", "Lotus Petal", "Plateau", "Scrubland", "Smothering Tithe", "Memnite", "Memnite", "Memnite", "Memnite", "Tymna the Weaver", "Valley Floodcaller"]
+tapped = ["Faerie Mastermind", "Gemstone Caverns", "Kraum, Ludevic's Opus", "Plateau", "Scrubland"]
+graveyard = ["Chain of Vapor", "Final Fortune", "Windswept Heath"]
+[position.RogThras]
+life = 25
+battlefield = ["Dryad Arbor", "Earthcraft", "Enduring Vitality", "Eternal Witness", "Island", "Oboro Breezecaller", "Rograkh, Son of Rohgahh", "Sokenzan, Crucible of Defiance", "Sol Ring", "Springheart Nantuko", "Springleaf Drum", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "The Unbeatable Squirrel Girl", "Thrasios, Triton Hero"]
+tapped = ["Dryad Arbor", "Eternal Witness", "Island", "Sol Ring", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+[position.Sisay]
+life = 19
+battlefield = ["Agatha's Soul Cauldron", "Boseiju, Who Endures", "Deathrite Shaman", "Derevi, Empyrial Tactician", "Plateau", "Selvala, Heart of the Wilds", "Sisay, Weatherlight Captain", "Sol Ring", "Starting Town"]
+tapped = ["Agatha's Soul Cauldron", "Boseiju, Who Endures", "Plateau", "Sol Ring", "Starting Town"]

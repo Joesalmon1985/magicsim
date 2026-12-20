@@ -1,0 +1,24 @@
+line = "kinnan_basalt"
+level = 1
+expect = "win"
+own_turns = 1
+note = "hgold3 game 1 (play-20261220-214844) Kinnan seat0 row 162, turn 6: Kinnan, Basalt Monolith, Prophet of Distortion, Mox Amber; Finale of Devastation in the library (position from the pilot's own observation)"
+[position.Kinnan]
+life = 27
+hand = ["Commandeer", "Dramatic Reversal", "Force of Will", "Llanowar Elves"]
+battlefield = ["Basalt Monolith", "Grim Monolith", "Hedge Maze", "Kinnan, Bonder Prodigy", "Mox Amber", "Prophet of Distortion", "Rejuvenating Springs", "Tropical Island", "Waterlogged Grove", "Yavimaya Coast"]
+tapped = ["Grim Monolith"]
+graveyard = ["Scalding Tarn"]
+[position.BlueFarm]
+life = 30
+battlefield = ["City of Brass", "Faerie Mastermind", "Gemstone Caverns", "Plateau", "Scrubland", "Smothering Tithe", "Memnite", "Memnite", "Memnite", "Tymna the Weaver"]
+tapped = ["City of Brass", "Faerie Mastermind", "Gemstone Caverns", "Plateau", "Scrubland", "Tymna the Weaver"]
+graveyard = ["Chain of Vapor", "Windswept Heath"]
+[position.RogThras]
+life = 38
+battlefield = ["Dryad Arbor", "Earthcraft", "Enduring Vitality", "Eternal Witness", "Oboro Breezecaller", "Rograkh, Son of Rohgahh", "Sokenzan, Crucible of Defiance", "Sol Ring", "Springleaf Drum", "Memnite", "Memnite", "Memnite", "The Unbeatable Squirrel Girl"]
+tapped = ["Dryad Arbor", "Enduring Vitality", "Rograkh, Son of Rohgahh", "Sokenzan, Crucible of Defiance", "Sol Ring", "Springleaf Drum", "Memnite", "Memnite", "The Unbeatable Squirrel Girl"]
+[position.Sisay]
+life = 32
+battlefield = ["Agatha's Soul Cauldron", "Boseiju, Who Endures", "Deathrite Shaman", "Plateau", "Sisay, Weatherlight Captain", "Sol Ring", "Starting Town"]
+tapped = ["Agatha's Soul Cauldron", "Deathrite Shaman", "Sisay, Weatherlight Captain", "Starting Town"]

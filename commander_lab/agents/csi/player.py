@@ -27,6 +27,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
+from . import coordinator
 from .arbiter import arbitrate_levels, decided_level
 from .context import StrategicContext, build_context
 from .knowledge import knowledge
@@ -223,6 +224,7 @@ class CsiPlayer(CompetitivePlayer):
         csi = None
         if kind == "priority":
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
+        coordinator.begin(ctx, self.turn_plan)        # M4: the live (objective, step), nothing handled yet
         plan_rec, plan_event = self._plan_execute(ctx, kind)
         if kind == "priority" and plan_rec is None and "csi_defend" not in self.memory.__dict__:
             self._loop_defence(ctx)
@@ -309,6 +311,10 @@ class CsiPlayer(CompetitivePlayer):
         verdict = arbitrate_levels(recs, weights, req.legal)
         if verdict.fallback or kind == "unknown":
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
+        try:
+            coordinator.finish(ctx, verdict, plan_rec)  # M4: prompts of a live step by handler; unexpected_prompt
+        except Exception as e:  # noqa: BLE001 - instrumentation never changes the decision
+            self.memory.unsupported[f"coordinator_error:{type(e).__name__}"] += 1
         if self.goldfish and m0 is not None:
             from .goldfish import audit as goldfish_audit
             m0.goldfish_stats()
@@ -536,6 +542,8 @@ class CsiPlayer(CompetitivePlayer):
         tp = self.csi_stats["turn_plans"]
         key = reason.split(":")[0]
         tp["aborted"][key] = tp["aborted"].get(key, 0) + 1
+        from . import coordinator
+        coordinator.abandon(self.memory, "turn_plan", reason, step=str(getattr(self.turn_plan, "objective", "") or ""))
         self.turn_plan = None
         return f"abandoned: {reason}"
 
@@ -710,71 +718,7 @@ class CsiPlayer(CompetitivePlayer):
             why = f"{plan.objective}: plan {mv.reason} {a.label()}"
             plan.log.append(why)
             return self.csi.rec({"choice": key}, 1000.0, why, csi_level=1), f"{mv.reason}: {a.label()}"
-        msg = (ctx.req.message or "").lower()
-        kept = ctx.memory.__dict__.get("csi_beseech")
-        kept = kept[1] if kept and kept[0] == ctx.view.turn else None
-        beseech = next((x for x in (plan.picking, plan.issued, kept) if x is not None
-                        and x.card == "Beseech the Mirror"), None)
-        if kind == "ask" and beseech is not None and (msg.startswith("bargain") or (
-                "without paying" in msg and beseech.target and beseech.target.lower() in msg)):
-            # the plan's Beseech says whether its card is cast free: the bargain and the free cast follow it
-            # (held-out 70711 g94: '[free] Underworld Breach' was planned, the bargain declined by the value
-            # comparison, Breach went to hand and the Oracle's trigger resolved with no Consultation to escape)
-            ans = "yes" if "free" in beseech.extra else "no"
-            if not msg.startswith("bargain"):
-                ctx.memory.__dict__.pop("csi_beseech", None)
-            tp["prompts"] += 1
-            return self.csi.rec({"choice": ans}, 1000.0, f"{plan.objective}: plan {beseech.label()} answers {ans}",
-                                csi_level=1), f"beseech {ans}"
-        if kind == "ask" and msg.startswith("copy this spell") and plan.issued is not None \
-                and plan.issued.card == "Sevinne's Reclamation":
-            # the plan did not count the copy: a second target returned now (Thassa's Oracle, whose trigger then
-            # resolves alone) can break the line (held-out 41421 g82: the copy returned the Oracle before the
-            # planned escape, and the trigger resolved with no Consultation)
-            tp["prompts"] += 1
-            return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: plan does not copy Sevinne's "
-                                "Reclamation", csi_level=1), "no copy"
-        if kind == "amount" and plan.issued is not None and plan.issued.target and \
-                f"(source: {plan.issued.card.lower()})" in msg:
-            # an X tutor the plan issued (Finale of Devastation, Green Sun's Zenith, Chord of Calling, Nature's
-            # Rhythm): X is its target's mana value, as the model paid it (bench k3 kb-l2: the reference announced
-            # X=8 from all our mana for Finale -> Thrasios and Basalt Monolith could not be cast after)
-            e = self.catalogue.get(plan.issued.target) if self.catalogue else None
-            mv = (e or {}).get("mana_value")
-            if mv is not None:
-                lo = ctx.req.legal.min or 0
-                x = max(int(lo), int(mv))
-                tp["prompts"] += 1
-                return self.csi.rec({"amount": x}, 1000.0, f"{plan.objective}: plan {plan.issued.label()} X={x}",
-                                    csi_level=1), f"X={x}"
-        if msg.startswith("select a color of mana to add 3") and plan.issued is not None \
-                and plan.issued.kind == "crack" and ctx.choices:
-            # the plan's own Lion's Eye Diamond: the colour its remaining steps can be paid with (held-out 41421
-            # g10: the Wheel loop's red was taken for 'crack LED, escape Diabolic Intent -> Oracle, Oracle,
-            # escape Consultation' and the Consultation could not be paid with the trigger on the stack)
-            col = self._led_colour(ctx, plan)
-            c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == col), None)
-            if c is not None:
-                tp["prompts"] += 1
-                return self.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: plan crack Lion's Eye "
-                                    f"Diamond for {col} (the remaining steps' mana)", csi_level=1), f"LED {col}"
-        if kind in ("target", "choose_choice") and ctx.choices:
-            names = [str(c.get("name")) for c in ctx.choices if c.get("name")]
-            pick = prompt_pick(plan, names, ctx.req.message or "")
-            if pick:
-                c = next(c for c in ctx.choices if str(c.get("name")) == pick)
-                tp["prompts"] += 1
-                label = plan.picking.label() if plan.picking else ""
-                if plan.picking is not None and plan.picking.card == "Beseech the Mirror":
-                    # its free-cast question follows the pick (held-out 91138 g71: with the step cleared here, the
-                    # value comparison kept the planned '[free] Underworld Breach' in hand and Wheel discarded it)
-                    ctx.memory.__dict__["csi_beseech"] = (ctx.view.turn, plan.picking)
-                if plan.picking is not None and plan.picking.target != "pile":
-                    plan.picking = None             # one search, one pick
-                return self.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: plan "
-                                    f"{label} picks {pick}",
-                                    csi_level=1), f"picked {pick}"
-        return None, ""
+        return coordinator.plan_prompt(self, ctx, kind, plan, tp)
 
     def _mana_plan_for(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """The plan below, repaired for an activated ability (csi/payment.py: never the permanent being activated,

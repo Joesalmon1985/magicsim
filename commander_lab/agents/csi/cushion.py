@@ -96,19 +96,11 @@ def pool_total(pool: dict[str, int] | Counter) -> int:
 
 
 def budget_left(ctx: Any) -> int:
-    """Interactions left this turn under the bridge's cap, counted like sisay_convert's: the seat's decision counter
-    (``req.seq``) since our first decision of this turn seen here, else this module's own count. The cap is the
-    loop executors' shared parameter (``sisay_convert_budget``: 2990 in the training configs, just under
-    bridge_max_interactions_per_turn = 3000; 496 when unset, the old cap of 500)."""
-    mem = ctx.memory.__dict__.setdefault(MEM + "_budget", {})
-    key = [getattr(ctx.view, "turn", None), str(getattr(ctx.req, "active_player", "") or "")]
-    seq = int(getattr(ctx.req, "seq", 0) or 0)
-    if mem.get("key") != key:
-        mem.clear()
-        mem.update(key=key, seq0=seq, n=0)
-    mem["n"] += 1
-    used = max(mem["n"], seq - mem["seq0"] + 1)
-    return int(ctx.p("sisay_convert_budget", 496)) - used
+    """Interactions left this turn under the bridge's cap, counted by the stack coordinator's one counter
+    (``coordinator.interactions_used``). The cap is the loop executors' shared parameter (``sisay_convert_budget``: 2990
+    in the training configs, just under bridge_max_interactions_per_turn = 3000; 496 when unset, the old cap of 500)."""
+    from . import coordinator
+    return coordinator.budget_left(ctx)
 
 
 __all__ = ["PER_COLOUR", "COLOURLESS", "X_CAP", "X_FLOOR", "MARGIN", "target", "short", "reached", "keep_building",

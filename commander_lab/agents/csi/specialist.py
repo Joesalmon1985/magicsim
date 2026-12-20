@@ -22,6 +22,7 @@ from .interaction import COUNTERS, can_counter, opposing_combo_on_stack
 from . import strategy as strat
 from .knowledge import knowledge
 from . import kinnan as kn
+from . import coordinator
 from . import kinnan_dev
 from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
@@ -155,31 +156,11 @@ class CsiSpecialist(Specialist):
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
                 return self._cast_guards(ctx) + self._protect_win(ctx) + self._stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self._pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx)
-            if ctx.kind == "ask":
-                return self._sisay_convert(ctx) or self._rog_lines(ctx)
-            if ctx.kind in ("target", "choose_choice") and ctx.choices:
-                return self._answer_target(ctx) or self._sisay_convert(ctx) or self._sisay_dev(ctx) or self._rog_lines(ctx) or self._opp_choice(ctx) or self._stop_target(ctx)
-            if ctx.kind in ("amount", "choose_ability"):
-                return self._rog_lines(ctx)
-            if ctx.kind == "multi_amount":
-                return self._sisay_convert(ctx) or self._sisay_dev(ctx)     # M2: Selvala's split for the search
-            return []
-        remora = self._remora_upkeep(ctx)
-        if remora:
-            return remora
-        cavern = self._cavern_colour(ctx)
-        if cavern:
-            return cavern
-        if ctx.kind != "priority":
-            kinnan = self._kinnan_prompt(ctx) or kinnan_dev.prompt(self, ctx)
-            if kinnan:
-                return kinnan
-            station = self._station_prompt(ctx)
-            if station:
-                return station
-            freeze = self._freeze_draw_guard(ctx) or self._freeze_target(ctx) or self._mill_prompt(ctx)
-            if freeze:
-                return freeze
+            # M4: the prompts go to the stack coordinator's handlers for the live objective (coordinator._chain)
+            return coordinator.prompt(self, ctx)
+        hit = coordinator.prompt(self, ctx)     # M4: Remora, the cavern's colour; off priority: Kinnan's prompts, the
+        if hit:                                 # stations, the freeze and mill prompts (coordinator._chain, same order)
+            return hit
         if ctx.kind == "mulligan":
             return self._land_mulligan(ctx, ctx.req.message or "")
         if ctx.kind == "ask":
@@ -1786,6 +1767,8 @@ class CsiSpecialist(Specialist):
         if not why:
             return True
         mem["dig_stop"] = why
+        from . import coordinator
+        coordinator.abandon(ctx, "kinnan_loop", f"dig stopped: {why}", step="dig")
         mem["dig_used"], mem["dig_t"] = used, _time.monotonic()     # the X build's allowance counts from here
         hand = [h.name for h in ctx.view.hand]
         rec = {"draws": mem.get("draws", 0), "library": lib, "stop": why, "per_dig": per_dig, "tax_per_draw": tax,
@@ -2134,9 +2117,13 @@ class CsiSpecialist(Specialist):
         record (player: turn_plan event), never a silent hand-over to the advisers. An abandoned loop makes no more
         mana: the monoliths' activations are vetoed while mana floats (tr-r03 g01-a31a: CSI abandoned at row 178,
         the reference's loop executor kept untapping Basalt to a pool of 32 that nothing spent)."""
+        first = not mem.get("abandoned")
         mem["abandoned"] = reason
         mem["ended"] = True         # the player builds full strategic contexts again (player._csi_context)
         mem.setdefault("log", []).append(reason)
+        if ctx is not None and first:
+            from . import coordinator
+            coordinator.abandon(ctx, "kinnan_loop", reason, step="loop")
         if ctx is None:
             return []
         from ..competitive.combo import pool
