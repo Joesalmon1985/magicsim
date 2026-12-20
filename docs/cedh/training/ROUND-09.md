@@ -85,6 +85,13 @@ MK accepted 20 Dec: shares move toward target (BlueFarm 62% to 50%, RogThras 4% 
 | tp-b10m1 (tr-r09m1) | 4 / 4.33 | 6.5 / 6.25 | 7 / 7.0 | 6 / 6.5 |
 | tp-b10mk (tr-r09mkd) | 4.5 / 4.75 | 6.0 / 5.75 | 6.5 / 6.5 | 5.5 / 5.5 |
 | tp-b10m2 (tr-r09m2c) | 4.5 / 4.75 | 6.0 / 5.75 | 6.5 / 6.25 | 5.0 / 5.25 |
+| tp-b10m3 (tr-r09m3) | 4.0 / 4.4 | 5.0 / 5.5 | 6.0 / 6.0 | 5.5 / 5.83 |
+
+M3 accepted 20 Dec (tag tp-b10m3): wins BF 12 to 10, K 4, R 4, S 4 to 6 (shares move toward target: BF 50% to 42%,
+Sisay 17% to 25%). Median turns fell for BF, Kinnan and RogThras; Sisay's rose because two later wins were added.
+Goldfish audit: 0 interaction casts, holds, RISKY waits and interaction recommendations over 96 seats.
+Winner changes come from Sisay no longer channelling Skyturtle (seen-01, fresh-02) and the Remora upkeep rule
+(seen-08, fresh-07, fresh-10). Suite 1696 passed, 2 skipped; line_bench unchanged.
 
 The tr-r09mkd rows were recounted after the train_report fix (ae92e8d): the first player's own turn was counted
 twice when the log caught its TURN 1 line. Rounds tr-r09 and tr-r09m1 are unchanged by the fix.
