@@ -115,6 +115,7 @@ def test_k1_cushion_stops_short_when_the_turn_has_no_interactions_left():
     _me(row)["mana_pool"] = {"C": 50}
     agent = kinnan_agent(seat=row["seat"])
     agent.config.params["sisay_convert_budget"] = 60
+    agent.config.params["kill_turn_budget"] = 60  # no verified-kill extra (csi/killbudget.py)
     d, _ = _decide(row, agent)
     assert _name_of(row, d) == "Finale of Devastation", d.rationale
     assert "X=43" in d.rationale, d.rationale

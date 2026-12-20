@@ -40,3 +40,19 @@ def test_rogthras_dig_clock_counts_interactions_in_replay_mode(monkeypatch):
     assert rogthras._elapsed(b) == 110.0
     monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "0")
     assert rogthras._elapsed(b) > 1000     # wall clock since t0 = 0
+
+
+def test_rogthras_dig_has_no_clock_in_replay_mode(monkeypatch):
+    """tr-r08fix-rog3 gf-fresh-single g03 (ecdf deal) turn 5: the Snap/Witness/Cradle dig, planned at about 15 draws
+    inside the 2990-interaction budget, was stopped by the counted 100 s clock (303 interactions, 6 draws) and the
+    turn passed without a kill. In replay mode the interaction budget alone bounds the dig (rogthras.dig_clocks)."""
+    from types import SimpleNamespace
+    from commander_lab.agents.csi import rogthras
+    params: dict = {}
+    ctx = SimpleNamespace(p=lambda k, d=None: params.get(k, d))
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    assert rogthras.dig_clocks(ctx) == (0.0, 0.0)
+    params["rog_dig_interactions"] = 300
+    assert rogthras.dig_clocks(ctx)[0] == 100.0
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "0")
+    assert rogthras.dig_clocks(ctx) == (100.0, 180.0)

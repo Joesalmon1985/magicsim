@@ -783,16 +783,21 @@ def prime(spec: Any, ctx: Context, budget: int, mem: dict[str, Any]) -> list[Rec
     if any(str(c.get("name") or "") == sc.EMIEL and c.get("action") == "activate" for c in ctx.choices):
         return None
     b = read_board(ctx, budget)
-    if b is None or not b.marvin or str(b.marvin) not in b.choice_ids:
+    if b is None:
         return None
     s0 = start_state(b, {str(p.id) for p in ctx.view.me.battlefield if p.tapped}, bool(mem.get("tyvar")))
     best = None
+    # Marvin's priority mana first (as before); else an untap (Ioreth, Marvin's copy, Tyvar's +1) of a plain source
+    # that makes Emiel's {3} payable (Tyvar +1 untapping a creature that taps for mana through Enduring Vitality)
     for step, s1, cost in moves(b, s0):
-        if step[0] not in ("mx", "many") or not engine_offers(b, s1, *BLINK_COST):
+        if step[0] not in ("mx", "many", "untap1", "untap2", "tyvar") or not _offered(b, step) \
+                or not engine_offers(b, s1, *BLINK_COST):
             continue
         res = sc.simulate(convert_model(b, s1, cost))
-        if res.win and (best is None or step[0] == "mx"):
-            best = LoopPlan([step], cost, res.summary(), True, res.summary())
+        rank = (0 if step[0] == "mx" else 1 if step[0] == "many" else 2, cost)
+        if res.win and (best is None or rank < best[0]):
+            best = (rank, LoopPlan([step], cost, res.summary(), True, res.summary()))
+    best = best[1] if best is not None else None
     if best is None:
         return None
     ctx.sisay_loops = {"plan": "prime: " + best.summary(), "steps": [str(best.steps[0])]}  # type: ignore[attr-defined]

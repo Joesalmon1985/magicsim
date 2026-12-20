@@ -17,7 +17,8 @@ OUT = ROOT / "configs" / "agents" / "csi-001.toml"
 CSI_PARAMS = [
     ("csi_enabled", 1, "CSI-001 card-centric pilot on (0: the reference pilot, unchanged)"),
     ("sisay_convert_budget", 2990, "decisions Sisay's loop-to-win executor may plan for in one turn: just under the bridge's per-turn cut-off (bridge_max_interactions_per_turn, 3000 in the training configs)"),
-    ("csi_split_budget", 40, "kill-the-table attack (csi/combat.py): most attackers it may declare one by one (two engine prompts each); beyond that it kills fewer opponents, finishing with one All attack"),
+    ("kill_turn_budget", 5990, "interactions a loop executor may plan for in one turn once its own simulation verifies the kill (csi/killbudget.py: Sisay's Mount Doom, RogThras's kill plans); just under the bridge's per-turn cut-off of 6000 in configs/cedh/pod-csi-v1.toml, about 13 minutes at 0.13 s an interaction, inside the 20-minute stall watchdog; development and partial plans keep sisay_convert_budget"),
+    ("csi_split_budget", 40, "kill-the-table attack (csi/combat.py): most attackers it may declare one by one (two engine prompts each) for a partial kill; beyond that it kills fewer opponents, finishing with one All attack. A split that kills every living opponent is never capped (tr-r08 c227)"),
     ("csi_goldfish", 0, "pure goldfish mode (loss-driven brief addendum 1): the earliest reliable win, with the multiplayer executioners (protect, disrupt, conserve) at weight 0 and the speed win mode; the win engine is the same code"),
     ("csi_model", 1, "the card model (Blue Farm, Kinnan) on; 0 for a deck it does not model: the reference play with the shared strategy experts (csi-001-basic)"),
     ("csi_keep", 1, "opening-hand keep rule (csi/keep.py) on for every deck: one-land and colour-dead hands go back, a hand of four or fewer cards stays (0: the pilots' own mulligan logic alone)"),

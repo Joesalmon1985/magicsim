@@ -28,7 +28,8 @@ declares every untapped creature that can attack; attackers already declared are
 Creatures not needed simply ride along with that sweep. With a vigilance attacker among the individual ones the
 sweep would declare it twice, so then every attacker is declared one by one. If the individual declarations would
 exceed the budget (csi_split_budget, default 40) the plan falls back to the most kills that fit (down to one kill
-with a bare All attack, zero individual declarations) and says so in the rationale.
+with a bare All attack, zero individual declarations) and says so in the rationale; a split that kills every living
+opponent is never cut by the budget (it wins the game; tr-r08 c227 row 372).
 Attackers are assigned in contiguous runs of the power-sorted pool (the smallest run that is lethal for that
 opponent), a heuristic, not an exhaustive search; leftover attackers go as margin at the lowest-life survivor, or,
 when every living opponent is a kill, as extra margin over the kills.
@@ -36,6 +37,7 @@ when every living opponent is a kill, as extra margin over the kills.
 
 from __future__ import annotations
 
+import re
 from itertools import combinations, permutations
 from typing import Any
 
@@ -68,21 +70,57 @@ def through(attackers: list, blockers: list) -> int:
                for a in attackers):
         d = sorted((_dmg(a) for a in attackers), reverse=True)        # plain ground attackers: any blocker stops any
         return sum(d[len(blockers):])
+    # the defender's blocks, greedily: each blocker in turn (narrowest first: ground before flying/reach, then the
+    # toughest) takes the block that saves the most damage: a whole unblocked attacker, the second blocker a menace
+    # attacker needs, or its toughness off a trampler (gang blocks included: tr-r08 59fb, two blockers may share one
+    # trampler, so a trampler is never counted as stopped by one blocker alone)
+    left = {id(a): _dmg(a) for a in attackers}
+    blocked: dict[int, int] = {}
     free = sorted(blockers, key=lambda b: (b.has("flying") or b.has("reach"), -int(b.toughness or 0)))
-    total = 0
-    for a in sorted(attackers, key=_dmg, reverse=True):
-        d = _dmg(a)
-        need = 2 if a.has("menace") else 1
-        elig = [b for b in free if _can_block(b, a)]
-        if len(elig) < need:
-            total += d
-            continue
-        used = elig[:need]
-        for b in used:
-            free.remove(b)
-        if a.has("trample"):
-            total += max(0, d - sum(max(0, int(b.toughness or 0)) for b in used))
-    return total
+    while free:
+        best = None
+        for b in free:
+            t = max(0, int(b.toughness or 0))
+            for a in attackers:
+                if not _can_block(b, a) or left[id(a)] <= 0:
+                    continue
+                n = blocked.get(id(a), 0)
+                if a.has("trample"):
+                    need = 2 if a.has("menace") and n == 0 else 1
+                    gain = min(t, left[id(a)]) if n or need == 1 else 0
+                    if need == 2:
+                        others = [o for o in free if o is not b and _can_block(o, a)]
+                        if not others:
+                            continue
+                        o = max(others, key=lambda o: int(o.toughness or 0))
+                        gain = min(t + max(0, int(o.toughness or 0)), left[id(a)])
+                        cand = (gain / 2.0, b, a, o)
+                    else:
+                        cand = (float(gain), b, a, None)
+                elif n:
+                    continue                                  # already stopped
+                elif a.has("menace"):
+                    others = [o for o in free if o is not b and _can_block(o, a)]
+                    if not others:
+                        continue
+                    cand = (left[id(a)] / 2.0, b, a, others[0])
+                else:
+                    cand = (float(left[id(a)]), b, a, None)
+                if best is None or cand[0] > best[0]:
+                    best = cand
+        if best is None or best[0] <= 0:
+            break
+        _g, b, a, o = best
+        for x in (b, o):
+            if x is None:
+                continue
+            free.remove(x)
+            blocked[id(a)] = blocked.get(id(a), 0) + 1
+            if a.has("trample"):
+                left[id(a)] = max(0, left[id(a)] - max(0, int(x.toughness or 0)))
+        if not a.has("trample"):
+            left[id(a)] = 0
+    return sum(left.values())
 
 
 def _window(pool: list, opp) -> list | None:
@@ -172,7 +210,11 @@ def plan_split(ctx, budget: int = 40) -> dict[str, Any] | None:
     best_all = min((x for x in multi if len(x["group"]) == top), key=lambda x: sum(o.life for o in x["group"]))
     note = ""
     chosen = best_all
-    if best_all["cost"] > budget:
+    if best_all["cost"] > budget and len(best_all["group"]) < len(opps):
+        # the budget bounds partial kills only: a split that kills every living opponent wins the game and is
+        # declared however many individual declarations it takes (tr-r08 g01-c227 row 372: 210 attackers, the
+        # three-way kill needed 52, the cap of 40 chose two kills and Sisay survived to win; each chosen opponent
+        # gets the fewest lethal attackers, so the cost is bounded by the life totals and blockers, not the army)
         fit = [x for x in plans if x["cost"] <= budget]
         chosen = max(fit, key=lambda x: (len(x["group"]), -sum(o.life for o in x["group"]) )) if fit else None
         if chosen is None:
@@ -212,19 +254,33 @@ def evaluate(spec, ctx) -> list[Recommendation]:
         if ctx.req.legal.response_type == "boolean" or not ctx.choices or not view.my_turn:
             return []
         if st.get("turn") == view.turn:
-            # planned this turn: after the individual declarations, one All attack at the sweep opponent
-            if st.get("sweep") and not st.get("swept") and st["asked"] >= len(st["order"]) \
-                    and any(choice_key(c) == "all" for c in ctx.choices):
+            # planned this turn: the planned attackers still offered, one by one, then one All attack at the sweep
+            # opponent. Followed by what the engine still offers, not by a count of target prompts, and re-issued
+            # each prompt so a whole-table kill stays above the engine guard (L5). tp-b10rc1 gate
+            # gf-fresh-dup-Kinnan+RogThras (RogThras2, rows 3391-3459): 'All attack at Kinnan2, 36 at RogThras1;
+            # kills every living opponent after blocks'; after the first declaration the split went quiet, the
+            # engine guard dropped Eternal Witness and Samut from the rest, the general attack adviser declared the
+            # other 34 at RogThras1 and then stopped: the count never reached 36, the All attack at Kinnan2 never
+            # came, and nobody died
+            level = 2 if st.get("all") else 5
+            offered = {choice_key(c) for c in ctx.choices}
+            rest = [a for a in st.get("order", []) if a in offered and a not in st.get("declared", [])]
+            if rest:
+                st["pending"] = rest[0]
+                return [spec.rec({"attackers": ",".join(rest)}, SCORE,
+                                 f"lethal split: the planned attackers, {len(rest)} left", csi_level=level)]
+            st["pending"] = None
+            if st.get("sweep") and not st.get("swept") and "all" in offered:
                 st["swept"] = True
                 return [spec.rec({"attackers": "all"}, SCORE, f"lethal split: All attack at {st['sweep']} for the rest",
-                                 csi_level=2 if st.get("all") else 5)]
+                                 csi_level=level)]
             return []
         plan = plan_split(ctx, int(spec.p("csi_split_budget", 40)))
         if plan is None:
             return []
         st.clear()
         st.update(turn=view.turn, order=list(plan["order"]), assign=dict(plan["assign"]), asked=0, all=plan["all"],
-                  sweep=plan["sweep"], swept=False)
+                  sweep=plan["sweep"], swept=False, declared=[], pending=plan["order"][0] if plan["order"] else None)
         ctx.memory.attack_plan = {"turn": view.turn, "order": list(plan["order"]), "declared": [],
                                   "defender_by_attacker": dict(plan["assign"]), "primary": plan["sweep"] or plan["kills"][0],
                                   "split": True}
@@ -238,8 +294,14 @@ def evaluate(spec, ctx) -> list[Recommendation]:
         if st.get("turn") != view.turn:
             return []
         order = st.get("order", [])
-        if st["asked"] < len(order):
-            want = st["assign"].get(order[st["asked"]])
+        pending = st.get("pending")
+        if "pending" in st and pending:
+            # the attacker the last selection declared (the first planned one still offered)
+            want = st["assign"].get(pending)
+            st.setdefault("declared", []).append(pending)
+            st["pending"] = None
+        elif "pending" not in st and st["asked"] < len(order):
+            want = st["assign"].get(order[st["asked"]])      # (state from before the pending field)
         elif st.get("swept"):
             want = st.get("sweep")
         else:
@@ -252,3 +314,61 @@ def evaluate(spec, ctx) -> list[Recommendation]:
                                     csi_level=2 if st.get("all") else 5))
         return out
     return []
+
+
+# ---- our combat damage assignment among blockers (GAME_GET_MULTI_AMOUNT) ---------------------------------------------
+# tr-r08 ia-seen-single g03-59fb (Kinnan seat, row 751): Finale of Devastation X=49, the lethal split sent one 54/54
+# trampling Nyxbloom Ancient at Sisay (13 life); Derevi (2/3) blocked it and the general answer "put everything on the
+# first item" assigned all 54 to Derevi, so nothing trampled over, Sisay lived on 13 and Kinnan decked. The rule: each
+# blocker is assigned exactly the lethal damage the engine offers as its default (toughness less damage marked;
+# deathtouch makes it 1), cheapest kills first; with trample the rest is left unassigned and goes to the player.
+DAMAGE_PROMPT = "assign combat damage"
+_PT = re.compile(r"P/T:\s*(-?\d+)\s*/\s*(-?\d+)")
+
+
+def _lethal(item: dict) -> int:
+    d = item.get("default")
+    if d is not None:
+        try:
+            return max(0, int(d))
+        except (TypeError, ValueError):
+            pass
+    m = _PT.search(str(item.get("description") or ""))
+    return max(1, int(m.group(2))) if m else 1
+
+
+def damage_amounts(items: list, total_min: int, total_max: int, trample: bool) -> list[int]:
+    """Damage per blocker: lethal to as many as the power allows (cheapest first); with trample the rest is left
+    unassigned (it tramples through), otherwise it goes on the first blocker that is not already dead."""
+    n = len(items)
+    out = [0] * n
+    left = int(total_max)
+    for i in sorted(range(n), key=lambda i: _lethal(items[i])):
+        cap = items[i].get("max")
+        need = min(_lethal(items[i]), left, int(cap) if cap is not None else left)
+        out[i] = need
+        left -= need
+    if not trample and left > 0 and n:
+        out[0] += left               # all of it must be assigned among the blockers
+        left = 0
+    short = int(total_min or 0) - sum(out)
+    if short > 0 and n:
+        out[0] += short              # the engine's floor (never expected: its floor is the lethal sum)
+    return out
+
+
+def assign_damage(spec, ctx) -> list[Recommendation]:
+    msg = (ctx.req.message or "").lower()
+    if ctx.kind != "multi_amount" or not msg.startswith(DAMAGE_PROMPT):
+        return []
+    legal = ctx.req.legal
+    items = list(legal.items or [])
+    if not items:
+        return []
+    trample = "trample" in msg
+    total_max = int(legal.total_max or legal.total_min or 0)
+    amounts = damage_amounts(items, int(legal.total_min or 0), total_max, trample)
+    through_ = total_max - sum(amounts)
+    why = (f"combat damage: lethal to each blocker ({', '.join(str(a) for a in amounts)}), "
+           + (f"{through_} tramples through to the player" if trample else "the rest on the first blocker"))
+    return [spec.rec({"amounts": amounts}, 450.0, why, csi_level=2)]

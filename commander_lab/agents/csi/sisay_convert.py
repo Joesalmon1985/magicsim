@@ -183,7 +183,22 @@ def _mana_lines(rules: list[str]) -> list[str]:
     return out
 
 
-def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None) -> Source | None:
+def imprint_colours(ctx: Context, p: Any) -> frozenset[str]:
+    """Chrome Mox's colours: those of the card the engine shows as '[Imprinted card - X]' (empty without one).
+    tr-r08 gf e91e Sisay1 row 124: the Mox (imprinted Spider-Woman, {1}{W/U}) was left out of the search's payment,
+    WUBRG had no exact plan, the generic payer rolled the activation back and the search was hidden for the turn."""
+    out: set[str] = set()
+    for r in p.rules or []:
+        r = str(r)
+        if r.startswith("[Imprinted card"):
+            name = r.split("-", 1)[1].strip(" ]") if "-" in r else ""
+            e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+            out |= set(re.findall(r"[WUBRG]", str(e.get("mana_cost") or "")))
+    return frozenset(out)
+
+
+def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None,
+              imprint: frozenset[str] | None = None) -> Source | None:
     lines = _mana_lines(p.rules)
     if not lines or any(re.match(r"^\s*\{\d+\}", ln) for ln in lines):
         return None
@@ -199,7 +214,9 @@ def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None
         cost, eff = (s.lower() for s in ln.split(":", 1))
         if re.search(r"\{[wubrg]\}", cost):
             continue                    # Selvala's '{G}, {T}: Add X': not a one-mana tap
-        if "could produce" in eff or "target" in eff or "exiled card" in eff:
+        if "exiled card" in eff and imprint:
+            pass                        # Chrome Mox with an imprint: the imprinted card's colours (below)
+        elif "could produce" in eff or "target" in eff or "exiled card" in eff:
             continue
         if "spend this mana only" in eff and "abilit" not in eff:
             continue                    # Sisay's 'only to cast a legendary spell': pays no ability (training round 7)
@@ -211,6 +228,10 @@ def _one_shot(p: Any, usable: bool, legend_colours: frozenset[str] | None = None
             # read as any colour, the ping counted a red that the engine's prompt never offered, the payment failed
             # and the bridge hid Mount Doom for the turn)
             cols = set(legend_colours)
+        if "exiled card" in eff and imprint:
+            cols = set(imprint)
+            if len(cols) > 1:
+                prompts.add(f"{p.id}:{i}" if len(lines) > 1 else str(p.id))
         this_pain = "life" in cost or "damage" in eff or tap_pain
         sac = sac or "sacrifice" in cost
         key = f"{p.id}:{i}" if len(lines) > 1 else str(p.id)
@@ -320,7 +341,7 @@ def read_model(ctx: Context, budget: int) -> Model:
         if rep is not None:
             sources.append(rep)
             continue
-        s = _one_shot(p, usable, legends)
+        s = _one_shot(p, usable, legends, imprint_colours(ctx, p))
         if s is not None:
             sources.append(s)
     doom = next((p for p in me.battlefield if p.name == DOOM), None)
@@ -500,6 +521,13 @@ def _rep_ready(m: Model, st: Sim, s: Source) -> bool:
 def _blink_mana(m: Model, st: Sim) -> int:
     """Mana available for the next blink: the pool plus untapped repeatable sources (net of their own cost)."""
     return sum(st.pool.values()) + sum(_yield(s) for s in m.sources if _rep_ready(m, st, s))
+
+
+def _spare_mana(m: Model, st: Sim) -> int:
+    """``_blink_mana`` plus the untapped usable one-mana sources (what ``_pay`` can tap for a blink's {3})."""
+    ones = sum(1 for s in m.sources if s.kind == "one" and s.usable and s.pid not in st.tapped
+               and not (s.pain and (st.life if st.life != 99 else m.life) - 1 <= m.floor))
+    return _blink_mana(m, st) + ones
 
 
 def _missing(m: Model, st: Sim, colours: str) -> list[str]:
@@ -743,8 +771,11 @@ def simulate(m: Model, max_steps: int = 600) -> Plan:
             p = _pay(m, probe, "WUBRG", 0, set())
             # not when the fetch leaves no mana for the next blink while blinking first would (I-037, line bench run
             # sisloop3 row 33: WUBRG floating, Selvala tapped; the fetch emptied the pool and the loop never started)
-            if p is not None and st.budget >= COST["fetch"] and (_blink_mana(m, probe) >= BLINK
-                                                                 or _blink_mana(m, st) < BLINK):
+            # the untapped one-mana sources count too (scenario hg2-g3-emiel-selvala, run hg2s3-g3b row 6: Selvala
+            # tapped, the pool empty, five lands and creatures untapped; the fetch took all five and the first blink,
+            # which would have untapped Selvala through Derevi, was never paid)
+            if p is not None and st.budget >= COST["fetch"] and (_spare_mana(m, probe) >= BLINK
+                                                                 or _spare_mana(m, st) < BLINK):
                 _pay(m, st, "WUBRG", 0, set())
                 st.doom, st.budget = "ready", st.budget - COST["fetch"]
                 st.steps.append(("fetch", p[0], p[1], DOOM))
@@ -918,6 +949,12 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             return [spec.rec({"choice": choice_key(c)}, 450.0, f"sisay convert: untap our {c.get('name')}",
                              csi_level=3)]
         return []
+    if ctx.kind == "ask" and "pay {g/w}" in msg and "+1/+1 counter" in msg:
+        # Emiel's "you may pay {G/W}" for a counter, on the loop board, outside a running conversion too: the mana is
+        # the loop's (scenario hg2-g3-emiel-selvala, run hg2s3-g3a rows 5-7: answered yes with Derevi and Loki's
+        # Scepter, the loop's first blink was then unaffordable and the turn passed)
+        return [spec.rec({"choice": "no"}, 450.0, "sisay convert: Emiel's counter declined on the loop board: the "
+                         "mana is the loop's", csi_level=3)]
     if ctx.kind == "ask" and (mem.get("active") or mem.get("steps")):
         for frag, ans in TRIGGER_ANSWERS.items():
             if frag in msg:
@@ -940,12 +977,30 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             # 29ce row 260: a Sisay search made under the loop's own triggers, without a mana plan, failed its
             # payment and the bridge hid the ability for the rest of the turn
             return [spec.rec({"choice": "no"}, 450.0, f"sisay convert: let {src}'s trigger resolve", csi_level=3)]
+        if mem.get("active") and msg.startswith("play") and str(mem.get("plan") or "").startswith("kills") and all(
+                isinstance(it, dict) and str(it.get("owner") or "") == view.me.name for it in view.stack):
+            # a verified kill under way with only our own objects on the stack (Sisay's search for Mount Doom and
+            # Forbidden Orchard's trigger): they resolve first. tr-r08 2c4f row 303 (and the replay's): the general
+            # advisers cast Chord of Calling with the pool the kill had reserved, the search resolved, and the
+            # executor abandoned with 1 floating
+            return [spec.rec({"choice": "no"}, 450.0, f"sisay convert: the kill is under way, let our {src or 'stack'} "
+                                                       f"resolve", csi_level=3)]
         return []
     mem["untap_pid"] = ""                           # empty stack: Derevi's trigger has resolved
     m = read_model(ctx, left)
     if not m.lives and not m.protected:
         return []
     plan = simulate(m)
+    if not plan.win and "interaction budget" in plan.reason:
+        # a kill the ordinary budget cannot hold: planned again with the verified-kill budget, taken only if it
+        # then kills (csi/killbudget.py; tr-r08 2c4f row 136: 19 of 32 pings fit)
+        from .killbudget import kill_extra
+        extra = kill_extra(ctx)
+        if extra:
+            m2 = read_model(ctx, left + extra)
+            plan2 = simulate(m2)
+            if plan2.win:
+                m, plan = m2, plan2
     first = plan.first
     useful = first is not None and (plan.win or plan.pings > 0 or first[0] == "fetch")
     if useful:
@@ -953,8 +1008,16 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         # g03-7d53 turns 8 and 10: 'kills every opponent' on every row while the remaining blinks stayed near 107
         # for 75 cycles (the untaps were landing on an opponent's permanent); a stalled plan is abandoned
         score = (-m.need, m.doom != "absent", -plan.blinks)
+        prev = mem.get("prev")
+        mem["prev"] = list(score)
         if mem.get("best") is None or tuple(score) > tuple(mem["best"]):
             mem["best"], mem["since"] = list(score), 0
+        elif prev is not None and tuple(score) > tuple(prev) and mem.get("reanchors", 0) < 3 \
+                and tuple(score[:2]) == tuple(mem["best"][:2]):
+            # a re-plan raised the remaining blinks (scenario hg2-g3-emiel-selvala run hg2s3-g3c rows 990-1181: 37
+            # estimated, then 61 once the pool was spent, then falling by one a blink to 47 when patience ran out
+            # with 13 pings to go): measure progress from the new estimate, a few times a turn at most
+            mem["best"], mem["since"], mem["reanchors"] = list(score), 0, mem.get("reanchors", 0) + 1
         else:
             mem["since"] = mem.get("since", 0) + 1
         if mem.get("since", 0) > int(ctx.p("sisay_convert_patience", 15)):

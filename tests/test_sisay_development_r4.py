@@ -118,7 +118,19 @@ def test_no_guard_when_no_blocker_can_kill_her():
 
 # ---- S4: the goal test is the executor's own simulation -----------------------------------------------------------
 
-@pytest.mark.parametrize("key", ["b074-209", "b5cf-305"])
+def test_b5cf_305_converts_once_chrome_mox_counts():
+    """g01-b5cf Sisay2 row 305 was in the test below ('Gaea's Cradle for 4 and three one-colour taps cannot pay
+    {W}{U}{B}{R}{G}'). That missed Chrome Mox, imprinted with Abrupt Decay ({B}{G}): with it (tr-r08 e91e fix:
+    sisay_convert.imprint_colours) the search is payable and the executor runs the loop, a blink first. 20 of the 34
+    pings fit the ordinary budget (sisay_convert_budget); with r08-finish's verified-kill budget (kill_turn_budget,
+    csi/killbudget.py) merged in (wip/r08-integrate), the re-plan holds all 34: the kill is verified this turn."""
+    row = _row("b5cf-305")
+    d, _ = _decide(row)
+    assert "sisay convert: blink Derevi" in d.rationale and "34/34 pings" in d.rationale \
+        and "kills every opponent" in d.rationale, d.rationale
+
+
+@pytest.mark.parametrize("key", ["b074-209"])
 def test_loop_pieces_out_but_not_convertible_is_not_assembled(key):
     """gf g01-b074 Sisay2 row 209 (no blue, black or red source: 'does not kill: 0/25 pings') and g01-b5cf Sisay2
     row 305 (Gaea's Cradle for 4 and three one-colour taps cannot pay {W}{U}{B}{R}{G}): the planner said 'loop

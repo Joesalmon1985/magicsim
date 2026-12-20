@@ -188,22 +188,24 @@ def test_simulation_counts_witness_net_mana_as_creatures_minus_four(monkeypatch)
 
 def test_a8d6_planner_casts_chord_for_the_missing_piece_and_announces_its_mana_value():
     """a8d6 seat 1 row 121: Squirrel Girl on the battlefield, Enduring Vitality and Shang-Chi missing, Chord of
-    Calling in hand; the recorded pilot made one Squirrel. The planner casts Chord with an explicit payment, X = 3
-    (Enduring Vitality's mana value), and records the line and its missing pieces. Row 126 (the same game's real X
-    prompt for Chord, where the recorded pilot announced 5): X = 3."""
+    Calling in hand; the recorded pilot made one Squirrel. The planner casts Chord with an explicit payment, X = the
+    piece's mana value, and records the line and its missing pieces. Row 126 (the same game's real X prompt for
+    Chord, where the recorded pilot announced 5): that X. Since tr-r08 (c11b row 259) the tutor goes to the slot
+    the estimate assigned it: Shang-Chi (X = 2), whose draw has fewer outs than Enduring Vitality's (Pia also
+    finds Vitality); tp-b9 took the first slot, Enduring Vitality at X = 3."""
     row = ROWS["a8d6-121"]
     a = _agent(row)
     d = a.decide(_req(row))
     assert d.params.get("choice") == _legal(row, "Chord of Calling", "cast"), d.rationale
     assert d.params.get("mana_plan"), d.params
-    assert "Chord of Calling for Enduring Vitality (X=3)" in d.rationale, d.rationale
+    assert "Chord of Calling for Shang-Chi, Master of Kung Fu (X=2)" in d.rationale, d.rationale
     dev = _plan(d)["develop"]
     assert dev["line"] == "squirrel_vitality_shangchi", dev
     assert dev["missing"] == ["Enduring Vitality", "Shang-Chi, Master of Kung Fu"], dev
     row = ROWS["a8d6-126"]
     assert row["decision"] == {"amount": 5}
     d = a.decide(_req(row, seq=6))
-    assert d.params == {"amount": 3}, d.rationale
+    assert d.params == {"amount": 2}, d.rationale
 
 
 def test_tutor_prompt_takes_the_missing_piece_and_sylvan_scrying_goes_for_cradle():
@@ -259,7 +261,7 @@ def test_a_rolled_back_x_tutor_is_retried_once_with_a_fresh_payment(monkeypatch)
     assert mem["xcast"]["announced"] and mem["xcast"]["tries"] == 1
     d = a.decide(_req(row, seq=7))                         # Chord back in hand, same turn
     assert d.params.get("choice") == _legal(row, "Chord of Calling", "cast"), d.rationale
-    assert "retry Chord of Calling X=3" in d.rationale and d.params.get("mana_plan"), d.rationale
+    assert "retry Chord of Calling X=2" in d.rationale and d.params.get("mana_plan"), d.rationale
     a.decide(_req(ROWS["a8d6-126"], seq=8))
     d = a.decide(_req(row, seq=9))
     assert "retry" not in d.rationale and "Chord of Calling for" not in d.rationale, d.rationale

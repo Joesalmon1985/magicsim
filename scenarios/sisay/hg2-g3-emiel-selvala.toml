@@ -1,0 +1,18 @@
+line = "emiel_selvala"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Human benchmark 2 game 3 (play-20261219-223336 g01-d1d4, seq 684, game turn 15 = Sisay's own turn 4): Sisay 7/7 (Derevi WUG, Tyvar BG, Samut/Ragavan R, Emiel W), Selvala tapped, Emiel, Derevi and Loki's Scepter untapped, Samut gives haste, Enduring Vitality gives creatures '{T}: Add one mana of any color', every land tapped, Pact of Negation in hand, Mount Doom in the library, opponents at 38, 32 and 33. Differences from the real board (engine positions cannot hold floating mana, tokens or stolen cards): the floating W R G is Bayou, Plateau and Volcanic Island left untapped; no Treasure and no stolen Lotho (two fewer mana); Tyvar's +1 is unused (Joe had spent it). Engine positions also put Emiel's and Selvala's enter triggers on the stack in the upkeep. Expected: Emiel blinks Selvala (back untapped, haste) and Selvala makes 7 for {G}, net +3 a blink; Sisay fetches Mount Doom; Derevi blinks untap Doom; 38 pings. Starting Town enters tapped by itself here (not in the tapped list). Run with --agent-config configs/agents/csi-001-basic-goldfish.toml --interactions 3000 --max-decisions 3000"
+[position.Sisay]
+hand = ["Pact of Negation"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Samut, Hazoret's Champion", "Ragavan, Nimble Pilferer", "Enduring Vitality", "Emiel the Blessed", "Tyvar, Jubilant Brawler", "Loki's Scepter", "Chrome Mox", "Bayou", "Plateau", "Volcanic Island"]
+tapped = ["Sisay, Weatherlight Captain", "Selvala, Heart of the Wilds", "Samut, Hazoret's Champion", "Ragavan, Nimble Pilferer", "Enduring Vitality", "Chrome Mox"]
+graveyard = ["Eladamri's Call", "Wooded Foothills"]
+exile = ["Colossal Skyturtle"]
+life = 36
+[position.BlueFarm]
+life = 38
+[position.Kinnan]
+life = 32
+[position.RogThras]
+life = 33

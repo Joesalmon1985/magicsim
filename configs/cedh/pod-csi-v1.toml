@@ -10,8 +10,8 @@
 max_runtime_minutes = 60
 stall_minutes = 20                 # was 5: the watchdog counts time without a new turn, and a legitimate loop or mass-token attack turn runs 5-7 minutes (tr-r04: four winning turns were killed as stalls)
 engine_seed = true
-max_decisions_per_seat = 9000           # a loop turn can take 3000 on its own
-bridge_max_interactions_per_turn = 3000 # was 500: a Sisay Mount Doom kill needs 20-30 pings and was cut off mid-loop (training round 1, 29ce); the human-play configs already use 3000
+max_decisions_per_seat = 20000          # was 9000: a verified-kill turn can take 6000 on its own (kill_turn_budget, tr-r08 2c4f)
+bridge_max_interactions_per_turn = 6000 # was 3000 (500 before training round 1, 29ce): a Sisay Mount Doom kill of 32 pings is over 4,000 interactions (tr-r08 2c4f); the agents plan a verified kill up to kill_turn_budget 5990 (csi/killbudget.py), development stays at 2990
 max_turns = 60                     # 15 rounds of four turns: the rest is a draw
 
 [sim]
