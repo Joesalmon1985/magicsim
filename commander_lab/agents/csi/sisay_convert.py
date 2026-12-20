@@ -445,47 +445,35 @@ def _in_library(ctx: Context, name: str) -> bool:
 
 def _pay(m: Model, st: Sim, colours: str, generic: int, keep: set[str]) -> tuple[list[str], list[str]] | None:
     """Pay ``colours`` (one each) and ``generic`` from the pool, else from untapped one-mana sources (painless
-    first; painful ones only above 12 life). Generic mana spends colourless, then colours not in ``keep``, largest
-    first; with Selvala out green goes last (her next activation costs {G}). Mutates ``st`` only when the payment
-    closes. Returns (pool words, tap entries)."""
+    first; painful ones only above the life floor), by the shared payer (csi/resources.py, M1: exact pip matching,
+    so a two-colour land is never spent on a pip another source could pay). Generic mana spends colourless, then
+    colours not in ``keep``, largest first; with Selvala out green goes last (her next activation costs {G}).
+    Mutates ``st`` only when the payment closes. Returns (pool words, tap entries)."""
+    from . import resources
     last = "G" if any(s.kind == "selvala" for s in m.sources) else ""
-    pool = Counter(st.pool)
-    tapped = set(st.tapped)
-    words: list[str] = []
-    taps: list[str] = []
-    ones = sorted((s for s in m.sources if s.kind == "one"), key=lambda s: (s.pain, len(s.colours)))
-    life = [st.life if st.life != 99 else m.life]
+    srcs = []
+    for s in m.sources:
+        if s.kind != "one" or s.pid in st.tapped or not s.usable:
+            continue
+        by: dict[str, set] = {}
+        for c, e in s.entries.items():
+            by.setdefault(e, set()).add(c)
+        for k, (e, cols) in enumerate(sorted(by.items(), key=lambda x: x[0])):
+            srcs.append(resources.Source(id=s.pid, name=s.name, entry=e, units=(frozenset(cols),), group=s.pid,
+                                         life=1 if s.pain else 0, sac=s.sac, prompt=e in s.prompts, index=k))
 
-    def tap_for(col: str | None) -> bool:
-        for s in ones:
-            if s.pid in tapped or not s.usable or (s.pain and life[0] - 1 <= m.floor):
-                continue
-            if col is None or col in s.colours:
-                c = col or next(iter(sorted(s.colours)))
-                tapped.add(s.pid)
-                if s.pain:
-                    life[0] -= 1        # a painful tap: 1 life (City of Brass, Mana Confluence, pain lands)
-                taps.append(Tap.of(s.entries[c], c if s.entries[c] in s.prompts else ""))
-                return True
-        return False
-
-    for col in colours:
-        if pool[col] > 0:
-            pool[col] -= 1
-            words.append(POOL_WORDS[col])
-        elif not tap_for(col):
-            return None
-    for _ in range(generic):
-        order = ["C"] + sorted((c for c in COLOURS if c not in keep and c not in last), key=lambda c: -pool[c]) + \
+    def order(pool: Counter, _kc: set) -> list[str]:
+        return ["C"] + sorted((c for c in COLOURS if c not in keep and c not in last), key=lambda c: -pool[c]) + \
             sorted((c for c in COLOURS if c in keep and c not in last), key=lambda c: -pool[c]) + list(last)
-        c = next((c for c in order if pool[c] > 0), None)
-        if c is not None:
-            pool[c] -= 1
-            words.append(POOL_WORDS[c])
-        elif not tap_for(None):
-            return None
-    st.pool, st.tapped, st.life = +pool, tapped, life[0]
-    return words, taps
+
+    life = st.life if st.life != 99 else m.life
+    cost = resources.Cost(tuple(frozenset(c) for c in colours), generic)
+    p = resources.pay(cost, srcs, st.pool, life=life, floor=m.floor, generic_order=order)
+    if p is None:
+        return None
+    taps = [Tap.of(src.entry, (col or sorted(src.units[0])[0]) if src.prompt else "") for src, col in p.taps]
+    st.pool, st.tapped, st.life = +Counter(p.left), set(st.tapped) | set(p.used), life - p.life
+    return p.words, taps
 
 
 def _auto_pay(st: Sim, generic: int) -> bool:
