@@ -1054,10 +1054,12 @@ MANA_TYPE = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", 
 
 def _explicit(ctx: Context, cost: str, name: str) -> str | None:
     """The shared payer's explicit plan for a cast (csi/resources.py, M1): legendary-only mana (Sisay's, Delighted
-    Halfling's) only for a legendary spell, Chrome Mox by its imprint, Gemstone Caverns without a luck counter {C}."""
+    Halfling's) only for a legendary spell, Chrome Mox by its imprint, Gemstone Caverns without a luck counter {C},
+    spirit guides in hand last."""
     from . import resources
     e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
-    return resources.explicit_plan(ctx, cost, legendary="Legendary" in (e.get("supertypes") or []))
+    # the card cast is not one of its own sources (a spirit guide cast as a creature)
+    return resources.explicit_plan(ctx, cost, exclude=[name], legendary="Legendary" in (e.get("supertypes") or []))
 
 
 def _tap_order(plan: str, taps: dict) -> str:

@@ -52,3 +52,36 @@ def test_final_fortune_proof_counts_no_tithe_treasures_before_the_extra_turn():
     fortune = next(c["id"] for c in row["legal"]["choices"] if c.get("name") == "Final Fortune")
     assert row["decision"] == {"choice": fortune}
     assert d.params.get("choice") != fortune, d.rationale
+
+
+# ---- rolled-back Sisay casts in the M1 replays (tr-m1-s5 gf-seen-single) ---------------------------------------------
+
+SISAY_ROWS = json.loads((ROOT / "tests/fixtures/m1-sisay-rollbacks.json").read_text(encoding="utf-8"))
+
+
+def _sisay(key):
+    row = SISAY_ROWS[key]
+    cmd, decklist = deck_lines("sisay")
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic-goldfish.toml"))
+    a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd),
+                             decklist=decklist))
+    return row, a.decide(request_from_row(row))
+
+
+def test_a_cast_that_needs_the_spirit_guide_names_it():
+    """g01-e236 Sisay row 37: Rhystic Study ({2}{U}), Command Tower and Exotic Orchard untapped, Elvish Spirit Guide in
+    hand: no plan went, the engine's auto-pay never exiles a guide, and the cast was rolled back."""
+    row, d = _sisay("e236-37")
+    guide = next(h["id"] for o in row["observation"]["board"] if o.get("is_you") for h in o.get("hand") or []
+                 if h["name"] == "Elvish Spirit Guide")
+    assert row["decision"] == {"choice": "p37"}
+    assert d.params.get("choice") == "p37" and guide in str(d.params.get("mana_plan") or "").split(","), d.params
+
+
+def test_a_dearer_alternative_cost_is_declined_while_the_normal_cost_is_payable():
+    """g02-9672 Sisay row 33: Ragavan's Dash ({1}{R}) was taken as a 'free alternative' over {R} with Mount Doom the
+    one red source (Deathrite Shaman had no land to exile): the cast was rolled back."""
+    row, d = _sisay("9672-33")
+    normal = next(c["index"] for c in row["legal"]["choices"] if "no alternative cost" in c["description"])
+    assert str(row["decision"]["choice"]) != str(normal)
+    assert str(d.params.get("choice")) == str(normal), d.rationale

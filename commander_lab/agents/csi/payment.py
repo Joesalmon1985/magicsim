@@ -93,3 +93,32 @@ def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str |
     if not bad_entries(ctx, payer, plan):
         return plan
     return ability_plan(ctx, st, cost, payer)
+
+
+def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
+    """'You may choose an alternative cost': the frozen reference rule (competitive cedh_ask) takes any alternative
+    whose text names no card cost as 'free', so Ragavan's Dash ({1}{R}) was chosen over its {R} with one red source
+    and a Deathrite Shaman that had no land to exile, and the cast was rolled back (tr-m1-s5 g02-9672 Sisay rows
+    32-33). An alternative that costs more mana than the normal cost is declined while the normal cost is payable
+    (csi/resources.py, spirit guides in hand included)."""
+    from ..generalist.core import choice_key
+    from . import resources
+    if not (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
+        return []
+    normal = next((c for c in ctx.choices if "no alternative cost" in str(c.get("description", "")).lower()), None)
+    if normal is None:
+        return []
+
+    def mana(c: dict) -> resources.Cost | None:
+        text = str(c.get("description", "")).split(":", 1)[-1]
+        sym = re.findall(r"\{[^}]+\}", text.split("(")[0])
+        return resources.parse("".join(sym)) if sym else None
+    base = mana(normal)
+    if base is None:
+        return []
+    dearer = [c for c in ctx.choices if c is not normal and (mana(c) is not None and mana(c).total > base.total)]
+    if not dearer or not resources.payable(base, resources.read(ctx, hand=True), resources.floating(ctx)):
+        return []
+    names = ", ".join(str(c.get("description", "")).split(":", 1)[0] for c in dearer)
+    return [spec.rec({"choice": choice_key(normal)}, 30.0, f"alternative cost: the normal cost ({base.total} mana) is "
+                     f"payable and cheaper than {names}", csi_level=3)]

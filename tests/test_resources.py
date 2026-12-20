@@ -213,3 +213,20 @@ def test_kinnan_untap_plan_counts_one_extra_a_tap_not_one_a_unit():
     assert plan([kinnan, nyx, SOL], 7) == "sol" and plan([kinnan, nyx, SOL], 8) is None
     assert plan([kinnan, signet, ota], 3) == "sg,o" and plan([kinnan, signet, ota], 4) is None
     assert plan([kinnan, signet, ota, SOL], 4) == "sg,o,sol"
+
+
+def test_spirit_guides_in_hand_pay_last_and_never_for_themselves():
+    """tr-m1-s5 g01-e236 Sisay row 37: Rhystic Study ({2}{U}) with Command Tower and Exotic Orchard untapped and
+    Elvish Spirit Guide in hand went with no plan; the engine's auto-pay never exiles a guide and rolled the cast back.
+    The explicit plan names the guide by its card id in hand, only when the battlefield falls short."""
+    tower = P("ct", "Command Tower", ["{T}: Add one mana of any color in your commander's color identity."],
+              is_land=True)
+    esg = NS(id="h1", name="Elvish Spirit Guide")
+    c = ctx([tower, TROP])
+    c.view.hand = [esg]
+    c.view.me.commanders = []
+    assert rs.explicit_plan(c, "{1}{U}") is not None and "h1" not in rs.explicit_plan(c, "{1}{U}").split(",")
+    assert set(rs.explicit_plan(c, "{2}{U}").split(",")) == {"ct", "t:1", "h1"} or \
+        set(rs.explicit_plan(c, "{2}{U}").split(",")) == {"ct", "t:0", "h1"}
+    assert rs.explicit_plan(c, "{2}{G}{G}", exclude=["Elvish Spirit Guide"]) is None
+    assert rs.read(c) == rs.read(c, hand=False) and len(rs.read(c, hand=True)) == len(rs.read(c)) + 1

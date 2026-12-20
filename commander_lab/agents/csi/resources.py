@@ -466,10 +466,27 @@ def fetch_source(ctx: Any, p: Any) -> Source | None:
                   prompt=len(out) > 1)
 
 
+HAND_GUIDES = {"Elvish Spirit Guide": "G", "Simian Spirit Guide": "R"}
+
+
+def hand_sources(ctx: Any, exclude: Iterable[str] = ()) -> list[Source]:
+    """Spirit guides in hand: 'Exile this card from your hand: Add {G}' ({R}), one-shot sources the mana_plan names by
+    the card's id (XMage activates the ability from the hand zone; the bridge's auto-pay never does). Ranked last:
+    a guide is spent only when nothing on the battlefield pays (tr-m1-s5 g01-e236 Sisay row 37: Rhystic Study with
+    Command Tower and Exotic Orchard untapped went with no plan; the engine's auto-pay found two mana and rolled the
+    cast back, then the guide itself was cast for {2}{G})."""
+    ex = {str(x) for x in exclude}
+    return [Source(id=str(h.id), name=h.name, entry=str(h.id), units=(frozenset(HAND_GUIDES[h.name]),),
+                   group=str(h.id), sac=True, rank=(9,))
+            for h in getattr(ctx.view, "hand", None) or [] if h.name in HAND_GUIDES and str(h.id) not in ex
+            and h.name not in ex]
+
+
 def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: bool = False,
-         fetch: bool = False, skip: Callable[[Any], bool] | None = None) -> list[Source]:
+         fetch: bool = False, skip: Callable[[Any], bool] | None = None, hand: bool = False) -> list[Source]:
     """Our usable mana sources now: untapped permanents (``tapped``: tapped ones too, for next-turn counts), the
-    facts above applied. ``exclude``: permanent ids or names left out (the permanent being paid for)."""
+    facts above applied. ``exclude``: permanent ids or names left out (the permanent being paid for). ``hand``:
+    spirit guides in hand too (hand_sources)."""
     view = ctx.view
     ex = {str(x) for x in exclude}
     creatures = sum(1 for q in view.me.battlefield if q.is_creature)
@@ -488,6 +505,8 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
         out += got
     if relic:
         out += relic_sources(ctx, now=not tapped, ouphe=ouphe)
+    if hand and not tapped:
+        out += hand_sources(ctx, exclude=ex)
     return out
 
 
@@ -914,7 +933,7 @@ def explicit_plan(ctx: Any, cost: str | Cost, *, exclude: Iterable[str] = (), ab
     c = parse(cost)
     if not c.total:
         return None
-    p = pay(c, read(ctx, exclude=exclude), floating(ctx) if with_pool else None, keep=keep, ability=ability,
+    p = pay(c, read(ctx, exclude=exclude, hand=True), floating(ctx) if with_pool else None, keep=keep, ability=ability,
             legendary=legendary, creature_ability=creature_ability, any_colour=any_colour)
     return plan_of(p) if p is not None else None
 

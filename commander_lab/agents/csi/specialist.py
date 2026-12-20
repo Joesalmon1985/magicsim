@@ -99,6 +99,11 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
+            from . import payment
+            alt = payment.alternative_cost(self, ctx)
+            if alt:
+                return alt
         if ctx.kind == "choose_ability":
             # every deck: a dual's colour that keeps the rest of the cost payable (colour_pay.py, hg2 game 3)
             from . import colour_pay
