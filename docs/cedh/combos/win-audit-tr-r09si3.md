@@ -1,6 +1,6 @@
 # Independent win audit: summary
 
-Games read: 24. Run time 15 s. Source: runs/tr-r09si2.
+Games read: 24. Run time 11 s. Source: runs/tr-r09si3.
 This file holds counts only (no hands, libraries or per-deal lines). The positions are in the SPOILERS file next to it.
 
 Unit: one (seat, round). A win is *taken* when that seat wins the game in that round. *Certain*: the catalogue line uses only deterministic
