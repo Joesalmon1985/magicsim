@@ -83,11 +83,14 @@ def test_a_single_object_is_not_a_run():
 
 
 def test_a_run_aimed_at_us_is_asked_object_by_object():
-    at = lambda who: dict(SELVALA, targets=[{"name": f"Birds of Paradise (0/1) ({who})", "id": "p9"}])
+    ping = {"name": "Mount Doom", "owner": "Bob", "ability_text": "It deals 1 damage to target creature or player."}
+    at = lambda who, it=ping: dict(it, targets=[{"name": f"Birds of Paradise (0/1) ({who})", "id": "p9"}])
     assert pick(req([TUTOR], stack=[at("Cy's")] * 3)).rule == "run"
     assert pick(req([TUTOR], stack=[at("Cy's"), at("Cy's"), at("yours")])) is None
-    assert pick(req([TUTOR], stack=[dict(SELVALA, targets=[{"name": "Alice"}])] * 3)) is None
+    assert pick(req([TUTOR], stack=[dict(ping, targets=[{"name": "Alice"}])] * 3)) is None
     assert pick(req(stack=[at("yours")] * 3), goldfish=False) is None
+    # Selvala's trigger names the creature that entered; it targets nothing (the owner's 128-trigger flood)
+    assert pick(req([TUTOR], stack=[at("yours", SELVALA)] * 128)).run == 128
 
 
 # ---- the end step before our turn --------------------------------------------------------------------------------------

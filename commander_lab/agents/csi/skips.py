@@ -81,8 +81,8 @@ def run_length(stack: list[dict[str, Any]]) -> int:
 def _aimed_at_us(it: dict[str, Any], me: str) -> bool:
     """An opposing object that targets us or something of ours: copies of one ability can differ in their targets, so a
     run with such an object is not one question asked many times."""
-    if _owner(it) == me:
-        return False
+    if _owner(it) == me or "target" not in str(it.get("ability_text") or it.get("rules") or "").lower():
+        return False                          # the bridge also lists what a trigger refers to (Selvala: the creature)
     return any(str(t.get("name") if isinstance(t, dict) else t).replace("\u2019", "'").endswith((me, "(yours)", f"({me}'s)"))
                for t in it.get("targets") or [])
 
