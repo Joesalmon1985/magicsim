@@ -107,17 +107,15 @@ on Chord of Calling in the draw step, and passed again with the loop still marke
    (line 980-981). `sisay_dev._upkeep_veto` (1058-1078) protects only a planned fetch or cast, and the plan step was
    empty, so nothing stopped Chord of Calling in the draw step.
 
-**Engine finding (M4 agent, 20 Dec, reproduced on the current build from the #747 and #788 boards).** The engine
-itself does not list Emiel's blink or Mount Doom's ping at #747: XMage does not apply Agatha's Soul Cauldron's "spend
-mana as though it were mana of any colour" to Selvala's {G}. So the pilot model was not the only gap: the engine's
-handling of the Cauldron for creature mana-ability costs has to be checked first (a card-implementation bug in the
-mage-bench fork, to be fixed with an engine patch and a Java test, or, if XMage's rules reading is right, the pilot must
-plan around it). The search also has to leave a mana that keeps Emiel offerable: at #744 it spent 5 of the 6 floating
-mana and the engine left W, after which Emiel was no longer listed.
+**Unconfirmed engine observation (20 Dec).** At #747 the engine's playable list shows neither Emiel's blink nor Mount
+Doom's ping. An earlier version of this note said XMage does not apply the Cauldron to Selvala's {G}. That was
+not proved: a playable list that leaves the blink out can also mean the engine does not count mana behind a mana
+ability that itself costs mana. The combo audit of 21 Dec settles it from the card code and an engine test.
+At #744 the search spent 5 of the 6 floating mana and the engine left W, after which Emiel was no longer listed.
 
 **Fix.**
-0. Check the engine: does the Cauldron let any mana pay a creature's mana ability's {G} (rule 609.4c and the card's
-   rulings)? If XMage is wrong, an engine patch with a Java test; then the pilot model.
+0. Check the engine: does the Cauldron let any mana pay Selvala's {G} when she is activated, and does the playable
+   list count that mana? If the engine is wrong, an engine patch with a Java test; then the pilot model.
 1. Pass `any_colour` to the payment model for creature-ability costs (Selvala's {G}, Sisay's WUBRG) when the Cauldron
    is on Sisay's battlefield and not switched off by Collector Ouphe; predict the engine's leftover mana rather than
    assuming a kept G.

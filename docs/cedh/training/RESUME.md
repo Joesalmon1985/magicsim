@@ -26,7 +26,7 @@ any further architecture step:
 1. **I-047 F-key skips** (engine patch 0015 plus a deterministic skip policy per deck): running tonight on
    wip/arch-mig (target tag tp-b10sk). Check its report and the AUDIT.md resume note first.
 2. **I-048** Kinnan: Prophet of Distortion as a draw outlet.
-3. **I-049** Sisay: Agatha's Soul Cauldron for Selvala's {G} (engine first: XMage does not apply it), the search's
+3. **I-049** Sisay: Agatha's Soul Cauldron for Selvala's {G} (engine behaviour unconfirmed; check first), the search's
    leftover mana, Mount Doom's own mana, no draw-step spells that spend a live loop's mana.
 4. **I-050** Kinnan: the stale 300-interaction dig limit; a held finisher sends the loop back to drawing; owner's
    rule: with the deck drawn and unbounded mana, clear blockers with Hullbreaker Horror, then attack.
