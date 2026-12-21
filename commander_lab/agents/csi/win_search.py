@@ -40,6 +40,7 @@ MAX_NODES = 900                 # positions expanded a proof (a count, so replay
 TREASURES = 40                  # Treasures made at once by a one-shot converter: two for a dig, 18 digs a library pass
 TREASURES_ANY = 8               # this many any-colour one-shots in play count as coloured mana for every need left
 X_MARGIN = 5                    # over the lethal X
+X_WORTH = 6                     # mana of X that costs as much time as casting one more attacker
 LIFE_FLOOR = 1
 
 
@@ -471,7 +472,23 @@ def _enters_as_copy(card: dict) -> bool:
 
 
 def finish(pos: Pos) -> tuple[list[Step], int, str] | None:
-    """The steps from here (casts of attackers, then the finisher at X) that kill every opponent this turn."""
+    """The steps from here (casts of attackers, then the finisher at X) that kill every opponent this turn: with an X that
+    tramples over every blocker, or, when that is cheaper, one that only covers a life total (enough attackers get past)."""
+    opps = [o for o in pos.opps if getattr(o, "alive", True) and o.life > 0]
+    if not opps:
+        return None
+    from . import combat
+    full = max(int(o.life) + sum(max(0, int(b.toughness or 0)) for b in combat.blockers_of(o)) for o in opps) + X_MARGIN
+    low = max(int(o.life) for o in opps) + X_MARGIN
+    got = _finish_at(pos, full)
+    if full - low > X_WORTH and (got is None or got[1] > low):
+        cheap = _finish_at(pos, low)
+        if cheap is not None and (got is None or cheap[1] + X_WORTH * len(cheap[0]) < got[1] + X_WORTH * len(got[0])):
+            return cheap
+    return got
+
+
+def _finish_at(pos: Pos, least: int) -> tuple[list[Step], int, str] | None:
     if not pos.inf or pos.hate.no_attack or pos.hate.unknown:
         return None
     from . import combat
@@ -481,7 +498,7 @@ def finish(pos: Pos) -> tuple[list[Step], int, str] | None:
         return None
     name, f = fin
     walls = {o.name: combat.blockers_of(o) for o in opps}
-    x = max([f.min_x] + [int(o.life) + sum(max(0, int(b.toughness or 0)) for b in walls[o.name]) for o in opps]) + X_MARGIN
+    x = max(f.min_x + X_MARGIN, least)
     if not castable_now(pos, name, x):
         return None
     # the coloured part of its cost: sources that are no attackers first
