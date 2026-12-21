@@ -402,3 +402,13 @@ def test_attackers_left_out_never_leave_the_rest_unpaid():
     assert "Stonework Packbeast" in names and names.index("Stonework Packbeast") < names.index(NYX)
     p.hand = tuple(n for n in p.hand if n != "Stonework Packbeast")
     assert W.prove(p) is None
+
+
+def test_a_clone_the_dig_found_never_copies_our_legend():
+    p = board(ENGINE + ("Trophy Mage",), pool={"C": 60})
+    act = win_exec.Act({}, "", W.Step("dig", KINNAN, picks=("Stonework Packbeast",)))
+    ch = [{"id": "p1", "name": KINNAN, "target_type": "permanent", "power": "2"}]
+    ask = context(p, "Select an artifact or creature", "target", ch)
+    assert win_exec.answer(ask, act, p, [])[0] == {"choice": "no"}
+    ch.append({"id": "p6", "name": "Trophy Mage", "target_type": "permanent", "power": "2"})
+    assert win_exec.answer(ask, act, p, [])[0] == {"choice": "p6"}

@@ -401,6 +401,16 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         c = _by_name(ctx, step.picks)
         if c is not None:
             return {"choice": choice_key(c)}, f"dig takes {c.get('name')}"
+        if any(c.get("target_type") == "permanent" for c in ctx.choices):
+            # a clone the dig put into play: never a second legend of ours, which would cost us the first
+            def worth(c: dict) -> tuple:
+                e = pos.card(str(c.get("name")))
+                return (not W.roles(e) & {"outlet", "converter"}, not W._has(pos, str(c.get("name")), "trample"),
+                        "Creature" not in (e.get("types") or []), -W._num(c.get("power")), str(c.get("name")))
+            mine = {p.name for p in pos.bf}
+            ok = [c for c in ctx.choices if not ("Legendary" in (pos.card(str(c.get("name"))).get("supertypes") or []) and c.get("name") in mine)]
+            c = min(ok, key=worth) if ok else None
+            return ({"choice": choice_key(c)}, f"copies {c.get('name')}") if c is not None else ({"choice": "no"}, "copies nothing")
         # nothing the line waits for: a body that attacks, a trampler first
         bodies = [c for c in ctx.choices if "Creature" in (pos.card(str(c.get("name"))).get("types") or [])
                   and not W._no_body(pos.card(str(c.get("name")))) and not W._enters_as_copy(pos.card(str(c.get("name"))))]
