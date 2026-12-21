@@ -1,0 +1,15 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Mount Doom exiled: Splendor in play decks the table"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Birds of Paradise", "Gleaming Splendor"]
+exile = ["Mount Doom"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

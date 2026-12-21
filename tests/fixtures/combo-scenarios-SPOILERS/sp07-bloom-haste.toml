@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Emiel blinks Bloom Tender with Samut (no Derevi in play); Sisay finds Derevi and Doom"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Samut, Hazoret's Champion", "Bloom Tender", "Smothering Tithe", "Deathrite Shaman", "Gran-Gran"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

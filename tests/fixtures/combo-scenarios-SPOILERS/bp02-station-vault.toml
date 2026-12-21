@@ -1,0 +1,17 @@
+line = "audit_bluefarm"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Mana Vault in the same role, Oracle still in the library"
+[position.BlueFarm]
+life = 30
+battlefield = ["City of Brass", "Plateau", "Mana Vault"]
+hand = ["Underworld Breach", "Grinding Station"]
+graveyard = ["Windswept Heath"]
+library_size = 80
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

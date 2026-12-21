@@ -1,0 +1,17 @@
+line = "audit_kinnan"
+level = 1
+expect = "win"
+own_turns = 1
+note = "No Kinnan in play: Nyxbloom + Grim (9 for 4) + Prophet"
+[position.Kinnan]
+life = 40
+battlefield = ["Nyxbloom Ancient", "Grim Monolith", "Prophet of Distortion"]
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]

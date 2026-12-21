@@ -1,0 +1,15 @@
+line = "audit_kinnan"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Collector Ouphe: Basalt's abilities are off"
+[position.Kinnan]
+life = 40
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Prophet of Distortion"]
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40
+battlefield = ["Collector Ouphe"]

@@ -1,0 +1,16 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Five creatures and Training Grounds"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Oboro Breezecaller", "Pia, Aether Ascetic", "Valley Floodcaller", "Training Grounds", "Gaea's Cradle", "Talon Gates of Madara", "Tropical Island"]
+tapped = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Pia, Aether Ascetic", "Valley Floodcaller", "Tropical Island"]
+sick = ["Oboro Breezecaller"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

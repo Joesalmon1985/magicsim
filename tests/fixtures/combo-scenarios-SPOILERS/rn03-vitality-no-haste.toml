@@ -1,0 +1,15 @@
+line = "audit_rogthras"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Fresh Squirrels are sick: one doubling only"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "The Unbeatable Squirrel Girl", "Enduring Vitality", "Tropical Island", "Squirrel Token", "Squirrel Token"]
+sick = ["The Unbeatable Squirrel Girl", "Squirrel Token", "Squirrel Token"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

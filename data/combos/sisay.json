@@ -1,0 +1,2207 @@
+{
+ "schema": 1,
+ "deck": "sisay",
+ "commander": [
+  "Sisay, Weatherlight Captain"
+ ],
+ "source": "decks/benchmark/cedh-pod-v1/sisay.txt",
+ "facts": {
+  "INF_C": "unbounded colourless/generic mana this phase",
+  "INF_ANY": "unbounded mana of every colour, implies generic",
+  "INF_G": "unbounded green, implies generic but not {C}",
+  "INF_U": "unbounded blue, same",
+  "INF_W": "white",
+  "INF_B": "black",
+  "INF_R": "red",
+  "INF_ABIL": "unbounded mana usable only for activated abilities of creatures",
+  "HASTE_ABIL": "own creatures may use {T} abilities at once",
+  "DRAW_ALL": "the whole library can be drawn this turn",
+  "TUTOR_ALL": "every legendary permanent can be put onto the battlefield",
+  "INF_STORM": "unbounded number of own spell casts",
+  "WIN": "the game is won this turn"
+ },
+ "cards": {
+  "Sisay, Weatherlight Captain": {
+   "mv": 3,
+   "cost": "{2}{W}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "W",
+   "roles": [
+    "consumer:coloured_mana",
+    "provider:board_presence",
+    "provider:tutor"
+   ]
+  },
+  "Bayou": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[BG]"
+    }
+   ]
+  },
+  "Boseiju, Who Endures": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "City of Brass": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 1
+    }
+   ]
+  },
+  "Command Tower": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Exotic Orchard": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "colours of opponents' lands"
+    }
+   ]
+  },
+  "Flooded Strand": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Forbidden Orchard": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "gives an opponent a 1/1 Spirit"
+    }
+   ]
+  },
+  "Gaea's Cradle": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "N"
+    }
+   ]
+  },
+  "Gemstone Caverns": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C",
+     "note": "any colour with a luck counter"
+    }
+   ]
+  },
+  "Mana Confluence": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 1
+    }
+   ]
+  },
+  "Marsh Flats": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Misty Rainforest": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Mount Doom": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "consumer:coloured_mana",
+    "provider:clear_blockers",
+    "provider:coloured_mana",
+    "provider:lethal"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[BR]",
+     "life": 1
+    }
+   ]
+  },
+  "Otawara, Soaring City": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Plateau": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WR]"
+    }
+   ]
+  },
+  "Polluted Delta": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Savannah": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WG]"
+    }
+   ]
+  },
+  "Scalding Tarn": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Starting Town": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 1
+    }
+   ],
+   "etb_tapped_after_turn": 3
+  },
+  "Taiga": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[RG]"
+    }
+   ]
+  },
+  "Tarnished Citadel": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 3
+    }
+   ]
+  },
+  "Tropical Island": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Tundra": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WU]"
+    }
+   ]
+  },
+  "Underground Sea": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[UB]"
+    }
+   ]
+  },
+  "Verdant Catacombs": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Volcanic Island": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[UR]"
+    }
+   ]
+  },
+  "Windswept Heath": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Wooded Foothills": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Avacyn's Pilgrim": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "W"
+    }
+   ]
+  },
+  "Birds of Paradise": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Bloom Tender": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "K",
+     "note": "one of each colour among own permanents"
+    }
+   ]
+  },
+  "Colossal Skyturtle": {
+   "mv": 7,
+   "cost": "{4}{G}{G}{U}",
+   "types": [
+    "enchantment",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "UG",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:spell_recursion"
+   ]
+  },
+  "Deadpool, Trading Card": {
+   "mv": 4,
+   "cost": "{2}{B}{R}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "BR",
+   "roles": [
+    "provider:board_presence",
+    "provider:copy",
+    "provider:power"
+   ]
+  },
+  "Deathrite Shaman": {
+   "mv": 1,
+   "cost": "{B/G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "BG",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:lethal"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "not a mana ability: exiles a land card from a graveyard, uses the stack"
+    }
+   ]
+  },
+  "Derevi, Empyrial Tactician": {
+   "mv": 3,
+   "cost": "{G}{W}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "WUG",
+   "roles": [
+    "provider:untap"
+   ]
+  },
+  "Elvish Spirit Guide": {
+   "mv": 3,
+   "cost": "{2}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": false,
+     "out": "G",
+     "zone": "hand",
+     "sac": true
+    }
+   ]
+  },
+  "Emiel the Blessed": {
+   "mv": 4,
+   "cost": "{2}{W}{W}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "W",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:blink",
+    "provider:untap"
+   ]
+  },
+  "Enduring Vitality": {
+   "mv": 3,
+   "cost": "{1}{G}{G}",
+   "types": [
+    "enchantment",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "grants": "Creatures you control have {T}: one mana of any colour (summoning sickness applies)"
+  },
+  "Ertai Resurrected": {
+   "mv": 4,
+   "cost": "{2}{U}{B}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "UB",
+   "roles": [
+    "protection",
+    "provider:clear_blockers"
+   ]
+  },
+  "Esper Sentinel": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "artifact",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Gran-Gran": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "U",
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Ignoble Hierarch": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[BRG]"
+    }
+   ]
+  },
+  "Ioreth of the Healing House": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "U",
+   "roles": [
+    "provider:untap"
+   ]
+  },
+  "Kinnan, Bonder Prodigy": {
+   "mv": 2,
+   "cost": "{G}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "UG",
+   "roles": [
+    "consumer:coloured_mana",
+    "provider:coloured_mana",
+    "provider:tutor"
+   ],
+   "human": true
+  },
+  "Lavinia, Azorius Renegade": {
+   "mv": 2,
+   "cost": "{W}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "WU",
+   "roles": [
+    "hate"
+   ]
+  },
+  "Lotho, Corrupt Shirriff": {
+   "mv": 2,
+   "cost": "{W}{B}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "WB",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:tokens"
+   ]
+  },
+  "Magda, Brazen Outlaw": {
+   "mv": 2,
+   "cost": "{1}{R}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "R",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:tokens",
+    "provider:tutor"
+   ]
+  },
+  "Marvin, Murderous Mimic": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact",
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:ability_copy"
+   ]
+  },
+  "Mockingbird": {
+   "mv": 1,
+   "cost": "{X}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:copy"
+   ]
+  },
+  "Noble Hierarch": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GWU]"
+    }
+   ]
+  },
+  "Ragavan, Nimble Pilferer": {
+   "mv": 1,
+   "cost": "{R}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "R",
+   "roles": [
+    "provider:tokens"
+   ]
+  },
+  "Samut, Hazoret's Champion": {
+   "mv": 2,
+   "cost": "{1}{R}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "R",
+   "roles": [
+    "provider:haste"
+   ]
+  },
+  "Selvala, Heart of the Wilds": {
+   "mv": 3,
+   "cost": "{1}{G}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:draw"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "P",
+     "cost": "{G}",
+     "note": "any combination of colours; P = greatest power among own creatures"
+    }
+   ]
+  },
+  "Shang-Chi, Master of Kung Fu": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:haste"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "**",
+     "restrict": "creature_abilities",
+     "note": "both of one colour; Kinnan's extra mana is unrestricted"
+    }
+   ]
+  },
+  "Spider-Woman, Stunning Savior": {
+   "mv": 2,
+   "cost": "{1}{W/U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "WU",
+   "roles": [
+    "hate"
+   ]
+  },
+  "Tataru Taru": {
+   "mv": 2,
+   "cost": "{1}{W}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "W",
+   "roles": [
+    "provider:draw",
+    "provider:tokens"
+   ]
+  },
+  "The Cabbage Merchant": {
+   "mv": 3,
+   "cost": "{2}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:tokens"
+   ],
+   "mana": [
+    {
+     "tap": false,
+     "out": "*",
+     "note": "tap two untapped Foods"
+    }
+   ]
+  },
+  "The Queen of Dale": {
+   "mv": 2,
+   "cost": "{1}{W}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "W",
+   "roles": [
+    "provider:tokens"
+   ]
+  },
+  "Abrupt Decay": {
+   "mv": 2,
+   "cost": "{B}{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "BG",
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "An Offer You Can't Refuse": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Chord of Calling": {
+   "mv": 3,
+   "cost": "{X}{G}{G}{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Cyclonic Rift": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "Deflecting Swat": {
+   "mv": 3,
+   "cost": "{2}{R}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "R",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Demonic Tutor": {
+   "mv": 2,
+   "cost": "{1}{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Dismember": {
+   "mv": 3,
+   "cost": "{1}{B/P}{B/P}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "Eladamri's Call": {
+   "mv": 2,
+   "cost": "{G}{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "WG",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Enlightened Tutor": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Fierce Guardianship": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Flusterstorm": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Force of Will": {
+   "mv": 5,
+   "cost": "{3}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Green Sun's Zenith": {
+   "mv": 1,
+   "cost": "{X}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Legolas's Quick Reflexes": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:untap"
+   ]
+  },
+  "Mental Misstep": {
+   "mv": 1,
+   "cost": "{U/P}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Mindbreak Trap": {
+   "mv": 4,
+   "cost": "{2}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Pact of Negation": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Redirect Lightning": {
+   "mv": 1,
+   "cost": "{R}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "R",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Silence": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Swan Song": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Vampiric Tutor": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Worldly Tutor": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Agatha's Soul Cauldron": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:ability_copy",
+    "provider:colour_conversion"
+   ]
+  },
+  "Chrome Mox": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "colours of the imprinted card"
+    }
+   ]
+  },
+  "Cryptolith Rite": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "grants": "Creatures you control have {T}: one mana of any colour (summoning sickness applies)"
+  },
+  "Deafening Silence": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "roles": [
+    "hate"
+   ]
+  },
+  "Gleaming Splendor": {
+   "mv": 2,
+   "cost": "{1}{W}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "roles": [
+    "consumer:coloured_mana",
+    "provider:draw",
+    "provider:lethal",
+    "provider:tokens"
+   ]
+  },
+  "Loki's Scepter": {
+   "mv": 3,
+   "cost": "{2}{R}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "R",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:haste"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Lotus Petal": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "sac": true
+    }
+   ]
+  },
+  "Mana Vault": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CCC"
+    }
+   ]
+  },
+  "Mox Amber": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "colours of own legendary creatures and planeswalkers"
+    }
+   ]
+  },
+  "Mox Diamond": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Mystic Remora": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Relic of Legends": {
+   "mv": 3,
+   "cost": "{3}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    },
+    {
+     "tap": false,
+     "out": "*",
+     "tap_other": "legendary creature",
+     "note": "works on a summoning-sick legendary; the creature is not tapped by its own {T} ability, so Kinnan adds nothing in this engine"
+    }
+   ]
+  },
+  "Rhystic Study": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Smothering Tithe": {
+   "mv": 4,
+   "cost": "{3}{W}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:tokens"
+   ]
+  },
+  "Sol Ring": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CC"
+    }
+   ]
+  },
+  "Teferi, Time Raveler": {
+   "mv": 3,
+   "cost": "{1}{W}{U}",
+   "types": [
+    "planeswalker"
+   ],
+   "legendary": true,
+   "colors": "WU",
+   "roles": [
+    "protection",
+    "provider:draw"
+   ]
+  },
+  "Teferi, Who Slows the Sunset": {
+   "mv": 4,
+   "cost": "{2}{W}{U}",
+   "types": [
+    "planeswalker"
+   ],
+   "legendary": true,
+   "colors": "WU",
+   "roles": [
+    "provider:draw",
+    "provider:untap"
+   ]
+  },
+  "Touch the Spirit Realm": {
+   "mv": 3,
+   "cost": "{2}{W}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "Tyvar, Jubilant Brawler": {
+   "mv": 3,
+   "cost": "{1}{B}{G}",
+   "types": [
+    "planeswalker"
+   ],
+   "legendary": true,
+   "colors": "BG",
+   "roles": [
+    "provider:haste",
+    "provider:spell_recursion"
+   ]
+  }
+ },
+ "rules": [
+  {
+   "id": "S-H1",
+   "kind": "haste",
+   "name": "Haste for abilities",
+   "req": [
+    [
+     "bf:Samut, Hazoret's Champion",
+     "bf:Shang-Chi, Master of Kung Fu",
+     "bf:Tyvar, Jubilant Brawler"
+    ]
+   ],
+   "pay": "",
+   "gives": [
+    "fact:HASTE_ABIL"
+   ],
+   "timing": "instant",
+   "notes": "Samut gives real haste; Shang-Chi and Tyvar let creature abilities be used as though hasty. Samut and Shang-Chi are legendary mana value 2, Tyvar 3: all are Sisay targets."
+  },
+  {
+   "id": "S-E1",
+   "kind": "engine",
+   "name": "Emiel blinks Derevi, Derevi untaps a mana source",
+   "req": [
+    "abil:Emiel the Blessed",
+    "inplay_or_castable:Derevi, Empyrial Tactician",
+    "num:cycle>0"
+   ],
+   "cycle": {
+    "pay": 3,
+    "untaps": 1,
+    "filter": "any",
+    "refreshes": [
+     "Derevi, Empyrial Tactician"
+    ]
+   },
+   "pay": "{3}",
+   "gives": [],
+   "gives_from_cycle": true,
+   "timing": "instant",
+   "net": "output of the source (plus Derevi's own tap through Relic, or through Rite/Vitality with haste) minus 3",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "iteration": "{3}: blink Derevi; its enter trigger untaps the source; tap the source",
+   "start_cost": "{3} with the source untapped",
+   "notes": "Source must give 4 or more: Cradle with 4 creatures, Bloom Tender with 4 colours, Selvala with power 5 ({G} back in), Mana Vault with Kinnan (4), Mana Vault or 3-mana source plus Relic tapping Derevi. No haste needed for Derevi or Emiel; the source, if a creature, must not be summoning sick. The two may already be producing INF_C yet untap any coloured source, so colour is never the limit.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-E2",
+   "kind": "engine",
+   "name": "Emiel blinks a mana creature with haste",
+   "req": [
+    "abil:Emiel the Blessed",
+    "fact:HASTE_ABIL",
+    "num:cycle>0"
+   ],
+   "cycle": {
+    "pay": 3,
+    "untaps": 0,
+    "refreshes": [
+     "*mana_creature"
+    ]
+   },
+   "pay": "{3}",
+   "gives": [],
+   "gives_from_cycle": true,
+   "timing": "instant",
+   "net": "Selvala: power - 1 - 3; Bloom Tender: colours - 3; +1 with Kinnan",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "notes": "Selvala needs power 5 (Kinnan: 4, which Emiel itself supplies). Bloom Tender needs 4 colours (Kinnan: 3).",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-E3",
+   "kind": "engine",
+   "name": "Emiel blinks Ioreth with haste",
+   "req": [
+    "abil:Emiel the Blessed",
+    "fact:HASTE_ABIL",
+    "inplay_or_castable:Ioreth of the Healing House",
+    "num:cycle>0"
+   ],
+   "cycle": {
+    "pay": 3,
+    "untaps": 1,
+    "filter": "any",
+    "alt": {
+     "untaps": 2,
+     "filter": "legendary creature"
+    },
+    "refreshes": []
+   },
+   "pay": "{3}",
+   "gives": [],
+   "gives_from_cycle": true,
+   "timing": "instant",
+   "net": "untapped source(s) minus 3",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "notes": "Mode 2 untaps two legendary creatures, for example Selvala and a legendary that taps through Rite.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-E4",
+   "kind": "engine",
+   "name": "Two holders of Ioreth's untap plus a third legendary that makes mana",
+   "req": [
+    "holders_ready:Ioreth of the Healing House>=2",
+    "num:cycle>0"
+   ],
+   "cycle": {
+    "pay": 0,
+    "untaps": 1,
+    "filter": "legendary creature",
+    "not_": [
+     "Ioreth of the Healing House",
+     "Marvin, Murderous Mimic"
+    ],
+    "refreshes": []
+   },
+   "pay": "",
+   "gives": [],
+   "gives_from_cycle": true,
+   "timing": "instant",
+   "net": "output of the third creature each step, no mana spent",
+   "broken_by": [
+    "no_creature_abilities",
+    "no_artifact_abilities"
+   ],
+   "iteration": "Ioreth {T}: untap Marvin and X; tap X; Marvin {T} (Ioreth's ability): untap Ioreth and X; tap X; repeat",
+   "start_cost": "0",
+   "notes": "Holders: Ioreth, Marvin while Ioreth is in play, or a creature with a +1/+1 counter with Ioreth exiled by Cauldron. Both must be legendary and able to {T}. X: Selvala (power - 1), Shang-Chi (2 for creature abilities), or ANY legendary with Relic (even summoning sick) or Rite/Vitality. Sisay herself can be X."
+  },
+  {
+   "id": "S-E5",
+   "kind": "engine",
+   "name": "Kinnan + Smothering Tithe + Gleaming Splendor",
+   "req": [
+    "bf:Kinnan, Bonder Prodigy",
+    "inplay_or_castable:Smothering Tithe",
+    "inplay_or_castable:Gleaming Splendor"
+   ],
+   "pay": "{2}{W}",
+   "gives": [
+    "fact:INF_ANY",
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "net": "two opponents draw, two Treasures, each worth 2 with Kinnan: 4 - 3 = +1, less {2} for each draw an opponent pays for",
+   "broken_by": [
+    "no_artifact_abilities"
+   ],
+   "notes": "Also draws the opponents' libraries out: a win by itself. Opponents can stop it only with mana to pay {2} per draw, or interaction."
+  },
+  {
+   "id": "S-E6",
+   "kind": "engine",
+   "name": "Emiel + Derevi + Magda + Relic + Kinnan",
+   "req": [
+    "abil:Emiel the Blessed",
+    "inplay_or_castable:Derevi, Empyrial Tactician",
+    "bf:Magda, Brazen Outlaw",
+    "bf:Relic of Legends",
+    "bf:Kinnan, Bonder Prodigy"
+   ],
+   "pay": "{3}",
+   "gives": [
+    "fact:INF_ANY"
+   ],
+   "timing": "instant",
+   "net": "Relic taps Derevi (1) and Magda (1, plus a Treasure worth 2): 4 - 3 = +1",
+   "broken_by": [
+    "no_artifact_abilities",
+    "no_creature_abilities"
+   ],
+   "notes": "Untapped Magda each cycle. Five Treasures also tutor any artifact into play.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-C1",
+   "kind": "converter",
+   "name": "Agatha's Soul Cauldron pays creature abilities with any mana",
+   "req": [
+    "bf:Agatha's Soul Cauldron",
+    "fact:INF_C"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_ABIL"
+   ],
+   "timing": "instant",
+   "broken_by": [],
+   "notes": "Static, works while tapped. Covers Sisay, Emiel, Selvala's {G} and Kinnan. Does NOT cover Mount Doom, Splendor, spells or Emiel's {G/W} trigger payment."
+  },
+  {
+   "id": "S-C2",
+   "kind": "converter",
+   "name": "Emiel + Derevi untapping coloured sources",
+   "req": [
+    "abil:Emiel the Blessed",
+    "inplay_or_castable:Derevi, Empyrial Tactician",
+    [
+     "fact:INF_C",
+     "fact:INF_ABIL",
+     "fact:INF_G"
+    ],
+    "num:own_colour_sources>=5"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_ANY"
+   ],
+   "timing": "instant",
+   "net": "3 of anything for one untap of a chosen coloured source",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "notes": "Each colour needs its own source, or one source of any colour. City of Brass and Confluence cost life each time; prefer Bloom Tender, Birds or duals.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-T0",
+   "kind": "tutor",
+   "name": "Sisay's ability, repeated",
+   "req": [
+    "bf:Sisay, Weatherlight Captain",
+    [
+     "fact:INF_ANY",
+     "fact:INF_ABIL"
+    ]
+   ],
+   "pay": "{W}{U}{B}{R}{G}",
+   "finds": {
+    "legendary": true,
+    "permanent": true,
+    "mv_below": "sisay_power"
+   },
+   "to": "battlefield",
+   "unlimited": true,
+   "gives": [
+    "fact:TUTOR_ALL"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "search_stolen",
+    "no_creature_abilities"
+   ],
+   "notes": "No tap: works the turn Sisay arrives. Power is 2 plus colours among other own legendaries. From nothing: Ragavan (R) and Gran-Gran (U) make 4, then Derevi (3) makes 6, then Emiel (4). Mount Doom, Cradle and Mox Amber are mana value 0. Relic, Rite, Splendor and Tithe are not legendary.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-T1",
+   "kind": "tutor",
+   "name": "Kinnan's dig",
+   "req": [
+    "bf:Kinnan, Bonder Prodigy",
+    "fact:INF_ANY"
+   ],
+   "pay": "{5}{G}{U}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "nonhuman": true
+   },
+   "to": "battlefield",
+   "unlimited": true,
+   "gives": [],
+   "timing": "instant",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-T2",
+   "kind": "tutor",
+   "name": "Chord of Calling",
+   "req": [
+    "hand:Chord of Calling"
+   ],
+   "pay": "{X}{G}{G}{G}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield",
+   "convoke": true,
+   "gives": [],
+   "timing": "instant",
+   "broken_by": [
+    "search_stolen"
+   ]
+  },
+  {
+   "id": "S-T3",
+   "kind": "tutor",
+   "name": "Green Sun's Zenith",
+   "req": [
+    "hand:Green Sun's Zenith"
+   ],
+   "pay": "{X}{G}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X",
+    "colors": "G"
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Finds Derevi, Selvala, Bloom Tender, Shang-Chi, Kinnan, Enduring Vitality."
+  },
+  {
+   "id": "S-T4",
+   "kind": "tutor",
+   "name": "Demonic Tutor",
+   "req": [
+    "hand:Demonic Tutor"
+   ],
+   "pay": "{1}{B}",
+   "finds": {},
+   "to": "hand",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ]
+  },
+  {
+   "id": "S-T5",
+   "kind": "tutor",
+   "name": "Eladamri's Call",
+   "req": [
+    "hand:Eladamri's Call"
+   ],
+   "pay": "{G}{W}",
+   "finds": {
+    "types": [
+     "creature"
+    ]
+   },
+   "to": "hand",
+   "gives": [],
+   "timing": "instant",
+   "broken_by": [
+    "search_stolen"
+   ]
+  },
+  {
+   "id": "S-T6",
+   "kind": "tutor",
+   "name": "Vampiric / Worldly / Enlightened Tutor",
+   "req": [
+    [
+     "hand:Vampiric Tutor",
+     "hand:Worldly Tutor",
+     "hand:Enlightened Tutor"
+    ]
+   ],
+   "pay": "",
+   "finds": {},
+   "to": "library_top",
+   "gives": [],
+   "timing": "instant",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Library top: needs a draw this turn (Tataru, Selvala, Gran-Gran, Splendor) to count."
+  },
+  {
+   "id": "S-D1",
+   "kind": "draw",
+   "name": "Emiel blinks Tataru Taru",
+   "req": [
+    "abil:Emiel the Blessed",
+    "inplay_or_castable:Tataru Taru",
+    [
+     "fact:INF_C",
+     "fact:INF_ANY",
+     "fact:INF_ABIL"
+    ]
+   ],
+   "pay": "{3}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "draw_punished",
+    "no_creature_abilities"
+   ],
+   "notes": "One card per {3}; Tataru is a legendary mana value 2, so Sisay finds it.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-D2",
+   "kind": "draw",
+   "name": "Emiel blinks the strictly largest creature under Selvala",
+   "req": [
+    "abil:Emiel the Blessed",
+    "bf:Selvala, Heart of the Wilds",
+    "num:largest_is_blinkable>0",
+    [
+     "fact:INF_C",
+     "fact:INF_ANY",
+     "fact:INF_ABIL"
+    ]
+   ],
+   "pay": "{3}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "draw_punished",
+    "no_creature_abilities"
+   ],
+   "notes": "Power must exceed every other creature on the table, opponents' included (Sisay usually qualifies, being larger than Emiel).",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "S-F1",
+   "kind": "finisher",
+   "name": "Mount Doom untapped by blinking Derevi",
+   "req": [
+    "abil:Emiel the Blessed",
+    "inplay_or_castable:Derevi, Empyrial Tactician",
+    "bf:Mount Doom",
+    "fact:INF_ANY"
+   ],
+   "pay": "{3}{1}{B}{R}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "notes": "Each cycle: Doom {1}{B}{R},{T}: 1 damage to each opponent; Emiel {3}: blink Derevi, untap Doom. Six mana a point, at least two of it B and R. Repeat the highest opposing life total. Damage, not combat: blockers are irrelevant; works on any turn at instant speed; no summoning sickness (land; Emiel and Derevi do not tap)."
+  },
+  {
+   "id": "S-F2",
+   "kind": "finisher",
+   "name": "Mount Doom untapped by Ioreth",
+   "req": [
+    "fact:HASTE_ABIL",
+    "abil:Emiel the Blessed",
+    "inplay_or_castable:Ioreth of the Healing House",
+    "bf:Mount Doom",
+    "fact:INF_ANY"
+   ],
+   "pay": "{3}{1}{B}{R}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "notes": "Emiel blinks Ioreth (haste needed), Ioreth untaps Doom."
+  },
+  {
+   "id": "S-F3",
+   "kind": "finisher",
+   "name": "Mount Doom with three Ioreth holders",
+   "req": [
+    "holders_ready:Ioreth of the Healing House>=3",
+    "bf:Mount Doom",
+    "fact:INF_ANY"
+   ],
+   "pay": "{1}{B}{R}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "notes": "Two holders keep each other and the third untapped with mode 2; the third untaps Doom with mode 1. With only two holders the loop cannot spare a tap for Doom: see SN-3."
+  },
+  {
+   "id": "S-F4",
+   "kind": "finisher",
+   "name": "Gleaming Splendor decks the table",
+   "req": [
+    "inplay_or_castable:Gleaming Splendor",
+    [
+     "fact:INF_ANY",
+     "fact:INF_W"
+    ]
+   ],
+   "pay": "{2}{W}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "notes": "Two target opponents draw, repeated; three libraries of about 90 need about 140 activations; spread the targets so at most one card falls to you. No Mount Doom, no untapper, no attack. Splendor is not legendary: draw or tutor for it (Demonic, Enlightened, or S-D1)."
+  }
+ ],
+ "hate": {
+  "Collector Ouphe": {
+   "tags": [
+    "no_artifact_abilities"
+   ],
+   "effect": "Activated abilities of artifacts can't be activated, mana abilities included.",
+   "breaks": "Basalt, Grim, Mana Vault, Sol Ring, moxen, Packbeast, Treasure Vault, Moonsilver Key, Relic, Cauldron's exile ability, Marvin (artifact creature)",
+   "does_not_break": "Nonartifact creatures, Prophet, Thrasios, Kinnan's and Sisay's abilities, Mount Doom"
+  },
+  "Deafening Silence": {
+   "tags": [
+    "one_noncreature_spell"
+   ],
+   "effect": "Each player casts at most one noncreature spell a turn.",
+   "breaks": "Every Hullbreaker rock loop, multi-spell chains",
+   "does_not_break": "Kinnan + Basalt already in play; creature spells (Packbeast, Metamorph, Clever Impersonator, Hullbreaker); one Finale"
+  },
+  "Lavinia, Azorius Renegade": {
+   "tags": [
+    "noncreature_mv_cap",
+    "free_spells_countered"
+   ],
+   "effect": "Its controller's opponents can't cast noncreature spells of mana value above their land count; a spell cast with no mana spent is countered.",
+   "breaks": "Finale with a large X (mana value on the stack counts X), 0-cost moxen",
+   "does_not_break": "Creature spells, abilities"
+  },
+  "Teferi, Time Raveler": {
+   "tags": [
+    "sorcery_speed_only"
+   ],
+   "effect": "Its controller's opponents cast only at sorcery speed.",
+   "breaks": "Instant-speed Chord, end-step casts",
+   "does_not_break": "Abilities, main-phase wins"
+  },
+  "Spider-Woman, Stunning Savior": {
+   "tags": [
+    "enters_tapped"
+   ],
+   "effect": "Artifacts and creatures of its controller's opponents enter tapped.",
+   "breaks": "Newly cast creatures attacking after Finale; newly cast Basalt needs {3} first",
+   "does_not_break": "Permanents already in play; Packbeast and Prophet (no tap)"
+  },
+  "Opposition Agent": {
+   "tags": [
+    "search_stolen"
+   ],
+   "effect": "Its controller controls opponents' searches and exiles what is found.",
+   "breaks": "All tutors, Sisay, Finale's library search, fetch lands",
+   "does_not_break": "Draw outlets; Finale from the graveyard; Finale's +X/+X"
+  },
+  "Orcish Bowmasters": {
+   "tags": [
+    "draw_punished"
+   ],
+   "effect": "Pings and amasses on every opposing draw except the first in a draw step.",
+   "breaks": "Kinnan and Prophet are killed after 2 draws each; a full draw is 60 or more pings",
+   "does_not_break": "Thrasios putting lands into play; converters; Kinnan's dig"
+  },
+  "Smothering Tithe": {
+   "tags": [
+    "opponents_get_treasure"
+   ],
+   "effect": "Opponent of the drawer gets a Treasure per draw unless {2} is paid.",
+   "breaks": "Nothing by itself; gives its controller mana to interact",
+   "does_not_break": "All lines; unbounded mana can pay {2} each time"
+  },
+  "Grand Abolisher": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells or artifact/creature/enchantment abilities on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Voice of Victory": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Mayhem Devil": {
+   "tags": [
+    "sacrifice_punished"
+   ],
+   "effect": "1 damage whenever a permanent is sacrificed.",
+   "breaks": "Large Treasure Vault conversion can kill Kinnan or the player",
+   "does_not_break": "Packbeast"
+  }
+ },
+ "near_misses": [
+  {
+   "id": "SN-1",
+   "board": "Unbounded mana with Mount Doom but no repeat untap",
+   "looks_like": "Doom kills",
+   "why_not": "One damage a turn. Needs Emiel + Derevi, Emiel + Ioreth + haste, or three Ioreth holders. With Sisay in play the missing pieces are always fetchable."
+  },
+  {
+   "id": "SN-2",
+   "board": "Emiel + Derevi with a source giving 3 or less",
+   "looks_like": "untaps for value",
+   "why_not": "Net 0 or less: Cradle with 3 creatures, Selvala with power 4, Sol Ring. Relic tapping Derevi or Kinnan can tip it."
+  },
+  {
+   "id": "SN-3",
+   "board": "Ioreth + Marvin + Mount Doom",
+   "looks_like": "untap Doom for ever",
+   "why_not": "Untapping Doom costs one holder's tap and leaves the other to restore the pair: Ioreth (Doom), Marvin (Ioreth+X), Ioreth (Marvin+X), Marvin... at most one untapped holder survives each step and spending it on Doom ends the chain."
+  },
+  {
+   "id": "SN-4",
+   "board": "Emiel blinks Selvala without a haste source",
+   "looks_like": "reset Selvala",
+   "why_not": "She returns summoning sick; {T} is not available. Use Derevi to untap her instead."
+  },
+  {
+   "id": "SN-5",
+   "board": "Shang-Chi mana for Mount Doom",
+   "looks_like": "unbounded mana",
+   "why_not": "Restricted to abilities of creature sources. Pays Sisay and Emiel, not Doom, not spells. Convert by untapping real sources with Derevi."
+  },
+  {
+   "id": "SN-6",
+   "board": "Cauldron makes any mana pay any cost",
+   "looks_like": "colour is solved",
+   "why_not": "Only abilities of creatures. Doom's {B}{R} and Emiel's {G/W} trigger still need the colours."
+  },
+  {
+   "id": "SN-7",
+   "board": "Selvala looks to give X",
+   "looks_like": "X more mana",
+   "why_not": "She costs {G}: net X-1, and the first use needs a {G} (any mana under Cauldron)."
+  },
+  {
+   "id": "SN-8",
+   "board": "Sisay with four of five colours",
+   "looks_like": "tutor",
+   "why_not": "{W}{U}{B}{R}{G} exactly, unless Cauldron is in play."
+  },
+  {
+   "id": "SN-9",
+   "board": "Derevi's {1}{G}{W}{U} ability from the 99",
+   "looks_like": "recast loop",
+   "why_not": "Works only from the command zone; Sisay is the commander here. Marvin or Cauldron copying it gains nothing."
+  },
+  {
+   "id": "SN-10",
+   "board": "Ioreth copied by Mockingbird",
+   "looks_like": "second Ioreth",
+   "why_not": "The copy keeps the legendary type and the name: legend rule."
+  },
+  {
+   "id": "SN-11",
+   "board": "Bloom Tender as the third creature of Ioreth + Marvin",
+   "looks_like": "mana each step",
+   "why_not": "Mode 2 targets legendary creatures only; Bloom Tender is not one. Relic or Rite with any legendary works."
+  },
+  {
+   "id": "SN-12",
+   "board": "Two-mode mix up: Ioreth with only one other legendary",
+   "looks_like": "untap two",
+   "why_not": "'Two other target legendary creatures' needs two targets."
+  },
+  {
+   "id": "SN-13",
+   "board": "Cauldron with creature cards still in graveyards",
+   "looks_like": "copied abilities",
+   "why_not": "Its exile ability is {T}: one card a turn (or one per untap), and the bearer needs a +1/+1 counter; Emiel's {G/W} trigger or Cauldron itself gives one."
+  },
+  {
+   "id": "SN-14",
+   "board": "Selvala, Ioreth, Marvin just put in by Sisay",
+   "looks_like": "engine complete",
+   "why_not": "All three need {T}: they are summoning sick unless Samut, Shang-Chi or Tyvar is out. Emiel, Derevi and Doom are not affected."
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Cauldron: Avacyn's Pilgrim's W pays Selvala's {G}; smallest engine test of the listing question"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Agatha's Soul Cauldron", "Avacyn's Pilgrim", "Mount Doom"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

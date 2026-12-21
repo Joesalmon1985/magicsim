@@ -1,0 +1,171 @@
+{
+ "schema": "win-audit/v1",
+ "games": 24,
+ "seconds": 13,
+ "decks": {
+  "kinnan": {
+   "seats": 24,
+   "own_turns": 114,
+   "engine_live": 19,
+   "outlet_reachable": 34,
+   "win_available": 15,
+   "certain_available": 15,
+   "certain_taken": 4,
+   "certain_strong_available": 15,
+   "certain_strong_taken": 4,
+   "likely_available": 0,
+   "likely_taken": 0,
+   "taken_unflagged": 0,
+   "wins": 4,
+   "failures": {
+    "recognition": {
+     "certain": 9,
+     "likely": 0,
+     "certain_won_later": 1
+    },
+    "execution": {
+     "certain": 1,
+     "likely": 0,
+     "certain_won_later": 0
+    },
+    "engine": {
+     "certain": 1,
+     "likely": 0,
+     "certain_won_later": 0
+    }
+   },
+   "execution_split": {
+    "planned_win": 1,
+    "engine_only": 0
+   },
+   "instant_only_wins": 0,
+   "near_miss_rounds": 5,
+   "capped_rounds": 0,
+   "conversion_certain": 0.267,
+   "conversion_certain_strong": 0.267
+  },
+  "sisay": {
+   "seats": 24,
+   "own_turns": 111,
+   "engine_live": 10,
+   "outlet_reachable": 35,
+   "win_available": 10,
+   "certain_available": 10,
+   "certain_taken": 6,
+   "certain_strong_available": 10,
+   "certain_strong_taken": 6,
+   "likely_available": 0,
+   "likely_taken": 0,
+   "taken_unflagged": 0,
+   "wins": 6,
+   "failures": {
+    "recognition": {
+     "certain": 1,
+     "likely": 0,
+     "certain_won_later": 0
+    },
+    "execution": {
+     "certain": 3,
+     "likely": 0,
+     "certain_won_later": 0
+    },
+    "engine": {
+     "certain": 0,
+     "likely": 0,
+     "certain_won_later": 0
+    }
+   },
+   "execution_split": {
+    "planned_win": 1,
+    "engine_only": 2
+   },
+   "instant_only_wins": 1,
+   "near_miss_rounds": 4,
+   "capped_rounds": 0,
+   "conversion_certain": 0.6,
+   "conversion_certain_strong": 0.6
+  },
+  "bluefarm": {
+   "seats": 24,
+   "own_turns": 114,
+   "engine_live": 0,
+   "outlet_reachable": 46,
+   "win_available": 15,
+   "certain_available": 14,
+   "certain_taken": 9,
+   "certain_strong_available": 13,
+   "certain_strong_taken": 9,
+   "likely_available": 1,
+   "likely_taken": 1,
+   "taken_unflagged": 0,
+   "wins": 10,
+   "failures": {
+    "recognition": {
+     "certain": 3,
+     "likely": 0,
+     "certain_won_later": 1
+    },
+    "execution": {
+     "certain": 1,
+     "likely": 0,
+     "certain_won_later": 1
+    },
+    "engine": {
+     "certain": 1,
+     "likely": 0,
+     "certain_won_later": 0
+    }
+   },
+   "execution_split": {
+    "planned_win": 1,
+    "engine_only": 0
+   },
+   "instant_only_wins": 0,
+   "near_miss_rounds": 10,
+   "capped_rounds": 0,
+   "conversion_certain": 0.643,
+   "conversion_certain_strong": 0.692
+  },
+  "rogthras": {
+   "seats": 24,
+   "own_turns": 111,
+   "engine_live": 11,
+   "outlet_reachable": 42,
+   "win_available": 11,
+   "certain_available": 11,
+   "certain_taken": 4,
+   "certain_strong_available": 11,
+   "certain_strong_taken": 4,
+   "likely_available": 0,
+   "likely_taken": 0,
+   "taken_unflagged": 0,
+   "wins": 4,
+   "failures": {
+    "recognition": {
+     "certain": 2,
+     "likely": 0,
+     "certain_won_later": 1
+    },
+    "execution": {
+     "certain": 0,
+     "likely": 0,
+     "certain_won_later": 0
+    },
+    "engine": {
+     "certain": 5,
+     "likely": 0,
+     "certain_won_later": 3
+    }
+   },
+   "execution_split": {
+    "planned_win": 0,
+    "engine_only": 0
+   },
+   "instant_only_wins": 0,
+   "near_miss_rounds": 2,
+   "capped_rounds": 0,
+   "conversion_certain": 0.364,
+   "conversion_certain_strong": 0.364
+  }
+ }
+}

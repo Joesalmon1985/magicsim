@@ -1,0 +1,18 @@
+line = "audit_bluefarm"
+level = 1
+expect = "win"
+own_turns = 1
+note = "fresh-10 T5: Breach out, no mana, Lion's Eye Diamond in hand. A cast that does nothing must be retried"
+[position.BlueFarm]
+life = 30
+battlefield = ["City of Traitors", "Plateau", "Starting Town", "Underground Sea", "Underworld Breach"]
+tapped = ["City of Traitors", "Plateau", "Starting Town", "Underground Sea"]
+hand = ["Lion's Eye Diamond", "Brain Freeze", "Flash Photography", "Force of Negation", "Deflecting Swat", "Mayhem Devil"]
+graveyard = ["Thassa's Oracle", "Demonic Consultation", "Intuition", "Diabolic Intent", "Marsh Flats", "Mystic Remora"]
+library_size = 81
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

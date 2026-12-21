@@ -1,0 +1,20 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Finale from the engine's mana past nine blockers"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "The Unbeatable Squirrel Girl", "Shang-Chi, Master of Kung Fu", "Enduring Vitality", "Tropical Island", "Volcanic Island", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token"]
+sick = ["Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token", "Squirrel Token"]
+hand = ["Finale of Devastation"]
+exile = ["Thrasios, Triton Hero"]
+[position.Kinnan]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]

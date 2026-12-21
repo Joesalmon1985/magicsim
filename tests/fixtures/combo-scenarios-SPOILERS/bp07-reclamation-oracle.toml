@@ -1,0 +1,17 @@
+line = "audit_bluefarm"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Oracle in the graveyard: Sevinne's Reclamation returns it, Consultation answers the trigger"
+[position.BlueFarm]
+life = 30
+battlefield = ["Scrubland", "City of Brass", "Underground Sea", "Badlands"]
+hand = ["Sevinne's Reclamation", "Demonic Consultation"]
+graveyard = ["Thassa's Oracle", "Gamble"]
+library_size = 75
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

@@ -1,0 +1,17 @@
+line = "audit_bluefarm"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Arcane Signet costs more than it makes"
+[position.BlueFarm]
+life = 30
+battlefield = ["City of Brass", "Plateau", "Arcane Signet", "Scrubland"]
+hand = ["Underworld Breach", "Grinding Station"]
+graveyard = ["Gamble"]
+library_size = 80
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

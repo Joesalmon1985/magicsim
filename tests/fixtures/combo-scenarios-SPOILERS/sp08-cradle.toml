@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Cradle with six creatures: green only, colours by Derevi untapping duals"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Gaea's Cradle", "Birds of Paradise", "Avacyn's Pilgrim", "Esper Sentinel", "Savannah", "Badlands", "Tundra"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

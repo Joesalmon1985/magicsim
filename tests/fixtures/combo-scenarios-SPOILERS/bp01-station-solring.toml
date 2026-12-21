@@ -1,0 +1,17 @@
+line = "audit_bluefarm"
+level = 1
+expect = "win"
+own_turns = 1
+note = "seen-09 T5: Sol Ring runs the Station loop and pays for itself"
+[position.BlueFarm]
+life = 30
+battlefield = ["City of Brass", "Scrubland", "Starting Town", "Sol Ring", "Tymna the Weaver", "Esper Sentinel"]
+hand = ["Underworld Breach", "Grinding Station", "Thassa's Oracle", "Dark Ritual", "Culling the Weak"]
+graveyard = ["Enlightened Tutor", "Imperial Seal"]
+library_size = 78
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

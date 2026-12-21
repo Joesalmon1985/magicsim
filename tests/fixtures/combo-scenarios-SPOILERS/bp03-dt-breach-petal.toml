@@ -1,0 +1,17 @@
+line = "audit_bluefarm"
+level = 1
+expect = "win"
+own_turns = 1
+note = "seen-12 T4: Demonic Tutor for Breach; Petal escapes twice, Freeze storm 5, 8, 11, 14"
+[position.BlueFarm]
+life = 30
+battlefield = ["Tundra", "Underground Sea", "Watery Grave", "Volcanic Island"]
+hand = ["Demonic Tutor", "Brain Freeze"]
+graveyard = ["Lotus Petal", "Misty Rainforest", "Gamble", "Silence", "Swan Song", "Flusterstorm"]
+library_size = 78
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

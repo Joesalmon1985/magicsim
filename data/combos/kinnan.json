@@ -1,0 +1,2548 @@
+{
+ "schema": 1,
+ "deck": "kinnan",
+ "commander": [
+  "Kinnan, Bonder Prodigy"
+ ],
+ "source": "decks/benchmark/cedh-pod-v1/kinnan.txt",
+ "facts": {
+  "INF_C": "unbounded colourless/generic mana this phase",
+  "INF_ANY": "unbounded mana of every colour, implies generic",
+  "INF_G": "unbounded green, implies generic but not {C}",
+  "INF_U": "unbounded blue, same",
+  "INF_W": "white",
+  "INF_B": "black",
+  "INF_R": "red",
+  "INF_ABIL": "unbounded mana usable only for activated abilities of creatures",
+  "HASTE_ABIL": "own creatures may use {T} abilities at once",
+  "DRAW_ALL": "the whole library can be drawn this turn",
+  "TUTOR_ALL": "every legendary permanent can be put onto the battlefield",
+  "INF_STORM": "unbounded number of own spell casts",
+  "WIN": "the game is won this turn"
+ },
+ "cards": {
+  "Kinnan, Bonder Prodigy": {
+   "mv": 2,
+   "cost": "{G}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "UG",
+   "roles": [
+    "consumer:coloured_mana",
+    "provider:board_presence",
+    "provider:coloured_mana",
+    "provider:colourless_mana",
+    "provider:draw"
+   ],
+   "mana": [],
+   "human": true
+  },
+  "Badgermole Cub": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ]
+  },
+  "Birds of Paradise": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ],
+   "keywords": [
+    "flying"
+   ]
+  },
+  "Clever Impersonator": {
+   "mv": 4,
+   "cost": "{2}{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:copy",
+    "provider:lethal"
+   ]
+  },
+  "Colossal Skyturtle": {
+   "mv": 7,
+   "cost": "{4}{G}{G}{U}",
+   "types": [
+    "enchantment",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "UG",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:spell_recursion"
+   ],
+   "keywords": [
+    "flying"
+   ]
+  },
+  "Consecrated Sphinx": {
+   "mv": 6,
+   "cost": "{4}{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:draw"
+   ],
+   "keywords": [
+    "flying"
+   ]
+  },
+  "Delighted Halfling": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C",
+     "note": "second ability: any colour for a legendary spell only"
+    }
+   ]
+  },
+  "Drift of Phantasms": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Elvish Mystic": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Elvish Spirit Guide": {
+   "mv": 3,
+   "cost": "{2}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": false,
+     "out": "G",
+     "zone": "hand",
+     "sac": true,
+     "note": "exile from hand; Kinnan does not add to it"
+    }
+   ]
+  },
+  "Endurance": {
+   "mv": 3,
+   "cost": "{1}{G}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:lethal",
+    "provider:spell_recursion"
+   ],
+   "keywords": [
+    "reach"
+   ]
+  },
+  "Enduring Vitality": {
+   "mv": 3,
+   "cost": "{1}{G}{G}",
+   "types": [
+    "enchantment",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ]
+  },
+  "Faerie Mastermind": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "consumer:coloured_mana",
+    "provider:draw",
+    "provider:lethal"
+   ],
+   "keywords": [
+    "flying"
+   ]
+  },
+  "Fyndhorn Elves": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Gilded Drake": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:clear_blockers"
+   ],
+   "keywords": [
+    "flying"
+   ]
+  },
+  "Hullbreaker Horror": {
+   "mv": 7,
+   "cost": "{5}{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:coloured_mana",
+    "provider:colourless_mana",
+    "provider:spell_recursion"
+   ]
+  },
+  "Invasion of Ikoria": {
+   "mv": 2,
+   "cost": "{X}{G}{G}",
+   "types": [
+    "battle"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:lethal",
+    "provider:tutor"
+   ]
+  },
+  "Llanowar Elves": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Nyxbloom Ancient": {
+   "mv": 7,
+   "cost": "{4}{G}{G}{G}",
+   "types": [
+    "enchantment",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana",
+    "provider:lethal"
+   ],
+   "keywords": [
+    "trample"
+   ]
+  },
+  "Phyrexian Metamorph": {
+   "mv": 4,
+   "cost": "{3}{U/P}",
+   "types": [
+    "artifact",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:copy",
+    "provider:lethal"
+   ]
+  },
+  "Prophet of Distortion": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:draw"
+   ]
+  },
+  "Seedborn Muse": {
+   "mv": 5,
+   "cost": "{3}{G}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:untap"
+   ]
+  },
+  "Spellskite": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Stonework Packbeast": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:colour_conversion"
+   ],
+   "mana": [
+    {
+     "tap": false,
+     "out": "*",
+     "cost": "{2}",
+     "note": "no tap, no summoning sickness, Kinnan does not add to it"
+    }
+   ]
+  },
+  "Subtlety": {
+   "mv": 4,
+   "cost": "{2}{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ],
+   "keywords": [
+    "flying"
+   ]
+  },
+  "Thrasios, Triton Hero": {
+   "mv": 2,
+   "cost": "{G}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "UG",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:draw"
+   ]
+  },
+  "Trophy Mage": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Valley Floodcaller": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:timing",
+    "provider:untap"
+   ]
+  },
+  "Wan Shi Tong, Librarian": {
+   "mv": 2,
+   "cost": "{X}{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "U",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:draw"
+   ],
+   "keywords": [
+    "flying",
+    "vigilance"
+   ]
+  },
+  "Chord of Calling": {
+   "mv": 3,
+   "cost": "{X}{G}{G}{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Commandeer": {
+   "mv": 7,
+   "cost": "{5}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Crop Rotation": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Dispel": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Dramatic Reversal": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:untap"
+   ]
+  },
+  "Fierce Guardianship": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Flusterstorm": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Force of Negation": {
+   "mv": 3,
+   "cost": "{1}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Force of Will": {
+   "mv": 5,
+   "cost": "{3}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Into the Flood Maw": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "Legolas's Quick Reflexes": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:untap"
+   ]
+  },
+  "Mental Misstep": {
+   "mv": 1,
+   "cost": "{U/P}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Mindbreak Trap": {
+   "mv": 4,
+   "cost": "{2}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Misdirection": {
+   "mv": 5,
+   "cost": "{3}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Pact of Negation": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Pongify": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "Sink into Stupor": {
+   "mv": 3,
+   "cost": "{1}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Swan Song": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Fabricate": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Finale of Devastation": {
+   "mv": 2,
+   "cost": "{X}{G}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "consumer:coloured_mana",
+    "provider:haste",
+    "provider:lethal",
+    "provider:tutor"
+   ]
+  },
+  "Green Sun's Zenith": {
+   "mv": 1,
+   "cost": "{X}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Nature's Rhythm": {
+   "mv": 2,
+   "cost": "{X}{G}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Reshape": {
+   "mv": 2,
+   "cost": "{X}{U}{U}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Transmute Artifact": {
+   "mv": 2,
+   "cost": "{U}{U}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Arcane Signet": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Basalt Monolith": {
+   "mv": 3,
+   "cost": "{3}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:colourless_mana",
+    "provider:untap"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CCC"
+    }
+   ]
+  },
+  "Chrome Mox": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]",
+     "note": "needs an imprinted card; a recast one needs another card to exile"
+    }
+   ]
+  },
+  "Fellwar Stone": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "colours of opponents' lands"
+    }
+   ]
+  },
+  "Grim Monolith": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:colourless_mana",
+    "provider:untap"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CCC"
+    }
+   ]
+  },
+  "Imposter Mech": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:copy"
+   ]
+  },
+  "Lotus Petal": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "sac": true
+    }
+   ]
+  },
+  "Mana Vault": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CCC"
+    }
+   ]
+  },
+  "Mirage Mirror": {
+   "mv": 3,
+   "cost": "{3}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:copy",
+    "provider:lethal"
+   ]
+  },
+  "Moonsilver Key": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Mox Amber": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]",
+     "note": "colours of own legendary creatures and planeswalkers"
+    }
+   ]
+  },
+  "Mox Diamond": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "enters only by discarding a land"
+    }
+   ]
+  },
+  "Mox Opal": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "needs three artifacts"
+    }
+   ]
+  },
+  "Simic Signet": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:colour_conversion",
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "GU",
+     "cost": "{1}"
+    }
+   ]
+  },
+  "Sol Ring": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CC"
+    }
+   ]
+  },
+  "Springleaf Drum": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "also taps an untapped creature"
+    }
+   ]
+  },
+  "Talisman of Curiosity": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    },
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "The One Ring": {
+   "mv": 4,
+   "cost": "{4}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:draw"
+   ]
+  },
+  "Copy Enchantment": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:copy",
+    "provider:lethal"
+   ]
+  },
+  "Mirrormade": {
+   "mv": 3,
+   "cost": "{1}{U}{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:copy",
+    "provider:lethal"
+   ]
+  },
+  "Mystic Remora": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Rhystic Study": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Tezzeret the Seeker": {
+   "mv": 5,
+   "cost": "{3}{U}{U}",
+   "types": [
+    "planeswalker"
+   ],
+   "legendary": true,
+   "colors": "U",
+   "roles": [
+    "provider:lethal",
+    "provider:tutor",
+    "provider:untap"
+   ]
+  },
+  "Ancient Tomb": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CC"
+    }
+   ]
+  },
+  "Boseiju, Who Endures": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Breeding Pool": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "City of Brass": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Command Tower": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Emergence Zone": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:colourless_mana",
+    "provider:timing"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    }
+   ]
+  },
+  "Flooded Strand": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Forest": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Gaea's Cradle": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "N"
+    }
+   ]
+  },
+  "Gemstone Caverns": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C",
+     "note": "any colour with a luck counter"
+    }
+   ]
+  },
+  "Hedge Maze": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Island": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Mana Confluence": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Misty Rainforest": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Otawara, Soaring City": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "roles": [
+    "provider:clear_blockers",
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Polluted Delta": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Rejuvenating Springs": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Scalding Tarn": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Shifting Woodland": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:spell_recursion"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Treasure Vault": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "artifact",
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "consumer:colourless_mana",
+    "provider:colour_conversion",
+    "provider:colourless_mana",
+    "provider:tokens"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    }
+   ]
+  },
+  "Tropical Island": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Verdant Catacombs": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Waterlogged Grove": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:draw"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Yavimaya Coast": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    },
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  }
+ },
+ "rules": [
+  {
+   "id": "K-E1",
+   "kind": "engine",
+   "name": "Kinnan + Basalt Monolith",
+   "req": [
+    "bf:Kinnan, Bonder Prodigy",
+    "inplay_or_castable:Basalt Monolith",
+    [
+     "untapped:Basalt Monolith",
+     "num:mana>=3"
+    ]
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_C"
+   ],
+   "timing": "instant",
+   "net": {
+    "C": 1
+   },
+   "broken_by": [
+    "no_artifact_abilities"
+   ],
+   "iteration": "{T}: CCC, Kinnan +C = 4; {3}: untap = -3; net +1 C",
+   "start_cost": "0 with Basalt untapped, {3} if tapped, {3} to cast it (it enters untapped)",
+   "notes": "Artifact, so no summoning sickness. The untap ability uses the stack, so the pool must be kept inside one phase. Kinnan's mana is colourless because Basalt makes only {C}. A copy of Basalt (Metamorph, Clever Impersonator, Mirrormade, Mirage Mirror for {2}) works the same."
+  },
+  {
+   "id": "K-E2",
+   "kind": "engine",
+   "name": "Nyxbloom Ancient + Basalt or Grim Monolith",
+   "req": [
+    "inplay_or_castable:Nyxbloom Ancient",
+    [
+     "untapped:Basalt Monolith",
+     "untapped:Grim Monolith",
+     "hand:Basalt Monolith",
+     "hand:Grim Monolith"
+    ]
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_C"
+   ],
+   "timing": "instant",
+   "net": {
+    "C": "6 with Basalt, 5 with Grim; +1 with Kinnan"
+   },
+   "broken_by": [
+    "no_artifact_abilities"
+   ],
+   "iteration": "CCC becomes 9; untap 3 or 4",
+   "start_cost": "0 with the rock untapped",
+   "notes": "Works without Kinnan. Copies of Nyxbloom multiply again (x9)."
+  },
+  {
+   "id": "K-E3",
+   "kind": "engine",
+   "name": "Hullbreaker Horror + two cheap mana rocks",
+   "req": [
+    "inplay_or_castable:Hullbreaker Horror",
+    "num:rock_loop>0"
+   ],
+   "pay": "{1}",
+   "gives": [
+    "fact:INF_C",
+    "fact:INF_STORM"
+   ],
+   "gives_colours": "colours of the rocks in the pair",
+   "timing": "instant",
+   "net": "sum of the pair's table values per two casts",
+   "broken_by": [
+    "no_artifact_abilities",
+    "one_noncreature_spell",
+    "free_spells_countered"
+   ],
+   "table": {
+    "without_kinnan": {
+     "Sol Ring": 1,
+     "Mana Vault": 2,
+     "Grim Monolith": 1,
+     "Basalt Monolith": 0,
+     "Mox Amber": 1,
+     "Mox Opal": 1,
+     "Arcane Signet": -1,
+     "Talisman of Curiosity": -1,
+     "Fellwar Stone": -1,
+     "Simic Signet": -1
+    },
+    "with_kinnan": {
+     "Sol Ring": 2,
+     "Mana Vault": 3,
+     "Grim Monolith": 2,
+     "Basalt Monolith": 1,
+     "Mox Amber": 2,
+     "Mox Opal": 2,
+     "Arcane Signet": 0,
+     "Talisman of Curiosity": 0,
+     "Fellwar Stone": 0,
+     "Simic Signet": 0
+    }
+   },
+   "iteration": "cast A (trigger: return B, already tapped for mana), A resolves, tap A, cast B (trigger: return A), tap B",
+   "start_cost": "mana to cast the first rock",
+   "notes": "Rocks are cast at sorcery speed unless Floodcaller is out. Every trigger is spent returning the partner, so the loop itself does NOT bounce opposing permanents: see near miss KN-6. Colour comes from any coloured rock in the pair. The first rock costs at least {1} to cast (win audit: `pay` is charged once, so a board with no mana left at all does not have this engine)."
+  },
+  {
+   "id": "K-E4",
+   "kind": "engine",
+   "name": "Hullbreaker + Valley Floodcaller + Birds of Paradise + two free noncreature permanents",
+   "req": [
+    "inplay_or_castable:Hullbreaker Horror",
+    "bf:Valley Floodcaller",
+    "ready:Birds of Paradise",
+    "num:free_rocks>=2"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_ANY",
+    "fact:INF_STORM"
+   ],
+   "timing": "instant",
+   "net": "+1 any colour a cast (+2 with Kinnan)",
+   "broken_by": [
+    "one_noncreature_spell",
+    "free_spells_countered"
+   ],
+   "notes": "Floodcaller untaps Birds on each noncreature cast and pumps Birds and itself without bound; two evasive-ish attackers only, so not lethal on a full table by itself."
+  },
+  {
+   "id": "K-E5",
+   "kind": "engine",
+   "name": "Tezzeret -5 + Badgermole Cub + Basalt Monolith",
+   "req": [
+    "num:tezzeret_loyalty>=5",
+    "bf:Badgermole Cub",
+    "ready:Basalt Monolith"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_G"
+   ],
+   "timing": "sorcery",
+   "net": {
+    "G": 1
+   },
+   "broken_by": [
+    "no_artifact_abilities"
+   ],
+   "notes": "Tezzeret makes Basalt a creature, Badgermole adds {G} to a creature tapped for mana: CCC+G against {3}. No Kinnan needed. Basalt must have been under control since the turn began. Rare."
+  },
+  {
+   "id": "K-C1",
+   "kind": "converter",
+   "name": "Stonework Packbeast",
+   "req": [
+    "fact:INF_C",
+    "inplay_or_castable:Stonework Packbeast"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_ANY"
+   ],
+   "timing": "instant",
+   "net": "{2} generic to one of any colour, no tap",
+   "broken_by": [
+    "no_artifact_abilities"
+   ],
+   "notes": "Castable from colourless alone ({2}); a creature spell. This is the deck's cheapest bridge from Basalt to coloured mana."
+  },
+  {
+   "id": "K-C2",
+   "kind": "converter",
+   "name": "Treasure Vault",
+   "req": [
+    "fact:INF_C",
+    [
+     "untapped:Treasure Vault",
+     "num:hand_land:Treasure Vault>0"
+    ]
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_ANY"
+   ],
+   "timing": "instant",
+   "net": "{X}{X} makes X Treasures, one use, X chosen large; Kinnan makes each Treasure give 2",
+   "broken_by": [
+    "no_artifact_abilities",
+    "sacrifice_punished"
+   ],
+   "notes": "Needs an untapped Vault (played this turn is fine). A Vault put in by Thrasios is tapped."
+  },
+  {
+   "id": "K-D1",
+   "kind": "draw",
+   "name": "Prophet of Distortion",
+   "req": [
+    "fact:INF_C",
+    "inplay_or_castable:Prophet of Distortion"
+   ],
+   "pay": "{3}{C}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "No tap, so usable the turn it arrives. {C} is true colourless: Packbeast or coloured mana cannot pay it, Basalt does. Drawing exactly the library count leaves an empty library: the win must come this turn, or stop with cards left.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "K-D2",
+   "kind": "draw",
+   "name": "Thrasios, Triton Hero",
+   "req": [
+    [
+     "fact:INF_C",
+     "fact:INF_G",
+     "fact:INF_ANY",
+     "fact:INF_ABIL"
+    ],
+    "inplay_or_castable:Thrasios, Triton Hero"
+   ],
+   "pay": "{4}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "No tap. Lands go to the battlefield TAPPED, so they give no mana this turn. In this engine Thrasios on an empty library does nothing, so it cannot deck its controller.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "K-D3",
+   "kind": "draw",
+   "name": "Wan Shi Tong, Librarian",
+   "req": [
+    [
+     "fact:INF_C",
+     "fact:INF_ANY"
+    ],
+    "hand:Wan Shi Tong, Librarian"
+   ],
+   "pay": "{X}{U}{U}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*",
+    "bf:Wan Shi Tong, Librarian"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "X = twice the library draws it all at once (draw X/2). Overdrawing loses: X must be at most 2*library+1."
+  },
+  {
+   "id": "K-D4",
+   "kind": "draw",
+   "name": "The One Ring + Hullbreaker loop",
+   "req": [
+    "fact:INF_C",
+    "fact:INF_STORM",
+    "inplay_or_castable:The One Ring"
+   ],
+   "pay": "{4}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "sorcery",
+   "broken_by": [
+    "no_artifact_abilities",
+    "draw_punished"
+   ],
+   "notes": "Each recast Ring resets its burden counters and draws one. Without Hullbreaker the Ring draws once a turn: not an outlet."
+  },
+  {
+   "id": "K-D5",
+   "kind": "draw",
+   "name": "Clone of an opponent's Thrasios",
+   "req": [
+    "fact:INF_C",
+    "opp_bf:Thrasios, Triton Hero",
+    [
+     "inplay_or_castable:Phyrexian Metamorph",
+     "bf:Mirage Mirror",
+     "inplay_or_castable:Mirage Mirror",
+     "inplay_or_castable:Clever Impersonator"
+    ]
+   ],
+   "pay": "{4}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "sorcery",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "Metamorph's {U/P} is payable with 2 life, so colourless alone casts it. Mirage Mirror needs {2} and lasts the turn.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "K-D6",
+   "kind": "draw",
+   "name": "Faerie Mastermind",
+   "req": [
+    [
+     "fact:INF_U",
+     "fact:INF_ANY"
+    ],
+    "inplay_or_castable:Faerie Mastermind"
+   ],
+   "pay": "{3}{U}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "Each PLAYER draws, so opponents see new cards and also run down. Needs {U} every time: colourless alone does not work. Opponents' second draws make you draw too.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "K-T0",
+   "kind": "tutor",
+   "name": "Kinnan's dig {5}{G}{U}",
+   "req": [
+    [
+     "fact:INF_ANY",
+     "num:inf_gu>0"
+    ],
+    "bf:Kinnan, Bonder Prodigy"
+   ],
+   "pay": "{5}{G}{U}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "nonhuman": true
+   },
+   "to": "battlefield",
+   "unlimited": true,
+   "gives": [],
+   "timing": "instant",
+   "notes": "Five new cards each time, the rest to the bottom, so repeating it reaches every non-Human creature. No tap. With only one {G}{U} it is a single random look, not a tutor.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "K-T1",
+   "kind": "tutor",
+   "name": "Moonsilver Key",
+   "req": [
+    "inplay_or_castable:Moonsilver Key",
+    [
+     "bf:Moonsilver Key",
+     "fact:INF_C",
+     "num:mana>=3"
+    ]
+   ],
+   "pay": "{1}",
+   "finds": {
+    "types": [
+     "artifact"
+    ],
+    "mana_ability": true
+   },
+   "to": "hand",
+   "gives": [],
+   "timing": "instant",
+   "broken_by": [
+    "no_artifact_abilities",
+    "search_stolen"
+   ],
+   "notes": "All colourless: Kinnan + Basalt + Key fetches Packbeast (or Treasure Vault), so this alone reaches the win."
+  },
+  {
+   "id": "K-T2",
+   "kind": "tutor",
+   "name": "Fabricate",
+   "req": [
+    "hand:Fabricate"
+   ],
+   "pay": "{2}{U}",
+   "finds": {
+    "types": [
+     "artifact"
+    ]
+   },
+   "to": "hand",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ]
+  },
+  {
+   "id": "K-T3",
+   "kind": "tutor",
+   "name": "Trophy Mage",
+   "req": [
+    "hand:Trophy Mage"
+   ],
+   "pay": "{2}{U}",
+   "finds": {
+    "types": [
+     "artifact"
+    ],
+    "mv_eq": 3
+   },
+   "to": "hand",
+   "gives": [
+    "bf:Trophy Mage"
+   ],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Basalt Monolith or Mirage Mirror only."
+  },
+  {
+   "id": "K-T4",
+   "kind": "tutor",
+   "name": "Drift of Phantasms (transmute)",
+   "req": [
+    "hand:Drift of Phantasms"
+   ],
+   "pay": "{1}{U}{U}",
+   "finds": {
+    "mv_eq": 3
+   },
+   "to": "hand",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ]
+  },
+  {
+   "id": "K-T5",
+   "kind": "tutor",
+   "name": "Green Sun's Zenith",
+   "req": [
+    "hand:Green Sun's Zenith"
+   ],
+   "pay": "{X}{G}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X",
+    "colors": "G"
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Thrasios is green; Prophet and Packbeast are colourless and cannot be found."
+  },
+  {
+   "id": "K-T6",
+   "kind": "tutor",
+   "name": "Nature's Rhythm",
+   "req": [
+    "hand:Nature's Rhythm"
+   ],
+   "pay": "{X}{G}{G}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Harmonize {X}{G}{G}{G}{G} casts it again from the graveyard; harmonize may tap a creature to pay."
+  },
+  {
+   "id": "K-T7",
+   "kind": "tutor",
+   "name": "Chord of Calling",
+   "req": [
+    "hand:Chord of Calling"
+   ],
+   "pay": "{X}{G}{G}{G}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield",
+   "gives": [],
+   "convoke": true,
+   "timing": "instant",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Convoke: green creatures, even summoning sick, pay {G}. Three green creatures plus Basalt mana is enough."
+  },
+  {
+   "id": "K-T8",
+   "kind": "tutor",
+   "name": "Finale of Devastation as a tutor",
+   "req": [
+    "hand:Finale of Devastation"
+   ],
+   "pay": "{X}{G}{G}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Library or graveyard. Spends the finisher: with X unbounded use it as the finisher when attackers suffice, otherwise fetch an outlet only if nothing else can."
+  },
+  {
+   "id": "K-T9",
+   "kind": "tutor",
+   "name": "Invasion of Ikoria",
+   "req": [
+    "hand:Invasion of Ikoria"
+   ],
+   "pay": "{X}{G}{G}",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X",
+    "nonhuman": true
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ]
+  },
+  {
+   "id": "K-T10",
+   "kind": "tutor",
+   "name": "Reshape",
+   "req": [
+    "hand:Reshape",
+    "num:artifacts>=1"
+   ],
+   "pay": "{X}{U}{U}",
+   "finds": {
+    "types": [
+     "artifact"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Sacrifices an artifact, never the Basalt. X=0 puts Treasure Vault in untapped."
+  },
+  {
+   "id": "K-T11",
+   "kind": "tutor",
+   "name": "Transmute Artifact",
+   "req": [
+    "hand:Transmute Artifact",
+    "num:artifacts>=1"
+   ],
+   "pay": "{U}{U}",
+   "finds": {
+    "types": [
+     "artifact"
+    ]
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Pay the mana value difference in generic."
+  },
+  {
+   "id": "K-T12",
+   "kind": "tutor",
+   "name": "Tezzeret the Seeker -X",
+   "req": [
+    [
+     "hand:Tezzeret the Seeker",
+     "bf:Tezzeret the Seeker"
+    ]
+   ],
+   "pay": "{3}{U}{U}",
+   "finds": {
+    "types": [
+     "artifact"
+    ],
+    "mv_max": 4
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "sorcery",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "-0 Treasure Vault, -2 Packbeast, -3 Basalt."
+  },
+  {
+   "id": "K-T13",
+   "kind": "tutor",
+   "name": "Crop Rotation",
+   "req": [
+    "hand:Crop Rotation",
+    "num:lands>=1"
+   ],
+   "pay": "{G}",
+   "finds": {
+    "types": [
+     "land"
+    ]
+   },
+   "to": "battlefield",
+   "gives": [],
+   "timing": "instant",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Treasure Vault arrives untapped, so {G} turns colourless into any colour."
+  },
+  {
+   "id": "K-F1",
+   "kind": "finisher",
+   "name": "Finale of Devastation, blocker-proof: Nyxbloom Ancient and its copies",
+   "req": [
+    "hand:Finale of Devastation",
+    [
+     "fact:INF_ANY",
+     "num:inf_gu>0"
+    ],
+    "inplay_or_castable:Nyxbloom Ancient",
+    "num:nyx_copies>=2"
+   ],
+   "pay": "{X}{G}{G}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "main1",
+   "broken_by": [
+    "enters_tapped",
+    "noncreature_mv_cap"
+   ],
+   "notes": "Nyxbloom has trample and so does every copy: Metamorph, Clever Impersonator, Copy Enchantment, Mirrormade, Mirage Mirror ({2}). Three tramplers with +X/+X and haste kill three opponents through any number of blockers. X at least life + total toughness of blockers. Under one_noncreature_spell use the creature clones (Metamorph and Clever Impersonator): Finale is then the only noncreature spell."
+  },
+  {
+   "id": "K-F2",
+   "kind": "finisher",
+   "name": "Finale of Devastation, wide board",
+   "req": [
+    "hand:Finale of Devastation",
+    [
+     "fact:INF_ANY",
+     "fact:INF_C",
+     "num:inf_gu>0"
+    ],
+    "num:attackers>=blockers+opponents"
+   ],
+   "pay": "{X}{G}{G}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "main1",
+   "broken_by": [
+    "noncreature_mv_cap"
+   ],
+   "notes": "An opponent with b untapped blockers needs b+1 attackers. Attackers must be untapped when combat begins: do not tap dorks for mana. Haste covers everything in play when Finale resolves. Flying attackers ignore blockers without flying or reach. Finale's own creature adds one attacker."
+  },
+  {
+   "id": "K-F3",
+   "kind": "finisher",
+   "name": "Deck the table: Hullbreaker + Endurance + Dramatic Reversal + Faerie Mastermind",
+   "req": [
+    [
+     "fact:INF_ANY",
+     "num:inf_gu>0"
+    ],
+    "inplay_or_castable:Hullbreaker Horror",
+    "inplay_or_castable:Endurance",
+    "inplay_or_castable:Faerie Mastermind",
+    "hand:Dramatic Reversal",
+    "num:library>=4"
+   ],
+   "pay": "{3}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "one_noncreature_spell"
+   ],
+   "notes": "Cycle: Reversal (trigger returns Endurance), Endurance (own graveyard to library), Mastermind (each player draws; you redraw Reversal). Opponents lose a card a cycle and you do not. No attack, so it works after combat, on other turns, through any blockers and any life total. Keep four or more cards in library for Mastermind's own triggers. Backup when Finale is gone."
+  },
+  {
+   "id": "K-F4",
+   "kind": "finisher",
+   "name": "Faerie Mastermind with the larger library",
+   "req": [
+    [
+     "fact:INF_ANY",
+     "fact:INF_U"
+    ],
+    "inplay_or_castable:Faerie Mastermind",
+    "num:library_lead>=4"
+   ],
+   "pay": "{3}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "Each player draws on every activation; Mastermind's own trigger gives you at most one more card per opponent a turn, so a library at least four cards larger than every opponent's outlasts them. Must be used INSTEAD of drawing your own deck. Resolving one Endurance on yourself adds your graveyard to the library. Not run in the engine."
+  },
+  {
+   "id": "K-S1",
+   "kind": "recursion",
+   "name": "Colossal Skyturtle channel",
+   "req": [
+    "hand:Colossal Skyturtle",
+    "num:finale_in_graveyard>0"
+   ],
+   "pay": "{2}{G}",
+   "gives": [
+    "hand:Finale of Devastation"
+   ],
+   "timing": "instant",
+   "notes": "Returns Finale (or any card) from the graveyard."
+  },
+  {
+   "id": "K-B1",
+   "kind": "clear",
+   "name": "Hullbreaker with a hand full of spells",
+   "req": [
+    "inplay_or_castable:Hullbreaker Horror",
+    "fact:DRAW_ALL",
+    [
+     "fact:INF_ANY",
+     "num:inf_gu>0"
+    ]
+   ],
+   "pay": "",
+   "gives": [
+    "fact:BOARD_CLEAR"
+   ],
+   "timing": "sorcery",
+   "broken_by": [
+    "one_noncreature_spell"
+   ],
+   "notes": "One nonland permanent returned per spell cast; the bound is the number of castable spells in hand (about 60 with the deck drawn), not infinite. Tokens cease to exist."
+  }
+ ],
+ "hate": {
+  "Collector Ouphe": {
+   "tags": [
+    "no_artifact_abilities"
+   ],
+   "effect": "Activated abilities of artifacts can't be activated, mana abilities included.",
+   "breaks": "Basalt, Grim, Mana Vault, Sol Ring, moxen, Packbeast, Treasure Vault, Moonsilver Key, Relic, Cauldron's exile ability, Marvin (artifact creature)",
+   "does_not_break": "Nonartifact creatures, Prophet, Thrasios, Kinnan's and Sisay's abilities, Mount Doom"
+  },
+  "Deafening Silence": {
+   "tags": [
+    "one_noncreature_spell"
+   ],
+   "effect": "Each player casts at most one noncreature spell a turn.",
+   "breaks": "Every Hullbreaker rock loop, multi-spell chains",
+   "does_not_break": "Kinnan + Basalt already in play; creature spells (Packbeast, Metamorph, Clever Impersonator, Hullbreaker); one Finale"
+  },
+  "Lavinia, Azorius Renegade": {
+   "tags": [
+    "noncreature_mv_cap",
+    "free_spells_countered"
+   ],
+   "effect": "Its controller's opponents can't cast noncreature spells of mana value above their land count; a spell cast with no mana spent is countered.",
+   "breaks": "Finale with a large X (mana value on the stack counts X), 0-cost moxen",
+   "does_not_break": "Creature spells, abilities"
+  },
+  "Teferi, Time Raveler": {
+   "tags": [
+    "sorcery_speed_only"
+   ],
+   "effect": "Its controller's opponents cast only at sorcery speed.",
+   "breaks": "Instant-speed Chord, end-step casts",
+   "does_not_break": "Abilities, main-phase wins"
+  },
+  "Spider-Woman, Stunning Savior": {
+   "tags": [
+    "enters_tapped"
+   ],
+   "effect": "Artifacts and creatures of its controller's opponents enter tapped.",
+   "breaks": "Newly cast creatures attacking after Finale; newly cast Basalt needs {3} first",
+   "does_not_break": "Permanents already in play; Packbeast and Prophet (no tap)"
+  },
+  "Opposition Agent": {
+   "tags": [
+    "search_stolen"
+   ],
+   "effect": "Its controller controls opponents' searches and exiles what is found.",
+   "breaks": "All tutors, Sisay, Finale's library search, fetch lands",
+   "does_not_break": "Draw outlets; Finale from the graveyard; Finale's +X/+X"
+  },
+  "Orcish Bowmasters": {
+   "tags": [
+    "draw_punished"
+   ],
+   "effect": "Pings and amasses on every opposing draw except the first in a draw step.",
+   "breaks": "Kinnan and Prophet are killed after 2 draws each; a full draw is 60 or more pings",
+   "does_not_break": "Thrasios putting lands into play; converters; Kinnan's dig"
+  },
+  "Smothering Tithe": {
+   "tags": [
+    "opponents_get_treasure"
+   ],
+   "effect": "Opponent of the drawer gets a Treasure per draw unless {2} is paid.",
+   "breaks": "Nothing by itself; gives its controller mana to interact",
+   "does_not_break": "All lines; unbounded mana can pay {2} each time"
+  },
+  "Grand Abolisher": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells or artifact/creature/enchantment abilities on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Voice of Victory": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Mayhem Devil": {
+   "tags": [
+    "sacrifice_punished"
+   ],
+   "effect": "1 damage whenever a permanent is sacrificed.",
+   "breaks": "Large Treasure Vault conversion can kill Kinnan or the player",
+   "does_not_break": "Packbeast"
+  }
+ },
+ "near_misses": [
+  {
+   "id": "KN-1",
+   "board": "Kinnan + Grim Monolith",
+   "looks_like": "4 mana a tap",
+   "why_not": "The untap costs {4}: net 0. Needs Nyxbloom, or Hullbreaker to recast it."
+  },
+  {
+   "id": "KN-2",
+   "board": "Basalt Monolith without Kinnan or Nyxbloom",
+   "looks_like": "taps for 3, untaps for 3",
+   "why_not": "Net 0."
+  },
+  {
+   "id": "KN-3",
+   "board": "Kinnan + Basalt, no outlet, tutor or converter reachable",
+   "looks_like": "unbounded mana",
+   "why_not": "No win. Correct play is to leave it assembled and use the mana on whatever digs (One Ring, Kinnan's {5}{G}{U} if one G and one U are available)."
+  },
+  {
+   "id": "KN-4",
+   "board": "Kinnan + Basalt + Prophet after combat or on another turn",
+   "looks_like": "draws the deck",
+   "why_not": "Finale needs a combat after it. Drawing out then passing loses at the next draw. Only K-F3 wins there; otherwise draw all but a few cards and keep protection."
+  },
+  {
+   "id": "KN-5",
+   "board": "Kinnan + Basalt + Faerie Mastermind",
+   "looks_like": "a draw outlet",
+   "why_not": "Each use needs {U}; colourless alone cannot pay it."
+  },
+  {
+   "id": "KN-6",
+   "board": "Hullbreaker + two rocks",
+   "looks_like": "clears every blocker",
+   "why_not": "Each cast has one trigger. Returning the partner rock uses it, so a two-rock loop makes mana and spell count but clears nothing. Clearing is one permanent per further spell in hand, or unbounded with a second Hullbreaker (clone)."
+  },
+  {
+   "id": "KN-7",
+   "board": "Finale in hand, unbounded colourless, no green source left",
+   "looks_like": "X is unbounded",
+   "why_not": "{G}{G} cannot be paid from Basalt. Needs Packbeast, Treasure Vault, or two green sources; one with Kinnan if it is a nonland permanent such as Mox Amber, Birds or an elf."
+  },
+  {
+   "id": "KN-8",
+   "board": "Thrasios flips lands",
+   "looks_like": "lands give coloured mana",
+   "why_not": "They enter tapped. Count only cards drawn: Elvish Spirit Guide, Lotus Petal, Mox Amber, Packbeast."
+  },
+  {
+   "id": "KN-9",
+   "board": "Finale for 10 or more, two attackers, three opponents",
+   "looks_like": "huge creatures",
+   "why_not": "Only two opponents can be killed. Attackers must be at least blockers + opponents, or evasive."
+  },
+  {
+   "id": "KN-10",
+   "board": "Kinnan + Basalt with Collector Ouphe in play",
+   "looks_like": "unbounded mana",
+   "why_not": "Basalt's abilities are both activated abilities of an artifact."
+  },
+  {
+   "id": "KN-11",
+   "board": "Finale with large X against Lavinia",
+   "looks_like": "lethal",
+   "why_not": "Mana value on the stack is X+2 and may not exceed own lands. Remove Lavinia first."
+  },
+  {
+   "id": "KN-12",
+   "board": "Kinnan + Basalt + The One Ring",
+   "looks_like": "card draw",
+   "why_not": "One card this turn, no more."
+  },
+  {
+   "id": "KN-13",
+   "board": "Kinnan + Springleaf Drum, Simic Signet or Packbeast in a loop",
+   "looks_like": "mana filter gains",
+   "why_not": "Drum and Signet do not untap; Packbeast costs 2 for 1 and is not a tap, so Kinnan adds nothing."
+  },
+  {
+   "id": "KN-14",
+   "board": "Kinnan + Basalt + Green Sun's Zenith for Prophet",
+   "looks_like": "tutor for the outlet",
+   "why_not": "Prophet has devoid: not green. GSZ must take Thrasios."
+  },
+  {
+   "id": "KN-15",
+   "board": "Mox Amber or Springleaf Drum mana counted when the same creature must attack",
+   "looks_like": "enough mana",
+   "why_not": "A creature tapped for mana cannot attack."
+  }
+ ]
+}

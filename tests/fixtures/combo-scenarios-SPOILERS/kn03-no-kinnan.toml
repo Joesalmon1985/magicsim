@@ -1,0 +1,14 @@
+line = "audit_kinnan"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Kinnan still in the command zone and no coloured mana for him, Basalt + Prophet: net 0"
+[position.Kinnan]
+life = 40
+battlefield = ["Basalt Monolith", "Prophet of Distortion"]
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

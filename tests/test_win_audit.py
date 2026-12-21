@@ -1,0 +1,161 @@
+"""Tests for scripts/win_audit.py and scripts/combo_reader.py (the independent win audit).
+
+Run: .venv\\Scripts\\python.exe -m pytest tests/test_win_audit.py
+No XMage game is started. Fixture files whose names contain SPOILERS hold real hands and libraries.
+"""
+import ast
+import json
+import pathlib
+import sys
+import tomllib
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import combo_reader as cr  # noqa: E402
+import win_audit as wa  # noqa: E402
+
+FIX = ROOT / "tests" / "fixtures"
+DECK = {"k": "kinnan", "s": "sisay", "r": "rogthras", "b": "bluefarm"}
+_cats = {}
+
+
+def cat(deck):
+    return _cats.setdefault(deck, cr.load(deck))
+
+
+# ------------------------------------------------------------------ independence
+
+@pytest.mark.parametrize("name", ["win_audit.py", "combo_reader.py"])
+def test_imports_nothing_from_the_pilot(name):
+    tree = ast.parse((ROOT / "scripts" / name).read_text(encoding="utf8"))
+    mods = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            mods |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom) and n.module:
+            mods.add(n.module)
+    bad = [m for m in mods if m.split(".")[0] in ("commander_lab", "agents")]
+    assert not bad, bad
+
+
+def test_never_reads_the_pilots_own_win_check_or_privileged_files():
+    tree = ast.parse((ROOT / "scripts" / "win_audit.py").read_text(encoding="utf8"))
+    strings = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and len(n.value) < 60}
+    assert "win_found" not in strings
+    assert not any("key.json" in s or s.strip("/\\") == "privileged" for s in strings)
+
+
+# ------------------------------------------------------------------ reader: scenarios
+
+SCEN = sorted((FIX / "combo-scenarios-SPOILERS").glob("*.toml"))
+
+
+@pytest.mark.parametrize("f", SCEN, ids=[f.stem for f in SCEN])
+def test_scenario(f):
+    t = tomllib.loads(f.read_text(encoding="utf8"))
+    deck = DECK[f.name[0]]
+    r = cr.solve(cat(deck), *cr.from_toml(f, deck))
+    assert r["win_this_turn"] == (t.get("expect") == "win")
+
+
+def test_negative_scenarios_exist():
+    assert any(tomllib.loads(f.read_text(encoding="utf8")).get("expect") != "win" for f in SCEN)
+
+
+# ------------------------------------------------------------------ reader: real rows
+
+def _rows(path):
+    return json.load(open(path, encoding="utf8"))
+
+
+@pytest.mark.parametrize("fixture", ["hg3-kinnan.json", "hg3-game1-sisay.json"])
+def test_hand_verified_hg3_positions_are_wins(fixture):
+    p = ROOT / "tests" / "fixtures" / fixture
+    if not p.exists():
+        p = ROOT.parents[2] / "tests" / "fixtures" / fixture    # staged under runs/combo-audit/repo
+    if not p.exists():
+        pytest.skip(fixture + " not present")
+    cats = {d: cat(d) for d in DECK.values()}
+    rows = _rows(p)
+    assert rows
+    for k, row in rows.items():
+        r = wa.evaluate_row(row, cats)
+        assert r["win_this_turn"] and r["certain"], k
+
+
+def test_tr_r09m4_rows_match_the_hand_checks():
+    rows = _rows(FIX / "win-audit-rows-SPOILERS.json")
+    want = _rows(FIX / "win-audit-rows-expect-SPOILERS.json")
+    cats = {d: cat(d) for d in DECK.values()}
+    wrong = {k: wa.evaluate_row(rows[k], cats)["win_this_turn"] for k in rows if wa.evaluate_row(rows[k], cats)["win_this_turn"] != want[k]}
+    assert not wrong, wrong
+    assert any(not v for v in want.values())     # negatives (Caverns colour, tapped-out board) are included
+
+
+# ------------------------------------------------------------------ classification
+
+def row(i, rnd=3, mine=True, text="", notes=(), chosen=None, err=None, acc=True, passed=False, stack=0, sig="a", level=(6, "general"), dt="GAME_SELECT", inv=0):
+    return dict(i=i, turn=rnd, mine=mine, r=text, notes=list(notes), chosen=chosen, err=err, acc=acc, passed=passed, inv=inv, stack=stack, sig=sig, level=level, dt=dt)
+
+
+WIN = row(10, text="[x] develop")
+
+
+def test_recognition_when_pilot_never_planned_a_win():
+    rows = [WIN, row(11, text="L6 general: [develop] hold")]
+    kind, _ = wa.classify(rows, 3, WIN, False)
+    assert kind == "recognition"
+
+
+def test_execution_when_pilot_planned_a_win_and_did_not_finish():
+    rows = [WIN, row(11, text="L2 victory: [win] verified win (Kinnan loop)", level=(2, "victory"))]
+    kind, d = wa.classify(rows, 3, WIN, False)
+    assert kind == "execution" and d["sub"] == "planned_win"
+
+
+def test_not_a_verified_win_is_not_a_plan():
+    rows = [WIN, row(11, text="L2 victory: [win] rog lines: digs (not a verified win)", level=(2, "victory"))]
+    kind, _ = wa.classify(rows, 3, WIN, False)
+    assert kind == "execution" and True    # a dig is a loop step, but never `planned_win`
+    assert wa.classify(rows, 3, WIN, False)[1]["sub"] == "engine_only"
+
+
+def test_engine_when_step_not_offered_while_planning():
+    rows = [WIN, row(11, text="L2 victory: [win] verified win; the step was not offered", level=(2, "victory"))]
+    kind, _ = wa.classify(rows, 3, WIN, False)
+    assert kind == "engine"
+
+
+def test_engine_when_an_accepted_cast_does_nothing_on_the_line():
+    ch = dict(action="cast", name="Basalt Monolith")
+    a = row(11, text="L6 general", chosen=ch, sig="s1")
+    b = row(12, text="L6 general", sig="s1")
+    kind, _ = wa.classify([WIN, a, b], 3, WIN, False, ["cast Basalt Monolith"])
+    assert kind == "engine"
+
+
+def test_off_line_noop_is_not_blamed_when_no_plan_ran():
+    ch = dict(action="cast", name="Birds of Paradise")
+    a = row(11, text="L6 general", chosen=ch, sig="s1")
+    b = row(12, text="L6 general", sig="s1")
+    kind, _ = wa.classify([WIN, a, b], 3, WIN, False, ["cast Basalt Monolith"])
+    assert kind == "recognition"
+
+
+def test_game_error_is_an_engine_failure():
+    assert wa.classify([WIN], 3, WIN, True)[0] == "engine"
+
+
+# ------------------------------------------------------------------ outputs
+
+def test_public_summary_names_no_hands_games_or_cards():
+    results = [dict(game="runs/x/2026-g01-f001", seats=[dict(seat=0, deck="kinnan", won=False, won_round=None, own_rounds=3, rows=9, evaluated=2, seconds=0.1,
+               records=[dict(round=3, own_turn=True, evaluated=1, engine=["INF_ANY"], outlets=["Thrasios"], win=True, certain=True, weak=False, near=False, capped=False,
+                             instant_only=False, taken=False, won_round=None, failure="recognition",
+                             first_win=dict(i=5, line=["cast Secret Card"], win=True, certain=True, mine=True, turn=3))])])]
+    S = wa.build_summary(results)
+    blob = json.dumps(S)
+    assert "Secret Card" not in blob and "g01" not in blob and "hand" not in blob.lower()
+    assert S["kinnan"]["certain_available"] == 1 and S["kinnan"]["failures"]["recognition"]["certain"] == 1

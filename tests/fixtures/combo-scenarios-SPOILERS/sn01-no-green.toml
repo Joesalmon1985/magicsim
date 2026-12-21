@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "No Cauldron, no green: W cannot start Selvala; every other permanent tapped"
+[position.Sisay]
+life = 40
+battlefield = ["Emiel the Blessed", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Avacyn's Pilgrim", "Mount Doom"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

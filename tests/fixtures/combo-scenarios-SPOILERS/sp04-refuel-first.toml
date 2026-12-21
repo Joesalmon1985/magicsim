@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Row 744 shape: exactly five coloured sources and Selvala: Selvala before Sisay's search"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Agatha's Soul Cauldron", "Birds of Paradise", "Avacyn's Pilgrim", "Mox Amber", "Savannah", "Tundra"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

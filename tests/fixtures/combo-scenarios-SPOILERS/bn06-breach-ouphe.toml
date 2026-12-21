@@ -1,0 +1,18 @@
+line = "audit_bluefarm"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "The Breach loop under Collector Ouphe"
+[position.BlueFarm]
+life = 30
+battlefield = ["City of Brass", "Plateau"]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Silence", "Swan Song", "Snapback"]
+graveyard = ["Gamble", "Windswept Heath"]
+library_size = 80
+[position.Kinnan]
+life = 40
+battlefield = ["Collector Ouphe"]
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

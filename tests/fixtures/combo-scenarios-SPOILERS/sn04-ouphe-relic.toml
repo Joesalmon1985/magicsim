@@ -1,0 +1,15 @@
+line = "audit_sisay"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "sp05 under Collector Ouphe: Relic is off, Marvin (artifact) is off"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Ioreth of the Healing House", "Marvin, Murderous Mimic", "Relic of Legends"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40
+battlefield = ["Collector Ouphe"]

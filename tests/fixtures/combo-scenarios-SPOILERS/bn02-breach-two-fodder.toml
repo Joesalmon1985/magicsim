@@ -1,0 +1,17 @@
+line = "audit_bluefarm"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Two cards to exile and no {1}{U} beside Breach"
+[position.BlueFarm]
+life = 30
+battlefield = ["Plateau", "City of Brass"]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"]
+graveyard = ["Windswept Heath", "Gamble"]
+library_size = 85
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

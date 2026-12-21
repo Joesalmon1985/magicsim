@@ -1,0 +1,15 @@
+line = "audit_kinnan"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Engine, no outlet, converter or tutor, no coloured mana"
+[position.Kinnan]
+life = 40
+hand = ["Force of Will"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith"]
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

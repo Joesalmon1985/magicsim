@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "sp01 with empty graveyards: Deathrite makes nothing"
+[position.Sisay]
+life = 40
+battlefield = ["Emiel the Blessed", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Deathrite Shaman", "Mount Doom"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

@@ -1,0 +1,18 @@
+line = "audit_kinnan"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Moonsilver Key: {2}, {1} sacrifice, Packbeast; then kp04"
+[position.Kinnan]
+life = 40
+hand = ["Moonsilver Key"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith"]
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]

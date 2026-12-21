@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Ioreth + Marvin with no third mana legend"
+[position.Sisay]
+life = 40
+battlefield = ["Ioreth of the Healing House", "Marvin, Murderous Mimic", "Mount Doom"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

@@ -1,0 +1,17 @@
+line = "audit_rogthras"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Deafening Silence allows one Snap"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Eternal Witness", "Shang-Chi, Master of Kung Fu", "Birds of Paradise", "Pia, Aether Ascetic", "Gaea's Cradle", "Tropical Island"]
+tapped = ["Birds of Paradise"]
+hand = ["Snap"]
+[position.Kinnan]
+life = 40
+battlefield = ["Deafening Silence"]
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

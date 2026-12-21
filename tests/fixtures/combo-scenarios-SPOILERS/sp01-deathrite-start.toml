@@ -1,0 +1,16 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Rows 747/788: the only green is Deathrite exiling an opponent's fetch land"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Deathrite Shaman", "Mount Doom", "Avacyn's Pilgrim"]
+tapped = ["Avacyn's Pilgrim"]
+[position.Kinnan]
+life = 26
+[position.BlueFarm]
+life = 29
+graveyard = ["Windswept Heath"]
+[position.RogThras]
+life = 25

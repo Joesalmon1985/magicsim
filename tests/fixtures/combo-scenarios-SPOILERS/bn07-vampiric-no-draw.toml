@@ -1,0 +1,16 @@
+line = "audit_bluefarm"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Vampiric Tutor puts Oracle on top, not in hand"
+[position.BlueFarm]
+life = 30
+battlefield = ["Underground Sea", "Tundra", "Watery Grave", "Badlands"]
+hand = ["Vampiric Tutor", "Demonic Consultation"]
+library_size = 80
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.RogThras]
+life = 40

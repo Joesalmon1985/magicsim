@@ -1,0 +1,16 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "fresh-06 T3 after setup: Cub on Cradle, real creatures Rograkh, Thrasios, Cub, Cloud, Witness"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Eternal Witness", "Badgermole Cub", "Cloud of Faeries", "Gaea's Cradle", "Tropical Island"]
+sick = ["Eternal Witness", "Badgermole Cub", "Cloud of Faeries"]
+hand = ["Snap"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

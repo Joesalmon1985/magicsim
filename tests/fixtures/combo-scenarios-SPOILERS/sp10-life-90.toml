@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "one opponent at 90 life: the count follows the highest life"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Birds of Paradise", "Mount Doom"]
+[position.Kinnan]
+life = 3
+[position.BlueFarm]
+life = 90
+[position.RogThras]
+life = 40

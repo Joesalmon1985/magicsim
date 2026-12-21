@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "Cradle with three creatures nets nothing"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Gaea's Cradle"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

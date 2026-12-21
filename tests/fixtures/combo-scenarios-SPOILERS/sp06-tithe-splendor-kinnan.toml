@@ -1,0 +1,14 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Kinnan + Tithe + Splendor: {2}{W} makes two draws, two Treasures, each worth 2 with Kinnan; opponents deck. Opponents have no mana"
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Kinnan, Bonder Prodigy", "Smothering Tithe", "Gleaming Splendor", "Savannah", "Tundra", "Bayou"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

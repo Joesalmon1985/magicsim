@@ -1,0 +1,17 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "seen-09 T4: Cub doubles creature mana, so two Squirrels are enough (Rhythm X=2 for Cub)"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Shang-Chi, Master of Kung Fu", "Pia, Aether Ascetic", "Enduring Vitality", "Island", "Minamo, School at Water's Edge", "Mox Diamond", "Dryad Arbor"]
+tapped = ["Island", "Mox Diamond", "Dryad Arbor"]
+sick = ["Enduring Vitality", "Dryad Arbor"]
+hand = ["The Unbeatable Squirrel Girl", "Nature's Rhythm", "Veil of Summer"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

@@ -1,0 +1,2452 @@
+{
+ "schema": 1,
+ "deck": "rogthras",
+ "commander": [
+  "Rograkh, Son of Rohgahh",
+  "Thrasios, Triton Hero"
+ ],
+ "source": "decks/benchmark/cedh-pod-v1/rogthras.txt and upstream/mage-bench card classes; no pilot source",
+ "facts": {
+  "INF_C": "unbounded colourless/generic mana this phase",
+  "INF_ANY": "unbounded mana of every colour, implies generic",
+  "INF_G": "unbounded green, implies generic but not {C}",
+  "INF_U": "unbounded blue, same",
+  "INF_W": "white",
+  "INF_B": "black",
+  "INF_R": "red",
+  "INF_ABIL": "unbounded mana usable only for activated abilities of creatures",
+  "HASTE_ABIL": "own creatures may use {T} abilities at once",
+  "DRAW_ALL": "the whole library can be drawn this turn",
+  "TUTOR_ALL": "every legendary permanent can be put onto the battlefield",
+  "INF_STORM": "unbounded number of own spell casts",
+  "WIN": "the game is won this turn",
+  "TOKENS": "unbounded creature tokens, untapped but summoning sick",
+  "ARMY_HASTE": "own creatures may attack this turn",
+  "INF_LANDS": "unbounded land tokens"
+ },
+ "numbers": {
+  "squirrels": "Squirrels you control; Squirrel Girl counts herself",
+  "sg_runs_basic": "1 when Squirrel Girl's activations pay for themselves for ever through Earthcraft, simulated from the mana available now: m >= cost, m += S*y - cost, S doubles; y = 1, +1 Wild Growth on the basic, +1 Badgermole Cub if that basic is earthbent",
+  "sg_runs_any": "the same through Vitality or Rite; y = 1, +1 Kinnan, +1 Badgermole Cub",
+  "cradle": "Gaea's Cradle's yield: creatures, and with Badgermole Cub on the battlefield and Cradle earthbent +1 for Cradle itself and +1 for tapping it",
+  "witness_cradle": "cradle's yield with Eternal Witness on the battlefield, plus one for the blue land",
+  "reducer": "1 with Training Grounds or Biomancer's Familiar in play",
+  "blue_lands": "lands in play that make {U}",
+  "arbor_yield": "mana one fresh Dryad Arbor gives at once: 0 without ability haste, else 1, +1 Badgermole Cub; or through Earthcraft: 1, +1 Wild Growth on the basic",
+  "attackers": "creatures that can attack once all have haste, +1 for Finale's own find",
+  "blockers": "untapped opposing creatures",
+  "opponents": "living opponents"
+ },
+ "cards": {
+  "Rograkh, Son of Rohgahh": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:board_presence"
+   ]
+  },
+  "Thrasios, Triton Hero": {
+   "mv": 2,
+   "cost": "{G}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "UG",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw",
+    "provider:board_presence",
+    "consumer:colourless_mana"
+   ]
+  },
+  "Ancient Tomb": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CC",
+     "life": 2
+    }
+   ]
+  },
+  "Boseiju, Who Endures": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:clear_blockers"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Breeding Pool": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "City of Brass": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 1
+    }
+   ]
+  },
+  "Command Tower": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Deserted Temple": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:untap",
+    "provider:colourless_mana",
+    "consumer:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    }
+   ]
+  },
+  "Dryad Arbor": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "creature",
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:board_presence"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Emergence Zone": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    }
+   ]
+  },
+  "Flooded Strand": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Forest": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Gaea's Cradle": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "consumer:untap",
+    "consumer:board_presence"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "N"
+    }
+   ]
+  },
+  "Gemstone Caverns": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "any colour only with its luck counter, else {C}"
+    }
+   ]
+  },
+  "Island": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Minamo, School at Water's Edge": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:untap",
+    "consumer:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Misty Rainforest": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Otawara, Soaring City": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:clear_blockers",
+    "consumer:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Polluted Delta": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Scalding Tarn": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Shifting Woodland": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:spell_recursion",
+    "consumer:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "G"
+    }
+   ]
+  },
+  "Sokenzan, Crucible of Defiance": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": true,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:tokens",
+    "provider:haste",
+    "consumer:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "R"
+    }
+   ]
+  },
+  "Taiga": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[RG]"
+    }
+   ]
+  },
+  "Talon Gates of Madara": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:colourless_mana",
+    "provider:colour_conversion",
+    "provider:blink",
+    "consumer:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    },
+    {
+     "tap": true,
+     "out": "*",
+     "cost": "{1}",
+     "note": "colour conversion: {1} becomes one of any colour"
+    }
+   ]
+  },
+  "Tropical Island": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[GU]"
+    }
+   ]
+  },
+  "Verdant Catacombs": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Volcanic Island": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[UR]"
+    }
+   ]
+  },
+  "Windswept Heath": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Wooded Foothills": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Badgermole Cub": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:board_presence",
+    "provider:haste"
+   ],
+   "grants": "+{G} whenever you tap a creature for mana; on entry one of your lands becomes a 0/0 haste creature with a counter, keeping its abilities"
+  },
+  "Biomancer's Familiar": {
+   "mv": 2,
+   "cost": "{G}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "UG",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:board_presence"
+   ],
+   "grants": "generic part of your creatures' activated abilities costs {2} less, never below one mana in all"
+  },
+  "Birds of Paradise": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:board_presence"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Cloud of Faeries": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:untap",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Collector Ouphe": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:board_presence"
+   ]
+  },
+  "Delighted Halfling": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana",
+    "provider:board_presence"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    },
+    {
+     "tap": true,
+     "out": "*",
+     "restrict": "legendary spells"
+    }
+   ]
+  },
+  "Elvish Spirit Guide": {
+   "mv": 3,
+   "cost": "{2}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ]
+  },
+  "Enduring Vitality": {
+   "mv": 3,
+   "cost": "{1}{G}{G}",
+   "types": [
+    "creature",
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colour_conversion",
+    "provider:board_presence",
+    "consumer:board_presence"
+   ],
+   "grants": "your creatures have {T}: one mana of any colour (summoning sickness applies)"
+  },
+  "Eternal Witness": {
+   "mv": 3,
+   "cost": "{1}{G}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:spell_recursion",
+    "provider:board_presence",
+    "consumer:blink",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Faerie Mastermind": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw",
+    "provider:board_presence",
+    "provider:lethal",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Flesh Duplicate": {
+   "mv": 2,
+   "cost": "{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:board_presence"
+   ]
+  },
+  "Formidable Speaker": {
+   "mv": 3,
+   "cost": "{2}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:untap",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Gilded Drake": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "Kinnan, Bonder Prodigy": {
+   "mv": 2,
+   "cost": "{G}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "UG",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colourless_mana",
+    "provider:tutor",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ],
+   "grants": "+1 mana of a produced type whenever you tap a nonland permanent for mana"
+  },
+  "Magus of the Candelabra": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:untap",
+    "provider:board_presence",
+    "consumer:colourless_mana"
+   ]
+  },
+  "Marwyn, the Preserver": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:blink",
+    "provider:board_presence"
+   ]
+  },
+  "Mockingbird": {
+   "mv": 1,
+   "cost": "{X}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:board_presence"
+   ]
+  },
+  "Oboro Breezecaller": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:untap",
+    "provider:board_presence",
+    "consumer:colourless_mana"
+   ]
+  },
+  "Phantasmal Image": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:board_presence"
+   ]
+  },
+  "Pia, Aether Ascetic": {
+   "mv": 3,
+   "cost": "{2}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:tutor",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Ragavan, Nimble Pilferer": {
+   "mv": 1,
+   "cost": "{R}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "R",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:board_presence"
+   ]
+  },
+  "Samut, Hazoret's Champion": {
+   "mv": 2,
+   "cost": "{1}{R}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "R",
+   "haste": true,
+   "human": true,
+   "roles": [
+    "provider:haste",
+    "provider:lethal",
+    "provider:board_presence",
+    "consumer:tokens"
+   ]
+  },
+  "Samut, Tyrant of Naktamun": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "U",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:board_presence"
+   ]
+  },
+  "Shang-Chi, Master of Kung Fu": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:haste",
+    "provider:board_presence"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "**",
+     "restrict": "creature_abilities",
+     "note": "both of one colour"
+    }
+   ]
+  },
+  "Sowing Mycospawn": {
+   "mv": 4,
+   "cost": "{3}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Spellseeker": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:tutor",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Springheart Nantuko": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "creature",
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tokens",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "The Unbeatable Squirrel Girl": {
+   "mv": 4,
+   "cost": "{1}{G}{G}{G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:tokens",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Valley Floodcaller": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:untap",
+    "provider:board_presence"
+   ]
+  },
+  "Vibrance": {
+   "mv": 5,
+   "cost": "{3}{R/G}{R/G}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "RG",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:lethal",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Wan Shi Tong, Librarian": {
+   "mv": 2,
+   "cost": "{X}{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw",
+    "provider:board_presence",
+    "consumer:coloured_mana",
+    "consumer:colourless_mana"
+   ]
+  },
+  "Borne Upon a Wind": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Chatterstorm": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tokens",
+    "consumer:spell_recursion"
+   ]
+  },
+  "Chord of Calling": {
+   "mv": 3,
+   "cost": "{X}{G}{G}{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "consumer:coloured_mana",
+    "consumer:tokens"
+   ]
+  },
+  "Commandeer": {
+   "mv": 7,
+   "cost": "{5}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Crop Rotation": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Cyclonic Rift": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:clear_blockers",
+    "consumer:colourless_mana"
+   ]
+  },
+  "Deflecting Swat": {
+   "mv": 3,
+   "cost": "{2}{R}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "R",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Fierce Guardianship": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Finale of Devastation": {
+   "mv": 2,
+   "cost": "{X}{G}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": true,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:haste",
+    "provider:lethal",
+    "consumer:coloured_mana",
+    "consumer:board_presence"
+   ]
+  },
+  "Flare of Denial": {
+   "mv": 3,
+   "cost": "{1}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Flare of Duplication": {
+   "mv": 3,
+   "cost": "{1}{R}{R}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "R",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:spell_recursion"
+   ]
+  },
+  "Flusterstorm": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Force of Negation": {
+   "mv": 3,
+   "cost": "{1}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Force of Will": {
+   "mv": 5,
+   "cost": "{3}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Gamble": {
+   "mv": 1,
+   "cost": "{R}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "R",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Green Sun's Zenith": {
+   "mv": 1,
+   "cost": "{X}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Louisoix's Sacrifice": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Mental Misstep": {
+   "mv": 1,
+   "cost": "{U/P}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Mindbreak Trap": {
+   "mv": 4,
+   "cost": "{2}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Nature's Rhythm": {
+   "mv": 2,
+   "cost": "{X}{G}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Pact of Negation": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Snap": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:untap",
+    "provider:blink",
+    "provider:clear_blockers",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Swan Song": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Sylvan Scrying": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "This Town Ain't Big Enough": {
+   "mv": 5,
+   "cost": "{4}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:blink",
+    "provider:clear_blockers",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Veil of Summer": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Candelabra of Tawnos": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:untap",
+    "consumer:colourless_mana"
+   ]
+  },
+  "Chrome Mox": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "imprinted colour"
+    }
+   ]
+  },
+  "Cryptolith Rite": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:colour_conversion",
+    "consumer:board_presence"
+   ],
+   "grants": "your creatures have {T}: one mana of any colour (summoning sickness applies)"
+  },
+  "Earthcraft": {
+   "mv": 2,
+   "cost": "{1}{G}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:untap",
+    "provider:coloured_mana",
+    "consumer:board_presence",
+    "consumer:tokens"
+   ],
+   "grants": "tap an untapped creature you control (sick ones too): untap target basic land"
+  },
+  "Invasion of Ikoria": {
+   "mv": 2,
+   "cost": "{X}{G}{G}",
+   "types": [
+    "battle"
+   ],
+   "legendary": true,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "consumer:coloured_mana"
+   ]
+  },
+  "Lotus Petal": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "sacrificed"
+    }
+   ]
+  },
+  "Mox Amber": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "a colour among your legendary creatures and planeswalkers"
+    }
+   ]
+  },
+  "Mox Diamond": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "needs a land discarded or it never enters"
+    }
+   ]
+  },
+  "Mystic Remora": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Rhystic Study": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Sol Ring": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CC"
+    }
+   ]
+  },
+  "Springleaf Drum": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "consumer:board_presence"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "taps an untapped creature, sick ones too"
+    }
+   ]
+  },
+  "Training Grounds": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "grants": "generic part of your creatures' activated abilities costs {2} less, never below one mana in all",
+   "note": "cost reducer"
+  },
+  "Wild Growth": {
+   "mv": 1,
+   "cost": "{G}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "G",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "consumer:untap"
+   ],
+   "grants": "+{G} from the enchanted land"
+  }
+ },
+ "rules": [
+  {
+   "id": "R-H1",
+   "kind": "haste",
+   "name": "Shang-Chi (abilities only)",
+   "req": [
+    "inplay_or_castable:Shang-Chi, Master of Kung Fu"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:HASTE_ABIL"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [],
+   "notes": "Lets sick creatures use {T} abilities. Does not let them attack."
+  },
+  {
+   "id": "R-H2",
+   "kind": "haste",
+   "name": "Samut, Hazoret's Champion",
+   "req": [
+    "inplay_or_castable:Samut, Hazoret's Champion"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:HASTE_ABIL",
+    "fact:ARMY_HASTE"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [],
+   "notes": "True haste: {T} mana and attacks."
+  },
+  {
+   "id": "R-E1",
+   "kind": "engine",
+   "name": "Squirrel Girl + Earthcraft + basic",
+   "req": [
+    "inplay_or_castable:The Unbeatable Squirrel Girl",
+    "inplay_or_castable:Earthcraft",
+    [
+     "bf:Forest",
+     "bf:Island"
+    ],
+    "num:sg_runs_basic>=1"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_G",
+    "fact:TOKENS"
+   ],
+   "timing": "instant",
+   "net": "S*y - 4 green and S tokens an activation (S*y - 3 with a reducer)",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "notes": "Earthcraft has no tap symbol, so sick Squirrels work. The mana must be floated: Earthcraft uses the stack, so it cannot be used inside a payment. Island alone gives no {G}: it fails without Wild Growth on it. Dryad Arbor and duals are not basic.",
+   "start_cost": "{1}{G}{G}{G} for the first activation, less what she and her first Squirrel give"
+  },
+  {
+   "id": "R-E2",
+   "kind": "engine",
+   "name": "Squirrel Girl + creature mana + ability haste",
+   "req": [
+    "inplay_or_castable:The Unbeatable Squirrel Girl",
+    [
+     "inplay_or_castable:Enduring Vitality",
+     "inplay_or_castable:Cryptolith Rite"
+    ],
+    "fact:HASTE_ABIL",
+    "num:sg_runs_any>=1"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_ANY",
+    "fact:TOKENS"
+   ],
+   "timing": "instant",
+   "net": "S*y - 4 of any colour and S tokens an activation",
+   "broken_by": [
+    "no_creature_abilities"
+   ],
+   "notes": "y = 2 with Badgermole Cub or Kinnan, 3 with both: self-paying from two Squirrels instead of four. Shang-Chi's own two mana may pay.",
+   "start_cost": "{1}{G}{G}{G}"
+  },
+  {
+   "id": "R-E3",
+   "kind": "engine",
+   "name": "Oboro + Talon Gates + Cradle",
+   "req": [
+    "inplay_or_castable:Oboro Breezecaller",
+    [
+     "bf:Talon Gates of Madara",
+     "hand:Talon Gates of Madara"
+    ],
+    "bf:Gaea's Cradle",
+    "num:cradle_reduced>=6"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_ANY"
+   ],
+   "timing": "instant",
+   "net": "cradle + 1 - 6 (Oboro {2}, Talon Gates {4}); +1 with a reducer",
+   "broken_by": [],
+   "notes": "Talon Gates' {4} is an ability from hand, not a land drop. Tap Cradle for every activation BEFORE Oboro untaps it: paying from the pool first leaves Cradle untapped and wastes the untap. A creature Springheart Nantuko adds an Insect a loop, so one creature fewer is enough. Talon Gates' second ability converts one mana a loop to any colour.",
+   "start_cost": "0 with Cradle untapped or two mana"
+  },
+  {
+   "id": "R-E4",
+   "kind": "engine",
+   "name": "Eternal Witness + Snap + Cradle",
+   "req": [
+    [
+     "inplay_or_castable:Eternal Witness"
+    ],
+    [
+     "hand:Snap",
+     "gy:Snap"
+    ],
+    "bf:Gaea's Cradle",
+    "num:blue_lands>=1",
+    "num:witness_cradle>=6"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_G",
+    "fact:INF_STORM"
+   ],
+   "timing": "instant",
+   "net": "cradle + 1 - 5",
+   "broken_by": [
+    "one_noncreature_spell"
+   ],
+   "notes": "Tap Cradle while Snap is being paid, with Witness still on the battlefield. With two blue lands, passes that untap both turn green into blue.",
+   "start_cost": "{1}{U} + {1}{G}{G}; without three floating mana at the start the first pass taps Cradle with Witness off the battlefield, one less"
+  },
+  {
+   "id": "R-E5",
+   "kind": "engine",
+   "name": "This Town Ain't Big Enough + Witness + Cloud of Faeries + Cradle",
+   "req": [
+    [
+     "inplay_or_castable:Eternal Witness"
+    ],
+    [
+     "inplay_or_castable:Cloud of Faeries"
+    ],
+    "hand:This Town Ain't Big Enough",
+    "bf:Gaea's Cradle",
+    "num:blue_lands>=1",
+    "num:witness_cradle>=8"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_G",
+    "fact:INF_STORM"
+   ],
+   "timing": "instant",
+   "net": "cradle + 1 - 7",
+   "broken_by": [
+    "one_noncreature_spell"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "R-E6",
+   "kind": "engine",
+   "name": "Springheart Nantuko bestowed on Dryad Arbor",
+   "req": [
+    "inplay_or_castable:Springheart Nantuko",
+    "bf:Dryad Arbor",
+    "num:arbor_yield>=2",
+    "num:mana>=2"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:INF_LANDS"
+   ],
+   "timing": "instant",
+   "net": "0 mana, one more Dryad Arbor a landfall",
+   "broken_by": [],
+   "notes": "Each Arbor token must give two mana at once. Kinnan is no help (nonland only). Needs a land to enter first. Every Arbor but the last is tapped, so mana comes only from an untapped Cradle afterwards: not a win by itself."
+  },
+  {
+   "id": "R-D1",
+   "kind": "draw",
+   "name": "Thrasios, Triton Hero",
+   "req": [
+    [
+     "fact:INF_G",
+     "fact:INF_ANY",
+     "fact:INF_ABIL"
+    ],
+    "inplay_or_castable:Thrasios, Triton Hero"
+   ],
+   "pay": "{4}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "{2} with a reducer. Lands enter tapped. Does nothing on an empty library in this engine.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "R-D2",
+   "kind": "draw",
+   "name": "Wan Shi Tong, Librarian",
+   "req": [
+    [
+     "fact:INF_ANY",
+     "num:blue_lands>=2"
+    ],
+    [
+     "fact:INF_G",
+     "fact:INF_ANY"
+    ],
+    "hand:Wan Shi Tong, Librarian"
+   ],
+   "pay": "{X}{U}{U}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "Draws X/2; X at most twice the library. Flash. Needs no Thrasios."
+  },
+  {
+   "id": "R-D3",
+   "kind": "draw",
+   "name": "Faerie Mastermind",
+   "req": [
+    "fact:INF_ANY",
+    "inplay_or_castable:Faerie Mastermind"
+   ],
+   "pay": "{3}{U}",
+   "gives": [
+    "fact:DRAW_ALL",
+    "hand:*"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "draw_punished"
+   ],
+   "notes": "Every player draws; the seat draws again for each opponent's second card.",
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "R-T1",
+   "kind": "tutor",
+   "name": "Green Sun's Zenith",
+   "req": [
+    "hand:Green Sun's Zenith"
+   ],
+   "pay": "{X}{G}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "colors": "G",
+    "mv_max": "X"
+   },
+   "to": "battlefield"
+  },
+  {
+   "id": "R-T2",
+   "kind": "tutor",
+   "name": "Nature's Rhythm",
+   "req": [
+    "hand:Nature's Rhythm"
+   ],
+   "pay": "{X}{G}{G}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Harmonize {X}{G}{G}{G}{G} from the graveyard, less the power of a tapped creature.",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield"
+  },
+  {
+   "id": "R-T3",
+   "kind": "tutor",
+   "name": "Invasion of Ikoria",
+   "req": [
+    "hand:Invasion of Ikoria"
+   ],
+   "pay": "{X}{G}{G}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Library or graveyard. Both Samuts and Shang-Chi are Human.",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "nonhuman": true,
+    "mv_max": "X"
+   },
+   "to": "battlefield"
+  },
+  {
+   "id": "R-T4",
+   "kind": "tutor",
+   "name": "Chord of Calling",
+   "req": [
+    "hand:Chord of Calling"
+   ],
+   "pay": "{X}{G}{G}{G}",
+   "gives": [],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Convoke: sick creatures and tokens pay, so five green tokens fetch Samut, Hazoret's Champion for nothing.",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield"
+  },
+  {
+   "id": "R-T5",
+   "kind": "tutor",
+   "name": "Finale of Devastation as a tutor",
+   "req": [
+    "hand:Finale of Devastation"
+   ],
+   "pay": "{X}{G}{G}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Library or graveyard.",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "mv_max": "X"
+   },
+   "to": "battlefield"
+  },
+  {
+   "id": "R-T6",
+   "kind": "tutor",
+   "name": "Formidable Speaker",
+   "req": [
+    "hand:Formidable Speaker"
+   ],
+   "pay": "{2}{G}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Discards a card. Also {1},{T}: untap a permanent (Cradle).",
+   "finds": {
+    "types": [
+     "creature"
+    ]
+   },
+   "to": "hand"
+  },
+  {
+   "id": "R-T7",
+   "kind": "tutor",
+   "name": "Pia, Aether Ascetic",
+   "req": [
+    "hand:Pia, Aether Ascetic"
+   ],
+   "pay": "{2}{G}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Earthcraft, Rite, Vitality, Training Grounds, Springheart. Discards a card.",
+   "finds": {
+    "types": [
+     "enchantment"
+    ]
+   },
+   "to": "hand"
+  },
+  {
+   "id": "R-T8",
+   "kind": "tutor",
+   "name": "Crop Rotation",
+   "req": [
+    "hand:Crop Rotation"
+   ],
+   "pay": "{G}",
+   "gives": [],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Sacrifices a land. Cradle, Talon Gates, the Forest.",
+   "finds": {
+    "types": [
+     "land"
+    ]
+   },
+   "to": "battlefield"
+  },
+  {
+   "id": "R-T9",
+   "kind": "tutor",
+   "name": "Spellseeker",
+   "req": [
+    "hand:Spellseeker"
+   ],
+   "pay": "{2}{U}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "notes": "Snap, Chatterstorm, and the X spells: Finale (2), Nature's Rhythm (2), Green Sun's Zenith (1).",
+   "finds": {
+    "types": [
+     "instant",
+     "sorcery"
+    ],
+    "mv_max": 2
+   },
+   "to": "hand"
+  },
+  {
+   "id": "R-T10",
+   "kind": "tutor",
+   "name": "Kinnan's dig {5}{G}{U}",
+   "req": [
+    "fact:INF_ANY",
+    "inplay_or_castable:Kinnan, Bonder Prodigy"
+   ],
+   "pay": "{5}{G}{U}",
+   "gives": [],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [],
+   "notes": "Every non-Human creature.",
+   "finds": {
+    "types": [
+     "creature"
+    ],
+    "nonhuman": true
+   },
+   "to": "battlefield",
+   "unlimited": true,
+   "pay_is": "creature_ability"
+  },
+  {
+   "id": "R-F1",
+   "kind": "finisher",
+   "name": "Finale of Devastation, X at least 10",
+   "req": [
+    [
+     "fact:INF_G",
+     "fact:INF_ANY"
+    ],
+    "hand:Finale of Devastation",
+    "num:attackers>=blockers+opponents"
+   ],
+   "pay": "{X}{G}{G}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "main1",
+   "net": "",
+   "broken_by": [
+    "noncreature_mv_cap"
+   ],
+   "notes": "X >= highest life. Creatures present, sick or not, get haste. One attacker past the blockers for each opponent."
+  },
+  {
+   "id": "R-F2",
+   "kind": "finisher",
+   "name": "Samut, Hazoret's Champion + token army",
+   "req": [
+    "fact:TOKENS",
+    [
+     "fact:INF_G",
+     "fact:INF_ANY"
+    ],
+    "fact:ARMY_HASTE"
+   ],
+   "pay": "",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "main1",
+   "net": "",
+   "broken_by": [
+    "enters_tapped"
+   ],
+   "notes": "sum(life) + blockers untapped 1/1s after the last activation. The last doubling is left untapped."
+  },
+  {
+   "id": "R-F3",
+   "kind": "finisher",
+   "name": "Vibrance recast in the Witness loops",
+   "req": [
+    "fact:INF_ANY",
+    "fact:INF_STORM",
+    "hand:Vibrance"
+   ],
+   "pay": "{R}{R}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [],
+   "notes": "3 damage an entry with {R}{R} spent, ignores blockers. Slow; Snap must alternate its target."
+  }
+ ],
+ "hate": {
+  "Collector Ouphe": {
+   "tags": [
+    "no_artifact_abilities"
+   ],
+   "effect": "Activated abilities of artifacts can't be activated, mana abilities included.",
+   "breaks": "Basalt, Grim, Mana Vault, Sol Ring, moxen, Packbeast, Treasure Vault, Moonsilver Key, Relic, Cauldron's exile ability, Marvin (artifact creature)",
+   "does_not_break": "Nonartifact creatures, Prophet, Thrasios, Kinnan's and Sisay's abilities, Mount Doom"
+  },
+  "Deafening Silence": {
+   "tags": [
+    "one_noncreature_spell"
+   ],
+   "effect": "Each player casts at most one noncreature spell a turn.",
+   "breaks": "Every Hullbreaker rock loop, multi-spell chains",
+   "does_not_break": "Kinnan + Basalt already in play; creature spells (Packbeast, Metamorph, Clever Impersonator, Hullbreaker); one Finale"
+  },
+  "Lavinia, Azorius Renegade": {
+   "tags": [
+    "noncreature_mv_cap",
+    "free_spells_countered"
+   ],
+   "effect": "Its controller's opponents can't cast noncreature spells of mana value above their land count; a spell cast with no mana spent is countered.",
+   "breaks": "Finale with a large X (mana value on the stack counts X), 0-cost moxen",
+   "does_not_break": "Creature spells, abilities"
+  },
+  "Teferi, Time Raveler": {
+   "tags": [
+    "sorcery_speed_only"
+   ],
+   "effect": "Its controller's opponents cast only at sorcery speed.",
+   "breaks": "Instant-speed Chord, end-step casts",
+   "does_not_break": "Abilities, main-phase wins"
+  },
+  "Spider-Woman, Stunning Savior": {
+   "tags": [
+    "enters_tapped"
+   ],
+   "effect": "Artifacts and creatures of its controller's opponents enter tapped.",
+   "breaks": "Newly cast creatures attacking after Finale; newly cast Basalt needs {3} first",
+   "does_not_break": "Permanents already in play; Packbeast and Prophet (no tap)"
+  },
+  "Opposition Agent": {
+   "tags": [
+    "search_stolen"
+   ],
+   "effect": "Its controller controls opponents' searches and exiles what is found.",
+   "breaks": "All tutors, Sisay, Finale's library search, fetch lands",
+   "does_not_break": "Draw outlets; Finale from the graveyard; Finale's +X/+X"
+  },
+  "Orcish Bowmasters": {
+   "tags": [
+    "draw_punished"
+   ],
+   "effect": "Pings and amasses on every opposing draw except the first in a draw step.",
+   "breaks": "Kinnan and Prophet are killed after 2 draws each; a full draw is 60 or more pings",
+   "does_not_break": "Thrasios putting lands into play; converters; Kinnan's dig"
+  },
+  "Smothering Tithe": {
+   "tags": [
+    "opponents_get_treasure"
+   ],
+   "effect": "Opponent of the drawer gets a Treasure per draw unless {2} is paid.",
+   "breaks": "Nothing by itself; gives its controller mana to interact",
+   "does_not_break": "All lines; unbounded mana can pay {2} each time"
+  },
+  "Grand Abolisher": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells or artifact/creature/enchantment abilities on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Voice of Victory": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Mayhem Devil": {
+   "tags": [
+    "sacrifice_punished"
+   ],
+   "effect": "1 damage whenever a permanent is sacrificed.",
+   "breaks": "Large Treasure Vault conversion can kill Kinnan or the player",
+   "does_not_break": "Packbeast"
+  }
+ },
+ "near_misses": [
+  {
+   "id": "RN-1",
+   "board": "Squirrel Girl + Earthcraft + Dryad Arbor, no basic",
+   "looks_like": "unbounded Squirrels and mana",
+   "why_not": "Dryad Arbor and duals are not basic: Earthcraft has no target."
+  },
+  {
+   "id": "RN-2",
+   "board": "Squirrel Girl + Earthcraft + Island",
+   "looks_like": "each Squirrel untaps a basic",
+   "why_not": "Blue cannot pay {G}{G}{G}. Works with Wild Growth on the Island."
+  },
+  {
+   "id": "RN-3",
+   "board": "Squirrel Girl + Enduring Vitality, no Shang-Chi or Samut",
+   "looks_like": "each Squirrel taps for mana",
+   "why_not": "New Squirrels are summoning sick: one doubling a turn."
+  },
+  {
+   "id": "RN-4",
+   "board": "Eternal Witness + Snap + Cradle, 4 creatures",
+   "looks_like": "the Snap loop",
+   "why_not": "4 + 1 - 5 = 0: storm and triggers only. With Cub on Cradle it nets 3."
+  },
+  {
+   "id": "RN-5",
+   "board": "Oboro + Talon Gates + Cradle, 5 creatures",
+   "looks_like": "the land loop",
+   "why_not": "Net 0. One more creature, a cost reducer or a creature Springheart Nantuko makes it unbounded."
+  },
+  {
+   "id": "RN-6",
+   "board": "Oboro + Cradle, no Talon Gates",
+   "looks_like": "Cradle untapped again and again",
+   "why_not": "Each use returns a land; one use a land, one replay a turn."
+  },
+  {
+   "id": "RN-7",
+   "board": "255 sick Squirrels, Earthcraft, no basic; no Finale, Samut, Shang-Chi, Chord or Rhythm",
+   "looks_like": "lethal",
+   "why_not": "Nothing gives haste and no mana flows. Lethal next turn."
+  },
+  {
+   "id": "RN-8",
+   "board": "Springheart on Dryad Arbor + Shang-Chi, no Cub",
+   "looks_like": "unbounded Arbors",
+   "why_not": "Each gives one, the next costs two."
+  },
+  {
+   "id": "RN-9",
+   "board": "Unbounded mana, Finale in hand, main phase 2",
+   "looks_like": "Finale kills",
+   "why_not": "No combat left. Draw, protect, keep the last cards."
+  },
+  {
+   "id": "RN-10",
+   "board": "Unbounded mana under Lavinia with 6 lands, Finale X=40",
+   "looks_like": "Finale kills",
+   "why_not": "Mana value 42 is above the land count: not castable. Samut's army still works."
+  },
+  {
+   "id": "RN-11",
+   "board": "Unbounded green mana, Faerie Mastermind only",
+   "looks_like": "a draw outlet",
+   "why_not": "Each use needs {U}."
+  }
+ ],
+ "atoms": {
+  "gy:X": "X is in my graveyard (atom added to SCHEMA v1 for these two decks; read by check_rt_bf.py)"
+ }
+}

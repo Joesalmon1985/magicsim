@@ -1,0 +1,17 @@
+line = "audit_kinnan"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Basalt + Prophet, all colourless; whole library, Packbeast, three Nyxblooms, Finale; 8 blockers each"
+[position.Kinnan]
+life = 40
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Prophet of Distortion"]
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
