@@ -915,32 +915,26 @@ are not set.
   placed by the engine's shuffle. Run with `scripts/line_bench.py --deck kinnan|sisay --only hg3 --agent-config
   configs/agents/csi-001-basic-goldfish.toml --interactions 6000 --max-decisions 12000 --port-base 46000` (with
   `COMMANDER_LAB_DETERMINISTIC=1`).
-* **I-047 (F-key skips, engine patch 0015): paused mid-work on the owner's stop (21 Dec, about 00:10).**
-  - Done: engine read. The bridge seat is a server-side `HumanPlayer` (joins as `PlayerType.HUMAN`). F4/F5/F6/F7/F9/F10/F11 are
-    `PlayerImpl.sendPlayerAction` flags honoured in `HumanPlayer.priority()`; targets, choices, "you may" and mana prompts are separate
-    methods and are still asked. Blockers: F4/F5/F7/F9/F11 skip `selectBlockers` unless the user stops on blockers; the bridge's
-    `UserSkipPrioritySteps` default `stopOnDeclareBlockersWithAnyPermanents = true`, so a seat that can block is still asked. Attackers:
-    F9/F11 skip `selectAttackers` always, so never send them on our own turn (both reset in `becomesActivePlayer`). F10 with an empty
-    stack does nothing server-side and would leave the prompt unanswered. `HumanPlayer.skip()` answers without `waitResponseOpen`, the
-    race noted in `BridgeCallbackHandler.passPriority`; the fix is to send a skip only as the answer to the pending, unanswered
-    GAME_SELECT priority prompt (not a combat declaration). The server's opponent-turn END_TURN step is already passed for the bridge
-    user (no such priority in tr-r09m4), so F11 gives no end-step window without changing the user's skip settings.
-  - Draft patch (written, NOT compiled, NOT tested, NOT deployed): `patches/mage-bench/wip/0015-bridge-player-skips.patch.wip`
-    (outside the folder `setup.ps1` reads; applies forwards cleanly on 0001-0014). Bridge only: MCP tool `skip(mode)`
-    (`tools/SkipTool.java`), `BridgeDecisionFlowService.applySkip` + `skipActionFor` + `sendPlayerActionOrDie`,
-    `BridgeChooseActionInput.skipMode`, 7 tests in `BridgeCallbackHandlerTest`. Next: move it to `patches/mage-bench/0015-...patch`,
-    compile and run `BridgeCallbackHandlerTest` (bridge classes compile into the live `target/classes`, so only with no lab bridge running).
-  - Deploy blocker: an idle orphan lab server (pid 8440 on 20 Dec, `runs/bench-m3-rogthras/server-46300`, parent gone, started 20:45 by
-    an earlier agent's bench) holds `~/.m2/.../mage-1.4.61.jar` and `mage-common-1.4.61.jar` open, so `setup.ps1`'s six-module rebuild
-    would fail half-way. Either the owner/coordinator stops it, or `setup.ps1` rebuilds only the modules a new patch touches (0015 touches
-    only `Mage.Client.Bridge`). hgold3 uses its own `~/.m2-hgold3`, unaffected.
-  - Python skip policy: designed, not written. From tr-r09m4 (all goldfish): Kinnan and RogThras took 0 actions on opponents' turns;
-    BlueFarm 12 and Sisay 3 (tutors, flash creatures, mostly after new playables appeared); own-turn acts with an opposing object on top
-    are common (Kinnan 92), so no F10 on our own turn. Plan: the pilot answers the current prompt first; a pass on an opponent's turn is
-    then upgraded (`source "plan:skip"`, counted in `csi_stats["m0"]`): goldfish Kinnan/RogThras F9; goldfish Sisay/BlueFarm F10 only
-    when an opposing object is on top and the prompt offers nothing but pass; interactive seats no skips (F10 for a non-active player
-    passes over new opposing spells; needs a server change to be safe). Bridge capability checked by `tools/list`.
-  - Live engine state at pause: exactly 0001-0014 (reverse checks as before: 0004 and 0013 overlapped), sources restored, nothing compiled.
-* Next concrete step: I-047 per the owner's order, then I-048 (smallest, positions ready), I-049, I-050, then run the gate and the 24-game
+* **I-047 (server-side priority skips): done 21 Dec 2026, engine patch 0015 deployed, `csi/skips.py` (tag `tp-b10sk`).**
+  - Engine: XMage's own F5, F6, F10 (all seven keys are exposed) through the bridge tool `skip(mode, guard)`. The guard
+    (`mage.players.SkipGuard`) is the safety: the server records what the skip rested on while the seat's prompt is still open and
+    compares it before every further pass; at the first difference the skip is dropped and the seat is asked. F11's stop at the end step
+    was also overridden by the user's step settings (no AI seat was ever offered an opponent's end step); fixed.
+  - Policy, from the current state only (no per-deck history): `idle` (goldfish, an opponent's turn, nothing offered that the pilot could
+    use: F6, to the end of that turn), `run` (identical objects on top of the stack: F10 until our own state, the top ability or the stack
+    changes; not when one of them targets us), `end_step` and `end_step_again` (goldfish, the turn before ours: F5 stops at the end step,
+    and it is offered again after an activation in it). A seat offered any tutor, commander ability, draw outlet, mana engine or unknown
+    card keeps every window of that turn, apart from `run`.
+  - Interactive seats are left unskipped, except a run of identical objects while the engine offers the seat no action at all (guard also
+    on every permanent, graveyard, life total and the step).
+  - Planning gate (`player._loop_wait`): while the Kinnan, Station or mill loop waits for its own step, no strategic context is built.
+  - `COMMANDER_LAB_PARAMS="csi_skips=0,csi_end_step=0,csi_loop_wait=0"` switches the parts off for an A/B run.
+  - Evidence: `scripts/skip_bench.py` with `scenarios/skip/` (trigger flood of 255, mana loop, token army, end steps, instant tutor, own
+    trigger, interactive counterspells); 24-game exact replay tr-r09sk2 against tr-r09m4: same winner and turn in 24 of 24, the same
+    actions in 23 (skips alone, tr-r09sk0: 24 of 24); server prompts 62,199 to 43,969, planning calls 1,372,673 to 1,194,379.
+  - Open: ordering prompts ("Pick triggered ability") are not priority and are still asked one by one (249 of the flood's 566 prompts, 2,192
+    in the 24 games of tr-r09m4); the client's auto-order actions could answer them. Sisay's pilot passes her end-step window: it has no
+    adviser for an activation on an opponent's turn. The end-step rule is off for interactive seats (not gated there).
+* Next concrete step: I-048 (smallest, positions ready), I-049, I-050, then run the gate and the 24-game
   replay against tr-r09m4 (same as tr-r09m3).
 
