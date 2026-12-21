@@ -353,3 +353,52 @@ def test_a_transmute_leaves_the_ability_prompt_to_us():
     p = board(["Kinnan, Bonder Prodigy", "Island", "Island", "Forest"], hand=["Drift of Phantasms"])
     assert win_exec._own_mana(p, W.Step("transmute", "Drift of Phantasms"))
     assert not win_exec._own_mana(p, W.Step("cast", "Drift of Phantasms"))
+
+
+EVADERS = [n for n in DECK if "Creature" in ((CAT.get(n) or {}).get("types") or [])
+           and any(W._has(board([]), n, k) for k in ("flying", "trample", "menace", "shadow"))]
+CLEAR = [KINNAN, BASALT, "Thrasios, Triton Hero", *LANDS]
+
+
+def test_a_spell_bounce_creature_clears_the_board_when_nothing_tramples():
+    r = W.prove(board(CLEAR, blockers=(8, 8, 8), exile=EVADERS))
+    cleared = [s.clear for s in r.steps if s.clear]
+    assert "cast Hullbreaker Horror" in r.labels() and cleared and len(set(cleared)) == len(cleared)
+
+
+@pytest.mark.parametrize("blockers,gone", [((60, 60, 60), []), ((8, 8, 8), ["Hullbreaker Horror"])])
+def test_the_board_clear_is_bounded_by_the_spells_in_hand(blockers, gone):
+    assert W.prove(board(CLEAR, blockers=blockers, exile=EVADERS + gone)) is None
+
+
+def test_a_surveil_never_buries_the_line():
+    """Thrasios put Hedge Maze into play and the ordinary choice buried Finale of Devastation, the only finisher."""
+    p = board(ENGINE + ("Thrasios, Triton Hero",), pool={"C": 60})
+    act = win_exec.Act({}, "", W.Step("draw", "Thrasios, Triton Hero"))
+    ask = context(p, "Select up to one card to PUT into your GRAVEYARD (Surveil)", "target", [{"id": "c1", "name": FINALE}])
+    assert win_exec.answer(ask, act, p, [])[0] == {"choice": "no"}
+
+
+def test_the_bounce_trigger_takes_the_blocker_and_a_clone_still_copies():
+    p = board(CLEAR + ["Hullbreaker Horror"], blockers=(2, 2, 2), pool={"C": 60})
+    them = [{"id": "p101", "name": "Blocker", "controller": "Sisay", "toughness": "1"},
+            {"id": "p102", "name": "Blocker", "controller": "Sisay", "toughness": "1"}]
+    pick = [{"id": "p2", "name": BASALT}, {"id": "p9", "name": NYX, "toughness": "5"}] + them
+    act = win_exec.Act({}, "", W.Step("cast", "Clever Impersonator", picks=(NYX,), clear="p102"))
+    ask = context(p, "Select a nonland permanent", "target", pick)
+    ask.view.stack = [{"name": "Clever Impersonator"}]
+    assert win_exec.answer(ask, act, p, [])[0] == {"choice": "p102"}
+    ask.view.stack = []
+    assert win_exec.answer(ask, act, p, [])[0] == {"choice": "p9"}
+
+
+def test_attackers_left_out_never_leave_the_rest_unpaid():
+    """Three coloured sources: Nyxbloom Ancient's {G}{G}{G} is only paid through Stonework Packbeast, which does not attack."""
+    p = board([KINNAN, BASALT, "Command Tower", "Tropical Island", "Trophy Mage", PROPHET],
+              [FINALE, "Stonework Packbeast", NYX, "Clever Impersonator", "Phyrexian Metamorph"], blockers=(4, 4, 4), lib=[])
+    p.lib_size = 0
+    r = W.prove(p)
+    names = [s.name for s in r.steps]
+    assert "Stonework Packbeast" in names and names.index("Stonework Packbeast") < names.index(NYX)
+    p.hand = tuple(n for n in p.hand if n != "Stonework Packbeast")
+    assert W.prove(p) is None

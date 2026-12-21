@@ -358,7 +358,7 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
                 c = next((c for c in ctx.choices if "cast" in _text(c)), None)
             if c is not None:
                 return {"choice": choice_key(c)}, f"ability: {want[:40]}"
-        if step is not None and step.kind == "bounce":
+        if step is not None and any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
             c = next((c for c in ctx.choices if "permanent" in _text(c)), None)
             if c is not None:
                 return {"choice": choice_key(c)}, "return a permanent"
@@ -374,6 +374,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return None
     if "bottom" in low and "library" in low:
         return {"choice": "no"}, "keep the top card: every card is drawn"
+    if "surveil" in low:
+        return {"choice": "no"}, "keep the top card: the line may need it"      # a drawn Hedge Maze buried the finisher
     if step is None:
         return None
     if step.give and "sacrifice" in low:
@@ -384,6 +386,17 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return ({"choice": choice_key(c)}, "imprint") if c else None
     if "discard" in low and "land" in low:
         return {"choice": choice_key(ctx.choices[0])}, "a land for Mox Diamond"
+    if step.kind != "bounce" and "nonland permanent" in low and any(M.spell_bounce(pos.rules(p)) for p in pos.bf) \
+            and any(_norm(it.get("name")) == _norm(step.name) for it in ctx.view.stack or []):      # not a clone's own choice
+        # Hullbreaker Horror's trigger on a step's spell: the blocker the kill needs gone, else an opponent's creature
+        theirs = [c for c in ctx.choices if c.get("controller")]
+        c = next((c for c in theirs if step.clear and str(c.get("id")) == step.clear), None) or \
+            next((c for c in theirs if c.get("toughness") is not None), None) or (theirs[0] if theirs else None)
+        if c is None:                   # the engine takes no refusal: the permanent of ours the line misses least
+            ours = sorted(ctx.choices, key=lambda c: (len(W.roles(pos.card(str(c.get("name"))))), c.get("toughness") is not None,
+                                                      str(c.get("name"))))
+            c = ours[0] if ours else None
+        return ({"choice": choice_key(c)}, f"returns {c.get('name')}") if c is not None else None
     if step.kind == "dig":
         c = _by_name(ctx, step.picks)
         if c is not None:

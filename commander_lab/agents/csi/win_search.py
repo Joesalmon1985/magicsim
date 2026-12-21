@@ -142,6 +142,7 @@ class Step:
     give: str = ""                      # what it sacrifices
     pay: Any = None                     # the payment the search found (resources.Payment)
     text: str = ""                      # the ability's text, for the ability prompt
+    clear: str = ""                     # the blocker a spell-bounce creature returns to hand when this is cast
 
     @property
     def key(self) -> tuple:
@@ -149,6 +150,7 @@ class Step:
 
     def label(self) -> str:
         pick = f" -> {self.picks[0]}" if self.picks and self.picks[0] else ""
+        pick += " (returns a blocker)" if self.clear else ""
         return f"{self.kind} {self.name}" + (f" X={self.x}" if self.x else "") + pick
 
 
@@ -499,7 +501,7 @@ def finish(pos: Pos) -> tuple[list[Step], int, str] | None:
         found.sort(key=lambda n: (not _has(pos, n, "trample"), not _has(pos, n, "flying"), -_num(pos.card(n).get("power")), n))
         fetched = found[0] if found else None
 
-    def kills(extra: list[Perm]) -> bool:
+    def kills(extra: list[Perm], opps: tuple = opps, walls: dict = walls) -> bool:
         got = [replace(p, power=int(p.power or 0) + x, keywords=set(p.keywords) | {"haste"}) for p in base + extra]
         if len(got) < len(opps):
             return False
@@ -525,6 +527,7 @@ def finish(pos: Pos) -> tuple[list[Step], int, str] | None:
         if not pos.any:
             for k in pay.used:
                 q.tap(k)
+        start = q.copy()
         steps: list[Step] = []
         extra: list[Perm] = []
         while len(steps) < 40:
@@ -534,21 +537,83 @@ def finish(pos: Pos) -> tuple[list[Step], int, str] | None:
             steps.append(got[0])
             extra.append(got[1])
             if kills(extra + fetch):
-                keep = _needed(steps, extra, lambda ex: kills(ex + fetch))
+                keep = _needed(start, steps, extra, lambda ex: kills(ex + fetch))
                 return keep + [end], x, f"{len(keep)} attacker(s) to add"
+    return _board_clear(pos, name, pay, base, fetch, opps, walls, end, kills)
+
+
+def _board_clear(pos: Pos, name: str, pay: Any, base: list, fetch: list, opps: tuple, walls: dict, end: Step, kills
+                 ) -> tuple[list[Step], int, str] | None:
+    """The backup when no trampler gets past the blockers: a spell-bounce creature (Hullbreaker Horror) returns one
+    blocker a spell cast, so the clear is as long as the creature spells in hand and no longer."""
+    q = pos.copy()
+    q.hate = replace(q.hate, noncreature_left=q.hate.noncreature_left - 1, spells_left=q.hate.spells_left - 1)
+    q.drop(name)
+    if not pos.any:
+        for k in pay.used:
+            q.tap(k)
+    steps: list[Step] = []
+    extra: list[Perm] = []
+    if not any(M.spell_bounce(q.rules(p)) and not q.off(p) for p in q.bf):
+        n = next((n for n in sorted(set(q.hand)) if M.spell_bounce(q.card(n).get("rules")) and castable_now(q, n)), None)
+        opts = pays(q, cost_of(q, n)) if n else []
+        if not opts:
+            return None
+        cost = cost_of(q, n)
+        q.paid(opts[0])
+        q.drop(n)
+        q.spent(n)
+        steps.append(Step("cast", n, cost=cost, pay=opts[0]))
+        extra.append(q.add(n))
+    left = {o.name: list(walls[o.name]) for o in opps}
+    while len(steps) < 60 and any(left.values()):
+        got = _next_body(q, "cheap", base + extra)
+        if got is None:
+            return None
+        st, body = got
+        steps.append(st)
+        extra.append(body)
+        if st.kind == "cast":
+            most = max(left, key=lambda o: len(left[o]))
+            st.clear = str(left[most].pop().id)
+        gone = {str(b.id) for o in opps for b in walls[o.name]} - {str(b.id) for bs in left.values() for b in bs}
+        now = tuple(replace(o, battlefield=[p for p in o.battlefield if str(p.id) not in gone]) for o in opps)
+        if kills(extra + fetch, now, left):
+            return steps + [end], end.x, f"{len(gone)} blocker(s) returned, {len(extra)} attacker(s) to add"
     return None
 
 
-def _needed(steps: list, extra: list, ok) -> list:
-    """The added attackers less those the kill does not need (what a later copy copies stays)."""
+def _affordable(q: Pos, pairs: list) -> list | None:
+    """The steps with the payments they have when only these are taken, or None: a body left out may be the colour maker or
+    the mana multiplier the next one is paid with."""
+    q, out = q.copy(), []
+    for st, perm in pairs:
+        cost = st.cost
+        opts = pays(q, cost, exclude=[st.pid], ability=True) if st.kind == "activate" else \
+            [p for p in pays(q, cost) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
+        if not opts:
+            return None
+        q.paid(opts[0])
+        if st.kind == "activate":
+            q.leave(st.pid)
+        else:
+            q.drop(st.name)
+            q.spent(st.name)
+        q.add(perm.name, card=perm.card, rules=list(perm.rules))
+        out.append(replace(st, pay=opts[0]))
+    return out
+
+
+def _needed(start: Pos, steps: list, extra: list, ok) -> list:
+    """The added attackers less those the kill does not need (what a later copy copies stays, and what pays for one)."""
     keep = list(range(len(steps)))
     for i in reversed(range(len(steps))):
         if extra[i].has("trample") and any(steps[j].picks for j in keep if j > i):
             continue
         rest = [j for j in keep if j != i]
-        if ok([extra[j] for j in rest]):
+        if ok([extra[j] for j in rest]) and _affordable(start, [(steps[j], extra[j]) for j in rest]) is not None:
             keep = rest
-    return [steps[j] for j in keep]
+    return _affordable(start, [(steps[j], extra[j]) for j in keep]) or [steps[j] for j in keep]
 
 
 def _next_body(q: Pos, order: str, mine: list[Perm]) -> tuple[Step, Perm] | None:
