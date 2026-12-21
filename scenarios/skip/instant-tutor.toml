@@ -1,0 +1,21 @@
+# I-047: instant tutors in hand with mana open on the opponents' turns.
+pilot = "RogThras"
+expect = "window"
+max_turns = 5
+note = "Vampiric Tutor (Blue Farm) and Worldly Tutor (Sisay) with mana open: both must be offered on the opponents' turns"
+[position.RogThras]
+hand = ["Forest"]
+battlefield = []
+[position.BlueFarm]
+hand = ["Vampiric Tutor"]
+battlefield = ["Underground Sea", "Scrubland"]
+[position.Sisay]
+hand = ["Worldly Tutor"]
+battlefield = ["Savannah", "Bayou"]
+[position.Kinnan]
+hand = ["Forest"]
+battlefield = []
+[window]
+seat = "BlueFarm"
+card = "Vampiric Tutor"
+end_step = true

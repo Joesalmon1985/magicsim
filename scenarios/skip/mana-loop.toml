@@ -1,0 +1,16 @@
+# I-047: Kinnan + Basalt Monolith (unbounded colourless) into Thrasios draws: several hundred activations of one seat.
+pilot = "Kinnan"
+expect = "win"
+note = "unbounded mana loop on one seat; Sisay and RogThras hold instant-speed uses, Blue Farm has none"
+[position.Kinnan]
+hand = []
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island", "Breeding Pool"]
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Bayou", "Savannah", "Tundra", "Volcanic Island", "Command Tower"]
+[position.RogThras]
+hand = []
+battlefield = ["Thrasios, Triton Hero", "Tropical Island", "Breeding Pool", "Forest", "Island"]
+[position.BlueFarm]
+hand = ["Imperial Seal"]
+battlefield = ["Underground Sea"]

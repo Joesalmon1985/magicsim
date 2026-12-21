@@ -1,0 +1,16 @@
+# I-047: a line that must answer the pilot's own trigger: Thassa's Oracle's trigger on the stack, Demonic Consultation in response.
+pilot = "BlueFarm"
+expect = "win"
+note = "Demonic Consultation in response to our own Oracle trigger"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Bayou", "Savannah", "Tundra", "Volcanic Island", "Command Tower"]
+[position.Kinnan]
+hand = []
+battlefield = ["Forest"]
+[position.RogThras]
+hand = []
+battlefield = ["Forest"]

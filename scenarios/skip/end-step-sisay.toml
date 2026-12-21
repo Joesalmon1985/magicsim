@@ -1,0 +1,21 @@
+# I-047: Sisay sits just before the pilot's next opponent chain ends; her search ({W}{U}{B}{R}{G}) is payable all round.
+pilot = "BlueFarm"
+expect = "window"
+max_turns = 5
+note = "an untapped Sisay and five colours on the opponents' turns: her activation must be offered, the end step before her turn included"
+[position.BlueFarm]
+hand = ["Underground Sea"]
+battlefield = []
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Bayou", "Savannah", "Tundra", "Volcanic Island", "Command Tower"]
+[position.Kinnan]
+hand = ["Forest"]
+battlefield = []
+[position.RogThras]
+hand = ["Forest"]
+battlefield = []
+[window]
+seat = "Sisay"
+card = "Sisay, Weatherlight Captain"
+end_step = true
