@@ -68,6 +68,37 @@ def rest_payable(ctx: Context, need: list[str], col: str, exclude: str) -> bool:
     return resources.pay(cost, srcs, resources.floating(ctx), legendary=_paying_legendary(ctx)) is not None
 
 
+def split_answer(spec: Any, ctx: Context) -> list[Recommendation]:
+    """'Distribute mana among colors' (Selvala) inside a payment: first the colours the cost still lacks, the rest as the
+    general adviser has it. tr-r09si1 fresh-03 (Sisay row 148): four green for Mystic Remora's {U}, and the cast failed."""
+    from ..competitive.combo import paying, pool as floating
+    from ..generalist.specialists import ManaSpecialist
+    p = paying(ctx)
+    if p is None or ctx.kind != "multi_amount" or "distribute mana" not in (ctx.req.message or "").lower() or not p["pips"]:
+        return []
+    items = [str(i.get("description") or "").strip().upper() for i in ctx.req.legal.items or []]
+    total = int(ctx.req.legal.total_min or 0)
+    base = ManaSpecialist().evaluate(ctx)
+    pool = floating(ctx)
+    lack = []
+    for pip in sorted(p["pips"], key=len):
+        c = next((c for c in pip if pool.get(c, 0) > 0), None)
+        if c is not None:
+            pool[c] -= 1
+            continue
+        c = next((c for c in pip if c in items), None)
+        if c is not None:
+            lack.append(c)
+    if not base or not lack or total < 1:
+        return []
+    amounts = [0] * len(items)
+    for c in lack[:total]:
+        amounts[items.index(c)] += 1
+    rest = max(range(len(items)), key=lambda i: base[0].action["amounts"][i])
+    amounts[rest] += total - sum(amounts)
+    return [spec.rec({"amounts": amounts}, 60.0, f"colour pay: {''.join(lack[:total])} for the cost", csi_level=3)]
+
+
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     from ..competitive.combo import PaymentSpecialist, paid, paying
     p = paying(ctx)

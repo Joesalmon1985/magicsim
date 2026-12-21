@@ -1,0 +1,21 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Gleaming Splendor out: Green Sun's Zenith finds Kinnan, Smothering Tithe is cast, and the opponents (no mana) are decked; the mana just reaches"
+
+[position.Sisay]
+life = 25
+hand = ["Chord of Calling", "Green Sun's Zenith", "Mystic Remora", "Smothering Tithe"]
+battlefield = ["Bloom Tender", "Gleaming Splendor", "Mox Amber", "Selvala, Heart of the Wilds", "Taiga", "Lotus Petal", "Tropical Island"]
+
+[position.BlueFarm]
+life = 34
+
+[position.Kinnan]
+life = 32
+battlefield = ["Wan Shi Tong, Librarian", "Colossal Skyturtle"]
+
+[position.RogThras]
+life = 29
+battlefield = ["Formidable Speaker"]

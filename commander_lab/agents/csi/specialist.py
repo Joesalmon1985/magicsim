@@ -179,6 +179,13 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
+        out = self._evaluate(ctx)
+        if not out and ctx.kind == "multi_amount":
+            from . import colour_pay
+            out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
+        return out
+
+    def _evaluate(self, ctx: Context) -> list[Recommendation]:
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
             from . import payment
             alt = payment.alternative_cost(self, ctx)

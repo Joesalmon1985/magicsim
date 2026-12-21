@@ -43,6 +43,10 @@ sisay   18.0%  Gleaming Splendor + Smothering Tithe (Kinnan fetched)
 | 9 | Emiel + a haste source + Selvala or Bloom Tender without Derevi is a loop in its own right; it is "documented" for Tyvar only | `data/cedh/lines.toml` (`selvala_tyvar_emiel`); `csi/sisay_loops.py:36` (goal needs Derevi and Emiel) | Samut and Shang-Chi versions not listed |
 | 10 | Sisay does not fetch power-raising legends during the loop, though each new colour can add one to Selvala | `csi/sisay_convert.py:44-45` | slower kill, never a lost one |
 
+**Status, 21 Dec (evening): the shared committed win executor plays all of this** (`commander_lab/agents/csi/win_loops.py`; boards in
+`scenarios/sisay-win/`, `scenarios/sisay/` and the sp boards, won in XMage). Gaps 1 to 5 and 7 to 10 are closed. Gap 6: Splendor is an outlet; Tataru Taru as a
+way of drawing to one is not modelled (Sisay finds Doom while it is in the library). S-F3 (three Ioreth holders) is not modelled either and claims nothing.
+
 ## 4. Does the engine let any mana pay Selvala's {G} under the Cauldron?
 
 **From the source, yes: any mana pays. The limit is in the list of playable actions, not in payment.** **Confirmed in a running
@@ -82,8 +86,10 @@ Scenario sp02 is the same question through the bridge.
 ## 6. Not settled
 
 - Settled: the Cauldron payment (section 4).
-- S-E5, S-F3 and S-F4 (Splendor, three Ioreth holders) rest on card text and source only.
-- Interaction cost per blink is taken from the pilot's own note (11), not measured.
+- Proven in XMage (21 Dec): S-F4, decking three opponents with Splendor (board sp09), and S-E5, Kinnan + Smothering Tithe + Splendor (sp06).
+- **Unproven:** S-F3, Mount Doom with three Ioreth holders. It rests on card text and source only; no pilot claims it as a win.
+- Measured: about 13 bridge interactions a blink. A kill at 40 life takes about 1,000 to 1,700 decisions, at 90 life about 5,300: the training pods stop a turn at 6,000
+  interactions, so a slow engine against a very high life total may not finish in one turn. The executor therefore looks for legends that make each blink worth more.
 
 ## 7. Catalogue
 

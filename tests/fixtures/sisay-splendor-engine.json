@@ -1,0 +1,2337 @@
+{
+"si1-133": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261221-184557-g01-f2b5",
+"decision_id": "20261221-184557-g01-f2b5:s0:00133",
+"ts": "2026-12-21T18:47:04.316+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 5,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Sisay",
+"context": "T5 Precombat Main/Precombat Main (Sisay) YOUR_MAIN",
+"game_seq": 938,
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Scalding Tarn",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p58"
+},
+{
+"name": "Verdant Catacombs",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Bloom Tender",
+"modified": true,
+"rules": [
+"Vivid &mdash; {T}: For each color among permanents you control, add one mana of that color.",
+": ",
+"Colors among permanents you control: 2 (green, white)"
+],
+"id": "p33",
+"power": "1",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Gleaming Splendor",
+"rules": [
+"Whenever an opponent draws their second card each turn, you create a Treasure token.",
+"{2}{W}: Two target players each draw a card."
+],
+"id": "p95"
+},
+{
+"tapped": false,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p36"
+},
+{
+"tapped": false,
+"name": "Selvala, Heart of the Wilds",
+"modified": true,
+"rules": [
+"Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+"{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.",
+": ",
+"Greatest power among creatures you control: 2"
+],
+"id": "p37",
+"power": "2",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p135"
+},
+{
+"tapped": false,
+"name": "Treasure Token",
+"rules": [
+"{T}, Sacrifice this artifact: Add one mana of any color."
+],
+"id": "p504",
+"token": true
+},
+{
+"tapped": false,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p143"
+}
+],
+"commanders": [
+"Sisay, Weatherlight Captain"
+],
+"name": "Sisay",
+"library_size": 85,
+"life": 25,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p32"
+},
+{
+"mana_cost": "{X}{G}{G}{G}",
+"name": "Chord of Calling",
+"rules": [
+"Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)",
+"Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+": ",
+"Untapped creatures you control: 2"
+],
+"id": "p34",
+"playable": true
+},
+{
+"mana_cost": "{X}{G}",
+"name": "Green Sun's Zenith",
+"rules": [
+"Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+],
+"id": "p35",
+"playable": true
+},
+{
+"mana_cost": "{U}",
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p116",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Ragavan, Nimble Pilferer",
+"rules": [
+"Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+"Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)"
+],
+"power": "2",
+"id": "p122",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{3}{W}",
+"name": "Smothering Tithe",
+"rules": [
+"Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token."
+],
+"id": "p130",
+"playable": true
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Gamble",
+"rules": [
+"Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+],
+"id": "p40"
+},
+{
+"name": "Mox Opal",
+"rules": [
+"Metalcraft &mdash; {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
+": ",
+"ICON_BADYou control three or more artifacts (current: 1)"
+],
+"id": "p43"
+},
+{
+"name": "Polluted Delta",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+],
+"id": "p44"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p189"
+},
+{
+"tapped": true,
+"name": "Kraum, Ludevic's Opus",
+"rules": [
+"Flying",
+"Haste",
+"Whenever an opponent casts their second spell each turn, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 4 combat damage to player Sisay."
+],
+"id": "p5",
+"power": "4",
+"toughness": "4",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Mistrise Village",
+"rules": [
+"{this} enters tapped unless you control a Mountain or a Forest.",
+"{T}: Add {U}.",
+"{U}, {T}: The next spell you cast this turn can't be countered.",
+": ",
+"ICON_GOODYou control a Mountain or a Forest"
+],
+"id": "p42"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 2"
+],
+"id": "p217"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p238"
+},
+{
+"tapped": true,
+"name": "Tymna the Weaver",
+"rules": [
+"Lifelink",
+"At the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Sisay."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p244"
+}
+],
+"name": "BlueFarm",
+"library_size": 84,
+"life": 34
+},
+{
+"hand_size": 4,
+"graveyard": [
+{
+"name": "Misty Rainforest",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+],
+"id": "p270"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p259"
+},
+{
+"name": "Verdant Catacombs",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p456"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Arcane Signet",
+"rules": [
+"{T}: Add one mana of any color in your commander's color identity."
+],
+"id": "p18"
+},
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p367",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Boseiju, Who Endures",
+"rules": [
+"{T}: Add {G}.",
+"Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 3"
+],
+"id": "p156"
+},
+{
+"tapped": true,
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p376"
+},
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Elvish Mystic]"
+],
+"id": "p19"
+},
+{
+"tapped": false,
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p380",
+"power": "6",
+"toughness": "5",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p396"
+},
+{
+"tapped": true,
+"counters": {
+"luck": 1
+},
+"name": "Gemstone Caverns",
+"rules": [
+"If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+"{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+],
+"id": "p21"
+},
+{
+"tapped": true,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player RogThras.",
+"Commander did 2 combat damage to player BlueFarm.",
+"Commander did 2 combat damage to player Sisay."
+],
+"id": "p7",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)"
+],
+"id": "p23",
+"power": "0",
+"copy": true,
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Stonework Packbeast",
+"rules": [
+"{this} is also a Cleric, Rogue, Warrior, and Wizard.",
+"{2}: Add one mana of any color."
+],
+"id": "p24",
+"power": "2",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p455"
+},
+{
+"tapped": true,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+],
+"id": "p265",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"counters": {
+"+1/+1": 2
+},
+"name": "Wan Shi Tong, Librarian",
+"rules": [
+"Flash",
+"Flying",
+"Vigilance",
+"When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+"Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+],
+"id": "p457",
+"power": "3",
+"toughness": "3",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Basalt Monolith",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"{T}: Add {C}{C}{C}.",
+"{3}: Untap {this}."
+],
+"id": "p254"
+},
+{
+"name": "Elvish Mystic",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p20"
+},
+{
+"name": "Gilded Drake",
+"rules": [
+"Flying",
+"When {this} enters, exchange control of {this} and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice {this}. This ability still resolves if its target becomes illegal."
+],
+"id": "p22"
+}
+],
+"library_size": 76,
+"life": 32
+},
+{
+"hand_size": 5,
+"graveyard": [
+{
+"name": "Cloud of Faeries",
+"rules": [
+"Flying",
+"When {this} enters, untap up to two lands.",
+"Cycling {2} ({2}, Discard this card: Draw a card.)"
+],
+"id": "p282"
+},
+{
+"name": "Force of Will",
+"rules": [
+"You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+"Counter target spell."
+],
+"id": "p152"
+},
+{
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"name": "Nature's Rhythm",
+"rules": [
+"Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+"Harmonize {X}{G}{G}{G}{G} (You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by {X}, where X is its power. Then exile this spell.)"
+],
+"id": "p29"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p258"
+},
+{
+"tapped": true,
+"name": "Enduring Vitality",
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment.",
+"{T}: Add one mana of any color."
+],
+"id": "p295",
+"power": "3",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p26"
+},
+{
+"tapped": false,
+"name": "Formidable Speaker",
+"rules": [
+"When {this} enters, you may discard a card. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.",
+"{1}, {T}: Untap another target permanent.",
+"{T}: Add one mana of any color."
+],
+"id": "p306",
+"power": "2",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p9",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Shang-Chi, Master of Kung Fu",
+"rules": [
+"You may activate abilities of creatures you control as though those creatures had haste.",
+"{T}: Add two mana of any one color. Spend this mana only to activate abilities of creature sources.",
+"{T}: Add one mana of any color."
+],
+"id": "p30",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Springleaf Drum",
+"rules": [
+"{T}, Tap an untapped creature you control: Add one mana of any color."
+],
+"id": "p343"
+},
+{
+"tapped": true,
+"name": "Squirrel Token",
+"modified": true,
+"rules": [
+"{T}: Add one mana of any color."
+],
+"id": "p482",
+"power": "1",
+"toughness": "1",
+"summoning_sick": true,
+"token": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p267"
+},
+{
+"tapped": true,
+"name": "The Unbeatable Squirrel Girl",
+"rules": [
+"Do You Like Squirrels? &mdash; Whenever {this} enters or attacks, create a 1/1 green Squirrel creature token.",
+"I LOVE Squirrels! &mdash; {1}{G}{G}{G}: Create X 1/1 green Squirrel creature tokens, where X is the number of Squirrels you control.",
+"{T}: Add one mana of any color.",
+": ",
+"Squirrels you control: 2"
+],
+"id": "p347",
+"power": "4",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+}
+],
+"name": "RogThras",
+"exile": [
+{
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p294"
+}
+],
+"library_size": 80,
+"life": 29
+}
+],
+"untapped_lands": 2,
+"land_drops_used": 0
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{X}{G}{G}{G}",
+"name": "Chord of Calling",
+"index": 0,
+"action": "cast",
+"id": "p34"
+},
+{
+"name": "Gleaming Splendor",
+"index": 1,
+"action": "activate",
+"playable_abilities": [
+"{2}{W}: Two target players each draw a card."
+],
+"id": "p95"
+},
+{
+"mana_cost": "{X}{G}",
+"name": "Green Sun's Zenith",
+"index": 2,
+"action": "cast",
+"id": "p35"
+},
+{
+"mana_cost": "{U}",
+"name": "Mystic Remora",
+"index": 3,
+"action": "cast",
+"id": "p116"
+},
+{
+"mana_cost": "{R}",
+"name": "Ragavan, Nimble Pilferer",
+"index": 4,
+"action": "cast",
+"id": "p122",
+"power": "2",
+"toughness": "1"
+},
+{
+"name": "Sisay, Weatherlight Captain",
+"index": 5,
+"action": "activate",
+"playable_abilities": [
+"Cast Sisay, Weatherlight Captain"
+],
+"id": "p10"
+},
+{
+"mana_cost": "{3}{W}",
+"name": "Smothering Tithe",
+"index": 6,
+"action": "cast",
+"id": "p130"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p10"
+},
+"is_pass": false,
+"source": "competitive",
+"model": null,
+"rationale": "[develop_cards] csi: L5 progress: [csi] sisay dev: cast Sisay, Weatherlight Captain (no loop board in 4 turns: +0 cast Sisay, Weatherlight Captain; +0 cast Ragavan, Nimble Pilferer); [commander] cast the commander",
+"plan": "{\"kind\":\"priority\",\"lead\":\"csi\",\"total\":66.4,\"contributions\":[{\"specialist\":\"csi\",\"score\":60.0,\"weighted\":60.0,\"reason\":\"sisay dev: cast Sisay, Weatherlight Captain (no loop board in 4 turns: +0 cast Sisay, Weatherlight Captain; +0 cast Ragavan, Nimble Pilferer)\",\"level\":5},{\"specialist\":\"commander\",\"score\":6.4,\"weighted\":6.4,\"reason\":\"cast the commander\",\"level\":6}],\"rejected\":[],\"candidates\":8,\"level\":5,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":11},\"sisay_dev\":{\"goal\":false,\"next\":\"cast Sisay, Weatherlight Captain\",\"steps\":[\"+0 cast Sisay, Weatherlight Captain\",\"+0 cast Ragavan, Nimble Pilferer\"],\"turns_to_loop\":null,\"power\":4,\"reason\":\"no loop board within 4 turns: best board found\"},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"next-turn win 0.00\",\"expert\":\"valuer\",\"answers\":[\"An Offer You Can't Refuse\"],\"threats\":[{\"opp\":\"RogThras\",\"score\":1.0,\"why\":\"squirrel_girl_vitality_shangchi assembled\",\"target\":\"Enduring Vitality\"},{\"opp\":\"Kinnan\",\"score\":0.6,\"why\":\"one piece from kinnan_basalt (missing Basalt Monolith)\",\"target\":\"Basalt Monolith\"}],\"utilities\":{\"conserve\":0.0,\"develop_cards\":0.4},\"acted\":\"csi\"},\"m0\":{\"calls\":{\"sisay_dev.search\":1}}}",
+"latency_ms": 204.9,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false,
+"_source": "tr-r09si1-rp-gf24-fresh-03"
+},
+"si1-147": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261221-184557-g01-f2b5",
+"decision_id": "20261221-184557-g01-f2b5:s0:00147",
+"ts": "2026-12-21T18:47:09.294+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 5,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Sisay",
+"context": "T5 Precombat Main/Precombat Main (Sisay) YOUR_MAIN",
+"game_seq": 1002,
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 5,
+"graveyard": [
+{
+"name": "Scalding Tarn",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p58"
+},
+{
+"name": "Verdant Catacombs",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": true,
+"name": "Bloom Tender",
+"modified": true,
+"rules": [
+"Vivid &mdash; {T}: For each color among permanents you control, add one mana of that color.",
+": ",
+"Colors among permanents you control: 3 (red, white, green)"
+],
+"id": "p33",
+"power": "1",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Gleaming Splendor",
+"rules": [
+"Whenever an opponent draws their second card each turn, you create a Treasure token.",
+"{2}{W}: Two target players each draw a card."
+],
+"id": "p95"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p36"
+},
+{
+"tapped": false,
+"name": "Ragavan, Nimble Pilferer",
+"modified": true,
+"rules": [
+"Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+"Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+"Haste"
+],
+"id": "p122",
+"power": "2",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Selvala, Heart of the Wilds",
+"modified": true,
+"rules": [
+"Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+"{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.",
+": ",
+"Greatest power among creatures you control: 4"
+],
+"id": "p37",
+"power": "2",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Sisay, Weatherlight Captain",
+"modified": true,
+"rules": [
+"{this} gets +1/+1 for each color among other legendary permanents you control.",
+"{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle.",
+": ",
+"Colors among other legendary permanents you control: 2 (red, green)",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "4",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p135"
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p143"
+}
+],
+"name": "Sisay",
+"library_size": 85,
+"mana_pool": {
+"G": 1
+},
+"life": 25,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p32"
+},
+{
+"mana_cost": "{X}{G}{G}{G}",
+"name": "Chord of Calling",
+"rules": [
+"Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)",
+"Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+": ",
+"Untapped creatures you control: 3"
+],
+"id": "p34",
+"playable": true
+},
+{
+"mana_cost": "{X}{G}",
+"name": "Green Sun's Zenith",
+"rules": [
+"Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+],
+"id": "p35",
+"playable": true
+},
+{
+"mana_cost": "{U}",
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p116",
+"playable": true
+},
+{
+"mana_cost": "{3}{W}",
+"name": "Smothering Tithe",
+"rules": [
+"Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token."
+],
+"id": "p130",
+"playable": true
+}
+]
+},
+{
+"hand_size": 7,
+"graveyard": [
+{
+"name": "Gamble",
+"rules": [
+"Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+],
+"id": "p40"
+},
+{
+"name": "Mox Opal",
+"rules": [
+"Metalcraft &mdash; {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
+": ",
+"ICON_BADYou control three or more artifacts (current: 1)"
+],
+"id": "p43"
+},
+{
+"name": "Polluted Delta",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+],
+"id": "p44"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p189"
+},
+{
+"tapped": true,
+"name": "Kraum, Ludevic's Opus",
+"rules": [
+"Flying",
+"Haste",
+"Whenever an opponent casts their second spell each turn, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 4 combat damage to player Sisay."
+],
+"id": "p5",
+"power": "4",
+"toughness": "4",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Mistrise Village",
+"rules": [
+"{this} enters tapped unless you control a Mountain or a Forest.",
+"{T}: Add {U}.",
+"{U}, {T}: The next spell you cast this turn can't be countered.",
+": ",
+"ICON_GOODYou control a Mountain or a Forest"
+],
+"id": "p42"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 2"
+],
+"id": "p217"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p238"
+},
+{
+"tapped": true,
+"name": "Tymna the Weaver",
+"rules": [
+"Lifelink",
+"At the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Sisay."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p244"
+}
+],
+"name": "BlueFarm",
+"library_size": 83,
+"life": 34
+},
+{
+"hand_size": 4,
+"graveyard": [
+{
+"name": "Misty Rainforest",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+],
+"id": "p270"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p259"
+},
+{
+"name": "Verdant Catacombs",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p456"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Arcane Signet",
+"rules": [
+"{T}: Add one mana of any color in your commander's color identity."
+],
+"id": "p18"
+},
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p367",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Boseiju, Who Endures",
+"rules": [
+"{T}: Add {G}.",
+"Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 3"
+],
+"id": "p156"
+},
+{
+"tapped": true,
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p376"
+},
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Elvish Mystic]"
+],
+"id": "p19"
+},
+{
+"tapped": false,
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p380",
+"power": "6",
+"toughness": "5",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p396"
+},
+{
+"tapped": true,
+"counters": {
+"luck": 1
+},
+"name": "Gemstone Caverns",
+"rules": [
+"If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+"{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+],
+"id": "p21"
+},
+{
+"tapped": true,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player RogThras.",
+"Commander did 2 combat damage to player BlueFarm.",
+"Commander did 2 combat damage to player Sisay."
+],
+"id": "p7",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)"
+],
+"id": "p23",
+"power": "0",
+"copy": true,
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Stonework Packbeast",
+"rules": [
+"{this} is also a Cleric, Rogue, Warrior, and Wizard.",
+"{2}: Add one mana of any color."
+],
+"id": "p24",
+"power": "2",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p455"
+},
+{
+"tapped": true,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+],
+"id": "p265",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"counters": {
+"+1/+1": 2
+},
+"name": "Wan Shi Tong, Librarian",
+"rules": [
+"Flash",
+"Flying",
+"Vigilance",
+"When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+"Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+],
+"id": "p457",
+"power": "3",
+"toughness": "3",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Basalt Monolith",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"{T}: Add {C}{C}{C}.",
+"{3}: Untap {this}."
+],
+"id": "p254"
+},
+{
+"name": "Elvish Mystic",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p20"
+},
+{
+"name": "Gilded Drake",
+"rules": [
+"Flying",
+"When {this} enters, exchange control of {this} and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice {this}. This ability still resolves if its target becomes illegal."
+],
+"id": "p22"
+}
+],
+"library_size": 76,
+"life": 32
+},
+{
+"hand_size": 5,
+"graveyard": [
+{
+"name": "Cloud of Faeries",
+"rules": [
+"Flying",
+"When {this} enters, untap up to two lands.",
+"Cycling {2} ({2}, Discard this card: Draw a card.)"
+],
+"id": "p282"
+},
+{
+"name": "Force of Will",
+"rules": [
+"You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+"Counter target spell."
+],
+"id": "p152"
+},
+{
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"name": "Nature's Rhythm",
+"rules": [
+"Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+"Harmonize {X}{G}{G}{G}{G} (You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by {X}, where X is its power. Then exile this spell.)"
+],
+"id": "p29"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p258"
+},
+{
+"tapped": true,
+"name": "Enduring Vitality",
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment.",
+"{T}: Add one mana of any color."
+],
+"id": "p295",
+"power": "3",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p26"
+},
+{
+"tapped": false,
+"name": "Formidable Speaker",
+"rules": [
+"When {this} enters, you may discard a card. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.",
+"{1}, {T}: Untap another target permanent.",
+"{T}: Add one mana of any color."
+],
+"id": "p306",
+"power": "2",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p9",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Shang-Chi, Master of Kung Fu",
+"rules": [
+"You may activate abilities of creatures you control as though those creatures had haste.",
+"{T}: Add two mana of any one color. Spend this mana only to activate abilities of creature sources.",
+"{T}: Add one mana of any color."
+],
+"id": "p30",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Springleaf Drum",
+"rules": [
+"{T}, Tap an untapped creature you control: Add one mana of any color."
+],
+"id": "p343"
+},
+{
+"tapped": true,
+"name": "Squirrel Token",
+"modified": true,
+"rules": [
+"{T}: Add one mana of any color."
+],
+"id": "p482",
+"power": "1",
+"toughness": "1",
+"summoning_sick": true,
+"token": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p267"
+},
+{
+"tapped": true,
+"name": "The Unbeatable Squirrel Girl",
+"rules": [
+"Do You Like Squirrels? &mdash; Whenever {this} enters or attacks, create a 1/1 green Squirrel creature token.",
+"I LOVE Squirrels! &mdash; {1}{G}{G}{G}: Create X 1/1 green Squirrel creature tokens, where X is the number of Squirrels you control.",
+"{T}: Add one mana of any color.",
+": ",
+"Squirrels you control: 2"
+],
+"id": "p347",
+"power": "4",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+}
+],
+"name": "RogThras",
+"exile": [
+{
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p294"
+}
+],
+"library_size": 80,
+"life": 29
+}
+],
+"land_drops_used": 0,
+"cancelled": {
+"reason": "no mana source left",
+"id": "p35",
+"prompt": "Pay {3} Green Sun's Zenith [4fc]"
+}
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{X}{G}{G}{G}",
+"name": "Chord of Calling",
+"index": 0,
+"action": "cast",
+"id": "p34"
+},
+{
+"name": "Gleaming Splendor",
+"index": 1,
+"action": "activate",
+"playable_abilities": [
+"{2}{W}: Two target players each draw a card."
+],
+"id": "p95"
+},
+{
+"mana_cost": "{U}",
+"name": "Mystic Remora",
+"index": 2,
+"action": "cast",
+"id": "p116"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p116"
+},
+"is_pass": false,
+"source": "competitive",
+"model": null,
+"rationale": "[develop_cards] staple: L6 general: [staple] Mystic Remora: recurring card advantage from 3 opponents; deploy early; [sequencing] draw early to see more options",
+"plan": "{\"kind\":\"priority\",\"lead\":\"staple\",\"total\":8.85,\"contributions\":[{\"specialist\":\"staple\",\"score\":8.5,\"weighted\":8.5,\"reason\":\"Mystic Remora: recurring card advantage from 3 opponents; deploy early\",\"level\":6},{\"specialist\":\"sequencing\",\"score\":0.35,\"weighted\":0.35,\"reason\":\"draw early to see more options\",\"level\":6}],\"rejected\":[{\"action\":{\"choice\":\"no\"},\"problem\":\"lower at level 6\"},{\"action\":{\"choice\":\"p95\"},\"problem\":\"lower at level 6\"}],\"candidates\":4,\"level\":6,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":4},\"sisay_dev\":{\"goal\":false,\"next\":null,\"steps\":[],\"turns_to_loop\":null,\"power\":4,\"reason\":\"no loop board within 4 turns: best board found\",\"tutor\":false},\"strategy\":{\"name\":\"develop_cards\",\"reason\":\"next-turn win 0.00\",\"expert\":\"valuer\",\"answers\":[\"An Offer You Can't Refuse\"],\"threats\":[{\"opp\":\"RogThras\",\"score\":1.0,\"why\":\"squirrel_girl_vitality_shangchi assembled\",\"target\":\"Enduring Vitality\"},{\"opp\":\"Kinnan\",\"score\":0.6,\"why\":\"one piece from kinnan_basalt (missing Basalt Monolith)\",\"target\":\"Basalt Monolith\"}],\"utilities\":{\"conserve\":0.0,\"develop_cards\":0.4},\"acted\":\"staple\"},\"m0\":{\"calls\":{\"sisay_dev.search\":1},\"rolled_back\":[\"Green Sun's Zenith\"]}}",
+"latency_ms": 8.5,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false,
+"_source": "tr-r09si1-rp-gf24-fresh-03"
+},
+"si1-148": {
+"schema": "commander-lab/decision/v1",
+"game_id": "20261221-184557-g01-f2b5",
+"decision_id": "20261221-184557-g01-f2b5:s0:00148",
+"ts": "2026-12-21T18:47:09.434+00:00",
+"seat": 0,
+"player": "Sisay",
+"player_type": "competitive",
+"commander": "Sisay, Weatherlight Captain",
+"turn": 5,
+"step": "PRECOMBAT_MAIN",
+"active_player": "Sisay",
+"context": "T5 Precombat Main/Precombat Main (Sisay) YOUR_MAIN",
+"game_seq": 1005,
+"decision_type": "GAME_GET_MULTI_AMOUNT",
+"message": "Distribute mana among colors",
+"observation": {
+"board": [
+{
+"hand_size": 4,
+"graveyard": [
+{
+"name": "Scalding Tarn",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p58"
+},
+{
+"name": "Verdant Catacombs",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p38"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": true,
+"name": "Bloom Tender",
+"modified": true,
+"rules": [
+"Vivid &mdash; {T}: For each color among permanents you control, add one mana of that color.",
+": ",
+"Colors among permanents you control: 3 (red, white, green)"
+],
+"id": "p33",
+"power": "1",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Gleaming Splendor",
+"rules": [
+"Whenever an opponent draws their second card each turn, you create a Treasure token.",
+"{2}{W}: Two target players each draw a card."
+],
+"id": "p95"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p36"
+},
+{
+"tapped": false,
+"name": "Ragavan, Nimble Pilferer",
+"modified": true,
+"rules": [
+"Whenever {this} deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+"Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+"Haste"
+],
+"id": "p122",
+"power": "2",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Selvala, Heart of the Wilds",
+"modified": true,
+"rules": [
+"Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+"{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.",
+": ",
+"Greatest power among creatures you control: 4"
+],
+"id": "p37",
+"power": "2",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Sisay, Weatherlight Captain",
+"modified": true,
+"rules": [
+"{this} gets +1/+1 for each color among other legendary permanents you control.",
+"{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle.",
+": ",
+"Colors among other legendary permanents you control: 2 (red, green)",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "4",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p135"
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p143"
+}
+],
+"name": "Sisay",
+"library_size": 85,
+"life": 25,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p32"
+},
+{
+"mana_cost": "{X}{G}{G}{G}",
+"name": "Chord of Calling",
+"rules": [
+"Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)",
+"Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+": ",
+"Untapped creatures you control: 2"
+],
+"id": "p34"
+},
+{
+"mana_cost": "{X}{G}",
+"name": "Green Sun's Zenith",
+"rules": [
+"Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle {this} into its owner's library."
+],
+"id": "p35"
+},
+{
+"mana_cost": "{3}{W}",
+"name": "Smothering Tithe",
+"rules": [
+"Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token."
+],
+"id": "p130"
+}
+]
+},
+{
+"hand_size": 7,
+"graveyard": [
+{
+"name": "Gamble",
+"rules": [
+"Search your library for a card, put that card into your hand, discard a card at random, then shuffle."
+],
+"id": "p40"
+},
+{
+"name": "Mox Opal",
+"rules": [
+"Metalcraft &mdash; {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
+": ",
+"ICON_BADYou control three or more artifacts (current: 1)"
+],
+"id": "p43"
+},
+{
+"name": "Polluted Delta",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+],
+"id": "p44"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p189"
+},
+{
+"tapped": true,
+"name": "Kraum, Ludevic's Opus",
+"rules": [
+"Flying",
+"Haste",
+"Whenever an opponent casts their second spell each turn, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 4 combat damage to player Sisay."
+],
+"id": "p5",
+"power": "4",
+"toughness": "4",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Mistrise Village",
+"rules": [
+"{this} enters tapped unless you control a Mountain or a Forest.",
+"{T}: Add {U}.",
+"{U}, {T}: The next spell you cast this turn can't be countered.",
+": ",
+"ICON_GOODYou control a Mountain or a Forest"
+],
+"id": "p42"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 2"
+],
+"id": "p217"
+},
+{
+"tapped": true,
+"name": "Tundra",
+"rules": [
+"{T}: Add {W}.",
+"{T}: Add {U}."
+],
+"id": "p238"
+},
+{
+"tapped": true,
+"name": "Tymna the Weaver",
+"rules": [
+"Lifelink",
+"At the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Sisay."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p244"
+}
+],
+"name": "BlueFarm",
+"library_size": 83,
+"life": 34
+},
+{
+"hand_size": 4,
+"graveyard": [
+{
+"name": "Misty Rainforest",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+],
+"id": "p270"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p259"
+},
+{
+"name": "Verdant Catacombs",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+],
+"id": "p456"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Arcane Signet",
+"rules": [
+"{T}: Add one mana of any color in your commander's color identity."
+],
+"id": "p18"
+},
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p367",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Boseiju, Who Endures",
+"rules": [
+"{T}: Add {G}.",
+"Channel &mdash; {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 3"
+],
+"id": "p156"
+},
+{
+"tapped": true,
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p376"
+},
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Elvish Mystic]"
+],
+"id": "p19"
+},
+{
+"tapped": false,
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p380",
+"power": "6",
+"toughness": "5",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Fellwar Stone",
+"rules": [
+"{T}: Add one mana of any color that a land an opponent controls could produce."
+],
+"id": "p396"
+},
+{
+"tapped": true,
+"counters": {
+"luck": 1
+},
+"name": "Gemstone Caverns",
+"rules": [
+"If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+"{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+],
+"id": "p21"
+},
+{
+"tapped": true,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player RogThras.",
+"Commander did 2 combat damage to player BlueFarm.",
+"Commander did 2 combat damage to player Sisay."
+],
+"id": "p7",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)"
+],
+"id": "p23",
+"power": "0",
+"copy": true,
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Stonework Packbeast",
+"rules": [
+"{this} is also a Cleric, Rogue, Warrior, and Wizard.",
+"{2}: Add one mana of any color."
+],
+"id": "p24",
+"power": "2",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p455"
+},
+{
+"tapped": true,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them."
+],
+"id": "p265",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"counters": {
+"+1/+1": 2
+},
+"name": "Wan Shi Tong, Librarian",
+"rules": [
+"Flash",
+"Flying",
+"Vigilance",
+"When {this} enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+"Whenever an opponent searches their library, put a +1/+1 counter on {this} and draw a card."
+],
+"id": "p457",
+"power": "3",
+"toughness": "3",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Basalt Monolith",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"{T}: Add {C}{C}{C}.",
+"{3}: Untap {this}."
+],
+"id": "p254"
+},
+{
+"name": "Elvish Mystic",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p20"
+},
+{
+"name": "Gilded Drake",
+"rules": [
+"Flying",
+"When {this} enters, exchange control of {this} and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice {this}. This ability still resolves if its target becomes illegal."
+],
+"id": "p22"
+}
+],
+"library_size": 76,
+"life": 32
+},
+{
+"hand_size": 5,
+"graveyard": [
+{
+"name": "Cloud of Faeries",
+"rules": [
+"Flying",
+"When {this} enters, untap up to two lands.",
+"Cycling {2} ({2}, Discard this card: Draw a card.)"
+],
+"id": "p282"
+},
+{
+"name": "Force of Will",
+"rules": [
+"You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+"Counter target spell."
+],
+"id": "p152"
+},
+{
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"name": "Nature's Rhythm",
+"rules": [
+"Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+"Harmonize {X}{G}{G}{G}{G} (You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by {X}, where X is its power. Then exile this spell.)"
+],
+"id": "p29"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p258"
+},
+{
+"tapped": true,
+"name": "Enduring Vitality",
+"rules": [
+"Vigilance",
+"Creatures you control have \"{T}: Add one mana of any color.\"",
+"When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment.",
+"{T}: Add one mana of any color."
+],
+"id": "p295",
+"power": "3",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p26"
+},
+{
+"tapped": false,
+"name": "Formidable Speaker",
+"rules": [
+"When {this} enters, you may discard a card. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.",
+"{1}, {T}: Untap another target permanent.",
+"{T}: Add one mana of any color."
+],
+"id": "p306",
+"power": "2",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p9",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Shang-Chi, Master of Kung Fu",
+"rules": [
+"You may activate abilities of creatures you control as though those creatures had haste.",
+"{T}: Add two mana of any one color. Spend this mana only to activate abilities of creature sources.",
+"{T}: Add one mana of any color."
+],
+"id": "p30",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Springleaf Drum",
+"rules": [
+"{T}, Tap an untapped creature you control: Add one mana of any color."
+],
+"id": "p343"
+},
+{
+"tapped": true,
+"name": "Squirrel Token",
+"modified": true,
+"rules": [
+"{T}: Add one mana of any color."
+],
+"id": "p482",
+"power": "1",
+"toughness": "1",
+"summoning_sick": true,
+"token": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p267"
+},
+{
+"tapped": true,
+"name": "The Unbeatable Squirrel Girl",
+"rules": [
+"Do You Like Squirrels? &mdash; Whenever {this} enters or attacks, create a 1/1 green Squirrel creature token.",
+"I LOVE Squirrels! &mdash; {1}{G}{G}{G}: Create X 1/1 green Squirrel creature tokens, where X is the number of Squirrels you control.",
+"{T}: Add one mana of any color.",
+": ",
+"Squirrels you control: 2"
+],
+"id": "p347",
+"power": "4",
+"toughness": "4",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+}
+],
+"name": "RogThras",
+"exile": [
+{
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p294"
+}
+],
+"library_size": 80,
+"life": 29
+}
+],
+"stack": [
+{
+"owner": "Sisay",
+"name": "Mystic Remora"
+}
+],
+"land_drops_used": 0
+},
+"legal": {
+"response_type": "multi_amount",
+"total_min": 4,
+"total_max": 4,
+"items": [
+{
+"default": 0,
+"min": 0,
+"max": 4,
+"description": "W"
+},
+{
+"default": 0,
+"min": 0,
+"max": 4,
+"description": "U"
+},
+{
+"default": 0,
+"min": 0,
+"max": 4,
+"description": "B"
+},
+{
+"default": 0,
+"min": 0,
+"max": 4,
+"description": "R"
+},
+{
+"default": 0,
+"min": 0,
+"max": 4,
+"description": "G"
+}
+],
+"respond_with": "amounts=[N,N,...] \u2014 one per item, sum between total_min and total_max"
+},
+"decision": {
+"amounts": [
+0,
+0,
+0,
+0,
+4
+]
+},
+"is_pass": false,
+"source": "competitive",
+"model": null,
+"rationale": "mana: L6 general: [mana] all mana as G, the colour we need most",
+"plan": "{\"kind\":\"multi_amount\",\"lead\":\"mana\",\"total\":5.0,\"contributions\":[{\"specialist\":\"mana\",\"score\":5.0,\"weighted\":5.0,\"reason\":\"all mana as G, the colour we need most\",\"level\":6}],\"rejected\":[],\"candidates\":1,\"level\":6,\"plan\":{\"line\":\"derevi_emiel_selvala\",\"stage\":\"dormant\",\"lines\":{},\"mana\":0}}",
+"latency_ms": 3.9,
+"usage": null,
+"invalid_attempts": [],
+"accepted": true,
+"engine_error": null,
+"restricted": false,
+"_source": "tr-r09si1-rp-gf24-fresh-03"
+}
+}

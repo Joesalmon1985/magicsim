@@ -808,11 +808,18 @@ class Sim:
             return 0.0
         blink = (not b.blinkers) + (not (b.untappers or b.haste)) + (not any(t.net > 3 for t in b.tappers))
         twiddle = max(0, 2 - len(b.twiddlers)) + (not (b.crew or b.tappers))
-        return 2.0 * min(blink, twiddle)
+        return 2.0 * min([blink, twiddle] + ([len(self.taxing())] if not self.damage else []))
+
+    def taxing(self) -> list:
+        """What the draw outlet that pays for itself lacks: the outlet, the tax on their draws, the mana doubler."""
+        b = self.b
+        return [r for r, have in (("outlet", any(not o.damage for _i, o in b.outlets)), ("tribute", b.tribute), ("bonus", b.bonus)) if not have]
 
     def lacks(self) -> list:
         """The roles worth putting into play or finding."""
         b, out = self.b, []
+        if not self.damage and self.distance() == 2.0 * len(self.taxing()) > 0:
+            return self.taxing()
         if b.search is None:
             out.append("search")
         if not b.blinkers:

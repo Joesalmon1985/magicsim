@@ -54,7 +54,35 @@ diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/Bridg
          if (choices.size() == 1 || processorState.interactionState().manaPlan() != null) {
              if (clearPendingActionIfCurrent(action)) {
                  // the index of the plan entry just tapped; any other prompt in between has dropped it
-@@ -1891,6 +1923,23 @@
+@@ -1799,6 +1831,18 @@
+ 
+         List<ManaType> poolChoices = getPoolManaChoices(gameView, messageText);
+         addLegalPoolChoices(poolChoices, message, messageText);
++        if (!poolChoices.isEmpty() && poolTotal(getMyManaPoolView(gameView)) < owed(messageText)) {
++            // the pool alone does not pay this, and spending it now would take the {G} Selvala is activated with
++            UUID multiplier = otherManaSource(gameView, payingForId, messageText, true);
++            if (multiplier != null) {
++                logger.info("[" + username + "] Mana: \"" + messageText + "\" -> activating "
++                    + multiplier.toString().substring(0, 8) + " while the pool still pays for it");
++                processorState.interactionState().resetPoolManaTracking();
++                processorState.interactionState().notePaymentSource(multiplier);
++                sendUuidOrDie(gameId, multiplier, "manaAuto:multiplier");
++                return true;
++            }
++        }
+         if (!poolChoices.isEmpty()) {
+             UUID manaPlayerId = getManaPoolPlayerId(gameId, gameView);
+             boolean canAutoSelectPoolType = poolChoices.size() == 1 || hasExplicitManaSymbol(messageText);
+@@ -1828,7 +1872,7 @@
+             logger.warn("[" + username + "] Mana: couldn't resolve player ID for mana pool payment");
+         }
+ 
+-        UUID other = otherManaSource(gameView, payingForId, messageText);
++        UUID other = otherManaSource(gameView, payingForId, messageText, false);
+         if (other != null) {
+             logger.info("[" + username + "] Mana: \"" + messageText + "\" -> activating " + other.toString().substring(0, 8)
+                 + " (a mana ability with another cost)");
+@@ -1891,6 +1935,23 @@
          }
      }
  
@@ -78,6 +106,54 @@ diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/Bridg
      private static final java.util.regex.Pattern OTHER_RESOURCE_COST = java.util.regex.Pattern.compile(
          "sacrifice an?(other)? |discard|pay .* life|remove |exile (an?|another|target) ", java.util.regex.Pattern.CASE_INSENSITIVE);
  
+@@ -1902,7 +1963,7 @@
+      * does not ask for is left alone, and one that costs mana is used for a coloured part of the cost, or when it
+      * makes more than it costs.
+      */
+-    private UUID otherManaSource(GameView gameView, UUID payingForId, String messageText) {
++    private UUID otherManaSource(GameView gameView, UUID payingForId, String messageText, boolean multipliersOnly) {
+         PlayableObjectsList playable = gameView != null ? gameView.getCanPlayObjects() : null;
+         if (playable == null || playable.isEmpty() || messageText == null
+                 || processorState.interactionState().payingForSource(payingForId)) {        // a source's own cost
+@@ -1929,6 +1990,9 @@
+                     continue;
+                 }
+                 boolean costsMana = costPart.matches(".*\\{[0-9WUBRGC]\\}.*");
++                if (multipliersOnly && !(costsMana && effect.contains("Add X"))) {
++                    continue;
++                }
+                 boolean named = effect.matches(".*\\{[WUBRGC]\\}.*");
+                 if (coloured && named && !effect.endsWith("...") && !effect.contains("Add X") && !effect.contains("any ")
+                         && java.util.regex.Pattern.compile("\\{([WUBRGC])\\}").matcher(effect).results()
+@@ -1948,8 +2012,27 @@
+             }
+         }
+         if (best != null && stalledSource(payingForId, best, messageText)) {
+-            return otherManaSource(gameView, payingForId, messageText);
++            return otherManaSource(gameView, payingForId, messageText, multipliersOnly);
+         }
+         return best;
+     }
++
++    private int poolTotal(ManaPoolView pool) {
++        int total = 0;
++        for (ManaType type : ManaType.values()) {
++            total += getManaPoolCount(pool, type);
++        }
++        return total;
++    }
++
++    private static final java.util.regex.Pattern MANA_SYMBOL = java.util.regex.Pattern.compile("\\{([0-9]+|[WUBRGC/P0-9]+)\\}");
++
++    /** The mana the prompt still asks for. */
++    private static int owed(String messageText) {
++        if (messageText == null) {
++            return 0;
++        }
++        return MANA_SYMBOL.matcher(messageText.replaceAll("<[^>]+>", " ")).results()
++            .mapToInt(m -> m.group(1).matches("[0-9]+") ? Integer.parseInt(m.group(1)) : 1).sum();
++    }
+ }
 diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
 --- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
 +++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
@@ -140,7 +216,27 @@ diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackH
      private static BridgeManaPlanEntry tap(String shortId, Integer index) {
          return new BridgeManaPlanEntry("tap", shortId, index);
      }
-@@ -5012,6 +5016,38 @@
+@@ -4971,6 +4975,19 @@
+         p.plan(tap("p2", null));
+         p.pay("{3}", emiel);
+         assertThat(p.pay("{G}", selvala, ManaType.WHITE)).isEqualTo("ManaType:" + ManaType.WHITE);
++    }
++
++    @Test
++    void thePoolPaysForSelvalaBeforeItPaysThePartItCannotCover() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        UUID selvala = p.permanent("Selvala, Heart of the Wilds", manaStats("{G}, {T}: Add X mana in any combination of c..."), "p2");
++        setField(p.player, "manaPool", manaPoolView(0, 2, 0, 0, 0, 0));
++        p.choose(spell);
++        assertThat(p.pay("{3}", spell)).isEqualTo("UUID:Selvala, Heart of the Wilds");
++        assertThat(p.pay("{G}", selvala)).isEqualTo("ManaType:" + ManaType.GREEN);
++        p.choose(spell);
++        assertThat(p.pay("{2}", spell)).isEqualTo("ManaType:" + ManaType.GREEN);      // the pool pays all of it
+     }
+ 
+     @Test
+@@ -5012,6 +5029,38 @@
          p.inHand("Forest", playStats("Play Forest"), "p3", true);
          assertThat(p.priorityChoices()).singleElement().satisfies(c -> assertThat(c)
              .containsEntry("action", "land").doesNotContainKey("playable_abilities"));

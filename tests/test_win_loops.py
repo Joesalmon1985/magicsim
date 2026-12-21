@@ -191,3 +191,22 @@ def test_priority_with_nothing_listed_is_asked_when_the_outlet_is_in_play():
     for p in empty["observation"]["board"]:
         p["battlefield"] = [c for c in p["battlefield"] if c.get("name") not in ("Mount Doom", "Gleaming Splendor")]
     assert not _player(row).wants_empty(req)
+
+
+def test_the_splendor_engine_is_put_together_from_hand():
+    """tr-r09si1 fresh-03 round 5: Splendor in play, Smothering Tithe and Green Sun's Zenith (for Kinnan) in hand, every
+    opponent tapped out. The search knew the engine once it was in play, not how to assemble it."""
+    why = _ask(ROWS["sisay-splendor-engine:si1-133"], 1)
+    assert "[win] committed" in why and "two draws" in why, why
+
+
+def test_a_split_inside_a_payment_makes_the_colour_the_cost_lacks():
+    """The same turn, rows 147 and 148: Mystic Remora's {U}, Selvala tapped for four, all made green, the cast undone."""
+    rows = json.loads((ROOT / "tests" / "fixtures" / "sisay-splendor-engine.json").read_text(encoding="utf-8"))
+    a = _player(rows["si1-147"])
+    a.config.params["csi_win_exec"] = 0
+    for k in ("si1-147", "si1-148"):
+        req = _replay(rows[k])
+        req.player_name = rows[k]["player"]
+        d = a.decide(req)
+    assert d.params["amounts"][1] >= 1 and sum(d.params["amounts"]) == 4, d.rationale
