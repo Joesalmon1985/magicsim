@@ -884,6 +884,25 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
 * **Scale of M2.** The step is large. Split it: Sisay first (three engines, one finisher), then Kinnan (C-only engines
   with a filter), then RogThras. Gate after each.
 
+### Resume here (21 Dec 2026, evening: Sisay through the committed win executor; bridge patches 0016 and 0017)
+* **Shared code.** `win_loops.py` is the blink engine of the shared search: `solve(pos)` plays the turn out on paper, one mana at a time (grow the
+  engine, then kill), and `win_search.prove` asks it first. Everything is known by role from rules text (`modules.py`): blinker, enter-untapper,
+  several-mana source, haste, legend search, twiddler, crew, draw tax, mana doubler, outlet. `win_exec.py` turns a step into the engine's action and
+  answers its prompts; `coordinator.win_step` commits it, at any step of any turn for a deck with such a line, and `held()` passes to keep a win that
+  has to wait for our main phase or our own triggers. A win is proved again from the real pool before every action, never from a forecast.
+* **Pool order matters.** The pool pays its oldest mana first, and under Agatha's Soul Cauldron a creature ability takes the first of B, U, G, R, W, C in
+  it; `win_loops.track` keeps that order across decisions.
+* **`sisay_convert` is now the reserve**: it plays only a kill it verifies and the executor did not, and counts it (`win_loops_missed` in the plan
+  record). At present that is a table with an opponent under The One Ring, where it kills the others. Any other hit is a gap in `win_loops`.
+* **Engine.** 0016 (payments, listing, the Cauldron) and 0017 (`mana:pN` floats a permanent's mana at priority, `text` names the ability, Selvala is
+  tapped while the pool still pays for her, a lab scenario counts a land that entered tapped).
+* **Boards:** `scenarios/sisay-win/` (sw01 to sw16), `scenarios/sisay/`, the sp and sn boards. Seeds and modes as for Kinnan.
+* **Limits.** About 13 bridge interactions a blink; the pods stop a turn at 6,000. Three Ioreth holders (S-F3) and Tataru Taru as a draw outlet are not
+  modelled. Decking with Splendor feeds the opponents cards: with flash and free mana one can answer (tr-r09si2 fresh-03: The One Ring); the search
+  prefers Mount Doom when both are possible.
+* **For RogThras and Blue Farm:** put engines and outlets into `modules.py` roles, let `prove` find them, and keep the old executor behind it as the
+  counted reserve until its counter stays at zero.
+
 ### Resume here (21 Dec 2026: committed win executor, Kinnan; supersedes the note of 20 Dec below for I-048 and I-050)
 * **Shared code.** `modules.py`: card roles from rules text (engine halves, `engine_net`, converters, draw outlets, diggers, tutors,
   finishers, clones, `spell_bounce`). `win_search.py`: `position(ctx)`, `prove(pos)` finds a win this turn from the visible state only (blockers,
