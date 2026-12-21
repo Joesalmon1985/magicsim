@@ -223,7 +223,7 @@ index e29dd9d..add0bef 100644
          if (!ok) {
 diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/SkipTool.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/SkipTool.java
 new file mode 100644
-index 0000000..248ce39
+index 0000000..2e03d2d
 --- /dev/null
 +++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/SkipTool.java
 @@ -0,0 +1,58 @@
@@ -266,8 +266,8 @@ index 0000000..248ce39
 +                description = "What the skip rests on, comma separated: own (your hand, graveyard, library, floating "
 +                    + "mana and permanents), stack (a new object on the stack), top (the top of the stack is another "
 +                    + "ability), cards (another player's nontoken permanents), board (all their permanents and "
-+                    + "graveyards), life, step. The server ends the skip and asks you at the first change. "
-+                    + "Omit for XMage's own end condition only."
++                    + "graveyards), life, step. The server ends the skip and asks you at the first change; "
++                    + "add ask to be asked right after it even in a step you normally pass. Omit for XMage's own end condition only."
 +            ) String guard) {
 +        return handler.skip(mode, guard);
 +    }
@@ -538,17 +538,19 @@ index a7ebd01..0d59146 100644
      void chooseActionWaitsThroughMultipleAutoResolvedFollowups() throws Exception {
          BridgeMageClient client = new BridgeMageClient("TestPlayer");
 diff --git a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
-index 4820564..19b8c4f 100644
+index 4820564..1289fcb 100644
 --- a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
 +++ b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
-@@ -1243,6 +1243,15 @@ public class HumanPlayer extends PlayerImpl {
+@@ -1243,6 +1243,17 @@ public class HumanPlayer extends PlayerImpl {
      @Override
      public boolean priority(Game game) {
          passed = false;
 +        // commander-lab (engine patch 0015): a guarded skip ends at the first change of what it rested on
++        boolean askAfterSkip = false;
 +        if (skipGuard != null) {
 +            String broken = isSkipActive() ? skipGuard.broken(this, game) : "ended"; // the turn it was for is over
 +            if (broken != null) {
++                askAfterSkip = isSkipActive() && skipGuard.asks();
 +                endGuardedSkip(game, broken);
 +            } else {
 +                skipGuard.countPassed(); // taken back in endGuardedSkip when this priority is asked after all
@@ -557,7 +559,7 @@ index 4820564..19b8c4f 100644
          // TODO: fix problems with turn under out control:
          // TODO: change pass and other states like passedUntilStackResolved for controlling player, not for "this"
          // TODO: check and change all "this" to controling player calls, many bugs with hand, mana, skips - https://github.com/magefree/mage/issues/2088
-@@ -1268,6 +1277,8 @@ public class HumanPlayer extends PlayerImpl {
+@@ -1268,6 +1279,8 @@ public class HumanPlayer extends PlayerImpl {
  
              // STOP conditions (temporary stop without skip reset)
              boolean quickStop = false;
@@ -566,7 +568,7 @@ index 4820564..19b8c4f 100644
              if (isGameUnderControl()) { // TODO: remove to enable quick stop for controlling player
                  // if was attacked - always stop BEFORE blocker step (to cast extra spells)
                  if (game.getTurnStepType() == PhaseStep.DECLARE_ATTACKERS
-@@ -1307,6 +1318,7 @@ public class HumanPlayer extends PlayerImpl {
+@@ -1307,6 +1320,7 @@ public class HumanPlayer extends PlayerImpl {
                          } else {
                              // stop
                              passedUntilEndStepBeforeMyTurn = false;
@@ -574,12 +576,12 @@ index 4820564..19b8c4f 100644
                          }
                      }
                  }
-@@ -1314,10 +1326,16 @@ public class HumanPlayer extends PlayerImpl {
+@@ -1314,10 +1328,17 @@ public class HumanPlayer extends PlayerImpl {
                  if (game.getStack().isEmpty()) {
                      // empty stack
  
 -                    boolean dontCheckPassStep = false;
-+                    boolean dontCheckPassStep = stopBeforeMyTurn;
++                    boolean dontCheckPassStep = stopBeforeMyTurn || askAfterSkip;
                      if (passedUntilStackResolved) { // Don't skip to next step with this action. It always only resolves a stack. If stack is empty it does nothing.
                          passedUntilStackResolved = false;
 -                        dontCheckPassStep = true;
@@ -587,13 +589,14 @@ index 4820564..19b8c4f 100644
 +                            dontCheckPassStep = true;
 +                        } else {
 +                            // commander-lab: a guarded F10 only takes prompts away; the user's step settings still
-+                            // decide whether this step is asked with an empty stack
++                            // decide whether this step is asked with an empty stack (unless it asks for the window)
++                            dontCheckPassStep = skipGuard.asks();
 +                            endGuardedSkip(game, "stack_resolved");
 +                        }
                      }
  
                      if (passedTurn
-@@ -1405,6 +1423,11 @@ public class HumanPlayer extends PlayerImpl {
+@@ -1405,6 +1426,11 @@ public class HumanPlayer extends PlayerImpl {
                  }
              }
  
@@ -605,7 +608,7 @@ index 4820564..19b8c4f 100644
              while (canRespond()) {
                  holdingPriority = false;
  
-@@ -1512,6 +1535,21 @@ public class HumanPlayer extends PlayerImpl {
+@@ -1512,6 +1538,21 @@ public class HumanPlayer extends PlayerImpl {
          return response.getUUID();
      }
  
@@ -645,10 +648,10 @@ index 0c14515..290e3cb 100644
      }
 diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/SkipGuardTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/SkipGuardTest.java
 new file mode 100644
-index 0000000..65d26b3
+index 0000000..454e7bb
 --- /dev/null
 +++ b/Mage.Tests/src/test/java/org/mage/test/utils/SkipGuardTest.java
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,95 @@
 +package org.mage.test.utils;
 +
 +import mage.constants.PhaseStep;
@@ -684,6 +687,14 @@ index 0000000..65d26b3
 +        Assert.assertNull(SkipGuard.of(5, playerA, currentGame));
 +        Assert.assertNull(SkipGuard.of("own", playerA, currentGame));
 +        Assert.assertThrows(IllegalArgumentException.class, () -> guard("own,typo"));
++    }
++
++    @Test
++    public void askIsNotAWatch() {
++        start();
++        Assert.assertTrue(guard("own,ask").asks());
++        Assert.assertFalse(guard("own").asks());
++        Assert.assertNull(guard("own,ask").broken(playerA, currentGame));
 +    }
 +
 +    @Test
@@ -821,10 +832,10 @@ index 25b1184..3a36ede 100644
                  break;
 diff --git a/Mage/src/main/java/mage/players/SkipGuard.java b/Mage/src/main/java/mage/players/SkipGuard.java
 new file mode 100644
-index 0000000..4c80a48
+index 0000000..01d21c9
 --- /dev/null
 +++ b/Mage/src/main/java/mage/players/SkipGuard.java
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,206 @@
 +package mage.players;
 +
 +import mage.abilities.Ability;
@@ -859,14 +870,16 @@ index 0000000..4c80a48
 + * <li>{@code cards}: a nontoken permanent of another player enters, leaves or changes control;</li>
 + * <li>{@code board}: any permanent of another player changes, or another graveyard's size does;</li>
 + * <li>{@code life}: any player's life total;</li>
-+ * <li>{@code step}: the turn or the step.</li>
++ * <li>{@code step}: the turn or the step;</li>
++ * <li>{@code ask}: not a watch: when the skip ends within its turn the player is asked even in a step the user's
++ * settings pass with an empty stack (an end step in which the seat has just acted).</li>
 + * </ul>
 + * A guard is a fixed record; it only reads the game.
 + */
 +public final class SkipGuard implements Serializable {
 +
 +    public static final String PREFIX = "guard:";
-+    private static final Set<String> KNOWN = Set.of("own", "stack", "top", "cards", "board", "life", "step");
++    private static final Set<String> KNOWN = Set.of("own", "stack", "top", "cards", "board", "life", "step", "ask");
 +
 +    private final Set<String> watches;
 +    private final String own;
@@ -939,6 +952,11 @@ index 0000000..4c80a48
 +            return "life";
 +        }
 +        return null;
++    }
++
++    /** The seat wants the first window after the skip, whatever its step settings say. */
++    public boolean asks() {
++        return watches.contains("ask");
 +    }
 +
 +    public void countPassed() {
