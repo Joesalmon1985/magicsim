@@ -884,6 +884,48 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
 * **Scale of M2.** The step is large. Split it: Sisay first (three engines, one finisher), then Kinnan (C-only engines
   with a filter), then RogThras. Gate after each.
 
+### Resume here (21 Dec 2026, 23:30: finishing the Sisay step; stopped by the owner for the night)
+Code on wip/arch-mig. Steps of the Sisay finishing brief, where each stands:
+* **1. Deploy 0017: done at about 22:56, smoke NOT run.** `scripts/setup.ps1` from this worktree applied 0017 to
+  `CommanderAILab/upstream/mage-bench`, rebuilt the patched modules, installed them into `~/.m2` and doctor passed. No java or python process
+  was running when it was checked just before, but the owner started a game during the build and that game died with NoClassDefFoundError
+  (mage-1.4.61.jar replaced under it). **Lesson: check for `commander_lab play` right before the jar-replacing step, not only at the start.**
+  setup.ps1 also made a venv `CommanderAILab-mig/.venv` (git-ignored, editable install of this worktree; harmless, may be deleted).
+  Still to do, only when no `commander_lab play` runs: the live smoke bench (sisay hg3-g1-t9-cauldron-doom, some sp/sw, some Kinnan kp, the
+  RogThras bench) compared with the b16 results (`runs/bench-f1-*`, `bench-h77-*`).
+* **Engine of this worktree:** `CommanderAILab-mig/upstream` is now a junction to `..\mage-bench-b16-up` (isolated build b16 with 0017 and its
+  own Maven repository `~/.m2-b16`), not to the live engine. So **do not delete mage-bench-b16 / mage-bench-b16-up yet**; point the junction
+  back at `..\CommanderAILab\upstream` (`rmdir upstream` then `mklink /J upstream ..\CommanderAILab\upstream`) once the live smoke has
+  passed, then remove b16 after checking nothing else points at it.
+* **3. Start-up race: cause found, fix committed, proof half done.** The H2 trace (`Mage.Server/db/cards.h2.trace.db`, 20:42:41 and 20:42:45
+  on b16) shows it: deck checks open the card DB with AUTO_SERVER; a later JVM is a TCP client of the first; when the first DeckCheck exits,
+  the client's automatic reconnect fails with "Lock file recently modified", XMage's card repository swallows the SQL error and returns
+  nothing, so every card is unknown and DeckCheck still exits 0 (always the first deck of a shard started 4 s after another). Fix in
+  `commander_lab/decks.py`: deck checks of one engine run one at a time across processes (a locked byte in
+  `%TEMP%/commander_lab_enginecheck/deckcheck-<engine>.lock`), an answer that recognised no card of a deck that has cards is asked again
+  (3 tries, then a tool error, never a deck verdict), and good answers are cached per deck bytes and engine build (classpath jar timestamps),
+  so later shards start at once. Tests `tests/test_deckcheck_race.py` (5) and the engine tests of `tests/test_decks.py` pass. Proof run 1
+  (`line_bench --deck kinnan --dir tests/fixtures/combo-scenarios-SPOILERS --only kp,kn --label race1 --shards 3 --port-base 46000
+  --interactions 12000 --max-decisions 20000`, b16, cache cleared first): all three shards passed their deck checks and had sessions
+  ready at 23:08:53-54; it was still running at the stop (read `runs/bench-race1.md`; every board must have a game record). Run 2
+  (clear `%TEMP%/commander_lab_enginecheck/cache` first, label race2) not started.
+* **2. Kinnan fresh-03 round 5 row 850: verdict, a real certain win, but by another line than the reader's; pilot fix NOT started.**
+  The reader's line cast Thrasios in Sisay's turn: illegal (no flash; Valley Floodcaller gives flash to noncreature spells only). That
+  reader bug is fixed in `scripts/combo_reader.py` (cast speed). With the fix the reader still finds a win there: dig Faerie Mastermind with
+  Kinnan, then K-F3. Checked by hand from card text and the engine's card code (FaerieMastermind `{3}{U}: each player draws`, Endurance ETB,
+  HullbreakerHorror, ValleyFloodcaller untaps Birds/Otters): pool W + Birds (2 with Kinnan) + Floodcaller (2, Otter, Vitality's ability, not
+  sick); tap both, cast Lotus Petal, they untap: 11 mana, Hullbreaker (7) with flash; a cheap cast returns Sol Ring, then Sol Ring and Mana Vault
+  return each other (infinite mana; Stonework Packbeast's {2} gives colours); Kinnan's dig sees the whole 33-card library within 7 digs
+  (Endurance, Faerie Mastermind onto the battlefield); Mastermind decks Sisay (library 80) while Endurance, rebought by Hullbreaker, puts our
+  graveyard back (our targetless instants and sorceries alone keep more than 10 cards circulating, so we never deck). The pilot cannot do
+  this: `win_search.prove` returns None outside our main phase, all its finishers are attacks, "each player draws" outlets are goldfish-only,
+  the Hullbreaker rock pair needs one rock in hand, and Floodcaller's untap-on-cast is not modelled. Needed, by role and with no deal named:
+  off-turn proof with flash rules; untap-on-cast in the finite model; a bounce start from two rocks in play; a deck-out finisher (each-player
+  draw outlet + graveyard recycler + spell-bounce rebuy, certainty bound: library + graveyard + targetless spells in hand minus the library's
+  cards that cannot return >= opponents + 2); executor steps and prompt answers (Hullbreaker target = the recycler, searches find nothing,
+  Smothering Tithe); a board of row 850 won in XMage; then the gate's 24-deal replay under a new round name and the win audit.
+* **4. Gate: not run** for this code (full suite, live boards, replay).
+
 ### Resume here (21 Dec 2026, evening: Sisay through the committed win executor; bridge patches 0016 and 0017)
 * **Shared code.** `win_loops.py` is the blink engine of the shared search: `solve(pos)` plays the turn out on paper, one mana at a time (grow the
   engine, then kill), and `win_search.prove` asks it first. Everything is known by role from rules text (`modules.py`): blinker, enter-untapper,

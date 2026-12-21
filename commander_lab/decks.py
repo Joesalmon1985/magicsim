@@ -306,8 +306,122 @@ def _db_workdirs(engine_root: Path) -> list[Path]:
     return dirs
 
 
+# Several processes may check decks against one engine at once (the shards of a parallel bench start four seconds apart). XMage opens
+# its card DB with H2's AUTO_SERVER: the first JVM owns the file and serves it, later ones connect to it over TCP. When the owning
+# DeckCheck exits, a client mid-import reconnects, finds the lock file "recently modified" and fails; XMage's card repository logs
+# the SQL error and returns nothing, so every card of the deck reads as unknown and the check still exits 0 (seen at least 11
+# times as "0 cards recognised" and a shard with "no game record"; the H2 trace in Mage.Server/db/cards.h2.trace.db shows the
+# failed reconnects). So deck checks of one engine run one at a time across processes, and a result that recognised no card of a
+# deck that has cards is taken as an unreadable DB and repeated.
+ENGINE_CHECK_TRIES = 3
+ENGINE_LOCK_WAIT_S = 1800
+ENGINE_RETRY_WAIT_S = 2.0
+
+
+class _EngineLock:
+    """An inter-process lock per engine root (a locked byte of a file in the temp dir); the OS frees it when the process dies."""
+
+    def __init__(self, engine_root: Path, wait_s: float = ENGINE_LOCK_WAIT_S):
+        import hashlib
+        key = hashlib.sha1(str(Path(engine_root).resolve()).lower().encode("utf-8")).hexdigest()[:16]
+        self.path = Path(tempfile.gettempdir()) / "commander_lab_enginecheck" / f"deckcheck-{key}.lock"
+        self.wait_s = wait_s
+        self.fd = None
+
+    def __enter__(self):
+        import time
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
+        deadline = time.monotonic() + self.wait_s
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    os.lseek(self.fd, 0, os.SEEK_SET)
+                    msvcrt.locking(self.fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError:
+                if time.monotonic() > deadline:
+                    os.close(self.fd)
+                    self.fd = None
+                    raise TimeoutError(f"another deck check held {self.path} for {self.wait_s:.0f} s")
+                time.sleep(0.25)
+
+    def __exit__(self, *exc):
+        if self.fd is None:
+            return False
+        try:
+            if os.name == "nt":
+                import msvcrt
+                os.lseek(self.fd, 0, os.SEEK_SET)
+                msvcrt.locking(self.fd, msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fd, fcntl.LOCK_UN)
+        finally:
+            os.close(self.fd)
+            self.fd = None
+        return False
+
+
+def _db_unread(data: dict) -> bool:
+    """True when DeckCheck recognised no card at all of a deck that names cards: the card DB was not readable."""
+    return not data.get("card_count") and bool(data.get("unknown_cards"))
+
+
+def _check_key(dck_path, classpath: str) -> str:
+    """The deck's bytes and the engine build it is checked against (the classpath and the jars' and tool's timestamps)."""
+    import hashlib
+    h = hashlib.sha1(Path(dck_path).read_bytes())
+    h.update(classpath.encode("utf-8"))
+    for part in classpath.split(os.pathsep):
+        try:
+            st = Path(part).stat()
+            h.update(f"{part}|{st.st_mtime_ns}|{st.st_size}".encode("utf-8"))
+        except OSError:
+            h.update(f"{part}|-".encode("utf-8"))
+    tool = TOOL_CLASSES / "commanderlab" / "DeckCheck.class"
+    if tool.exists():
+        h.update(str(tool.stat().st_mtime_ns).encode("utf-8"))
+    return h.hexdigest()
+
+
+def _cache_dir() -> Path:
+    return Path(tempfile.gettempdir()) / "commander_lab_enginecheck" / "cache"
+
+
+def _cache_get(key: str, resolved_out) -> dict | None:
+    """A good answer for the same deck and build (a parallel bench's shards check the same four decks)."""
+    j, dck = _cache_dir() / f"{key}.json", _cache_dir() / f"{key}.dck"
+    try:
+        data = json.loads(j.read_text(encoding="utf-8"))
+        if resolved_out:
+            if not dck.exists():
+                return None
+            Path(resolved_out).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(dck, resolved_out)
+        return data
+    except (OSError, ValueError):
+        return None
+
+
+def _cache_put(key: str, data: dict, resolved_out) -> None:
+    try:
+        _cache_dir().mkdir(parents=True, exist_ok=True)
+        if resolved_out and Path(resolved_out).exists():
+            shutil.copyfile(resolved_out, _cache_dir() / f"{key}.dck")
+        (_cache_dir() / f"{key}.json").write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def engine_check(dck_path: str | os.PathLike, engine_root: str | os.PathLike | None = None,
-                 resolved_out: str | os.PathLike | None = None, timeout: int = 600) -> EngineCheckResult:
+                 resolved_out: str | os.PathLike | None = None, timeout: int = 600,
+                 tries: int = ENGINE_CHECK_TRIES) -> EngineCheckResult:
+    import time
     root = Path(engine_root or DEFAULT_ENGINE_ROOT)
     res = EngineCheckResult()
     try:
@@ -316,21 +430,32 @@ def engine_check(dck_path: str | os.PathLike, engine_root: str | os.PathLike | N
             raise FileNotFoundError(f"{TOOL_CLASSES} missing; build with: cd engine-tools && mvn -q package")
         classpath = os.pathsep.join([str(TOOL_CLASSES), cp_file.read_text().strip()])
         last = ""
-        out = ""
-        for work in _db_workdirs(root):
-            cmd = [_java_exe(), "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", classpath, "commanderlab.DeckCheck",
-                   str(Path(dck_path).resolve())]
-            if resolved_out:
-                cmd += ["--write-resolved", str(Path(resolved_out).resolve())]
-            proc = subprocess.run(cmd, cwd=work, capture_output=True, timeout=timeout)
-            out = proc.stdout.decode("utf-8", "replace").strip()
-            if proc.returncode == 0 and out.startswith("{"):
-                break
-            last = f"DeckCheck exited {proc.returncode} in {work}: {proc.stderr.decode('utf-8', 'replace')[-600:]}"
-            out = ""
-        if not out:
+        data = None
+        with _EngineLock(root):
+            key = _check_key(dck_path, classpath)
+            cached = _cache_get(key, resolved_out)
+            if cached is not None:
+                data, tries = cached, 1
+            for attempt in range(0 if cached is not None else max(1, tries)):
+                for work in _db_workdirs(root):
+                    cmd = [_java_exe(), "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", classpath, "commanderlab.DeckCheck",
+                           str(Path(dck_path).resolve())]
+                    if resolved_out:
+                        cmd += ["--write-resolved", str(Path(resolved_out).resolve())]
+                    proc = subprocess.run(cmd, cwd=work, capture_output=True, timeout=timeout)
+                    out = proc.stdout.decode("utf-8", "replace").strip()
+                    if proc.returncode == 0 and out.startswith("{"):
+                        data = json.loads(out.splitlines()[-1])
+                        break
+                    last = f"DeckCheck exited {proc.returncode} in {work}: {proc.stderr.decode('utf-8', 'replace')[-600:]}"
+                if data is not None and not _db_unread(data):
+                    break
+                if attempt + 1 < max(1, tries):
+                    time.sleep(ENGINE_RETRY_WAIT_S * (attempt + 1))         # the last answer is kept in case every try reads nothing
+            if data is not None and cached is None and not _db_unread(data):
+                _cache_put(key, data, resolved_out)
+        if data is None:
             raise RuntimeError(last)
-        data = json.loads(out.splitlines()[-1])
     except Exception as e:  # noqa: BLE001 - surface any failure as data
         res.tool_error = f"{type(e).__name__}: {e}"
         return res
@@ -342,6 +467,8 @@ def engine_check(dck_path: str | os.PathLike, engine_root: str | os.PathLike | N
     res.import_messages = data.get("import_messages", "")
     if data.get("validator_failure"):
         res.tool_error = data["validator_failure"]
+    elif _db_unread(data):
+        res.tool_error = f"the engine's card DB recognised no card of the deck in {max(1, tries)} tries (unreadable DB?)"
     if resolved_out and Path(resolved_out).exists():
         res.resolved_dck = str(Path(resolved_out))
     return res

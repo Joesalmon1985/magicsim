@@ -334,7 +334,7 @@ class S:
         if "land" in c.get("types", []):
             if not s.turn["land_drop"]: return False
         else:
-            on_stack_speed = "instant" in c.get("types", []) or n in FLASH or s.has("Valley Floodcaller")
+            on_stack_speed = "instant" in c.get("types", []) or n in FLASH or (s.has("Valley Floodcaller") and "creature" not in c.get("types", []))   # noncreature spells only
             if not on_stack_speed and not (s.turn.get("mine") and s.turn.get("phase", "").startswith(("main", "postcombat"))): return False     # sorcery speed
             nc = "creature" not in c.get("types", [])
             if nc and "one_noncreature_spell" in s.tags and s.spells >= 1: return False
