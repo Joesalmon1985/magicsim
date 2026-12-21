@@ -542,8 +542,10 @@ class Sim:
                 low = [c for c in "WUBRG" if lack[c] > 0 and tot[c] + made[c] < 1]
                 c = max(low or "WUBRG", key=lambda c: lack[c])
                 c = c if lack[c] > 0 else "G"
+            if t.src.prompt:
+                return Counter({c: n})                      # one colour for all of it: the one wanted first
             made[c] += 1
-        return Counter({max(sorted(made), key=lambda c: made[c]): n}) if t.src.prompt else made
+        return made
 
     def blink(self, who: tuple, target: str, untap: str, res: Counter, keep: R.Cost | None = None) -> bool:
         b, cost = who
@@ -992,6 +994,10 @@ class Sim:
         if n and left / net - left / (net + gain) <= 5 / net + 1:
             self.plain, n = True, ""                    # the rest is too short for a faster engine to pay for its search
         res = self.reserve(o)
+        if self.saving:
+            res = Counter(next(iter(sorted(p))) for p in self.b.search[1].pips)     # these first, the outlet's later
+            if not n or self.mana < who[1].total + 5:
+                self.saving, self.plain, n = False, True, ""                      # it cost more than was there
         self.busy = busy = frozenset(who) if kind == "twiddle" else frozenset()
         for x in sorted((x for x in self.b.tappers if self.ready(x) and x.id not in busy),
                         key=lambda x: (x.src.cost.total, -x.net, x.name)):
@@ -1019,7 +1025,7 @@ class Sim:
         if n and kind == "blink" and not self.b.wild and (self.saving or self.mana >= 25) and left / net > (left + 20) / (net + gain) + 5:
             # the engine does not make the colours of the search: its untaps go to the sources of those colours for a while
             self.saving = True
-            res = res | Counter(next(iter(sorted(p))) for p in self.b.search[1].pips)
+            res = Counter(next(iter(sorted(p))) for p in self.b.search[1].pips)
             if self.colour(self.b.search[1], res):
                 return True
         return self.blink(who, target, t.id if kind == "blink" else "", res, t.src.cost)
@@ -1109,8 +1115,16 @@ def solve(pos: Any, banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES) ->
 
 
 def _run(s: Sim) -> LoopPlan | None:
-    """Grow, then kill, from this state on."""
-    s = s.copy()
+    """Grow, then kill, from this state on; without the searches that only speed the engine up when those spoil it."""
+    got = _play(s.copy())
+    if got is None and s.b.engines and not s.plain and s.b.boost(s.lib)[1]:
+        s = s.copy()
+        s.plain = True
+        got = _play(s)
+    return got
+
+
+def _play(s: Sim) -> LoopPlan | None:
     i, o = s.outlet()
     if o is None or s.won() or any(m.how == "none" for m in s.missing()):
         return None
