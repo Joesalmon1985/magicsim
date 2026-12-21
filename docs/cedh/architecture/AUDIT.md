@@ -900,6 +900,15 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
 * **Limits.** About 13 bridge interactions a blink; the pods stop a turn at 6,000. Three Ioreth holders (S-F3) and Tataru Taru as a draw outlet are not
   modelled. Decking with Splendor feeds the opponents cards: with flash and free mana one can answer (tr-r09si2 fresh-03: The One Ring); the search
   prefers Mount Doom when both are possible.
+* **Where this stopped (21 Dec, 23:00, paused for an app update).** Code b36da14 on wip/arch-mig, all pushed. Gate done on that code: full suite without
+  COMMANDER_LAB_DETERMINISTIC 2023 passed, 2 skipped; sp01-sp10 won and sn01-sn06 no claim; Sisay bench, sw01-sw16, cushion, hg2-g3 and the three hg3
+  boards won at seeds 4242, 5 and 77 (deterministic) and 9, 1234 and 2024 (ordinary); Kinnan kn/kp/kw/kin/hg3 all right; RogThras 5/5 (witness at its
+  noted 3000/6000 setting); replay tr-r09si3 24/24 (`docs/cedh/combos/win-audit-tr-r09si3.md`). Boards that never started (one shard's deck check
+  read every card as unknown while several started at once) were rerun alone and passed; a harness race, not fixed.
+  **Not done:** patch 0017 is NOT deployed to the live engine (`upstream` of CommanderAILab still has 0016 only; the isolated build is
+  `mage-bench-b16`, deploy with scripts/setup.ps1 when no live game runs); then a smoke bench on live. **Open:** Kinnan 9 of 10 certain wins in
+  tr-r09si3: fresh-03 round 5 row 850 (seat 2), a recognition miss in another player's turn (Hullbreaker line) that only exists because Sisay now
+  plays differently in that deal; not yet traced. Scratch files `scratch_*` in the worktree are git-excluded and can be deleted.
 * **For RogThras and Blue Farm:** put engines and outlets into `modules.py` roles, let `prove` find them, and keep the old executor behind it as the
   counted reserve until its counter stays at zero.
 
