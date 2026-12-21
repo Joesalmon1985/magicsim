@@ -905,8 +905,8 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
 * **Heap.** A drawn deck fills a 1 GB server and it then only collects garbage: the pod, Kinnan, Sisay and RogThras configs use 3 GB.
   `goldfish-bluefarm.toml` belongs to the frozen Blue Farm reference and keeps 1 GB (tests/test_reference_freeze.py).
 * **Seen on the way, for the Sisay step:** `scenarios/sisay/hg3-g1-t9-cauldron-doom` cannot start (the engine places Starting Town tapped, and
-  the scenario then finds none to tap); `hg3-g1-t9-draw-chord` starts since the bench replaces off-colour cards, and Sisay's own conversion
-  runs out of mana at ping 2 of 14 after having promised 14.
+  the scenario then finds none to tap); `hg3-g1-t9-draw-chord` starts since the bench replaces off-colour cards, and is
+  won in 2 of 3 runs: once Sisay's conversion ran out of mana mid-kill although it had counted enough (13 of 29 pings were left).
 * **Results (replay tr-r09ce2, build 6c887e18, 24/24 finished; docs/cedh/combos/win-audit-tr-r09ce2.md).** Kinnan takes 8 of 8 certain wins (baseline
   4 of 14) and wins 9 of 24 deals (was 4), own turn median 5, mean 4.67 (was 5, 5.5). The other decks' misses are all misses of the baseline too:
   Sisay 4 of 7, Blue Farm 7 of 10, RogThras 3 of 9 (was 6/10, 9/14, 4/11; five of their former wins now go to a faster Kinnan). XMage boards:
