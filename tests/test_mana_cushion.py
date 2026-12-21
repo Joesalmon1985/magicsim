@@ -34,6 +34,8 @@ def _agent(row, deck, config="csi-001-basic.toml", budget=2990):
     cmd, decklist = deck_lines(deck)
     a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd),
                              decklist=decklist))
+    if deck == "sisay":
+        a.config.params["csi_win_exec"] = 0      # the reserve path by itself; the executor on this board: test_win_loops.py
     return a
 
 
@@ -126,6 +128,7 @@ def _sisay_agent(budget):
     a.config.params["kill_turn_budget"] = budget  # no verified-kill extra (csi/killbudget.py)
     cmd, decklist = deck_lines("sisay")
     a.on_game_start(SeatInfo(game_id="t", seat=0, name="Sisay", commander=" + ".join(cmd), decklist=decklist))
+    a.config.params["csi_win_exec"] = 0      # the reserve path by itself; the executor on these boards: test_win_loops.py
     return a
 
 

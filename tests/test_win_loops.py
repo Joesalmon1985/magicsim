@@ -151,3 +151,43 @@ def test_a_kill_the_converter_plans_is_the_executors(key):
     old, new = _ask(ROWS[key], 0), _ask(ROWS[key], 1)
     if "kills every opponent" in old:
         assert "[win] committed" in new, (old, new)
+
+
+# ---- before the main phase, and with nothing listed ------------------------------------------------------------------
+
+def _row(match) -> dict:
+    return next(r for k, r in sorted(ROWS.items()) if match(k, r))
+
+
+def _player(row: dict):
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs" / "agents" / "csi-001-basic-goldfish.toml"))
+    cmd, decklist = deck_lines("sisay")
+    a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd), decklist=decklist))
+    return a
+
+
+def test_in_the_draw_step_a_win_is_played_or_kept():
+    """Every recorded main-phase kill, asked in the draw step instead: the pilot starts it there, or passes to keep it. It
+    casts nothing else (HG3 game 1, turn 9: Chord of Calling was cast in the draw step of a won position)."""
+    n = 0
+    for key, row in sorted(ROWS.items()):
+        if "[win] committed" not in _ask(row, 1):
+            continue
+        n += 1
+        why = _ask(dict(row, step="DRAW"), 1)
+        assert "[win] committed" in why or "a win is on the board" in why, (key, why)
+    assert n >= 5
+
+
+def test_priority_with_nothing_listed_is_asked_when_the_outlet_is_in_play():
+    row = _row(lambda k, r: any(c.get("name") == "Mount Doom" for p in r["observation"]["board"] if p.get("is_you")
+                                for c in p["battlefield"]))
+    empty = dict(row, legal={"response_type": "boolean"})
+    a = _player(row)
+    req = _replay(empty)
+    req.player_name = row["player"]
+    assert a.wants_empty(req)
+    assert a.decide(req).params["choice"] == "no" or a.decide(req).params["choice"].startswith("mana:")
+    for p in empty["observation"]["board"]:
+        p["battlefield"] = [c for c in p["battlefield"] if c.get("name") not in ("Mount Doom", "Gleaming Splendor")]
+    assert not _player(row).wants_empty(req)

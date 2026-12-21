@@ -11,6 +11,7 @@ tests/fixtures/tr-r08-finish.json:
 3. gf-fresh-single g02-2c4f, Sisay row 136: the Mount Doom kill did not fit the turn's interaction budget.
 4. ia-fresh-single g03-ae54, RogThras rows 531 and 542: Thrasios dug at 1 life under BlueFarm's Orcish Bowmasters.
 """
+import re
 import pytest
 import copy
 import json
@@ -185,9 +186,12 @@ def test_draw_damage_reads_bowmasters_from_the_rules():
 
 # ---- 3. a verified kill gets the interactions it needs ----------------------------------------------------------------
 
-def _sisay(cfg="csi-001-basic-goldfish"):
+def _sisay(cfg="csi-001-basic-goldfish", executor=0):
+    """The reserve path by itself, unless the committed win executor is asked for."""
     from tests.test_lethal_split_attack import _agent
-    return _agent("sisay", "Sisay", cfg)
+    a = _agent("sisay", "Sisay", cfg)
+    a.config.params["csi_win_exec"] = executor
+    return a
 
 
 def test_2c4f_recorded_mount_doom_kill_did_not_fit_the_budget():
@@ -199,6 +203,14 @@ def test_2c4f_mount_doom_kill_is_planned_with_the_kill_budget():
     d = _sisay().decide(_req(row))
     assert "sisay convert" in d.rationale and "does not kill" not in d.rationale, d.rationale
     assert "kills" in d.rationale, d.rationale
+
+
+def test_2c4f_the_executor_speeds_the_slow_engine_up():
+    """The same board through the committed win executor: Gaea's Cradle nets 1 a blink, 438 blinks for 32 life; a few
+    legends found on the way make each blink worth more, and the kill takes about half of that."""
+    d = _sisay(executor=1).decide(_req(_row("2c4f-136")))
+    assert "[win] committed" in d.rationale, d.rationale
+    assert int(re.search(r"(\d+) blinks", d.rationale).group(1)) < 250, d.rationale
 
 
 def test_without_a_kill_budget_nothing_changes():

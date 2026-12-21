@@ -280,21 +280,21 @@ class Board:
 
     def boost(self, lib: Iterable[str]) -> tuple[int, str]:
         """(mana a turn gained, the legend) of the search that makes the engine's turns worth more: new colours for the
-        creature whose power is the X, or for Bloom Tender."""
+        creature whose power is the X, or for Bloom Tender; one more body for Gaea's Cradle."""
         if "boost" not in self.memo:
             best = (0, "")
             if self.search and self.engines:
                 have = _legend_colours(self.pos)
                 cands = [(-len(M.card_colours(c) - have), int(c.get("mana_value") or 0), n) for n in lib
-                         for c in (self.pos.card(n),) if _legend(c) and M.card_colours(c) - have
+                         for c in (self.pos.card(n),) if _legend(c) and (M.card_colours(c) - have or "Creature" in (c.get("types") or []))
                          and int(c.get("mana_value") or 0) < self.power()
                          and not (self.pos.hate.cage and "Creature" in (c.get("types") or []))]
-                if cands:
-                    n = min(cands)[2]
+                bodies = [(m, n) for _k, m, n in cands if "Creature" in (self.pos.card(n).get("types") or [])]
+                for n in dict.fromkeys(([min(cands)[2]] if cands else []) + ([min(bodies)[1]] if bodies else [])):
                     q = enter(self.pos, n)
                     e = Board(q).engines if q is not None else []
                     gain = e[0][0] - self.engines[0][0] if e else 0
-                    best = (gain, n) if gain > 0 else best
+                    best = (gain, n) if gain > best[0] else best
             self.memo["boost"] = best
         return self.memo["boost"]
 
@@ -361,6 +361,7 @@ class Sim:
         self.extra: list = []               # Treasures to come
         self.made = 0
         self.plain = False                  # no more searches that only speed the engine up
+        self.saving = False                 # colours for such a search are being put together
         self.busy: frozenset = frozenset()  # permanents the engine needs untapped: no mana from them
         self.acts: list = []
         self.sigs: list = []
@@ -1006,7 +1007,14 @@ class Sim:
         if t.id not in self.tapped:                     # untapped, and its own cost has no colour to pay it
             return self.colour(t.src.cost, res)
         if n and self.mana >= 5 + who[1].total + t.src.cost.total and self.faster(n, t, res):
+            self.saving = False
             return True
+        if n and kind == "blink" and not self.b.wild and (self.saving or self.mana >= 25) and left / net > (left + 20) / (net + gain) + 5:
+            # the engine does not make the colours of the search: its untaps go to the sources of those colours for a while
+            self.saving = True
+            res = res | Counter(next(iter(sorted(p))) for p in self.b.search[1].pips)
+            if self.colour(self.b.search[1], res):
+                return True
         return self.blink(who, target, t.id if kind == "blink" else "", res, t.src.cost)
 
     def faster(self, name: str, t: Tapper | None, res: Counter) -> bool:

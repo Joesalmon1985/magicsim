@@ -502,7 +502,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         mem[WIN] = plan
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
         st["committed"] += 1
-        event = "committed: " + "; ".join(route.labels())
+        steps = route.labels()
+        event = "committed: " + (f"({route.why}) " if route.sigs and route.why else "") + "; ".join(steps[:12] + ["..."] * (len(steps) > 12))
     else:
         pos = position()
         done = plan.act.step if plan.act is not None else None

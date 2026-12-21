@@ -110,6 +110,8 @@ def test_loop_started_before_fetching_mount_doom():
     blink), and the plan kills every opponent."""
     row = ROWS["sc-6"]
     assert "mana_plan" in row["decision"] and row["decision"]["choice"] == "p20"     # Sisay's search
-    d = _convert_agent(row).decide(_req(row))
+    a = _convert_agent(row)
+    a.config.params["csi_win_exec"] = 0      # the reserve path by itself; the executor on this board: test_win_loops.py
+    d = a.decide(_req(row))
     assert d.params["choice"] == "p13", d.rationale                                   # Emiel
     assert "blink Derevi, untap Selvala" in d.rationale and "kills every opponent" in d.rationale, d.rationale
