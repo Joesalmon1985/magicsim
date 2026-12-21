@@ -283,7 +283,15 @@ def _own_mana(pos: W.Pos, step: W.Step) -> bool:
     if step.kind == "transmute":
         return True
     p = next((p for p in pos.bf if step.pid and str(p.id) == step.pid), None)
-    return p is not None and any(a.effect.lower().startswith("add ") for a in M.abilities(pos.rules(p)))
+    if p is None:
+        return False
+    want = _norm(step.text)[:30]
+    for a in M.abilities(pos.rules(p)):
+        if want and want in _norm(a.text):
+            return False                    # ours is listed first: Enduring Vitality's granted ability comes after Kinnan's dig
+        if a.effect.lower().startswith("add "):
+            return True
+    return False
 
 
 def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None, str]:

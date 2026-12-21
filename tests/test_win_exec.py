@@ -412,3 +412,15 @@ def test_a_clone_the_dig_found_never_copies_our_legend():
     assert win_exec.answer(ask, act, p, [])[0] == {"choice": "no"}
     ch.append({"id": "p6", "name": "Trophy Mage", "target_type": "permanent", "power": "2"})
     assert win_exec.answer(ask, act, p, [])[0] == {"choice": "p6"}
+
+
+def test_a_mana_ability_granted_after_the_printed_one_keeps_the_plan():
+    """Under Enduring Vitality Kinnan taps for mana too; the dig is still the first ability, and only a plan makes Stonework
+    Packbeast pay for its colours (the engine's own tapping passes it over)."""
+    p = board(ENGINE + (PACK, "Treasure Vault"), pool={"C": 60})
+    kin = next(x for x in p.bf if x.name == KINNAN)
+    kin.rules = list(p.rules(kin)) + ["{T}: Add one mana of any color."]
+    dig = M.digger(p.rules(kin))
+    assert not win_exec._own_mana(p, W.Step("dig", KINNAN, pid=str(kin.id), text=dig.text))
+    vault = next(x for x in p.bf if x.name == "Treasure Vault")
+    assert win_exec._own_mana(p, W.Step("treasure", "Treasure Vault", pid=str(vault.id), text="Treasure tokens"))
