@@ -424,3 +424,17 @@ def test_a_mana_ability_granted_after_the_printed_one_keeps_the_plan():
     assert not win_exec._own_mana(p, W.Step("dig", KINNAN, pid=str(kin.id), text=dig.text))
     vault = next(x for x in p.bf if x.name == "Treasure Vault")
     assert win_exec._own_mana(p, W.Step("treasure", "Treasure Vault", pid=str(vault.id), text="Treasure tokens"))
+
+
+def test_digs_that_find_nothing_are_progress_until_the_library_was_seen():
+    """A look moves its cards to the bottom: the position repeats, yet the next look sees other cards. Bounded by the
+    library over the cards per look, so a dig that can find nothing still ends."""
+    step = SimpleNamespace(kind="dig", text="{5}{G}{U}: Look at the top five cards of your library. You may put a creature")
+    plan = coordinator.WinPlan(1, SimpleNamespace(steps=[step], labels=lambda: ["dig"]))
+    plan.act = SimpleNamespace(step=step)
+    assert coordinator.looks_left(plan, 97) == 21
+    plan.looks = (97, 20)
+    assert coordinator.looks_left(plan, 97) == 1
+    plan.looks = (97, 21)
+    assert coordinator.looks_left(plan, 97) == 0
+    assert coordinator.looks_left(plan, 96) == 21          # a card was taken: the count starts again

@@ -20,6 +20,7 @@ Behaviour: this layer changes no answer. The handlers keep their bodies in the e
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 MEM = "csi_coord"
@@ -347,6 +348,7 @@ class WinPlan:
         self.colours: list = []
         self.seen: set = set()
         self.stale = 0
+        self.looks: tuple = (None, 0)           # digs since the library last changed size: (its size, how many)
         self.refused: dict = {}
         self.banned: set = set()
         self.attacking = False
@@ -371,6 +373,19 @@ def _position_key(view: Any, pool: dict) -> tuple:
     return (view.me.library_size, tuple(sorted(h.name for h in view.hand)),
             tuple(sorted((p.name, p.tapped) for p in view.me.battlefield)), tuple(sorted((k, v) for k, v in pool.items() if v)),
             view.me.life, len(view.me.graveyard), tuple(sorted((o.name, o.life, len(o.battlefield)) for o in view.opponents)))
+
+
+_NUMBER = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+
+
+def looks_left(plan: WinPlan, library: int) -> int:
+    """Digs that count as progress although they found nothing: the cards looked at go to the bottom, so the whole library
+    has been seen after its size over the cards per look (one spare for a library that was partly seen in another order)."""
+    size, n = plan.looks
+    m = re.search(r"top (\w+) cards", str(getattr(getattr(plan.act, "step", None), "text", "") or "").lower()) or \
+        next((m for st in plan.route.steps if (m := re.search(r"top (\w+) cards", str(st.text or "").lower()))), None)
+    per = _NUMBER.get(m[1], 1) if m else 1
+    return max(0, -(-library // per) + 1 - (n if size == library else 0))
 
 
 def _end_win(ctx: Any, plan: WinPlan, reason: str, kind: str = "abandoned") -> str:
@@ -475,6 +490,11 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 plan.banned.add(key)
                 plan.live = None
                 plan.log.append(f"refused: {key}")
+        if done is not None and done.kind == "dig" and plan.act_sig != sig:
+            size, n = plan.looks
+            if looks_left(plan, view.me.library_size) > 0:
+                plan.seen.clear()               # that look moved unseen cards up: positions met before it are new again
+            plan.looks = (view.me.library_size, n + 1 if size == view.me.library_size else 1)
         plan.stale = plan.stale + 1 if sig in plan.seen else 0
         if plan.stale > PROGRESS_STALL:
             mem["csi_win_off"] = view.turn
