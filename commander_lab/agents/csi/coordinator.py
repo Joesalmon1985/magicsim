@@ -415,7 +415,7 @@ def _passive(it: dict) -> bool:
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
-    from . import win_exec, win_search
+    from . import win_exec, win_loops, win_search
     from .specialist import _commander_cost, _ours_item
     mem = ctx.memory.__dict__
     view = ctx.view
@@ -426,11 +426,17 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         plan = None
 
     def position() -> Any:
-        return win_search.position(ctx, player.deck_cards, player.commander_names, commander_cost=_commander_cost,
-                                   goldfish=player.goldfish)
+        p = win_search.position(ctx, player.deck_cards, player.commander_names, commander_cost=_commander_cost,
+                                goldfish=player.goldfish)
+        if p.loops:                             # the pool in the order it was made, while the step lasts
+            where, items = mem.get("csi_pool_items") or (None, None)
+            now = (view.turn, view.step, view.me.name)
+            p.items = win_loops.track(items if where == now else None, p.pool)
+            mem["csi_pool_items"] = (now, p.items)
+        return p
 
     def record() -> dict:
-        return {"route": plan.first, "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
+        return {"route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
                 "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
 
     if kind != "priority":
@@ -444,10 +450,24 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             return None, event, None
         return got[0], f"committed win: {got[1]}", record()
 
-    if not view.my_turn:
+    loops = win_loops.deck_can(player.deck_cards, player.catalogue)     # its wins are abilities: any step will do
+    if not view.my_turn and not loops:
         return None, event, None
     ours = [bool(_ours_item(ctx, it)) for it in view.stack or []]
+
+    def held() -> Any:
+        """A win the board already holds for our main phase (or for when our triggers are off the stack)."""
+        pos = position()
+        pos.main, pos.land_drop = True, view.land_drops_used == 0
+        return win_search.prove(pos)
     if view.stack:
+        if plan is None and loops and view.my_turn and all(o or _passive(it) for o, it in zip(ours, view.stack)):
+            key = (view.turn, _position_key(view, _floating(ctx)), "stack")
+            if mem.get("csi_win_no_stack") != key:
+                got = held()
+                if got is not None:
+                    return {"choice": "no"}, "a win is on the board: our own triggers resolve first", None
+                mem["csi_win_no_stack"] = key
         if plan is None:
             return None, event, None
         if player.goldfish or all(o or _passive(it) for o, it in zip(ours, view.stack)) or \
@@ -459,16 +479,23 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 "DECLARE_ATTACKERS", "DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE", "COMBAT_DAMAGE", "END_COMBAT"):
             return {"choice": "no"}, "committed win: to the attack", record()
         return None, _end_win(ctx, plan, "the attack did not finish every opponent"), None
-    if not (view.is_main_phase and view.precombat):
+    if not (view.is_main_phase and view.precombat) and not loops:
         return None, event, None
     pool = _floating(ctx)
-    sig = _position_key(view, pool)
+    sig = _position_key(view, pool) + ((view.step,) if loops else ())
     if plan is None:
         if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig):
             return None, event, None
         pos = position()
         route = win_search.prove(pos)
         if route is None:
+            if loops and view.my_turn and view.step in ("UPKEEP", "DRAW"):
+                # a win that needs our main phase is already on the board: nothing is cast before it (I-049, the draw step's
+                # Chord of Calling spent the lands of a won position)
+                later = held()
+                if later is not None:
+                    _bump(mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}}), "held")
+                    return {"choice": "no"}, "a win is on the board for our main phase: " + "; ".join(later.labels()[:6]), None
             mem["csi_win_no"] = (view.turn, sig)
             return None, event, None
         plan = WinPlan(view.turn, route)
@@ -501,7 +528,9 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             return None, _end_win(ctx, plan, f"no progress in {plan.stale} decisions at {plan.act.why if plan.act else ''}"), None
         running = plan.live is not None and plan.act is not None and plan.act.step is None and \
             pos.pool.get("C", 0) < plan.act.need
-        if not running:
+        if len(plan.route.sigs) > 1 and plan.act_sig != sig and _as_planned(view, pool, plan.route):
+            plan.route.steps, plan.route.sigs = plan.route.steps[1:], plan.route.sigs[1:]
+        elif not running:
             hint = [s.key for s in plan.route.steps]
             route = win_search.prove(pos, hint=hint, banned=plan.banned)
             plan.replans += 1
@@ -529,6 +558,15 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     plan.act, plan.act_sig, plan.colours = act, sig, list(act.colours)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"committed win: {act.why}", record()
+
+
+def _as_planned(view: Any, pool: dict, route: Any) -> bool:
+    """A blink engine's last action did exactly what its plan says, so the next one stands without a new search."""
+    nxt = route.steps[1].act
+    if nxt is None or any(str(i).startswith("~") for i in (nxt.pid, nxt.target, nxt.untap, *nxt.targets)):
+        return False
+    return route.sigs[1] == (tuple(sorted((c, n) for c, n in pool.items() if n > 0)),
+                             frozenset(str(p.id) for p in view.me.battlefield if p.tapped))
 
 
 def _floating(ctx: Any) -> dict:

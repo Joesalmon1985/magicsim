@@ -24,6 +24,7 @@ from typing import Any
 from ..generalist.core import choice_key
 from . import modules as M
 from . import resources as R
+from . import win_loops
 from . import win_search as W
 
 TAPS_A_LOOP = 3                 # bridge decisions one engine cycle takes: tap, untap, let the untap resolve
@@ -222,6 +223,9 @@ def faster(pos: W.Pos, ahead: int) -> W.Step | None:
 def next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
     """The route's first step as an action now, or (None, why it is impossible)."""
     first = route.steps[0]
+    if first.act is not None:
+        a = win_loops.action(ctx, first.act)
+        return (Act(a, first.label(), first), "") if a is not None else (None, f"{first.label()}: the engine does not offer it")
     if first.kind not in ("engine", "bounce"):
         return _finite(ctx, pos, first, route.steps[1:])
     q = live(pos, first)
@@ -332,6 +336,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     """The answer to a prompt the last issued action raised, or None (not ours, or not understood). ``colours`` is
     consumed as colour prompts are answered."""
     step = act.step if act is not None else None
+    if step is not None and step.act is not None:
+        return win_loops.answer(ctx, step.act, pos)
     msg = (ctx.req.message or "")
     low = msg.lower()
     kind = ctx.kind

@@ -1,0 +1,18 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Relic of Legends turns the legends into mana, Selvala is not there"
+
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Samut, Hazoret's Champion", "Relic of Legends", "Bloom Tender", "Savannah"]
+
+[position.BlueFarm]
+life = 40
+
+[position.Kinnan]
+life = 40
+
+[position.RogThras]
+life = 40

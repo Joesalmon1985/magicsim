@@ -45,7 +45,13 @@ sisay   18.0%  Gleaming Splendor + Smothering Tithe (Kinnan fetched)
 
 ## 4. Does the engine let any mana pay Selvala's {G} under the Cauldron?
 
-**From the source, yes: any mana pays. The limit is in the list of playable actions, not in payment.** Not yet confirmed in a running engine.
+**From the source, yes: any mana pays. The limit is in the list of playable actions, not in payment.** **Confirmed in a running
+engine (21 Dec 2026, engine tests of patch 0016): with the Cauldron one {W} pays Selvala's {G} and the pool holds her mana; without the Cauldron the same activation
+fails. With an untapped Plains and an empty pool Emiel's {3} was not listed before patch 0016 and is listed since. The rules were never wrong, only the list.**
+
+The two lists of obstacles below describe the engine before patches 0016 (listing, payment) and 0017 (floating mana at priority) and are kept as the reason for them.
+A creature ability under the Cauldron takes the first colour in the order B, U, G, R, W, C of the *oldest* mana in the pool, whatever colour the payer names; the executor
+keeps its pool in that order (`commander_lab/agents/csi/win_loops.py`).
 
 Payment, all under `upstream/mage-bench/Mage/src/main/java/mage/`:
 - `ManaCostImpl.assignColored` calls `ManaPool.pay` for green, which asks `ContinuousEffects.asThoughMana` (615-644). The Cauldron's effect applies to abilities of creatures you control,
@@ -75,7 +81,7 @@ Scenario sp02 is the same question through the bridge.
 
 ## 6. Not settled
 
-- The Cauldron payment has not been confirmed in a running engine (test above).
+- Settled: the Cauldron payment (section 4).
 - S-E5, S-F3 and S-F4 (Splendor, three Ioreth holders) rest on card text and source only.
 - Interaction cost per blink is taken from the pilot's own note (11), not measured.
 

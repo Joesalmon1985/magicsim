@@ -1013,6 +1013,12 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 m, plan = m2, plan2
     first = plan.first
     useful = first is not None and (plan.win or plan.pings > 0 or first[0] == "fetch")
+    if getattr(ctx, "csi_executor", False):
+        # the shared executor (win_loops through coordinator.win_step) proves and plays the kill before this adviser is
+        # asked. Only a kill it did not find is still played from here, and counted: a gap of the shared search
+        if useful and plan.win:
+            ctx.memory.unsupported["win_loops_missed:" + plan.summary()[:60]] += 1
+        useful = useful and plan.win
     if useful:
         # progress across real steps: opponents' highest life, Mount Doom out, and the plan's remaining blinks.
         # g03-7d53 turns 8 and 10: 'kills every opponent' on every row while the remaining blinks stayed near 107

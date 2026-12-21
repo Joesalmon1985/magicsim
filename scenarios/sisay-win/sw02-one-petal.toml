@@ -1,0 +1,20 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Every land tapped, a Petal in hand is the only mana to start with"
+
+[position.Sisay]
+life = 40
+hand = ["Lotus Petal"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+tapped = ["Bayou", "Savannah", "Plateau"]
+
+[position.BlueFarm]
+life = 40
+
+[position.Kinnan]
+life = 40
+
+[position.RogThras]
+life = 40

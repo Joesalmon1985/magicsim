@@ -101,12 +101,6 @@ def _bodies(pos: dict, seat: str) -> dict:
     if off:
         print(f"note: {seat}: {', '.join(sorted(off))} outside its colours, a creature stands in", flush=True)
         pos = dict(pos, **{z: [STAND_IN if n in off else n for n in pos.get(z) or []] for z in ("battlefield", "tapped") if z in pos})
-    if pos.get("tapped"):
-        # a land that enters tapped by its own text is placed tapped; the engine refuses to tap it again
-        from commander_lab.catalogue import Catalogue
-        cat = Catalogue.load(ROOT / "data" / "catalogue" / "lab-decks-v1.json")
-        text = {n: " ".join(str(r) for r in (cat.get(n) or {}).get("rules") or []) for n in set(pos["tapped"])}
-        pos = dict(pos, tapped=[n for n in pos["tapped"] if "enters tapped" not in text[n]])
     if STAND_IN not in (pos.get("battlefield") or []):
         return pos
     names = [BODY if n == STAND_IN else n for n in pos["battlefield"]]

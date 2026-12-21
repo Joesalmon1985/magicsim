@@ -1,0 +1,19 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Emiel is still to be cast from the lands"
+
+[position.Sisay]
+life = 40
+hand = ["Emiel the Blessed"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Tropical Island", "Tundra"]
+
+[position.BlueFarm]
+life = 40
+
+[position.Kinnan]
+life = 40
+
+[position.RogThras]
+life = 40

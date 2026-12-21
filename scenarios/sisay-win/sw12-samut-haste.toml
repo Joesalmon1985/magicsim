@@ -1,0 +1,18 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Derevi is not in play: Samut gives haste, Emiel blinks Selvala herself, and Sisay finds Derevi and Mount Doom"
+
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Samut, Hazoret's Champion", "Savannah", "Bayou", "Plateau"]
+
+[position.BlueFarm]
+life = 40
+
+[position.Kinnan]
+life = 35
+
+[position.RogThras]
+life = 40

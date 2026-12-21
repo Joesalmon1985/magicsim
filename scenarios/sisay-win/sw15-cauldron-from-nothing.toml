@@ -1,0 +1,19 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Agatha's Soul Cauldron: Sisay finds the whole engine, which makes green only, then haste and Selvala for the other colours"
+
+[position.Sisay]
+life = 27
+hand = ["Lavinia, Azorius Renegade", "Mana Vault", "Vampiric Tutor"]
+battlefield = ["Sisay, Weatherlight Captain", "Agatha's Soul Cauldron", "Avacyn's Pilgrim", "Ioreth of the Healing House", "Spider-Woman, Stunning Savior", "Ragavan, Nimble Pilferer", "Boseiju, Who Endures", "Mana Confluence", "Otawara, Soaring City", "Tropical Island", "Tundra"]
+
+[position.BlueFarm]
+life = 25
+
+[position.Kinnan]
+life = 19
+
+[position.RogThras]
+life = 22

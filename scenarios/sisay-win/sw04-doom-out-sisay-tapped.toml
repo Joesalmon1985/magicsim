@@ -1,0 +1,21 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Sisay is tapped, Mount Doom is on the battlefield, opponents hold a wall of blockers"
+
+[position.Sisay]
+life = 12
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Mount Doom", "Savannah"]
+tapped = ["Sisay, Weatherlight Captain"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.Kinnan]
+life = 22
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 40

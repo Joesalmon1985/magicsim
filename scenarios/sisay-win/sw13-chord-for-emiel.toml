@@ -1,0 +1,19 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Chord of Calling for Emiel, Mount Doom already out, Bloom Tender the engine's mana"
+
+[position.Sisay]
+life = 30
+hand = ["Chord of Calling", "Deafening Silence", "Deflecting Swat", "Dismember"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Bloom Tender", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Tataru Taru", "Mana Confluence", "Mount Doom", "Otawara, Soaring City", "Savannah", "Birds of Paradise", "Noble Hierarch"]
+
+[position.BlueFarm]
+life = 32
+
+[position.Kinnan]
+life = 21
+
+[position.RogThras]
+life = 34

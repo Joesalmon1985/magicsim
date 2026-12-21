@@ -1,0 +1,18 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Bloom Tender for five colours is the engine's mana, no Selvala"
+
+[position.Sisay]
+life = 31
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Bloom Tender", "Lotho, Corrupt Shirriff", "Samut, Hazoret's Champion", "Tropical Island", "Savannah"]
+
+[position.BlueFarm]
+life = 33
+
+[position.Kinnan]
+life = 40
+
+[position.RogThras]
+life = 28

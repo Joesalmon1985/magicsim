@@ -287,6 +287,9 @@ class CsiPlayer(CompetitivePlayer):
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
             return won
+        if kind == "priority" and self.wants_empty(req):
+            return Decision(params={"choice": "no"}, source=SOURCE, latency_ms=(time.perf_counter() - t0) * 1000,
+                            rationale="pass: engine lists no playable spells, lands or abilities, and no win is on the board")
         plan_rec, plan_event = self._plan_execute(ctx, kind)
         if kind == "priority" and plan_rec is None and not plan_event:
             plan_rec, plan_event = self._loop_wait(ctx)
@@ -528,9 +531,24 @@ class CsiPlayer(CompetitivePlayer):
             self._win_exec = bool(self._param("csi_win_exec", 1.0)) and deck_can(self.deck_cards, self.catalogue)
         return self._win_exec
 
+    def wants_empty(self, req: DecisionRequest) -> bool:
+        """Priority with nothing listed is ours all the same when the board may win by floating mana first: the engine lists
+        an ability only when it finds the mana for it, and misses what Kinnan or a further untap adds (Gleaming Splendor
+        beside two Treasures). Asked of a deck with a blink engine, its outlet in play or its win under way."""
+        if req.action_type != "GAME_SELECT" or req.legal.choices or req.legal.combat_phase is not None or not self.win_exec_on:
+            return False
+        from . import win_loops
+        if not win_loops.deck_can(self.deck_cards, self.catalogue):
+            return False
+        if self.memory.__dict__.get(coordinator.WIN) is not None:
+            return True
+        me = next((p for p in (req.observation or {}).get("board") or [] if p.get("is_you")), None) or {}
+        return any("outlet" in win_loops.roles(self.catalogue.get(str(c.get("name")))) for c in me.get("battlefield") or [])
+
     def _committed_win(self, ctx: Context, kind: str, m0: Any, t0: float) -> Decision | None:
         """A verified win this turn holds every decision it raises: no adviser, plan or strategic context is consulted.
         None when none is committed, or the decision is not the plan's (an opponent acts, an unknown prompt)."""
+        ctx.csi_executor = self.win_exec_on  # type: ignore[attr-defined]
         if not self.win_exec_on or ctx.req.action_type == "GAME_PLAY_MANA":
             return None
         try:

@@ -110,7 +110,8 @@ on Chord of Calling in the draw step, and passed again with the loop still marke
 **Unconfirmed engine observation (20 Dec).** At #747 the engine's playable list shows neither Emiel's blink nor Mount
 Doom's ping. An earlier version of this note said XMage does not apply the Cauldron to Selvala's {G}. That was
 not proved: a playable list that leaves the blink out can also mean the engine does not count mana behind a mana
-ability that itself costs mana. The combo audit of 21 Dec settles it from the card code and an engine test.
+ability that itself costs mana. **Settled 21 Dec by an engine test (patch 0016): the second reading is right.** With the
+Cauldron {W} pays Selvala's {G}; without it, it does not; only the list left the plays out, and 0016 lists them.
 At #744 the search spent 5 of the 6 floating mana and the engine left W, after which Emiel was no longer listed.
 
 **Fix.**

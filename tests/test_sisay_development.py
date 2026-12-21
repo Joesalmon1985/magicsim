@@ -25,6 +25,7 @@ def _agent(row):
     goldfish = "-gf-" in row.get("_source", "")
     cfg = "csi-001-basic-goldfish.toml" if goldfish else "csi-001-basic.toml"
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents" / cfg))
+    a.config.params["csi_win_exec"] = 0      # the reserve path by itself; the executor on these boards: test_win_loops.py
     cmd, decklist = deck_lines("sisay")
     a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd),
                              decklist=decklist))

@@ -1,0 +1,236 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -330,6 +330,15 @@
+                     return chooseActionDone(buildChooseActionError(result, "invalid_choice",
+                         "\"all\" is not available in current choices", true, action, true));
+                 }
++            } else if (id.startsWith(MANA_TAP) && method == ClientCallbackMethod.GAME_SELECT) {
++                UUID source = manaSourceAtPriority(id.substring(MANA_TAP.length()));
++                if (source == null) {
++                    return chooseActionDone(buildChooseActionError(result, "invalid_choice",
++                        id + ": no mana ability of that permanent can be activated now", true, action, true));
++                }
++                choiceBackings = new ArrayList<>(choiceBackings);
++                choiceBackings.add(source);
++                resolvedIndex = choiceBackings.size() - 1;
+             } else {
+                 UUID resolvedUuid = processorServices.shortIds().tryResolve(id);
+                 if (resolvedUuid == null) {
+@@ -423,6 +432,7 @@
+                                     // payment would answer this action's prompts
+                                     processorState.interactionState().clearManaPlan();
+                                 }
++                                processorState.interactionState().setAbilityText(text);
+                                 sendUuidOrDie(gameId, chosenUuid, "chooseAction:GAME_SELECT_index");
+                                 result.action_taken = "selected_" + resolvedIndex;
+                                 usedIndex = true;
+@@ -1226,6 +1236,28 @@
+                 : NonDecisionActionStatus.NOT_HANDLED;
+         }
+ 
++        String wanted = processorState.interactionState().consumeAbilityText();
++        if (wanted != null && choices.size() > 1) {
++            UUID named = null;
++            for (Map.Entry<UUID, String> entry : choices.entrySet()) {
++                if (entry.getValue() != null && entry.getValue().toLowerCase(java.util.Locale.ROOT).contains(wanted)) {
++                    named = entry.getKey();
++                    break;
++                }
++            }
++            if (named == null) {
++                return NonDecisionActionStatus.NOT_HANDLED;     // none of them: the player is asked, whatever plan is held
++            }
++            if (clearPendingActionIfCurrent(action)) {
++                logger.info("[" + username + "] " + source + ": ability named by the action: " + choices.get(named));
++                sendUuidOrDie(action.gameId(), named, "auto GAME_CHOOSE_ABILITY named");
++                return NonDecisionActionStatus.AUTO_HANDLED;
++            }
++            return processorState.decisionState().pendingAction() != action
++                ? NonDecisionActionStatus.CHANGED
++                : NonDecisionActionStatus.NOT_HANDLED;
++        }
++
+         if (choices.size() == 1 || processorState.interactionState().manaPlan() != null) {
+             if (clearPendingActionIfCurrent(action)) {
+                 // the index of the plan entry just tapped; any other prompt in between has dropped it
+@@ -1891,6 +1923,23 @@
+         }
+     }
+ 
++    private static final String MANA_TAP = "mana:";
++
++    /**
++     * A permanent whose mana ability the engine offers now, for "mana:pN" at priority: the player floats its mana before
++     * paying (a person clicks a land). These sources stay out of the published choices, which the payment flow taps.
++     */
++    private UUID manaSourceAtPriority(String shortId) {
++        UUID objectId = processorServices.shortIds().tryResolve(shortId);
++        GameView gameView = processorState.currentGameView();
++        PlayableObjectsList playable = gameView != null ? gameView.getCanPlayObjects() : null;
++        if (objectId == null || playable == null || playable.isEmpty()) {
++            return null;
++        }
++        PlayableObjectStats stats = playable.getObjects().get(objectId);
++        return stats != null && !stats.getAllManaAbilityNames().isEmpty() ? objectId : null;
++    }
++
+     private static final java.util.regex.Pattern OTHER_RESOURCE_COST = java.util.regex.Pattern.compile(
+         "sacrifice an?(other)? |discard|pay .* life|remove |exile (an?|another|target) ", java.util.regex.Pattern.CASE_INSENSITIVE);
+ 
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+@@ -28,6 +28,7 @@
+     private List<BridgeManaPlanEntry> manaPlan = null;
+     private Integer manaPlanAbilityIndex = null;
+     private boolean manaPlanAutoTapFallback = true;
++    private String abilityText = null;
+     private int lastTurnNumber = -1;
+     private int interactionsThisTurn = 0;
+     private int maxInteractionsPerTurn = 25;
+@@ -207,6 +208,17 @@
+         Integer abilityIndex = manaPlanAbilityIndex;
+         manaPlanAbilityIndex = null;
+         return abilityIndex;
++    }
++
++    /** The text of the ability an action was sent for: its picker is answered with the ability that holds this text. */
++    public void setAbilityText(String text) {
++        abilityText = text == null || text.isBlank() ? null : text.toLowerCase(java.util.Locale.ROOT).trim();
++    }
++
++    public String consumeAbilityText() {
++        String text = abilityText;
++        abilityText = null;
++        return text;
+     }
+ 
+     public boolean manaPlanAutoTapFallback() {
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
+@@ -49,12 +49,13 @@
+     )
+     public static Result execute(
+             BridgeCallbackHandler handler,
+-            @Param(description = "ID (\"p3\"), index (\"0\"), or yes/no. "
++            @Param(description = "ID (\"p3\"), index (\"0\"), or yes/no; \"mana:p3\" floats a permanent's mana at priority. "
+                 + "yes=mulligan/confirm, no=keep/pass.") String choice,
+             @Param(description = "Amount value (for amount actions)") Integer amount,
+             @Param(description = "Multiple amount values (for multi_amount)") int[] amounts,
+             @Param(description = "Pile number: 1 or 2") Integer pile,
+-            @Param(description = "Text value for GAME_CHOOSE_CHOICE (pick option by name)") String text,
++            @Param(description = "Text value for GAME_CHOOSE_CHOICE (pick option by name). With a played object: "
++                + "part of the text of the ability meant, when it has several.") String text,
+             @Param(description = "Comma-separated permanent IDs to tap for mana (e.g. \"p1,p5:1\"). "
+                 + ":N selects ability on multi-ability lands. "
+                 + "Pool colors (RED, BLUE, etc.) only SPEND existing pool mana, not produce. "
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -4865,6 +4865,10 @@
+         }
+     }
+ 
++    private static BridgeManaPlanEntry pool(String colour) {
++        return new BridgeManaPlanEntry("pool", colour, null);
++    }
++
+     private static BridgeManaPlanEntry tap(String shortId, Integer index) {
+         return new BridgeManaPlanEntry("tap", shortId, index);
+     }
+@@ -5012,6 +5016,38 @@
+         p.inHand("Forest", playStats("Play Forest"), "p3", true);
+         assertThat(p.priorityChoices()).singleElement().satisfies(c -> assertThat(c)
+             .containsEntry("action", "land").doesNotContainKey("playable_abilities"));
++    }
++
++    @Test
++    void aManaSourceCanBeTappedAtPriorityAlthoughItIsNotListed() throws Exception {
++        Payment p = new Payment();
++        p.permanent("Relic of Legends", manaStats("{T}: Add one mana of any color."), "p1");
++        p.permanent("Emiel the Blessed", playStats("{3}: Exile another target creature"), "p2");
++        assertThat(p.priorityChoices()).extracting(c -> c.get("name")).containsExactly("Emiel the Blessed");
++        assertThat(p.handler.chooseAction(null, "mana:p2", null, null, null, null, null, null, null, null, null).success).isFalse();
++        p.priorityChoices();
++        Thread caller = new Thread(() -> p.handler.chooseAction(null, "mana:p1", null, null, null, null, null, null, null, null, null));
++        caller.start();
++        waitForCondition(() -> p.sent.contains("UUID:Relic of Legends"));
++        caller.interrupt();
++        caller.join(5000);
++    }
++
++    @Test
++    void theAbilityNamedByTheActionIsTakenEvenWithAPlanHeld() throws Exception {
++        Payment p = new Payment();
++        BridgeInteractionState state = (BridgeInteractionState) getProcessorStateField(p.handler, "interactionState");
++        String[] doom = {"{T}, Pay 1 life: Add {B}.", "{T}, Pay 1 life: Add {R}.", "{1}{B}{R}, {T}: Mount Doom deals 1 damage to each opponent."};
++        p.plan(pool("BLACK"));
++        state.setAbilityText("deals 1 damage to each opponent");
++        assertThat(p.pick(doom)).isEqualTo("UUID:" + doom[2]);
++        // used once: the next picker is answered as before
++        p.plan(pool("BLACK"));
++        assertThat(p.pick(doom)).isEqualTo("UUID:" + doom[0]);
++        // none of them: the player is asked, whatever plan is held
++        p.plan(pool("BLACK"));
++        state.setAbilityText("draw a card");
++        assertThat(p.pick(doom)).doesNotStartWith("UUID:");
+     }
+ 
+     @Test
+diff --git a/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LabScenarioTest.java b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LabScenarioTest.java
+--- a/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LabScenarioTest.java
++++ b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/LabScenarioTest.java
+@@ -48,6 +48,20 @@
+         Assert.assertEquals("Brain Freeze", playerA.getLibrary().getFromTop(currentGame).getName());
+     }
+ 
++    @Test
++    public void aLandThatEnteredTappedCountsAsTheTappedOne() throws Exception {
++        addCard(Zone.LIBRARY, playerA, "Simic Guildgate", 1);
++        addCard(Zone.LIBRARY, playerA, "Island", 7);
++        gameOptions.scenarioFile = scenario("[PlayerA]\nstart = yes\nskip_draw = yes\n"
++                + "battlefield = Simic Guildgate | Island | Island\ntapped = Simic Guildgate | Island\n");
++
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++
++        assertTappedCount("Simic Guildgate", true, 1);
++        assertTappedCount("Island", true, 1);
++    }
++
+     @Test(expected = IllegalStateException.class)
+     public void unknownCardIsAnError() throws Exception {
+         addCard(Zone.LIBRARY, playerA, "Island", 5);
+diff --git a/Mage/src/main/java/mage/game/LabScenario.java b/Mage/src/main/java/mage/game/LabScenario.java
+--- a/Mage/src/main/java/mage/game/LabScenario.java
++++ b/Mage/src/main/java/mage/game/LabScenario.java
+@@ -193,17 +193,21 @@
+                 }
+             }
+             List<String> tapped = names(s.get("tapped"));
++            java.util.Set<java.util.UUID> counted = new java.util.HashSet<>();
+             for (String name : tapped) {
+                 boolean done = false;
+-                for (Permanent permanent : game.getBattlefield().getAllActivePermanents(player.getId())) {
+-                    if (permanent.getName().equals(name) && !permanent.isTapped()) {
+-                        permanent.setTapped(true);
+-                        done = true;
+-                        break;
++                // one its own text put in tapped (Starting Town) counts as the one asked for; else an untapped one is tapped
++                for (boolean already : new boolean[]{true, false}) {
++                    for (Permanent permanent : game.getBattlefield().getAllActivePermanents(player.getId())) {
++                        if (!done && permanent.getName().equals(name) && permanent.isTapped() == already
++                                && counted.add(permanent.getId())) {
++                            permanent.setTapped(true);
++                            done = true;
++                        }
+                     }
+                 }
+                 if (!done) {
+-                    throw new IllegalStateException("Lab scenario " + path + ": no untapped " + name + " to tap");
++                    throw new IllegalStateException("Lab scenario " + path + ": no " + name + " to tap");
+                 }
+             }
+             String[][] zones = {{"graveyard", "GRAVEYARD"}, {"exile", "EXILED"}, {"hand", "HAND"}};

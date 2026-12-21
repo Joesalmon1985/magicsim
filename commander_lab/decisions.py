@@ -268,6 +268,8 @@ def validate(params: dict[str, Any], legal: LegalSpec) -> str | None:
     if choice is not None:
         choice = str(choice).strip()
     if rt == BOOLEAN:
+        if (choice or "").startswith("mana:"):
+            return None                 # priority with nothing listed: a permanent's mana may still be floated (bridge patch 0017)
         if choice not in ("yes", "no"):
             return "boolean decision needs choice 'yes' or 'no'"
         return None
@@ -329,6 +331,8 @@ def validate(params: dict[str, Any], legal: LegalSpec) -> str | None:
         if choice == "yes":
             return None if legal.response_type == SELECT and not legal.choices else "'yes' is not a listed choice"
         keys = legal.choice_keys
+        if choice.startswith("mana:") and rt == SELECT and legal.can_pass:
+            return None                 # a permanent's mana floated at priority: never listed, the bridge checks it
         if keys and choice not in keys:
             return f"choice {choice!r} is not one of the listed choices"
         return None

@@ -2,10 +2,10 @@ line = "audit_sisay"
 level = 1
 expect = "win"
 own_turns = 1
-note = "Cradle with six creatures: green only, colours by Derevi untapping duals"
+note = "Cradle with six creatures: green only, colours by Derevi untapping duals (Plateau and Underground Sea stand for a Badlands the deck does not hold)"
 [position.Sisay]
 life = 40
-battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Gaea's Cradle", "Birds of Paradise", "Avacyn's Pilgrim", "Esper Sentinel", "Savannah", "Badlands", "Tundra"]
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Gaea's Cradle", "Birds of Paradise", "Avacyn's Pilgrim", "Esper Sentinel", "Plateau", "Underground Sea", "Tundra"]
 [position.Kinnan]
 life = 40
 [position.BlueFarm]

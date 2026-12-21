@@ -28,13 +28,14 @@ from __future__ import annotations
 import heapq
 import re
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
+from . import win_loops
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
 TREASURES = 40                  # Treasures made at once by a one-shot converter: two for a dig, 18 digs a library pass
@@ -144,12 +145,17 @@ class Step:
     pay: Any = None                     # the payment the search found (resources.Payment)
     text: str = ""                      # the ability's text, for the ability prompt
     clear: str = ""                     # the blocker a spell-bounce creature returns to hand when this is cast
+    act: Any = None                     # kind 'loop': one action of a blink engine's plan (win_loops.LoopAct)
 
     @property
     def key(self) -> tuple:
+        if self.act is not None:
+            return self.act.key
         return (self.kind, self.name, self.picks[:1])
 
     def label(self) -> str:
+        if self.act is not None:
+            return self.act.label()
         pick = f" -> {self.picks[0]}" if self.picks and self.picks[0] else ""
         pick += " (returns a blocker)" if self.clear else ""
         return f"{self.kind} {self.name}" + (f" X={self.x}" if self.x else "") + pick
@@ -161,6 +167,7 @@ class Route:
     x: int = 0
     why: str = ""
     nodes: int = 0
+    sigs: list = field(default_factory=list)    # a blink engine's plan: what the seat should see before each action
 
     def labels(self) -> list[str]:
         return [s.label() for s in self.steps]
@@ -189,6 +196,11 @@ class Pos:
         self.ids: dict = {}             # hand card name -> id
         self.goldfish = False
         self.serial = 0
+        self.main = True                # we may cast at sorcery speed
+        self.items: list = []           # the pool in the order it was made, oldest first (win_loops)
+        self.graves: tuple = ()         # the cards in every graveyard
+        self.loops = False              # the deck holds a blink engine (win_loops)
+        self.shield: tuple = ()         # opponents our damage cannot reach this turn
         self._src: list | None = None
 
     def copy(self) -> "Pos":
@@ -339,6 +351,12 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     p.pool = R.floating(ctx)
     p.land_drop = v.land_drops_used == 0 and v.my_turn
     p.opps = tuple(v.opponents)
+    p.graves = tuple(str(c.get("name")) for pl in [v.me] + list(v.opponents) for c in pl.graveyard if isinstance(c, dict))
+    p.main = bool(v.my_turn and v.is_main_phase and not v.stack)
+    p.loops = win_loops.deck_can(deck, ctx.catalogue)
+    if p.loops:
+        from .sisay_convert import protected_opponents
+        p.shield = tuple(sorted(protected_opponents(ctx)))
     p.hate = read_hate(v, nc[1] if nc[0] == v.turn else 0, al[1] if al[0] == v.turn else 0)
     return p
 
@@ -737,7 +755,11 @@ def roles(card: dict | None) -> frozenset:
 
 
 def deck_can(cards: Iterable[str], cat: Any) -> bool:
-    """Whether this decklist holds the shape the search knows: an engine's two halves and a finisher."""
+    """Whether this decklist holds a shape the search knows: an engine's two halves and a finisher, or a blink engine and its
+    outlet (``win_loops``)."""
+    cards = list(cards)
+    if cat is not None and win_loops.deck_can(cards, cat):
+        return True
     got: set = set()
     for n in cards:
         got |= roles(cat.get(n)) if cat is not None else set()
@@ -1217,7 +1239,11 @@ def moves(pos: Pos) -> list[tuple[Step, Pos]]:
 def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES) -> Route | None:
     """A win this turn from ``pos``, or None. ``hint``: the keys of the steps a committed plan still holds, followed
     first so a plan is not exchanged for another of the same worth. ``banned``: steps the engine refused."""
-    if not worth_searching(pos):
+    if pos.loops:
+        plan = win_loops.solve(pos, banned)
+        if plan is not None:
+            return Route([Step("loop", a.name, act=a) for a in plan.acts], plan.uses, plan.why, plan.nodes, list(plan.sigs))
+    if not pos.main or not worth_searching(pos):
         return None
     hint, banned = list(hint), set(banned)
     heap: list = [(0.0, 0, pos, [], 0)]

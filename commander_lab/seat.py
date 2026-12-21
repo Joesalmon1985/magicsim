@@ -161,7 +161,8 @@ class SeatController(threading.Thread):
         if note is not None:
             note(req)
         t1 = time.perf_counter()
-        dec = try_resolve(req)
+        wants = getattr(self.player, "wants_empty", None)      # a loop's next step is a mana source, which is never listed
+        dec = None if wants is not None and wants(req) else try_resolve(req)
         t2 = time.perf_counter()
         if dec is None:
             dec = self._plan_auto(req)

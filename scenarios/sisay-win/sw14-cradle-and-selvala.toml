@@ -1,0 +1,21 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Gaea's Cradle, Selvala and Bloom Tender beside each other: the best of three engines, a hand of answers that must stay unused"
+
+[position.Sisay]
+life = 26
+hand = ["Deflecting Swat", "Dismember", "Fierce Guardianship", "Force of Will", "Loki's Scepter", "Sol Ring"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Bloom Tender", "Gaea's Cradle", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Tataru Taru", "Mana Confluence", "Mount Doom", "Otawara, Soaring City", "Savannah"]
+graveyard = ["Chord of Calling"]
+
+[position.BlueFarm]
+life = 15
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.Kinnan]
+life = 17
+
+[position.RogThras]
+life = 31

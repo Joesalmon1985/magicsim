@@ -1,0 +1,19 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Derevi is still to be cast"
+
+[position.Sisay]
+life = 25
+hand = ["Derevi, Empyrial Tactician", "Silence"]
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Tropical Island", "Tundra", "Command Tower"]
+
+[position.BlueFarm]
+life = 18
+
+[position.Kinnan]
+life = 40
+
+[position.RogThras]
+life = 37

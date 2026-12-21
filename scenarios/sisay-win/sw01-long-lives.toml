@@ -1,0 +1,18 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Life totals far above forty"
+
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+
+[position.BlueFarm]
+life = 61
+
+[position.Kinnan]
+life = 90
+
+[position.RogThras]
+life = 75

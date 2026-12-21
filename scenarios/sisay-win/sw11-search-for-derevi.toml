@@ -1,0 +1,18 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Sisay finds Derevi first, then Mount Doom"
+
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Gran-Gran", "Savannah", "Tropical Island", "Tundra", "Command Tower", "Bayou", "Plateau"]
+
+[position.BlueFarm]
+life = 40
+
+[position.Kinnan]
+life = 40
+
+[position.RogThras]
+life = 40

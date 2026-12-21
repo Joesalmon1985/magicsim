@@ -731,3 +731,101 @@ def spell_bounce(rules: Iterable[Any]) -> bool:
 def untap_all(card: dict[str, Any] | None) -> bool:
     return bool(card) and any(_re.match(r"untap all (nonland )?permanents you control\.?$", _clean(r).lower())
                               for r in card.get("rules") or [])
+
+
+# ---- blink engines and their outlets -------------------------------------------------------------------------------------
+# Emiel with Derevi, a haste giver or two Ioreths; Mount Doom, Gleaming Splendor (csi/win_loops.py).
+
+def blinker(rules: Iterable[Any]) -> str:
+    """The mana of a repeatable 'Exile another target creature you control, then return it' ability ('' without one)."""
+    return next((a.mana for a in abilities(rules) if a.mana and not a.tap and not a.sac and not a.extra and _re.match(
+        r"exile another target creature you control, then return it to the battlefield", a.effect.lower())), "")
+
+
+def enter_untapper(rules: Iterable[Any]) -> bool:
+    """'Whenever {this} enters ..., you may tap or untap target permanent' (Derevi)."""
+    return any(_re.search(r"when(ever)? \{this\} enters\b.*\byou may (tap or )?untap target permanent", _clean(r).lower())
+               for r in rules or ())
+
+
+@dataclass(frozen=True)
+class Outlet:
+    """A repeatable ability that ends the game a step at a time: ``damage`` to each opponent, or ``draws`` for two players."""
+    cost: str
+    tap: bool = False
+    damage: int = 0
+    draws: int = 0
+    text: str = ""
+
+
+def outlet(rules: Iterable[Any]) -> Outlet | None:
+    for a in abilities(rules):
+        low = a.effect.lower()
+        if not a.mana or a.sac or a.extra:
+            continue
+        m = _re.match(r"(?:\{this\}|it) deals (\d+) damage to each opponent\.?$", low)
+        if m:
+            return Outlet(a.mana, a.tap, damage=int(m.group(1)), text=f"deals {m.group(1)} damage to each opponent")
+        if not a.tap and _re.match(r"two target players each draw a card\.?$", low):
+            return Outlet(a.mana, draws=2, text="target players each draw a card")
+    return None
+
+
+def legend_search(rules: Iterable[Any]) -> str:
+    """The mana of 'Search your library for a legendary permanent card with mana value less than {this}'s power, put that card
+    onto the battlefield' ('' without it)."""
+    return next((a.mana for a in abilities(rules) if a.mana and not a.tap and not a.sac and not a.extra and _re.search(
+        r"search your library for a legendary permanent card with mana value less than \{this\}'s power, put that card onto "
+        r"the battlefield", a.effect.lower())), "")
+
+
+def legend_twiddler(rules: Iterable[Any]) -> bool:
+    """'{T}: Untap two other target legendary creatures' (Ioreth)."""
+    return any(a.tap and not a.mana and not a.sac and a.effect.lower().startswith("untap two other target legendary creatures")
+               for a in abilities(rules))
+
+
+def grave_mana(rules: Iterable[Any]) -> bool:
+    """'{T}: Exile target land card from a graveyard. Add one mana of any color' (Deathrite Shaman): it uses the stack."""
+    return any(a.tap and not a.mana and not a.sac and _re.match(
+        r"exile target land card from a graveyard\. add one mana of any color", a.effect.lower()) for a in abilities(rules))
+
+
+def legend_crew(rules: Iterable[Any]) -> bool:
+    """'Tap an untapped legendary creature you control: Add one mana of any color' (Relic of Legends)."""
+    return any(_re.match(r"tap an untapped legendary creature you control: add one mana of any color", _clean(r).lower())
+               for r in rules or ())
+
+
+def creature_ability_wild(rules: Iterable[Any]) -> bool:
+    """'You may spend mana as though it were mana of any color to activate abilities of creatures you control'."""
+    return any("spend mana as though it were mana of any color to activate abilities of creatures you control" in _clean(r).lower()
+               for r in rules or ())
+
+
+def ability_haste(rules: Iterable[Any]) -> bool:
+    """Our creatures' {T} abilities work the turn they enter (Samut, Shang-Chi, Tyvar)."""
+    return any(_re.search(r"^creatures you control have haste|activate abilities of creatures you control as though those "
+                          r"creatures had haste", _clean(r).lower()) for r in rules or ())
+
+
+def borrows_abilities(rules: Iterable[Any]) -> bool:
+    """Marvin: it has the activated abilities of our other creatures."""
+    return any("has all activated abilities of creatures you control that don't have the same name" in _clean(r).lower()
+               for r in rules or ())
+
+
+def draw_tribute(rules: Iterable[Any]) -> int:
+    """The {N} an opponent pays or we get a Treasure for each card it draws (Smothering Tithe: 2), 0 without it."""
+    for r in rules or ():
+        m = _re.search(r"whenever an opponent draws a card, that player may pay \{(\d+)\}\. if the player doesn't, you create a "
+                       r"treasure token", _clean(r).lower())
+        if m:
+            return int(m.group(1))
+    return 0
+
+
+def no_enter_triggers(rules: Iterable[Any]) -> bool:
+    """Torpor Orb and its kind: a creature entering causes no triggers."""
+    return any(_re.search(r"creatures? entering( the battlefield)?( or dying)? (don't|doesn't) cause abilities", _clean(r).lower())
+               for r in rules or ())

@@ -1,0 +1,153 @@
+"""The blink engine of the committed win (``csi/win_loops.py``): Emiel with Derevi or haste, a permanent that taps for several
+mana, and Mount Doom or Gleaming Splendor. Positions come from the scenario files; nothing here starts XMage."""
+from __future__ import annotations
+
+import json
+import tomllib
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from tests import test_win_exec as T
+from commander_lab import decisions
+from commander_lab.agents.csi import coordinator
+from commander_lab.agents.csi import modules as M
+from commander_lab.agents.csi import win_loops as L
+from commander_lab.agents.csi import win_search as W
+from commander_lab.agents.csi.player import CsiPlayer
+from commander_lab.agents.generalist.view import PlayerView
+from commander_lab.agents.generalist.core import AgentConfig
+from commander_lab.players.base import SeatInfo
+from tests.test_competitive import _replay, deck_lines
+
+ROOT = Path(__file__).resolve().parents[1]
+SISAY = "Sisay, Weatherlight Captain"
+DECK = T.deck("sisay")
+SEATS = ("BlueFarm", "Kinnan", "RogThras")
+FIXTURES = sorted(T.BOARDS.glob("s[pn]*.toml"))
+WINS = [p for p in FIXTURES if p.stem.startswith("sp")] + sorted((ROOT / "scenarios" / "sisay-win").glob("*.toml")) \
+    + [p for p in sorted((ROOT / "scenarios" / "sisay").glob("*.toml")) if p.stem != "search-cauldron-pay"]
+NOT = [p for p in FIXTURES if p.stem.startswith("sn")]
+
+
+def position(path: Path, **change) -> W.Pos:
+    t = tomllib.loads(path.read_text(encoding="utf-8"))["position"]
+    k = dict(t["Sisay"], **change)
+    bf = k.get("battlefield", [])
+    p = W.Pos()
+    p.cat, p.name, p.goldfish, p.life, p.land_drop, p.loops = T.CAT, "Sisay", True, k.get("life", 40), True, True
+    p.bf, p.hand, p.gy = T.perms(bf, "Sisay", k.get("tapped", []), 1), tuple(k.get("hand", [])), frozenset(k.get("graveyard", []))
+    seen = set(bf) | set(p.hand) | p.gy | set(k.get("exile", []))
+    p.lib = frozenset(d for d in DECK if d not in seen and d != SISAY)
+    p.lib_size, p.ids = len(p.lib), {n: f"h{i}" for i, n in enumerate(p.hand)}
+    p.opps = tuple(PlayerView(name=o, life=t.get(o, {}).get("life", 40), is_you=False, is_active=False, hand_size=7, library_size=92,
+                              commanders=[], graveyard=[{"name": n} for n in t.get(o, {}).get("graveyard", [])],
+                              battlefield=T.perms(t.get(o, {}).get("battlefield", []), o, t.get(o, {}).get("tapped", []),
+                                                  1000 * (i + 1))) for i, o in enumerate(SEATS))
+    p.graves = tuple(c["name"] for o in p.opps for c in o.graveyard) + tuple(p.gy)
+    colours = {c for q in p.bf if L._legend(q.card) and q.name != SISAY for c in M.card_colours(q.card)}
+    p.bf = [replace(q, summoning_sick=False, **({"power": 2 + len(colours), "toughness": 2 + len(colours)} if q.name == SISAY else {}))
+            for q in p.bf]
+    p.hate = W.read_hate(SimpleNamespace(me=SimpleNamespace(battlefield=p.bf), opponents=p.opps))
+    return p
+
+
+@pytest.mark.parametrize("path", WINS, ids=lambda p: p.stem)
+def test_the_win_is_found_and_deals_enough(path):
+    pos = position(path)
+    route = W.prove(pos)
+    assert route is not None and route.x >= max(o.life for o in pos.opps if o.name not in pos.shield)
+    assert len(route.sigs) == len(route.steps) and route.steps[-1].act.kind == "outlet"
+    # a pool is never spent below nothing, and every activation of the damage outlet is one the plan counted
+    assert all(n > 0 for pool, _ in route.sigs for _, n in pool)
+    assert sum(s.act.kind == "outlet" for s in route.steps) >= route.x
+
+
+@pytest.mark.parametrize("path", NOT, ids=lambda p: p.stem)
+def test_no_win_is_claimed_where_there_is_none(path):
+    assert W.prove(position(path)) is None
+
+
+def test_the_deck_is_known_by_its_cards():
+    assert L.deck_can(DECK, T.CAT) and W.deck_can(DECK, T.CAT)
+    for other in ("kinnan", "bluefarm", "rogthras"):
+        assert not L.deck_can(T.deck(other), T.CAT)
+    assert not L.deck_can([d for d in DECK if d not in ("Mount Doom", "Gleaming Splendor")], T.CAT)
+
+
+def test_the_kill_follows_the_life_totals():
+    path = ROOT / "scenarios" / "sisay" / "selvala-l1.toml"
+    few, many = position(path), position(path)
+    few.opps = tuple(replace(o, life=3) for o in few.opps)
+    many.opps = tuple(replace(o, life=120) for o in many.opps)
+    a, b = W.prove(few), W.prove(many)
+    assert (a.x, b.x) == (3, 120) and len(a.steps) < len(b.steps)
+
+
+def test_a_protected_opponent_ends_the_damage_line():
+    pos = position(ROOT / "scenarios" / "sisay" / "selvala-l1.toml")
+    pos.shield = ("Kinnan",)
+    route = W.prove(pos)
+    assert route is None or "Mount Doom" not in {s.act.name for s in route.steps if s.act.kind == "outlet"}
+
+
+def test_abilities_alone_win_outside_the_main_phase():
+    # everything on the board: no spell or land is needed, so the kill also works in our draw step or on another player's turn
+    pos = position(ROOT / "scenarios" / "sisay" / "selvala-l1.toml")
+    pos.main, pos.land_drop = False, False
+    assert W.prove(pos) is not None
+    # the engine's half still in hand: a creature spell waits for the main phase
+    pos = position(ROOT / "scenarios" / "sisay-win" / "sw05-emiel-in-hand.toml")
+    pos.main, pos.land_drop = False, False
+    route = W.prove(pos)
+    assert route is None or not any(s.act.kind in ("cast", "land") for s in route.steps)
+
+
+def test_the_pool_is_kept_in_the_order_it_was_made():
+    first = L.track(None, Counter(G=1))
+    then = L.track(first, Counter(G=1, B=3))
+    assert then == [Counter(G=1), Counter(B=3)]
+    assert L.track(then, Counter(B=2)) == [Counter(B=2)]
+
+
+def test_a_plan_is_followed_only_while_the_board_agrees():
+    route = W.prove(position(ROOT / "scenarios" / "sisay" / "selvala-l1.toml"))
+    pool, tapped = route.sigs[1]
+    view = SimpleNamespace(me=SimpleNamespace(battlefield=[SimpleNamespace(id=i, tapped=True) for i in tapped]))
+    assert coordinator._as_planned(view, dict(pool), route)
+    assert not coordinator._as_planned(view, dict(pool, G=dict(pool).get("G", 0) + 1), route)
+    assert not coordinator._as_planned(SimpleNamespace(me=SimpleNamespace(battlefield=[])), dict(pool), route) or not tapped
+
+
+def test_a_mana_source_may_be_named_at_priority_only():
+    ask = decisions.LegalSpec(decisions.SELECT, [{"id": "p1"}], can_cancel=True)
+    assert decisions.validate({"choice": "p9"}, ask) and decisions.validate({"choice": "mana:p9"}, ask) is None
+    assert decisions.validate({"choice": "mana:p9"}, decisions.LegalSpec(decisions.INDEX, [{"id": "p1"}], required=True))
+
+
+# ---- recorded decisions: the executor holds every kill the older converter plans ------------------------------------
+
+ROWS = {f"{f.stem}:{k}": r for f in sorted((ROOT / "tests" / "fixtures").glob("sisay-*.json"))
+        for k, r in json.loads(f.read_text(encoding="utf-8")).items()
+        if isinstance(r, dict) and r.get("decision_type") == "GAME_SELECT" and not (r.get("observation") or {}).get("stack")
+        and r.get("step") == "PRECOMBAT_MAIN" and r.get("active_player") == r.get("player")}
+
+
+def _ask(row: dict, executor: int):
+    a = CsiPlayer(config=AgentConfig.load(ROOT / "configs" / "agents" / "csi-001-basic-goldfish.toml"))
+    a.config.params["csi_win_exec"] = executor
+    cmd, decklist = deck_lines("sisay")
+    a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=" + ".join(cmd), decklist=decklist))
+    req = _replay(row)
+    req.player_name = row["player"]
+    return a.decide(req).rationale
+
+
+@pytest.mark.parametrize("key", sorted(ROWS))
+def test_a_kill_the_converter_plans_is_the_executors(key):
+    old, new = _ask(ROWS[key], 0), _ask(ROWS[key], 1)
+    if "kills every opponent" in old:
+        assert "[win] committed" in new, (old, new)

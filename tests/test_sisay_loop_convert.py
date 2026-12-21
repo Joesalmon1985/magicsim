@@ -19,6 +19,7 @@ ROWS = json.loads((ROOT / "tests/fixtures/sisay-loop-convert.json").read_text(en
 
 def _agent(budget=None, cushion=True):
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic.toml"))
+    a.config.params["csi_win_exec"] = 0      # the reserve path by itself; the executor on these boards: test_win_loops.py
     if budget is not None:
         a.config.params["sisay_convert_budget"] = budget
         a.config.params["kill_turn_budget"] = budget  # no verified-kill extra (csi/killbudget.py)
@@ -123,6 +124,7 @@ R2 = json.loads((ROOT / "tests/fixtures/sisay-loop-convert-r2.json").read_text(e
 def _agent2(row, goldfish=True, budget=2990):
     cfg = "csi-001-basic-goldfish.toml" if goldfish else "csi-001-basic.toml"
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents" / cfg))
+    a.config.params["csi_win_exec"] = 0      # the reserve path by itself; the executor on these boards: test_win_loops.py
     a.config.params["sisay_convert_budget"] = budget
     a.config.params["kill_turn_budget"] = budget  # no verified-kill extra (csi/killbudget.py)
     cmd, decklist = deck_lines("sisay")

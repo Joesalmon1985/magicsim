@@ -1,0 +1,19 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "One life left: Mount Doom's own mana ability would kill us"
+
+[position.Sisay]
+life = 1
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Savannah", "Bayou"]
+tapped = ["Bayou"]
+
+[position.BlueFarm]
+life = 40
+
+[position.Kinnan]
+life = 40
+
+[position.RogThras]
+life = 40

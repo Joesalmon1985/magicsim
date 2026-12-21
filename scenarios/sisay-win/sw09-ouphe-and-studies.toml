@@ -1,0 +1,20 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Collector Ouphe, Rhystic Study and Esper Sentinel stand opposite: abilities of creatures and lands pay no tax"
+
+[position.Sisay]
+life = 40
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Savannah", "Bayou"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Rhystic Study", "Esper Sentinel"]
+
+[position.Kinnan]
+life = 31
+
+[position.RogThras]
+life = 40
+battlefield = ["Collector Ouphe"]
