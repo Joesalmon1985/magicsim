@@ -58,6 +58,7 @@ class CsiPlayer(CompetitivePlayer):
                  disabled: set[str] | None = None):
         cfg = config or AgentConfig.load(config_path or DEFAULT_CONFIG)
         super().__init__(config=cfg, catalogue=catalogue, disabled=disabled)
+        self._override_params()
         self.csi_params = Params.from_config(self._param)
         self.csi = CsiSpecialist(self._param)
         self.specialists = list(self.specialists) + [self.csi]
@@ -65,6 +66,14 @@ class CsiPlayer(CompetitivePlayer):
         install_goldfish_staple(self)             # M3: the goldfish configs' staple specialist (interaction off)
         from .metrics import wrap_planners
         wrap_planners()                           # M0 planning-call counters (metrics.py; no behaviour change)
+
+    def _override_params(self) -> None:
+        """COMMANDER_LAB_PARAMS ("csi_skips=0,csi_end_step=0"): agent parameters for an A/B run on one build."""
+        import os
+        for part in (os.environ.get("COMMANDER_LAB_PARAMS") or "").split(","):
+            key, _, value = part.partition("=")
+            if key.strip() and value.strip():
+                self.config.params[key.strip()] = float(value)
 
     def _param(self, key: str, default: float) -> float:
         return float(self.config.params.get(key, default))
@@ -204,6 +213,55 @@ class CsiPlayer(CompetitivePlayer):
     def goldfish(self) -> bool:
         return bool(self._param("csi_goldfish", 0))
 
+    # -- server-side skips (I-047, skips.py) ---------------------------------------------------------------------
+    def on_prompt(self, req: DecisionRequest) -> None:
+        """Every prompt the seat receives, the ones the deterministic layer answers included."""
+        from .skips import note_prompt
+        self.m0.stats["callbacks"] = self.m0.stats.get("callbacks", 0) + 1
+        note_prompt(self.memory, req)
+
+    def skip_for(self, req: DecisionRequest):
+        """The skip that carries this decided pass (skips.choose), or None: a plain pass."""
+        if not self._param("csi_skips", 1.0):
+            return None
+        from .skips import choose
+        plan = self.turn_plan
+        return choose(req, memory=self.memory, goldfish=self.goldfish,
+                      plan_live=plan is not None and plan.turn == req.turn,
+                      end_step=bool(self._param("csi_end_step", 1.0)))
+
+    def on_skip(self, req: DecisionRequest, skip) -> None:
+        st = self.m0.stats.setdefault("skips", {"total": 0, "by_rule": {}, "by_mode": {}, "run_objects": 0})
+        st["total"] += 1
+        st["by_rule"][skip.rule] = st["by_rule"].get(skip.rule, 0) + 1
+        st["by_mode"][skip.mode] = st["by_mode"].get(skip.mode, 0) + 1
+        st["run_objects"] += skip.run
+
+    def _loop_wait(self, ctx: Context) -> tuple[Recommendation | None, str]:
+        """I-047, the planning gate: our committed loop is waiting for its own step. The loop's executor led our last
+        priority decision of this turn and only its own objects are on the stack (goldfish: also Finale of Devastation
+        resolved, the walk to combat): its answer is a pass whatever the strategic context says (level 1), so that
+        context, its win searches and the other specialists are not built for it. The executor itself decides, on the
+        same card-model state; when it does not say pass, the decision takes the full path."""
+        lead = self.memory.__dict__.get("csi_loop_lead")
+        view = ctx.view
+        if not lead or lead[0] != view.turn or not view.my_turn or not self.model_enabled or self.turn_plan is not None \
+                or not self._param("csi_loop_wait", 1.0):
+            return None, ""
+        from .specialist import _ours_item
+        ours = bool(view.stack) and all(_ours_item(ctx, it) for it in view.stack)
+        finale = self.goldfish and lead[1] == "kinnan" and \
+            bool((self.memory.__dict__.get("csi_kinnan") or {}).get("finale_cast"))
+        if not ours and not finale:
+            return None, ""
+        step = {"kinnan": self.csi._kinnan_step, "station": self.csi._station_step, "mill": self.csi._mill_step}[lead[1]]
+        ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
+        recs = [r for r in step(ctx, self._plan_state(ctx)) if r.score > 0]
+        if len(recs) != 1 or recs[0].action.get("choice") != "no":
+            return None, ""
+        self.m0.stats["loop_waits"] = self.m0.stats.get("loop_waits", 0) + 1
+        return recs[0], "loop wait: no strategic planning"
+
     def decide(self, req: DecisionRequest) -> Decision:
         t0 = time.perf_counter()
         view = build_view(req, self.catalogue)
@@ -226,6 +284,8 @@ class CsiPlayer(CompetitivePlayer):
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
         coordinator.begin(ctx, self.turn_plan)        # M4: the live (objective, step), nothing handled yet
         plan_rec, plan_event = self._plan_execute(ctx, kind)
+        if kind == "priority" and plan_rec is None and not plan_event:
+            plan_rec, plan_event = self._loop_wait(ctx)
         if kind == "priority" and plan_rec is None and "csi_defend" not in self.memory.__dict__:
             self._loop_defence(ctx)
         if self.csi_valuer is not None:
@@ -328,6 +388,9 @@ class CsiPlayer(CompetitivePlayer):
             from .optional_pay import note_pick
             note_pick(ctx, verdict.action)              # the card Transmute Artifact fetches (its {X} prompt)
         if kind == "priority":
+            lead = next((k for k, words in (("kinnan", "Kinnan loop"), ("station", "Station loop"), ("mill", "mill loop"))
+                         if verdict.lead == "csi" and words in str(verdict.reason)[:40]), None)
+            self.memory.__dict__["csi_loop_lead"] = (view.turn, lead) if lead else None
             note_cast_try(ctx, verdict.action)          # a rolled-back cast is not retried (specialist._rollback_guard)
             self._note_answer_intent(ctx, verdict)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)

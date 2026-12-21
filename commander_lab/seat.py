@@ -152,10 +152,14 @@ class SeatController(threading.Thread):
         if self.first_decision_at is None:
             self.first_decision_at = time.monotonic()
         t0 = time.perf_counter()
+        skip = None
         if raw.get("board") is not None:
             self.last_board = raw["board"]
         req = build_request(raw, game_id=self.rec.game_id, seat=self.info.seat, player_name=self.info.name,
                             seq=self.stats.decisions + 1, last_board=self.last_board)
+        note = getattr(self.player, "on_prompt", None)
+        if note is not None:
+            note(req)
         t1 = time.perf_counter()
         dec = try_resolve(req)
         t2 = time.perf_counter()
@@ -166,13 +170,26 @@ class SeatController(threading.Thread):
             dec = self._ask(req)
         t3 = time.perf_counter()
         dec = self._loop_guard(req, dec)
+        skip = self._skip_for(req, dec)
         t4 = time.perf_counter()
         tm = self.timing
         tm["build_request_s"] += t1 - t0
         tm["deterministic_s"] += t2 - t1
         tm["agent_s"] += t3 - t2
         tm["loop_guard_s"] += t4 - t3
-        return self._send(req, dec)
+        return self._send(req, dec, skip)
+
+    def _skip_for(self, req: DecisionRequest, dec: Decision) -> Any:
+        """I-047: how far a decided pass reaches. The player's policy (csi/skips.py) names an XMage skip for it, or None;
+        only a plain priority pass the pilot meant is ever extended, never a fallback or a loop-guard answer."""
+        choose = getattr(self.player, "skip_for", None)
+        if choose is None or not dec.is_pass or req.action_type not in SELECT_TYPES \
+                or dec.source in ("fallback", "loop_guard"):
+            return None
+        offers = getattr(self.bridge, "offers", None)
+        if offers is None or not offers("skip"):
+            return None
+        return choose(req)
 
     def _loop_guard(self, req: DecisionRequest, dec: Decision) -> Decision:
         """Break engine question loops by trying the other answer.
@@ -274,7 +291,17 @@ class SeatController(threading.Thread):
             return True
         return False
 
-    def _send(self, req: DecisionRequest, dec: Decision) -> dict[str, Any]:
+    def _send(self, req: DecisionRequest, dec: Decision, skip: Any = None) -> dict[str, Any]:
+        if skip is not None:
+            result = self._engine("skip", skip.params())
+            error = result.get("error") if isinstance(result, dict) else None
+            if not error:
+                self.player.on_skip(req, skip)
+                dec.rationale = f"{skip.reason()}; {dec.source}: {dec.rationale or ''}"[:600]
+                dec.source = "plan:skip"
+                return self._record_sent(req, dec, result, None)
+            # not sent: the pass goes the plain way
+            self.rec.event("skip_refused", seat=self.info.seat, mode=skip.mode, error=str(error)[:300])
         t0 = time.perf_counter()
         problem = validate(dec.params, req.legal)
         self.timing["validate_s"] += time.perf_counter() - t0
@@ -311,6 +338,9 @@ class SeatController(threading.Thread):
             dec = Decision(params=fallback_decision(req.legal), source="fallback", model=dec.model,
                            rationale="engine rejected the decision", invalid_attempts=dec.invalid_attempts,
                            usage=dec.usage, latency_ms=dec.latency_ms)
+        return self._record_sent(req, dec, result, error)
+
+    def _record_sent(self, req: DecisionRequest, dec: Decision, result: dict[str, Any], error: Any) -> dict[str, Any]:
         self._count(dec)
         t0 = time.perf_counter()
         self.rec.decision(req, dec, seat_info=self.seat_meta, engine_result=result, accepted=error is None,
