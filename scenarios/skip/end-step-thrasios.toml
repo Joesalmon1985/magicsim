@@ -1,0 +1,21 @@
+# I-047: Thrasios with four open mana on the opponents' turns.
+pilot = "BlueFarm"
+expect = "window"
+max_turns = 5
+note = "Thrasios and four mana on the opponents' turns: the activation must be offered"
+[position.BlueFarm]
+hand = ["Underground Sea"]
+battlefield = []
+[position.RogThras]
+hand = []
+battlefield = ["Thrasios, Triton Hero", "Tropical Island", "Breeding Pool", "Forest", "Island", "Command Tower"]
+[position.Kinnan]
+hand = ["Forest"]
+battlefield = []
+[position.Sisay]
+hand = ["Savannah"]
+battlefield = []
+[window]
+seat = "RogThras"
+card = "Thrasios, Triton Hero"
+end_step = true

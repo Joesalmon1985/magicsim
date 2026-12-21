@@ -1,0 +1,16 @@
+# I-047: the same doubling without Selvala: a large token army that attacks through blockers.
+pilot = "RogThras"
+expect = "win"
+note = "large token army: 100+ Squirrels, haste, opposing blockers"
+[position.RogThras]
+hand = []
+battlefield = ["Gaea's Cradle", "Tropical Island", "Samut, Hazoret's Champion", "The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise"]
+[position.Kinnan]
+hand = []
+battlefield = ["Birds of Paradise", "Fyndhorn Elves", "Llanowar Elves", "Forest"]
+[position.Sisay]
+hand = []
+battlefield = ["Noble Hierarch", "Ignoble Hierarch", "Bayou"]
+[position.BlueFarm]
+hand = []
+battlefield = ["Tymna the Weaver", "Underground Sea"]

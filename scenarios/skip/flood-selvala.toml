@@ -1,0 +1,21 @@
+# I-047: RogThras doubles Squirrels (Squirrel Girl + Enduring Vitality + Shang-Chi) with an opposing Selvala on the table:
+# every token triggers her, so the last activations put 64, then 128 identical triggers on the stack.
+pilot = "RogThras"
+expect = "win"
+note = "trigger flood: an opposing Selvala sees every Squirrel token; Sisay and Blue Farm hold instant-speed uses, Kinnan has none"
+[position.RogThras]
+hand = []
+battlefield = ["Gaea's Cradle", "Tropical Island", "Samut, Hazoret's Champion", "The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise"]
+life = 40
+[position.Sisay]
+hand = []
+battlefield = ["Selvala, Heart of the Wilds", "Sisay, Weatherlight Captain", "Bayou", "Savannah", "Tundra", "Volcanic Island", "Command Tower"]
+life = 60
+[position.BlueFarm]
+hand = ["Vampiric Tutor"]
+battlefield = ["Underground Sea", "Scrubland"]
+life = 60
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Forest", "Island"]
+life = 60

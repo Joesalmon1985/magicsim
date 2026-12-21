@@ -915,7 +915,26 @@ are not set.
   placed by the engine's shuffle. Run with `scripts/line_bench.py --deck kinnan|sisay --only hg3 --agent-config
   configs/agents/csi-001-basic-goldfish.toml --interactions 6000 --max-decisions 12000 --port-base 46000` (with
   `COMMANDER_LAB_DETERMINISTIC=1`).
-* **I-047 (F-key skips, engine patch 0015): not started** (needs an engine rebuild; do it with no replay running).
-* Next concrete step: I-047 per the owner's order, then I-048 (smallest, positions ready), I-049, I-050, then run the gate and the 24-game
+* **I-047 (server-side priority skips): done 21 Dec 2026, engine patch 0015 deployed, `csi/skips.py` (tag `tp-b10sk`).**
+  - Engine: XMage's own F5, F6, F10 (all seven keys are exposed) through the bridge tool `skip(mode, guard)`. The guard
+    (`mage.players.SkipGuard`) is the safety: the server records what the skip rested on while the seat's prompt is still open and
+    compares it before every further pass; at the first difference the skip is dropped and the seat is asked. F11's stop at the end step
+    was also overridden by the user's step settings (no AI seat was ever offered an opponent's end step); fixed.
+  - Policy, from the current state only (no per-deck history): `idle` (goldfish, an opponent's turn, nothing offered that the pilot could
+    use: F6, to the end of that turn), `run` (identical objects on top of the stack: F10 until our own state, the top ability or the stack
+    changes; not when one of them targets us), `end_step` and `end_step_again` (goldfish, the turn before ours: F5 stops at the end step,
+    and it is offered again after an activation in it). A seat offered any tutor, commander ability, draw outlet, mana engine or unknown
+    card keeps every window of that turn, apart from `run`.
+  - Interactive seats are left unskipped, except a run of identical objects while the engine offers the seat no action at all (guard also
+    on every permanent, graveyard, life total and the step).
+  - Planning gate (`player._loop_wait`): while the Kinnan, Station or mill loop waits for its own step, no strategic context is built.
+  - `COMMANDER_LAB_PARAMS="csi_skips=0,csi_end_step=0,csi_loop_wait=0"` switches the parts off for an A/B run.
+  - Evidence: `scripts/skip_bench.py` with `scenarios/skip/` (trigger flood of 255, mana loop, token army, end steps, instant tutor, own
+    trigger, interactive counterspells); 24-game exact replay tr-r09sk2 against tr-r09m4: same winner and turn in 24 of 24, the same
+    actions in 23 (skips alone, tr-r09sk0: 24 of 24); server prompts 62,199 to 43,969, planning calls 1,372,673 to 1,194,379.
+  - Open: ordering prompts ("Pick triggered ability") are not priority and are still asked one by one (249 of the flood's 566 prompts, 2,192
+    in the 24 games of tr-r09m4); the client's auto-order actions could answer them. Sisay's pilot passes her end-step window: it has no
+    adviser for an activation on an opponent's turn. The end-step rule is off for interactive seats (not gated there).
+* Next concrete step: I-048 (smallest, positions ready), I-049, I-050, then run the gate and the 24-game
   replay against tr-r09m4 (same as tr-r09m3).
 

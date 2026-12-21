@@ -1,0 +1,21 @@
+# I-047, interactive seats: Kinnan's loop with a counterspell in Blue Farm's hand. No window with an answer may be skipped.
+pilot = "Kinnan"
+mode = "ia"
+expect = "window"
+max_turns = 5
+note = "interactive: Swan Song and Force of Will must be offered against the pilot's spells"
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Llanowar Elves", "Birds of Paradise", "Forest", "Island", "Tropical Island", "Breeding Pool"]
+[position.BlueFarm]
+hand = ["Swan Song", "Force of Will", "Flusterstorm"]
+battlefield = ["Underground Sea", "Volcanic Island"]
+[position.Sisay]
+hand = []
+battlefield = ["Savannah"]
+[position.RogThras]
+hand = []
+battlefield = ["Forest"]
+[window]
+seat = "BlueFarm"
+card = "Swan Song"
