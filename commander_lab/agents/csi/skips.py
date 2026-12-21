@@ -11,7 +11,7 @@ before each further pass. At the first difference it drops the skip and asks. Th
 
 * ``run`` (F10; own, top, stack): the pilot passed on an object with more copies of the same ability below it. While our
   hand, permanents, mana, graveyard and library are as they were and the next object is the same ability, the pilot would
-  be asked the same question; a new object, another top or any change of ours is asked again.
+  be asked the same question (not when one of them targets us or ours: then each is asked); a new object, another top or any change of ours is asked again.
 * ``idle`` (F6; own, cards, and stack when a card of ours can use one): goldfish, an opponent's turn, and nothing the
   engine offers us has a use (``wanted``). What a seat can do at instant speed follows from its own cards and mana (own)
   and the permanents on the table (cards). F6 ends with the turn: a turn-long restriction (an opposing Grand Abolisher)
@@ -78,6 +78,15 @@ def run_length(stack: list[dict[str, Any]]) -> int:
     return n
 
 
+def _aimed_at_us(it: dict[str, Any], me: str) -> bool:
+    """An opposing object that targets us or something of ours: copies of one ability can differ in their targets, so a
+    run with such an object is not one question asked many times."""
+    if _owner(it) == me:
+        return False
+    return any(str(t.get("name") if isinstance(t, dict) else t).replace("\u2019", "'").endswith((me, "(yours)", f"({me}'s)"))
+               for t in it.get("targets") or [])
+
+
 def note_prompt(memory: Any, req: Any) -> None:
     """Whose turn comes just before ours, from the turns seen (public information)."""
     act = str(req.active_player or "")
@@ -133,6 +142,8 @@ def choose(req: Any, *, memory: Any, goldfish: bool, plan_live: bool, end_step: 
         return None
     stack = [it for it in (req.observation or {}).get("stack") or [] if isinstance(it, dict)]
     run = run_length(stack)
+    if any(_aimed_at_us(it, me) for it in stack[:run]):
+        run = 0                               # each of them is asked
     offered = bool(legal.choices) or _anything_playable(req.observation or {})
     if not goldfish:
         if run >= 2 and not offered:

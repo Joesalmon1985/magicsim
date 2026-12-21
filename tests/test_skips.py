@@ -82,6 +82,14 @@ def test_a_single_object_is_not_a_run():
     assert pick(req([TUTOR], stack=[SELVALA, other, SELVALA])) is None
 
 
+def test_a_run_aimed_at_us_is_asked_object_by_object():
+    at = lambda who: dict(SELVALA, targets=[{"name": f"Birds of Paradise (0/1) ({who})", "id": "p9"}])
+    assert pick(req([TUTOR], stack=[at("Cy's")] * 3)).rule == "run"
+    assert pick(req([TUTOR], stack=[at("Cy's"), at("Cy's"), at("yours")])) is None
+    assert pick(req([TUTOR], stack=[dict(SELVALA, targets=[{"name": "Alice"}])] * 3)) is None
+    assert pick(req(stack=[at("yours")] * 3), goldfish=False) is None
+
+
 # ---- the end step before our turn --------------------------------------------------------------------------------------
 
 def test_the_end_step_before_our_turn_is_asked_for():
