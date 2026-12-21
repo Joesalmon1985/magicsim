@@ -884,6 +884,35 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
 * **Scale of M2.** The step is large. Split it: Sisay first (three engines, one finisher), then Kinnan (C-only engines
   with a filter), then RogThras. Gate after each.
 
+### Resume here (21 Dec 2026: committed win executor, Kinnan; supersedes the note of 20 Dec below for I-048 and I-050)
+* **Shared code.** `modules.py`: card roles from rules text (engine halves, `engine_net`, converters, draw outlets, diggers, tutors,
+  finishers, clones, `spell_bounce`). `win_search.py`: `position(ctx)`, `prove(pos)` finds a win this turn from the visible state only (blockers,
+  summoning sickness, life totals, opposing locks), counts nodes, never time. `win_exec.py`: the next engine action for a proven step, and the
+  answers to the prompts it raises. `coordinator.py`: `WinPlan`, `win_step`, `reserve_vetoes`. `player._committed_win` runs before every adviser.
+* **How it holds.** A proven win is committed; each decision proves the rest again from the present state with the plan as hint, so a broken
+  step means a replan, not development. A step the engine refuses `REFUSED` = 2 times is banned for the turn; `PROGRESS_STALL` = 60 decisions
+  with positions already met end the plan; a dig that finds nothing is progress until
+  the library has been seen once (`looks_left`). Drawing the deck ends when the library is empty or the rest of the line needs no more cards.
+* **Other decks.** `win_search.deck_can(cards, catalogue)` decides whether a deck has a line the search knows; at present only Kinnan does. A
+  Sisay, RogThras or Blue Farm line needs its engine and finisher as roles in `modules.py` and moves in `win_search._moves_live` / `finish`;
+  the executor, the reserve and the retry are already theirs (`csi_reserve`, `specialist.retry_payment`, `_rollback_guard`).
+* **Switches:** `COMMANDER_LAB_PARAMS="csi_win_exec=0,csi_reserve=0,csi_clear_plan=0"`.
+* **Boards:** `scenarios/kinnan-win/` (13 variants), `tests/fixtures/combo-scenarios-SPOILERS/` (kp must be won, kn must not be claimed),
+  `scenarios/kinnan/`. `scripts/line_bench.py --dir FOLDER --interactions 12000 --max-decisions 20000 [--seed N]`. A board may only use cards of
+  the seat's own deck: any other card hangs the game at the start (token stand-ins are Persistent Petitioners in a bench-only deck copy).
+* **Audit rule corrected:** Hedge Maze enters tapped (`etb_tapped_after_turn: 0`), so tr-r09m4 fresh-04 round 3 is no certain win: the baseline
+  is 4 of 14 for Kinnan, not 4 of 15.
+* **Heap.** A drawn deck fills a 1 GB server and it then only collects garbage: the pod, Kinnan, Sisay and RogThras configs use 3 GB.
+  `goldfish-bluefarm.toml` belongs to the frozen Blue Farm reference and keeps 1 GB (tests/test_reference_freeze.py).
+* **Seen on the way, for the Sisay step:** `scenarios/sisay/hg3-g1-t9-cauldron-doom` cannot start (the engine places Starting Town tapped, and
+  the scenario then finds none to tap); `hg3-g1-t9-draw-chord` starts since the bench replaces off-colour cards, and Sisay's own conversion
+  runs out of mana at ping 2 of 14 after having promised 14.
+* **Results (replay tr-r09ce2, build 6c887e18, 24/24 finished; docs/cedh/combos/win-audit-tr-r09ce2.md).** Kinnan takes 8 of 8 certain wins (baseline
+  4 of 14) and wins 9 of 24 deals (was 4), own turn median 5, mean 4.67 (was 5, 5.5). The other decks' misses are all misses of the baseline too:
+  Sisay 4 of 7, Blue Farm 7 of 10, RogThras 3 of 9 (was 6/10, 9/14, 4/11; five of their former wins now go to a faster Kinnan). XMage boards:
+  every winnable kp, kw, kb, nb, hg3 Kinnan board won, no kn board claimed. Known gap: a board under Lavinia (kn06) might be winnable by removing
+  her first; the search does not look for that.
+
 ### Resume here (20 Dec 2026, close-down; owner's order: the F-key skips come first)
 Owner's order tonight: engine F-key skips (I-047) first; then the three missed-win fixes. Nothing below was tagged; `tp-b10m4` and `tp-b10fx`
 are not set.
