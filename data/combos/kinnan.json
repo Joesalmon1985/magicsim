@@ -1618,7 +1618,7 @@
      "untapped:Basalt Monolith",
      "untapped:Grim Monolith",
      "hand:Basalt Monolith",
-     "hand:Grim Monolith"
+     "hand:Grim Monolith", "refresh:Basalt Monolith", "refresh:Grim Monolith"
     ]
    ],
    "pay": "",

@@ -235,6 +235,7 @@ class S:
                 else: u.append(tok.strip("[]"))
             if a.get("cost") == "{G}" and u: u = u[1:]
             if s.has("Kinnan, Bonder Prodigy") and "land" not in s.types(n) and u: u.append(u[0])
+            if s.has("Badgermole Cub") and u and (s.is_creature(n) or "land" in s.types(n) and p.get("power") is not None): u.append("G")
             if a.get("restrict"): u = ["!" + x if i < 2 else x for i, x in enumerate(u)]
             if len(u) > len(best): best = u
         return best
@@ -254,7 +255,8 @@ class S:
             if p["tapped"] or p["name"] in ("Simic Signet",): continue
             u += [x for x in s.out(p) if not x.startswith("!")]
             if p["name"] in FETCH: u.append(s.fetch_unit(p["name"]))
-        return u
+        lands = sum(not p["tapped"] and "land" in s.types(p["name"]) for p in s.bf)
+        return u + ["G"] * min(lands, sum(p["name"] == "Wild Growth" for p in s.bf))      # its land is not named in the log
     def fetch_unit(s, n):
         """One mana of any colour a land with one of the fetch land's two types in the library produces (the whole of both types if the library is not known)."""
         types = FETCH[n]
@@ -461,6 +463,8 @@ class S:
         if a.startswith("!"): return not s.clone().atom(a[1:], rule)
         k, _, v = a.partition(":")
         if k == "bf": return s.has(v)
+        if k == "refresh":              # a tapped rock that untaps for mana (Basalt {3}, Grim {4}): paid once, to start the engine
+            return any(p["name"] == v and p["tapped"] for p in s.bf) and s.pay({"Basalt Monolith": "{3}", "Grim Monolith": "{4}"}[v])
         if k == "untapped": return any(p["name"] == v and not p["tapped"] for p in s.bf)
         if k == "ready": return any(p["name"] == v and s.ready(p) for p in s.bf)
         if k == "hand": return v in s.hand
@@ -600,7 +604,7 @@ def _solve(cat, me, opp, turn, limit=4000, bonus=0):
         # casting a card a rule names is itself a move (haste enablers, untapped rocks)
         for c in set(st.hand + st.command):
             if c in ("Samut, Hazoret's Champion", "Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler", "Selvala, Heart of the Wilds",
-                     "Relic of Legends", "Cryptolith Rite", "Enduring Vitality", "Bloom Tender", "Kinnan, Bonder Prodigy", "Agatha's Soul Cauldron", "Sisay, Weatherlight Captain", "Mount Doom", "Mox Amber"):
+                     "Relic of Legends", "Cryptolith Rite", "Enduring Vitality", "Bloom Tender", "Kinnan, Bonder Prodigy", "Agatha's Soul Cauldron", "Sisay, Weatherlight Captain", "Mount Doom", "Mox Amber", "Lotus Petal"):
                 u = st.clone()
                 if u.cast(c): stack.append(u)
         stack.sort(key=lambda z: (-len(z.facts), len(z.line)))

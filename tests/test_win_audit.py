@@ -168,3 +168,32 @@ def test_a_land_whose_text_says_it_enters_tapped_gives_no_mana_this_turn():
     rules = Catalogue.load(ROOT / "data" / "catalogue" / "lab-decks-v1.json").get("Hedge Maze")["rules"]
     assert "{this} enters tapped." in rules
     assert cat("kinnan")["cards"]["Hedge Maze"]["etb_tapped_after_turn"] == 0
+
+
+def _kinnan_board(tapped=("Grim Monolith",), without=()):
+    field = ["Badgermole Cub", "Birds of Paradise", "Grim Monolith", "Kinnan, Bonder Prodigy", "Mox Opal", "Springleaf Drum",
+             "Thrasios, Triton Hero", "Tropical Island", "Waterlogged Grove", "Shifting Woodland", "Forest", "Wild Growth"]
+    me = dict(name="Kinnan", life=30, hand=["Green Sun's Zenith", "Lotus Petal"], graveyard=[], exile=[], pool={}, library=70,
+              battlefield=[dict(name=n, tapped=n in tapped, sick=False) for n in field if n not in without])
+    opp = [dict(name=f"O{i}", life=40, hand=[], graveyard=[], exile=[], pool={}, library=80, battlefield=[]) for i in range(3)]
+    return me, opp, dict(mine=True, phase="main1", land_drop=False, round=6)
+
+
+def test_a_tapped_monolith_is_an_engine_when_its_untap_can_be_paid_after_the_tutor():
+    # Green Sun's Zenith for seven finds Nyxbloom, then {4} untaps the Monolith: the win the audit once missed
+    cat = cr.load("kinnan")
+    assert cr.solve(cat, *_kinnan_board())["win_this_turn"]
+    assert not cr.solve(cat, *_kinnan_board(without=("Mox Opal", "Springleaf Drum", "Forest", "Birds of Paradise")))["win_this_turn"]
+
+
+def test_extra_mana_of_the_cub_and_of_wild_growth_counts():
+    cat = cr.load("kinnan")
+    full, no_cub, no_growth = (len(cr.S(cat, *_kinnan_board(without=w)).pay_units) for w in ((), ("Badgermole Cub",), ("Wild Growth",)))
+    assert no_cub == full - 1 and no_growth == full - 1
+
+
+def test_a_game_the_runner_set_aside_is_not_read(tmp_path):
+    for name in ("aborted-20260101-000000-g01-aaaa", "20260101-000100-g01-bbbb"):
+        (tmp_path / name / "decisions").mkdir(parents=True)
+        (tmp_path / name / "game.json").write_text("{}", encoding="utf-8")
+    assert [g.name for g in wa.resolve([str(tmp_path)])] == ["20260101-000100-g01-bbbb"]

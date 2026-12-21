@@ -254,6 +254,7 @@ def resolve(args):
     games, seen = [], set()
     def add(d):
         d = pathlib.Path(d)
+        if d.name.startswith("aborted-"): return            # the runner set this try aside and played the game again
         if (d / "decisions").is_dir() and (d / "game.json").exists() and d.resolve() not in seen:
             seen.add(d.resolve()); games.append(d)
     for a in args:

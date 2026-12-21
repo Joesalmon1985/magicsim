@@ -28,6 +28,7 @@ board plus own hand: is there an unbounded engine, which outlets are reachable, 
   |---|---|
   | `bf:X` | X is on my battlefield (X may be the copy target of a clone: name the permanent by what it currently is) |
   | `untapped:X` | on my battlefield and untapped |
+  | `refresh:X` | on my battlefield tapped, and its own untap cost (Basalt {3}, Grim {4}) is paid once from finite mana |
   | `ready:X` | on my battlefield, untapped, and able to use a {T} ability (not a creature, or not summoning sick, or fact `HASTE_ABIL`) |
   | `inplay_or_castable:X` | `bf:X`, or in hand/command zone and its cost is payable from current mana facts, or put there by a rule |
   | `hand:X` | in hand (or drawn/tutored by an earlier rule) |
