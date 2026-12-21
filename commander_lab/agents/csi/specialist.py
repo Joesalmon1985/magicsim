@@ -133,6 +133,26 @@ def rolled_back_vetoes(ctx: Context, rec: Any) -> list:
     return out
 
 
+def hand_ability_vetoes(ctx: Context, rec: Any) -> list:
+    """An ability that puts its own card from the hand onto the battlefield (Talon Gates of Madara's {4}) is activated
+    once: the card stays in hand until the ability resolves, so the engine offers it again and every further copy of the
+    ability does nothing (null-casts.md G6; pod round 4 g47: 36 activations in response to each other)."""
+    cat = getattr(ctx, "catalogue", None)
+    waiting = {str(it.get("source_card") or it.get("name") or "") for it in ctx.view.stack or []
+               if _ours_item(ctx, it) and "from your hand onto the battlefield" in str(it.get("ability_text") or "").lower()}
+    held = {str(h.id) for h in ctx.view.hand}
+    out = []
+    for c in ctx.choices:
+        n = _name(c)
+        if n not in waiting or str(c.get("id")) not in held or c.get("action") not in ("land", "activate"):
+            continue
+        rules = ((cat.get(n) if cat is not None else None) or {}).get("rules") or c.get("playable_abilities") or []
+        if any(re.search(r"put {this} from your hand onto the battlefield|put this card from your hand onto the battlefield",
+                         str(r), re.I) for r in rules):
+            out.append(rec({"choice": choice_key(c)}, -1000.0, f"{n}: its ability is already on the stack", csi_level=2))
+    return out
+
+
 def note_cast_try(ctx: Context, action: dict) -> None:
     """The cast sent at this priority decision with its payment, read at the next one (cast_rollback_guard)."""
     ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
@@ -1199,7 +1219,7 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        out: list[Recommendation] = self._rollback_guard(ctx) + self._cavern_guard(ctx) + self._loop_reserve(ctx)
+        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._loop_reserve(ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:

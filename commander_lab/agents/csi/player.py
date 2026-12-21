@@ -471,6 +471,8 @@ class CsiPlayer(CompetitivePlayer):
             mp = self._mana_plan(ctx, st, verdict.action)
             if mp:
                 from . import sisay_dev
+                from .payment import name_filters
+                mp = name_filters(view, mp)
                 if sisay_dev.bad_plan(ctx, verdict.action, mp):
                     details["mana_plan_failed_before"] = mp       # the search drew no prompt with this payment
                     mp = None

@@ -28,6 +28,23 @@ def _mana_lines(rules: list[str]) -> list[str]:
             and "{t}" in r.split(":", 1)[0].lower()]
 
 
+def name_filters(view: Any, plan: str | None) -> str | None:
+    """``plan`` with each filter among a permanent's several mana abilities named by its index (Talon Gates of Madara:
+    {T}: Add {C} comes before its {1}, {T} filter). mana.filter_mana_plan (frozen) names the permanent alone, so the
+    bridge took the first ability and the colour was never made (null-casts.md G3)."""
+    from ..competitive.mana import _FILTER_RE
+    if not plan:
+        return plan
+    perms = {str(p.id): p for p in view.me.battlefield}
+    out = []
+    for e in str(plan).split(","):
+        p = perms.get(e.strip())
+        lines = _mana_lines([str(r) for r in list(p.rules) or list((p.card or {}).get("rules") or [])]) if p is not None else []
+        i = next((i for i, r in enumerate(lines) if _FILTER_RE.match(r)), None)
+        out.append(f"{e.strip()}:{i}" if i is not None and len(lines) > 1 else e.strip())
+    return ",".join(out)
+
+
 def _spell_only(line: str) -> bool:
     eff = line.split(":", 1)[1].lower()
     return "spend this mana only" in eff and "abilit" not in eff

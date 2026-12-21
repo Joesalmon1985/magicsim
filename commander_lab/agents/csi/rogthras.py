@@ -1236,7 +1236,7 @@ def engine_step(b: Board, line: str) -> Step | str:
             return Step("oboro", c, p, "Oboro: return Talon Gates, untap Gaea's Cradle",
                         targets=[cid, str(t.id)], ability="untap target land")
         if TALON in b.hand and o is not None:
-            c = b.choice(TALON, "land")
+            c = b.choice(TALON, "land") or b.choice(TALON, "activate")      # its {4} alone once the land drop is used
             if c is None:
                 return "Talon Gates is not offered from the hand"
             if b.land_drop:

@@ -148,6 +148,7 @@ _OBS_KEYS = (
     "stop_reason",
     "recent_chat",
     "note",
+    "cancelled",        # patch 0016: the spell or ability our last action started that the bridge undid, and why
 )
 
 

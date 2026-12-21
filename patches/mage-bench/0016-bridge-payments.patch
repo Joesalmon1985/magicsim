@@ -1,0 +1,1235 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+@@ -192,7 +192,7 @@
+             () -> processorState.decisionState().pendingAction(),
+             () -> new BridgeProjectionInputs(
+                 processorState.gameState().currentPlayerId(),
+-                processorState.interactionState().failedManaCastsSnapshot()
++                processorState.interactionState().failedManaCastsSnapshot(processorState.currentGameView())
+             ),
+             () -> processorState.gameLogState().publishedGameLog(),
+             state -> processorState.cursorState().updateBoardCursor(
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -396,6 +396,9 @@
+                         } else {
+                             Object chosen = choiceBackings.get(resolvedIndex);
+                             if (chosen instanceof UUID chosenUuid) {
++                                processorState.interactionState().beginAction(
++                                    data instanceof GameClientMessage selectMsg && selectMsg.getGameView() != null
++                                        ? selectMsg.getGameView() : processorState.gameState().lastGameView());
+                                 if (effectiveManaPlan != null) {
+                                     List<BridgeManaPlanEntry> parsedPlan;
+                                     try {
+@@ -415,7 +418,9 @@
+                                     processorState.interactionState().setManaPlan(parsedPlan, !(autoTap != null && !autoTap));
+                                     result.mana_plan_set = true;
+                                     result.mana_plan_size = parsedPlan.size();
+-                                } else if (autoTap != null && autoTap) {
++                                } else {
++                                    // a plan belongs to the action it was sent with: one left over from an earlier
++                                    // payment would answer this action's prompts
+                                     processorState.interactionState().clearManaPlan();
+                                 }
+                                 sendUuidOrDie(gameId, chosenUuid, "chooseAction:GAME_SELECT_index");
+@@ -487,9 +492,7 @@
+                         }
+                         if (cancel) {
+                             UUID payingForId = extractPayingForId(action.message());
+-                            if (payingForId != null) {
+-                                processorState.interactionState().markFailedManaCast(payingForId);
+-                            }
++                            noteFailedPayment(payingForId, action.message(), "cancelled by the player");
+                             processorState.interactionState().clearManaPlan();
+                             sendBooleanOrDie(gameId, false, "chooseAction:GAME_PLAY_MANA_cancel");
+                             result.action_taken = "cancelled_spell";
+@@ -833,6 +836,7 @@
+             PendingAction previousAction,
+             PendingAction nextAction) {
+         result.game_seq = nextAction.gameSeq();
++        result.cancelled = processorState.interactionState().consumeCancel();
+         mergeActionChoices(result, null, nextAction);
+         String summary = "after=" + summarizePendingAction(previousAction)
+             + ",woke_to=" + summarizePendingAction(nextAction)
+@@ -858,6 +862,7 @@
+             ChooseActionTool.Result result,
+             PendingAction nextAction) {
+         result.game_seq = nextAction.gameSeq();
++        result.cancelled = processorState.interactionState().consumeCancel();
+         mergeActionChoices(result, null, nextAction);
+     }
+ 
+@@ -1026,7 +1031,7 @@
+     }
+ 
+     public boolean failedManaCast(UUID objectId) {
+-        return processorState.interactionState().failedManaCast(objectId);
++        return processorState.interactionState().failedManaCast(objectId, processorState.currentGameView());
+     }
+ 
+     public static String validateMultiAmountInput(GameClientMessage msg, int[] amounts) {
+@@ -1221,11 +1226,16 @@
+                 : NonDecisionActionStatus.NOT_HANDLED;
+         }
+ 
+-        if (processorState.interactionState().manaPlan() != null) {
++        if (choices.size() == 1 || processorState.interactionState().manaPlan() != null) {
+             if (clearPendingActionIfCurrent(action)) {
++                // the index of the plan entry just tapped; any other prompt in between has dropped it
+                 Integer abilityIdx = processorState.interactionState().consumeManaPlanAbilityIndex();
+                 UUID selected;
+-                if (abilityIdx != null) {
++                if (choices.size() == 1) {
++                    selected = choices.keySet().iterator().next();
++                    logger.info("[" + username + "] " + source + ": sole ability: \""
++                        + picker.getMessage() + "\" -> " + choices.get(selected));
++                } else if (abilityIdx != null) {
+                     List<UUID> abilityIds = new ArrayList<>(choices.keySet());
+                     if (abilityIdx >= 0 && abilityIdx < abilityIds.size()) {
+                         selected = abilityIds.get(abilityIdx);
+@@ -1236,27 +1246,17 @@
+                         logger.warn("[" + username + "] " + source
+                             + ": mana plan ability index " + abilityIdx
+                             + " out of range (0-" + (abilityIds.size() - 1) + ") for \""
+-                            + picker.getMessage() + "\", cancelling spell");
+-                        processorState.interactionState().clearManaPlan();
+-                        processorState.gameLogState().addSystemMessage("[System] Spell cancelled — mana plan ability index was incorrect.");
+-                        eventLogger.log("SPELL_CANCELLED", processorState.gameState().currentGameId(), "mana plan ability index out of range");
+-                        sendUuidOrDie(action.gameId(), null, "auto GAME_CHOOSE_ABILITY bad_mana_plan");
+-                        return NonDecisionActionStatus.AUTO_HANDLED;
++                            + picker.getMessage() + "\", taking the first");
++                        selected = abilityIds.get(0);
+                     }
+                 } else {
+                     selected = choices.keySet().iterator().next();
+-                    if (choices.size() == 1) {
+-                        logger.info("[" + username + "] " + source
+-                            + ": mana plan auto-selecting sole ability: \""
+-                            + picker.getMessage() + "\" -> " + choices.get(selected));
+-                    } else {
+-                        logger.info("[" + username + "] " + source
+-                            + ": mana plan no ability index, picking first of "
+-                            + choices.size() + ": \"" + picker.getMessage()
+-                            + "\" -> " + choices.get(selected));
+-                    }
+-                }
+-                sendUuidOrDie(action.gameId(), selected, "auto GAME_CHOOSE_ABILITY mana_plan");
++                    logger.info("[" + username + "] " + source
++                        + ": mana plan no ability index, picking first of "
++                        + choices.size() + ": \"" + picker.getMessage()
++                        + "\" -> " + choices.get(selected));
++                }
++                sendUuidOrDie(action.gameId(), selected, "auto GAME_CHOOSE_ABILITY");
+                 return NonDecisionActionStatus.AUTO_HANDLED;
+             }
+             return processorState.decisionState().pendingAction() != action
+@@ -1629,8 +1629,31 @@
+         }
+     }
+ 
+-    private boolean cancelSpellFromBadManaPlan(UUID gameId, UUID payingForId) {
+-        processorState.interactionState().markFailedManaCast(payingForId);
++    /**
++     * A payment is given up. When it was the cost of a source tapped for another payment (Selvala's {G}, Stonework
++     * Packbeast's {2}), only that source is dropped and the outer payment goes on; otherwise the spell or ability is
++     * undone, and the seat is told why with its next decision.
++     */
++    private void noteFailedPayment(UUID payingForId, String prompt, String reason) {
++        BridgeInteractionState state = processorState.interactionState();
++        if (state.payingForSource(payingForId)) {
++            state.markDeadPaymentSource(payingForId);
++            return;
++        }
++        state.markFailedManaCast(payingForId);
++        var cancel = new HashMap<String, Object>();
++        if (payingForId != null) {
++            GameView gameView = processorState.currentGameView();
++            cancel.put("id", processorServices.viewLocator().getStableShortId(
++                payingForId, processorServices.viewLocator().findCardViewById(payingForId, gameView), gameView));
++        }
++        cancel.put("prompt", prompt == null ? "" : prompt.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim());
++        cancel.put("reason", reason);
++        state.noteCancel(cancel);
++    }
++
++    private boolean cancelSpellFromBadManaPlan(UUID gameId, UUID payingForId, String prompt, String reason) {
++        noteFailedPayment(payingForId, prompt, reason);
+         processorState.interactionState().clearManaPlan();
+         processorState.gameLogState().addSystemMessage("[System] Spell cancelled — mana plan was incorrect or incomplete.");
+         eventLogger.log("SPELL_CANCELLED", processorState.gameState().currentGameId(), "mana plan was incorrect or incomplete");
+@@ -1654,30 +1677,35 @@
+ 
+         String messageText = message.getMessage();
+         UUID payingForId = extractPayingForId(messageText);
+-
++        processorState.interactionState().enterPayment(payingForId);
++
++        // the ability index of the last tap was for that permanent's own picker only
++        processorState.interactionState().consumeManaPlanAbilityIndex();
+         List<BridgeManaPlanEntry> plan = processorState.interactionState().manaPlan();
+-        if (plan != null && !plan.isEmpty()) {
++        while (plan != null && !plan.isEmpty()) {
+             BridgeManaPlanEntry entry = plan.remove(0);
+ 
+             if ("tap".equals(entry.type())) {
+-                processorState.interactionState().setManaPlanAbilityIndex(entry.abilityIndex());
+                 UUID targetId = processorServices.shortIds().tryResolve(entry.value());
+-                if (targetId == null) {
+-                    logger.warn("[" + username + "] Mana plan: unknown short ID '" + entry.value() + "', cancelling spell");
+-                    return cancelSpellFromBadManaPlan(gameId, payingForId);
+-                }
+                 PlayableObjectsList playableForPlan = gameView != null ? gameView.getCanPlayObjects() : null;
+-                if (playableForPlan != null) {
+-                    PlayableObjectStats stats = playableForPlan.getObjects().get(targetId);
+-                    if (stats != null && !targetId.equals(payingForId) && !processorState.interactionState().failedManaCast(targetId)) {
+-                        logger.info("[" + username + "] Mana plan: \"" + messageText + "\" -> tapping " + entry.value());
+-                        processorState.interactionState().resetPoolManaTracking();
+-                        sendUuidOrDie(gameId, targetId, "manaAuto:plan_tap");
+-                        return true;
+-                    }
+-                }
+-                logger.warn("[" + username + "] Mana plan: tap target " + entry.value() + " not available, cancelling spell");
+-                return cancelSpellFromBadManaPlan(gameId, payingForId);
++                PlayableObjectStats stats = targetId != null && playableForPlan != null
++                    ? playableForPlan.getObjects().get(targetId) : null;
++                if (stats != null && !targetId.equals(payingForId)
++                        && !processorState.interactionState().unusablePaymentSource(targetId)) {
++                    logger.info("[" + username + "] Mana plan: \"" + messageText + "\" -> tapping " + entry.value());
++                    processorState.interactionState().setManaPlanAbilityIndex(entry.abilityIndex());
++                    processorState.interactionState().notePaymentSource(targetId);
++                    processorState.interactionState().resetPoolManaTracking();
++                    sendUuidOrDie(gameId, targetId, "manaAuto:plan_tap");
++                    return true;
++                }
++                if (!processorState.interactionState().manaPlanAutoTapFallback()) {
++                    logger.warn("[" + username + "] Mana plan: tap target " + entry.value() + " not available, cancelling spell");
++                    return cancelSpellFromBadManaPlan(gameId, payingForId, messageText,
++                        "the mana plan's source " + entry.value() + " is not available");
++                }
++                logger.warn("[" + username + "] Mana plan: tap target " + entry.value() + " not available, entry dropped");
++                continue;
+             }
+ 
+             if ("pool".equals(entry.type())) {
+@@ -1688,12 +1716,11 @@
+                     sendManaTypeOrDie(gameId, manaPlayerId, manaType, "manaAuto:plan_pool");
+                     return true;
+                 }
+-                logger.warn("[" + username + "] Mana plan: pool entry failed (no player ID), cancelling spell");
+-                return cancelSpellFromBadManaPlan(gameId, payingForId);
+-            }
+-
+-            logger.warn("[" + username + "] Mana plan: unknown entry type '" + entry.type() + "', cancelling spell");
+-            return cancelSpellFromBadManaPlan(gameId, payingForId);
++                logger.warn("[" + username + "] Mana plan: pool entry failed (no player ID), entry dropped");
++                continue;
++            }
++
++            logger.warn("[" + username + "] Mana plan: unknown entry type '" + entry.type() + "', entry dropped");
+         }
+ 
+         if (plan != null) {
+@@ -1702,7 +1729,7 @@
+                 processorState.interactionState().clearManaPlan();
+             } else {
+                 logger.warn("[" + username + "] Mana plan: exhausted with pips remaining, cancelling spell (auto_tap=false)");
+-                return cancelSpellFromBadManaPlan(gameId, payingForId);
++                return cancelSpellFromBadManaPlan(gameId, payingForId, messageText, "the mana plan did not pay the whole cost");
+             }
+         }
+ 
+@@ -1735,7 +1762,7 @@
+                 if (objectId.equals(payingForId)) {
+                     continue;
+                 }
+-                if (processorState.interactionState().failedManaCast(objectId)) {
++                if (processorState.interactionState().unusablePaymentSource(objectId)) {
+                     continue;
+                 }
+                 if (manaLoopSkip.contains(objectId) && objectId != null && payingForId != null
+@@ -1758,29 +1785,12 @@
+                     }
+                 }
+                 if (hasTapManaAbility) {
+-                    if (payingForId == null || !payingForId.equals(manaLoopPayingFor)) {
+-                        manaLoopSkip.clear();
+-                        manaLoopPayingFor = payingForId;
+-                        manaLoopSource = null;
+-                        manaLoopCount = 0;
+-                    }
+-                    if (objectId.equals(manaLoopSource) && messageText != null && messageText.equals(manaLoopText)) {
+-                        manaLoopCount++;
+-                    } else {
+-                        manaLoopSource = objectId;
+-                        manaLoopText = messageText;
+-                        manaLoopCount = 1;
+-                    }
+-                    if (manaLoopCount > MAX_SAME_SOURCE_TAPS) {
+-                        logger.warn("[" + username + "] Mana: \"" + messageText + "\" -> source " + objectId.toString().substring(0, 8)
+-                            + " tapped " + MAX_SAME_SOURCE_TAPS + " times without paying; skipping it for this payment");
+-                        manaLoopSkip.add(objectId);
+-                        manaLoopSource = null;
+-                        manaLoopCount = 0;
++                    if (stalledSource(payingForId, objectId, messageText)) {
+                         continue;
+                     }
+                     logger.info("[" + username + "] Mana: \"" + messageText + "\" -> tapping " + objectId.toString().substring(0, 8));
+                     processorState.interactionState().resetPoolManaTracking();
++                    processorState.interactionState().notePaymentSource(objectId);
+                     sendUuidOrDie(gameId, objectId, "manaAuto:tap");
+                     return true;
+                 }
+@@ -1788,6 +1798,7 @@
+         }
+ 
+         List<ManaType> poolChoices = getPoolManaChoices(gameView, messageText);
++        addLegalPoolChoices(poolChoices, message, messageText);
+         if (!poolChoices.isEmpty()) {
+             UUID manaPlayerId = getManaPoolPlayerId(gameId, gameView);
+             boolean canAutoSelectPoolType = poolChoices.size() == 1 || hasExplicitManaSymbol(messageText);
+@@ -1798,7 +1809,7 @@
+                         + poolManaAttempts + " attempts, cancelling spell");
+                     processorState.interactionState().resetPoolManaTracking();
+                     processorState.interactionState().clearManaPlan();
+-                    processorState.interactionState().markFailedManaCast(payingForId);
++                    noteFailedPayment(payingForId, messageText, "the pool's mana does not pay it");
+                     processorState.gameLogState().addSystemMessage("[System] Spell cancelled — not enough mana to complete payment.");
+                     eventLogger.log("SPELL_CANCELLED", processorState.gameState().currentGameId(), "not enough mana to complete payment");
+                     sendBooleanOrDie(gameId, false, "manaAuto:pool_loop_cancel");
+@@ -1817,12 +1828,128 @@
+             logger.warn("[" + username + "] Mana: couldn't resolve player ID for mana pool payment");
+         }
+ 
++        UUID other = otherManaSource(gameView, payingForId, messageText);
++        if (other != null) {
++            logger.info("[" + username + "] Mana: \"" + messageText + "\" -> activating " + other.toString().substring(0, 8)
++                + " (a mana ability with another cost)");
++            processorState.interactionState().resetPoolManaTracking();
++            processorState.interactionState().notePaymentSource(other);
++            sendUuidOrDie(gameId, other, "manaAuto:other_source");
++            return true;
++        }
++
+         logger.info("[" + username + "] Mana: \"" + messageText + "\" -> no mana source available, cancelling spell");
+-        processorState.interactionState().markFailedManaCast(payingForId);
++        noteFailedPayment(payingForId, messageText, "no mana source left");
+         processorState.interactionState().clearManaPlan();
+         processorState.gameLogState().addSystemMessage("[System] Spell cancelled — not enough mana to complete payment.");
+         eventLogger.log("SPELL_CANCELLED", processorState.gameState().currentGameId(), "not enough mana to complete payment");
+         sendBooleanOrDie(gameId, false, "manaAuto:no_source_cancel");
+         return true;
+     }
++
++    /** Tapping this source has not moved the payment on in several tries (patch 0001): it is left out of it. */
++    private boolean stalledSource(UUID payingForId, UUID objectId, String messageText) {
++        if (payingForId == null || !payingForId.equals(manaLoopPayingFor)) {
++            manaLoopSkip.clear();
++            manaLoopPayingFor = payingForId;
++            manaLoopSource = null;
++            manaLoopCount = 0;
++        }
++        if (objectId.equals(manaLoopSource) && messageText != null && messageText.equals(manaLoopText)) {
++            manaLoopCount++;
++        } else {
++            manaLoopSource = objectId;
++            manaLoopText = messageText;
++            manaLoopCount = 1;
++        }
++        if (manaLoopCount > MAX_SAME_SOURCE_TAPS) {
++            logger.warn("[" + username + "] Mana: \"" + messageText + "\" -> source " + objectId.toString().substring(0, 8)
++                + " tapped " + MAX_SAME_SOURCE_TAPS + " times without paying; skipping it for this payment");
++            manaLoopSkip.add(objectId);
++            manaLoopSource = null;
++            manaLoopCount = 0;
++            return true;
++        }
++        return false;
++    }
++
++    /**
++     * Floating mana the engine takes for this cost although it is of another colour (Agatha's Soul Cauldron): the server
++     * names the types it accepts in the prompt's options (HumanPlayer.playManaHandling). The cost's own colours come first.
++     */
++    private void addLegalPoolChoices(List<ManaType> choices, GameClientMessage message, String promptText) {
++        Map<String, Serializable> options = message.getOptions();
++        if (options == null || !(options.get("payableManaTypes") instanceof List<?> legal)
++                || !hasExplicitManaSymbol(promptText)) {
++            return;
++        }
++        ManaPoolView manaPool = getMyManaPoolView(message.getGameView());
++        for (Object type : legal) {
++            if (type instanceof ManaType manaType) {
++                addPreferredPoolManaChoice(choices, manaPool, manaType);
++            }
++        }
++    }
++
++    private static final java.util.regex.Pattern OTHER_RESOURCE_COST = java.util.regex.Pattern.compile(
++        "sacrifice an?(other)? |discard|pay .* life|remove |exile (an?|another|target) ", java.util.regex.Pattern.CASE_INSENSITIVE);
++
++    /**
++     * The mana abilities the ordinary pass over the {T} abilities leaves out, tried before a payment is given up: an
++     * ability with no tap symbol (Relic of Legends taps a legendary creature), one that costs mana itself (Stonework
++     * Packbeast's {2}, Selvala's {G}), a spirit guide in hand. Not one that spends another resource (a sacrifice of
++     * something else, life, a discard): that is the player's choice. An ability whose text names only colours the cost
++     * does not ask for is left alone, and one that costs mana is used for a coloured part of the cost, or when it
++     * makes more than it costs.
++     */
++    private UUID otherManaSource(GameView gameView, UUID payingForId, String messageText) {
++        PlayableObjectsList playable = gameView != null ? gameView.getCanPlayObjects() : null;
++        if (playable == null || playable.isEmpty() || messageText == null
++                || processorState.interactionState().payingForSource(payingForId)) {        // a source's own cost
++            return null;
++        }
++        String prompt = messageText.replaceAll("<[^>]+>", " ");
++        boolean coloured = hasExplicitManaSymbol(messageText);
++        UUID best = null;
++        int bestRank = Integer.MAX_VALUE;
++        for (Map.Entry<UUID, PlayableObjectStats> entry : playable.getObjects().entrySet()) {
++            UUID objectId = entry.getKey();
++            BridgeInteractionState state = processorState.interactionState();
++            if (objectId.equals(payingForId) || state.unusablePaymentSource(objectId)
++                    || (manaLoopSkip.contains(objectId) && payingForId != null && payingForId.equals(manaLoopPayingFor))) {
++                continue;
++            }
++            CardView cardView = processorServices.viewLocator().findCardViewById(objectId, gameView);
++            boolean inHand = gameView.getMyHand() != null && gameView.getMyHand().get(objectId) != null;
++            for (String name : entry.getValue().getAllManaAbilityNames()) {
++                int colon = name.indexOf(':');
++                String costPart = colon > 0 ? name.substring(0, colon) : name;
++                String effect = colon > 0 ? name.substring(colon + 1) : "";
++                if (OTHER_RESOURCE_COST.matcher(costPart).find()) {
++                    continue;
++                }
++                boolean costsMana = costPart.matches(".*\\{[0-9WUBRGC]\\}.*");
++                boolean named = effect.matches(".*\\{[WUBRGC]\\}.*");
++                if (coloured && named && !effect.endsWith("...") && !effect.contains("Add X") && !effect.contains("any ")
++                        && java.util.regex.Pattern.compile("\\{([WUBRGC])\\}").matcher(effect).results()
++                            .noneMatch(m -> prompt.contains("{" + m.group(1) + "}") || prompt.contains("/" + m.group(1) + "}")
++                                || prompt.contains("{" + m.group(1) + "/"))) {
++                    continue;
++                }
++                if (costsMana && !coloured && !effect.contains("Add X")) {
++                    continue;
++                }
++                int rank = (inHand ? 200000 : costsMana ? 100000 : 0)
++                    + processorServices.viewLocator().getStableShortIdSequence(objectId, cardView, gameView);
++                if (rank < bestRank) {
++                    best = objectId;
++                    bestRank = rank;
++                }
++            }
++        }
++        if (best != null && stalledSource(payingForId, best, messageText)) {
++            return otherManaSource(gameView, payingForId, messageText);
++        }
++        return best;
++    }
+ }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+@@ -1,15 +1,27 @@
+ package mage.client.bridge.processor;
+ 
+ import mage.view.GameView;
++import mage.view.ManaPoolView;
++import mage.view.PermanentView;
++import mage.view.PlayerView;
+ 
+ import java.util.ArrayList;
++import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Set;
++import java.util.TreeSet;
+ import java.util.UUID;
+ 
+ public final class BridgeInteractionState {
+-    private final Set<UUID> failedManaCasts = new HashSet<>();
++    // objects whose cast or activation failed on its payment this turn, each with the mana it failed with
++    private final Map<UUID, Set<String>> failedManaCasts = new HashMap<>();
++    private String actionManaSignature = null;
++    private UUID outerPayment = null;                   // what the payment in progress is for
++    private final Set<UUID> paymentSources = new HashSet<>();       // the sources activated for it
++    private final Set<UUID> deadPaymentSources = new HashSet<>();   // of those, the ones whose own cost failed
++    private Map<String, Object> lastCancel = null;
+     private UUID poolManaPayingForId = null;
+     private int poolManaAttempts = 0;
+     private String poolManaMessage = null;
+@@ -54,20 +66,117 @@
+         interactionsThisTurn = 0;
+         resetPoolManaTracking();
+         clearManaPlan();
+-    }
+-
+-    public boolean failedManaCast(UUID objectId) {
+-        return failedManaCasts.contains(objectId);
+-    }
+-
+-    public Set<UUID> failedManaCastsSnapshot() {
+-        return Set.copyOf(failedManaCasts);
+-    }
+-
++        resetPaymentSources();
++        actionManaSignature = null;
++    }
++
++    /**
++     * The mana a player could pay with: the floating mana and the untapped permanents. A cast that failed with one such
++     * state is offered again as soon as the state is another one.
++     */
++    public static String manaSignature(GameView gameView) {
++        PlayerView me = gameView == null ? null : gameView.getMyPlayer();
++        if (me == null) {
++            return null;
++        }
++        StringBuilder sb = new StringBuilder();
++        ManaPoolView pool = me.getManaPool();
++        if (pool != null) {
++            sb.append(pool.getWhite()).append('/').append(pool.getBlue()).append('/').append(pool.getBlack()).append('/')
++                .append(pool.getRed()).append('/').append(pool.getGreen()).append('/').append(pool.getColorless());
++        }
++        TreeSet<String> untapped = new TreeSet<>();
++        if (me.getBattlefield() != null) {
++            for (PermanentView permanent : me.getBattlefield().values()) {
++                if (!permanent.isTapped() && permanent.getId() != null) {
++                    untapped.add(permanent.getId().toString());
++                }
++            }
++        }
++        return sb.append(untapped).toString();
++    }
++
++    /** A spell or ability was chosen at priority: a payment that fails from here failed with this mana. */
++    public void beginAction(GameView gameView) {
++        actionManaSignature = manaSignature(gameView);
++        resetPaymentSources();
++        lastCancel = null;
++    }
++
++    public boolean failedManaCast(UUID objectId, GameView gameView) {
++        Set<String> with = failedManaCasts.get(objectId);
++        if (with == null) {
++            return false;
++        }
++        String now = manaSignature(gameView);
++        return now == null || with.contains("") || with.contains(now);
++    }
++
++    public Set<UUID> failedManaCastsSnapshot(GameView gameView) {
++        Set<UUID> blocked = new HashSet<>();
++        for (UUID objectId : failedManaCasts.keySet()) {
++            if (failedManaCast(objectId, gameView)) {
++                blocked.add(objectId);
++            }
++        }
++        return Set.copyOf(blocked);
++    }
++
++    /** The payment for this object failed: it is not offered again this turn while our mana is what it was. */
+     public void markFailedManaCast(UUID objectId) {
+         if (objectId != null) {
+-            failedManaCasts.add(objectId);
+-        }
++            failedManaCasts.computeIfAbsent(objectId, k -> new HashSet<>())
++                .add(actionManaSignature == null ? "" : actionManaSignature);
++        }
++    }
++
++    // -- the sources of the payment in progress: a source whose own cost could not be paid is not tried again for it
++
++    public void resetPaymentSources() {
++        outerPayment = null;
++        paymentSources.clear();
++        deadPaymentSources.clear();
++    }
++
++    /** A payment is asked for: the cost of a source we activated belongs to the payment in progress, another is new. */
++    public void enterPayment(UUID payingForId) {
++        if (payingForId == null || payingForId.equals(outerPayment) || paymentSources.contains(payingForId)) {
++            return;
++        }
++        resetPaymentSources();
++        outerPayment = payingForId;
++    }
++
++    public void notePaymentSource(UUID sourceId) {
++        paymentSources.add(sourceId);
++    }
++
++    /** The payment asked for is the cost of a source activated for another payment (Selvala's {G}). */
++    public boolean payingForSource(UUID payingForId) {
++        return payingForId != null && !payingForId.equals(outerPayment) && paymentSources.contains(payingForId);
++    }
++
++    /** This object cannot pay: it is what is being paid for, or its own cost could not be paid. */
++    public boolean unusablePaymentSource(UUID objectId) {
++        return objectId.equals(outerPayment) || deadPaymentSources.contains(objectId);
++    }
++
++    public void markDeadPaymentSource(UUID sourceId) {
++        if (sourceId != null) {
++            deadPaymentSources.add(sourceId);
++        }
++    }
++
++    // -- why the last spell or ability was undone, told to the seat with its next decision
++
++    public void noteCancel(Map<String, Object> cancel) {
++        lastCancel = cancel;
++    }
++
++    public Map<String, Object> consumeCancel() {
++        Map<String, Object> cancel = lastCancel;
++        lastCancel = null;
++        return cancel;
+     }
+ 
+     public List<BridgeManaPlanEntry> manaPlan() {
+@@ -136,6 +245,9 @@
+         failedManaCasts.clear();
+         resetPoolManaTracking();
+         clearManaPlan();
++        resetPaymentSources();
++        actionManaSignature = null;
++        lastCancel = null;
+         lastTurnNumber = -1;
+         interactionsThisTurn = 0;
+     }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeProcessorState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeProcessorState.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeProcessorState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeProcessorState.java
+@@ -1,4 +1,8 @@
+ package mage.client.bridge.processor;
++
++import mage.client.bridge.PendingAction;
++import mage.view.GameClientMessage;
++import mage.view.GameView;
+ 
+ public final class BridgeProcessorState {
+     private final BridgeDecisionState decisionState = new BridgeDecisionState();
+@@ -27,6 +31,15 @@
+         return gameLogState;
+     }
+ 
++    /** The game as the pending question shows it, else as last seen. */
++    public GameView currentGameView() {
++        PendingAction action = decisionState.pendingAction();
++        if (action != null && action.data() instanceof GameClientMessage message && message.getGameView() != null) {
++            return message.getGameView();
++        }
++        return gameState.lastGameView();
++    }
++
+     public void reset() {
+         gameState.resetProcessorState();
+         decisionState.reset();
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+@@ -340,6 +340,17 @@
+         return List.of();
+     }
+ 
++    /** The abilities of a land card in hand that are not playing it: every playable ability but "Play <name>". */
++    private static List<String> handAbilities(CardView card, List<String> abilityNames) {
++        var out = new ArrayList<String>();
++        for (String name : abilityNames) {
++            if (name.contains(":") || !name.trim().toLowerCase().startsWith("play")) {
++                out.add(BridgePromptFormatting.stripHtml(name));
++            }
++        }
++        return out;
++    }
++
+     private List<Object> buildSelectChoices(
+             ActionResult result,
+             Object data,
+@@ -401,7 +412,14 @@
+                             choiceEntry.put("playable_abilities", nonManaAbilities);
+                         }
+                     } else {
+-                        choiceEntry.put("action", cardView.isLand() ? "land" : "cast");
++                        // commander-lab: a land in hand with another ability (Talon Gates' {4}, a channel land) is a land
++                        // drop only when it can be played; its ability is an activation, and its text is told either way
++                        List<String> handAbilities = cardView.isLand() ? handAbilities(cardView, abilityNames) : List.of();
++                        boolean canPlay = !cardView.isLand() || handAbilities.size() < abilityNames.size();
++                        choiceEntry.put("action", !cardView.isLand() ? "cast" : canPlay ? "land" : "activate");
++                        if (!handAbilities.isEmpty()) {
++                            choiceEntry.put("playable_abilities", handAbilities);
++                        }
+                         String manaCost = cardView.getManaCostStr();
+                         if (manaCost != null && !manaCost.isEmpty()) {
+                             choiceEntry.put("mana_cost", manaCost);
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+@@ -15,6 +15,9 @@
+ 
+     @ResultField(description = "Whether an action is pending")
+     public Boolean action_pending;
++
++    @ResultField(description = "Our last spell or ability was undone because its payment failed: {id, prompt, reason}")
++    public Map<String, Object> cancelled;
+ 
+     @ResultField(description = "XMage callback method name")
+     public String action_type;
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -14,6 +14,7 @@
+ import mage.client.bridge.processor.BridgeGameLogState;
+ import mage.client.bridge.processor.BridgeGameState;
+ import mage.client.bridge.processor.BridgeInteractionState;
++import mage.client.bridge.processor.BridgeManaPlanEntry;
+ import mage.client.bridge.processor.BridgePassPriorityFlow;
+ import mage.client.bridge.processor.BridgePassPriorityFlowContext;
+ import mage.client.bridge.processor.BridgePassPriorityFlowManager;
+@@ -31,6 +32,7 @@
+ import mage.client.bridge.tools.GetGameStateTool;
+ import mage.client.bridge.tools.GetOracleTextTool;
+ import mage.constants.CardType;
++import mage.constants.ManaType;
+ import mage.game.BridgeLogEntry;
+ import mage.constants.PhaseStep;
+ import mage.constants.PlayerAction;
+@@ -66,6 +68,7 @@
+ import java.nio.file.Path;
+ import java.util.ArrayList;
+ import java.util.Collections;
++import java.util.HashMap;
+ import java.util.LinkedHashMap;
+ import java.util.LinkedHashSet;
+ import java.util.List;
+@@ -4737,6 +4740,298 @@
+             .containsExactly("Blue", "Red");
+     }
+ 
++    // -- commander-lab patch 0016: payments ------------------------------------------------------------------------------
++
++    /** A seat with a battlefield, hand and pool, whose answers to the server are recorded. */
++    private static final class Payment {
++        final BridgeMageClient client = new BridgeMageClient("TestPlayer");
++        final BridgeCallbackHandler handler = client.getCallbackHandler();
++        final UUID gameId = UUID.randomUUID();
++        final UUID playerId = UUID.randomUUID();
++        final List<String> sent = new java.util.ArrayList<>();
++        final Map<UUID, String> names = new HashMap<>();
++        final Map<UUID, PlayableObjectStats> playable = new LinkedHashMap<>();
++        final PlayerView player;
++        final CardsView hand = new CardsView();
++        int seq = 100;
++
++        Payment() throws Exception {
++            player = playerView(playerId, "TestPlayer", "p99");
++            client.setSession((Session) Proxy.newProxyInstance(
++                Session.class.getClassLoader(), new Class<?>[]{Session.class}, (proxy, method, args) -> {
++                    if (method.getName().startsWith("sendPlayer")) {
++                        Object data = args[args.length - 1];
++                        sent.add(method.getName().substring("sendPlayer".length()) + ":" + names.getOrDefault(data, String.valueOf(data)));
++                        return true;
++                    }
++                    return defaultReturnValue(method.getReturnType());
++                }));
++            setField(handler, "currentGameId", gameId);
++            ((BridgeInteractionState) getProcessorStateField(handler, "interactionState")).advanceTurn(view());
++        }
++
++        UUID permanent(String name, PlayableObjectStats stats, String shortId) throws Exception {
++            UUID id = UUID.randomUUID();
++            names.put(id, name);
++            @SuppressWarnings("unchecked")
++            Map<UUID, Object> battlefield = (Map<UUID, Object>) getField(player, "battlefield");
++            battlefield.put(id, permanentView(id, shortId, name, false));
++            registerShortId(handler, id, shortId);
++            playable.put(id, stats);
++            return id;
++        }
++
++        UUID inHand(String name, PlayableObjectStats stats, String shortId, boolean land) throws Exception {
++            UUID id = UUID.randomUUID();
++            names.put(id, name);
++            CardView card = cardView(id, shortId, name);
++            if (land) {
++                setField(card, "cardTypes", List.of(CardType.LAND));
++            }
++            hand.put(id, card);
++            registerShortId(handler, id, shortId);
++            playable.put(id, stats);
++            return id;
++        }
++
++        GameView view() throws Exception {
++            GameView view = gameView(seq++, List.of(player), new CardsView());
++            setField(view, "myPlayerId", playerId);
++            setField(view, "myHand", hand);
++            setField(view, "canPlayObjects", playableObjects(playable));
++            setField(handler, "lastGameView", view);
++            return view;
++        }
++
++        void choose(UUID id) throws Exception {
++            sent.clear();
++            ((BridgeInteractionState) getProcessorStateField(handler, "interactionState")).beginAction(view());
++        }
++
++        String ask(PendingAction action) throws Exception {
++            int before = sent.size();
++            setField(handler, "pendingAction", action);
++            String status = invokeDecisionBoundaryStatus(handler, action, "test");
++            return sent.size() > before ? sent.get(sent.size() - 1) : status;
++        }
++
++        String pay(String cost, UUID forId, ManaType... legal) throws Exception {
++            String text = "Pay " + cost + " <font object_id='" + forId + "'>card</font>";
++            Map<String, Serializable> options = new HashMap<>();
++            if (legal.length > 0) {
++                options.put("payableManaTypes", new java.util.ArrayList<>(List.of(legal)));
++            }
++            return ask(new PendingAction(gameId, ClientCallbackMethod.GAME_PLAY_MANA,
++                new GameClientMessage(view(), options, text), text, seq));
++        }
++
++        void plan(BridgeManaPlanEntry... entries) throws Exception {
++            ((BridgeInteractionState) getProcessorStateField(handler, "interactionState")).setManaPlan(List.of(entries), true);
++        }
++
++        String pick(String... abilities) throws Exception {
++            AbilityPickerView picker = (AbilityPickerView) UNSAFE.allocateInstance(AbilityPickerView.class);
++            Map<UUID, String> choices = new LinkedHashMap<>();
++            for (String ability : abilities) {
++                UUID id = UUID.randomUUID();
++                names.put(id, ability);
++                choices.put(id, ability);
++            }
++            setField(picker, "choices", choices);
++            setField(picker, "message", "Choose spell or ability to play");
++            return ask(new PendingAction(gameId, ClientCallbackMethod.GAME_CHOOSE_ABILITY, picker, "Choose", seq));
++        }
++
++        boolean blocked(UUID id) throws Exception {
++            return ((BridgeInteractionState) getProcessorStateField(handler, "interactionState")).failedManaCast(id, view());
++        }
++
++        Map<String, Object> cancel() throws Exception {
++            return ((BridgeInteractionState) getProcessorStateField(handler, "interactionState")).consumeCancel();
++        }
++
++        List<Map<String, Object>> priorityChoices() throws Exception {
++            BridgeProcessor processor = (BridgeProcessor) getDirectField(handler, "processor");
++            BridgeDecisionState decisionState = (BridgeDecisionState) getProcessorStateField(handler, "decisionState");
++            GameView view = view();
++            PendingAction action = new PendingAction(gameId, ClientCallbackMethod.GAME_SELECT,
++                new GameClientMessage(view, Collections.<String, Serializable>emptyMap(), "Play spells and abilities"),
++                "Play spells and abilities", seq);
++            processor.submit(BridgeCommand.of(() -> {
++                decisionState.replacePendingAction(action);
++                return null;
++            }));
++            return handler.getActionChoices(null).choices;
++        }
++    }
++
++    private static BridgeManaPlanEntry tap(String shortId, Integer index) {
++        return new BridgeManaPlanEntry("tap", shortId, index);
++    }
++
++    @Test
++    void aPlanIndexAppliesOnlyToItsOwnPermanent() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.permanent("Island", manaStats("{T}: Add {U}."), "p1");
++        p.permanent("Taiga", manaStats("{T}: Add {R}.", "{T}: Add {G}."), "p2");
++        p.choose(spell);
++        p.plan(tap("p1", 1), tap("p2", null));
++        assertThat(p.pay("{U}{R}", spell)).isEqualTo("UUID:Island");       // a lone ability: the engine shows no picker
++        assertThat(p.pay("{R}", spell)).isEqualTo("UUID:Taiga");
++        assertThat(p.pick("Add {R}", "Add {G}")).isEqualTo("UUID:Add {R}");    // not the Island's index 1
++    }
++
++    @Test
++    void aSoleAbilityIsTakenWhateverTheIndexSays() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.permanent("Talon Gates of Madara", manaStats("{T}: Add {C}.", "{1}, {T}: Add one mana of any color."), "p1");
++        p.choose(spell);
++        p.plan(tap("p1", 1));
++        assertThat(p.pay("{U}", spell)).isEqualTo("UUID:Talon Gates of Madara");
++        assertThat(p.pick("Add any")).isEqualTo("UUID:Add any");
++        assertThat(p.pick("Sacrifice {this}: Add three mana")).startsWith("UUID:Sacrifice");  // and without a plan
++    }
++
++    @Test
++    void anIndexOutOfRangeTakesTheFirstAbilityInsteadOfCancelling() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.permanent("Tundra", manaStats("{T}: Add {W}.", "{T}: Add {U}."), "p1");
++        p.choose(spell);
++        p.plan(tap("p1", 4));
++        p.pay("{1}", spell);
++        assertThat(p.pick("Add {W}", "Add {U}")).isEqualTo("UUID:Add {W}");
++        assertThat(p.cancel()).isNull();
++    }
++
++    @Test
++    void anUnusablePlanEntryIsDroppedAndAutoTapContinues() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.permanent("Forest", manaStats("{T}: Add {G}."), "p1");
++        registerShortId(p.handler, UUID.randomUUID(), "p7");        // known, but not a source now
++        p.choose(spell);
++        p.plan(tap("p7", null), tap("p1", null));
++        assertThat(p.pay("{G}{G}", spell)).isEqualTo("UUID:Forest");
++        p.choose(spell);
++        p.plan(tap("p7", null));
++        assertThat(p.pay("{G}", spell)).isEqualTo("UUID:Forest");
++    }
++
++    @Test
++    void autoTapTriesTheOtherManaAbilitiesBeforeCancelling() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        UUID packbeast = p.permanent("Stonework Packbeast", manaStats("{2}: Add one mana of any color."), "p1");
++        UUID relic = p.permanent("Relic of Legends", manaStats("Tap an untapped legendary creature you control: A..."), "p2");
++        UUID guide = p.inHand("Elvish Spirit Guide", manaStats("Exile {this} from your hand: Add {G}."), "p3", false);
++        p.permanent("Phyrexian Altar", manaStats("Sacrifice a creature: Add one mana of any color."), "p4");
++        p.choose(spell);
++        assertThat(p.pay("{G}", spell)).isEqualTo("UUID:Relic of Legends");
++        p.playable.remove(relic);
++        assertThat(p.pay("{G}", spell)).isEqualTo("UUID:Stonework Packbeast");
++        assertThat(p.pay("{2}", packbeast)).isEqualTo("Boolean:false");     // its own {2} cannot be paid
++        assertThat(p.cancel()).isNull();                                    // the spell itself is not undone
++        assertThat(p.pay("{G}", spell)).isEqualTo("UUID:Elvish Spirit Guide");
++        p.playable.remove(guide);
++        assertThat(p.pay("{G}", spell)).isEqualTo("Boolean:false");         // the Altar's sacrifice is not ours to choose
++        assertThat(p.cancel()).containsEntry("reason", "no mana source left").containsEntry("prompt", "Pay {G} card");
++        assertThat(p.blocked(spell)).isTrue();
++    }
++
++    @Test
++    void aGuideOfTheWrongColourIsNotSpent() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.inHand("Elvish Spirit Guide", manaStats("Exile {this} from your hand: Add {G}."), "p3", false);
++        p.permanent("Stonework Packbeast", manaStats("{2}: Add one mana of any color."), "p1");
++        p.choose(spell);
++        assertThat(p.pay("{3}", spell)).isEqualTo("UUID:Elvish Spirit Guide");  // generic: any mana
++        p.playable.clear();
++        p.inHand("Elvish Spirit Guide", manaStats("Exile {this} from your hand: Add {G}."), "p5", false);
++        p.choose(spell);
++        assertThat(p.pay("{U}", spell)).isEqualTo("Boolean:false");
++    }
++
++    @Test
++    void selvalaPaysAndHerGreenComesFromAnyLegalPoolMana() throws Exception {
++        Payment p = new Payment();
++        UUID emiel = p.permanent("Emiel the Blessed", playStats("{3}: Exile another target creature"), "p1");
++        UUID selvala = p.permanent("Selvala, Heart of the Wilds", manaStats("{G}, {T}: Add X mana in any combination of c..."), "p2");
++        setField(p.player, "manaPool", manaPoolView(0, 0, 0, 1, 0, 0));
++        p.choose(emiel);
++        p.plan(tap("p2", null));
++        assertThat(p.pay("{3}", emiel)).isEqualTo("UUID:Selvala, Heart of the Wilds");
++        // without the Cauldron the white mana is no answer: only Selvala is given up, not the ability
++        assertThat(p.pay("{G}", selvala)).isEqualTo("Boolean:false");
++        assertThat(p.cancel()).isNull();
++        p.choose(emiel);
++        p.plan(tap("p2", null));
++        p.pay("{3}", emiel);
++        assertThat(p.pay("{G}", selvala, ManaType.WHITE)).isEqualTo("ManaType:" + ManaType.WHITE);
++    }
++
++    @Test
++    void aFailedCastIsOfferedAgainWhenTheManaChangesAndStaysASource() throws Exception {
++        Payment p = new Payment();
++        UUID talisman = p.permanent("Talisman", manaStats("{T}: Add {C}."), "p1");
++        UUID spell = p.inHand("Kinnan", playStats("Cast Kinnan"), "p2", false);
++        p.playable.remove(talisman);
++        p.choose(spell);
++        assertThat(p.pay("{G}", spell)).isEqualTo("Boolean:false");
++        assertThat(p.priorityChoices()).isNullOrEmpty();
++        setField(p.player, "manaPool", manaPoolView(0, 1, 0, 0, 0, 0));
++        assertThat(p.priorityChoices()).extracting(c -> c.get("name")).containsExactly("Kinnan");
++        setField(p.player, "manaPool", null);
++        assertThat(p.priorityChoices()).isNullOrEmpty();            // the mana it failed with is back: still blocked
++        // the failed object as a source of another payment
++        UUID other = UUID.randomUUID();
++        p.choose(talisman);
++        p.pay("{G}", talisman);
++        assertThat(p.blocked(talisman)).isTrue();
++        p.playable.put(talisman, manaStats("{T}: Add {C}."));
++        p.choose(other);
++        assertThat(p.pay("{1}", other)).isEqualTo("UUID:Talisman");
++    }
++
++    @Test
++    void aLandsHandAbilityIsAnActivationWithItsText() throws Exception {
++        Payment p = new Payment();
++        p.inHand("Talon Gates of Madara", playStats("{4}, Exile {this} from your hand: Target..."), "p1", true);
++        assertThat(p.priorityChoices()).singleElement().satisfies(c -> assertThat(c)
++            .containsEntry("action", "activate")
++            .containsEntry("playable_abilities", List.of("{4}, Exile {this} from your hand: Target...")));
++        p.playable.clear();
++        p.inHand("Boseiju", playStats("Play Boseiju", "Channel - {1}{G}, Discard {this}: Destroy..."), "p2", true);
++        assertThat(p.priorityChoices()).singleElement().satisfies(c -> assertThat(c)
++            .containsEntry("action", "land")
++            .containsEntry("playable_abilities", List.of("Channel - {1}{G}, Discard {this}: Destroy...")));
++        p.playable.clear();
++        p.inHand("Forest", playStats("Play Forest"), "p3", true);
++        assertThat(p.priorityChoices()).singleElement().satisfies(c -> assertThat(c)
++            .containsEntry("action", "land").doesNotContainKey("playable_abilities"));
++    }
++
++    @Test
++    void anActionWithoutAPlanClearsTheOldOne() throws Exception {
++        Payment p = new Payment();
++        UUID spell = p.inHand("Lion's Eye Diamond", playStats("Cast Lion's Eye Diamond"), "p2", false);
++        p.plan(tap("p1", 1));
++        BridgeInteractionState state = (BridgeInteractionState) getProcessorStateField(p.handler, "interactionState");
++        state.setManaPlanAbilityIndex(1);
++        p.priorityChoices();
++        Thread caller = new Thread(() -> p.handler.chooseAction(null, "p2", null, null, null, null, null, null, null, null, null));
++        caller.start();
++        waitForCondition(() -> p.sent.contains("UUID:Lion's Eye Diamond"));
++        assertThat(state.manaPlan()).isNull();
++        assertThat(state.manaPlanAbilityIndex()).isNull();
++        caller.interrupt();
++        caller.join(5000);
++        assertThat(p.names).containsKey(spell);
++    }
++
+     private static GameClientMessage multiAmountMessage(List<MultiAmountMessage> items, int min, int max) {
+         return new GameClientMessage(null, Collections.<String, Serializable>emptyMap(), items, min, max);
+     }
+diff --git a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+--- a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
++++ b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+@@ -1711,6 +1711,25 @@
+         }
+     }
+ 
++    private ArrayList<ManaType> payableManaTypes(Ability abilityToCast, ManaCost unpaid, Game game) {
++        ArrayList<ManaType> types = new ArrayList<>();
++        for (ManaType floating : ManaType.getTrueManaTypes()) {
++            if (getManaPool().get(floating) < 1) {
++                continue;
++            }
++            mage.players.ManaPoolItem item = new mage.players.ManaPoolItem();
++            item.add(floating, 1);
++            for (ManaType asked : ManaType.getTrueManaTypes()) {
++                if (unpaid.testPay(new mage.Mana(asked)) && floating == game.getContinuousEffects().asThoughMana(asked, item,
++                        abilityToCast.getSourceId(), abilityToCast, abilityToCast.getControllerId(), game)) {
++                    types.add(floating);
++                    break;
++                }
++            }
++        }
++        return types;
++    }
++
+     protected boolean playManaHandling(Ability abilityToCast, ManaCost unpaid, String promptText, Game game) {
+         // choose mana to pay (from permanents or from pool)
+         if (!canCallFeedback(game)) {
+@@ -1720,6 +1739,12 @@
+         // TODO: make canRespond cycle?
+         if (canRespond()) {
+             Map<String, Serializable> options = new HashMap<>();
++            // commander-lab: the floating mana this cost takes, for a client that picks by itself. It differs from the
++            // cost's own colours only under a "spend mana as though" effect (Agatha's Soul Cauldron)
++            ArrayList<ManaType> payable = payableManaTypes(abilityToCast, unpaid, game);
++            if (!payable.isEmpty()) {
++                options.put("payableManaTypes", payable);
++            }
+             prepareForResponse(game);
+             if (!isExecutingMacro()) {
+                 game.firePlayManaEvent(playerId, "Pay " + promptText, options);
+diff --git a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
+--- a/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
++++ b/Mage/src/main/java/mage/abilities/mana/ManaOptions.java
+@@ -3,6 +3,7 @@
+ import mage.ConditionalMana;
+ import mage.Mana;
+ import mage.abilities.Ability;
++import mage.constants.AsThoughEffectType;
+ import mage.constants.ManaType;
+ import mage.game.Game;
+ import mage.game.events.GameEvent;
+@@ -206,12 +207,14 @@
+                         List<Mana> copy = new ArrayList<>(this);
+                         this.clear();
+                         Mana manaCosts = ability.getManaCosts().getMana();
++                        boolean anyColour = canSpendAnyMana(ability, game);
+                         for (Mana netMana : netManas) {
+                             checkManaReplacementAndTriggeredMana(ability, game, netMana);
+                             for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
+                                 for (Mana startingMana : copy) {
+-                                    if (startingMana.includesMana(manaCosts)) { // can pay the mana costs to use the ability
+-                                        if (!subtractCostAddMana(manaCosts, triggeredManaVariation, ability.getCosts().isEmpty(), startingMana, ability, game)) {
++                                    Mana spent = anyColour ? costFromAnyMana(manaCosts, startingMana) : manaCosts;
++                                    if (startingMana.includesMana(spent)) { // can pay the mana costs to use the ability
++                                        if (!subtractCostAddMana(spent, triggeredManaVariation, ability.getCosts().isEmpty(), startingMana, ability, game)) {
+                                             // the starting mana includes mana parts that the increased mana does not include, so add starting mana also as an option
+                                             add(startingMana);
+                                         }
+@@ -244,11 +247,13 @@
+                             }
+                         }
+                     } else {
++                        boolean anyColour = canSpendAnyMana(ability, game);
+                         for (Mana netMana : netManas) {
+                             checkManaReplacementAndTriggeredMana(ability, game, netMana);
+                             for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
+                                 for (Mana previousMana : copy) {
+-                                    for (Mana manaOption : ability.getManaCosts().getManaOptions()) {
++                                    for (Mana costOption : ability.getManaCosts().getManaOptions()) {
++                                        Mana manaOption = anyColour ? costFromAnyMana(costOption, previousMana) : costOption;
+                                         if (previousMana.includesMana(manaOption)) { // costs can be paid
+                                             // subtractCostAddMana has side effects on {this}. Do not add wasUsable to the if-statement above
+                                             wasUsable |= subtractCostAddMana(manaOption, triggeredManaVariation, ability.getCosts().isEmpty(), previousMana, ability, game);
+@@ -269,6 +274,54 @@
+         }
+ 
+         return wasUsable;
++    }
++
++    /**
++     * commander-lab: mana may be spent on this ability as though it were of another colour (Agatha's Soul Cauldron on
++     * a creature's ability). The payment honours that (ManaPool.pay); the estimate of the available mana did not, so a
++     * play that needs the mana behind Selvala's {G} was not listed. The same test as PlayerImpl.canPayMinimumManaCost.
++     */
++    private static boolean canSpendAnyMana(ActivatedManaAbilityImpl ability, Game game) {
++        return ability.getManaCosts().getMana().countColored() > 0 && !game.getContinuousEffects().asThough(
++                ability.getSourceId(), AsThoughEffectType.SPEND_OTHER_MANA, ability, ability.getControllerId(), game).isEmpty();
++    }
++
++    /**
++     * commander-lab: the mana of {available} that pays {cost} when colours do not matter: the cost's own colours first,
++     * then the most plentiful. The cost itself when there is not enough.
++     */
++    private static Mana costFromAnyMana(Mana cost, Mana available) {
++        if (available.count() < cost.count()) {
++            return cost;
++        }
++        Mana left = available.copy();
++        Mana spent = new Mana();
++        int open = cost.getGeneric() + cost.getAny();
++        for (ManaType type : ManaType.getTrueManaTypes()) {
++            for (int i = 0; i < cost.get(type); i++) {
++                if (left.get(type) > 0) {
++                    spent.increase(type);
++                    left.decrease(type);
++                } else {
++                    open++;
++                }
++            }
++        }
++        while (open > 0) {
++            ManaType most = null;
++            for (ManaType type : ManaType.getTrueManaTypes()) {
++                if (left.get(type) > 0 && (most == null || left.get(type) > left.get(most))) {
++                    most = type;
++                }
++            }
++            if (most == null) {
++                return cost;
++            }
++            spent.increase(most);
++            left.decrease(most);
++            open--;
++        }
++        return spent;
+     }
+ 
+     public boolean addManaPoolDependant(List<ActivatedManaAbilityImpl> abilities, Game game) {
+diff --git a/Mage/src/main/java/mage/players/PlayerImpl.java b/Mage/src/main/java/mage/players/PlayerImpl.java
+--- a/Mage/src/main/java/mage/players/PlayerImpl.java
++++ b/Mage/src/main/java/mage/players/PlayerImpl.java
+@@ -4584,6 +4584,15 @@
+         if (payManaMode) {
+             return ids;
+         }
++        for (ActivatedAbility ability : playableAbilities) {
++            // a creature's mana ability whose coloured cost any mana pays (Selvala's {G} under Agatha's Soul Cauldron):
++            // it turns mana of the wrong colour into any colour, so it is a play of its own
++            if (ability.isManaAbility() && ability.getManaCosts().getMana().countColored() > 0
++                    && !game.getContinuousEffects().asThough(ability.getSourceId(), AsThoughEffectType.SPEND_OTHER_MANA,
++                    ability, ability.getControllerId(), game).isEmpty()) {
++                ids.add(ability.getId());
++            }
++        }
+         payManaMode = true;
+         try {
+             for (ActivatedAbility ability : playableAbilities) {
+diff --git a/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/CauldronSelvalaTest.java b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/CauldronSelvalaTest.java
+new file mode 100644
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/cards/single/cedh/CauldronSelvalaTest.java
+@@ -0,0 +1,65 @@
++package org.mage.test.cards.single.cedh;
++
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++/**
++ * commander-lab: does Agatha's Soul Cauldron ("you may spend mana as though it were mana of any color to activate
++ * abilities of creatures you control") let any mana pay Selvala's {G}, and does the playable list count the mana that
++ * gives? (docs/cedh/combos/sisay.md section 4)
++ */
++public class CauldronSelvalaTest extends CardTestPlayerBase {
++
++    private static final String BLINK = "{3}: Exile another target creature";
++    private static final String SELVALA = "{G}, {T}: Add X mana";
++
++    private void board(boolean cauldron) {
++        if (cauldron) {
++            addCard(Zone.BATTLEFIELD, playerA, "Agatha's Soul Cauldron");
++        }
++        addCard(Zone.BATTLEFIELD, playerA, "Selvala, Heart of the Wilds");
++        addCard(Zone.BATTLEFIELD, playerA, "Emiel the Blessed"); // power 4: Selvala makes four
++        addCard(Zone.BATTLEFIELD, playerA, "Derevi, Empyrial Tactician");
++        addCard(Zone.BATTLEFIELD, playerA, "Plains");
++    }
++
++    @Test
++    public void listingCountsTheManaBehindSelvalasGreen() {
++        // one Plains untapped: {W} pays Selvala's {G}, her four pay the blink's {3}
++        board(true);
++        checkPlayableAbility("blink from a Plains and Selvala", 3, PhaseStep.PRECOMBAT_MAIN, playerA, BLINK, true);
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++    }
++
++    @Test
++    public void anyManaPaysSelvalasGreen() {
++        board(true);
++        activateManaAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}");
++        activateManaAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, SELVALA);
++        setChoiceAmount(playerA, 0, 0, 4, 0, 0);
++        checkManaPool("white spent", 3, PhaseStep.PRECOMBAT_MAIN, playerA, "W", 0);
++        checkManaPool("four black", 3, PhaseStep.PRECOMBAT_MAIN, playerA, "B", 4);
++        checkPlayableAbility("blink from the pool", 3, PhaseStep.PRECOMBAT_MAIN, playerA, BLINK, true);
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++        assertTapped("Selvala, Heart of the Wilds", true);
++    }
++
++    @Test
++    public void withoutTheCauldronWhiteDoesNotPayGreen() {
++        board(false);
++        checkPlayableAbility("no blink", 3, PhaseStep.PRECOMBAT_MAIN, playerA, BLINK, false);
++        activateManaAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}");
++        activateManaAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, SELVALA);
++        setStopAt(3, PhaseStep.PRECOMBAT_MAIN);
++        try {
++            execute();
++        } catch (Throwable e) {
++            org.junit.Assert.assertTrue(e.getMessage(), e.getMessage().contains("Can't find ability to activate"));
++        }
++        assertTapped("Selvala, Heart of the Wilds", false);
++    }
++}
