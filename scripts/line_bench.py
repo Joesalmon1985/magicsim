@@ -82,7 +82,25 @@ STAND_IN = "Memnite"
 BODY = "Persistent Petitioners"         # 1/3, its ability needs mana an inert seat never spends
 
 
+def _foreign(names: list, seat: str) -> set:
+    """Cards outside the colours of the seat's deck (a clone's copy of another player's legend): no deck of
+    that seat may hold them, so a creature body stands in."""
+    from commander_lab.catalogue import Catalogue
+    cat = Catalogue.load(ROOT / "data" / "catalogue" / "lab-decks-v1.json")
+
+    def colours(n: str) -> set:
+        return set((cat.get(n) or {}).get("color_identity") or [])
+    deck = next(d for d, s in PILOT.items() if s == seat)
+    lines = (ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt").read_text(encoding="utf-8").splitlines()
+    own = set().union(*(colours(re.sub(r"^\d+ ", "", ln).split(" (")[0].strip()) for ln in lines if ln[:1].isdigit()))
+    return {n for n in set(names) if own and not colours(n) <= own}
+
+
 def _bodies(pos: dict, seat: str) -> dict:
+    off = _foreign(pos.get("battlefield") or [], seat)
+    if off:
+        print(f"note: {seat}: {', '.join(sorted(off))} outside its colours, a creature stands in", flush=True)
+        pos = dict(pos, **{z: [STAND_IN if n in off else n for n in pos.get(z) or []] for z in ("battlefield", "tapped") if z in pos})
     if pos.get("tapped"):
         # a land that enters tapped by its own text is placed tapped; the engine refuses to tap it again
         from commander_lab.catalogue import Catalogue
