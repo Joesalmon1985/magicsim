@@ -10,7 +10,7 @@ about what the *other* seats are asked. Per seat it reports:
   also makes the server send a view to the other three seats and the observer);
 * decisions (the seat controller's), planning calls (csi_stats m0), skips sent, seconds spent in the pilot;
 * for ``expect = "window"``: whether the named card was offered to the named seat on an opponent's turn, and in the end
-  step just before its own turn.
+  step just before its own turn (or used on an opponent's turn before that).
 
 ``COMMANDER_LAB_PARAMS`` (for example ``csi_skips=0``) overrides agent parameters for an A/B run on one engine.
 """
@@ -119,8 +119,11 @@ def windows(rs: list[dict], seat: str, card: str) -> Counter:
     for r in rs:
         if r.get("decision_type") != "GAME_SELECT" or r.get("active_player") == seat:
             continue
-        if any(c.get("name") == card for c in (r.get("legal") or {}).get("choices") or []):
+        hit = [c for c in (r.get("legal") or {}).get("choices") or [] if c.get("name") == card]
+        if hit:
             n[str(r.get("step"))] += 1
+            if str((r.get("decision") or {}).get("choice")) in {str(c.get("id")) for c in hit}:
+                n["used"] += 1
     return n
 
 
@@ -158,7 +161,8 @@ def summarise(scs: list[dict], label: str) -> list[dict]:
             seat = next(s["seat"] for s in meta["seats"] if s["name"] == w["seat"])
             n = windows(rows(g / "decisions" / f"seat{seat}.jsonl"), w["seat"], w["card"])
             row["windows"] = dict(n)
-            ok = sum(n.values()) > 0 and (not w.get("end_step") or n.get("END_TURN", 0) > 0)
+            # used on an opponent's turn, or offered (with end_step: in an opponent's end step as well)
+            ok = n["used"] > 0 or sum(n.values()) > 0 and (not w.get("end_step") or n["END_TURN"] > 0)
             row["result"] = "PASS" if ok else "FAIL" + (" (no end-step window)" if sum(n.values()) else " (never offered)")
         res.append(row)
     return res
