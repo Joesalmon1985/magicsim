@@ -216,4 +216,4 @@ def test_a_source_of_one_colour_at_a_time_makes_the_colour_that_is_missing():
     """tr-r09si2 seen-03 row 87: Gaea's Cradle nets green only, Sisay taps through Enduring Vitality for two of one colour
     (Kinnan). The colours for the search and the outlet are made one after another; before, green was picked on a tie."""
     why = _ask(ROWS["sisay-cradle-vitality:si2-087"], 1)
-    assert "[win] committed" in why and "Mount Doom" in why, why
+    assert "[win] committed" in why and "(33 times " in why, why
