@@ -11,6 +11,7 @@ investigation is runs/tr-r07acc-investigation.md). Rows are replayed from tests/
 4. Fetch tie-break (gf-seen-single g03, RogThras row 9).
 """
 
+import pytest
 import copy
 import json
 import time
@@ -70,6 +71,7 @@ def _kinnan(row, cut=False, **params):
     return a
 
 
+@pytest.mark.fallback_loop
 def test_kinnan_finale_is_not_cast_into_blockers_it_cannot_pass():
     """Row 676 (the turn-length cut, pool 62): Birds, Kinnan, Prophet and Thrasios untapped, Finale's {G}{G} from
     Mana Confluence and Springleaf Drum (an attacker fewer), five untapped opposing blockers. The old build cast
@@ -83,6 +85,7 @@ def test_kinnan_finale_is_not_cast_into_blockers_it_cannot_pass():
     assert "attacker" in d.rationale, d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_kinnan_casts_a_body_once_a_colour_is_spare():
     """Row 676 with Yavimaya Coast and a Forest untapped: two lands pay Finale's {G}{G}, the third land's green and
     the pool cast Elvish Mystic or Llanowar Elves (never with Drum or Birds), not Finale."""
@@ -115,6 +118,7 @@ def test_kinnan_finale_held_when_nothing_adds_an_attacker():
     assert _name_of(row, d) != "Finale of Devastation", d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_kinnan_cushion_stops_once_x_is_lethal_and_attackers_suffice():
     """Row 676 with every opposing creature tapped (no blockers) and plenty of turn left: four attackers for three
     opponents kill, the pool (62) pays the lethal X (37), so Finale is cast now instead of looping on to X=100."""
@@ -128,6 +132,7 @@ def test_kinnan_cushion_stops_once_x_is_lethal_and_attackers_suffice():
     assert "cushion stopped" in d.rationale, d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_kinnan_monolith_untap_never_taps_an_attacker():
     """Row 499 (Basalt tapped) with one colourless floating, two spare Forests (Finale's {G}{G}) and no opposing
     blockers: the old build paid the untap with Mana Confluence and Birds of Paradise (p70). An attacker never pays
@@ -175,6 +180,7 @@ def test_no_body_is_cast_for_an_attacker_while_our_creatures_enter_tapped():
     assert "hasty attacker" not in d.rationale, d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_finales_creature_is_no_attacker_while_our_creatures_enter_tapped():
     row = _row("gf1-gf-seen-single-g01-Kinnan-987")
     d = _decide(row, _kinnan(row))
@@ -325,6 +331,7 @@ def _used(a, row, n):
     coordinator.seed_budget(a.memory, row["turn"], str(row.get("active_player") or ""), n, seq0=1 - n)
 
 
+@pytest.mark.fallback_loop
 def test_the_loop_stop_is_final_for_the_turn():
     row = _row("rc5-gf-fresh-dup-Kinnan+Sisay-Kinnan1-464")
     a = _kinnan(row)
@@ -333,6 +340,7 @@ def test_the_loop_stop_is_final_for_the_turn():
     assert _name_of(row, d) not in ("Basalt Monolith", "Thrasios, Triton Hero"), d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_the_dig_has_its_own_budget_while_finale_is_in_the_library():
     row = _row("rc5-gf-fresh-dup-Kinnan+Sisay-Kinnan1-464")
     a = _kinnan(row)

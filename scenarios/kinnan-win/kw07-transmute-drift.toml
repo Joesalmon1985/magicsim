@@ -1,0 +1,22 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Drift of Phantasms transmutes for Basalt; Thrasios draws"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Forest", "Island", "Breeding Pool", "Command Tower", "Tropical Island", "Sol Ring"]
+hand = ["Drift of Phantasms"]
+life = 40
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite"]
+
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite"]

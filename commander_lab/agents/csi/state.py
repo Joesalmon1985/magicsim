@@ -133,7 +133,9 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     return AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   artifact_lock=lock, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
-                  creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts, land_drop=view.land_drops_used == 0 and view.my_turn,
+                  creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts,
+                  walls=tuple(sorted((sum(1 for p in o.battlefield if p.is_creature and not p.tapped) for o in view.opponents
+                                      if getattr(o, "alive", True)), reverse=True)), land_drop=view.land_drops_used == 0 and view.my_turn,
                   life=int(me.life), sorcery=sorcery, my_turn=view.my_turn,
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,

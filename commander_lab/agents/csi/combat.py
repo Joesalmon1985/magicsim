@@ -77,9 +77,15 @@ def through(attackers: list, blockers: list) -> int:
     left = {id(a): _dmg(a) for a in attackers}
     blocked: dict[int, int] = {}
     free = sorted(blockers, key=lambda b: (b.has("flying") or b.has("reach"), -int(b.toughness or 0)))
+    # blockers that are alike make the same blocks (sixty tokens): the first of each kind stands for them
+    kind = {id(b): (int(b.toughness or 0), bool(b.has("flying") or b.has("reach"))) for b in free}      # all _can_block reads
     while free:
         best = None
+        seen: set = set()
         for b in free:
+            if kind[id(b)] in seen:
+                continue
+            seen.add(kind[id(b)])
             t = max(0, int(b.toughness or 0))
             for a in attackers:
                 if not _can_block(b, a) or left[id(a)] <= 0:

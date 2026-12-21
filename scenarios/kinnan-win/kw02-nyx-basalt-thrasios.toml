@@ -1,0 +1,22 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Nyxbloom Ancient makes Basalt net six; no Kinnan in play"
+
+[position.Kinnan]
+battlefield = ["Nyxbloom Ancient", "Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Island"]
+hand = ["Birds of Paradise"]
+life = 40
+
+[position.Sisay]
+life = 80
+battlefield = ["Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 80
+battlefield = ["Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 80
+battlefield = ["Memnite", "Memnite", "Memnite"]

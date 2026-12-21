@@ -11,6 +11,7 @@ tests/fixtures/tr-r08-finish.json:
 3. gf-fresh-single g02-2c4f, Sisay row 136: the Mount Doom kill did not fit the turn's interaction budget.
 4. ia-fresh-single g03-ae54, RogThras rows 531 and 542: Thrasios dug at 1 life under BlueFarm's Orcish Bowmasters.
 """
+import pytest
 import copy
 import json
 from pathlib import Path
@@ -241,6 +242,7 @@ def test_model_refuses_a_noncreature_spell_above_the_lavinia_cap():
 
 # ---- Kinnan: the dig for Finale's green is the kill's dig (coordinator follow-up) --------------------------------------
 
+@pytest.mark.fallback_loop
 def test_fde3_dig_for_a_green_rock_keeps_the_find_budget(monkeypatch):
     """tr-r08fix-mana ia-seen-single g01-fde3 (Kinnan, turn 4) row 404: Finale in hand, no green but the engine's,
     Thrasios digging for a green rock; at 301 interactions the 300 dig stop (meant for a dig with Finale castable)
@@ -256,6 +258,7 @@ def test_fde3_dig_for_a_green_rock_keeps_the_find_budget(monkeypatch):
     assert "Kinnan loop (kinnan_basalt)" in d.rationale and d.params.get("choice") != "no", d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_fde3_a_stopped_dig_abandons_with_the_reason(monkeypatch):
     from commander_lab.agents.csi import coordinator
     monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
@@ -267,6 +270,7 @@ def test_fde3_a_stopped_dig_abandons_with_the_reason(monkeypatch):
     assert any("the kill needs the dig and it has stopped" in x for x in mem.get("log") or []), mem
 
 
+@pytest.mark.fallback_loop
 def test_fde3_loop_steps_carry_the_strategic_context():
     """tr-r08fix-mana ia-seen-single g01-fde3 (Kinnan, turn 5) rows 446-470: each loop step rebuilt the whole
     strategic context (0.6-16 s a decision live; the cushion ran past the 20-minute stall watchdog). While the loop
@@ -280,5 +284,7 @@ def test_fde3_loop_steps_carry_the_strategic_context():
         row = _row(f"fde3-{i}")
         d = a.decide(_req(row))
         want = new if row["decision"] == old else row["decision"]
-        assert json.dumps(d.params, sort_keys=True) == json.dumps(want, sort_keys=True), (i, d.rationale)
+        # auto_tap on an action without a payment only clears a mana plan the bridge may still hold (null-casts.md G1)
+        got = {k: v for k, v in d.params.items() if k != "auto_tap"}
+        assert json.dumps(got, sort_keys=True) == json.dumps(want, sort_keys=True), (i, d.rationale)
     assert a.csi_stats.get("loop_light", 0) >= 10, a.csi_stats.get("loop_light")

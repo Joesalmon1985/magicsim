@@ -15,6 +15,7 @@ Rows are the seats' own decision records (tests/fixtures/tr-r02-protect-own-win.
 'constructed' are copies of a real row with the stack or the choices edited to the state the test needs; each says
 what was edited."""
 
+import pytest
 import copy
 import json
 from pathlib import Path
@@ -66,6 +67,7 @@ def _stack(row):
 
 
 # ---- (a) D1: the counter is cast and the plan kept ------------------------------------------------------------------
+@pytest.mark.fallback_loop
 def test_flare_of_denial_on_the_plans_zenith_is_countered_and_the_plan_kept():
     a, pick, d, ev = _run_2cec()
     assert ROWS["2cec-216"]["decision"]["choice"] == "p400"            # the record: Into the Flood Maw
@@ -77,6 +79,7 @@ def test_flare_of_denial_on_the_plans_zenith_is_countered_and_the_plan_kept():
     assert intent["card"] == "Pact of Negation" and intent["target"] == "Flare of Denial"
 
 
+@pytest.mark.fallback_loop
 def test_the_plan_waits_while_our_answer_is_on_the_stack_then_resumes():
     # constructed from row 215 (stack: Zenith alone): Pact of Negation on top aimed at Flare of Denial, then the
     # stack after the Pact resolves (Flare countered): the plan passes both times and is never dropped
@@ -93,6 +96,7 @@ def test_the_plan_waits_while_our_answer_is_on_the_stack_then_resumes():
     assert a.turn_plan is not None
 
 
+@pytest.mark.fallback_loop
 def test_the_kinnan_loops_finale_is_defended_too():
     # round 1, tr-r01-ia-fresh-dup-Kinnan+Sisay g01-997c, seat 1 Kinnan2 (register F-022): the Kinnan loop executor
     # cast Finale of Devastation X=24 (row 839, outside a turn plan); Sisay2's An Offer You Can't Refuse went on it
@@ -122,6 +126,7 @@ def test_the_kinnan_loops_finale_is_defended_too():
 
 
 # ---- (b) D1's target prompt -------------------------------------------------------------------------------------
+@pytest.mark.fallback_loop
 def test_the_pacts_target_prompt_takes_flare_of_denial():
     # constructed from row 218 (a target prompt of the same turn): Pact of Negation on top with no target yet, and
     # the two spells it can target. Flare's id is not in the record (the observation gives only its target's id):
@@ -216,6 +221,7 @@ def _flare_at_another_players_spell(row):
                                    {"owner": "Kinnan", "name": "Green Sun's Zenith"}]
 
 
+@pytest.mark.fallback_loop
 def test_an_opposing_spell_aimed_elsewhere_still_abandons_the_plan():
     a, pick, d, ev = _run_2cec(_flare_at_another_players_spell)
     assert ev.startswith("abandoned: opponent interaction:"), ev
@@ -234,6 +240,7 @@ def _no_counters(row):
             pl["hand"] = [h for h in pl["hand"] if h.get("name") not in ("Pact of Negation", "Force of Negation")]
 
 
+@pytest.mark.fallback_loop
 def test_no_answer_castable_abandons_as_recorded():
     a, pick, d, ev = _run_2cec(_no_counters)
     assert ev == "abandoned: opponent interaction: Flare of Denial on the stack", ev
@@ -242,6 +249,7 @@ def test_no_answer_castable_abandons_as_recorded():
 
 
 # ---- (f) goldfish configs unchanged -----------------------------------------------------------------------------
+@pytest.mark.fallback_loop
 def test_goldfish_mode_never_defends_and_the_veto_still_stops_a_protect_counter():
     # goldfish opponents cast no interaction, so the case never arises; if it did, the plan is abandoned as before
     # and no counter is cast (the goldfish veto on counters is not weakened)
@@ -257,6 +265,7 @@ def test_goldfish_mode_never_defends_and_the_veto_still_stops_a_protect_counter(
     assert any(v.action.get("choice") == pact["id"] and v.score < 0 for v in vetoes)
 
 
+@pytest.mark.fallback_loop
 def test_interactive_rows_outside_the_defence_are_unchanged():
     # the earlier rows of both cases replay exactly as recorded
     a = _agent(2, "Kinnan")

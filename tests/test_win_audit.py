@@ -159,3 +159,12 @@ def test_public_summary_names_no_hands_games_or_cards():
     blob = json.dumps(S)
     assert "Secret Card" not in blob and "g01" not in blob and "hand" not in blob.lower()
     assert S["kinnan"]["certain_available"] == 1 and S["kinnan"]["failures"]["recognition"]["certain"] == 1
+
+
+def test_a_land_whose_text_says_it_enters_tapped_gives_no_mana_this_turn():
+    """tr-r09m4 fresh-04 round 3 was first checked by hand as a win; its second blue came from Hedge Maze, played that turn.
+    The card reads "enters tapped", so after Basalt Monolith one coloured mana is left and no line in the hand costs only one."""
+    from commander_lab.catalogue import Catalogue
+    rules = Catalogue.load(ROOT / "data" / "catalogue" / "lab-decks-v1.json").get("Hedge Maze")["rules"]
+    assert "{this} enters tapped." in rules
+    assert cat("kinnan")["cards"]["Hedge Maze"]["etb_tapped_after_turn"] == 0

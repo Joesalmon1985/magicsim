@@ -12,6 +12,8 @@ tr-r01-kinnan-finale.json); nothing privileged."""
 import json
 from pathlib import Path
 
+import pytest
+
 from tests.test_csi import _pick
 from tests.test_csi_pods import kinnan_agent
 
@@ -27,6 +29,7 @@ def _row(key):
     return r, req
 
 
+@pytest.mark.fallback_loop
 def test_finale_in_hand_runs_the_engine_toward_it_not_a_mana_dork():
     # row 443: Fellwar Stone has resolved (green with Kinnan's extra), Finale in hand, Grim Monolith untapped, Basalt
     # tapped with one colourless floating; Thrasios is the one untapped creature. The live pilot cast Fyndhorn Elves
@@ -39,6 +42,7 @@ def test_finale_in_hand_runs_the_engine_toward_it_not_a_mana_dork():
     assert "p112" not in str(d.params.get("mana_plan") or ""), d.params
 
 
+@pytest.mark.fallback_loop
 def test_the_model_counts_only_creatures_that_can_attack_for_finale():
     # row 443 in the model: Kinnan is tapped (Springleaf Drum), so Thrasios and Finale's creature are two attackers
     # for three opponents; a third body castable from the engine's colourless (Spellskite, {2}) makes the win sure.
@@ -48,7 +52,7 @@ def test_the_model_counts_only_creatures_that_can_attack_for_finale():
     r, req = _row("g05-443")
     a = kinnan_agent(seat=r["seat"])
     a.decide(req)
-    s = a.csi_last.state
+    s = replace(a.csi_last.state, walls=())         # the attackers alone: blockers are finale_reaches' subject
     assert kn.FINALE in s.hand and kn.engine(s)
     won = kn.check_win(s, None)
     assert won.won.endswith("_finale") and won.risk == 0.0, (won.won, won.risk)
@@ -57,6 +61,7 @@ def test_the_model_counts_only_creatures_that_can_attack_for_finale():
     assert not won.won or won.risk > 0, (won.won, won.risk)
 
 
+@pytest.mark.fallback_loop
 def test_no_pass_while_thrasios_can_still_dig_for_green():
     # row 448: Fellwar's green went on Fyndhorn Elves and Legolas's Quick Reflexes; Finale in hand with no green
     # source, but Thrasios and the engine can still dig for one (Arcane Signet, Talisman of Curiosity, Mox Amber with
@@ -112,6 +117,7 @@ def test_a_kinnan_engine_plan_is_handed_over_not_done():
     assert next_action(plan, s, [], [], "BlueFarm", None, lambda c, a, s: []).kind == "done"
 
 
+@pytest.mark.fallback_loop
 def test_the_kinnan_loop_logs_why_it_has_no_step():
     # row 443 without Spellskite: two hasty attackers for three opponents and no body the engine can cast. The
     # executor abandons with its reason in the decision record's turn_plan event (the live pilot handed the

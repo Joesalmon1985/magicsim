@@ -1,0 +1,435 @@
+"""The committed win executor's hands: a verified step (``win_search.Step``) as the engine's next action, and the prompts that
+step raises answered from it.
+
+``next_action`` turns the committed route into one priority decision. With an engine live it computes what the step costs in
+the engine's colourless mana (the generic part, {C}, and a colour maker's cost a coloured pip) and turns the engine over until
+the pool holds exactly that: the fuel is what the step needs, never a fixed number. Every payment is an explicit mana plan:
+the bridge's own auto-tap uses only {T} abilities, so Stonework Packbeast's {2} filter must be named, and a cancelled cast
+hides that card until the turn ends (runs/combo-audit/null-casts.md G2). An action without a payment carries ``auto_tap``,
+which clears a plan the bridge still holds (G1).
+
+``answer`` reads the prompt against the step that was issued: X, the card a search, copy or dig takes, what is sacrificed,
+colours, the ability picked, taxes. A prompt it does not know is left to the ordinary handlers.
+
+The commitment itself (when it starts, holds, replans and ends) is the coordinator's (``coordinator.win_step``).
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..generalist.core import choice_key
+from . import modules as M
+from . import resources as R
+from . import win_search as W
+
+TAPS_A_LOOP = 3                 # bridge decisions one engine cycle takes: tap, untap, let the untap resolve
+WAIT, ACT = "wait", "act"
+
+
+@dataclass
+class Act:
+    """One decision: the action, why, and the step it belongs to (None: an engine cycle or a wait)."""
+    action: dict
+    why: str
+    step: Any = None
+    colours: list = field(default_factory=list)     # what each colour prompt of this payment is answered with
+    ability: str = ""                               # text of the ability to pick when the permanent offers several
+    need: int = 0                                   # colourless mana the step waits for (the engine runs until then)
+
+
+def _norm(s: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+
+
+def _choice(ctx: Any, *, pid: str = "", name: str = "", actions: tuple = ()) -> dict | None:
+    for c in ctx.choices:
+        if pid and str(c.get("id")) != str(pid):
+            continue
+        if name and _norm(c.get("name")) != _norm(name):
+            continue
+        if actions and c.get("action") not in actions:
+            continue
+        return c
+    return None
+
+
+def _send(c: dict, plan: str | None) -> dict:
+    return {"choice": choice_key(c), "mana_plan": plan} if plan else {"choice": choice_key(c), "auto_tap": True}
+
+
+# ---- payments from a live engine ------------------------------------------------------------------------------------
+
+@dataclass
+class LivePay:
+    plan: str
+    need: int                       # colourless the pool must hold
+    colours: list
+
+
+def live_pay(pos: W.Pos, cost: str, x: int = 0, step: W.Step | None = None, reserve: int = 0) -> LivePay | None:
+    """``cost`` at ``x`` paid from the pool's colourless, a colour maker's filter a coloured pip, or (without one) the
+    coloured sources the search chose. ``reserve``: colourless that must stay (the next untap of a tapped engine)."""
+    k = R.parse(re.sub(r"\{[XY]\}", "", cost))
+    n_x = len(re.findall(r"\{X\}", cost, re.I))
+    generic = k.generic + n_x * x
+    pips = [p for p in k.pips if p != R.COLOURLESS]
+    colourless = len(k.pips) - len(pips)
+    words = Counter({c: n for c, n in pos.pool.items() if n > 0})
+    conv = pos.converter()
+    plan: list[str] = []
+    colours: list[str] = []
+    tail: list[str] = []
+    need = generic + colourless
+    if conv is not None:
+        c = M.converter(pos.rules(conv))
+        for p in pips:
+            have = next((s for s in sorted(p) if words.get(s, 0) > 0), None)
+            if have:
+                words[have] -= 1
+                tail.append(R.POOL_WORDS[have])
+                continue
+            plan += [str(conv.id)] + ["COLORLESS"] * c.cost
+            colours.append(sorted(p, key=lambda s: "GUWBR".index(s))[0])
+            need += c.cost
+    elif pips:
+        phyrexian = [m for m in re.findall(r"\{[WUBRG]/P\}", cost)]
+        pay = step.pay if step is not None and step.pay is not None else None
+        if pay is None or any(str(s.id).startswith("~") for s, _c in pay.taps) or (pos.any and not pay.taps):
+            bodies = {str(b.id) for b in pos.bf if b.is_creature}
+            pay = R.pay(R.Cost(tuple(pips), 0), pos.sources(), Counter({c: n for c, n in words.items() if c != "C"}),
+                        life=pos.life, floor=1, prefer=[s.key for s in pos.sources() if s.key not in bodies])
+        if pay is None and phyrexian and len(phyrexian) == len(pips):
+            pass                                    # the engine asks for the 2 life
+        elif pay is None or not pay.explicit:
+            return None
+        else:
+            tail = [w for w in pay.words if w != "COLORLESS"] + [e for e in pay.entries if e]
+            colours = list(pay.colours)
+    plan = ["COLORLESS"] * (generic + colourless) + plan + tail
+    return LivePay(",".join(plan), need + reserve, colours)
+
+
+# ---- the engine -----------------------------------------------------------------------------------------------------
+
+def tick(ctx: Any, pos: W.Pos, need: int, first: W.Step | None = None) -> Act | None:
+    """One action of the live engine towards ``need`` colourless."""
+    c_pool = pos.pool.get("C", 0)
+    if pos.rock == "bounce":
+        return _bounce_tick(ctx, pos, need)
+    perm = next((p for p in pos.bf if str(p.id) == pos.rock), None)
+    rock = M.untap_rock(pos.rules(perm)) if perm is not None else None
+    if rock is None:
+        return None
+    c = _choice(ctx, pid=pos.rock)
+    if c is None:
+        return None
+    if not perm.tapped:
+        # the engine lists both abilities of an untapped rock; a one-word plan makes the bridge take the first, the mana
+        a = _send(c, "COLORLESS")
+        return Act(a, f"engine: tap {perm.name} (pool {c_pool} of {need})", ability="add", need=need)
+    if c_pool >= rock.untap:
+        return Act(_send(c, ",".join(["COLORLESS"] * rock.untap)), f"engine: untap {perm.name} (pool {c_pool} of {need})",
+                   ability="untap", need=need)
+    # the first untap is paid as the search paid it: that payment left what the later steps need
+    pay = first.pay if first is not None and first.kind == "engine" and first.pay is not None else \
+        next(iter(W.pays(pos, "{%d}" % rock.untap, exclude=[str(perm.id)], ability=True)), None)
+    plan = R.plan_of(pay) if pay is not None else None
+    if not plan:
+        return None
+    return Act(_send(c, plan), f"engine: first untap of {perm.name}", ability="untap", colours=list(pay.colours), need=need)
+
+
+def _bounce_tick(ctx: Any, pos: W.Pos, need: int) -> Act | None:
+    """Cast the rock in hand, paid by the one in play, and return that one to hand with the bounce trigger."""
+    pair = W.bounce_pair(pos)
+    if pair is None:
+        return None
+    a, b = pair
+    c = _choice(ctx, name=a, actions=("cast",))
+    other = next((p for p in pos.bf if p.name == b), None)
+    if c is None or other is None:
+        return None
+    price = R.parse(W.cost_of(pos, a)).total
+    src = [s for s in pos.sources() if s.id == str(other.id)]
+    if src and not other.tapped:
+        plan = [src[0].entry] + ["COLORLESS"] * max(0, price - src[0].amount)
+    elif pos.pool.get("C", 0) >= price:
+        plan = ["COLORLESS"] * price
+    else:
+        pay = R.pay("{%d}" % price, pos.sources(), pos.pool, life=pos.life, floor=1)
+        plan = [R.plan_of(pay)] if pay is not None and R.plan_of(pay) else []
+        if not plan and price:
+            return None
+    return Act(_send(c, ",".join(plan)), f"engine: cast {a}, return {b} (pool {pos.pool.get('C', 0)} of {need})",
+               step=W.Step("bounce", a, picks=(b,)), need=need)
+
+
+def live(pos: W.Pos, step: W.Step) -> W.Pos:
+    q = pos.copy()
+    q.inf, q.rock = True, ("bounce" if step.kind == "bounce" else step.pid)
+    q._src = None
+    q.net = next((n for n, p, _r in W.engines(pos) if str(p.id) == step.pid), 1)
+    return q
+
+
+# ---- speeding the engine up -----------------------------------------------------------------------------------------
+
+def faster(pos: W.Pos, ahead: int) -> W.Step | None:
+    """A mana multiplier (Nyxbloom Ancient) or a copy of one worth casting now: what it costs the engine is less than
+    what it saves over ``ahead`` colourless still to make. They are the finish's tramplers too, so nothing is wasted."""
+    if pos.rock == "bounce":
+        return None
+    rock = next((M.untap_rock(pos.rules(p)) for p in pos.bf if str(p.id) == pos.rock), None)
+    if rock is None:
+        return None
+    m, b = pos.multiplier, pos.bonus
+    conv = pos.converter()
+    fee = M.converter(pos.rules(conv)).cost if conv is not None else 0
+    if conv is None:
+        return None
+    best = None
+    creature_only = pos.hate.noncreature_left < 90 or pos.hate.spells_left < 90
+    if pos.hate.spells_left < 90:
+        return None
+    for n in sorted(set(pos.hand)):
+        c = pos.card(n)
+        if not W.castable_now(pos, n) or (creature_only and "Creature" not in (c.get("types") or [])):
+            continue
+        k, picks = M.tap_multiplier(c.get("rules")), ()
+        if k <= 1:
+            cl = M.clone(c.get("rules"))
+            if cl is None or cl.cost or cl.theirs:
+                continue
+            t = next((p for p in pos.bf if M.tap_multiplier(pos.rules(p)) > 1 and W.may_copy(pos, cl, p)), None)
+            if t is None:
+                continue
+            k, picks = M.tap_multiplier(pos.rules(t)), (t.name,)
+        cost = R.parse(W.cost_of(pos, n))
+        price = cost.generic + fee * len(cost.pips)
+        now, then = M.engine_net(rock, b, m), M.engine_net(rock, b, m * k)
+        saved = ahead / now - ahead / then - price / now
+        if saved > 1 and (best is None or saved > best[0]):
+            best = (saved, W.Step("cast", n, cost=W.cost_of(pos, n), picks=picks))
+    return best[1] if best else None
+
+
+# ---- the next action ------------------------------------------------------------------------------------------------
+
+def next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
+    """The route's first step as an action now, or (None, why it is impossible)."""
+    first = route.steps[0]
+    if first.kind not in ("engine", "bounce"):
+        return _finite(ctx, pos, first, route.steps[1:])
+    q = live(pos, first)
+    if len(route.steps) < 2:
+        return None, "no step after the engine"
+    step = route.steps[1]
+    left = pos.lib_size if step.kind in ("draw", "dig") else 0
+    ahead = left * (R.parse(step.cost).total + (0 if pos.goldfish else 2 * pos.hate.draw_tax)) if step.kind == "draw" else \
+        18 * (R.parse(step.cost).total + 2) if step.kind == "dig" else 0
+    if step.kind in ("finish", "drawx"):
+        ahead = step.x
+    up = faster(q, ahead) if ahead else None
+    if up is not None and not (step.kind == "cast" and step.name == up.name):
+        step = up
+    got, why = _live_step(ctx, q, step, first)
+    if got is not None:
+        return got, ""
+    return None, why
+
+
+def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) -> tuple[Act | None, str]:
+    """``step`` once the pool pays it, else one engine action towards it."""
+    perm = next((p for p in q.bf if str(p.id) == q.rock), None)
+    kind = step.kind
+    if kind == "land":
+        c = _choice(ctx, name=step.name, actions=("land",))
+        return (Act(_send(c, None), f"play {step.name}", step), "") if c else (None, f"{step.name} is not offered")
+    if kind == "crack":
+        c = _choice(ctx, pid=step.pid)
+        return (Act(_send(c, None), f"crack {step.name}", step), "") if c else (None, f"{step.name} is not offered")
+    # an untapped engine needs nothing kept; a tapped one keeps its next untap, so a payoff never strands the loop
+    keep = 0
+    if perm is not None and perm.tapped and kind != "finish":
+        keep = M.untap_rock(q.rules(perm)).untap
+    x = step.x
+    pay = live_pay(q, step.cost, x, step, keep)
+    if pay is None:
+        return None, f"{step.label()}: its coloured cost cannot be paid"
+    if step.kind == "draw" and not q.goldfish:
+        pay.need += 2 * q.hate.draw_tax         # Smothering Tithe's tax is paid, so the table gets no mana to answer with
+    if q.pool.get("C", 0) < pay.need:
+        a = tick(ctx, q, pay.need, first)
+        return (a, "") if a is not None else (None, "the engine cannot be turned over")
+    if kind in ("cast", "drawx", "finish", "copy", "transmute", "bounce"):
+        c = _choice(ctx, name=step.name, actions=("cast", "commander")) or _choice(ctx, name=step.name)
+        text = "transmute" if kind == "transmute" else "cast"
+    else:
+        c = _choice(ctx, pid=step.pid)
+        text = step.text
+    if c is None:
+        return None, f"{step.label()}: the engine does not offer it"
+    return Act(_send(c, None if _own_mana(q, step) else pay.plan or None), step.label(), step, pay.colours, text), ""
+
+
+def _own_mana(pos: W.Pos, step: W.Step) -> bool:
+    """The activated permanent also makes mana: with a plan held the bridge would answer its ability prompt with that first
+    ability (Treasure Vault made {C} and stayed), so the prompt comes to us and the pool pays. A card in hand with an ability
+    beside its spell (transmute) is the same: with a plan the bridge takes the first entry, the spell."""
+    if step.kind == "transmute":
+        return True
+    p = next((p for p in pos.bf if step.pid and str(p.id) == step.pid), None)
+    if p is None:
+        return False
+    want = _norm(step.text)[:30]
+    for a in M.abilities(pos.rules(p)):
+        if want and want in _norm(a.text):
+            return False                    # ours is listed first: Enduring Vitality's granted ability comes after Kinnan's dig
+        if a.effect.lower().startswith("add "):
+            return True
+    return False
+
+
+def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None, str]:
+    if step.kind == "land":
+        c = _choice(ctx, name=step.name, actions=("land",))
+        return (Act(_send(c, None), f"play {step.name}", step), "") if c else (None, f"{step.name} is not offered")
+    if step.kind in ("crack", "loyalty", "activate"):
+        c = _choice(ctx, pid=step.pid)
+    else:
+        c = _choice(ctx, name=step.name, actions=("cast", "commander")) or _choice(ctx, name=step.name)
+    if c is None:
+        return None, f"{step.label()}: the engine does not offer it"
+    plan = R.plan_of(step.pay) if step.pay is not None and not _own_mana(pos, step) else None
+    text = {"transmute": "transmute", "cast": "cast"}.get(step.kind, step.text)
+    return Act(_send(c, plan), step.label(), step, list(step.pay.colours) if step.pay is not None else [], text), ""
+
+
+# ---- prompts --------------------------------------------------------------------------------------------------------
+
+COLOUR = {"W": "white", "U": "blue", "B": "black", "R": "red", "G": "green", "C": "colorless"}
+
+
+def _text(c: dict) -> str:
+    return str(c.get("description") or c.get("name") or c.get("text") or "").lower()
+
+
+def _by_name(ctx: Any, names: Any) -> dict | None:
+    for n in names:
+        if not n:
+            continue
+        for c in ctx.choices:
+            if _norm(c.get("name") or c.get("description")) == _norm(n):
+                return c
+    return None
+
+
+def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, str] | None:
+    """The answer to a prompt the last issued action raised, or None (not ours, or not understood). ``colours`` is
+    consumed as colour prompts are answered."""
+    step = act.step if act is not None else None
+    msg = (ctx.req.message or "")
+    low = msg.lower()
+    kind = ctx.kind
+    if kind == "amount":
+        if step is not None and step.x is not None and ("{x}" in low or "announce" in low or "value" in low):
+            hi = getattr(ctx.req.legal, "max", None)
+            x = step.x if hi is None else min(int(hi), step.x)
+            return {"amount": int(x)}, f"X={x}"
+        return None
+    if kind == "ask":
+        if re.match(r"pay \{(\d+)\}", low):
+            n = int(re.match(r"pay \{(\d+)\}", low).group(1))
+            # an inert table's Treasures answer nothing, and paying doubles the length of the draw
+            yes = pos.pool.get("C", 0) >= n and not pos.goldfish
+            return {"choice": "yes" if yes else "no"}, f"tax {{{n}}} {'paid from the engine' if yes else 'declined'}"
+        if "pay {x}" in low and step is not None and step.give:
+            n = re.search(r"\{(\d+)\}$", step.cost)          # the last part of its cost is the difference (_tutor_moves)
+            return {"choice": "yes"}, f"X={n.group(1) if n else 0} for {step.picks[0] if step.picks else 'it'}"
+        if "2 life" in low:
+            ok = pos.life > 4 and not (step is not None and step.kind == "draw")    # the engine needs no land untapped
+            return {"choice": "yes" if ok else "no"}, "2 life"
+        if re.search(r"copy|imprint|exile a nonartifact|discard a? ?land|search your library", low):
+            return {"choice": "yes"}, "the step's own choice"
+        return None
+    if not ctx.choices:
+        return None
+    if kind == "choose_ability" or low.startswith("choose spell or ability to play"):
+        want = _norm(act.ability if act is not None else "")
+        if want:
+            c = next((c for c in ctx.choices if want[:40] in _norm(_text(c))), None)
+            if c is None and want == "cast":
+                c = next((c for c in ctx.choices if "cast" in _text(c)), None)
+            if c is not None:
+                return {"choice": choice_key(c)}, f"ability: {want[:40]}"
+        if step is not None and any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
+            c = next((c for c in ctx.choices if "permanent" in _text(c)), None)
+            if c is not None:
+                return {"choice": choice_key(c)}, "return a permanent"
+        return None
+    if re.search(r"mana color|color of mana|which mana to produce|choose a? ?color", low):
+        want = colours.pop(0) if colours else "G"
+        for c in ctx.choices:
+            t = _text(c)
+            if COLOUR[want] in t or "{" + want.lower() + "}" in t:
+                return {"choice": choice_key(c)}, f"colour {COLOUR[want]}"
+        return None
+    if kind not in ("target", "choose_choice"):
+        return None
+    if "bottom" in low and "library" in low:
+        return {"choice": "no"}, "keep the top card: every card is drawn"
+    if "surveil" in low:
+        return {"choice": "no"}, "keep the top card: the line may need it"      # a drawn Hedge Maze buried the finisher
+    if step is None:
+        return None
+    if step.give and "sacrifice" in low:
+        c = _by_name(ctx, [step.give])
+        return ({"choice": choice_key(c)}, f"sacrifice {step.give}") if c else None
+    if step.name and "imprint" in low or ("exile" in low and "from your hand" in low):
+        c = _by_name(ctx, [W.imprint(pos)])
+        return ({"choice": choice_key(c)}, "imprint") if c else None
+    if "discard" in low and "land" in low:
+        return {"choice": choice_key(ctx.choices[0])}, "a land for Mox Diamond"
+    if step.kind != "bounce" and "nonland permanent" in low and any(M.spell_bounce(pos.rules(p)) for p in pos.bf) \
+            and any(_norm(it.get("name")) == _norm(step.name) for it in ctx.view.stack or []):      # not a clone's own choice
+        # Hullbreaker Horror's trigger on a step's spell: the blocker the kill needs gone, else an opponent's creature
+        theirs = [c for c in ctx.choices if c.get("controller")]
+        c = next((c for c in theirs if step.clear and str(c.get("id")) == step.clear), None) or \
+            next((c for c in theirs if c.get("toughness") is not None), None) or (theirs[0] if theirs else None)
+        if c is None:                   # the engine takes no refusal: the permanent of ours the line misses least
+            ours = sorted(ctx.choices, key=lambda c: (len(W.roles(pos.card(str(c.get("name"))))), c.get("toughness") is not None,
+                                                      str(c.get("name"))))
+            c = ours[0] if ours else None
+        return ({"choice": choice_key(c)}, f"returns {c.get('name')}") if c is not None else None
+    if step.kind == "dig":
+        c = _by_name(ctx, step.picks)
+        if c is not None:
+            return {"choice": choice_key(c)}, f"dig takes {c.get('name')}"
+        if any(c.get("target_type") == "permanent" for c in ctx.choices):
+            # a clone the dig put into play: never a second legend of ours, which would cost us the first
+            def worth(c: dict) -> tuple:
+                e = pos.card(str(c.get("name")))
+                return (not W.roles(e) & {"outlet", "converter"}, not W._has(pos, str(c.get("name")), "trample"),
+                        "Creature" not in (e.get("types") or []), -W._num(c.get("power")), str(c.get("name")))
+            mine = {p.name for p in pos.bf}
+            ok = [c for c in ctx.choices if not ("Legendary" in (pos.card(str(c.get("name"))).get("supertypes") or []) and c.get("name") in mine)]
+            c = min(ok, key=worth) if ok else None
+            return ({"choice": choice_key(c)}, f"copies {c.get('name')}") if c is not None else ({"choice": "no"}, "copies nothing")
+        # nothing the line waits for: a body that attacks, a trampler first
+        bodies = [c for c in ctx.choices if "Creature" in (pos.card(str(c.get("name"))).get("types") or [])
+                  and not W._no_body(pos.card(str(c.get("name")))) and not W._enters_as_copy(pos.card(str(c.get("name"))))]
+        bodies.sort(key=lambda c: (not W._has(pos, str(c.get("name")), "trample"), str(c.get("name"))))
+        return ({"choice": choice_key(bodies[0])}, f"dig takes {bodies[0].get('name')}") if bodies else ({"choice": "no"}, "dig takes nothing")
+    c = _by_name(ctx, step.picks)
+    if c is not None:
+        return {"choice": choice_key(c)}, f"{step.kind} takes {c.get('name')}"
+    if step.kind == "finish":
+        return {"choice": "no"}, "nothing to fetch"
+    return None
+
+
+__all__ = ["Act", "LivePay", "next_action", "answer", "live_pay", "tick", "faster", "live"]

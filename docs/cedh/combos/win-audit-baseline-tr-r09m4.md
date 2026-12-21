@@ -1,5 +1,8 @@
 # Independent win audit: summary
 
+Correction, 21 Dec 2026: with Hedge Maze entering tapped (data/combos/kinnan.json) Kinnan's certain wins are 4 of 14, not 4 of 15; the table below
+is as first measured.
+
 Games read: 24. Run time 13 s. Source: runs\tr-r09m4.
 This file holds counts only (no hands, libraries or per-deal lines). The positions are in the SPOILERS file next to it.
 

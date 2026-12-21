@@ -117,6 +117,7 @@ class AState:
     battlefield: frozenset[str] = frozenset()   # names of our permanents (non-mana ones included)
     creatures: int = 0
     tapped_bodies: int = 0            # our creatures that are tapped (they cannot attack: Kinnan's Finale attackers)
+    walls: tuple[int, ...] = ()       # untapped creatures of each living opponent, most first (kinnan.finale_reaches)
     artifacts: int = 0
     land_drop: bool = True
     life: int = 40

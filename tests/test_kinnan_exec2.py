@@ -11,6 +11,7 @@
 - K4 g05-74ad (Kinnan): Commandeer cast for its free cost under Lavinia, Azorius Renegade and countered.
 """
 
+import pytest
 import copy
 import json
 from pathlib import Path
@@ -60,6 +61,7 @@ def test_pool_filter_cost_reads_packbeast_and_signet():
     assert kn.pool_filter_cost(["{T}: Add {C}{C}{C}.", "{3}: Untap {this}."]) == 0
 
 
+@pytest.mark.fallback_loop
 def test_k1_finale_win_with_packbeast_is_run_by_csi_not_abandoned():
     """Row 178: pool 4, Finale in hand, both green lands tapped, Stonework Packbeast untapped. CSI keeps the loop
     (goal X + Packbeast's two activations), instead of 'no green for Finale's {G}{G}'."""
@@ -70,6 +72,7 @@ def test_k1_finale_win_with_packbeast_is_run_by_csi_not_abandoned():
     assert "abandon" not in json.dumps(json.loads(d.plan) if isinstance(d.plan, str) else d.plan or {}).lower()
 
 
+@pytest.mark.fallback_loop
 def test_k1_finale_is_paid_through_packbeast_from_the_pool():
     """Row 262 with the pool at 36: Finale X=32 from the pool, then each {G} as Packbeast's activation followed by
     its {2} from the pool, in that order (the player's _tap_order must not move the pool words first)."""
@@ -85,6 +88,7 @@ def test_k1_finale_is_paid_through_packbeast_from_the_pool():
     assert plan[32:] == [pack, "COLORLESS", "COLORLESS", pack, "COLORLESS", "COLORLESS"], plan[30:]
 
 
+@pytest.mark.fallback_loop
 def test_k1_cushion_loops_on_past_the_minimum_x_then_finale_at_large_x():
     """Joe's rule (19 Dec 2026, csi/cushion.py): with the engine running, the pool at 36 pays Finale's X=32, but the
     loop goes on until 250 colourless spare (after Packbeast's {2}{2} and Basalt's untap); then Finale is cast at
@@ -107,6 +111,7 @@ def test_k1_cushion_loops_on_past_the_minimum_x_then_finale_at_large_x():
     assert cush["stop"] == "cushion reached" and cush["finale_x"] == 293, cush
 
 
+@pytest.mark.fallback_loop
 def test_k1_cushion_stops_short_when_the_turn_has_no_interactions_left():
     """The cushion never makes the bridge's per-turn cap cut the turn off: with 60 interactions left the kill's own
     decisions (about 32 with the margin) leave no room for more Basalt cycles, so Finale is cast now at the X the
@@ -122,6 +127,7 @@ def test_k1_cushion_stops_short_when_the_turn_has_no_interactions_left():
     assert json.loads(d.plan)["cushion"]["stop"].startswith("interaction budget"), d.plan
 
 
+@pytest.mark.fallback_loop
 def test_k1_abandoned_loop_stops_making_mana():
     """Kinnan and Badgermole Cub tapped: two hasty attackers for three opponents, so the loop is abandoned and, with
     mana floating, the monolith's activations are vetoed (the reference pumped the pool to 32 at rows 178-262)."""

@@ -363,3 +363,371 @@ def note(ctx: Any, offer: ModuleOffer | None, req: Requirement | None = None, ve
 
 __all__ = ["Need", "ModuleOffer", "Requirement", "ping_outlet", "finale_x", "finale_x_cap", "check", "sisay_offer",
            "sisay_loops_offer", "kinnan_offer", "rogthras_offers", "restart_need", "note"]
+
+
+# ---- card roles, read from rules text (combo-execution brief: roles come from card properties, never a name) -------
+# Every parser takes the rules lines the bridge or the catalogue gives for a card, so an engine, colour maker, draw
+# outlet, tutor or finisher another deck plays is recognised without a new entry here. The win search (win_search.py)
+# composes them; an executor for another deck asks the same functions.
+import re as _re
+from functools import lru_cache as _lru_cache
+
+_COST_TOKEN = (r"(?:\{[^}]+\}|sacrifice [^,:.]+|pay \d+ life|discard [^,:.]+|exile [^,:.]+|"
+               r"tap an untapped [^,:.]+ you control|remove [^,:.]+|return [^,:.]+|[+\-\u2212]?[xX\d]+)")
+_ABILITY = _re.compile(r"^\s*(?:<i>.*?</i>\s*)?(?:[A-Z][A-Za-z' ]+\s*&mdash;\s*)?(" + _COST_TOKEN +
+                       r"(?:(?:, | )?" + _COST_TOKEN + r")*)\s*:\s*(.+)$", _re.I | _re.S)
+_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}
+
+
+@dataclass(frozen=True)
+class Ability:
+    """One activated ability: its mana cost, the other costs, its effect."""
+    mana: str
+    tap: bool
+    sac: bool
+    extra: str                      # costs besides mana, {T} and sacrificing the source ('' none)
+    effect: str
+    text: str
+
+    @property
+    def generic(self) -> int:
+        return sum(int(x) for x in _re.findall(r"\{(\d+)\}", self.mana))
+
+
+def _clean(r: Any) -> str:
+    return _re.sub(r"<br>|<i>|</i>|&bull", " ", str(r)).strip()
+
+
+@_lru_cache(maxsize=4096)
+def _abilities(rules: tuple) -> tuple:
+    out = []
+    for r in rules:
+        t = _clean(r)
+        m = _ABILITY.match(t)
+        if not m:
+            continue
+        cost, eff = m.group(1), m.group(2).strip()
+        mana = "".join(s for s in _re.findall(r"\{[^}]+\}", cost) if s.upper() not in ("{T}", "{Q}", "{THIS}"))
+        low = cost.lower()
+        sac = bool(_re.search(r"sacrifice (\{this\}|this|it)", low))
+        rest = _re.sub(r"\{[^}]+\}|sacrifice (\{this\}|this \w+|this|it)|[, ]", "", low)
+        out.append(Ability(mana, "{t}" in low, sac, rest, eff, t))
+    return tuple(out)
+
+
+def abilities(rules: Iterable[Any]) -> tuple:
+    return _abilities(tuple(str(r) for r in rules or ()))
+
+
+@dataclass(frozen=True)
+class Rock:
+    """A permanent that taps for a fixed amount of mana and untaps for generic mana: the body of a mana engine."""
+    makes: str                      # the symbols one tap makes: 'CCC'
+    untap: int
+
+
+def untap_rock(rules: Iterable[Any]) -> Rock | None:
+    makes, untap = "", None
+    for a in abilities(rules):
+        low = a.effect.lower()
+        if a.tap and not a.mana and not a.sac and not a.extra and low.startswith("add {"):
+            syms = "".join(_re.findall(r"\{([WUBRGC])\}", a.effect.split(".")[0]))
+            makes = syms if len(syms) > len(makes) else makes
+        elif not a.tap and not a.sac and not a.extra and _re.match(r"untap (\{this\}|this|it)(?!\w)", low) and a.mana \
+                and not _re.search(r"\{[WUBRGC]", a.mana):
+            untap = a.generic
+    return Rock(makes, untap) if makes and untap is not None else None
+
+
+def tap_bonus(rules: Iterable[Any]) -> int:
+    """Mana added each time we tap a nonland permanent for mana (Kinnan)."""
+    return sum(1 for r in rules or () if _re.search(
+        r"whenever you tap a (nonland )?permanent for mana, add (one|an additional) mana", _clean(r).lower()))
+
+
+def tap_multiplier(rules: Iterable[Any]) -> int:
+    """What our taps for mana are multiplied by: 3 for 'it produces three times as much', else 1."""
+    for r in rules or ():
+        low = _clean(r).lower()
+        if _re.search(r"if you tap a permanent for mana, it produces three times as much", low):
+            return 3
+        if _re.search(r"if you tap a permanent for mana, it produces twice as much", low):
+            return 2
+    return 1
+
+
+def engine_net(rock: Rock | None, bonus: int, multiplier: int) -> int:
+    """Mana one tap-and-untap of ``rock`` nets under our tap bonuses and multipliers (0 or less: no engine)."""
+    if rock is None:
+        return 0
+    return len(rock.makes) * multiplier + bonus - rock.untap
+
+
+@dataclass(frozen=True)
+class Converter:
+    """Turns generic mana into coloured mana: ``repeat`` without tapping (Stonework Packbeast), or once by
+    sacrificing itself for X Treasures (Treasure Vault, ``treasures``: X costs ``cost`` times X)."""
+    cost: int
+    repeat: bool = True
+    treasures: bool = False
+    colours: str = "WUBRG"
+    land: bool = False
+
+
+def converter(rules: Iterable[Any]) -> Converter | None:
+    for a in abilities(rules):
+        low = a.effect.lower()
+        if not a.tap and not a.sac and not a.extra and a.generic and not _re.search(r"\{[WUBRG]", a.mana):
+            if _re.match(r"add one mana of any colou?r\b", low):
+                return Converter(a.generic)
+            m = _re.match(r"add \{([wubrg])\}\.?$", low)
+            if m:
+                return Converter(a.generic, colours=m.group(1).upper())
+        if a.sac and "{x}" in a.mana.lower() and _re.search(r"create x treasure tokens", low):
+            return Converter(a.mana.lower().count("{x}"), repeat=False, treasures=True)
+    return None
+
+
+@dataclass(frozen=True)
+class DrawOutlet:
+    """A mana sink that draws: an ability without {T} (``cost`` a card), or a spell whose X draws (``x_per_card``)."""
+    cost: str
+    everyone: bool = False          # each player draws
+    asks: bool = False              # the ability asks something each time (Thrasios' scry)
+    x_per_card: int = 0             # X a card: Wan Shi Tong draws half X when he enters
+    text: str = ""
+
+
+def draw_outlet(rules: Iterable[Any]) -> DrawOutlet | None:
+    for a in abilities(rules):
+        low = a.effect.lower()
+        if a.tap or a.sac or a.extra or not a.mana:
+            continue
+        if _re.match(r"draw (a|two|three|one) cards?\.?$", low):
+            return DrawOutlet(a.mana, text=a.text)
+        if _re.match(r"each player draws a card\.?$", low):
+            return DrawOutlet(a.mana, everyone=True, text=a.text)
+        if "reveal the top card of your library" in low and "draw a card" in low:
+            return DrawOutlet(a.mana, asks="scry" in low, text=a.text)
+    text = " ".join(_clean(r) for r in rules or ()).lower()
+    m = _re.search(r"enters, .*?draw (half )?x cards", text)
+    if m:
+        return DrawOutlet("{X}", x_per_card=2 if m.group(1) else 1)
+    return None
+
+
+@dataclass(frozen=True)
+class Digger:
+    """'Look at the top N cards ... put a creature card from among them onto the battlefield' with the rest put on the
+    bottom: repeated with unbounded mana it reaches every card it may take."""
+    cost: str
+    look: int
+    not_subtype: str = ""
+    text: str = ""
+
+
+def digger(rules: Iterable[Any]) -> Digger | None:
+    for a in abilities(rules):
+        m = _re.search(r"look at the top (\w+) cards of your library\. you may put an? (?:non-(\w+) )?creature card from "
+                       r"among them onto the battlefield\. put the rest on the bottom", a.effect.lower())
+        if m and a.mana and not a.tap and not a.sac and not a.extra:
+            return Digger(a.mana, _WORDS.get(m.group(1), 1), (m.group(2) or "").capitalize(), a.text)
+    return None
+
+
+@dataclass(frozen=True)
+class Tutor:
+    """A search of our library. ``mode``: 'spell', 'enters' (a creature's trigger), 'ability' (activated: Moonsilver
+    Key), 'transmute', 'loyalty'. ``want``: predicates on the card found (types, colour, a mana ability, nonhuman,
+    subtypes). ``mv``: None any, 'X' up to the X paid, 'same' this card's, or an exact number. ``dest``: 'hand' or
+    'battlefield'. ``give``: what is sacrificed ('artifact', 'land', '')."""
+    mode: str
+    cost: str = ""
+    types: tuple = ()
+    colour: str = ""
+    mana_ability: bool = False
+    basic: bool = False
+    not_subtype: str = ""
+    mv: Any = None
+    dest: str = "hand"
+    give: str = ""
+    difference: bool = False        # Transmute Artifact: the mana value difference is paid as {X}
+    tap: bool = False
+    text: str = ""
+
+    def finds(self, card: dict[str, Any] | None, x: int = 10 ** 6, own_mv: int = 0) -> bool:
+        if not card:
+            return False
+        types = set(card.get("types") or [])
+        rules = card.get("rules") or []
+        if self.mana_ability:
+            basic = "Basic" in (card.get("supertypes") or [])
+            has = any(a.effect.lower().startswith("add ") for a in abilities(rules))
+            return ("Artifact" in types and has) or ("Land" in types and basic)
+        if self.types and not set(self.types) & types:
+            return False
+        if self.colour and self.colour not in card_colours(card):
+            return False
+        if self.not_subtype and self.not_subtype in (card.get("subtypes") or []):
+            return False
+        v = int(card.get("mana_value") or 0)
+        if self.mv == "X":
+            return v <= x
+        if self.mv == "same":
+            return v == own_mv
+        if isinstance(self.mv, int):
+            return v == self.mv
+        return True
+
+
+def card_colours(card: dict[str, Any] | None) -> frozenset:
+    """A card's colours: its mana cost's, none for devoid."""
+    if any(_clean(r).lower().startswith("devoid") for r in (card or {}).get("rules") or []):
+        return frozenset()
+    return frozenset(c for c in "WUBRG" if _re.search(r"\{[^}]*" + c + r"[^}]*\}", str((card or {}).get("mana_cost") or "")))
+
+
+_COLOUR_NAMES = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+_SEARCH = _re.compile(r"search your library (?:and/or graveyard )?for an? (.*?)card(.*?)(?:, |\. )(.*)$", _re.S)
+
+
+def _search(text: str, mode: str, cost: str, whole: str, tap: bool = False) -> Tutor | None:
+    m = _SEARCH.search(text)
+    if not m:
+        return None
+    what, limit, rest = m.group(1), m.group(2), m.group(3)
+    if mode != "transmute" and "same mana value" not in limit and not what.strip() and not limit.strip():
+        types: tuple = ()
+    else:
+        types = tuple(t.capitalize() for t in ("artifact", "creature", "enchantment", "land", "instant", "sorcery")
+                      if _re.search(r"(?<!non)\b" + t, what))
+    colour = next((s for w, s in _COLOUR_NAMES.items() if w in what), "")
+    nots = _re.search(r"non-(\w+)", what)
+    mv: Any = None
+    if "same mana value" in limit:
+        mv = "same"
+    elif "mana value x or less" in limit:
+        mv = "X"
+    else:
+        n = _re.search(r"mana value (\d+)$", limit.strip())
+        mv = int(n.group(1)) if n else None
+        if mv is None and "mana value" in limit:
+            return None                     # a limit not understood is no tutor
+    dest = "battlefield" if "onto the battlefield" in rest or "onto the battlefield" in limit else "hand"
+    if dest == "hand" and "into your hand" not in rest and "into your hand" not in limit:
+        return None                         # to the top of the library or the graveyard: not found this turn
+    given = _re.search(r"(?:additional cost to cast this spell, |^|[.\s])sacrifice an? (artifact|land|creature)(?=[.\s])",
+                       "" if "bargain" in whole else whole)
+    give = given.group(1) if given else ""
+    return Tutor(mode, cost, types, colour, "with a mana ability" in limit, "basic land" in limit,
+                 (nots.group(1).capitalize() if nots else ""), mv, dest, give, "you may pay {x}" in whole, tap, whole[:80])
+
+
+def tutors(card: dict[str, Any] | None) -> tuple:
+    """Every way this card searches the library for a card we can use this turn."""
+    if not card:
+        return ()
+    return _tutors(str(card.get("mana_cost") or ""), tuple(card.get("types") or []),
+                   tuple(str(r) for r in card.get("rules") or []))
+
+
+@_lru_cache(maxsize=2048)
+def _tutors(cost: str, types: tuple, rules: tuple) -> tuple:
+    texts = [_clean(r) for r in rules]
+    whole = " ".join(texts).lower()
+    if "discard a card at random" in whole:
+        return ()                               # Gamble: the card found may be the one discarded
+    out = []
+    spell = bool({"Instant", "Sorcery"} & set(types))
+    for t in texts:
+        low = t.lower()
+        if "search your library" not in low:
+            continue
+        m = _re.match(r"transmute ((?:\{[^}]+\})+)", low)
+        if m:
+            got = _search(low.replace("same mana value as this card", "same mana value"), "transmute", m.group(1).upper(), low)
+            if got:
+                out.append(got)
+            continue
+        ab = abilities([t])
+        if ab:
+            a = ab[0]
+            if a.mana and not a.extra:
+                got = _search(a.effect.lower(), "ability", a.mana, low, a.tap)
+            elif _re.match(r"^[-\u2212]x$", a.extra):
+                got = _search(a.effect.lower(), "loyalty", "", low)
+            else:
+                got = None
+            if got:
+                out.append(got)
+            continue
+        if spell:
+            got = _search(low, "spell", cost, whole)
+        elif _re.search(r"when \{this\} enters", low):
+            got = _search(low, "enters", cost, low)
+        else:
+            got = None
+        if got:
+            out.append(got)
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class Finisher:
+    """A spell that gives our creatures +X/+X and haste from ``min_x`` on, and may put a creature onto the
+    battlefield first (Finale of Devastation)."""
+    cost: str
+    min_x: int
+    fetches: bool = False
+
+
+def finisher(card: dict[str, Any] | None) -> Finisher | None:
+    if not card or not {"Instant", "Sorcery"} & set(card.get("types") or []):
+        return None
+    whole = " ".join(_clean(r) for r in card.get("rules") or []).lower()
+    m = _re.search(r"if x is (\d+) or more, creatures you control get \+x/\+x and gain haste", whole)
+    if not m:
+        return None
+    return Finisher(str(card.get("mana_cost") or ""), int(m.group(1)),
+                    bool(_re.search(r"for a creature card with mana value x or less and put it onto the battlefield", whole)))
+
+
+@dataclass(frozen=True)
+class Clone:
+    """A permanent that enters (or becomes, for ``cost``) a copy: ``of`` the types it may copy (empty: any nonland
+    permanent), ``theirs`` only an opponent's."""
+    of: tuple = ()
+    theirs: bool = False
+    creature: bool = True           # the copy of a creature is a creature that can attack
+    cost: str = ""                  # an activated copy (Mirage Mirror), '' for one that enters as a copy
+
+
+def clone(rules: Iterable[Any]) -> Clone | None:
+    for r in rules or ():
+        low = _clean(r).lower()
+        m = _re.search(r"you may have \{this\} enter as a copy of (?:any|a|an) (.+?)(?: on the battlefield|, except|\.|$)", low)
+        cost = ""
+        if not m:
+            m = _re.match(r"((?:\{[^}]+\})+): \{this\} becomes a copy of target (.+?) until end of turn", low)
+            if m:
+                cost, what = m.group(1).upper(), m.group(2)
+            else:
+                continue
+        else:
+            what = m.group(1)
+        theirs = "an opponent controls" in low
+        types = tuple(t.capitalize() for t in ("artifact", "creature", "enchantment", "land") if _re.search(r"(?<!non)" + t, what))
+        return Clone(types, theirs, "loses all other card types" not in low, cost)
+    return None
+
+
+def spell_bounce(rules: Iterable[Any]) -> bool:
+    """'Whenever you cast a spell, choose up to one: ... return target nonland permanent to its owner's hand'
+    (Hullbreaker Horror): one permanent returned a spell cast."""
+    low = " ".join(_clean(r) for r in rules or ()).lower()
+    return "whenever you cast a spell" in low and "return target nonland permanent to its owner's hand" in low
+
+
+def untap_all(card: dict[str, Any] | None) -> bool:
+    return bool(card) and any(_re.match(r"untap all (nonland )?permanents you control\.?$", _clean(r).lower())
+                              for r in card.get("rules") or [])

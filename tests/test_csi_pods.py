@@ -1,6 +1,7 @@
 """Replay tests from the four-deck pod rounds (brief strategy-planner-pods-v1): positions only a pod produces
 (opposing stax, a long Kinnan loop under opposing interaction)."""
 
+import pytest
 import json
 from pathlib import Path
 
@@ -28,6 +29,7 @@ def _row(key):
     return r, req
 
 
+@pytest.mark.fallback_loop
 def test_kinnan_loop_measures_the_pool_afresh_once_finale_is_found():
     # pod round 1 g02-230e row 487: sixteen Thrasios draws held the pool at 6-7; once Finale of Devastation was drawn
     # the build-up for X=34 from 3, 4, 5 read as 'three untaps without growth', the loop stopped and the staple spent

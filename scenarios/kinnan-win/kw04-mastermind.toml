@@ -1,0 +1,21 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "The outlet draws for every player and costs {U}: Packbeast makes the blue"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Stonework Packbeast", "Faerie Mastermind", "Forest"]
+life = 40
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 33
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 21
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]

@@ -1,6 +1,7 @@
 """Fixes from the first Blue Farm line bench (LEL-001, bench b1, b2) and the lel-dev40a gate, replayed from the recorded
 decisions (tests/fixtures/bench-b1-bluefarm.json)."""
 
+import pytest
 import json
 
 from tests.test_csi import ROOT, _pick, csi_agent
@@ -456,6 +457,7 @@ def _kinnan_agent():
     return a
 
 
+@pytest.mark.fallback_loop
 def test_csi_runs_the_kinnan_loop_to_finale_keeping_the_attackers():
     # bench k2 kb-l1-finale: the reference's executor stopped the loop at 32 of 39, Finale X=39 tapped both dorks
     # and two attackers killed two of three opponents. CSI loops to X=40 and pays {G}{G} from lands.

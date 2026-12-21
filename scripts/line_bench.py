@@ -55,9 +55,11 @@ AGENT = {"bluefarm": "configs/agents/csi-001.toml"}
 SEAT_ORDER = ("bluefarm", "kinnan", "sisay", "rogthras")
 
 
-def load_scenarios(deck: str, only: str | None = None) -> list[dict]:
+def load_scenarios(deck: str, only: str | None = None, folder: str | None = None) -> list[dict]:
+    """The deck's scenarios (``scenarios/<deck>``), or those of ``folder`` (the combo audit's positions, one file prefix
+    per deck: select them with ``only``)."""
     out = []
-    for path in sorted((ROOT / "scenarios" / deck).glob("*.toml")):
+    for path in sorted((ROOT / folder if folder else ROOT / "scenarios" / deck).glob("*.toml")):
         with path.open("rb") as f:
             sc = tomllib.load(f)
         sc.setdefault("id", path.stem)
@@ -72,9 +74,85 @@ def load_scenarios(deck: str, only: str | None = None) -> list[dict]:
     return out
 
 
+# A position may name a card its owner's deck does not hold ("a creature that can block", an opponent's Deafening Silence),
+# but the engine places only cards of the seat's own deck, and starts no game otherwise. For an inert seat the bench plays a
+# copy of its deck in which cards no position uses make room for those cards; the decks under decks/ are never changed. The
+# blocker stand-in becomes a creature a deck may hold any number of.
+STAND_IN = "Memnite"
+BODY = "Persistent Petitioners"         # 1/3, its ability needs mana an inert seat never spends
+
+
+def _foreign(names: list, seat: str) -> set:
+    """Cards outside the colours of the seat's deck (a clone's copy of another player's legend): no deck of
+    that seat may hold them, so a creature body stands in."""
+    from commander_lab.catalogue import Catalogue
+    cat = Catalogue.load(ROOT / "data" / "catalogue" / "lab-decks-v1.json")
+
+    def colours(n: str) -> set:
+        return set((cat.get(n) or {}).get("color_identity") or [])
+    deck = next(d for d, s in PILOT.items() if s == seat)
+    lines = (ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt").read_text(encoding="utf-8").splitlines()
+    own = set().union(*(colours(re.sub(r"^\d+ ", "", ln).split(" (")[0].strip()) for ln in lines if ln[:1].isdigit()))
+    return {n for n in set(names) if own and not colours(n) <= own}
+
+
+def _bodies(pos: dict, seat: str) -> dict:
+    off = _foreign(pos.get("battlefield") or [], seat)
+    if off:
+        print(f"note: {seat}: {', '.join(sorted(off))} outside its colours, a creature stands in", flush=True)
+        pos = dict(pos, **{z: [STAND_IN if n in off else n for n in pos.get(z) or []] for z in ("battlefield", "tapped") if z in pos})
+    if pos.get("tapped"):
+        # a land that enters tapped by its own text is placed tapped; the engine refuses to tap it again
+        from commander_lab.catalogue import Catalogue
+        cat = Catalogue.load(ROOT / "data" / "catalogue" / "lab-decks-v1.json")
+        text = {n: " ".join(str(r) for r in (cat.get(n) or {}).get("rules") or []) for n in set(pos["tapped"])}
+        pos = dict(pos, tapped=[n for n in pos["tapped"] if "enters tapped" not in text[n]])
+    if STAND_IN not in (pos.get("battlefield") or []):
+        return pos
+    names = [BODY if n == STAND_IN else n for n in pos["battlefield"]]
+    room = 60                           # of 98 cards; the scenario's own number is noted when it is larger
+    if names.count(BODY) > room:
+        print(f"note: {seat}: {names.count(BODY)} blockers asked, {room} placed (a deck holds no more)", flush=True)
+        names = [n for n in names if n != BODY] + [BODY] * room
+    tapped = [BODY if n == STAND_IN else n for n in pos.get("tapped") or []]
+    tapped = [n for n in tapped if n != BODY] + [BODY] * min(tapped.count(BODY), names.count(BODY))
+    return dict(pos, battlefield=names, tapped=tapped)
+
+
+def seat_decks(scenarios: list[dict], pilot: str, out_dir: Path) -> dict[str, str]:
+    """{seat: path} of the inert seats' bench decks that had to make room for a position's cards."""
+    out = {}
+    for deck, seat in PILOT.items():
+        if seat == pilot:
+            continue
+        used, want = set(), {}
+        lines = (ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt").read_text(encoding="utf-8").splitlines()
+        name = {i: re.sub(r"^\d+ ", "", ln).split(" (")[0].strip() for i, ln in enumerate(lines) if ln[:1].isdigit()}
+        for sc in scenarios:
+            pos = _bodies(sc["position"].get(seat) or {}, seat)
+            cards = [n for z in ("battlefield", "hand", "graveyard", "exile", "library_top") for n in pos.get(z) or []]
+            used |= set(cards)
+            for n in set(cards) - set(name.values()):
+                want[n] = max(want.get(n, 0), cards.count(n))
+        if not want:
+            continue
+        start = next(i for i, ln in enumerate(lines) if ln.strip() == "Deck")
+        free = [i for i in name if i > start and name[i] not in used and lines[i].startswith("1 ")]
+        need = sum(want.values())
+        assert len(free) >= need, f"{seat}: no room for {need} cards"
+        gone = set(free[-need:])
+        text = [ln for i, ln in enumerate(lines) if i not in gone] + [f"{k} {n}" for n, k in sorted(want.items())]
+        p = out_dir / f"{deck}-bench.txt"
+        p.write_text("\n".join(text) + "\n", encoding="utf-8")
+        out[seat] = str(p).replace("\\", "/")
+    return out
+
+
 def position_text(sc: dict, pilot: str) -> str:
     lines = [f"# {sc['id']}: {sc.get('note', '')}"]
     for seat, pos in sc["position"].items():
+        if seat != pilot:
+            pos = _bodies(pos, seat)
         lines.append(f"[{seat}]")
         if seat == pilot:
             lines.append("start = yes")
@@ -108,6 +186,9 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
         p = pos_dir / f"{sc['id']}.txt"
         p.write_text(position_text(sc, pilot), encoding="utf-8")
         files.append(str(p).replace("\\", "/"))
+    for seat, path in seat_decks(scenarios, pilot, out_dir).items():
+        old = next(d for d, n in PILOT.items() if n == seat)
+        text = text.replace(f'"decks/benchmark/cedh-pod-v1/{old}.txt"', json.dumps(path))
     limit = max(int(sc.get("own_turns", 1)) for sc in scenarios)
     head = ("[game]\n"
             f"max_turns = {4 * limit}\n"
@@ -126,7 +207,7 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
 
 
 def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, recording: str,
-        port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500) -> None:
+        port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500, seed: int = 4242) -> None:
     out_dir = ROOT / "runs" / f"bench-{label}-configs"
     cfg = bench_config(deck, scenarios, out_dir, agent, recording, interactions, max_decisions)
     shards = max(1, min(shards, MAX_SHARDS, len(scenarios)))
@@ -138,7 +219,7 @@ def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, r
             env["COMMANDER_LAB_SHARD"] = f"{k}/{shards}"
         log = open(ROOT / "runs" / f"bench-{label}-{k}.log", "w", encoding="utf-8")
         cmd = [PY, "-m", "commander_lab", "sim", "--config", str(cfg), "--games", str(len(scenarios)),
-               "--run-id", f"bench-{label}", "--seed", "4242"]
+               "--run-id", f"bench-{label}", "--seed", str(seed)]
         procs.append((k, subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT), log))
         print(f"{time.strftime('%H:%M:%S')} started shard {k + 1}/{shards} ({len(scenarios)} scenarios)", flush=True)
         time.sleep(4)
@@ -279,6 +360,7 @@ def main() -> None:
     ap.add_argument("--deck", default="bluefarm", choices=SEAT_ORDER)
     ap.add_argument("--label", required=True)
     ap.add_argument("--only", help="comma-separated scenario id substrings or line ids")
+    ap.add_argument("--dir", help="folder of scenario files relative to the repository (default scenarios/<deck>)")
     ap.add_argument("--shards", type=int, default=4)
     ap.add_argument("--agent-config", help="the pilot's agent config (default: the deck's current pilot)")
     ap.add_argument("--recording", default="full", choices=("full", "training", "benchmark", "minimal"))
@@ -288,13 +370,14 @@ def main() -> None:
     ap.add_argument("--interactions", type=int, default=750,
                     help="bridge_max_interactions_per_turn (3000 in the training configs)")
     ap.add_argument("--max-decisions", type=int, default=1500, help="max_decisions_per_seat")
+    ap.add_argument("--seed", type=int, default=4242, help="the libraries' order and the engine's random numbers")
     args = ap.parse_args()
     globals()["PORT_BASE"] = args.port_base
     if not args.summary_only:
-        scenarios = load_scenarios(args.deck, args.only)
+        scenarios = load_scenarios(args.deck, args.only, args.dir)
         assert scenarios, "no scenarios selected"
         run(args.deck, args.label, scenarios, args.shards, args.agent_config or AGENT.get(args.deck,
-            "configs/agents/cca-001.toml"), args.recording, args.port_base, args.interactions, args.max_decisions)
+            "configs/agents/cca-001.toml"), args.recording, args.port_base, args.interactions, args.max_decisions, args.seed)
     res = summarise(args.deck, args.label)
     text = table(res)
     (ROOT / "runs" / f"bench-{args.label}.md").write_text(text + "\n", encoding="utf-8")

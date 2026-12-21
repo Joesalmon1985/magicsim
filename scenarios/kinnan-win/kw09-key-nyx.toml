@@ -1,0 +1,22 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Moonsilver Key finds the engine rock under Nyxbloom Ancient"
+
+[position.Kinnan]
+battlefield = ["Nyxbloom Ancient", "Prophet of Distortion", "Forest", "Island", "Breeding Pool"]
+hand = ["Moonsilver Key"]
+life = 40
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]

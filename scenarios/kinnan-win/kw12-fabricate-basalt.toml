@@ -1,0 +1,22 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Grim Monolith alone is no engine with Kinnan: Fabricate finds Basalt"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Grim Monolith", "Mox Amber", "Prophet of Distortion", "Hedge Maze", "Rejuvenating Springs", "Tropical Island", "Waterlogged Grove"]
+hand = ["Fabricate", "Dramatic Reversal", "Yavimaya Coast"]
+life = 40
+tapped = ["Grim Monolith"]
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite"]

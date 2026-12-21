@@ -15,6 +15,7 @@ and Kinnan attacked for 2.
 
 from __future__ import annotations
 
+import pytest
 import copy
 import inspect
 import json
@@ -55,6 +56,7 @@ def _me(row):
     return next(p for p in row["observation"]["board"] if p.get("is_you"))
 
 
+@pytest.mark.fallback_loop
 def test_c145_114_a_thrasios_draw_keeps_its_two_tithe_taxes_in_the_pool():
     """Row 114: pool 7, Basalt tapped (its untap 3 kept): the recorded draw spent 4 and left nothing for the two {2}
     Tithe taxes the draw triggers. Now the loop first grows the pool to 4 + 4 + 3."""
@@ -112,6 +114,7 @@ def test_tax_amount_reads_only_opposing_pay_prompts():
     assert cushion.tax_amount(NS(kind="ask", req=NS(message="Sacrifice a creature?"), view=NS(stack=stack, me=NS(name="Kinnan")))) is None
 
 
+@pytest.mark.fallback_loop
 def test_c145_435_the_engine_on_the_battlefield_runs_the_dig_not_the_advisers():
     """Row 435: Basalt untapped, pool 0, Finale in hand, 67 cards in the library. Recorded: Simic Signet by the ramp
     adviser (the card model saw no engine). Now CSI taps Basalt toward the next Thrasios draw (the deck is drawn
@@ -143,6 +146,7 @@ def _drawn(pool=120, signet=False):
     return row
 
 
+@pytest.mark.fallback_loop
 def test_c145_433_with_the_deck_drawn_green_first_then_finale_at_x_100():
     """Row 433's board with the library drawn and 120 floating: Mana Confluence is the one untapped green source, so
     the engine's colourless casts Simic Signet for Finale's {G}{G}; with the Signet out, Finale at X = 100 (not the
@@ -171,6 +175,7 @@ def test_c145_438_no_rhystic_study_on_the_kill_turn():
     assert _pick(row, d) != "Rhystic Study", d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_the_dig_and_the_x_100_build_stop_on_wall_time_before_the_stall_watchdog():
     """Bench drawall-k3: 70 Thrasios draws took 618 s and the runner's stall watchdog (5 minutes in the goldfish and
     pod configs) cut the game off before the kill. The dig stops at kinnan_dig_seconds and, past
@@ -191,6 +196,7 @@ def test_the_dig_and_the_x_100_build_stop_on_wall_time_before_the_stall_watchdog
     assert 10 <= a.memory.__dict__["csi_kinnan"]["x"] < 100, a.memory.__dict__["csi_kinnan"]
 
 
+@pytest.mark.fallback_loop
 def test_exact_replay_mode_counts_interactions_not_seconds(monkeypatch):
     """tr-r07live0013 g01: the dig stopped on wall time ("100 s of this turn spent") one decision apart in two runs of
     the same seed, and the games diverged. With COMMANDER_LAB_DETERMINISTIC=1 seconds no longer stop the dig or the

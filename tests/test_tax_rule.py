@@ -12,6 +12,7 @@ On these three rows the planned plays need the mana (Tezzeret the Seeker for Bas
 
 from __future__ import annotations
 
+import pytest
 import copy
 import inspect
 import json
@@ -87,6 +88,7 @@ def test_on_an_opponents_turn_only_held_instants_are_kept():
     assert d.params == {"choice": "yes"}, d.rationale
 
 
+@pytest.mark.fallback_loop
 def test_g5_kinnan2_163_basalt_with_the_land_drop_before_packbeast():
     """Breeding Pool and City of Brass untapped, Scalding Tarn and Elvish Spirit Guide in hand: Basalt Monolith is
     castable (the engine offered it). Recorded: Stonework Packbeast by the ramp adviser. Now kinnan_dev plays the land

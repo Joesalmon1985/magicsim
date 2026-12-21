@@ -1,0 +1,23 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "no trampler or flyer left: Hullbreaker Horror returns a blocker a spell"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Island", "Breeding Pool"]
+hand = []
+exile = ["Birds of Paradise", "Colossal Skyturtle", "Consecrated Sphinx", "Drift of Phantasms", "Faerie Mastermind", "Gilded Drake", "Nyxbloom Ancient", "Subtlety", "Wan Shi Tong, Librarian"]
+life = 40
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
