@@ -1,0 +1,22 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Trophy Mage finds Basalt, then the deck is drawn past eight blockers each"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Prophet of Distortion", "Forest", "Island", "Breeding Pool", "Command Tower", "Tropical Island", "Sol Ring"]
+hand = ["Trophy Mage"]
+life = 40
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]

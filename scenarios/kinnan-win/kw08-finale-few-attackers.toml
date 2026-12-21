@@ -1,0 +1,21 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Finale in hand, one opponent open, two walled; trampler fetched and bodies added"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Stonework Packbeast", "Forest"]
+hand = ["Finale of Devastation", "Spellskite", "Llanowar Elves"]
+life = 40
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 40

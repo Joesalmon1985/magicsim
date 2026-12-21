@@ -1,0 +1,23 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Kinnan with Grim Monolith nets nothing: the engine is Basalt, one land tapped"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Island", "Command Tower"]
+hand = ["Phyrexian Metamorph", "Sol Ring"]
+tapped = ["Island"]
+life = 40
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite"]
+
+[position.RogThras]
+life = 40
+battlefield = ["Memnite"]

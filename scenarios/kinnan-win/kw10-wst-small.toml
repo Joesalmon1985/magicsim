@@ -1,0 +1,23 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Wan Shi Tong draws the library in one spell, blue from a land"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Island", "Breeding Pool"]
+hand = ["Wan Shi Tong, Librarian"]
+
+life = 40
+
+[position.Sisay]
+life = 55
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]

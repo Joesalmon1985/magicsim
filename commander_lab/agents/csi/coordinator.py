@@ -381,6 +381,17 @@ def _end_win(ctx: Any, plan: WinPlan, reason: str, kind: str = "abandoned") -> s
     return f"committed win {kind}: {_reason(reason)}"
 
 
+def _covered(ctx: Any) -> bool:
+    """The opposing spell aimed at a step of ours has an answer of ours above it: let that resolve."""
+    from .turnplan import win_spell_defence
+    v = ctx.view
+    wc = ctx.memory.__dict__.get("csi_win_casts")
+    names = set(wc[1]) if wc and wc[0] == v.turn else set()
+    g = win_spell_defence(list(v.stack), v.me.name, names, frozenset(p.name for o in v.opponents for p in o.battlefield),
+                          frozenset([v.me.name] + [o.name for o in v.opponents]))
+    return g is not None and g[0] != "open"
+
+
 def _passive(it: dict) -> bool:
     """An opposing trigger (Smothering Tithe, Consecrated Sphinx): it resolves; no answer of ours is wanted."""
     return str(it.get("ability_text") or "").strip().lower().startswith(("when", "at the beginning"))
@@ -424,8 +435,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     if view.stack:
         if plan is None:
             return None, event, None
-        # the top (last) is ours, an answer of ours to an opposing spell included, or a trigger that only resolves
-        if ours[-1] or all(o or _passive(it) for o, it in zip(ours, view.stack)):
+        if player.goldfish or all(o or _passive(it) for o, it in zip(ours, view.stack)) or \
+                (ours[-1] and _covered(ctx)):
             return {"choice": "no"}, "committed win: let our step resolve", record()
         return None, event, None                # an opponent acts: protection and answers are weighed as ever
     if plan is not None and plan.attacking:

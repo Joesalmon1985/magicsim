@@ -284,6 +284,8 @@ def test_prompts():
     pick = [{"id": "c1", "name": "Spellskite"}, {"id": "c2", "name": NYX}]
     assert win_exec.answer(context(p, "Select a creature card", "target", pick), act, p, [])[0] == {"choice": "c2"}
     tax = context(p, "Pay {2} to prevent this effect?", "ask", [])
+    assert win_exec.answer(tax, act, p, [])[0] == {"choice": "no"}          # an inert table's Treasures do nothing
+    p.goldfish = False
     assert win_exec.answer(tax, act, p, [])[0] == {"choice": "yes"}
     p.pool = Counter({"C": 1})
     assert win_exec.answer(tax, act, p, [])[0] == {"choice": "no"}
@@ -333,7 +335,8 @@ def test_an_interactive_seat_defends_its_committed_win_and_keeps_it():
     pick, d, _ev = t._decide(a, row, "Kinnan")
     assert pick == "Pact of Negation", d.rationale
     row = copy.deepcopy(t.ROWS["2cec-216"])
-    row["observation"]["stack"] = [{"owner": "Kinnan", "name": "Pact of Negation"}] + row["observation"]["stack"]
+    row["observation"]["stack"] = [{"owner": "Kinnan", "name": "Pact of Negation", "targets": [
+        {"name": "Flare of Denial", "id": "p900"}]}] + row["observation"]["stack"]
     pick, d, _ev = t._decide(a, row, "Kinnan")
     assert pick == "no" and "committed win" in d.rationale
     assert a.memory.__dict__[coordinator.WIN] is not None
@@ -343,3 +346,10 @@ def test_the_executor_can_be_switched_off(monkeypatch):
     monkeypatch.setenv("COMMANDER_LAB_PARAMS", "csi_win_exec=0")
     _t, a, _copy, _pick, _d = _pilot("csi-001")
     assert a.memory.__dict__.get(coordinator.WIN) is None
+
+
+def test_a_transmute_leaves_the_ability_prompt_to_us():
+    """With a mana plan the bridge answers the picker with the first entry, the spell: Drift of Phantasms was cast."""
+    p = board(["Kinnan, Bonder Prodigy", "Island", "Island", "Forest"], hand=["Drift of Phantasms"])
+    assert win_exec._own_mana(p, W.Step("transmute", "Drift of Phantasms"))
+    assert not win_exec._own_mana(p, W.Step("cast", "Drift of Phantasms"))

@@ -1,0 +1,20 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Two life, both lands tapped"
+
+[position.Kinnan]
+life = 2
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Prophet of Distortion", "Llanowar Elves", "Birds of Paradise", "Forest", "Island"]
+tapped = ["Forest", "Island"]
+
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+
+[position.RogThras]
+life = 40

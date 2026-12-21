@@ -1,0 +1,21 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Life totals far apart, Basalt tapped, first untap from lands"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Prophet of Distortion", "Forest", "Island", "Breeding Pool", "Command Tower"]
+tapped = ["Basalt Monolith"]
+life = 40
+
+[position.Sisay]
+life = 120
+battlefield = ["Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 40
+
+[position.RogThras]
+life = 9
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite", "Memnite"]

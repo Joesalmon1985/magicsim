@@ -939,6 +939,29 @@ def _land_moves(pos: Pos) -> list[tuple[Step, Pos]]:
     return out
 
 
+def missing_half(pos: Pos) -> set:
+    """The halves of an engine we still have to find: a rock counts as had only with the makers we have (Kinnan makes
+    nothing of Grim Monolith, so Basalt Monolith is still wanted)."""
+    cards = [p.card for p in pos.bf] + [pos.card(n) for n in set(pos.hand) | set(pos.command)]
+    bonus = sum(M.tap_bonus((c or {}).get("rules") or []) for c in cards)
+    mult = 1
+    for c in cards:
+        mult *= M.tap_multiplier((c or {}).get("rules") or [])
+    rocks = [M.untap_rock((c or {}).get("rules") or []) for c in cards if "rock" in roles(c)]
+    out = set()
+    if not bonus and mult == 1:
+        out.add("maker")
+    if not any(M.engine_net(r, bonus, mult) > 0 for r in rocks):
+        out.add("rock")
+        if rocks:
+            out.add("maker")
+    if not rocks:
+        out.add("rock")
+    if out and mult == 1 and bonus and not rocks:
+        out.discard("maker")
+    return out
+
+
 def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
     live = _live(pos)
     if live:
@@ -946,10 +969,7 @@ def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
     out: list[tuple[Step, Pos]] = []
     inplay = {p.name for p in pos.bf}
     held = set(pos.hand) | set(pos.command)
-    have: set = set()
-    for c in [p.card for p in pos.bf] + [pos.card(n) for n in held]:
-        have |= roles(c)
-    wanted = {r for r in ("rock", "maker") if r not in have}
+    wanted = missing_half(pos)
     for n in sorted(held):
         r = roles(pos.card(n))
         if not r & {"rock", "maker", "mana", "bounce", "untap_all"}:
@@ -1087,12 +1107,18 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
         for n in sorted(names | set(pos.command)):
             if "digger" in roles(pos.card(n)) and n not in inplay:
                 out += _permanent(pos, n)[:1]
+    # a clone is worth finding when what it can copy is on some battlefield (an opponent's Thrasios)
+    if any(roles(p.card) & (wanted - {"finisher"}) for perms in [pos.bf] + [o.battlefield for o in pos.opps] for p in perms):
+        wanted.add("clone")
     out += _tutor_moves(pos, wanted)
-    out += _copies(pos, wanted - {"finisher"})
+    out += _copies(pos, wanted - {"finisher", "clone"})
     for n in sorted(names):
         r = roles(pos.card(n))
+        cl = M.clone(pos.card(n).get("rules"))
         if "tutor" in r and pos.lib and any(t.mode in ("ability", "loyalty") for t in M.tutors(pos.card(n))):
             out += _permanent(pos, n)
+        elif cl is not None and cl.cost and "clone" in wanted:
+            out += _permanent(pos, n)[:1]           # Mirage Mirror enters as itself and copies for mana
         elif not any_ and "mana" in r:
             out += _permanent(pos, n)[:1]
     if not any_:

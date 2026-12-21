@@ -1,0 +1,21 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Drift of Phantasms fetches Mirage Mirror, which copies an opponent's Thrasios"
+
+[position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Hedge Maze", "Island", "Mana Confluence", "Tropical Island"]
+hand = ["Drift of Phantasms", "Birds of Paradise", "Valley Floodcaller"]
+life = 40
+
+[position.Sisay]
+life = 37
+battlefield = ["Memnite", "Memnite", "Memnite"]
+
+[position.BlueFarm]
+life = 36
+
+[position.RogThras]
+life = 31
+battlefield = ["Thrasios, Triton Hero", "Memnite", "Memnite", "Memnite", "Memnite"]

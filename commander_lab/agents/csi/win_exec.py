@@ -229,7 +229,7 @@ def next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
         return None, "no step after the engine"
     step = route.steps[1]
     left = pos.lib_size if step.kind in ("draw", "dig") else 0
-    ahead = left * (R.parse(step.cost).total + 2 * pos.hate.draw_tax) if step.kind == "draw" else \
+    ahead = left * (R.parse(step.cost).total + (0 if pos.goldfish else 2 * pos.hate.draw_tax)) if step.kind == "draw" else \
         18 * (R.parse(step.cost).total + 2) if step.kind == "dig" else 0
     if step.kind in ("finish", "drawx"):
         ahead = step.x
@@ -260,10 +260,8 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     pay = live_pay(q, step.cost, x, step, keep)
     if pay is None:
         return None, f"{step.label()}: its coloured cost cannot be paid"
-    if step.kind == "draw":
-        pay.need += 2 * q.hate.draw_tax
-    if kind == "copy" and "copy" not in (step.text or ""):
-        pay.need += 0
+    if step.kind == "draw" and not q.goldfish:
+        pay.need += 2 * q.hate.draw_tax         # Smothering Tithe's tax is paid, so the table gets no mana to answer with
     if q.pool.get("C", 0) < pay.need:
         a = tick(ctx, q, pay.need, first)
         return (a, "") if a is not None else (None, "the engine cannot be turned over")
@@ -280,7 +278,10 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
 
 def _own_mana(pos: W.Pos, step: W.Step) -> bool:
     """The activated permanent also makes mana: with a plan held the bridge would answer its ability prompt with that first
-    ability (Treasure Vault made {C} and stayed), so the prompt comes to us and the pool pays."""
+    ability (Treasure Vault made {C} and stayed), so the prompt comes to us and the pool pays. A card in hand with an ability
+    beside its spell (transmute) is the same: with a plan the bridge takes the first entry, the spell."""
+    if step.kind == "transmute":
+        return True
     p = next((p for p in pos.bf if step.pid and str(p.id) == step.pid), None)
     return p is not None and any(a.effect.lower().startswith("add ") for a in M.abilities(pos.rules(p)))
 
@@ -335,7 +336,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     if kind == "ask":
         if re.match(r"pay \{(\d+)\}", low):
             n = int(re.match(r"pay \{(\d+)\}", low).group(1))
-            yes = pos.pool.get("C", 0) >= n
+            # an inert table's Treasures answer nothing, and paying doubles the length of the draw
+            yes = pos.pool.get("C", 0) >= n and not pos.goldfish
             return {"choice": "yes" if yes else "no"}, f"tax {{{n}}} {'paid from the engine' if yes else 'declined'}"
         if "pay {x}" in low and step is not None and step.give:
             n = re.search(r"\{(\d+)\}$", step.cost)          # the last part of its cost is the difference (_tutor_moves)

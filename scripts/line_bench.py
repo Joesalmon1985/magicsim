@@ -189,7 +189,7 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
 
 
 def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, recording: str,
-        port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500) -> None:
+        port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500, seed: int = 4242) -> None:
     out_dir = ROOT / "runs" / f"bench-{label}-configs"
     cfg = bench_config(deck, scenarios, out_dir, agent, recording, interactions, max_decisions)
     shards = max(1, min(shards, MAX_SHARDS, len(scenarios)))
@@ -201,7 +201,7 @@ def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, r
             env["COMMANDER_LAB_SHARD"] = f"{k}/{shards}"
         log = open(ROOT / "runs" / f"bench-{label}-{k}.log", "w", encoding="utf-8")
         cmd = [PY, "-m", "commander_lab", "sim", "--config", str(cfg), "--games", str(len(scenarios)),
-               "--run-id", f"bench-{label}", "--seed", "4242"]
+               "--run-id", f"bench-{label}", "--seed", str(seed)]
         procs.append((k, subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT), log))
         print(f"{time.strftime('%H:%M:%S')} started shard {k + 1}/{shards} ({len(scenarios)} scenarios)", flush=True)
         time.sleep(4)
@@ -352,13 +352,14 @@ def main() -> None:
     ap.add_argument("--interactions", type=int, default=750,
                     help="bridge_max_interactions_per_turn (3000 in the training configs)")
     ap.add_argument("--max-decisions", type=int, default=1500, help="max_decisions_per_seat")
+    ap.add_argument("--seed", type=int, default=4242, help="the libraries' order and the engine's random numbers")
     args = ap.parse_args()
     globals()["PORT_BASE"] = args.port_base
     if not args.summary_only:
         scenarios = load_scenarios(args.deck, args.only, args.dir)
         assert scenarios, "no scenarios selected"
         run(args.deck, args.label, scenarios, args.shards, args.agent_config or AGENT.get(args.deck,
-            "configs/agents/cca-001.toml"), args.recording, args.port_base, args.interactions, args.max_decisions)
+            "configs/agents/cca-001.toml"), args.recording, args.port_base, args.interactions, args.max_decisions, args.seed)
     res = summarise(args.deck, args.label)
     text = table(res)
     (ROOT / "runs" / f"bench-{args.label}.md").write_text(text + "\n", encoding="utf-8")
