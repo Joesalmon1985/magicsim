@@ -318,3 +318,248 @@ def finish(ctx: Any, verdict: Any, plan_rec: Any = None) -> None:
             "choices": [str(c.get("name") or c.get("description") or c.get("id") or "")[:40]
                         for c in (ctx.choices or [])[:8]],
             "answered_by": str(lead), "answer": {k: v for k, v in act.items() if k in ("choice", "amount", "amounts")}})
+
+
+# ---- the committed win (docs/briefs/combo-execution-v1.md; shared by every deck whose engine win_search knows) -----------
+# A win verified from the visible state is committed: ``win_step`` runs before the turn plan, the advisers and the
+# strategic context, so nothing else spends its mana, changes its tutor targets or develops while it holds. It ends when
+# the game is won, or when no route is left from the present state (never because of a count of draws, seconds or
+# interactions). The plan is replanned from the state in front of the seat, the steps it still holds first; an engine
+# cycle is not replanned at all. What stops a plan that does nothing is the lack of progress: PROGRESS_STALL decisions in a
+# row in positions the plan has already been in.
+
+WIN = "csi_win"
+PROGRESS_STALL = 60             # decisions without a position not seen before in this plan: it is going nowhere
+REFUSED = 2                     # the same action accepted without effect this often is refused for the turn
+OBJECTIVE = "committed_win"
+
+
+class WinPlan:
+    """The committed win of one turn."""
+
+    def __init__(self, turn: Any, route: Any) -> None:
+        self.turn = turn
+        self.route = route
+        self.first = list(route.labels())       # as committed, for the record
+        self.act: Any = None                    # the last action issued (win_exec.Act)
+        self.act_sig: Any = None                # the position it was issued in
+        self.live: Any = None                   # the route's live step while the engine runs towards it
+        self.colours: list = []
+        self.seen: set = set()
+        self.stale = 0
+        self.refused: dict = {}
+        self.banned: set = set()
+        self.attacking = False
+        self.decisions = 0
+        self.replans = 0
+        self.log: list[str] = []
+
+
+def win_answer_sent(memory: Any, action: dict) -> None:
+    """The ordinary pilot acted while a win is committed (an answer to an opposing spell): the prompts that follow are that
+    card's, not the plan's, until the plan issues its next step."""
+    plan = win_plan(memory)
+    if plan is not None and str(action.get("choice")) != "no":
+        plan.act = plan.live = None
+
+
+def win_plan(memory: Any) -> WinPlan | None:
+    return getattr(memory, "__dict__", {}).get(WIN)
+
+
+def _position_key(view: Any, pool: dict) -> tuple:
+    return (view.me.library_size, tuple(sorted(h.name for h in view.hand)),
+            tuple(sorted((p.name, p.tapped) for p in view.me.battlefield)), tuple(sorted((k, v) for k, v in pool.items() if v)),
+            view.me.life, len(view.me.graveyard), tuple(sorted((o.name, o.life, len(o.battlefield)) for o in view.opponents)))
+
+
+def _end_win(ctx: Any, plan: WinPlan, reason: str, kind: str = "abandoned") -> str:
+    ctx.memory.__dict__[WIN] = None
+    abandon(ctx, OBJECTIVE, reason, step=plan.act.why if plan.act is not None else "", kind=kind)
+    st = ctx.memory.__dict__.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
+    _bump(st["ended"], f"{kind}: {_reason(reason)}")
+    return f"committed win {kind}: {_reason(reason)}"
+
+
+def _passive(it: dict) -> bool:
+    """An opposing trigger (Smothering Tithe, Consecrated Sphinx): it resolves; no answer of ours is wanted."""
+    return str(it.get("ability_text") or "").strip().lower().startswith(("when", "at the beginning"))
+
+
+def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
+    """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
+    to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
+    from . import win_exec, win_search
+    from .specialist import _commander_cost, _ours_item
+    mem = ctx.memory.__dict__
+    view = ctx.view
+    plan: WinPlan | None = mem.get(WIN)
+    event = ""
+    if plan is not None and plan.turn != view.turn:
+        event = _end_win(ctx, plan, "the turn ended without the win")
+        plan = None
+
+    def position() -> Any:
+        return win_search.position(ctx, player.deck_cards, player.commander_names, commander_cost=_commander_cost,
+                                   goldfish=player.goldfish)
+
+    def record() -> dict:
+        return {"route": plan.first, "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
+                "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
+
+    if kind != "priority":
+        if plan is None or plan.act is None or kind in ("attackers", "attack_target", "blockers", "mulligan"):
+            return None, event, None
+        if view.stack and not any(_ours_item(ctx, it) for it in view.stack[-1:]) and not _passive(view.stack[-1]):
+            return None, event, None
+        got = win_exec.answer(ctx, plan.act, position(), plan.colours)
+        if got is None:
+            _bump(mem.setdefault("csi_win_prompts", {}), f"{kind}: {_reason(ctx.req.message)[:80]}")
+            return None, event, None
+        return got[0], f"committed win: {got[1]}", record()
+
+    if not view.my_turn:
+        return None, event, None
+    ours = [bool(_ours_item(ctx, it)) for it in view.stack or []]
+    if view.stack:
+        if plan is None:
+            return None, event, None
+        # the top (last) is ours, an answer of ours to an opposing spell included, or a trigger that only resolves
+        if ours[-1] or all(o or _passive(it) for o, it in zip(ours, view.stack)):
+            return {"choice": "no"}, "committed win: let our step resolve", record()
+        return None, event, None                # an opponent acts: protection and answers are weighed as ever
+    if plan is not None and plan.attacking:
+        if view.precombat or "COMBAT" in (view.step or "") and "POST" not in (view.step or "") or view.step in (
+                "DECLARE_ATTACKERS", "DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE", "COMBAT_DAMAGE", "END_COMBAT"):
+            return {"choice": "no"}, "committed win: to the attack", record()
+        return None, _end_win(ctx, plan, "the attack did not finish every opponent"), None
+    if not (view.is_main_phase and view.precombat):
+        return None, event, None
+    pool = _floating(ctx)
+    sig = _position_key(view, pool)
+    if plan is None:
+        if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig):
+            return None, event, None
+        pos = position()
+        route = win_search.prove(pos)
+        if route is None:
+            mem["csi_win_no"] = (view.turn, sig)
+            return None, event, None
+        plan = WinPlan(view.turn, route)
+        mem[WIN] = plan
+        st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
+        st["committed"] += 1
+        event = "committed: " + "; ".join(route.labels())
+    else:
+        pos = position()
+        done = plan.act.step if plan.act is not None else None
+        if done is not None and done.kind == "finish" and done.name not in {h.name for h in view.hand}:
+            plan.attacking = True
+            return {"choice": "no"}, "committed win: to the attack", record()
+        if plan.act is not None and plan.act_sig == sig:
+            # accepted and nothing changed: tried once more, then refused, and the route found without it
+            key = plan.act.step.key if plan.act.step is not None else ("engine", plan.act.why.split(" (")[0])
+            plan.refused[key] = plan.refused.get(key, 0) + 1
+            if plan.refused[key] >= REFUSED:
+                plan.banned.add(key)
+                plan.live = None
+                plan.log.append(f"refused: {key}")
+        plan.stale = plan.stale + 1 if sig in plan.seen else 0
+        if plan.stale > PROGRESS_STALL:
+            mem["csi_win_off"] = view.turn
+            return None, _end_win(ctx, plan, f"no progress in {plan.stale} decisions at {plan.act.why if plan.act else ''}"), None
+        running = plan.live is not None and plan.act is not None and plan.act.step is None and \
+            pos.pool.get("C", 0) < plan.act.need
+        if not running:
+            hint = [s.key for s in plan.route.steps]
+            route = win_search.prove(pos, hint=hint, banned=plan.banned)
+            plan.replans += 1
+            if route is None:
+                return None, _end_win(ctx, plan, f"no route is left after {plan.act.why if plan.act else 'the start'}"), None
+            plan.route = route
+    plan.seen.add(sig)
+    plan.decisions += 1
+    mem["csi_win_stats"]["decisions"] += 1
+    act, why = None, ""
+    for _ in range(4):
+        act, why = win_exec.next_action(ctx, pos, plan.route)
+        if act is not None:
+            break
+        step = plan.route.steps[1] if plan.route.steps[0].kind in ("engine", "bounce") and len(plan.route.steps) > 1 else plan.route.steps[0]
+        plan.banned.add(step.key)               # impossible as the engine offers it: another route from here
+        plan.log.append(why)
+        route = win_search.prove(pos, banned=plan.banned)
+        if route is None:
+            break
+        plan.route = route
+        plan.replans += 1
+    if act is None:
+        return None, _end_win(ctx, plan, why or "no route is left"), None
+    plan.act, plan.act_sig, plan.colours = act, sig, list(act.colours)
+    plan.live = plan.route if act.step is None else None
+    return act.action, (f"{event}; " if event else "") + f"committed win: {act.why}", record()
+
+
+def _floating(ctx: Any) -> dict:
+    from .resources import floating
+    return dict(floating(ctx))
+
+
+# ---- the loop's own mana is reserved (shared) ----------------------------------------------------------------------------
+
+def spend_ok(pool: int, price: int, reserve: int, gain: int = 0) -> bool:
+    """Whether a payoff or side cast may take ``price`` from a pool of ``pool`` with the loop's next step costing
+    ``reserve``: what is left, with what the cast itself gives back, still pays that step."""
+    return pool - price + gain >= reserve
+
+
+def loop_reserve(pos: Any) -> tuple[int, str]:
+    """The generic mana the next step of an engine in play needs (its rock's untap when tapped), and why; (0, "") when
+    nothing is running. ``pos``: win_search.Pos. A deck with another kind of loop registers its own number with
+    ``set_reserve``."""
+    from . import win_search
+    for _n, p, rock in win_search.engines(pos):
+        if p.tapped:
+            return rock.untap, f"{p.name}'s next untap"
+        return 0, ""
+    return 0, ""
+
+
+def set_reserve(memory: Any, turn: Any, mana: int, why: str, keep: tuple = ()) -> None:
+    """A live loop of any executor announces what its next step costs this turn (``keep``: the cards it is spent on)."""
+    _mem(memory)["reserve"] = {"turn": turn, "mana": int(mana), "why": why, "keep": tuple(keep)}
+
+
+def reserved_mana(ctx: Any, pos: Any = None) -> tuple[int, str, tuple]:
+    got = _mem(ctx).get("reserve") or {}
+    if got.get("turn") == getattr(ctx.view, "turn", None) and got.get("mana"):
+        return got["mana"], got["why"], got["keep"]
+    if pos is None:
+        return 0, "", ()
+    n, why = loop_reserve(pos)
+    return n, why, ()
+
+
+def reserve_vetoes(ctx: Any, pos: Any, rec: Callable, price_of: Callable) -> list:
+    """The side casts that would leave the running loop without its next step's mana (null-casts.md: Kinnan left a
+    running Basalt loop for a ramp creature with {C}{C}{C} floating and the untap offered; RogThras spent its loop's mana on
+    Squirrel Girl and Springleaf Drum). ``price_of``: a choice's total cost, or None when unknown."""
+    from ..generalist.core import choice_key
+    need, why, keep = reserved_mana(ctx, pos)
+    if not need or ctx.view.stack:
+        return []
+    have = sum(_floating(ctx).values())
+    if have < need:
+        return []                               # the pool cannot pay it either way: nothing is lost
+    out = []
+    for c in ctx.choices:
+        if c.get("action") not in ("cast", "commander") or str(c.get("name")) in keep:
+            continue
+        price = price_of(c)
+        if price is None or price <= 0:
+            continue
+        # what the untapped permanents pay leaves the pool alone
+        other = sum(max(0, s.amount - s.cost.total) for s in {s.key: s for s in pos.sources()}.values()) if pos is not None else 0
+        if not spend_ok(have + other, price, need):
+            out.append(rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')}: {need} of the {have} floating is kept for {why}"))
+    return out

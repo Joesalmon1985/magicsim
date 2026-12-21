@@ -15,6 +15,7 @@
 - K11 ia g06-075f seat0 row 611: under Deafening Silence Fellwar Stone was cast mid-loop with Finale in hand.
 """
 
+import pytest
 import copy
 import json
 from pathlib import Path
@@ -45,6 +46,7 @@ def _details(d):
     return json.loads(d.plan) if isinstance(d.plan, str) else (d.plan or {})
 
 
+@pytest.mark.fallback_loop
 def test_k5_tezzeret_minus_x_for_basalt_bf73():
     row = ROWS["k5_bf73_142"]
     d, agent = _decide(row)
@@ -109,6 +111,7 @@ def test_k7_check_win_counts_the_untap_against_finale_green():
     assert not kn.check_win(s, None).won        # the untap ({3}) takes all three lands: no {G}{G} after it
 
 
+@pytest.mark.fallback_loop
 def test_k8_kinnan_digs_for_the_outlet():
     row = ROWS["k8_d9f0_139"]
     d, agent = _decide(row)
@@ -132,6 +135,7 @@ def test_k9_packbeast_is_no_free_source():
     assert kn.model_source(["{T}: Add {C}{C}."])
 
 
+@pytest.mark.fallback_loop
 def test_k10_bodies_before_finale():
     row = ROWS["k10_7a81_310"]
     a = kinnan_agent(seat=row["seat"])

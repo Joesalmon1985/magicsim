@@ -105,13 +105,17 @@ def test_b4_cavern_mana_and_unpitchable_force_are_not_cast():
 
 def test_b4_rollback_guard_vetoes_a_retry_on_the_same_mana():
     # row 140 casts Enlightened Tutor (Cavern of Souls not needed); the same prompt again, with the card back in hand
-    # and the same untapped mana, is the engine having undone the cast: the retry is vetoed
+    # and the same untapped mana, is the engine having undone the cast: tried once more with another payment (null-cast
+    # diagnosis, 21 Dec 2026), then vetoed
     assert _recorded("1f51-140") == "Enlightened Tutor"
     a = _agent("1f51-140")
-    pick, _ = _decide(a, "1f51-140")
+    pick, first = _decide(a, "1f51-140")
     assert pick == "Enlightened Tutor"
-    pick, d = _decide(a, "1f51-140")
-    assert pick != "Enlightened Tutor", d.rationale
+    pick, second = _decide(a, "1f51-140")
+    if pick == "Enlightened Tutor":
+        assert second.params.get("mana_plan") != first.params.get("mana_plan")
+        pick, second = _decide(a, "1f51-140")
+    assert pick != "Enlightened Tutor", second.rationale
 
 
 def test_b5_second_tutor_waits_for_the_first_and_the_search_keeps_its_target():

@@ -66,19 +66,78 @@ def _cavern_type(ctx: Context) -> str | None:
 
 
 def mana_fingerprint(ctx: Context) -> tuple:
-    """Our untapped permanents and floating mana: a cast the engine rolled back is not retried while this is the
-    same (cast_rollback_guard)."""
+    """Our untapped permanents and floating mana: a cast the engine rolled back is not repeated with the same payment while
+    this, our hand and the stack are the same (cast_rollback_guard)."""
     untapped = tuple(sorted(str(p.name) for p in ctx.view.me.battlefield if not p.tapped))
     me = next((pl for pl in (ctx.req.observation or {}).get("board") or [] if pl.get("is_you")), {}) \
         if isinstance(ctx.req.observation, dict) else {}
     return untapped + (str(me.get("mana_pool") or ""),)
 
 
+def cast_state(ctx: Context) -> tuple:
+    """What a failed cast's retry is keyed by: mana, hand and stack."""
+    return (mana_fingerprint(ctx), tuple(sorted(h.name for h in ctx.view.hand)),
+            tuple(str(it.get("name")) for it in ctx.view.stack or []))
+
+
+CAST_FAILS_SAME = 2             # rolled-back casts of a card in one position (the second one paid another way)
+CAST_FAILS_TURN = 4             # and in one turn
+
+
+def retry_payment(ctx: Context, name: str, last: str | None) -> str | None:
+    """Another way to pay for a cast the engine undid: "" the bridge's own payment (auto_tap), or an explicit plan. None
+    when there is no other: the explicit plan does not exist or is the one that failed. A free spell always has one."""
+    from .resources import floating, parse, pay, plan_of, read
+    cat = getattr(ctx, "catalogue", None)
+    cost = str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or "")
+    if last:
+        return ""                                   # a plan failed: the bridge pays by itself
+    if "{X}" in cost or "/P}" in cost:
+        return None
+    if not parse(cost).total:
+        return "" if cost else None                 # {0}: tried once more, any plan the bridge held cleared
+    p = pay(cost, read(ctx), floating(ctx), life=ctx.view.me.life, floor=1)
+    return (plan_of(p) or None) if p is not None and p.explicit else None
+
+
+def rolled_back_vetoes(ctx: Context, rec: Any) -> list:
+    """See Specialist._rollback_guard."""
+    mem = ctx.memory.__dict__
+    here = cast_state(ctx)
+    tried = mem.pop("csi_cast_try", None)
+    failed = mem.setdefault("csi_rolled_back", {})
+    turn = ctx.view.turn
+    stack_ours = {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
+    if tried and tried[0] in {h.name for h in ctx.view.hand} and tried[0] not in stack_ours and tried[1] == here:
+        f = failed.get(tried[0])
+        if not f or f["turn"] != turn:
+            f = failed[tried[0]] = {"turn": turn, "n": 0, "at": {}}
+        f["n"] += 1
+        f["at"].setdefault(here, []).append(tried[2])
+        from .metrics import rolled_back
+        rolled_back(tried[0])                       # M0 counter (metrics.py)
+    out, retry = [], {}
+    for c in ctx.choices:
+        n = _name(c)
+        f = failed.get(n)
+        if c.get("action") != "cast" or not f or f["turn"] != turn or here not in f["at"]:
+            continue
+        ways = f["at"][here]
+        other = retry_payment(ctx, n, ways[-1]) if len(ways) < CAST_FAILS_SAME and f["n"] < CAST_FAILS_TURN else None
+        if other is not None:
+            retry[n] = (other, ways[-1])
+            continue
+        out.append(rec({"choice": choice_key(c)}, -1000.0, f"{n}: the engine rolled this cast back ({len(ways)} time(s) "
+                       "here) and nothing has changed since", csi_level=2))
+    mem["csi_retry_pay"] = retry
+    return out
+
+
 def note_cast_try(ctx: Context, action: dict) -> None:
-    """The cast chosen at this priority decision, read at the next one (cast_rollback_guard)."""
+    """The cast sent at this priority decision with its payment, read at the next one (cast_rollback_guard)."""
     ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
     if ch is not None and ch.get("action") == "cast":
-        ctx.memory.__dict__["csi_cast_try"] = (str(ch.get("name")), mana_fingerprint(ctx))
+        ctx.memory.__dict__["csi_cast_try"] = (str(ch.get("name")), cast_state(ctx), str(action.get("mana_plan") or ""))
 
 
 
@@ -1048,21 +1107,27 @@ class CsiSpecialist(Specialist):
     SELF_EXILE = frozenset({"Demonic Consultation", "Tainted Pact"})
 
     def _rollback_guard(self, ctx: Context) -> list[Recommendation]:
-        """A cast the engine rolled back (the card still in hand, our mana untouched) is not chosen again while our
-        untapped permanents and pool are unchanged (tr-r05 g05-1f51 rows 105-127: Enlightened Tutor was cast four
-        times with Cavern of Souls the only untapped source; each payment failed and the cast was undone)."""
-        mem = ctx.memory.__dict__
-        fp = mana_fingerprint(ctx)
-        tried = mem.pop("csi_cast_try", None)
-        failed = mem.setdefault("csi_rolled_back", {})
-        stack_ours = {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
-        if tried and tried[0] in {h.name for h in ctx.view.hand} and tried[0] not in stack_ours and tried[1] == fp:
-            failed[tried[0]] = fp
-            from .metrics import rolled_back
-            rolled_back(tried[0])                       # M0 counter (metrics.py)
-        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: the engine rolled this cast back and our "
-                         "mana has not changed since", csi_level=2)
-                for c in ctx.choices if c.get("action") == "cast" and failed.get(_name(c)) == fp]
+        """A cast the engine rolled back (the card still in hand; mana, hand and stack as they were) is tried once more with
+        another payment (memory ``csi_retry_pay``: the player sends it), then not again in that position, nor more than
+        CAST_FAILS_TURN times a turn. tr-r05 g05-1f51 rows 105-127: Enlightened Tutor was cast four times with Cavern of
+        Souls the only untapped source, and each payment failed; null-casts.md G1, G2, G8: a payable spell was given up
+        after one failure caused by the payment (an old plan, Stonework Packbeast's filter, a refused source)."""
+        return rolled_back_vetoes(ctx, self.rec)
+
+    def _loop_reserve(self, ctx: Context) -> list[Recommendation]:
+        """No side cast takes the mana a running engine's next untap needs (coordinator.reserve_vetoes)."""
+        from . import coordinator, modules, win_search
+        v = ctx.view
+        if not v.my_turn or v.stack or not getattr(self, "deck_cards", None) or not ctx.p("csi_reserve", 1) or not any(
+                p.tapped and modules.untap_rock(p.rules or (p.card or {}).get("rules") or []) for p in v.me.battlefield):
+            return []
+        pos = win_search.position(ctx, self.deck_cards, self.commander_names, commander_cost=_commander_cost)
+        from .resources import parse
+
+        def price(c: dict) -> int | None:
+            n = _name(c)
+            return parse(win_search.cost_of(pos, n)).total if pos.card(n) else None
+        return coordinator.reserve_vetoes(ctx, pos, self.rec, price)
 
     def _cavern_guard(self, ctx: Context) -> list[Recommendation]:
         """A spell whose coloured cost only Cavern of Souls' restricted mana could pay (it pays only for a creature
@@ -1134,7 +1199,7 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        out: list[Recommendation] = self._rollback_guard(ctx) + self._cavern_guard(ctx)
+        out: list[Recommendation] = self._rollback_guard(ctx) + self._cavern_guard(ctx) + self._loop_reserve(ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:

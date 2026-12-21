@@ -110,12 +110,12 @@ def check_win(s, catalogue: Any):
         # Thrasios draws until Finale (the deck's one modelled finisher: bench k3 kb-l2 spent Finale at X=8 on
         # Thrasios, and a Thrasios with no Finale left to draw only decks us)
         return replace(s, won=f"{lid}_thrasios")
-    if FINALE in s.hand and s.sorcery and green:
+    if FINALE in s.hand and s.sorcery and green and finale_reaches(s):
         # X from the engine: Finale fetches Thrasios (the outlet), or with X of 40 three hasty attackers kill the
         # three opponents; with neither, one hasty attacker per creature we have
         sure = THRASIOS in s.library or attackers(s) >= 3
         return replace(s, won=f"{lid}_finale", risk=0.0 if sure else 0.5)
-    if FINALE in s.hand and s.sorcery and dig:
+    if FINALE in s.hand and s.sorcery and dig:          # the draws also find the tramplers a blocked table needs
         # no green besides the engine: Thrasios draws until a green rock, the engine casts it, then Finale
         return replace(s, won=f"{lid}_thrasios")
     return s
@@ -133,7 +133,8 @@ def _win_key(s) -> tuple:
     Stone), the locks, hand, library, sorcery timing and the attackers. Not the trail, storm or other bookkeeping, so
     states the search reaches by different orders share one answer."""
     return (s.deck, s.battlefield, s.sources, s.pool, s.life, s.opp_colours, s.noncreature_left, s.noncreature_mv_cap,
-            s.artifact_lock, tuple(sorted(s.hand)), s.library, s.sorcery, s.creatures, s.tapped_bodies)
+            s.artifact_lock, tuple(sorted(s.hand)), s.library, s.sorcery, s.creatures, s.tapped_bodies,
+            s.walls, NYX in s.graveyard)
 
 
 def check_win_cached(s, catalogue: Any = None):
@@ -277,6 +278,22 @@ def attackers(s) -> int:
     """Hasty attackers Finale of Devastation gives us: creatures not tapped (summoning sickness does not matter),
     Finale's own creature, and bodies the engine casts from hand."""
     return max(0, s.creatures - getattr(s, "tapped_bodies", 0)) + 1 + sum(1 for h in s.hand if h in GENERIC_BODIES)
+
+
+def finale_reaches(s) -> bool:
+    """Finale's attack kills every opponent past its blockers. Without blockers one attacker each does. With them an
+    opponent needs a trampler (Nyxbloom Ancient, in play or fetched by Finale) or one attacker more than it has
+    blockers; hgold3 game 2 turn 5 read 'verified' with three attackers into sixteen blockers. A coarse count for the
+    model's search; the committed win allocates the real attack (win_search.finish)."""
+    walls = tuple(getattr(s, "walls", ()) or ())
+    if not any(walls):
+        return True
+    n = attackers(s)
+    if n < len(walls):
+        return False
+    tramplers = (1 if NYX in s.battlefield else 0) + (1 if NYX in s.library or NYX in s.graveyard else 0)
+    rest = sorted(walls, reverse=True)[tramplers:]
+    return n - min(tramplers, len(walls)) >= sum(w + 1 for w in rest)
 
 
 def resolve(s, a, k, catalogue: Any):

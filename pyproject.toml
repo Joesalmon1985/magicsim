@@ -26,6 +26,7 @@ include = ["commander_lab*"]
 testpaths = ["tests"]
 markers = [
     "engine: needs the built XMage engine (slow, starts JVMs)",
+    "fallback_loop: the older per-deck loop executor and plan prompts, run with the committed win executor off (csi_win_exec=0)",
     "live: makes real Claude calls (never run by default)",
 ]
 addopts = "-m 'not engine and not live'"

@@ -80,6 +80,7 @@ class CsiPlayer(CompetitivePlayer):
 
     def on_game_start(self, info: SeatInfo) -> None:
         super().on_game_start(info)
+        self.csi.deck_cards, self.csi.commander_names = self.deck_cards, self.commander_names    # its own list
         self.csi_top: list[str] = []
         self.csi_last: StrategicContext | None = None
         self.csi_valuer: Valuer | None = None
@@ -283,6 +284,9 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority":
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
         coordinator.begin(ctx, self.turn_plan)        # M4: the live (objective, step), nothing handled yet
+        won = self._committed_win(ctx, kind, m0, t0)
+        if won is not None:
+            return won
         plan_rec, plan_event = self._plan_execute(ctx, kind)
         if kind == "priority" and plan_rec is None and not plan_event:
             plan_rec, plan_event = self._loop_wait(ctx)
@@ -391,7 +395,6 @@ class CsiPlayer(CompetitivePlayer):
             lead = next((k for k, words in (("kinnan", "Kinnan loop"), ("station", "Station loop"), ("mill", "mill loop"))
                          if verdict.lead == "csi" and words in str(verdict.reason)[:40]), None)
             self.memory.__dict__["csi_loop_lead"] = (view.turn, lead) if lead else None
-            note_cast_try(ctx, verdict.action)          # a rolled-back cast is not retried (specialist._rollback_guard)
             self._note_answer_intent(ctx, verdict)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
             if ch is not None and ch.get("action") == "cast" and decided_level(verdict) == 1 and verdict.lead == "csi":
@@ -406,13 +409,7 @@ class CsiPlayer(CompetitivePlayer):
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
             if ch is not None and ch.get("action") == "cast":
                 # every spell of ours cast this turn: a floor for storm (rogthras.py: Chatterstorm's copies)
-                ca = self.memory.__dict__.get("csi_casts") or (None, 0)
-                self.memory.__dict__["csi_casts"] = (view.turn, (ca[1] if ca[0] == view.turn else 0) + 1)
-                from .model import card_types as _ct
-                ts = _ct(str(ch.get("name")), self.catalogue)
-                if "Creature" not in ts and "Land" not in ts:
-                    nc = self.memory.__dict__.get("csi_noncreature") or (None, 0)
-                    self.memory.__dict__["csi_noncreature"] = (view.turn, (nc[1] if nc[0] == view.turn else 0) + 1)
+                self._count_cast(ctx, str(ch.get("name")))
         self._record(ctx, verdict)
         self.memory.specialist_counts[verdict.lead] += 1
         level = decided_level(verdict)
@@ -455,6 +452,8 @@ class CsiPlayer(CompetitivePlayer):
         if ul:
             # M2: the untap_loop offer an executor read this decision, the finisher's requirement and the verdict
             details["untap_loop"] = ul
+        if getattr(ctx, "csi_win_event", None):
+            details["committed_win"] = {"event": ctx.csi_win_event}  # type: ignore[attr-defined]
         if plan_event or self.turn_plan is not None:
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if strategy is not None:
@@ -493,6 +492,14 @@ class CsiPlayer(CompetitivePlayer):
                     verdict.action = {k: v for k, v in dict(verdict.action, mana_plan=gx[0]).items() if k != "auto_tap"}
                     details["mana_plan"] = gx[0]
                     details["rog_lines"] = dict(details.get("rog_lines") or {}, x_cast=gx[1])
+        if kind == "priority":
+            again = self._retry_payment(ctx, verdict.action)
+            if again is not None:
+                verdict.action = again
+                details["mana_plan"] = again.get("mana_plan") or "retry: auto"
+            self._clear_old_plan(verdict)
+            note_cast_try(ctx, verdict.action)          # specialist._rollback_guard reads it at the next decision
+            coordinator.win_answer_sent(self.memory, verdict.action)
         tag = f"[{strategy.name}] " if strategy is not None else ("[win] " if plan_rec is not None and kind == "priority" else "")
         plan_json = json.dumps(details, separators=(",", ":"), default=str)
         if m0 is not None:
@@ -509,6 +516,99 @@ class CsiPlayer(CompetitivePlayer):
         return Decision(params=verdict.action, source=source, rationale=f"{tag}{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=plan_json[:24000])
+
+    # -- the committed win (coordinator.win_step, win_search.py, win_exec.py) --------------------------------------------
+    @property
+    def win_exec_on(self) -> bool:
+        """The executor runs for a deck whose list holds an engine and a finisher it knows (csi_win_exec turns it off)."""
+        if getattr(self, "_win_exec", None) is None:
+            from .win_search import deck_can
+            self._win_exec = bool(self._param("csi_win_exec", 1.0)) and deck_can(self.deck_cards, self.catalogue)
+        return self._win_exec
+
+    def _committed_win(self, ctx: Context, kind: str, m0: Any, t0: float) -> Decision | None:
+        """A verified win this turn holds every decision it raises: no adviser, plan or strategic context is consulted.
+        None when none is committed, or the decision is not the plan's (an opponent acts, an unknown prompt)."""
+        if not self.win_exec_on or ctx.req.action_type == "GAME_PLAY_MANA":
+            return None
+        try:
+            action, why, record = coordinator.win_step(self, ctx, kind)
+        except Exception as e:  # noqa: BLE001 - the ordinary pilot still plays if the executor breaks
+            self.memory.unsupported[f"win_exec_error:{type(e).__name__}:{str(e)[:80]}"] += 1
+            self.memory.__dict__[coordinator.WIN] = None
+            return None
+        if action is None:
+            if why:
+                ctx.csi_win_event = why  # type: ignore[attr-defined]
+            return None
+        if self.turn_plan is not None:
+            self.turn_plan = None                       # one plan holds the turn
+        if kind == "priority":
+            self.memory.__dict__["csi_loop_lead"] = None
+            if action.get("mana_plan") or action.get("auto_tap"):
+                self.memory.__dict__["csi_plan_held"] = bool(action.get("mana_plan"))
+            ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
+            if ch is not None and ch.get("action") == "cast":
+                self._count_cast(ctx, str(ch.get("name")))
+                wc = self.memory.__dict__.get("csi_win_casts")
+                if not wc or wc[0] != ctx.view.turn:
+                    wc = self.memory.__dict__["csi_win_casts"] = (ctx.view.turn, set())
+                wc[1].add(str(ch.get("name")))
+        self._remember(ctx, action)
+        self.csi_stats["win_exec"] = self.memory.__dict__.get("csi_win_stats") or {}
+        self.csi_stats["win_exec_prompts"] = self.memory.__dict__.get("csi_win_prompts") or {}
+        self.csi_stats["levels"]["1"] = self.csi_stats["levels"].get("1", 0) + 1
+        details = {"kind": kind, "lead": "csi", "level": 1, "committed_win": record}
+        if m0 is not None:
+            rec = m0.end(mem=self.memory.__dict__, unsupported=self.memory.unsupported,
+                         turn_plans=self.csi_stats["turn_plans"], turn=ctx.view.turn, my_turn=ctx.view.my_turn, kind=kind,
+                         message=ctx.req.message or "", model_win=True, life=ctx.view.me.life,
+                         library=ctx.view.me.library_size)
+            if rec:
+                details["m0"] = rec
+        return Decision(params=action, source=SOURCE, rationale=("[win] " + why)[:600],
+                        latency_ms=(time.perf_counter() - t0) * 1000,
+                        plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
+
+    @staticmethod
+    def _retry_payment(ctx: Context, action: dict[str, Any]) -> dict[str, Any] | None:
+        """A cast the engine undid goes out with the other payment specialist._rollback_guard found for it."""
+        ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
+        retry, self_cat = ctx.memory.__dict__.get("csi_retry_pay") or {}, ctx.catalogue
+        if ch is None or ch.get("action") != "cast" or str(ch.get("name")) not in retry:
+            return None
+        plan, last = retry[str(ch.get("name"))]
+        cost = str(((self_cat.get(str(ch.get("name"))) if self_cat is not None else None) or {}).get("mana_cost") or "")
+        if str(action.get("mana_plan") or "") != last or ("{X}" in cost and action.get("mana_plan")):
+            return None                                 # its own guard already pays it another way
+        out = {k: v for k, v in action.items() if k not in ("mana_plan", "auto_tap")}
+        return dict(out, mana_plan=plan) if plan else dict(out, auto_tap=True)
+
+    def _clear_old_plan(self, verdict: Any) -> None:
+        """An action without a payment, sent while the bridge may still hold an earlier mana plan (it drops one only when it
+        is used up, replaced or cleared by auto_tap), clears it: the bridge answers the next ability prompt from an old plan
+        (null-casts.md G1: Lion's Eye Diamond and Necropotence cancelled over Intuition's plan)."""
+        held = self.memory.__dict__.get("csi_plan_held")
+        a = verdict.action
+        if a.get("mana_plan"):
+            held = True
+        elif a.get("auto_tap"):
+            held = False
+        elif held and str(a.get("choice")) != "no" and self._param("csi_clear_plan", 1.0):
+            verdict.action = dict(a, auto_tap=True)
+            held = False
+        self.memory.__dict__["csi_plan_held"] = held
+
+    def _count_cast(self, ctx: Context, name: str) -> None:
+        """Our casts this turn: storm's floor (csi_casts) and Deafening Silence's noncreature count (csi_noncreature)."""
+        from .model import card_types
+        mem, turn = self.memory.__dict__, ctx.view.turn
+        ca = mem.get("csi_casts") or (None, 0)
+        mem["csi_casts"] = (turn, (ca[1] if ca[0] == turn else 0) + 1)
+        ts = card_types(name, self.catalogue)
+        if "Creature" not in ts and "Land" not in ts:
+            nc = mem.get("csi_noncreature") or (None, 0)
+            mem["csi_noncreature"] = (turn, (nc[1] if nc[0] == turn else 0) + 1)
 
     def _loop_defence(self, ctx: Context) -> None:
         """A win step cast this turn outside a turn plan (the Kinnan loop executor's Finale of Devastation) with an
