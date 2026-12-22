@@ -435,10 +435,24 @@ class Payment:
     pool: Counter                           # the pool after paying (multi-mana taps float the rest)
     used: set[str]
     colours: list[str] = field(default_factory=list)   # colour prompt answers, in tap order (any-colour taps)
+    stuck: Counter = field(default_factory=Counter)    # restricted mana left floating: it pays for no spell
 
     @property
     def plan(self) -> str:
         return ",".join(self.words + self.entries)
+
+
+def _set_stuck_aside(mem: dict[str, Any], b: Board) -> None:
+    """Restricted mana still floating leaves the board's pool: it is in no payment. Its colour is what the pool shows beyond the
+    last payment's own count (the engine chose it)."""
+    old = Counter({c: min(n, b.pool.get(c, 0)) for c, n in (mem.get("stuck") or {}).items()})
+    n, want = mem.pop("stuck_new", None) or (0, Counter())
+    for c, k in sorted((b.pool - old - want).items()):
+        got = min(k, n)
+        old[c] += got
+        n -= got
+    mem["stuck"] = +old
+    b.pool = b.pool - old
 
 
 def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool = False, prefer: tuple[str, ...] = (),
@@ -467,7 +481,22 @@ def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool 
         if len(free_creatures) < len(crew):
             return pay(b, cost, creature_ability=creature_ability, legendary=legendary, prefer=prefer,
                        avoid=set(avoid) | set(crew), pool=pool, used=used, x=x, fresh=fresh)
-    return Payment(list(p.words), list(p.entries), +Counter(p.left), used_in | tapped, list(p.colours))
+    left = +Counter(p.left)
+    colour = {w: c for c, w in POOL_WORDS.items()}
+    kept = Counter(pool if pool is not None else b.pool) + Counter(fresh or {}) - Counter(colour[w] for w in p.words if w in colour)
+    stuck = _stuck(b, tapped, left, kept)
+    return Payment(list(p.words), list(p.entries), left - stuck, used_in | tapped, list(p.colours), stuck)
+
+
+def _stuck(b: Board, tapped: set[str], left: Counter, before: Counter) -> Counter:
+    """What restricted taps leave floating (Shang-Chi's two for creature abilities): no later spell may count on it (bench
+    rp09: a {W} left by Squirrel Girl's payment was sent for Snap, and the loop ended)."""
+    n = sum(max((len(t.units) for t in b.taps.get(sid, []) if t.units and t.units[0].restricted), default=0) for sid in tapped)
+    out: Counter = Counter()
+    for c, k in sorted((left - before).items()):
+        out[c] = min(k, n)
+        n -= out[c]
+    return +out
 
 
 # ---- engines -----------------------------------------------------------------------------------------------------------
@@ -1120,7 +1149,10 @@ def simulate(b: Board) -> Plan:
                                          f"{sum(b.lives)} life: combat decides")
     engs = engines(b)
     live = [e for e in engs if e.ready]
-    eng = max(live, key=lambda e: (e.net, e.id)) if live else None
+    # an engine whose next cycle is paid for now, before one that nets more but cannot reach its untap (bench rp07: the
+    # Oboro loop was left for Eternal Witness's, cast with the last mana, and Snap was never paid)
+    paid = [e for e in live if loop_survives(b, e.id, Payment([], [], Counter(b.pool), set()))]
+    eng = max(paid or live, key=lambda e: (e.net, e.id)) if live else None
     unbounded = eng is not None
     line = eng.id if eng else ""
     reasons = [f"{e.id}: {e.why}" for e in engs if not e.ready and e.why and not e.why.startswith("missing")]
@@ -1258,7 +1290,7 @@ def pay_forced(b: Board, cost: str, forced: list[str], **kw) -> Payment | None:
     p = pay(b, cost, used=used, fresh=fresh, **kw)
     if p is None:
         return None
-    return Payment(p.words, entries + p.entries, p.pool, p.used | used, p.colours)
+    return Payment(p.words, entries + p.entries, p.pool, p.used | used, p.colours, p.stuck)
 
 
 def engine_reserve(b: Board, line: str) -> int:
@@ -1314,6 +1346,9 @@ def engine_step(b: Board, line: str) -> Step | str:
             if c is None:
                 return "Oboro's ability is not offered"
             cost = "{1}" if any(b.has(r) for r in REDUCERS) else "{2}"
+            if cost == "{1}" and cid and cid in b.taps and str(t.id) in b.taps:
+                # Talon's {C} pays it all: Gaea's Cradle is tapped first, or its untap makes nothing (bench rp08)
+                return Step("float", {"id": f"mana:{cid}", "name": CRADLE}, None, "float Gaea's Cradle's mana before Oboro untaps it")
             # Talon's {C} first (it is returned by the cost), Gaea's Cradle while untapped (Oboro untaps it)
             forced = [x for x in (str(t.id), cid) if x and x in b.taps]
             p = pay_forced(b, cost, forced, creature_ability=True, avoid={x for x in (cid,) if x and x not in forced})
@@ -1391,7 +1426,10 @@ def squirrel_step(b: Board, line: str = "", protect: bool = False) -> Step | Non
     step is not taken (tr-r07 77b9 row 330: the last activation tapped three attackers)."""
     c = b.choice(GIRL, "activate")
     if c is None:
-        return None
+        # the engine offers the ability only once its mana is there, and it does not count what Earthcraft would make
+        # (bench rp13, rp15: Squirrel Girl resolved with every land tapped, ten creatures idle, and the turn was passed)
+        broke = b.has(GIRL) and pay(b, girl_cost(b), creature_ability=True) is None and squirrel_payable(b)
+        return earth_step(b) if broke else None
     p = None
     if protect:
         creature_ids = {sid for sid, q in b.perms.items() if q.is_creature}
@@ -1403,6 +1441,19 @@ def squirrel_step(b: Board, line: str = "", protect: bool = False) -> Step | Non
     if p is None:
         return earth_step(b)                # the pool fills one {G} at a time until it pays
     return Step("squirrel", c, p, f"Squirrel Girl: {b.squirrels} more Squirrels", ability="create x")
+
+
+ARMY = 128                  # Squirrels whose mana pays about thirty draws
+
+
+def squirrels_first(b: Board) -> bool:
+    """The Squirrel engine's mana is its Squirrels: they are doubled until they pay for a dig, and again before a draw would
+    leave too little for the next doubling (bench rp13, rp15: 28 Squirrels were all tapped for draws and the turn ended)."""
+    cost = 3 if reduced(b) else 4
+    if tokens_enter_tapped(b) or token_yield(b) * max(1, b.squirrels) <= cost:
+        return b.squirrels < 32
+    m = b.mana_total(creature_ability=True) + earth_mana(b)
+    return b.squirrels < ARMY or m < (2 if reduced(b) else 4) + 2 * b.tithes + cost
 
 
 def dig_pool_target(b: Board) -> int:
@@ -1660,6 +1711,13 @@ def loop_survives(b: Board, line: str, p: Payment | None) -> bool:
             bills = [("{1}{U}", False)]
         elif WITNESS in b.hand and (SNAP in b.gy or SNAP in b.hand):
             bills = [("{1}{G}{G}", False), ("{1}{U}", False)]
+            blue = _blue_land(b)
+            off = {x for x in (_cradle_id(b), str(blue.id) if blue is not None else "") if x}
+            if b.creatures + 1 - 5 < 1 and _cradle_id(b) in b.taps and pay(b, "{1}{G}{G}", avoid=off) is not None \
+                    and pay(b, "{1}{G}{G}", used=set(p.used), pool=Counter(p.pool), avoid=off) is None:
+                # at five creatures the loop only gains while Witness is paid without Cradle (witness_off_cradle):
+                # bench rp09, rp10: a Thrasios draw took that mana, and the loop ran on at nothing an iteration
+                return False
         else:
             return True
     used, pool = set(p.used), Counter(p.pool)
@@ -1835,7 +1893,7 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
     if plan.kind == "dig":
         fin_held = finale_finisher(b, plan)
         if b.has(GIRL) and line in ("witness_snap_cradle", "oboro_talon_cradle", "squirrel_vitality_shangchi") \
-                and b.squirrels < 32:
+                and (squirrels_first(b) if line == "squirrel_vitality_shangchi" else b.squirrels < 32):
             # each activation adds creatures, so Gaea's Cradle (and the loop's net) grows
             s = squirrel_step(b, line, protect=fin_held)
             if s is not None:
@@ -2009,6 +2067,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if view.stack:
         return _hold_stack(spec, ctx, mem)
     b = read_board(ctx, left)
+    _set_stuck_aside(mem, b)
     if not ctx.p("csi_cushion", 1):
         b.cushion = {"off": True}
     b.protected = bool(mem.get("protected")) or not ctx.p("rog_protect", 1)
@@ -2112,6 +2171,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             _record(ctx, {"plan": plan.summary(), "abandoned": "an activation did not raise the hasty power"})
             return with_finale_veto(spec, ctx, b, [])
     mem["active"] = True
+    if step.payment is not None and step.payment.stuck:
+        mem["stuck_new"] = (sum(step.payment.stuck.values()), Counter(step.payment.pool))
     mem["steps"] = mem.get("steps", 0) + 1
     mem["step"] = {"kind": step.kind, "targets": list(step.targets), "names": list(step.names), "x": step.x,
                    "colours": list(step.payment.colours if step.payment else []), "ability": step.ability,

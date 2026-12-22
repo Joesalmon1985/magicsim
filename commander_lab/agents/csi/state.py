@@ -47,6 +47,10 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     teferi = any(p.name == TEFERI for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield)
     lock = any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield)
     # Deafening Silence anywhere: one noncreature spell a turn; the player counts ours (memory csi_noncreature)
+    # our spells cast this turn are storm already (a floor: the others' are not counted). bench bp03: read as 0, the Petal
+    # loop looked too small once Demonic Tutor and Breach had resolved, and the verified line was dropped
+    ca = (ctx.memory.__dict__.get("csi_casts") or (None, 0)) if getattr(ctx, "memory", None) is not None else (None, 0)
+    storm = ca[1] if ca[0] == view.turn else 0
     silence = any(p.name == "Deafening Silence" for o in [me] + list(view.opponents) for p in o.battlefield)
     nc = (ctx.memory.__dict__.get("csi_noncreature") or (None, 0)) if getattr(ctx, "memory", None) is not None else (None, 0)
     noncreature_left = max(0, 1 - (nc[1] if nc[0] == view.turn else 0)) if silence else 99
@@ -132,7 +136,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
     return AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
-                  artifact_lock=lock, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
+                  artifact_lock=lock, storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
                   creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts,
                   walls=tuple(sorted((sum(1 for p in o.battlefield if p.is_creature and not p.tapped) for o in view.opponents
                                       if getattr(o, "alive", True)), reverse=True)), land_drop=view.land_drops_used == 0 and view.my_turn,

@@ -14,6 +14,7 @@ neural network or random choice is used; the same request always yields the same
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,16 @@ def _draws(catalogue, name: str) -> bool:
     entry = (catalogue.get(name) if catalogue else None) or {}
     return any("draw" in str(r).lower() for r in entry.get("rules") or [])
 
+FORCED_HANDS = "COMMANDER_LAB_FORCED_HANDS"
+
+
+def forced_mulligan(player: str, hand: list[str]) -> str | None:
+    """scripts/mull_try.py's answer for this opening hand, or None: a lab trial that plays a recorded deal again with one
+    keep reversed. The file is a list of {player, hand (sorted names), answer}. Unset in every other run."""
+    rows = json.loads(Path(os.environ[FORCED_HANDS]).read_text(encoding="utf-8"))
+    return next((r["answer"] for r in rows if r["player"] == player and r["hand"] == sorted(hand)), None)
+
+
 class _Card(dict):
     """A graveyard card that also answers to ``.name``: one adviser of the frozen reference reads it so and lost its whole
     say on every prompt with Underworld Breach about (competitive/specialists.oracle_finishes_before_draw)."""
@@ -79,7 +90,6 @@ class CsiPlayer(CompetitivePlayer):
 
     def _override_params(self) -> None:
         """COMMANDER_LAB_PARAMS ("csi_skips=0,csi_end_step=0"): agent parameters for an A/B run on one build."""
-        import os
         for part in (os.environ.get("COMMANDER_LAB_PARAMS") or "").split(","):
             key, _, value = part.partition("=")
             if key.strip() and value.strip():
@@ -281,6 +291,11 @@ class CsiPlayer(CompetitivePlayer):
         view.me.graveyard = [_Card(c) if isinstance(c, dict) else c for c in view.me.graveyard or []]
         view.my_exile = [c for c in ((me or {}).get("exile") or []) if isinstance(c, dict)]  # type: ignore[attr-defined]
         kind = classify_request(req)
+        if kind == "mulligan" and os.environ.get(FORCED_HANDS):
+            forced = forced_mulligan(req.player_name, [h.name for h in view.hand])
+            if forced is not None:
+                return Decision(params={"choice": forced}, source=SOURCE, latency_ms=(time.perf_counter() - t0) * 1000,
+                                rationale=f"mulligan trial: answer '{forced}' set by {FORCED_HANDS}")
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)
         try:
@@ -298,7 +313,7 @@ class CsiPlayer(CompetitivePlayer):
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
             return won
-        if kind == "priority" and self.wants_empty(req):
+        if kind == "priority" and self.wants_empty(req) and not self._petal_waits(req):
             return Decision(params={"choice": "no"}, source=SOURCE, latency_ms=(time.perf_counter() - t0) * 1000,
                             rationale="pass: engine lists no playable spells, lands or abilities, and no win is on the board")
         plan_rec, plan_event = self._plan_execute(ctx, kind)
@@ -546,7 +561,11 @@ class CsiPlayer(CompetitivePlayer):
         """Priority with nothing listed is ours all the same when the board may win by floating mana first: the engine lists
         an ability only when it finds the mana for it, and misses what Kinnan or a further untap adds (Gleaming Splendor
         beside two Treasures). Asked of a deck with a blink engine, its outlet in play or its win under way."""
-        if req.action_type != "GAME_SELECT" or req.legal.choices or req.legal.combat_phase is not None or not self.win_exec_on:
+        if req.action_type != "GAME_SELECT" or req.legal.choices or req.legal.combat_phase is not None:
+            return False
+        if self._petal_waits(req):
+            return True
+        if not self.win_exec_on:
             return False
         from . import win_loops
         if not win_loops.deck_can(self.deck_cards, self.catalogue):
@@ -555,6 +574,15 @@ class CsiPlayer(CompetitivePlayer):
             return True
         me = next((p for p in (req.observation or {}).get("board") or [] if p.get("is_you")), None) or {}
         return any("outlet" in win_loops.roles(self.catalogue.get(str(c.get("name")))) for c in me.get("battlefield") or [])
+
+    def _petal_waits(self, req: DecisionRequest) -> bool:
+        """The Lotus Petal loop runs this turn and an untapped Petal is in play: its mana is the next step, and a mana source is
+        never listed (bench bp03)."""
+        mem = self.memory.__dict__.get("csi_petal") or {}
+        if not mem or mem.get("turn") != req.turn:
+            return False
+        me = next((p for p in (req.observation or {}).get("board") or [] if p.get("is_you")), None) or {}
+        return any(c.get("name") == "Lotus Petal" and not c.get("tapped") for c in me.get("battlefield") or [])
 
     def _committed_win(self, ctx: Context, kind: str, m0: Any, t0: float) -> Decision | None:
         """A verified win this turn holds every decision it raises: no adviser, plan or strategic context is consulted.

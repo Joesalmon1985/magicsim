@@ -24,6 +24,7 @@ from typing import Any
 from ..generalist.core import choice_key
 from . import modules as M
 from . import resources as R
+from . import win_deckout
 from . import win_loops
 from . import win_search as W
 from .win_deckout import NOTHING, gives_flash
@@ -321,6 +322,11 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     if perm is not None and perm.tapped and kind != "finish":
         keep = M.untap_rock(q.rules(perm)).untap
     x = step.x
+    if step.clear == NOTHING and q.instant:
+        tap = win_deckout.pip_first(q, step.cost)
+        a = win_loops.action(ctx, tap.act) if tap is not None else None
+        if a is not None:
+            return Act(a, f"{tap.label()} (for {step.label()})", tap), ""
     pay = live_pay(q, step.cost, x, step, keep)
     if pay is None:
         return None, f"{step.label()}: its coloured cost cannot be paid"
@@ -465,7 +471,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return {"choice": "no"}, "keep the top card: the line may need it"      # a drawn Hedge Maze buried the finisher
     if step is None:
         return None
-    if step.kind == "cycle" and "library" in low:
+    if step.kind == "cycle" and ("library" in low or low.startswith("select") and "card" in low and "graveyard" not in low
+                                and "hand" not in low):
         return {"choice": "no"}, "finds nothing: the spell only goes round"
     if "target player" in low and step.picks:
         c = next((c for c in ctx.choices if _norm(c.get("name") or c.get("description")) == _norm(pos.name)), None)

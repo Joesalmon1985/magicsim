@@ -1402,7 +1402,7 @@ def milled_blue(s: AState, art: str, start: str = "") -> float:
     last mill itself: that is the chance left out."""
     keys = [k for k in (LED, "Lotus Petal") if k in s.library
             and (k == LED or pay(s, parse(start + "{U}")) is not None)]
-    if not keys or s.library_size < 6:
+    if not keys or not s.library_size:
         return 0.0
     last = (s.library_size - 1) % 3 + 1
     fuel = len(s.graveyard - {ORACLE, art}) + last + 1 - (ORACLE in s.library or ORACLE in s.top) \

@@ -213,7 +213,6 @@ def _cast(pos: Any, name: str, clear: str = "") -> list:
 def _float(pos: Any) -> tuple | None:
     """Tap for mana a creature that our next noncreature spell untaps: its mana is ours twice."""
     from . import win_search as W
-    from .win_loops import LoopAct, _wanted
     kinds = _untappers(pos)
     if not kinds or not any("Creature" not in (pos.card(n).get("types") or []) and W.castable_now(pos, n) for n in pos.hand):
         return None
@@ -227,12 +226,38 @@ def _float(pos: Any) -> tuple | None:
         if not colours:
             continue
         c = blue if blue in colours else colours[0]
-        lines = R.mana_lines(pos.rules(ids[s.key]))
         q = pos.copy()
         q.pool = q.pool + Counter({c: s.amount})
         q.tap(s.key)
-        act = LoopAct("tap", s.key, s.name, text=_wanted(lines[s.index]) if s.index < len(lines) else "", colour=c, split={c: s.amount})
-        return W.Step("loop", s.name, act=act), q
+        return _tap(pos, s, c), q
+    return None
+
+
+def _tap(pos: Any, s: Any, colour: str) -> Any:
+    from . import win_search as W
+    from .win_loops import LoopAct, _wanted
+    lines = R.mana_lines(pos.rules(next(p for p in pos.bf if str(p.id) == s.key)))
+    return W.Step("loop", s.name, act=LoopAct("tap", s.key, s.name, text=_wanted(lines[s.index]) if s.index < len(lines) else "",
+                                             colour=colour, split={colour: s.amount}))
+
+
+def pip_first(pos: Any, cost: str) -> Any:
+    """Before a spell whose bounce trigger must return nothing: the tap that floats its next coloured pip, or None when the pool
+    holds them (or no plain source makes it). The bridge answers one ability picker with the action's own words ('done'); a
+    source with two mana abilities asks first and uses them up, and the trigger then took Basalt Monolith (bench kp16)."""
+    have = Counter({c: n for c, n in pos.pool.items() if n > 0 and c != "C"})
+    for pip in sorted((p for p in R.parse(re.sub(r"\{[XY]\}", "", cost)).pips if p != R.COLOURLESS), key=len):
+        c = next((c for c in sorted(pip) if have[c] > 0), None)
+        if c is not None:
+            have[c] -= 1
+            continue
+        ids = {str(p.id) for p in pos.bf if not p.tapped}
+        got = [s for s in pos.sources() if s.key in ids and s.key != pos.rock and not (s.cost.total or s.life or s.sac or s.spend)
+               and len({frozenset(u) for u in s.units}) == 1 and pip & s.colours]
+        if got:
+            s = min(got, key=lambda s: (-min(s.amount, 2), len(s.colours), s.key, s.index))
+            return _tap(pos, s, sorted(pip & s.colours)[0])
+        return None
     return None
 
 
@@ -282,7 +307,7 @@ def moves(pos: Any) -> list:
         for n in names:
             for p in rocks[:2]:
                 out += _cast(pos, n, str(p.id))
-    elif rocks:
+    else:                                       # one rock or none (Basalt Monolith returned to hand): one from hand starts it
         for n in names:
             if W.tap_yield(pos, n):
                 out += _cast(pos, n)

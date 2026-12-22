@@ -256,6 +256,12 @@ def _state(ctx) -> dict[str, Any]:
 def evaluate(spec, ctx) -> list[Recommendation]:
     st = _state(ctx)
     view = ctx.view
+    if ctx.kind == "priority" and st.get("turn") == view.turn and st.get("all") and view.my_turn and \
+            view.step in ("DECLARE_ATTACKERS", "DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE") and \
+            all(str(it.get("owner") or it.get("controller") or "") == view.me.name for it in view.stack or []):
+        # the attack kills everyone: nothing is cast before its damage (bench rp07: Mox, Rhystic Study and Wan Shi Tong
+        # went off during combat and drew us out of the game)
+        return [spec.rec({"choice": "no"}, SCORE, "lethal split: the attack kills every opponent: pass until damage", csi_level=2)]
     if ctx.kind == "attackers":
         if ctx.req.legal.response_type == "boolean" or not ctx.choices or not view.my_turn:
             return []

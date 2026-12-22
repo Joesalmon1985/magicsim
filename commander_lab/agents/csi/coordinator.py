@@ -590,6 +590,9 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     if act is None:
         return None, _end_win(ctx, plan, why or "no route is left"), None
     plan.act, plan.act_sig, plan.colours = act, sig, list(act.colours)
+    if act.step is not None and act.step.kind == "draw" and "each player draws" in (act.step.text or "").lower():
+        sd = mem.get("csi_shared_draws") or (None, 0)
+        mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"committed win: {act.why}", record()
 

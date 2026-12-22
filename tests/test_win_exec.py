@@ -214,7 +214,10 @@ def test_no_draw_from_an_empty_library():
 
 
 def test_symmetric_draws_only_against_a_goldfish():
-    assert W.prove(board(ENGINE + ("Faerie Mastermind", PACK), lib=[FINALE, NYX, "Llanowar Elves", "Birds of Paradise"], goldfish=True)) is not None
+    assert W.prove(board(ENGINE + ("Faerie Mastermind", PACK), lib=[FINALE, NYX, "Llanowar Elves", "Birds of Paradise", "Sol Ring"], goldfish=True)) is not None
+    # four cards and three opponents: their second draws of the turn would draw us out (bench kp16)
+    r = W.prove(board(ENGINE + ("Faerie Mastermind", PACK), lib=[FINALE, NYX, "Llanowar Elves", "Birds of Paradise"], goldfish=True))
+    assert r is None or all(s.kind != "draw" for s in r.steps)
     r = W.prove(board(ENGINE + ("Faerie Mastermind", PACK), goldfish=False))
     assert r is None or all(s.name != "Faerie Mastermind" for s in r.steps)
 

@@ -59,7 +59,9 @@ def test_r1_oboro_taps_an_untapped_cradle_rather_than_wasting_the_untap():
     a.config.params.update(rog_protect=0, rog_draw_deck=0)     # Veil of Summer and the dig first (as at row 544)
     d = a.decide(_req(row))
     assert row["decision"]["mana_plan"] == "GREEN"
-    assert set(_entries(d)) >= {mine["Talon Gates of Madara"], mine["Gaea's Cradle"]}, d.params
+    # Talon's {C} pays the whole {1}, and the engine leaves an entry it does not need: Cradle is tapped by itself first
+    # (bench rp08)
+    assert d.params["choice"] == "mana:" + mine["Gaea's Cradle"], d.params
 
 
 # ---- R2: Finale of Devastation is the finisher ------------------------------------------------------------------------------

@@ -201,6 +201,11 @@ class CsiSpecialist(Specialist):
             # kill-the-table split (combat.py): both pilot configs, goldfish and interactive
             from . import combat
             return combat.evaluate(self, ctx) + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
+        if ctx.kind == "priority":
+            from . import combat
+            hold = combat.evaluate(self, ctx)           # a lethal attack is under way: nothing before its damage
+            if hold:
+                return hold
         if ctx.kind == "multi_amount" and (ctx.req.message or "").lower().startswith("assign combat damage"):
             # our attackers' damage among blockers, every deck: lethal to each blocker, trample over (tr-r08 59fb)
             from . import combat
@@ -2397,6 +2402,15 @@ class CsiSpecialist(Specialist):
                                  "above it)", csi_level=1)]
             return []
         if art is None:
+            # no artifact is left to bring back: Station mills the last three cards with itself, when the Oracle can follow
+            last = next((c for c in ctx.choices if _name(c) == STATION and c.get("action") == "activate"), None)
+            cat = getattr(ctx, "catalogue", None)
+            if last is not None and 0 < s.library_size <= 3 and not any(x in s.battlefield for x in LOOP_ARTIFACTS) \
+                    and (ORACLE in s.hand or len(s.graveyard) + s.library_size >= 3 and (ORACLE in s.graveyard or ORACLE in s.library)) \
+                    and (cat is None or pay(s, card_cost(ORACLE, cat)) is not None):
+                mem["sacrifice"] = STATION
+                return [self.rec({"choice": choice_key(last)}, 1000.0, f"Station loop: Grinding Station sacrifices itself for the "
+                                 f"last mill ({s.library_size} cards left)", csi_level=1)]
             return []
         mem.update(turn=ctx.view.turn, art=art)
 
@@ -2635,6 +2649,9 @@ class CsiSpecialist(Specialist):
         low = msg.lower()
         if ctx.kind == "ask" and "grinding station" in low and "untap" in low:
             return [self.rec({"choice": "yes"}, 1000.0, "Station loop: untap Grinding Station", csi_level=1)]
+        if ctx.kind == "ask" and "imprint" in low:
+            # the loop's Mox is an artifact to sacrifice, not a source (bench bp01: Thassa's Oracle was exiled under it)
+            return [self.rec({"choice": "no"}, 1000.0, "Station loop: nothing is imprinted", csi_level=1)]
         if not ctx.choices:
             return []
         me = ctx.view.me.name

@@ -202,6 +202,7 @@ class Pos:
         self.graves: tuple = ()         # the cards in every graveyard
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
+        self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
 
@@ -363,6 +364,8 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     if p.loops:
         from .sisay_convert import protected_opponents
         p.shield = tuple(sorted(protected_opponents(ctx)))
+    sd = mem.get("csi_shared_draws") or (None, 0)
+    p.shared_draws = sd[1] if sd[0] == v.turn else 0
     p.hate = read_hate(v, nc[1] if nc[0] == v.turn else 0, al[1] if al[0] == v.turn else 0)
     return p
 
@@ -1249,13 +1252,22 @@ def outlets(pos: Pos) -> list[tuple[tuple, Perm, M.DrawOutlet]]:
     out = []
     for p in pos.bf:
         d = M.draw_outlet(pos.rules(p))
-        if d is None or d.x_per_card or pos.off(p) or (d.everyone and not pos.goldfish):
+        if d is None or d.x_per_card or pos.off(p) or (d.everyone and not pos.goldfish) or d.everyone and _draws_us_out(pos, p):
             continue
         k = R.parse(d.cost)
         if any(c != R.COLOURLESS for c in k.pips) and not pos.any:
             continue
         out.append(((d.everyone, k.total, d.asks, p.name), p, d))
     return sorted(out, key=lambda t: t[0])
+
+
+def _draws_us_out(pos: Pos, p: Perm) -> bool:
+    """'Each player draws' beside 'whenever an opponent draws their second card each turn, you draw a card' (Faerie
+    Mastermind): the second turn of it draws us one more for each opponent, so a library smaller than that is no draw.
+    bench kp16: the last four cards were drawn that way, the finisher among them."""
+    if pos.shared_draws >= 2 or not any("draws their second card each turn, you draw" in str(r).lower() for q in pos.bf for r in pos.rules(q)):
+        return False
+    return pos.lib_size < win_deckout.reserve(pos) - pos.shared_draws
 
 
 def can_draw_out(pos: Pos) -> bool:
