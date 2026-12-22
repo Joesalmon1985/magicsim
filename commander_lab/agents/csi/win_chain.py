@@ -30,12 +30,14 @@ from . import resources as R
 MAX_STATES = 420                # states expanded in our main phase
 MAX_STATES_AWAY = 60            # in another step, where only abilities can be used
 MAX_PROOFS = 14                 # boards with an engine handed to win_loops for the proof
+AHEAD_PROOFS = 40               # the same over several turns: a kill of the last turn is tried on more boards
 MAX_STEPS = 13
 TURN = 2.0                      # what a turn later weighs against parts still missing (ahead)
 BIT = {"W": 1, "U": 2, "B": 4, "R": 8, "G": 16, "C": 32}
 ANY = 31
-_COLS = [tuple(c for c in "GWUBRC" if BIT[c] & m) for m in range(64)]
-_SIZE = [bin(m).count("1") for m in range(64)]
+ECHO = 64                       # Kinnan's extra mana: only a type the same tap made, so never a colour of its own
+_COLS = [tuple(c for c in "GWUBRC" if BIT[c] & m) for m in range(128)]
+_SIZE = [bin(m & 63).count("1") for m in range(128)]
 
 
 # ---- rules text ------------------------------------------------------------------------------------------------------
@@ -152,13 +154,13 @@ class Info:
                 for u in s.units:
                     m |= _mask(u)
             units = (m,) if len(ss[0].units) == 1 else tuple(_mask(u) for u in ss[0].units)
-            self.src[g] = Src(g, units + ((m,) if ss[0].extra else ()), life=max(s.life for s in ss), sac=ss[0].sac,
+            self.src[g] = Src(g, units + ((_echo(units),) if ss[0].extra else ()), life=max(s.life for s in ss), sac=ss[0].sac,
                               creature=any(s.creature for s in ss), ones=tuple(ss), net=ss[0].amount,
                               first=(4 if ss[0].entry == "crew" else 3 if ss[0].rank == (5,) else 2 if ss[0].sac else 1 if ss[0].creature else 0))
         for t in b.tappers:
             u = tuple(_mask(x) for x in t.src.units)
             if t.src.extra:
-                u += (_or(u),)
+                u += (_echo(u),)
             self.src[t.id] = Src(t.id, u, tuple(_mask(p) for p in t.src.cost.pips), t.src.cost.generic, t.src.life, t.src.sac,
                                  t.creature, big=t, net=t.net)
         own = str(b.search[0]) if b.search else ""          # it pays its own search last: the bridge taps the others for it
@@ -205,6 +207,11 @@ def _or(us: Iterable[int]) -> int:
     return m
 
 
+def _echo(us: tuple) -> int:
+    """The unit Kinnan adds to a tap that makes ``us``: any of their colours; marked when which ones they are is still open."""
+    return _or(us) | (ECHO if any(_SIZE[u] > 1 for u in us) else 0)
+
+
 # ---- states ----------------------------------------------------------------------------------------------------------
 
 class State:
@@ -249,6 +256,30 @@ class Move:
 class U(int):
     """A unit of mana that remembers its colour (only while a found line is written down)."""
     made: Any = None                # [colour or ''], shared with the tap that made it
+    kin: Any = ()                   # an echo's: the other units of its tap
+
+
+def _open(u: int) -> int:
+    """The colours a unit may still pay."""
+    made = getattr(u, "made", None)
+    if made is None:
+        return int(u)
+    if made[0]:
+        return BIT[made[0]] | int(u) & ECHO
+    return _or(_open(k) for k in u.kin) | ECHO if u.kin else int(u)
+
+
+def _settle(u: U, c: str) -> bool:
+    """The unit is mana of this colour; of an echo's tap another unit has to be it too."""
+    if u.made[0]:
+        return u.made[0] == c
+    if u.kin and not any(k.made[0] == c for k in u.kin):
+        k = next((k for k in u.kin if not k.made[0] and int(k) & BIT[c]), None)
+        if k is None:
+            return False
+        k.made[0] = c
+    u.made[0] = c
+    return True
 
 
 @dataclass
@@ -278,8 +309,28 @@ def _match(units: list, pips: tuple) -> list | None:
     return mine
 
 
+def _seats(units: list, pips: tuple) -> list | None:
+    """``_match``, with an echo paying a colour only when nothing else can, and another unit is there to be that colour."""
+    if not any(u & ECHO for u in units):
+        return _match(units, pips)
+    got = _match([0 if u & ECHO else u for u in units], pips)
+    if got is not None:
+        return got
+    got = _match(units, pips)
+    if got is None:
+        return None
+    free = [i for i, u in enumerate(units) if not u & ECHO and i not in got]
+    for k, i in enumerate(got):
+        if units[i] & ECHO and not any(pips[j] == pips[k] and not units[x] & ECHO for j, x in enumerate(got)):
+            y = next((x for x in free if units[x] & pips[k]), None)
+            if y is None:
+                return None
+            free.remove(y)
+    return got
+
+
 def _sort(pool: Iterable) -> list:
-    return sorted(pool, key=lambda u: (u != 32, _SIZE[u], u))
+    return sorted(pool, key=lambda u: (u != 32, _SIZE[u], not u & ECHO, u))     # an echo pays what asks for no colour first
 
 
 class Payer:
@@ -300,6 +351,7 @@ class Payer:
             for u in s.units:
                 x = U(u)
                 x.made = [""]
+                x.kin = tuple(us) if u & ECHO else ()
                 us.append(x)
             self.log.append(Tap(s, us, paid))
         st.pool = _sort(st.pool + us)
@@ -321,19 +373,22 @@ class Payer:
         if n + len(singles) < len(pips) + generic:
             return False
         units = pool + [s.units[0] for s in singles]
-        got = _match(units, pips) if pips else []
+        if self.log is not None:
+            units = [_open(u) for u in units]
+        got = _seats(units, pips) if pips else []
         if got is None:
             return False
         used = set(got)
         rest = [i for i in range(len(units)) if i not in used]
         if len(rest) < generic:
             return False
-        for i, p in [(i, pips[k]) for k, i in enumerate(got)] + [(i, 0) for i in rest[:generic]]:
+        order = sorted(range(len(got)), key=lambda k: units[got[k]] & ECHO)       # an echo's colour after the others'
+        for i, p in [(got[k], pips[k]) for k in order] + [(i, 0) for i in rest[:generic]]:
             x = pool[i] if i < n else self.put(singles[i - n], [])[0]
             k = next(j for j, y in enumerate(self.st.pool) if (y is x if self.log is not None else y == x))
             self.st.pool.pop(k)
-            if self.log is not None and p and not x.made[0]:
-                x.made[0] = _COLS[int(x) & p][0]
+            if self.log is not None and p and not any(_settle(x, c) for c in _COLS[_open(x) & p]):
+                return False
             paid.append(x)
         return True
 
@@ -595,7 +650,9 @@ class Chain:
                 key = frozenset(cols - have)
                 if key not in grow or mv < self.fact(grow[key])[3]:
                     grow[key] = n
-        for key in sorted(grow, key=lambda k: (-len(k), sorted(k)))[:3]:
+        best = sorted(grow, key=lambda k: (-len(k), sorted(k)))
+        near = [k for k in best if self.fact(grow[k])[3] < b.power()]
+        for key in best[:3] + (near[:2] if not set(near) & set(best[:3]) else []):      # a small Sisay grows on what she can find
             out[grow[key]] = "power"
         self.memo[k] = out
         return out
@@ -805,7 +862,7 @@ class Chain:
                 continue
             seen.add(k)
             self.nodes += 1
-            if (st.turn and st.steps or st.log is not None and any(m.kind == "attack" for m in _line(st))) and self.proofs < MAX_PROOFS and self.engine_ready(st):
+            if (st.turn and st.steps or st.log is not None and any(m.kind == "attack" for m in _line(st))) and self.proofs < AHEAD_PROOFS and self.engine_ready(st):
                 self.proofs += 1
                 line = _line(st)
                 if self.holds(line):
@@ -892,14 +949,17 @@ class Chain:
     def _colours(logs: list, states: list, res: Counter) -> None:
         """What no payment asked a colour of: the mana left over takes what the kill wants first."""
         have = Counter(u.made[0] for u in states[-1].pool if u.made[0])
-        for u in states[-1].pool:
+        for u in sorted(states[-1].pool, key=lambda u: int(u) & ECHO):
             if not u.made[0]:
-                u.made[0] = max(_COLS[int(u)], key=lambda c: (res[c] - have[c], c == "G"))
+                for c in sorted(_COLS[_open(u) & 63], key=lambda c: (have[c] - res[c], c != "G")):
+                    if _settle(u, c):
+                        break
                 have[u.made[0]] += 1
         for log in logs:
-            for t in log:
-                for u in (t.units if isinstance(t, Tap) else t):
-                    u.made[0] = u.made[0] or _COLS[int(u)][0]
+            units = [u for t in log for u in (t.units if isinstance(t, Tap) else t)]
+            for u in sorted(units, key=lambda u: int(u) & ECHO):
+                if not u.made[0]:
+                    _settle(u, _COLS[_open(u) & 63][0])
 
     def _act(self, sim: Any, m: Move, log: list, a: State, z: State) -> bool:
         """One move on the Sim: each tap an action of its own, then the play paid from the pool."""
@@ -961,8 +1021,8 @@ def _tap(L: Any, sim: Any, t: Tap) -> bool:
         sim.one(one, c)
         return True
     made = Counter(u.made[0] for u in t.units)
-    if s.big.src.prompt and len(made) > 1:
-        return False                            # one colour for all of it
+    if s.big.src.prompt and len(made) > 1 or s.big.free and s.big.src.extra and len(made) >= len(t.units):
+        return False                            # one colour for all of it; Kinnan's mana is of a type the tap made
     words = _spend(sim, [u.made[0] for u in t.paid], s.creature)
     if words is None:
         return False

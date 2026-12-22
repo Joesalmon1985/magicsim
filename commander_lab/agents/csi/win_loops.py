@@ -574,6 +574,10 @@ class Sim:
             if t.src.prompt:
                 return Counter({c: n})                      # one colour for all of it: the one wanted first
             made[c] += 1
+        if t.src.extra and n > 1 and len(made) == n:            # Kinnan's mana is of a type the tap made: one colour twice
+            least = min(sorted(made), key=lambda c: (res[c] - tot[c] > 0, res[c] - tot[c]))
+            del made[least]
+            made[max(sorted(made), key=lambda c: res[c] - tot[c] - made[c])] += 1
         return made
 
     def blink(self, who: tuple, target: str, untap: str, res: Counter, keep: R.Cost | None = None) -> bool:
@@ -1271,6 +1275,8 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
     kind = ctx.kind
     if "distribute mana" in low:
         items = getattr(ctx.req.legal, "items", None) or []
+        if not act.split:
+            return None                             # another source, tapped to pay for this: whoever named it says what it makes
         want = [int(act.split.get(str(i.get("description") or "").strip().upper()[:1], 0)) for i in items]
         total = getattr(ctx.req.legal, "total_max", None)
         if want and total is not None and sum(want) != total:
@@ -1339,12 +1345,14 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
         return pick(lambda c: name(c) == _norm(act.picks[0] if act.picks else imprint(pos)), "imprint")
     if act.kind == "cast" and "discard" in low and "land" in low:
         return {"choice": choice_key(ctx.choices[0])}, "a land for its cost"
+    # the enter trigger's target: our board is asked about, not the library (tr-r11d fresh-03: Derevi, just found, untapped herself)
+    if act.untap and any(ident(c) == act.untap for c in ctx.choices):
+        return pick(lambda c: ident(c) == act.untap, "untap")
     if act.picks:
-        got = pick(lambda c: name(c) in {_norm(p) for p in act.picks}, "find")
+        ours = {str(p.id) for p in getattr(pos, "bf", None) or ()}
+        got = pick(lambda c: name(c) in {_norm(p) for p in act.picks} and ident(c) not in ours, "find")
         if got is not None:
             return got
-    if act.untap:
-        return pick(lambda c: ident(c) == act.untap, "untap")
     return None
 
 

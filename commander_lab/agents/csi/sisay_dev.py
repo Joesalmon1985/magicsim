@@ -1102,7 +1102,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         if out:
             return out
     if ctx.kind in ("amount", "ask", "choose_ability"):
-        return sis_ahead.answer(spec, ctx)          # X of a tutor the plan cast (coordinator._chain must ask for these)
+        return sis_ahead.upkeep_pay(spec, ctx) or sis_ahead.answer(spec, ctx)          # X of a tutor the plan cast (coordinator._chain must ask for these)
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
     if ctx.kind == "multi_amount":

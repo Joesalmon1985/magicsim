@@ -14,6 +14,7 @@ the win search says so; the engine is still turned here on the opponents it reac
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -167,6 +168,10 @@ def _direct(ctx: Context, pos: Any, act: Any, taps: list) -> tuple[dict, list] |
                       legendary="Legendary" in (pos.card(act.name).get("supertypes") or []), any_colour=wild)
     if p is None or {str(t.id) for t, _c in p.taps} != set(taps):
         return None
+    # mana split among colours is asked for apart, and a tap with a cost of its own takes from the pool: a tap of its own
+    # (tr-r11d seen-07: Selvala, tapped to pay {1}{R}, made white three times, and the cast was undone)
+    if any(t.cost.total or len(t.units) > 1 and any(len(u) > 1 for u in t.units) for t, _c in p.taps):
+        return None
     # what makes one colour is tapped first and what asks for a colour last: the engine names that colour by what is still owed
     # (tr-r11b fresh-01: Starting Town, then Otawara, for {1}{R}: the Town's mana paid the {1} and the {U} not the {R})
     order = sorted(range(len(p.taps)), key=lambda i: (p.taps[i][0].sac, p.taps[i][0].prompt, len(p.taps[i][0].colours)))
@@ -198,6 +203,10 @@ def _sooner(ch: win_chain.Chain, line: list) -> list:
     if line[0].kind != "turn":
         return line
     seen = set()
+    for k, m in enumerate(line):                # a fetch land in play finds the line's own land now, before anyone cracks it for another
+        now = win_chain._there(ch, m)
+        if m.kind == "crack" and ch.play(ch.start, now) is not None and ch.holds([now] + line[:k] + line[k + 1:]):
+            return [now] + line[:k] + line[k + 1:]
     for k, m in enumerate(line):
         if m.kind not in ("cast", "search", "land") or (m.kind, m.name) in seen or m.kind == "land" and not ch.start.drop:
             continue
@@ -253,6 +262,28 @@ def describe(line: list) -> str:
     for m in line[:9]:
         words.append("next turn" if m.kind == "turn" else "attack" if m.kind == "attack" else f"{m.kind} {m.name}" + (f" for {m.pick}" if m.pick else ""))
     return (f"wins in {n} turn(s): " if n else "wins this turn: ") + "; ".join(words) + (" ..." if len(line) > 9 else "")
+
+
+def upkeep_pay(spec: Any, ctx: Context) -> list:
+    """An upkeep payment for an untap (Mana Vault's {4}) is not made with mana this turn's plan spends (tr-r11d fresh-09: the
+    lands paid for the Vault on the turn the line was to win, and nothing was cast)."""
+    low = (ctx.req.message or "").lower()
+    if ctx.kind != "ask" or ctx.view.step != "UPKEEP" or not ctx.view.my_turn or not re.search(r"pay \{\d+\}.* untap", low):
+        return []
+    pos = position(ctx)
+    if pos is None or pos.hate.unknown:
+        return []
+    pos.main = pos.land_drop = pos.precombat = True
+    line = memory(ctx)["line"] or []
+    k = next((i for i, m in enumerate(line) if m.kind == "turn"), None)
+    ch = win_chain.Chain(pos)
+    line = [win_chain._there(ch, m) for m in line[k + 1:]] if k is not None and memory(ctx)["turn"] != ctx.view.turn else []
+    if not line or not ch.holds(line):
+        line = win_chain.Chain(pos).ahead(TURNS, MAX_STATES) or []
+    end = next((i for i, m in enumerate(line) if m.kind in win_chain.LATER), len(line))
+    if not any(m.kind in ("cast", "search") for m in line[:end]):
+        return []
+    return [spec.rec({"choice": "no"}, 460.0, f"sisay dev: the mana is this turn's ({describe(line)})", csi_level=3)]
 
 
 def answer(spec: Any, ctx: Context) -> list:

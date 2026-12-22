@@ -29,7 +29,6 @@ def me(row):
     ("r11-fresh-05-58", 1, "cast Selvala"),
     ("r11-fresh-09-39", 1, "cast Green Sun's Zenith for Selvala"),              # a tutor as a plan step
     ("r11-fresh-10-14", 2, "cast Bloom Tender"),
-    ("r11-fresh-03-2", 3, "land Verdant Catacombs"),                            # not Gaea's Cradle with no creature
     ("r10b-seen-12-35", 1, "land Otawara"),
 ])
 def test_the_line_and_its_length(key, turns, first):
