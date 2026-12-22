@@ -166,8 +166,8 @@ def test_a_top_tutor_finds_the_piece_most_routes_share_not_a_tie_break():
         req = _replay(r)
         req.player_name = "BlueFarm"
         d = csi_agent().decide(req)
-        # g05 holds Brain Freeze: Gamble finds the last of Breach and Lotus Petal, a win next turn (model.petal_loop)
-        assert _pick(r, d) == ("Gamble" if g == "g05" else "Thassa's Oracle"), (g, d.rationale)
+        # g05 holds Brain Freeze and lacks Breach and a Petal: Breach itself (next turn .033) or Gamble for the other (.030)
+        assert _pick(r, d) in (("Underworld Breach", "Gamble") if g == "g05" else ("Thassa's Oracle",)), (g, d.rationale)
 
 
 def _g01(key: str):
@@ -974,9 +974,17 @@ def test_the_wheel_loop_takes_red_and_escapes_wheel_of_fortune():
     raw = json.loads(json.dumps(fx["g41h:146"]))
     me = next(b for b in raw["observation"]["board"] if b.get("is_you"))
     me["mana_pool"] = {"R": 3}
+    # with Grinding Station in the library Demonic Tutor's escape (Mox Diamond's black) finds a certain win first
     req = _replay(raw)
     req.player_name = "BlueFarm"
-    d = agent.decide(req)
+    assert "verified win (breach_grinding_station)" in agent.decide(req).rationale
+    # without it the Wheel is the way
+    me["exile"] = list(me.get("exile") or []) + [{"name": "Grinding Station"}]
+    agent = csi_agent()
+    for r in (fx["g41h:145"], raw):
+        req = _replay(r)
+        req.player_name = "BlueFarm"
+        d = agent.decide(req)
     assert _pick(raw, d) == "Wheel of Fortune", d.rationale
 
 

@@ -223,21 +223,21 @@ def test_bluefarm_tutor_takes_the_target_its_cast_was_committed_to():
 
 
 def test_bluefarm_lock_moves_to_the_line_a_tutor_pick_verifies(monkeypatch):
-    """The same rows with the cast's planned target forgotten: the pick verifies the Ad Nauseam line, the lock moves
-    to it (it no longer vetoes Ad Nauseam as 'outside the line under way'), and row 150 casts Ad Nauseam."""
+    """The same rows with the cast's planned target forgotten: the lock moves to the line the pick verifies, whichever it is.
+    Until round 11 the pick was Ad Nauseam (risk 0.975); now it is Grinding Station's win this turn."""
     # the Station line pays its Oracle here with a Petal or a Diamond it mills (bench bp02), so it needs no other line
     from commander_lab.agents.csi import model
     monkeypatch.setattr(model, "milled_blue", lambda *_a: 0.0)
     a = _bluefarm()
     d = None
-    for i in (143, 147, 148, 150):
+    for i in (143, 147):
         row = _row(f"gf-seen-single-g02-BlueFarm-{i}")
         if i == 147:
             a.memory.__dict__.get("csi_pending", {}).pop("Diabolic Intent", None)
         d = _decide(row, a)
-    assert _name_of(row, d) == "Ad Nauseam", d.rationale
+    assert _name_of(row, d) == "Grinding Station" and "verified win this turn" in d.rationale, d.rationale
     line = a.memory.__dict__["csi_line"]
-    assert line.get("win") == "ad_nauseam" and "Ad Nauseam" in line["cards"], line
+    assert line.get("win") == "breach_grinding_station" and line["found"] == "Grinding Station" in line["cards"], line
 
 
 # ---- 3. Tax reserve -------------------------------------------------------------------------------------------------
