@@ -134,3 +134,18 @@ def test_no_line_is_claimed_on_mana_that_cannot_be_made():
     """r11 fresh-03 row 2 said three turns, on five colours from Selvala's four and Kinnan's echo."""
     d = ask(OLD["r11-fresh-03-2"])
     assert "land drop first: Verdant Catacombs" in d.rationale and "wins in" not in d.rationale
+
+
+def test_the_prompts_of_a_partial_kill_are_answered():
+    """tr-r10c seen-05: Kinnan stood behind The One Ring and the other two were to die. Marvin's tap for five was answered as
+    his land-exile ability, the first blink took Sisay instead of Derevi, and the engine stopped until combat."""
+    a = pilot(ROWS["r10c-seen-05-80"])
+    d = ask(ROWS["r10c-seen-05-80"], a, 1)
+    assert "not yet a win, Kinnan cannot be reached this turn" in d.rationale and "[win] committed" not in d.rationale
+    d = ask(ROWS["r10c-seen-05-81"], a, 2)
+    texts = [str(c.get("text") or c.get("description") or c.get("name")) for c in ROWS["r10c-seen-05-81"]["legal"]["choices"]]
+    assert "For each color among permanents" in texts[int(d.params["choice"])]
+    a = pilot(ROWS["r10c-seen-05-84"])
+    assert "blink Emiel the Blessed" in ask(ROWS["r10c-seen-05-84"], a, 1).rationale
+    d = ask(ROWS["r10c-seen-05-85"], a, 2)
+    assert next(c["name"] for c in ROWS["r10c-seen-05-85"]["legal"]["choices"] if str(c["id"]) == d.params["choice"]).startswith("Derevi")

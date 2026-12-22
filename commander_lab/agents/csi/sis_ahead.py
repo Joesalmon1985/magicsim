@@ -69,8 +69,8 @@ def _follow(mem: dict, ch: win_chain.Chain) -> list | None:
     return None
 
 
-def plan(ctx: Context, pos: Any) -> tuple[win_chain.Chain, list | None]:
-    """The line from here (moves, a ``turn`` between two turns), or None."""
+def _begin(ctx: Context, pos: Any) -> tuple[dict, tuple]:
+    """(the memory brought to this turn, the board's signature); the play sent last is banned when it changed nothing."""
     mem = memory(ctx)
     if mem["turn"] != ctx.view.turn:
         line = mem["line"] or []
@@ -82,6 +82,12 @@ def plan(ctx: Context, pos: Any) -> tuple[win_chain.Chain, list | None]:
         mem["banned"].add(mem["act"].key)       # sent, and nothing changed: the engine undid it; not again this turn
         mem["none"] = None
     mem["act"] = None
+    return mem, sig
+
+
+def plan(ctx: Context, pos: Any) -> tuple[win_chain.Chain, list | None]:
+    """The line from here (moves, a ``turn`` between two turns), or None."""
+    mem, sig = _begin(ctx, pos)
     ch = win_chain.Chain(pos, mem["banned"])
     line = _follow(mem, ch)
     if line is None or mem.pop("new", False) and turns_of(line):
@@ -104,7 +110,7 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
     if pos is None or not pos.main or pos.hate.unknown:
         return [], False
     if pos.shield:
-        got = win_loops.solve(pos, memory(ctx)["banned"])
+        got = win_loops.solve(pos, _begin(ctx, pos)[0]["banned"])     # its prompts are this turn's to answer (tr-r10c seen-05)
         if got is not None:
             return _send(spec, ctx, pos, got.acts, got.why), True
     ch, line = plan(ctx, pos)
@@ -168,9 +174,10 @@ def _direct(ctx: Context, pos: Any, act: Any, taps: list) -> tuple[dict, list] |
                       legendary="Legendary" in (pos.card(act.name).get("supertypes") or []), any_colour=wild)
     if p is None or {str(t.id) for t, _c in p.taps} != set(taps):
         return None
-    # mana split among colours is asked for apart, and a tap with a cost of its own takes from the pool: a tap of its own
+    # mana split among colours is asked for apart, and a tap with a cost of its own takes from the pool: a tap of its own for a
+    # spell (Sisay's search needs one of each colour, and its split is answered so)
     # (tr-r11d seen-07: Selvala, tapped to pay {1}{R}, made white three times, and the cast was undone)
-    if any(t.cost.total or len(t.units) > 1 and any(len(u) > 1 for u in t.units) for t, _c in p.taps):
+    if act.kind == "cast" and any(t.cost.total or len(t.units) > 1 and any(len(u) > 1 for u in t.units) for t, _c in p.taps):
         return None
     # what makes one colour is tapped first and what asks for a colour last: the engine names that colour by what is still owed
     # (tr-r11b fresh-01: Starting Town, then Otawara, for {1}{R}: the Town's mana paid the {1} and the {U} not the {R})
