@@ -26,6 +26,7 @@ MEM = "sis_ahead"
 TURNS = 3                       # how many turns after this one are looked at
 MAX_STATES = 1000               # positions a search may look at (a count, so replays repeat exactly)
 DEALS = 6                       # sampled draws a blind tutor's targets are compared on
+BRIEF = 120                     # positions for each of them (tr-trysis: 250 took two minutes with a full table running)
 EACH = 250                      # each card Chrome Mox may exile
 SCORE = 62.0                    # just above sisay_dev's own steps
 
@@ -398,7 +399,7 @@ def _imprints(ch: win_chain.Chain, card: str) -> list:
 def sampled(pos: Any, names: list, top: bool) -> dict:
     """name -> how many turns to the win when a tutor finds it, over sampled draws (from the cards our library may hold; its
     order is not known, and every name meets the same draws). ``top``: it is our next draw, else it comes to hand now.
-    The better half of a first look is looked at again."""
+    The best of a first look are looked at again."""
     lib = sorted(pos.lib)
     rnd = random.Random(f"{pos.lib_size} {sorted(pos.hand)}")
     deals = [rnd.sample(lib, min(TURNS + 2, len(lib))) for _ in range(DEALS)]
@@ -411,11 +412,11 @@ def sampled(pos: Any, names: list, top: bool) -> dict:
             q.hand = tuple(pos.hand) + (n,)
         ch = win_chain.Chain(q)
         ch.draws = ((n,) if top else ()) + tuple(draws)
-        line = ch.ahead(TURNS + 1, EACH)
+        line = ch.ahead(TURNS + 1, BRIEF)
         return turns_of(line) if line is not None else TURNS + 3
-    got = {n: [turns(n, d) for d in deals[:2]] for n in names}
-    for n in sorted(names, key=lambda n: (sum(got[n]), n))[:max(4, len(names) // 3)]:
-        got[n] += [turns(n, d) for d in deals[2:]]
+    got = {n: [turns(n, d) for d in deals[:1]] for n in names}
+    for n in sorted(names, key=lambda n: (sum(got[n]), n))[:max(4, len(names) // 4)]:
+        got[n] += [turns(n, d) for d in deals[1:]]
     return {n: sum(t) / len(t) for n, t in got.items() if len(t) == DEALS}
 
 
