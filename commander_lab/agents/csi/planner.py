@@ -117,12 +117,14 @@ PILE_PROOFS = 3          # piles proved against every split per search position 
 
 
 STATION_LOOP = "breach_grinding_station"
-LOOP_LOOK = 150              # nodes spent, once a sure win is found, on a shorter one
+LOOP_STEPS = 60              # its length, the same for every library: lines into the loop differ by their casts alone
+LOOP_LOOK = 150              # nodes spent, once a sure win by the loop is found, on a shorter one
 
 
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
-               relevant: set[str] | None = None, memo: dict | None = None) -> SearchResult:
-    """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins.
+               relevant: set[str] | None = None, memo: dict | None = None, look: bool = True) -> SearchResult:
+    """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins. ``look``: once the
+    Station loop is a sure win, search a little further for a shorter one.
     Bounded by depth and node budget; repeated states are skipped (no cycles)."""
     budget = p.budget if budget is None else budget
     if s.deck == "kinnan" and not s.won:
@@ -150,7 +152,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                                     length=n)
                 if best.risk or best.won != STATION_LOOP:
                     found = 0
-                elif not found:
+                elif look and not found:
                     found = nodes
             return
         if depth <= 0:
@@ -184,7 +186,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                     sub_r = memo.get(mk) if memo is not None else None
                     if sub_r is None:
                         sub_r = search_win(x, catalogue, replace(p, depth=depth - 1),
-                                           min(200, max(1, budget - nodes)), rel, memo)
+                                           min(200, max(1, budget - nodes)), rel, memo, look=False)
                         nodes += sub_r.nodes
                         if memo is not None:
                             memo[mk] = sub_r
@@ -200,16 +202,16 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                     tails.pop(id(won), None)
                 continue
             if nxt.won == STATION_LOOP and not st.won:
-                # about one act a card: a line of a few casts that wins as surely gives the opponents less to answer (g01-5190:
+                # the loop is played act by act: a line of a few casts that wins as surely gives the opponents less to answer (g01-5190:
                 # a tutor was spent on Brain Freeze to begin the loop with Demonic Consultation in the library)
-                tails[id(nxt)] = st.library_size
+                tails[id(nxt)] = LOOP_STEPS
             dfs(nxt, path + (a,), depth - 1, past)
             tails.pop(id(nxt), None)
             if found and nxt.won == STATION_LOOP:
                 on = apply(st, a, catalogue, False)
                 if on is not None and not on.won:
                     dfs(on, path + (a,), depth - 1, True)
-            if best.won and best.risk == 0 and best.steps() <= 2:
+            if best.won and best.risk == 0 and best.steps() <= (2 if look or best.won != STATION_LOOP else LOOP_STEPS + 2):
                 return
 
     dfs(s, (), p.depth)
