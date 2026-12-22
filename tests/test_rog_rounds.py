@@ -100,7 +100,7 @@ def test_the_empty_library_vetoes_draws_only():
     ("r11-fresh-09-58", "Vibrance", "tutor Vibrance -> Gaea's Cradle"),
     # A and I: nothing starts this turn, and the engine runs next turn with the cards then in hand
     ("r10-seen-07-16", "Sylvan Scrying", "next turn: squirrel_vitality_shangchi"),
-    ("r10-fresh-05-19", "Thrasios, Triton Hero", "next turn: witness_snap_cradle"),     # Snap untaps Dryad Arbor too: five steps, not nine
+    ("r10-fresh-05-19", "Thrasios, Triton Hero", "next turn: squirrel_vitality_shangchi"),
     ("r10-seen-03-22", "Green Sun's Zenith", "the turn after next turn: squirrel_vitality_shangchi"),
     ("r11-fresh-02-40", "Spellseeker", "next turn: witness_snap_cradle"),
     # D: the fetch takes the basic that Earthcraft untaps

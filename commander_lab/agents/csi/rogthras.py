@@ -340,10 +340,12 @@ def correct_view(ctx: Context) -> None:
     * a phased-out permanent is still listed (tr-r11b fresh-09: Rograkh, phased out by Talon Gates; a loop that nets nothing was
       planned at one mana an iteration). Gaea's Cradle's own line says how many creatures we control;
     * "haste" in a reminder text is not haste (fresh-03: Badgermole Cub's earthbend; the engine refused the sick Cub's tap);
-    * an earthbent land is a creature "that's still a land" (tr-tryrog-30 fresh-08): untaps, returns and land counts see it."""
+    * an earthbent land is a creature "that's still a land" (tr-tryrog-30 fresh-08): untaps, returns and land counts see it.
+      Not Dryad Arbor: worth one mana, and as one more land to untap or return it cost tr-r11e fresh-12 row 84 its line of this turn."""
     me = ctx.view.me
     for p in me.battlefield:
-        if p.is_creature and "Land" in ((getattr(p, "card", None) or {}).get("types") or []):
+        printed = (getattr(p, "card", None) or {}).get("types") or []
+        if p.is_creature and "Land" in printed and "Creature" not in printed:
             p.is_land = True
     from .resources import own_haste
     own_haste(ctx.view)

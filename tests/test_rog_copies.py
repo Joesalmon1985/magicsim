@@ -156,3 +156,8 @@ def test_a_spell_only_the_cubs_mana_pays_for_is_floated_first():
         assert "Flesh Duplicate, which is not listed" not in play("tmp")[0][1].rationale
     finally:
         del ROWS["tmp"]
+
+
+def test_dryad_arbor_does_not_crowd_out_the_line_of_this_turn():
+    name, d = play("r11e-fresh-12-84")[0]
+    assert name == "Green Sun's Zenith" and "Talon Gates of Madara" in d.rationale, d.rationale
