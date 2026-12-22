@@ -46,7 +46,9 @@ STATION = ("Grinding Station", "Demonic Tutor")             # the same turn-3 wi
 
 @pytest.mark.parametrize("key,want", [
     ("station-early", STATION), ("station-early-r10", STATION),                            # Thassa's Oracle, twice
-    ("necro-early", ("Necropotence",)), ("necro-no-w", ("Necropotence",))])                # Thassa's Oracle, twice
+    ("necro-early", ("Necropotence",)),                                                     # Thassa's Oracle, twice
+    # Orcish Bowmasters next turn, then Culling the Weak and Gifts Ungiven: every split wins on turn 3, Necropotence about 30%
+    ("necro-no-w", ("Gifts Ungiven",))])
 def test_the_target_wins_soonest(key, want):
     name, d, ag = play(key)
     assert name in want, d.rationale

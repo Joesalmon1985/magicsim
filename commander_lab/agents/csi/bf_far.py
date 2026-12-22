@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .bf_board import fodder
 from .bf_model import actions, apply
 from .knowledge import knowledge
 from .model import AState, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, STATION, next_turn
@@ -69,6 +70,11 @@ class Far:
                 queue.append(nxt)
                 if len(out) >= limit:
                     break
+            for nxt in fodder(cur, cat):
+                if nxt.key() not in seen and len(out) < limit:
+                    seen.add(nxt.key())
+                    out.append(nxt)
+                    queue.append(nxt)
         return out
 
     def chance(self, end: AState) -> float:

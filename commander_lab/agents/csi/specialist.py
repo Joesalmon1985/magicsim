@@ -356,6 +356,10 @@ class CsiSpecialist(Specialist):
                 if planned:
                     return planned
                 return self._lose_from(ctx, csi, "hand")
+            if self.p("csi_goldfish", 0) and not s.deck and msg == "select a nonartifact, nonland card" \
+                    and any(p.name == "Chrome Mox" for p in ctx.view.me.battlefield):
+                # (the engine lists cards it does not name too: only those of our hand count)
+                return self._planned_card(ctx, names) or bf_board.imprint(self, ctx, s, [n for n in names if n in s.hand])
             if all(n in s.graveyard for n in names) and "exile" in msg:
                 return self._lose_from(ctx, csi, "graveyard")
             if "from your graveyard" in msg:
@@ -576,7 +580,8 @@ class CsiSpecialist(Specialist):
         if plan is None:
             return []
         hand = [h.name for h in ctx.view.hand]
-        pick = handplan.bottom(plan, hand, 1)[0]
+        from .bf_keep import dead_first
+        pick = dead_first(plan, hand, ctx.catalogue) or handplan.bottom(plan, hand, 1)[0]
         c = next((c for c in ctx.choices if str(c.get("name") or "") == pick), None)
         if c is None:
             return []
@@ -3102,7 +3107,7 @@ class CsiSpecialist(Specialist):
             out.extend(bf_board.tutor_land(self, ctx, s, scored))
         if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6 and \
                 not any(v - base_v >= margin for v, *_ in scored):
-            out.extend(bf_board.bodies(self, ctx, s, _commander_cost(ctx, bf_board.TYMNA)))
+            out.extend(bf_board.offering(self, ctx, s, V) or bf_board.bodies(self, ctx, s, _commander_cost(ctx, bf_board.TYMNA)))
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
         endorsed = {id(c) for v, c, _a, _val in scored if v >= win_v or v - base_v >= margin}
         early = ctx.view.my_turn and (ctx.view.step or "") in ("UPKEEP", "DRAW") and not base.win_now.won
@@ -3613,7 +3618,28 @@ class CsiSpecialist(Specialist):
         return {n: -v for n, v in left.items()}
 
     # -- losing a card: discard, bottom, imprint, escape fuel -----------------------------------------------
+    def _keep_seven(self, ctx: Context, csi) -> list[Recommendation]:
+        """Cleanup in a race: the cards kept are chosen together (bf_keep), once for the whole discard."""
+        s: AState = csi.state
+        if not self.p("csi_goldfish", 0) or s.deck or (ctx.view.step or "") != "CLEANUP" or not ctx.view.my_turn or len(s.hand) <= 7:
+            return []
+        from .bf_keep import keep
+        from .goldfish import interaction_cards, shield_cards
+        key = (ctx.view.turn, tuple(sorted(s.hand)))
+        held = ctx.memory.__dict__.get("csi_keep_seven")
+        if held is None or held[0] != key:
+            held = (key, keep(ctx.csi_valuer, s, s.hand, 7, interaction_cards() | shield_cards()))  # type: ignore[attr-defined]
+            ctx.memory.__dict__["csi_keep_seven"] = held
+        out = []
+        for c in ctx.choices:
+            if _name(c) in s.hand and _name(c) not in held[1]:
+                out.append(self.rec({"choice": choice_key(c)}, 130.0 - len(out), f"cleanup: keep {', '.join(held[1])}", csi_level=4))
+        return out[:3]
+
     def _lose_from(self, ctx: Context, csi, zone: str) -> list[Recommendation]:
+        seven = self._keep_seven(ctx, csi) if zone == "hand" and "discard" in (ctx.req.message or "").lower() else []
+        if seven:
+            return seven
         ev = csi.evaluations
         out = []
         cands = []

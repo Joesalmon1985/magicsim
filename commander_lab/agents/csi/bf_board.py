@@ -6,11 +6,14 @@ hand while she had nobody to attack with (tr-r10b fresh-09, seen-06, seen-09, se
 at one defender, one card for two attackers that get through (seen-01, fresh-07, seen-08). Goldfish only."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
 from .bf_model import actions, apply
-from .model import AState, TYMNA, card_cost, card_types, next_turn, parse, pay
+from .knowledge import knowledge
+from .model import AState, ORACLE, Src, TYMNA, card_cost, card_types, colours_of, next_turn, parse, pay
+from .planner import colour_fit
 
 BODY = "a body for Tymna:"                 # goldfish.goldfish_vetoes keeps a cast that says so
 
@@ -52,6 +55,77 @@ def bodies(spec: Any, ctx: Context, s: AState, tymna_cost: str) -> list[Recommen
         return []
     _t, n, c = min(out, key=lambda t: t[:2])
     return [spec.rec({"choice": choice_key(c)}, 21.0, f"{BODY} {n} from spare mana, nothing in hand is worth more", csi_level=5)]
+
+
+def fodder(s: AState, cat: Any) -> list[AState]:
+    """With a ritual in hand that sacrifices a creature and none in play: the cheapest creature our mana casts now."""
+    if s.creatures >= 1 or not any(_culling(h) for h in s.hand):
+        return []
+    best = None
+    for h in sorted(set(s.hand)):
+        if "Creature" not in card_types(h, cat) or h == ORACLE:
+            continue                                # the Oracle is the win, not its fuel
+        cost = card_cost(h, cat)
+        paid = pay(s, cost) if cost is not None else None
+        if paid is not None and (best is None or cost.total < best[0]):
+            hand = list(paid.hand)
+            hand.remove(h)
+            best = (cost.total, replace(paid, hand=tuple(hand), battlefield=paid.battlefield | {h}, creatures=paid.creatures + 1))
+    return [best[1]] if best is not None else []
+
+
+def _culling(name: str) -> bool:
+    k = knowledge(name)
+    return k is not None and k.fx == "ritual_culling"
+
+
+def offering(spec: Any, ctx: Context, s: AState, V: Any) -> list[Recommendation]:
+    """A creature now, for the ritual next turn that pays for a draw engine we hold (tr-r11e fresh-10: Culling the Weak and
+    Necropotence with Faerie Mastermind in hand), or for a win next turn (tr-r11's necro-no-w row: Orcish Bowmasters, then
+    Culling the Weak and Gifts Ungiven). Only when next turn does not have it without the creature."""
+    v = ctx.view
+    if not (v.my_turn and v.is_main_phase) or v.stack or s.deck:
+        return []
+    cat = ctx.catalogue
+    engines = [h for h in s.hand + s.top[:1] if (k := knowledge(h)) is not None and k.fx in ("necro", "ad_nauseam")]
+    after = fodder(s, cat)
+    if not after:
+        return []
+
+    def wins(x: AState) -> float:
+        r = V.win(next_turn(V._end_of_turn(x)), V.p.draw_budget)
+        return 1.0 - r.risk if r.won else 0.0
+
+    def casts(x: AState) -> bool:
+        z = next_turn(x)
+        for y in [z] + [n for a in actions(z, cat, set()) if a.kind in ("land", "fetch") and (n := apply(z, a, cat)) is not None]:
+            ways = [y] + [n for a in actions(y, cat, set()) if a.kind == "cast" and _culling(a.card) and (n := apply(y, a, cat)) is not None]
+            if any(pay(w, card_cost(e, cat)) is not None for w in ways for e in engines):
+                return True
+        return False
+    if wins(after[0]) >= wins(s) + 0.2:
+        engines = ["a win"]
+    elif not engines or casts(s) or not casts(after[0]):
+        return []
+    body = next(h for h in s.hand if s.hand.count(h) > after[0].hand.count(h))
+    c = next((c for c in ctx.choices if c.get("action") == "cast" and str(c.get("name")) == body), None)
+    if c is None:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, 24.0, f"{BODY} {body} is the sacrifice that pays for {engines[0]} next turn", csi_level=5)]
+
+
+def imprint(spec: Any, ctx: Context, s: AState, names: list[str]) -> list[Recommendation]:
+    """Chrome Mox in a race exiles a counter or a shield, which does nothing here, before a card that does something; of those
+    the one whose colours our mana lacks most (tr-r11e fresh-10: Faerie Mastermind went, Culling the Weak's creature)."""
+    from .goldfish import interaction_cards, shield_cards
+    dead = interaction_cards() | shield_cards()
+    fit = {n: colour_fit(replace(s, sources=s.sources + (Src("Chrome Mox", cols),)))
+           for n in sorted(set(names)) if n in dead and (cols := colours_of(n, ctx.catalogue))}
+    if not fit:
+        return []
+    n = max(fit, key=lambda n: (fit[n], -card_cost(n, ctx.catalogue).total, n))
+    c = next(c for c in ctx.choices if str(c.get("name")) == n)
+    return [spec.rec({"choice": choice_key(c)}, 150.0, f"Chrome Mox: imprint {n}, which does nothing in a race", csi_level=4)]
 
 
 def spread(spec: Any, ctx: Context) -> list[Recommendation]:
