@@ -118,3 +118,23 @@ def test_the_prompts_of_a_copy_are_answered_as_planned(monkeypatch):
     two = [{"id": "o2", "name": "Birds of Paradise"}, {"id": "o1", "name": KINNAN}]
     assert "o1" in str(answer(BIRD, ["o1"], "target", "Select a creature on the battlefield", two))
     assert "o1" in str(answer(DRAKE, ["o1"], "target", "Select up to one creature an opponent controls", two))
+
+
+def test_colourless_mana_is_tapped_first():
+    """tr-tryrog-17 fresh-09: Gaea's Cradle paid all of Eternal Witness, Sol Ring behind it was never tapped, and a {G} was missing."""
+    name, d = play("tryrog-17-fresh-09-55")[-1]
+    assert name == "Eternal Witness" and "set-up for oboro_talon_cradle" in d.rationale, d.rationale
+    first, second = d.params["mana_plan"].split(",")
+    p = position(["Sol Ring", rog.CRADLE, ROG, THR, "Forest"], [rog.WITNESS])
+    ring, cradle = (next(str(x.id) for x in p.bf if x.name == n) for n in ("Sol Ring", rog.CRADLE))
+    both = [m.pay for m, _q in casts(p, rog.WITNESS) if m.pay.used == {ring, cradle}]
+    assert both and all(m.entries[0].split(":")[0] == ring for m in both) and first != second
+
+
+def test_a_tap_the_payment_does_not_reach_is_no_part_of_it():
+    p = position(["Forest", "Taiga", "Sol Ring"], [])
+    src = {s.name: s for s in p.sources()}
+    pay = S.R.pay("{1}{G}", p.sources(), Counter())
+    more = S.replace(pay, taps=[(src["Forest"], ""), (src["Taiga"], ""), (src["Sol Ring"], "")], colours=[],
+                     entries=[src[n].entry for n in ("Forest", "Taiga", "Sol Ring")], used={src[n].key for n in src})
+    assert len(S._followed(p, "{1}{G}", 0, more).entries) == 2

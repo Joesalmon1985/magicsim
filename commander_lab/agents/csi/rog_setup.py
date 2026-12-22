@@ -281,6 +281,25 @@ def _pays(q: Any, cost: str, **kw: Any) -> list:
     return memo[k]
 
 
+def _followed(q: Any, cost: str, x: int, p: Any, **kw: Any) -> Any:
+    """``p`` as the bridge carries it out: it taps one entry at a time and stops once the cost is paid. What makes only colourless
+    mana goes first, or Gaea's Cradle pays {1}{G}{G} alone and Sol Ring behind it is never tapped (tr-tryrog-17 fresh-09: a {G} short
+    three moves later). A tap that is still not reached is no part of the payment."""
+    if len(p.taps) < 2 or len(p.taps) != len(p.entries) or any(s.cost.total for s, _c in p.taps):
+        return p
+    colours, items = list(p.colours), []
+    for (src, c), entry in zip(p.taps, p.entries):
+        items.append(((src, c), entry, [colours.pop(0)] if src.prompt and colours else []))
+    if colours:
+        return p
+    items.sort(key=lambda it: bool(it[0][0].colours - {"C"}))
+    p = replace(p, taps=[t for t, _e, _c in items], entries=[e for _t, e, _c in items], colours=[c for _t, _e, cs in items for c in cs])
+    last = p.taps[-1][0].key
+    others = [s for s in q.sources() if s.key in p.used and s.key != last]
+    less = R.pay(cost, others, q.pool, x=x, life=q.life, floor=W.LIFE_FLOOR, **kw)
+    return _followed(q, cost, x, less, **kw) if less is not None and less.explicit else p
+
+
 def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False, maker: bool = False) -> list:
     """A few distinct payments: as the payer likes, Gaea's Cradle first (its green floats), and without it."""
     cid = next((str(p.id) for p in q.bf if p.name == rog.CRADLE and not p.tapped), "")
@@ -297,6 +316,7 @@ def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False, maker: boo
         out = _pays(q, cost, x=x, legendary=legendary, keeps=("",), maker=True, exclude=[cid] if cid else [])[:2] + out
     seen, kept = set(), []
     for p in out:
+        p = _followed(q, cost, x, p, legendary=legendary)
         k = (frozenset(p.used), tuple(sorted(p.left.items())))
         if k not in seen:
             seen.add(k)
