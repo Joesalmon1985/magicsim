@@ -37,7 +37,7 @@ def deals(round_id: str) -> dict[tuple, Path]:
 
 
 KEEP = ("turn", "step", "decision_type", "message", "observation", "legal", "decision", "accepted", "is_pass")
-SHORT_ID = re.compile(r"\bp\d+\b")
+SHORT_ID = re.compile(r"\bp\d+\b|(?<=Unknown \()[0-9a-f]{8}(?=\))")   # and the start of an object id in a target the bridge cannot name
 
 
 def relabel(rows: list[dict]) -> list[dict]:
