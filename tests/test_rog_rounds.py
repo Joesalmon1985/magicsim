@@ -297,3 +297,100 @@ def test_a_commander_in_the_command_zone_is_cast_not_activated():
     """seen-07 row 53: 'Cast Thrasios' is offered as an activation; {2} was paid for it with two colourless."""
     _name, d = play("r11b-seen-07-53")[0]
     assert not {"p82:0", "p141:0"} & set(str(d.params.get("mana_plan")).split(",")), d.params
+
+
+# ---- round 11's second replay (tr-r11d) and round 10's third (tr-r10c) ---------------------------------------------------------
+
+def test_the_caverns_is_asked_for_blue():
+    got = play("r11d-fresh-02-77")
+    assert "blue floats" in got[0][1].rationale, got[0][1].rationale
+    assert got[1][1].params["choice"] == "1", got[1][1].rationale          # White, Blue, ...
+
+
+def test_a_colour_prompt_of_no_step_of_ours_is_left_alone():
+    key = "r11d-fresh-02-77"
+    ROWS["alone"] = ROWS[key][1:]
+    try:
+        assert "the plan taps this" not in play("alone")[0][1].rationale
+    finally:
+        del ROWS["alone"]
+
+
+def test_cradle_floats_before_oboro_untaps_it_when_the_pool_pays_too():
+    _name, d = play("r11d-fresh-09-335")[0]
+    assert d.params["choice"] == "mana:" + next(p["id"] for p in _mine("r11d-fresh-09-335") if p["name"] == "Gaea's Cradle"), d.rationale
+
+
+def test_a_protected_player_is_no_win_and_gets_no_attacker():
+    """fresh-12: Kinnan's The One Ring, cast on its last turn; 36 of 140 Squirrels were sent at it."""
+    _name, d = play("r11d-fresh-12-56")[-1]
+    assert "wins this turn" not in d.rationale and "kills all but Kinnan" in d.rationale, d.rationale
+    _before, split, target = play("r11d-fresh-12-67")
+    assert "(Kinnan survives)" in split[1].rationale and "kills every" not in split[1].rationale, split[1].rationale
+    assert target[0] != "Kinnan", target[1].rationale
+
+
+def test_a_ring_of_unknown_age_protects_nobody():
+    """The Ring stood on the first board this seat saw: it may have been cast turns ago."""
+    ROWS["alone"] = ROWS["r11d-fresh-12-67"][1:2]
+    try:
+        assert "kills every living opponent" in play("alone")[0][1].rationale
+    finally:
+        del ROWS["alone"]
+
+
+def test_without_the_ring_the_same_attack_kills_everyone():
+    rows = json.loads(json.dumps(ROWS["r11d-fresh-12-67"][:2]))
+    for s in rows[1]["observation"]["board"]:
+        s["battlefield"] = [p for p in s["battlefield"] if p["name"] != "The One Ring"]
+    ROWS["alone"] = rows
+    try:
+        assert "kills every living opponent" in play("alone")[1][1].rationale
+    finally:
+        del ROWS["alone"]
+
+
+def test_talon_gates_is_the_loops_land_drop():
+    name, d = play("r10c-seen-02-95")[0]
+    assert name == "Talon Gates of Madara" and "as the land drop" in d.rationale, d.rationale
+
+
+def test_a_tax_leaves_what_the_loop_needs():
+    """seen-02 row 116: four floating with Cradle tapped are Talon Gates' {4}; Rhystic Study's {1} is not paid."""
+    got = play("r10c-seen-02-114")
+    assert got[-1][1].params["choice"] == "no" and "not paid" in got[-1][1].rationale, got[-1][1].rationale
+
+
+def test_a_filter_is_not_fed_with_legendary_mana():
+    """seen-07 row 55: Talon Gates' {1} from Mox Amber (Rograkh's red), Thrasios's other pip from Delighted Halfling."""
+    name, d = play("r11d-seen-07-55")[0]
+    ids = {p["name"]: p["id"] for p in _mine("r11d-seen-07-55")}
+    want = [ids["Talon Gates of Madara"] + ":1", ids["Mox Amber"], ids["Delighted Halfling"] + ":1"]
+    assert name == "Thrasios, Triton Hero" and d.params["mana_plan"].split(",") == want, d.params
+
+
+def test_without_a_feed_the_filter_pays_nothing():
+    rows = json.loads(json.dumps(ROWS["r11d-seen-07-55"]))
+    me = next(s for s in rows[0]["observation"]["board"] if s.get("is_you"))
+    me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Mox Amber"]
+    ROWS["alone"] = rows
+    try:
+        assert "cast Thrasios (the outlet" not in play("alone")[0][1].rationale
+    finally:
+        del ROWS["alone"]
+
+
+def test_a_spell_an_opponent_returned_is_not_a_failed_payment():
+    """A real-game replay of fresh-02: Hullbreaker Horror returned Finale of Devastation with 67 attackers untapped, and the retry
+    tapped them all for X = 130."""
+    name, d = play("tryrog-fresh-02-693")[-1]
+    assert name == "Eternal Witness" and "retry" not in d.rationale, d.rationale
+
+
+def test_a_failed_payment_is_still_tried_again():
+    ROWS["alone"] = [ROWS["tryrog-fresh-02-693"][0], ROWS["tryrog-fresh-02-693"][-1]]
+    try:
+        name, d = play("alone")[-1]
+        assert name == "Finale of Devastation" and "retry" in d.rationale, d.rationale
+    finally:
+        del ROWS["alone"]

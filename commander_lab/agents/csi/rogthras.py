@@ -2260,6 +2260,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     """Entry point from CsiSpecialist for RogThras (csi-001-basic, goldfish and interactive)."""
     shielded(ctx)               # The One Ring's turn is remembered from every decision
     correct_view(ctx)
+    _note_cast(ctx)
     recs = _evaluate(spec, ctx)
     if ctx.view.my_turn or not int(ctx.view.me.library_size or 0):
         never = empty_library(spec, ctx)
@@ -3052,6 +3053,17 @@ def _scry(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] 
 
 # ---- X-cost tutors: a rolled-back cast is retried once ------------------------------------------------------------------
 
+def _note_cast(ctx: Context) -> None:
+    """Priority with our announced X spell on the stack: it is cast and paid for. Back in hand after that, an opponent returned it,
+    and no payment failed (real-game replay of round 11 fresh-02 row 698: Hullbreaker Horror returned Finale of Devastation, and
+    the retry tapped every attacker for X = 130): the turn is planned anew."""
+    xc = (ctx.memory.__dict__.get("rog_lines") or {}).get("xcast")
+    if xc and ctx.kind == "priority" and xc.get("announced") and any(
+            str(it.get("name") or "") == xc["card"] and str(it.get("owner") or it.get("controller") or "") == ctx.view.me.name
+            for it in ctx.view.stack or [] if isinstance(it, dict) and not it.get("ability_text")):
+        xc["paid"] = True
+
+
 def _x_retry(spec: Any, ctx: Context, mem: dict[str, Any], b: Board) -> list[Recommendation]:
     """An X tutor we cast is back in hand after its X was announced (the engine rolled the cast back, tr-r02 g01-ca4a
     rows 81-83, g01-93e0 rows 268-270): one retry with a fresh payment and X recomputed from the mana the payer can
@@ -3060,7 +3072,7 @@ def _x_retry(spec: Any, ctx: Context, mem: dict[str, Any], b: Board) -> list[Rec
     if not xc or xc.get("turn") != ctx.view.turn or not xc.get("announced"):
         return []
     card = xc["card"]
-    if card not in b.hand:
+    if card not in b.hand or xc.get("paid"):
         mem["xcast"] = None                  # it resolved (or left the hand some other way)
         return []
     if xc.get("tries", 1) >= 2:

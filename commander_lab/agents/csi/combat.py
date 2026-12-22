@@ -73,8 +73,12 @@ def life_to_kill(opp) -> int:
 def shielded(ctx) -> dict[str, str]:
     """Opponents with protection from everything (The One Ring, cast since their last turn): no damage of ours reaches them
     (tr-r11d fresh-12 row 67: 36 Squirrels at such a player did nothing, and the split said it killed everyone)."""
-    from .sisay_convert import protected_opponents
-    return protected_opponents(ctx)
+    from .sisay_convert import RING, protected_opponents
+    rings = {str(q.id): o.name for o in ctx.view.opponents for q in o.battlefield if q.name == RING}
+    # a Ring on the first board this seat sees arrived at a time nobody knows: not counted as fresh
+    first = ctx.memory.__dict__.setdefault("csi_first_rings", tuple(sorted(rings)))
+    fresh = {name for i, name in rings.items() if i not in first}
+    return {name: why for name, why in protected_opponents(ctx).items() if name in fresh}
 
 
 def through(attackers: list, blockers: list) -> int:
