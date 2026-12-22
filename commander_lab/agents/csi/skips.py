@@ -14,7 +14,9 @@ before each further pass. At the first difference it drops the skip and asks. Th
   be asked the same question (not when one of them targets us or ours: then each is asked); a new object, another top or any change of ours is asked again.
 * ``idle`` (F6; own, cards, and stack when a card of ours can use one): goldfish, an opponent's turn, and nothing the
   engine offers us has a use (``wanted``). What a seat can do at instant speed follows from its own cards and mana (own)
-  and the permanents on the table (cards). F6 ends with the turn: a turn-long restriction (an opposing Grand Abolisher)
+  and the permanents on the table (cards). With ``csi_skip_offer`` (engine patch 0018) the server answers the second part
+  itself: when another player's permanents changed it works out what it would offer the seat and asks only if that is no
+  longer what the pilot judged (offer); before, every blink of a combo asked three idle opponents again. F6 ends with the turn: a turn-long restriction (an opposing Grand Abolisher)
   can hide a card for one player's turn only, so each turn is judged afresh.
 * ``end_step`` (F5; own, cards, stack): goldfish, the turn before ours, second main phase with an empty stack and
   something wanted: XMage passes an opponent's end step by default, so the window every 'at their end step' use waits for
@@ -130,7 +132,7 @@ def wanted(req: Any, goldfish: bool) -> list[str]:
             if not (goldfish and forbidden_choice(c))]
 
 
-def choose(req: Any, *, memory: Any, goldfish: bool, plan_live: bool, end_step: bool) -> Skip | None:
+def choose(req: Any, *, memory: Any, goldfish: bool, plan_live: bool, end_step: bool, offer: bool = False) -> Skip | None:
     """The skip with which this pass is sent, or None for a plain pass. Called only for a decided pass."""
     from ...deterministic import _anything_playable
     legal = req.legal
@@ -152,7 +154,7 @@ def choose(req: Any, *, memory: Any, goldfish: bool, plan_live: bool, end_step: 
     mine = active == me
     step = str(req.step or "").upper()
     if not mine and not plan_live and not any(_owner(it) == me for it in stack) and not wanted(req, True):
-        return Skip("next_turn_skip_stack", "own,cards" + (",stack" if _uses_stack(req) else ""), "idle")
+        return Skip("next_turn_skip_stack", ("own,offer" if offer else "own,cards") + (",stack" if _uses_stack(req) else ""), "idle")
     if end_step and not mine and stack and step in END_STEPS and _last_turn_before_ours(memory, req):
         return Skip("stack_resolved", "own,top,stack,ask", "end_step_again", run)
     if run >= 2:

@@ -67,6 +67,19 @@ def test_a_copy_effect_in_hand_watches_the_stack():
     assert "stack" not in s.guard.split(",")                            # interaction: never cast in goldfish
 
 
+def test_the_offer_guard_replaces_the_table_watch_of_an_idle_seat_only():
+    """Engine patch 0018: the server compares what it would offer; every other watch and rule stays."""
+    def both(r, **kw):
+        return [skips.choose(r, memory=SimpleNamespace(), goldfish=True, plan_live=False, end_step=True, offer=o, **kw) for o in (False, True)]
+
+    old, new = both(req())
+    assert (old.guard, new.guard) == ("own,cards", "own,offer") and old.mode == new.mode
+    old, new = both(req(hand=[{"name": "Some Copy Spell", "rules": ["Copy target instant or sorcery spell."]}]))
+    assert (old.guard, new.guard) == ("own,cards,stack", "own,offer,stack")
+    old, new = both(req([TUTOR], stack=[SELVALA] * 3))
+    assert old == new and old.rule == "run"
+
+
 # ---- runs of identical triggers ----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("context", ["T3 Precombat Main/Precombat Main (Bob)",

@@ -229,7 +229,7 @@ class CsiPlayer(CompetitivePlayer):
         plan = self.turn_plan
         return choose(req, memory=self.memory, goldfish=self.goldfish,
                       plan_live=plan is not None and plan.turn == req.turn,
-                      end_step=bool(self._param("csi_end_step", 1.0)))
+                      end_step=bool(self._param("csi_end_step", 1.0)), offer=bool(self._param("csi_skip_offer", 1.0)))
 
     def on_skip(self, req: DecisionRequest, skip) -> None:
         st = self.m0.stats.setdefault("skips", {"total": 0, "by_rule": {}, "by_mode": {}, "run_objects": 0})
