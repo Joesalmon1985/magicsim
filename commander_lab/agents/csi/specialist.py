@@ -3490,16 +3490,16 @@ class CsiSpecialist(Specialist):
             # of Souls' colour for a noncreature spell; Ad Nauseam then tapped out and won nothing)
             best = planned
             ranked = [planned] + [n for n in ranked if n != planned]
-        if full[best].p_next >= self.p("csi_next_turn_execution", 0.6) and _is_tutor(best):
-            # another tutor and the card itself win next turn alike: the card, which leaves the tutor's mana over
-            best = next((n for n in ranked if not _is_tutor(n) and full[n].p_next >= full[best].p_next - 0.005), best)
-            ranked = [best] + [n for n in ranked if n != best]
         where, target = (ctx.memory.__dict__.get("csi_tutor_for") or {}).get(source or "", (None, None))
         if target in full and best != target and not full[best].win_now.won and where == _pick_position(ctx, source):
             # cast for this card, its cost and X paid for it, and nothing has changed since (tr-r11 fresh-07: Reshape was
             # cast with X=2 for Grim Monolith and the search took Treasure Vault)
             best = target
             ranked = [target] + [n for n in ranked if n != target]
+        if full[best].p_next >= self.p("csi_next_turn_execution", 0.6) and _is_tutor(best):
+            # another tutor and the card itself win next turn alike: the card, which leaves the tutor's mana over
+            best = next((n for n in ranked if not _is_tutor(n) and full[n].p_next >= full[best].p_next - 0.005), best)
+            ranked = [best] + [n for n in ranked if n != best]
         bv = full[best]
         second = full[ranked[1]].value if len(ranked) > 1 else 0.0
         for c in ctx.choices:

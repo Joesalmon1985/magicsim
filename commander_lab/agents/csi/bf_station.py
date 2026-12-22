@@ -12,7 +12,6 @@ order we do not, and the executor (specialist._station_step) plays the same step
 whatever their order, so from there ``_finish`` searches every sequence."""
 from __future__ import annotations
 
-import random
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
@@ -302,18 +301,35 @@ def play(p: Pos, order: dict[str, int]) -> bool:
     return False
 
 
+def _order(names: list[str], lo: int, size: int, seed: int) -> tuple[int, dict[str, int]]:
+    """One order of the library: a different place below ``lo`` for each name, by a counted sequence, so a position is always
+    judged by the same orders."""
+    used: set[int] = set()
+    out = {}
+    for x in names:
+        while True:
+            seed = (seed * 1103515245 + 12345) % 2 ** 31
+            i = lo + (seed >> 8) % (size - lo)
+            if i not in used:
+                break
+        used.add(i)
+        out[x] = i
+    return seed, out
+
+
 @lru_cache(maxsize=2048)
 def _chance(key: tuple, first: tuple[str, ...]) -> float:
     size, lib = key[0], key[1]
     names = sorted(lib - set(first))
-    rng = random.Random(size * 1009 + len(names))
+    seed = size * 1009 + len(names)
     known = {x: i for i, x in enumerate(first)}
     lo = len(first)
     if size < len(names) + lo:
         return 0.0
     won = 0
     for i in range(SAMPLES):
-        won += play(_pos(key), {**known, **dict(zip(names, rng.sample(range(lo, size), len(names))))})
+        seed, order = _order(names, lo, size, seed)
+        won += play(_pos(key), {**known, **order})
         if i == 19 and won < 6:
             return won / 20
     p = won / SAMPLES
@@ -328,7 +344,9 @@ def chance(s: AState) -> float:
     p = from_state(s)
     if p is None:
         return 0.0
-    held = p.u + sum(CRACK[a] for a in CRACK if a in p.field or a in p.hand or a in p.grave)
+    ours = {*p.field, *p.hand, *p.grave}
+    held = p.u + sum(CRACK[a] for a in CRACK if a in ours) + 2 * (OPAL in ours) + \
+        sum(1 for x in s.sources if x.name in ARTS and x.name not in CRACK and "U" in x.colours)
     first = tuple(t if t in p.lib else f"?{i}" for i, t in enumerate(s.top))
     # without the Oracle's {U}{U} in reach already it has to be milled, and may lie at the very bottom: likely, never certain
     return min(_chance(p.key(), first), 1.0 if held >= 2 else 0.995)

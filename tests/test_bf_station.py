@@ -60,6 +60,22 @@ def test_a_stalled_loop_is_not_promised():
     assert B.chance(replace(s, graveyard=s.graveyard | {"Silence"})) > 0.9
 
 
+def test_the_loop_is_not_promised_where_it_cannot_run():
+    _n, _d, ag = _play(ROWS["station-blue"])
+    s = ag.csi_last.state
+    assert B.chance(s) > 0.9
+    for locked in (replace(s, noncreature_left=1), replace(s, noncreature_mv_cap=3), replace(s, main=False), replace(s, breach=False),
+                   replace(s, library=s.library - {ORACLE})):
+        assert B.chance(locked) == 0.0 and M.station_ready(locked) is None
+
+
+def test_a_rock_that_taps_for_blue_each_cycle_is_blue_in_reach():
+    # strategy: a protected win is played shield first only when the proof carries no risk
+    _n, _d, ag = _play(ROWS["station-blue"])
+    s = ag.csi_last.state
+    assert B.chance(replace(s, graveyard=s.graveyard | {"Mox Opal"}, library=s.library - {"Mox Opal"})) == 1.0
+
+
 def test_gamble_with_an_empty_hand_discards_what_it_finds():
     _n, _d, ag = _play(ROWS["led-loop"][:1])
     s = replace(ag.csi_last.state, breach=True, hand=("Gamble",), pool=(("R", 3),), graveyard=frozenset({"Silence"}))
