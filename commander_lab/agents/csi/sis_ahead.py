@@ -98,7 +98,7 @@ def plan(ctx: Context, pos: Any) -> tuple[win_chain.Chain, list | None]:
             elif line is None:
                 mem["none"] = sig
     if line is not None:
-        line = _sooner(ch, _land_first(ch, line))
+        line = _early_land(ctx, ch, _sooner(ch, _land_first(ch, line)))
     mem["line"], mem["sig"] = line, sig
     return ch, line
 
@@ -119,7 +119,7 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
         return [], False
     why = describe(line)
     if line[0].kind not in win_chain.LATER:
-        acts = ch.acts(line)
+        acts = ch.acts(line) or ch.acts(line[:1])       # an early land is read as tapped by the search: it alone is sent
         out = _send(spec, ctx, pos, acts, why) if acts else []
         if out:
             return out, True
@@ -202,6 +202,31 @@ def _land_first(ch: win_chain.Chain, line: list) -> list:
         first = [line[k]] + line[:k] + line[k + 1:]
         if ch.holds(first):
             return first
+    return line
+
+
+def _early_land(ctx: Context, ch: win_chain.Chain, line: list) -> list:
+    """The line with a land that enters untapped only in our first turns (Starting Town) played now and the line's own land
+    in its place later, when the line holds so."""
+    from .sisay_dev import early_untapped
+    if line[0].kind != "land":
+        return line
+    turn = next((i for i, m in enumerate(line) if m.kind == "turn"), None)
+    for h in ctx.view.hand:
+        if not h.is_land or h.name == line[0].name or not early_untapped(ctx, h):
+            continue
+        q = win_loops.enter(ch.pos, h.name)
+        if q is None:
+            continue
+        q.bf = q.bf[:-1] + [replace(q.bf[-1], tapped=False)]
+        q._src = None
+        q.hand, q.land_drop = win_chain._less(tuple(ch.pos.hand), h.name), False
+        k = next((i for i, m in enumerate(line) if m.kind == "land" and m.name == h.name), None)
+        rest = line[1:k] + [line[0]] + line[k + 1:] if k is not None else \
+            line[1:turn + 1] + [line[0]] + line[turn + 1:] if turn is not None else line[1:]
+        now = win_chain.Chain(q, ch.banned)
+        if rest and now.holds([win_chain._there(now, m) for m in rest]):
+            return [win_chain.Move("land", h.name)] + rest
     return line
 
 
