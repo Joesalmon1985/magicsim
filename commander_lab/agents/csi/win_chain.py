@@ -215,7 +215,7 @@ def _echo(us: tuple) -> int:
 # ---- states ----------------------------------------------------------------------------------------------------------
 
 class State:
-    __slots__ = ("info", "tapped", "sick", "used", "pool", "hand", "gone", "command", "drop", "life", "casts", "main", "steps", "turn", "top", "hit", "up", "log")
+    __slots__ = ("info", "tapped", "sick", "used", "pool", "hand", "gone", "command", "drop", "life", "casts", "main", "steps", "turn", "top", "hit", "new", "up", "log")
 
     def copy(self) -> "State":
         s = State.__new__(State)
@@ -225,7 +225,7 @@ class State:
         return s
 
     def key(self) -> tuple:
-        return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command), self.turn, self.top, self.hit)
+        return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command), self.turn, self.top, self.hit, self.new)
 
     def ready(self, s: Src) -> bool:
         return s.gid not in self.tapped and not (s.creature and s.gid in self.sick) and self.life - s.life > 3
@@ -438,6 +438,8 @@ class Chain:
         s.info = Info(pos)
         s.tapped = frozenset(str(p.id) for p in pos.bf if p.tapped)
         s.sick = frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste")) if not s.info.b.haste else frozenset()
+        # creatures that cannot attack: haste for abilities only (Tyvar) is no help there
+        s.new = frozenset() if _all_haste(s.info) else frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste"))
         s.used = frozenset()
         s.pool = _sort([BIT[c] for c, n in pos.pool.items() for _ in range(n) if c in BIT])
         s.hand = tuple(sorted(pos.hand))
@@ -531,7 +533,7 @@ class Chain:
         out = []
         for p in st.info.pos.bf:
             i = str(p.id)
-            if not p.is_creature or i in st.tapped or i in st.sick or i in st.info.src or int(p.power or 0) < 1 or p.has("defender"):
+            if not p.is_creature or i in st.tapped or i in st.sick or i in st.new or i in st.info.src or int(p.power or 0) < 1 or p.has("defender"):
                 continue
             for o in self.pos.opps:
                 if o.life > 0 and o.name not in self.pos.shield and not any(
@@ -666,7 +668,7 @@ class Chain:
             return None                         # a line begun earlier: what it planned to untap is gone
         if m.kind == "turn":
             # our next turn: everything of ours untaps, nothing is sick; no draw is counted
-            q.pool, q.tapped, q.sick, q.used = [], q.tapped & info.stays, frozenset(), frozenset()
+            q.pool, q.tapped, q.sick, q.new, q.used = [], q.tapped & info.stays, frozenset(), frozenset(), frozenset()
             q.hit = True                        # who may block then is not known
             if q.top:
                 q.hand, q.top = tuple(sorted(q.hand + (q.top,))), ""
@@ -754,10 +756,14 @@ class Chain:
             q.sick = frozenset()
         elif "creature" in q.info.kind[new]:
             q.sick = q.sick | {new}
+        if _all_haste(q.info):
+            q.new = frozenset()
+        elif "creature" in q.info.kind[new] and not next(p for p in q.info.pos.bf if str(p.id) == new).has("haste"):
+            q.new = q.new | {new}
         if m.untap:
             q.tapped = q.tapped - set(m.untap)
             if any(u.haste for u in self.fact(name)[1]):
-                q.sick = q.sick - set(m.untap)
+                q.sick, q.new = q.sick - set(m.untap), q.new - set(m.untap)
         return q
 
     # -- how far a state is from an engine
@@ -904,7 +910,7 @@ class Chain:
             if st is None:
                 return None
         p = st.info.pos.copy()
-        p.bf = [replace(x, tapped=str(x.id) in st.tapped, summoning_sick=str(x.id) in st.sick) for x in p.bf]
+        p.bf = [replace(x, tapped=str(x.id) in st.tapped, summoning_sick=str(x.id) in st.sick | st.new) for x in p.bf]
         p._src = None
         p.pool, p.items, p.hand, p.lib = Counter(), [], st.hand, self.lib - st.gone
         p.lib_size, p.life, p.land_drop, p.main = self.pos.lib_size - len(st.gone), st.life, st.drop, True
@@ -990,6 +996,11 @@ class Chain:
             sim.items = [sim.tot]
         sim.record(act, sig)
         return True
+
+
+def _all_haste(info: Info) -> bool:
+    """Our creatures have haste itself, not only for their abilities."""
+    return any(re.match(r"creatures you control have haste", re.sub(r"<[^>]+>", "", str(r)).strip().lower()) for rs in info.b.rules.values() for r in rs)
 
 
 def _less(hand: tuple, name: str) -> tuple:

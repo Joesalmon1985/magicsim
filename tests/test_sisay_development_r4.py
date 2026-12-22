@@ -231,7 +231,7 @@ def test_city_of_brass_is_painful_and_life_is_budgeted():
 
 # ---- S8: the planner's search carries an exact payment -------------------------------------------------------------
 
-def test_planners_search_has_an_exact_mana_plan():
+def test_planners_search_has_an_exact_mana_plan(old_plan):
     """gf g01-0a8b rows 144-150: the planner-started search was paid prompt by prompt (Bayou B, Hierarch R,
     Tropical Island G, then no blue) and rolled back. Now the activation carries a mana plan with one source per
     colour: Tundra, Tropical Island, Bayou, Mount Doom (pay 1 life) and Ignoble Hierarch."""

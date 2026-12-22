@@ -149,3 +149,27 @@ def test_the_prompts_of_a_partial_kill_are_answered():
     assert "blink Emiel the Blessed" in ask(ROWS["r10c-seen-05-84"], a, 1).rationale
     d = ask(ROWS["r10c-seen-05-85"], a, 2)
     assert next(c["name"] for c in ROWS["r10c-seen-05-85"]["legal"]["choices"] if str(c["id"]) == d.params["choice"]).startswith("Derevi")
+
+
+def test_haste_for_abilities_does_not_attack(monkeypatch):
+    """0a8b row 144: Tyvar lets a creature that just came use its abilities, not attack; the line had Derevi connect on the
+    turn she was found."""
+    from tests.test_sisay_development_r4 import _row
+    p = position(_row("0a8b-144"), monkeypatch)
+    p.partial = p.precombat = True
+    ch = C.Chain(p)
+    ch.start.hit = False
+    old = ch.hitters(ch.start)
+    st = ch.play(ch.start, C.Move("search", "Derevi, Empyrial Tactician"))
+    assert "~Derevi, Empyrial Tactician" not in st.sick and ch.hitters(st) == old and len(old) == 2
+    monkeypatch.setattr(C, "_all_haste", lambda info: True)      # haste itself does
+    ch = C.Chain(p)
+    assert "~Derevi, Empyrial Tactician" in ch.hitters(ch.play(ch.start, C.Move("search", "Derevi, Empyrial Tactician")))
+
+
+def test_the_attack_that_wins_uses_the_creatures_that_can_attack():
+    """0a8b row 144: every defender is tapped; Sisay and Spider-Woman connect, Derevi's triggers untap Selvala and Bloom
+    Tender, and Emiel turns the engine after combat. The old plan won a turn later."""
+    from tests.test_sisay_development_r4 import _row
+    d = ask(_row("0a8b-144"))
+    assert "wins this turn" in d.rationale and "search Emiel the Blessed; attack" in d.rationale
