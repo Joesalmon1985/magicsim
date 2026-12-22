@@ -347,6 +347,8 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     if c is None:
         return None, f"{step.label()}: the engine does not offer it"
     action = _send(c, None if _own_mana(q, step) else pay.plan or None)
+    if kind == "transmute":
+        action["text"] = text
     if step.clear == NOTHING:
         action["text"] = "done"                 # the mode the bridge picks for the spell-bounce trigger: none
     return Act(action, step.label(), step, pay.colours, text), ""
@@ -354,10 +356,7 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
 
 def _own_mana(pos: W.Pos, step: W.Step) -> bool:
     """The activated permanent also makes mana: with a plan held the bridge would answer its ability prompt with that first
-    ability (Treasure Vault made {C} and stayed), so the prompt comes to us and the pool pays. A card in hand with an ability
-    beside its spell (transmute) is the same: with a plan the bridge takes the first entry, the spell."""
-    if step.kind == "transmute":
-        return True
+    ability (Treasure Vault made {C} and stayed), so the prompt comes to us and the pool pays."""
     p = next((p for p in pos.bf if step.pid and str(p.id) == step.pid), None)
     if p is None:
         return False
@@ -409,9 +408,14 @@ def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None,
             return Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {step.label()})", tap), ""
     if c is None:
         return None, f"{step.label()}: the engine does not offer it"
-    plan = R.plan_of(step.pay) if step.pay is not None and not _own_mana(pos, step) else None
     text = {"transmute": "transmute", "cast": "cast"}.get(step.kind, step.text)
-    return Act(_send(c, plan), step.label(), step, list(step.pay.colours) if step.pay is not None else [], text), ""
+    plan = R.plan_of(step.pay) if step.pay is not None and not _own_mana(pos, step) else None
+    action = _send(c, plan)
+    if step.kind == "transmute":
+        # both named: the bridge looks for the ability's words before its rule for held plans, and without a plan it taps what
+        # the next steps need before it touches the pool (tr-r11 seen-03: Elvish Mystic and Treasure Vault, 4 floating)
+        action["text"] = text
+    return Act(action, step.label(), step, list(step.pay.colours) if step.pay is not None else [], text), ""
 
 
 # ---- prompts --------------------------------------------------------------------------------------------------------

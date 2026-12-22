@@ -351,11 +351,13 @@ def test_the_executor_can_be_switched_off(monkeypatch):
     assert a.memory.__dict__.get(coordinator.WIN) is None
 
 
-def test_a_transmute_leaves_the_ability_prompt_to_us():
-    """With a mana plan the bridge answers the picker with the first entry, the spell: Drift of Phantasms was cast."""
-    p = board(["Kinnan, Bonder Prodigy", "Island", "Island", "Forest"], hand=["Drift of Phantasms"])
-    assert win_exec._own_mana(p, W.Step("transmute", "Drift of Phantasms"))
-    assert not win_exec._own_mana(p, W.Step("cast", "Drift of Phantasms"))
+def test_a_transmute_names_its_ability_and_its_payment():
+    """A plan alone makes the bridge take the first entry, the spell; the words alone make it tap what the next steps need."""
+    p = board(["Kinnan, Bonder Prodigy", "Island", "Forest"], hand=["Drift of Phantasms"], pool={"U": 2, "G": 2})
+    step = W.Step("transmute", "Drift of Phantasms", cost="{1}{U}{U}", pay=R.pay(R.parse("{1}{U}{U}"), [], p.pool))
+    act, _ = win_exec._finite(context(p), p, step, [])
+    assert act.action["text"] == "transmute"
+    assert sorted(act.action["mana_plan"].split(",")) == ["BLUE", "BLUE", "GREEN"]
 
 
 def test_mana_the_engine_does_not_count_is_floated_first():

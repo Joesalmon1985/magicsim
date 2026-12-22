@@ -39,6 +39,7 @@ CFG = {"RogThras": ("rogthras", "csi-001-basic-goldfish"), "BlueFarm": ("bluefar
     ("rp15-double", "Earthcraft"),        # haste is there and 88 attackers are not lethal: Earthcraft pays another doubling
     # the replay of round 10
     ("r10b-transmute", "mana:p23"),       # the engine does not count Kinnan's extra mana: float it, or Drift is cast instead
+    ("r11-transmute-paid", "Drift of Phantasms"),       # from the pool: auto-tap spent the mana Basalt Monolith needed
     ("r10b-tithe", "no"),                 # an opponent's trigger over our dig: nothing is cast in response
 ])
 def test_the_loop_goes_on(key, want):
@@ -57,6 +58,8 @@ def test_the_loop_goes_on(key, want):
     assert names.get(got, got) == want, d.rationale
     if key == "bp03":
         assert "Petal loop" in d.rationale
+    if key == "r11-transmute-paid":
+        assert d.params["mana_plan"] == "BLUE,BLUE,GREEN" and d.params["text"] == "transmute"
 
 
 def test_a_mulligan_trial_answers_only_its_own_hand(tmp_path, monkeypatch):
