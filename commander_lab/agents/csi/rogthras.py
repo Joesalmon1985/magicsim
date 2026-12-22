@@ -2462,7 +2462,10 @@ def _hold_stack(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommenda
     # with Snap under one of our own triggers)
     stack = [it for it in (ctx.view.stack or []) if isinstance(it, dict)]
     if not stack or any(str(it.get("owner") or it.get("controller") or "") != ctx.view.me.name for it in stack):
-        return []
+        # an opponent's trigger over our loop (Smothering Tithe, Mystic Remora): with no interaction to answer, everything
+        # resolves (tr-r10b seen-03: Valley Floodcaller and Finale were cast over one, tapping the 38 attackers it needed)
+        return [spec.rec({"choice": "no"}, SCORE, "rog lines: let the stack resolve, the loop goes on after it",
+                         csi_level=3)] if stack and ctx.p("csi_goldfish", 0) else []
     loop = (SNAP, WITNESS, OBORO, TALON, GIRL, THRASIOS, FINALE, SAMUT, NANTUKO, CANDELABRA, MAGUS, CHATTERSTORM,
             "Veil of Summer", "Silence", str((mem.get("step") or {}).get("card") or "~"))
     src = next((str(it.get("source_card") or it.get("name") or "") for it in stack

@@ -358,6 +358,31 @@ def test_a_transmute_leaves_the_ability_prompt_to_us():
     assert not win_exec._own_mana(p, W.Step("cast", "Drift of Phantasms"))
 
 
+def test_mana_the_engine_does_not_count_is_floated_first():
+    """Kinnan's extra mana is no part of the engine's own count, so it hid a payable transmute (tr-r10b fresh-03)."""
+    p = board([KINNAN, "Arcane Signet", "Forest"], hand=["Drift of Phantasms"])
+    step = W.Step("transmute", "Drift of Phantasms", cost="{1}{U}{U}", pay=W.pays(p, "{1}{U}{U}")[0])
+    act, why = win_exec._finite(context(p), p, step, [])
+    assert act is not None and str(act.action["choice"]).startswith("mana:"), why
+    tap = win_exec.float_next(p, step)
+    assert tap.name == "Arcane Signet" and tap.act.colour == "U"
+    p = board([KINNAN, "Arcane Signet", "Forest"], hand=["Drift of Phantasms"], tapped=("Arcane Signet",), pool={"U": 2})
+    assert win_exec.float_next(p, step).name == "Forest"                    # the generic mana too
+    p.pool = Counter(U=2, G=1)
+    assert win_exec.float_next(p, step) is None                             # the pool pays: now the transmute itself
+    act, _ = win_exec._finite(context(p), p, step, [])
+    assert act.action["choice"] == p.ids["Drift of Phantasms"]
+
+
+def test_a_spell_the_engine_offers_is_not_floated_for():
+    p = board([KINNAN, "Arcane Signet", "Forest"], hand=["Basalt Monolith"])
+    step = W.Step("cast", "Basalt Monolith", cost="{3}", pay=W.pays(p, "{3}")[0])
+    act, _ = win_exec._finite(context(p), p, step, [])
+    assert act.action["choice"] == p.ids["Basalt Monolith"]
+    act, _ = win_exec._finite(context(p, choices=[]), p, step, [])          # not listed: its mana is floated
+    assert str(act.action["choice"]).startswith("mana:")
+
+
 EVADERS = [n for n in DECK if "Creature" in ((CAT.get(n) or {}).get("types") or [])
            and any(W._has(board([]), n, k) for k in ("flying", "trample", "menace", "shadow"))]
 CLEAR = [KINNAN, BASALT, "Thrasios, Triton Hero", *LANDS]

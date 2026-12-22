@@ -37,6 +37,9 @@ CFG = {"RogThras": ("rogthras", "csi-001-basic-goldfish"), "BlueFarm": ("bluefar
     ("rp13-army", "The Unbeatable Squirrel Girl"),      # more Squirrels before a draw taps them all
     ("rp15-haste", "Mox Amber"),          # Samut is in hand: her red mana, not 28 more cards
     ("rp15-double", "Earthcraft"),        # haste is there and 88 attackers are not lethal: Earthcraft pays another doubling
+    # the replay of round 10
+    ("r10b-transmute", "mana:p23"),       # the engine does not count Kinnan's extra mana: float it, or Drift is cast instead
+    ("r10b-tithe", "no"),                 # an opponent's trigger over our dig: nothing is cast in response
 ])
 def test_the_loop_goes_on(key, want):
     rows = ROWS[key]

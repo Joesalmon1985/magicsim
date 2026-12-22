@@ -370,6 +370,31 @@ def _own_mana(pos: W.Pos, step: W.Step) -> bool:
     return False
 
 
+def float_next(pos: W.Pos, step: W.Step) -> W.Step | None:
+    """The next tap that puts the step's payment into the pool, or None when the pool holds it (or no plain source is left).
+    The engine offers a spell or an ability only when it finds the mana, and it does not see what Kinnan adds to a tap; a card
+    listed for its spell does not show that its transmute is missing (tr-r10b fresh-03: Drift of Phantasms was cast)."""
+    if step.pay is None:
+        return None
+    have = Counter({c: n for c, n in pos.pool.items() if n > 0})
+    cost = R.parse(step.cost)
+    need = None
+    for pip in sorted(cost.pips, key=len):
+        c = next((c for c in sorted(pip) if have[c] > 0), None)
+        if c is None:
+            need = pip
+            break
+        have[c] -= 1
+    if need is None and sum(have.values()) >= cost.generic + step.x:
+        return None
+    got = [s for s in pos.sources() if s.key in step.pay.used and not (s.cost.total or s.life or s.sac or s.spend)
+           and len({frozenset(u) for u in s.units}) == 1 and (need is None or need & s.colours)]
+    if not got:
+        return None
+    s = min(got, key=lambda s: (len(s.colours) if need else -len(s.colours), -s.amount, s.key, s.index))
+    return win_deckout._tap(pos, s, sorted(need & s.colours if need else s.colours)[0])
+
+
 def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None, str]:
     if step.kind == "land":
         c = _choice(ctx, name=step.name, actions=("land",))
@@ -378,6 +403,10 @@ def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None,
         c = _choice(ctx, pid=step.pid)
     else:
         c = _choice(ctx, name=step.name, actions=("cast", "commander")) or _choice(ctx, name=step.name)
+    if step.kind == "transmute" or c is None:
+        tap = float_next(pos, step)
+        if tap is not None:
+            return Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {step.label()})", tap), ""
     if c is None:
         return None, f"{step.label()}: the engine does not offer it"
     plan = R.plan_of(step.pay) if step.pay is not None and not _own_mana(pos, step) else None
