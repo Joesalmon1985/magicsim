@@ -77,6 +77,10 @@ class SeatStats:
                 "latency_ms_p50": pct(0.5), "latency_ms_p95": pct(0.95), "bridge_auto_passes": None}
 
 
+LOST_GAME_S = 30.0         # a bridge that says only "game over", with no result, for this long has lost its game
+LOST_GAME_POLL_S = 0.5
+
+
 class SeatController(threading.Thread):
     def __init__(self, info: SeatInfo, seat_meta: dict[str, Any], player: Player, bridge: BridgeClient,
                  recorder: GameRecorder, stop: threading.Event, limits: SeatLimits | None = None,
@@ -96,6 +100,7 @@ class SeatController(threading.Thread):
         self.finished_reason: str | None = None
         self.error: str | None = None
         self.paused = False
+        self._lost_since: float | None = None
         self._repeat_turn: Any = None
         self._repeats: dict[tuple, int] = {}
         # P2 profiling: cumulative seconds per stage of the decision loop (mutually exclusive stages)
@@ -126,8 +131,10 @@ class SeatController(threading.Thread):
                     if result.get("error"):
                         self.rec.event("bridge_error", seat=self.info.seat, error=str(result.get("error"))[:500])
                         time.sleep(0.5)
+                    self._check_connection(result)
                     result = self._engine("pass_priority", {})
                     continue
+                self._lost_since = None
                 result = self._handle(result)
         except BridgeError as exc:
             if not self.stop_event.is_set():
@@ -137,6 +144,19 @@ class SeatController(threading.Thread):
             self.error = f"{type(exc).__name__}: {exc}"
             self.rec.event("engine_error", seat=self.info.seat, where="seat_controller", message=self.error[:1000])
             raise
+
+    def _check_connection(self, result: dict[str, Any]) -> None:
+        """A bridge that lost its game answers at once with stop_reason game_over and no game_over flag (an eliminated or
+        finished seat has its flag). Asking again without a pause wrote 1.4 GB of log in ten minutes (tr-trysis-1 seen-07);
+        after LOST_GAME_S of nothing else the seat fails, so the game ends as failed instead of waiting for the stall watch."""
+        if result.get("stop_reason") != "game_over":
+            self._lost_since = None
+            return
+        now = time.monotonic()
+        self._lost_since = self._lost_since or now
+        if now - self._lost_since > LOST_GAME_S:
+            raise BridgeError(f"the bridge lost its game: stop_reason game_over without a result for {LOST_GAME_S:g} s")
+        self.stop_event.wait(LOST_GAME_POLL_S)
 
     def _engine(self, tool: str, args: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
         """A blocking bridge call: time spent here is engine time plus waiting for other seats."""

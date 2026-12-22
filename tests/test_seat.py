@@ -154,3 +154,23 @@ def test_loop_guard_never_touches_priority_passes(tmp_path):
     ctl, _, rec = run_seat(tmp_path, player, script, limits=SeatLimits(loop_guard_repeats=3))
     srcs = {r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")}
     assert "loop_guard" not in srcs
+
+
+LOST = {"action_pending": False, "stop_reason": "game_over"}
+
+
+def test_a_bridge_that_lost_its_game_fails_the_seat_instead_of_spinning(tmp_path, monkeypatch):
+    """tr-trysis-1 seen-07: every seat got stop_reason game_over without the flag and asked again at once for ten minutes."""
+    from commander_lab import seat
+    monkeypatch.setattr(seat, "LOST_GAME_S", 0.2)
+    monkeypatch.setattr(seat, "LOST_GAME_POLL_S", 0.02)
+    ctl, bridge, _ = run_seat(tmp_path, LLMPlayer(MockProvider()), [dict(LOST) for _ in range(5000)])
+    assert "lost its game" in ctl.error and ctl.finished_reason is None
+    assert len(bridge.calls) < 50
+
+
+def test_a_brief_game_over_without_its_flag_still_ends_normally(tmp_path, monkeypatch):
+    from commander_lab import seat
+    monkeypatch.setattr(seat, "LOST_GAME_POLL_S", 0.0)
+    ctl, _, _ = run_seat(tmp_path, LLMPlayer(MockProvider()), [dict(LOST), dict(LOST), GAME_OVER])
+    assert ctl.finished_reason == "game_over" and ctl.error is None
