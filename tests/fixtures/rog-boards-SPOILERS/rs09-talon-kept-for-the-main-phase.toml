@@ -1,0 +1,19 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r11b fresh-09 T4 as the main phase began, had Talon Gates not been put down in the draw step"
+[position.RogThras]
+life = 37
+battlefield = ["Ancient Tomb", "Gaea's Cradle", "Kinnan, Bonder Prodigy", "Oboro Breezecaller", "Rograkh, Son of Rohgahh", "Sol Ring", "Tropical Island"]
+hand = ["Eternal Witness", "Force of Negation", "Gilded Drake", "Talon Gates of Madara", "Volcanic Island"]
+graveyard = ["Crop Rotation", "Flooded Strand", "Minamo, School at Water's Edge", "Vibrance"]
+tapped = []
+[position.Kinnan]
+life = 35
+battlefield = []
+[position.Sisay]
+life = 35
+[position.BlueFarm]
+life = 32
+battlefield = ["Tymna the Weaver"]

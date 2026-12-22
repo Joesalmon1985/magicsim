@@ -209,6 +209,9 @@ class Board:
     def choice(self, name: str, action: str | None = None) -> dict[str, Any] | None:
         for c in self.choices:
             if str(c.get("name") or "") == name and (action is None or c.get("action") == action):
+                offers = [str(a).lower() for a in c.get("playable_abilities") or []]
+                if action == "activate" and offers and all(a.startswith("cast ") for a in offers):
+                    continue            # a commander's cast is labelled an activation (tr-r11b seen-07 row 53): ``castable``
                 return c
         return None
 
@@ -317,7 +320,37 @@ def read_taps(ctx: Context) -> dict[str, list]:
     abilities", summoning sickness with Samut / Shang-Chi's ability haste, Treasures. Filters (Talon Gates' {1}
     line) are left out: a tap here costs nothing but the tap and life."""
     from . import resources
-    return taps_of(resources.read(ctx))
+    taps = taps_of(resources.read(ctx))
+    for p in ctx.view.me.battlefield if any(q.name == ROGRAKH for q in ctx.view.me.battlefield) else ():
+        # Rograkh is red by its colour indicator, which Mox Amber reads and a mana cost of {0} does not show
+        if p.name == "Mox Amber" and not p.tapped and str(p.id) not in taps and not resources.ouphe_out(ctx.view):
+            from ..competitive.mana import Unit, _Tap
+            taps[str(p.id)] = [_Tap(str(p.id), 0, 1, [Unit(str(p.id), frozenset("R"), "")], False)]
+    return taps
+
+
+_COUNT = re.compile(r"creatures you control: (\d+)")
+
+
+def correct_view(ctx: Context) -> None:
+    """Two things the seat's view shows wrongly, put right before anything here counts mana:
+
+    * a phased-out permanent is still listed (tr-r11b fresh-09: Rograkh, phased out by Talon Gates; a loop that nets nothing was
+      planned at one mana an iteration). Gaea's Cradle's own line says how many creatures we control;
+    * "haste" in a reminder text is not haste (fresh-03: Badgermole Cub's earthbend; the engine refused the sick Cub's tap)."""
+    me = ctx.view.me
+    for p in me.battlefield:
+        if p.is_creature and p.summoning_sick and p.has("haste"):
+            lines = [re.sub(r"\([^)]*\)", "", str(r)).lower() for r in p.rules or []]
+            if not any(w.strip(" .") == "haste" for r in lines for w in r.split(",")):
+                p.keywords = set(p.keywords) - {"haste"}
+    said = [int(m.group(1)) for p in me.battlefield for r in p.rules or [] for m in [_COUNT.fullmatch(str(r).strip().lower())] if m]
+    ours = [p for p in me.battlefield if p.is_creature]
+    gone = len(ours) - said[0] if said else 0
+    if gone > 0:
+        pieces = {c for ln in table()[0].values() for c in ln.pieces}
+        off = {id(p) for p in sorted(ours, key=lambda p: (p.name in pieces, p.name != ROGRAKH, int(p.power or 0), str(p.id)))[:gone]}
+        me.battlefield = [p for p in me.battlefield if id(p) not in off]
 
 
 def taps_of(sources: Any) -> dict[str, list]:
@@ -408,7 +441,7 @@ def is_squirrel(p: Any) -> bool:
 
 
 def read_board(ctx: Context, budget: int) -> Board:
-    from .combat import blockers_of
+    from .combat import blockers_of, life_to_kill
     view = ctx.view
     me = view.me
     bf: dict[str, list] = {}
@@ -428,7 +461,7 @@ def read_board(ctx: Context, budget: int) -> Board:
     casts = ctx.memory.__dict__.get("csi_casts") or (None, 0)
     return Board(bf=bf, hand=hand, gy=gy, command=command, library=library, library_size=int(me.library_size or 0),
                  creatures=sum(1 for p in me.battlefield if p.is_creature), squirrels=squirrels, pool=_pool(ctx),
-                 taps=taps, perms={str(p.id): p for p in me.battlefield}, lives=[int(o.life) for o in opps],
+                 taps=taps, perms={str(p.id): p for p in me.battlefield}, lives=[int(life_to_kill(o)) for o in opps],
                  blockers=[len(blockers_of(o)) for o in opps], land_drop=int(view.land_drops_used or 0) == 0,
                  haste_all=SAMUT in names, ability_haste=bool(names & {SHANGCHI, SAMUT}), budget=budget,
                  choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps,
@@ -1190,11 +1223,13 @@ def outlet_missing(b: Board, eng: Engine, line: str, per_iter: int) -> str:
     cost = _commander_cost(b, THRASIOS)
     if b.castable(THRASIOS) is not None and pay_outside(b, line, cost, legendary=True) is not None:
         return ""
+    if spare_blue(b, line):
+        if (max(0, _cost_mv(cost) + 1 - sum(b.pool.values())) + 1) * per_iter <= b.budget:
+            return ""
     if line == "witness_snap_cradle":
         build = max(0, dig_pool_target(b) - sum(b.pool.values()))
     else:
-        mv = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]*)\}", cost))
-        build = max(0, mv - sum(b.pool.values()))
+        build = max(0, _cost_mv(cost) - sum(b.pool.values()))
     iters = math.ceil(build / max(1, eng.net))
     need = iters * per_iter
     if eng.net >= OUTLET_MIN_NET and need <= b.budget:
@@ -1202,6 +1237,47 @@ def outlet_missing(b: Board, eng: Engine, line: str, per_iter: int) -> str:
     return (f"engine live, outlet not in place: Thrasios ({cost}) is not on the battlefield and cannot be paid outside "
             f"the loop; building {build} mana at {eng.net} an iteration needs about {need} interactions "
             f"({b.budget} left): develop the outlet instead")
+
+
+def spare_blue(b: Board, line: str) -> Step | str:
+    """The Witness loop's only blue goes to Snap, so Thrasios's {U} waits for a pool the size of the whole dig. Crop Rotation gives a
+    second one: the blue land is tapped for {U} into the pool, given up, and another blue land comes untapped, which Snap taps
+    and untaps from then on (tr-r11b fresh-02 row 55: the loop ran, 'develop the outlet instead', and the turn was lost).
+    The step, or '' when there is no such way, or what the pool lacks."""
+    blue = _blue_land(b)
+    if line != "witness_snap_cradle" or CROP not in b.hand or blue is None or b.has(THRASIOS) or noncreature_ok(b, CROP) or \
+            (b.locks or {}).get("agent"):
+        return ""
+    lands = [n for n in sorted(b.library) if n not in (CRADLE, TALON) and "U" in land_colours(b, n) and not enters_tapped(b, n)
+             and "Land" in ((b.catalogue.get(n) if b.catalogue is not None else None) or {}).get("types", [])
+             and not any("search your library" in str(r).lower() or "luck counter" in str(r).lower() or "sacrifice" in str(r).lower()
+                         for r in b.catalogue.get(n).get("rules") or [])]
+    if not lands:
+        return ""
+    need = _cost_mv(_commander_cost(b, THRASIOS))
+    bid, cid = str(blue.id), _cradle_id(b)
+    if not (b.has(WITNESS) and SNAP in b.hand and cid in b.taps):
+        return "the loop is between two casts"
+    have, up = sum(b.pool.values()), b.pool["U"] > 0
+    if have + (0 if up else 1) < need + 1 or b.pool["G"] < 2:
+        return f"{need + 1 - have} more mana first"
+    if not up:
+        e = _entry(b, bid, "U")
+        return "the blue land is tapped" if e is None else Step(
+            "float", {"id": f"mana:{bid}", "name": blue.name}, Payment([], [], Counter(), set(), ["U"]),
+            f"{blue.name}'s blue floats for Thrasios", ability="add" if ":" in e else "")
+    c = b.castable(CROP)
+    left = Counter(b.pool)
+    left["G"] -= 1
+    colours = land_colours
+    best = max(lands, key=lambda n: (len(colours(b, n)), not any("damage" in str(r).lower() for r in b.catalogue.get(n).get("rules") or []), n))
+    return "Crop Rotation is not offered" if c is None else Step(
+        "tutor", c, Payment(["GREEN"], [], +left, set(), []), f"Crop Rotation: {blue.name}, its blue in the pool, for {best} "
+        "(Snap's next blue)", names=[best], give=blue.name)
+
+
+def _cost_mv(cost: str) -> int:
+    return sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]*)\}", cost))
 
 
 def assemble(b: Board, line: str) -> Plan | None:
@@ -2007,6 +2083,9 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
             if s is not None:
                 return s
         if not b.has(THRASIOS):
+            s = spare_blue(b, line)
+            if isinstance(s, Step):
+                return s
             c = b.castable(THRASIOS)
             if c is not None:
                 p = pay_outside(b, line, _commander_cost(b, THRASIOS), legendary=True)
@@ -2138,19 +2217,20 @@ def _commander_tax(ctx: Context, b: Board, mem: dict[str, Any]) -> None:
 
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     """Entry point from CsiSpecialist for RogThras (csi-001-basic, goldfish and interactive)."""
+    correct_view(ctx)
     recs = _evaluate(spec, ctx)
     if ctx.view.my_turn or not int(ctx.view.me.library_size or 0):
         never = empty_library(spec, ctx)
         recs = never if ctx.kind == "ask" and never else list(recs) + never
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
-        recs = list(recs) + x_vetoes(spec, ctx) + early_vetoes(spec, ctx)
+        recs = list(recs) + x_vetoes(spec, ctx) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx)
     return recs
 
 
 def early_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
     """Our own upkeep and draw step: nothing is cast there that the main phase's mana could pay for. The mana is gone by then
     (round 10 seen-02 and round 11 seen-08: Borne Upon a Wind; fresh-05: creatures through Valley Floodcaller, and Enduring Vitality
-    could not be cast). Answers to an opponent's object stay the reference's call."""
+    could not be cast; tr-r11b fresh-09: Talon Gates' {4}, with every land). Answers to an opponent's object stay the reference's call."""
     if not ctx.p("rog_early_veto", 1) or str(getattr(ctx.view, "step", "") or "").upper() not in ("UPKEEP", "DRAW") or \
             ctx.view.is_main_phase:
         return []
@@ -2158,7 +2238,33 @@ def early_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
     inter = interaction_cards() if not ctx.p("csi_goldfish", 0) else frozenset()
     return [spec.rec({"choice": choice_key(c)}, -1000.0, f"rog lines: {c.get('name')} waits for the main phase: its mana is that "
                      "turn's", csi_level=2) for c in ctx.choices or []
-            if c.get("action") == "cast" and str(c.get("name")) not in inter]
+            if c.get("action") == "cast" and str(c.get("name")) not in inter
+            or c.get("action") == "activate" and str(c.get("name")) in (TALON, OBORO, THRASIOS, GIRL)]
+
+
+def legend_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The engine offers a spell because Delighted Halfling's legendary-only mana seems to pay it: the cast is undone (tr-r11b seen-07
+    row 50, Biomancer's Familiar). Only a plain cost that legendary mana alone completes; anything with another way to be paid
+    stays."""
+    taps = read_taps(ctx)
+    if not any(u.restricted == "legendary" for opts in taps.values() for t in opts for u in t.units):
+        return []
+    from . import resources
+    srcs, pool, out = resources.read(ctx), resources.floating(ctx), []
+    if any(p.name == ROGRAKH for p in ctx.view.me.battlefield):
+        srcs = srcs + [s for s in _sources(SimpleNamespace(taps=taps, perms={str(p.id): p for p in ctx.view.me.battlefield}))
+                       if s.name == "Mox Amber" and all(x.id != s.id for x in srcs)]
+    for c in ctx.choices or []:
+        e = (ctx.catalogue.get(str(c.get("name") or "")) if ctx.catalogue is not None else None) or {}
+        cost = str(e.get("mana_cost") or "")
+        text = " ".join(str(r) for r in e.get("rules") or []).lower()
+        if c.get("action") != "cast" or not cost or "X" in cost or "Legendary" in (e.get("supertypes") or []) or \
+                re.search(r"rather than pay|without paying|convoke|delve|improvise|evoke|affinity|less to cast|/p\}", text + cost.lower()):
+            continue
+        if resources.pay(cost, srcs, pool) is None and resources.pay(cost, srcs, pool, legendary=True) is not None:
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"rog lines: only legendary mana would complete {c.get('name')}'s cost",
+                                csi_level=2))
+    return out
 
 
 def step_text(step: Any) -> str:
@@ -2340,8 +2446,9 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     mem["step"] = {"kind": step.kind, "targets": list(step.targets), "names": list(step.names), "x": step.x,
                    "colours": list(step.payment.colours if step.payment else []), "ability": step.ability,
                    "card": str((step.choice or {}).get("name") or ""), "n": 0}
-    if plan.kind == "setup":
+    if step.give:
         mem["step"]["give"] = step.give
+    if plan.kind == "setup":
         mem["step"]["paying"] = [str(e).split(":")[0] for e in (step.payment.entries if step.payment else [])]
     feats = {"csi_level": 3, "rog_lines": plan.summary()}
     rec = {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line, "finisher": plan.finisher}
@@ -2724,12 +2831,13 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
     # bench rog-routes-3 (drawall-witness-magus row 151, chatterstorm-finale-blockers row 449): Thrasios's draw put Talon
     # Gates onto the battlefield and the frozen Staple adviser read its own trigger as a threat, phasing out Thrasios
     # (the dig's outlet), so the dig stalled. The Staple package is frozen (reference-v1): answered here.
+    # Nor one of ours in goldfish mode, whatever trigger waits below (tr-r11b fresh-09 row 66: Rograkh, over Smothering Tithe's).
     if kind == "target" and not getattr(ctx.req.legal, "required", True):
         stack = [it for it in (ctx.view.stack or []) if isinstance(it, dict)]
         top = _top(ctx)
         if str(top.get("source_card") or top.get("name") or "") == TALON and "phases out" in str(
-                top.get("ability_text") or "").lower() and all(
-                str(it.get("controller") or it.get("owner") or "") == ctx.view.me.name for it in stack):
+                top.get("ability_text") or "").lower() and (ctx.p("csi_goldfish", 0) or all(
+                str(it.get("controller") or it.get("owner") or "") == ctx.view.me.name for it in stack)):
             return [spec.rec({"choice": "no"}, 1000.0, "rog lines: Talon Gates phases out nothing (only our own "
                                                          "objects on the stack)", csi_level=2)]
     # Candelabra of Tawnos / Magus of the Candelabra: X = 1, the target Gaea's Cradle (601.2b-c: X, then targets,

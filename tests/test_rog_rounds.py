@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from commander_lab.agents.csi import combat
+from commander_lab.agents.csi import rogthras as rog
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
 from commander_lab.players.base import SeatInfo
@@ -180,3 +182,118 @@ def test_a_thin_dig_casts_the_creatures_it_drew():
     """rs05: one mana an iteration, and Marwyn, Formidable Speaker and Training Grounds stayed in hand for a thousand decisions."""
     _name, d = play("board-rs05-dig")[-1]
     assert "during the dig" in d.rationale, d.rationale
+
+
+# ---- round 11's replay (tr-r11b) ---------------------------------------------------------------------------------------------
+
+def _mine(key):
+    return next(s for s in ROWS[key][-1]["observation"]["board"] if s.get("is_you"))["battlefield"]
+
+
+def test_the_witness_loop_runs_when_crop_rotation_gives_thrasios_his_blue():
+    name, d = play("r11b-fresh-02-55")[0]
+    assert name == "Snap" and "witness_snap_cradle" in d.rationale, d.rationale
+
+
+def _loop_board(monkeypatch, hand, pool):
+    """fresh-02 row 55's own board, with this hand and pool."""
+    seen = []
+    real = rog.simulate
+    monkeypatch.setattr(rog, "simulate", lambda b: seen.append(b) or real(b))
+    play("r11b-fresh-02-55")
+    b = seen[0]
+    b.hand = [n for n in b.hand if n != "Crop Rotation"] + (["Crop Rotation"] if "Crop Rotation" in hand else [])
+    b.pool = Counter(pool)
+    return b
+
+
+def test_crop_rotation_waits_for_the_pool_then_floats_the_blue_land(monkeypatch):
+    b = _loop_board(monkeypatch, ["Crop Rotation"], {})
+    assert isinstance(rog.spare_blue(b, "witness_snap_cradle"), str) and rog.spare_blue(b, "witness_snap_cradle")
+    b.pool = Counter({"G": 2})
+    s = rog.spare_blue(b, "witness_snap_cradle")
+    assert s.kind == "float" and s.choice["name"] == "Gemstone Caverns", s
+    b.pool = Counter({"G": 2, "U": 1})
+    b.choices = list(b.choices) + [{"name": "Crop Rotation", "id": "crop", "action": "cast"}]
+    s = rog.spare_blue(b, "witness_snap_cradle")
+    assert s.kind == "tutor" and s.give == "Gemstone Caverns" and "U" in rog.land_colours(b, s.names[0]), s
+    assert s.payment.pool == Counter({"G": 1, "U": 1})          # Thrasios's {G}{U} is what stays
+
+
+def test_without_crop_rotation_or_a_blue_land_there_is_no_second_blue(monkeypatch):
+    b = _loop_board(monkeypatch, [], {"G": 5})
+    assert rog.spare_blue(b, "witness_snap_cradle") == ""
+    eng = next(e for e in rog.engines(b) if e.id == "witness_snap_cradle")
+    assert "outlet not in place" in rog.outlet_missing(b, eng, "witness_snap_cradle", 8)
+    b = _loop_board(monkeypatch, ["Crop Rotation"], {"G": 5})
+    b.library = [n for n in b.library if "U" not in rog.land_colours(b, n)]
+    assert rog.spare_blue(b, "witness_snap_cradle") == ""
+
+
+def test_a_blocker_with_lifelink_raises_the_lethal_count():
+    """seen-05 row 87: 17 Squirrels at BlueFarm on 15 with two blockers, one of them Tymna: it lived on 2."""
+    _name, d = play("r11b-seen-05-87")[0]
+    assert "19 at BlueFarm (15)" in d.rationale, d.rationale
+
+
+@pytest.mark.parametrize("tapped,kw,life", [(False, {"lifelink"}, 17), (True, {"lifelink"}, 15), (False, set(), 15)])
+def test_only_an_untapped_lifelink_blocker_counts(tapped, kw, life):
+    tymna = SimpleNamespace(tapped=tapped, power=2, name="Tymna the Weaver", keywords=kw, has=lambda k: k in kw)
+    assert combat.life_to_kill(SimpleNamespace(life=15, creatures=[tymna])) == life
+
+
+def test_talon_gates_waits_for_the_main_phase_and_phases_out_none_of_ours():
+    talon = next(c["id"] for c in ROWS["r11b-fresh-09-64"][0]["legal"]["choices"] if c["name"] == "Talon Gates of Madara")
+    _name, d = play("r11b-fresh-09-64")[0]
+    assert d.params["choice"] != talon, d.rationale
+    _name, d = play("r11b-fresh-09-66")[0]
+    assert d.params["choice"] == "no", d.rationale
+
+
+def test_a_phased_out_creature_is_not_counted():
+    """fresh-09 row 101: Rograkh is listed but phased out; Gaea's Cradle says how many creatures we control."""
+    listed = sum("power" in p for p in _mine("r11b-fresh-09-101"))
+    said = next(int(r.split(": ")[1]) for p in _mine("r11b-fresh-09-101") for r in p["rules"] if r.startswith("Creatures you control: "))
+    assert listed == said + 1
+    _name, d = play("r11b-fresh-09-101")[0]
+    assert "oboro_talon_cradle + thrasios_dig" not in d.rationale, d.rationale
+
+
+def _view(*perms):
+    return SimpleNamespace(view=SimpleNamespace(me=SimpleNamespace(battlefield=[SimpleNamespace(**dict(
+        {"is_creature": True, "summoning_sick": False, "power": 1, "keywords": set(), "rules": []}, id=str(i), **p))
+        for i, p in enumerate(perms)])))
+
+
+def test_the_count_drops_only_what_the_cradle_leaves_out():
+    cradle = {"name": "Gaea's Cradle", "is_creature": False}
+    for p in (o := [dict(cradle, rules=[f"Creatures you control: {n}"]) for n in (2, 1)]):
+        ctx = _view(p, {"name": "Eternal Witness"}, {"name": "Rograkh, Son of Rohgahh"})
+        for q in ctx.view.me.battlefield:
+            q.has = lambda k, q=q: k in q.keywords
+        rog.correct_view(ctx)
+        names = [q.name for q in ctx.view.me.battlefield]
+        assert ("Rograkh, Son of Rohgahh" in names) == (p is o[0]) and "Eternal Witness" in names
+
+
+@pytest.mark.parametrize("rule,hasty", [
+    ("When {this} enters, earthbend 1. (It becomes a 0/0 creature with haste that's still a land.)", False),
+    ("Haste", True), ("Flying, haste", True)])
+def test_haste_in_a_reminder_is_not_haste(rule, hasty):
+    ctx = _view({"name": "Badgermole Cub", "summoning_sick": True, "keywords": {"haste"}, "rules": [rule]})
+    q = ctx.view.me.battlefield[0]
+    q.has = lambda k: k in q.keywords
+    rog.correct_view(ctx)
+    assert q.has("haste") is hasty
+
+
+@pytest.mark.parametrize("key,bad", [("r11b-fresh-03-77", "Invasion of Ikoria"), ("r11b-seen-07-50", "Biomancer's Familiar")])
+def test_a_cast_the_engine_undid_is_not_made_again(key, bad):
+    name, d = play(key)[0]
+    assert name != bad, d.rationale
+
+
+def test_a_commander_in_the_command_zone_is_cast_not_activated():
+    """seen-07 row 53: 'Cast Thrasios' is offered as an activation; {2} was paid for it with two colourless."""
+    _name, d = play("r11b-seen-07-53")[0]
+    assert not {"p82:0", "p141:0"} & set(str(d.params.get("mana_plan")).split(",")), d.params

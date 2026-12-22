@@ -1,0 +1,18 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r11b fresh-02 T3: Zenith for Eternal Witness returning Crop Rotation, Magus, Snap; the loop's second blue for Thrasios comes from Crop Rotation"
+[position.RogThras]
+life = 37
+battlefield = ["Birds of Paradise", "Gaea's Cradle", "Island", "Magus of the Candelabra", "Rograkh, Son of Rohgahh", "Spellseeker"]
+hand = ["Biomancer's Familiar", "Green Sun's Zenith", "Snap", "Veil of Summer"]
+graveyard = ["Crop Rotation"]
+tapped = []
+[position.Kinnan]
+life = 40
+battlefield = []
+[position.Sisay]
+life = 38
+[position.BlueFarm]
+life = 37

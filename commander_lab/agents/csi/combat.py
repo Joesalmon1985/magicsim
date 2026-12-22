@@ -64,6 +64,12 @@ def blockers_of(opp) -> list:
     return [p for p in opp.creatures if not p.tapped and not p.has("can't block")]
 
 
+def life_to_kill(opp) -> int:
+    """The damage that kills ``opp``: the life it has and what its blockers with lifelink gain it as the damage is dealt
+    (tr-r11b seen-05 rows 87-196: 17 Squirrels at BlueFarm on 15, two blocked, Tymna's lifelink left it on 2 and it won)."""
+    return opp.life + sum(_dmg(b) for b in blockers_of(opp) if b.has("lifelink"))
+
+
 def through(attackers: list, blockers: list) -> int:
     """Damage that reaches the player when each blocker stops the biggest attacker it legally can."""
     if not any(a.has("flying") or a.has("shadow") or a.has("menace") or a.has("trample") or a.has("can't be blocked")
@@ -132,17 +138,17 @@ def through(attackers: list, blockers: list) -> int:
 def _window(pool: list, opp) -> list | None:
     """The smallest run of the power-sorted pool that is lethal on ``opp`` after blocks (the smallest attackers
     that work among runs of that size), or None."""
-    blockers = blockers_of(opp)
+    blockers, life = blockers_of(opp), life_to_kill(opp)
     n_all = len(pool)
     best: tuple[int, int] | None = None
     step = max(1, n_all // START_STEPS)
     for i in sorted(set(list(range(0, n_all, step)) + [n_all - 1])):
         lo, hi = 1, n_all - i
-        if through(pool[i:i + hi], blockers) < opp.life:
+        if through(pool[i:i + hi], blockers) < life:
             continue
         while lo < hi:
             mid = (lo + hi) // 2
-            if through(pool[i:i + mid], blockers) >= opp.life:
+            if through(pool[i:i + mid], blockers) >= life:
                 hi = mid
             else:
                 lo = mid + 1
