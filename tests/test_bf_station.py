@@ -115,3 +115,19 @@ def test_a_shockland_is_untapped_for_the_win_that_needs_it():
 def test_waiting_for_a_long_shot_promises_nothing():
     _n, d, _ag = _play(ROWS["nauseam-stack"])
     assert d.params["choice"] == "no" and "verified win" not in d.rationale and "fails" in d.rationale, d.rationale
+
+
+def test_a_few_casts_that_win_as_surely_come_before_the_loop():
+    # g01-5190 row 346: Station is ready, and a tutor finds Demonic Consultation. The loop is a card an act, not one step
+    from commander_lab.agents.csi.planner import STATION_LOOP, search_win
+    from tests import test_oracle_under_teferi as T
+    ag = T._agent()
+    T._decide(ag, T._row("g01s-346"))
+    s = ag.csi_last.state
+    assert B.chance(s) == 1.0
+    r = search_win(s, ag.catalogue, ag.csi_params)
+    assert r.won != STATION_LOOP and r.risk == 0 and r.steps() <= 5, r.sequence
+    # the control: without the pieces of the short line the loop is still the win, at its own length
+    gone = {"Demonic Consultation", "Tainted Pact"}
+    r = search_win(replace(s, library=s.library - gone, exile=s.exile | gone), ag.catalogue, ag.csi_params)
+    assert r.won == STATION_LOOP and r.steps() > 5, r.sequence

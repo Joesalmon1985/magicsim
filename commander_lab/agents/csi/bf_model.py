@@ -230,8 +230,9 @@ def _discarded(nxt: AState, a: Act) -> AState:
     return _dc_replace(nxt, hand=(), graveyard=nxt.graveyard | {a.target})
 
 
-def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
-    """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won."""
+def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None:
+    """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won. Without
+    ``loop`` a Station loop already in place is not taken as the end: the state as it is, to search on for a shorter win."""
     nxt = _consulted(s, a, catalogue) if a.card == CONSULT and a.target and a.kind == "cast" else model.apply(s, a, catalogue)
     if nxt is not None and not s.deck and not nxt.won:
         nxt = _discarded(_spared(s, nxt) if a.kind == "escape" else nxt, a)
@@ -244,7 +245,7 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         nxt = _dc_replace(nxt, top=(a.target,), library=nxt.library | set(s.top))
     if nxt is not None and not nxt.won and nxt.breach and not s.breach and led_loop(nxt):
         return replace(nxt, won="breach_led_brainfreeze")
-    if nxt is not None and not nxt.won and nxt.breach and STATION in nxt.battlefield:
+    if loop and nxt is not None and not nxt.won and nxt.breach and STATION in nxt.battlefield:
         nxt = model._station_loop(nxt)          # an artifact, mana or fuel that came after Breach and Station
     return nxt
 

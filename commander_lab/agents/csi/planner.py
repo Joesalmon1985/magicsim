@@ -116,6 +116,10 @@ class SearchResult:
 PILE_PROOFS = 3          # piles proved against every split per search position (bounded: each costs searches)
 
 
+STATION_LOOP = "breach_grinding_station"
+LOOP_LOOK = 150              # nodes spent, once a sure win is found, on a shorter one
+
+
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                relevant: set[str] | None = None, memo: dict | None = None) -> SearchResult:
     """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins.
@@ -129,11 +133,12 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
     best = SearchResult()
     seen: set = set()
     nodes = 0
-    tails: dict[int, int] = {}       # a won pile state -> the steps its worst split still needs
+    tails: dict[int, int] = {}       # a won state -> the steps still to play: a pile's worst split, a loop's cycles
+    found = 0                        # the node at which a sure win by the loop was first found
 
-    def dfs(st: AState, path: tuple[Act, ...], depth: int) -> None:
-        nonlocal nodes, best
-        if nodes >= budget:
+    def dfs(st: AState, path: tuple[Act, ...], depth: int, past: bool = False) -> None:
+        nonlocal nodes, best, found
+        if nodes >= budget or found and nodes >= found + LOOP_LOOK:
             return
         nodes += 1
         if not st.won and depth < p.depth and not may_win(st, catalogue):
@@ -143,6 +148,10 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
             if not best.won or (st.risk, n) < (best.risk, best.steps()):
                 best = SearchResult(st.won, tuple(a.label() for a in path), path, st.risk, fail_next=st.fail_next,
                                     length=n)
+                if best.risk or best.won != STATION_LOOP:
+                    found = 0
+                elif not found:
+                    found = nodes
             return
         if depth <= 0:
             return
@@ -154,7 +163,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
         for a in _ordered(actions(st, catalogue, rel), st):
             if a.target == "pile" and proved >= PILE_PROOFS:
                 continue
-            nxt = apply(st, replace(a, target="pile_any") if a.target == "pile" else a, catalogue)
+            nxt = apply(st, replace(a, target="pile_any") if a.target == "pile" else a, catalogue, not past)
             if nxt is None:
                 continue
             if a.target == "pile" and not nxt.won:
@@ -190,7 +199,16 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                     dfs(won, path + (a,), depth - 1)
                     tails.pop(id(won), None)
                 continue
-            dfs(nxt, path + (a,), depth - 1)
+            if nxt.won == STATION_LOOP and not st.won:
+                # about one act a card: a line of a few casts that wins as surely gives the opponents less to answer (g01-5190:
+                # a tutor was spent on Brain Freeze to begin the loop with Demonic Consultation in the library)
+                tails[id(nxt)] = st.library_size
+            dfs(nxt, path + (a,), depth - 1, past)
+            tails.pop(id(nxt), None)
+            if found and nxt.won == STATION_LOOP:
+                on = apply(st, a, catalogue, False)
+                if on is not None and not on.won:
+                    dfs(on, path + (a,), depth - 1, True)
             if best.won and best.risk == 0 and best.steps() <= 2:
                 return
 
