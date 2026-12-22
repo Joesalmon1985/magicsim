@@ -253,12 +253,76 @@ def _state(ctx) -> dict[str, Any]:
     return ctx.memory.__dict__.setdefault("csi_split", {})
 
 
+# what an ability on the stack must do to matter to an attack that already kills everyone
+_STOPS = re.compile(r"prevent|destroy|exile|\btaps?\b|return|sacrifice|damage|draw|gains? .*life|life total|end the turn|"
+                    r"remove|control of|phase|block|gets? -|copy|fog")
+
+
+def answerable(ctx) -> bool:
+    """Whether an opponent's object on the stack could change our lethal attack or kill us, so that priority is worth
+    keeping. Never in goldfish mode; else any spell of theirs, or an ability whose text can do so (tr-r11 fresh-02 row 557:
+    Selvala's "may draw a card" trigger for our own token switched the hold off, ten spells were cast during combat and
+    the last drew from the empty library)."""
+    if ctx.p("csi_goldfish", 0):
+        return False
+    for it in ctx.view.stack or []:
+        if str(it.get("owner") or it.get("controller") or "") == ctx.view.me.name:
+            continue
+        text = str(it.get("ability_text") or "").lower()
+        if not text or _STOPS.search(re.sub(r"\bmay draw (a card|cards)", "", text)):
+            return True
+    return False
+
+
+_WINS_EMPTY = re.compile(r"would draw a card while your library has no cards in it, (you|instead)")
+_DRAWS = re.compile(r"(^|[.,:;>)]\s*|then |you )draws? (a card|an additional card|x cards|half x cards|cards|\w+ cards)|"
+                    r"each player draws")
+
+
+def empty_library(spec, ctx) -> list[Recommendation]:
+    """With no library left, a draw of ours loses the game: a "may draw" is declined, and no spell or ability that draws
+    (cycling with it) is chosen. A creature offered outside a main phase without flash is offered for its cycling, whatever
+    the action says (tr-r11 fresh-02 row 576: Cloud of Faeries, "cast" in the declare attackers step). Vetoes: the caller
+    adds them to its own advice (``evaluate``'s answer at priority replaces everything else)."""
+    view = ctx.view
+    if ctx.kind not in ("priority", "ask") or int(view.me.library_size or 0) > 0 or any(
+            _WINS_EMPTY.search(str(r).lower()) for p in view.me.battlefield for r in p.rules or []):
+        return []
+    if ctx.kind == "ask":
+        msg = (ctx.req.message or "").lower()
+        return [spec.rec({"choice": "no"}, 1000.0, "our library is empty: no optional draw", csi_level=2)] \
+            if re.search(r"\bdraws? ", msg) and "pay" not in msg else []
+    out = []
+    main = view.my_turn and view.is_main_phase and not view.stack
+    for c in ctx.choices:
+        e = (ctx.catalogue.get(str(c.get("name") or "")) if ctx.catalogue is not None else None) or {}
+        types = set(e.get("types") or [])
+        rules = [re.sub(r"<[^>]+>", " ", str(r)).lower() for r in e.get("rules") or []]
+        if any(_WINS_EMPTY.search(r) for r in rules):
+            continue
+        offered = [str(a).lower() for a in c.get("playable_abilities") or []]
+        if c.get("action") == "activate":
+            bad = any("cycling" in a or _DRAWS.search(a.split(":", 1)[-1]) for a in offered)
+        elif c.get("action") != "cast":
+            continue
+        elif types & {"Instant", "Sorcery"}:
+            bad = any(_DRAWS.search(r) for r in rules)
+        else:
+            enters = any(re.search(r"when \{this\} enters", r) and _DRAWS.search(r) for r in rules)
+            cycled = any(r.strip().startswith("cycling") for r in rules)
+            bad = enters or cycled and not main and not any(r.startswith("flash") for r in rules)
+        if bad:
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"our library is empty: {c.get('name')} would draw a card",
+                                csi_level=2))
+    return out
+
+
 def evaluate(spec, ctx) -> list[Recommendation]:
     st = _state(ctx)
     view = ctx.view
     if ctx.kind == "priority" and st.get("turn") == view.turn and st.get("all") and view.my_turn and \
             view.step in ("DECLARE_ATTACKERS", "DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE") and \
-            all(str(it.get("owner") or it.get("controller") or "") == view.me.name for it in view.stack or []):
+            not answerable(ctx):
         # the attack kills everyone: nothing is cast before its damage (bench rp07: Mox, Rhystic Study and Wan Shi Tong
         # went off during combat and drew us out of the game)
         return [spec.rec({"choice": "no"}, SCORE, "lethal split: the attack kills every opponent: pass until damage", csi_level=2)]

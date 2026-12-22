@@ -421,6 +421,7 @@ def read_board(ctx: Context, budget: int) -> Board:
                  kill_budget=budget + kill_extra(ctx, "rog_lines_budget"))
 
 
+from .combat import answerable, empty_library  # noqa: E402  (an opposing object worth keeping priority for)
 from .drawpain import draw_damage  # noqa: E402  (F-009: the dig counts its draws' life loss)
 from .killbudget import kill_extra  # noqa: E402  (a verified kill's interactions)
 from . import coordinator  # noqa: E402  (M4: the budget counter, abandonments with their reasons)
@@ -2045,6 +2046,9 @@ def _commander_tax(ctx: Context, b: Board, mem: dict[str, Any]) -> None:
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     """Entry point from CsiSpecialist for RogThras (csi-001-basic, goldfish and interactive)."""
     recs = _evaluate(spec, ctx)
+    if int(ctx.view.me.library_size or 0) == 0:
+        never = empty_library(spec, ctx)
+        recs = never if ctx.kind == "ask" and never else list(recs) + never
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
         recs = list(recs) + x_vetoes(spec, ctx)
     return recs
@@ -2067,8 +2071,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.kind in ("target", "choose_choice"):
         return discard_keep(spec, ctx) or tap_cost_target(spec, ctx, left) or piece_target(spec, ctx, mem, left)
     if ctx.kind == "priority" and not view.is_main_phase and int(view.me.library_size or 0) == 0 and \
-            all(isinstance(it, dict) and str(it.get("owner") or it.get("controller") or "") == view.me.name
-                for it in (view.stack or [])):
+            not answerable(ctx):
         # the deck drawn this turn and the attack under way: nothing outside the main phase is worth a card draw from
         # the empty library (bench rog-routes-5 chatterstorm-finale-blockers: during declare attackers the reference
         # flashed Valley Floodcaller, then cycled Cloud of Faeries, and RogThras lost to the empty library before

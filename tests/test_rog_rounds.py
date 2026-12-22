@@ -1,0 +1,85 @@
+"""RogThras's missed wins and lost turns of rounds 10 and 11, replayed: each key of rog-rows.json is one seat's recorded
+decisions, put through the pilot in order; the last answer is the one checked."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from commander_lab.agents.csi import combat
+from commander_lab.agents.csi.player import CsiPlayer
+from commander_lab.agents.generalist.core import AgentConfig
+from commander_lab.players.base import SeatInfo
+from tests.test_competitive import _replay, deck_lines
+
+ROOT = Path(__file__).resolve().parents[1]
+ROWS = json.loads((ROOT / "tests/fixtures/rog-rows.json").read_text(encoding="utf-8"))
+
+
+def play(key, config="csi-001-basic-goldfish"):
+    """(each decision with the name it chose)."""
+    rows = ROWS[key]
+    ag = CsiPlayer(config=AgentConfig.load(ROOT / f"configs/agents/{config}.toml"))
+    cmd, dl = deck_lines("rogthras")
+    ag.on_game_start(SeatInfo(game_id="t", seat=rows[0]["seat"], name="RogThras", commander=" + ".join(cmd), decklist=dl))
+    out = []
+    for k, r in enumerate(rows):
+        q = _replay(r)
+        q.player_name, q.seq = "RogThras", k
+        d = ag.decide(q)
+        got = str(d.params.get("choice")).removeprefix("mana:")
+        names = {str(c.get("id")): c.get("name") for c in r["legal"].get("choices") or []}
+        names.update({str(c.get("id")): c.get("name") for p in r["observation"].get("board", []) for c in p.get("battlefield", [])})
+        out.append((names.get(got, got), d))
+    return out
+
+
+# ---- H: a lethal attack is not thrown away -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("config", ["csi-001-basic-goldfish", "csi-001-basic"])
+def test_an_opposing_trigger_does_not_end_a_lethal_attack(config):
+    got = play("r11-fresh-02-hold", config)
+    assert [n for n, _d in got[1:]] == ["no"] * 3, [d.rationale for _n, d in got[1:]]
+    assert "pass until damage" in got[-1][1].rationale
+
+
+def test_no_draw_from_an_empty_library():
+    name, d = play("r11-fresh-02-cycle")[0]
+    assert name == "no", d.rationale
+
+
+def _ctx(stack=(), goldfish=0, library=0, choices=(), kind="priority", message="", main=False, step="DECLARE_ATTACKERS"):
+    from tests.test_win_exec import CAT
+    me = SimpleNamespace(name="Me", battlefield=[], library_size=library)
+    return SimpleNamespace(view=SimpleNamespace(me=me, stack=list(stack), my_turn=True, is_main_phase=main, step=step), kind=kind,
+                           choices=list(choices), catalogue=CAT, req=SimpleNamespace(message=message),
+                           p=lambda k, d=0: goldfish if k == "csi_goldfish" else d)
+
+
+@pytest.mark.parametrize("item,yes", [
+    ({"owner": "Me", "name": "Lightning Bolt"}, False),
+    ({"owner": "Them", "name": "Fog"}, True),
+    ({"owner": "Them", "name": "X", "ability_text": "Destroy target creature."}, True),
+    ({"owner": "Them", "name": "X", "ability_text": "Whenever another creature enters, its controller may draw a card."}, False),
+])
+def test_what_is_worth_answering_during_a_lethal_attack(item, yes):
+    assert combat.answerable(_ctx([item])) is yes
+    assert combat.answerable(_ctx([item], goldfish=1)) is False
+
+
+SPEC = SimpleNamespace(rec=lambda params, score, why, **kw: SimpleNamespace(params=params, score=score, why=why))
+
+
+def test_the_empty_library_vetoes_draws_only():
+    offers = [{"name": n, "id": n, "action": "cast"} for n in ("Cloud of Faeries", "Borne Upon a Wind", "Sol Ring",
+                                                               "Birds of Paradise", "Snap")]
+    combat_ = {r.params["choice"] for r in combat.empty_library(SPEC, _ctx(choices=offers))}
+    assert combat_ == {"Cloud of Faeries", "Borne Upon a Wind"}
+    # in the main phase the same offer casts the creature
+    assert {r.params["choice"] for r in combat.empty_library(SPEC, _ctx(choices=offers, main=True))} == {"Borne Upon a Wind"}
+    assert combat.empty_library(SPEC, _ctx(choices=offers, library=1)) == []
+    ask = combat.empty_library(SPEC, _ctx(kind="ask", message="Draw a card?"))
+    assert ask[0].params == {"choice": "no"}
