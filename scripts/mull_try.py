@@ -61,11 +61,11 @@ def report(src: str, seats: list[int]) -> str:
             tried += 1
             (w0, t0), (w1, t1) = outcome(g), outcome(new[key])
             if w1 == h["player"] and w1 and (not w0 or t1 < t0):
-                sooner.append(f"| {g.parent.name} | {h['player']} | {'keeps' if h['answer'] == 'no' else 'throws back'} | "
+                sooner.append(f"| {g.parent.name} | {h['player']} | {'threw it back' if h['answer'] == 'no' else 'kept it'} | "
                               f"{', '.join(h['hand'])} | {w0} T{t0} | T{t1} |")
     out = [f"# {src}: opening hands, the other choice played out", "",
            f"{tried} trials; in {len(sooner)} the reversed seat won in an earlier round than the game's winner.", "",
-           "| game | seat | now | first seven | winner before | seat wins |", "|---|---|---|---|---|---|", *sooner, "", *lines]
+           "| game | seat | the pilot | first seven | winner before | seat wins |", "|---|---|---|---|---|---|", *sooner, "", *lines]
     text = "\n".join(out) + "\n"
     (ROOT / "runs" / src / "mulligan-trial.md").write_text(text, encoding="utf-8", newline="\n")
     return text
