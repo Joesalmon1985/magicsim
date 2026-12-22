@@ -72,6 +72,17 @@ class _Card(dict):
         return str(self.get("name") or "")
 
 
+def _pays_with_pain(plan: str, taps: dict) -> bool:
+    """The plan uses a source's painful mana ability where that source has a painless one too."""
+    for entry in plan.split(","):
+        sid, _, idx = entry.partition(":")
+        opts = taps.get(sid) or []
+        t = next((t for t in opts if str(t.index) == idx), None)
+        if t is not None and t.pain and any(not o.pain for o in opts):
+            return True
+    return False
+
+
 class CsiPlayer(CompetitivePlayer):
     kind = "csi"
 
@@ -1010,13 +1021,7 @@ class CsiPlayer(CompetitivePlayer):
         from ..competitive.mana import auto_tap_outcome
         if auto_tap_outcome(ctx.view, st.mana, cost_p) is None:
             return _tap_order(explicit, taps)        # the auto-tap would fail (see _autotap_rescue)
-        for entry in explicit.split(","):
-            sid, _, idx = entry.partition(":")
-            opts = taps.get(sid) or []
-            t = next((t for t in opts if str(t.index) == idx), None)
-            if t is not None and t.pain and any(not o.pain for o in opts):
-                return _tap_order(explicit, taps)
-        return None
+        return _tap_order(explicit, taps) if _pays_with_pain(explicit, taps) else None
 
     def _autotap_rescue(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """An explicit plan for a cast the bridge's auto-tap would fail to pay (competitive.mana.auto_tap_outcome)
@@ -1040,10 +1045,16 @@ class CsiPlayer(CompetitivePlayer):
         answer = str(c.get("name") or "") in COUNTERS or str(c.get("name") or "") in COMBAT_ANSWERS
         # an answer always goes with an explicit plan: the auto-tap simulation judged the Force of Will above payable
         # (it used Mox Diamond and Loki's Scepter); the engine's auto-pay did not
-        if not answer and auto_tap_outcome(ctx.view, st.mana, cost_p) is not None:
+        payable = auto_tap_outcome(ctx.view, st.mana, cost_p) is not None
+        taps = mana_taps(ctx.view, st.mana)
+        if payable and not answer and not any(t.pain for opts in taps.values() for t in opts):
             return None
         explicit = _explicit(ctx, cost, str(c.get("name") or ""))
-        return _tap_order(explicit, mana_taps(ctx.view, st.mana)) if explicit else None
+        if not explicit:
+            return None
+        # the simulation asks which of a source's abilities to use; the engine's auto-pay takes the painless one, and the cast
+        # is undone (tr-r11 fresh-01: Starting Town made {C} for Shang-Chi's {G}, ten casts cancelled in one game)
+        return _tap_order(explicit, taps) if answer or not payable or _pays_with_pain(explicit, taps) else None
 
     def _pool_plan(self, ctx: Context, action: dict[str, Any]) -> str | None:
         """A cast or escape the floating mana pays in full is paid from the pool: the bridge's auto-pay taps sources

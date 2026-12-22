@@ -98,6 +98,32 @@ def ability_plan(ctx: Any, st: Any, cost: str, payer: Any) -> str | None:
                                    creature_ability=bool(getattr(payer, "is_creature", False)), any_colour=cauldron)
 
 
+def cast_plan(ctx: Any, action: dict[str, Any], plan: str) -> str | None:
+    """``plan`` for a spell, replaced when it taps mana that only activates abilities (Shang-Chi's: the cast was undone,
+    tr-r11 fresh-12); None when nothing else pays the spell."""
+    from ..generalist.core import choice_key
+    from . import resources
+    c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
+    if c is None or c.get("action") != "cast":
+        return plan
+    perms = {str(p.id): p for p in ctx.view.me.battlefield}
+
+    def ability_only(entry: str) -> bool:
+        sid, _, idx = entry.partition(":")
+        lines = _mana_lines(list(perms[sid].rules or [])) if sid in perms else []
+        i = int(idx) if idx.isdigit() else 0
+        return i < len(lines) and bool(re.search(r"spend this mana only to activate", lines[i], re.I))
+    if not any(ability_only(e) for e in plan.split(",")):
+        return plan
+    cost = str(c.get("mana_cost") or "")
+    p = parse_cost(cost) if cost else None
+    if p is None or p.x or p.phyrexian or not p.total:
+        return plan
+    cat = getattr(ctx, "catalogue", None)
+    card = (cat.get(str(c.get("name") or "")) if cat else None) or {}
+    return resources.explicit_plan(ctx, cost, legendary="Legendary" in (card.get("supertypes") or []))
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` for the chosen action, replaced when it taps the permanent being activated or spell-only mana for an
     ability (None when the ability cannot then be paid by a plan: the bridge's own payment goes ahead)."""
@@ -105,7 +131,7 @@ def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str |
         return plan
     act = activated(ctx, action)
     if act is None:
-        return plan
+        return cast_plan(ctx, action, plan)
     _c, cost, payer = act
     if not bad_entries(ctx, payer, plan):
         return plan
