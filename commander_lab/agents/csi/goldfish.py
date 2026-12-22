@@ -255,6 +255,7 @@ def goldfish_channel_vetoes(player, ctx, recs: list[Recommendation], kind: str) 
         if r.score > 0 and r.specialist == "csi" and str(r.reason).startswith(DEV_PREFIXES):
             supported.add(r.key)
     s = None
+    castable = ctx.view.my_turn and ctx.view.is_main_phase and not ctx.view.stack      # else its offer is the channel
     out: list[Recommendation] = []
     for c in ctx.choices:
         if c.get("action") != "cast" or str(c.get("name")) not in CHANNEL_CREATURES:
@@ -264,7 +265,7 @@ def goldfish_channel_vetoes(player, ctx, recs: list[Recommendation], kind: str) 
         if s is None:
             s = player._plan_state(ctx)
         try:
-            payable = pay(s, card_cost(str(c.get("name")), ctx.catalogue)) is not None
+            payable = castable and pay(s, card_cost(str(c.get("name")), ctx.catalogue)) is not None
         except Exception:  # noqa: BLE001
             continue
         if not payable:

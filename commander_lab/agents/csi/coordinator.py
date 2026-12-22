@@ -241,7 +241,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
     if not getattr(ctx, "csi_model_enabled", True):
         # a deck the card model does not cover (RogThras, Sisay): the executors' handlers
         if kind == "ask":
-            return [("sisay_convert", "sisay_convert", spec._sisay_convert, False),
+            return [("sisay_dev", "sisay_dev", spec._sisay_dev, False),
+                    ("sisay_convert", "sisay_convert", spec._sisay_convert, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False)]
         if kind in ("target", "choose_choice") and ctx.choices:
             return [("answer", "answer_target", spec._answer_target, True),
@@ -251,7 +252,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
                     ("opponent", "opp_choice", spec._opp_choice, True),
                     ("stop", "stop_target", spec._stop_target, True)]
         if kind in ("amount", "choose_ability"):
-            return [("rogthras", "rog_lines", spec._rog_lines, False)]
+            return [("sisay_dev", "sisay_dev", spec._sisay_dev, False),
+                    ("rogthras", "rog_lines", spec._rog_lines, False)]
         if kind == "multi_amount":
             return [("sisay_convert", "sisay_convert", spec._sisay_convert, False),
                     ("sisay_dev", "sisay_dev", spec._sisay_dev, False)]

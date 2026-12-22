@@ -20,6 +20,12 @@ ROWS = json.loads((ROOT / "tests/fixtures/sisay-development.json").read_text(enc
 LOOP_ROWS = json.loads((ROOT / "tests/fixtures/sisay-loop-convert.json").read_text(encoding="utf-8"))
 SISAY = "Sisay, Weatherlight Captain"
 
+@pytest.fixture
+def old_plan(monkeypatch):
+    """The search planner alone, which still answers where the exact-board plan (sis_ahead, round 11) has nothing sooner."""
+    from commander_lab.agents.csi import sis_ahead
+    monkeypatch.setattr(sis_ahead, "recommend", lambda *_a: ([], None))
+
 
 def _agent(row):
     goldfish = "-gf-" in row.get("_source", "")
@@ -181,7 +187,7 @@ def test_search_prompt_keeps_emiel_when_it_is_the_plans_piece():
     assert _picked(ROWS["a67a-272"], d).get("name") == plan["target"] == "Selvala, Heart of the Wilds"
 
 
-def test_payable_search_is_activated_for_the_plans_piece():
+def test_payable_search_is_activated_for_the_plans_piece(old_plan):
     """1fb4 row 143 (gf; the first turn the engine offers the search): the record played a land and the search went
     unused all turn; now Sisay fetches Derevi with an intent naming it, and the plan is in the record."""
     row = ROWS["1fb4-143"]
@@ -192,7 +198,7 @@ def test_payable_search_is_activated_for_the_plans_piece():
     assert plan["next"] == "fetch Derevi, Empyrial Tactician" and plan["turns_to_loop"] == 1, plan
 
 
-def test_a67a_search_names_emiel_one_fetch_from_the_loop():
+def test_a67a_search_names_emiel_one_fetch_from_the_loop(old_plan):
     """a67a row 269: Derevi and Mount Doom out, Emiel the missing piece. M2: with Gaea's Cradle the only repeatable
     source the executor's simulation does not convert (see the test above), so the plan fetches Selvala first and Emiel
     a turn later."""
@@ -201,7 +207,7 @@ def test_a67a_search_names_emiel_one_fetch_from_the_loop():
     assert plan["steps"] == ["+0 fetch Selvala, Heart of the Wilds", "+1 fetch Emiel the Blessed"], plan
 
 
-def test_no_activation_when_the_search_is_not_offered():
+def test_no_activation_when_the_search_is_not_offered(old_plan):
     """1fb4 row 95 (gf): Sisay out, four mana, the engine offers no search. No activation, and with no loop board
     in sight the planner leaves the hand's bodies to the reference pilot (it chose Rhystic Study)."""
     row = ROWS["1fb4-95"]

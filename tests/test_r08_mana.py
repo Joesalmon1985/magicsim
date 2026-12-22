@@ -4,6 +4,8 @@ optional_pay.py, cushion.py, sisay_convert.py, sisay_dev.py, keep.py). Rows are 
 records (tests/fixtures/r08-mana.json, each with its `source`); every test failed on tp-b9.
 """
 import json
+
+import pytest
 from pathlib import Path
 
 from commander_lab.agents.csi.player import CsiPlayer
@@ -14,6 +16,12 @@ from tests.test_keep_rule import rule
 
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/r08-mana.json").read_text(encoding="utf-8"))
+
+@pytest.fixture
+def old_plan(monkeypatch):
+    """The search planner alone, which still answers where the exact-board plan (sis_ahead, round 11) has nothing sooner."""
+    from commander_lab.agents.csi import sis_ahead
+    monkeypatch.setattr(sis_ahead, "recommend", lambda *_a: ([], None))
 
 
 def _agent(row, deck, config):
@@ -114,7 +122,7 @@ def test_6068_flusterstorm_counter_tax_counts_untapped_sources():
 
 # ---- 3. Sisay's search: Chrome Mox's colours, and no activation without an exact payment ----------------------------
 
-def test_e91e_search_paid_with_chrome_mox_imprint():
+def test_e91e_search_paid_with_chrome_mox_imprint(old_plan):
     """e91e Sisay1 row 124: Chrome Mox imprinted Spider-Woman ({1}{W/U}) was not a source of the search's payment;
     with no exact plan the search went to the generic payer, rolled back, and was hidden for the turn. Now the Mox
     pays W or U and the activation carries the exact plan."""

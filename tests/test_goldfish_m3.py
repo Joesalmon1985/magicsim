@@ -68,7 +68,7 @@ def test_the_interaction_specialists_are_not_loaded_in_goldfish():
 
 @pytest.mark.parametrize("key", SKY)
 def test_the_unguarded_pilot_channelled_skyturtle(key):
-    picked = _decide(key, "csi-001-basic", csi_goldfish=0)[2]
+    picked = _decide(key, "csi-001-basic", csi_goldfish=0, csi_sisay_dev=0)[2]
     assert picked == "Colossal Skyturtle"
 
 
@@ -197,3 +197,22 @@ def test_the_goldfish_player_carries_the_goldfish_staple_specialist_and_the_othe
         staple = [s for s in a.specialists if isinstance(s, StapleCardSpecialist)]
         assert len(staple) == 1, cfg
         assert (type(staple[0]) is not StapleCardSpecialist) == goldfish, cfg
+
+
+@pytest.mark.parametrize("when", ["another turn", "a stack"])
+def test_a_channel_creature_that_cannot_be_cast_now_is_a_channel(when, monkeypatch):
+    """However much mana we have: outside our own main phase, or over a stack, the offer is its channel."""
+    from types import SimpleNamespace
+
+    from commander_lab.agents.csi import goldfish
+    row = ROWS["sisay-skyturtle-d9ae"]
+    a = _agent(row, GOLD["sisay"])
+    sky = next(c for c in row["legal"]["choices"] if c["name"] == "Colossal Skyturtle")
+    from commander_lab.agents.csi import model
+    monkeypatch.setattr(model, "pay", lambda *_a: {})          # payable
+    monkeypatch.setattr(a, "_plan_state", lambda _c: None)
+    view = SimpleNamespace(my_turn=when != "another turn", is_main_phase=True, stack=[1] if when == "a stack" else [])
+    ctx = _ctx(a, row)
+    monkeypatch.setattr(ctx, "view", view)
+    out = goldfish.goldfish_channel_vetoes(a, ctx, [], "priority")
+    assert any(r.score < -100 and r.action == {"choice": choice_key(sky)} for r in out), out

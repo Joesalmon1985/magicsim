@@ -67,3 +67,18 @@ def test_a_spell_is_not_paid_with_mana_for_abilities_only():
     q = _replay(r)
     q.player_name, q.seq = "Sisay", 0
     assert f"{shang}:0" not in (ag.decide(q).params.get("mana_plan") or "")
+
+
+def test_what_asks_for_a_colour_pays_last():
+    """tr-r11b fresh-01, Samut's {1}{R}: Otawara's {U} pays the {1}, then Starting Town is asked for the red."""
+    from types import SimpleNamespace as N
+
+    from commander_lab.agents.csi.payment import asks_last
+    bf = [N(id="o", rules=["{T}: Add {U}."]), N(id="t", rules=["{T}: Add {C}.", "{T}, Pay 1 life: Add one mana of any color."]),
+          N(id="s", rules=["{T}: Add {C}{C}."]), N(id="f", rules=["{1}, {T}: Add one mana of any color."])]
+    ctx = N(view=N(me=N(battlefield=bf)))
+    assert asks_last(ctx, "t:1,o") == "o,t:1"
+    assert asks_last(ctx, "t:1,s,o") == "s,o,t:1"
+    assert asks_last(ctx, "t:0,o") == "t:0,o"               # its {C} asks nothing
+    assert asks_last(ctx, "t:1,f,o") == "t:1,f,o"           # a filter is fed by what follows it
+    assert asks_last(ctx, "GREEN,t:1,o") == "GREEN,t:1,o"   # pool words

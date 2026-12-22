@@ -16,6 +16,12 @@ from tests.test_sisay_development import SISAY, _agent, _decide, _is_search, _pi
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/sisay-development-r4.json").read_text(encoding="utf-8"))
 
+@pytest.fixture
+def old_plan(monkeypatch):
+    """The search planner alone, which still answers where the exact-board plan (sis_ahead, round 11) has nothing sooner."""
+    from commander_lab.agents.csi import sis_ahead
+    monkeypatch.setattr(sis_ahead, "recommend", lambda *_a: ([], None))
+
 
 def _row(key):
     return copy.deepcopy(ROWS[key])
@@ -46,7 +52,7 @@ def _capture(row):
 # ---- S1: the activation's plan and the prompt's choice are one computation ---------------------------------------
 
 @pytest.mark.parametrize("act,prompt", [("8cca-98", "8cca-102"), ("9b12-210", "9b12-218")])
-def test_prompt_picks_the_fetch_the_activation_planned(act, prompt):
+def test_prompt_picks_the_fetch_the_activation_planned(act, prompt, old_plan):
     """ia g01-8cca Sisay1 rows 98/102 and gf g01-9b12 Sisay2 rows 210/218: the activation planned Gaea's Cradle and
     the prompt picked Ragavan / Lotho. Cause: the prompt replaced the library by the prompt's own list (mana value
     below the power), so Derevi and Emiel were missing from every candidate's later fetches and no candidate reached

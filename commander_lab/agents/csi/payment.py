@@ -144,7 +144,34 @@ def filter_plan(ctx: Any, action: dict[str, Any]) -> str | None:
     return resources.explicit_plan(ctx, cost, legendary="Legendary" in (card.get("supertypes") or []), with_pool=True)
 
 
+def asks_last(ctx: Any, plan: str) -> str:
+    """``plan`` with the sources that ask for a colour moved behind the others. The bridge pays in the plan's order and the
+    colour asked for is one still owed, so a source of one fixed colour must have paid the generic part by then (tr-r11b
+    fresh-01: Starting Town, then Otawara, for {1}{R}: the Town paid the {1}, Otawara's {U} could not pay the {R}, the cast
+    was undone). A plan with pool words or a filter keeps its order: a filter is fed by the entry after it."""
+    perms = {str(p.id): p for p in ctx.view.me.battlefield}
+    asks = []
+    entries = plan.split(",")
+    for e in entries:
+        sid, _, idx = e.partition(":")
+        if sid not in perms:
+            return plan
+        lines = _mana_lines(list(perms[sid].rules or []))
+        i = int(idx) if idx.isdigit() else 0
+        line = lines[i] if i < len(lines) else ""
+        if re.search(r"\{[0-9WUBRGX]\}", line.split(":", 1)[0]):
+            return plan
+        asks.append(bool(re.search(r"\bany (one )?colou?r\b|\bone of (its|those|their) colou?rs\b", line, re.I)))
+    return ",".join([e for e, a in zip(entries, asks) if not a] + [e for e, a in zip(entries, asks) if a])
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """``_repair`` with the colour-asking sources last."""
+    plan = _repair(ctx, st, action, plan)
+    return asks_last(ctx, plan) if plan else plan
+
+
+def _repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` for the chosen action, replaced when it taps the permanent being activated or spell-only mana for an
     ability (None when the ability cannot then be paid by a plan: the bridge's own payment goes ahead)."""
     if not plan:
