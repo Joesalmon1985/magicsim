@@ -75,6 +75,7 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("second-nyxbloom-2", "Phyrexian Metamorph"),
     ("vault-with-nyxbloom", "yes"),                 # {4} for ten mana
     ("vault-kept", "no"),                           # its mana is no price for a creature with no part in the win
+    ("elf-before-the-petal", "Boseiju, Who Endures"),      # Delighted Halfling now, Kinnan from lands next turn, Lotus Petal kept
     ("transmute-takes-all-mana", "Forest"),         # a set-up: the six mana are spent, Treasure Vault's too
 ])
 def test_the_recorded_decision(key, want):
@@ -493,3 +494,11 @@ def test_a_plan_with_the_drum_and_its_only_creature_does_not_pay():
     p = board([DRUM, BIRDS], [], land_drop=False)
     drum, birds = _units(p, DRUM).entry, _units(p, BIRDS).entry
     assert R.plan_pays(f"{drum},{birds}", p.sources(), "{G}{U}") is False and R.plan_pays(drum, p.sources(), "{G}") is True
+
+
+def test_a_source_of_one_use_pays_for_the_commander_only_without_a_better_first_turn():
+    def plan(*hand):
+        return [st.name for st in K.setup(board([], hand))[2]]
+    rest = ("Force of Will", "Dispel", "Consecrated Sphinx")
+    assert plan("Forest", "Island", "Lotus Petal", "Llanowar Elves", *rest) == ["Forest", "Llanowar Elves"]
+    assert KINNAN in plan("Forest", "Lotus Petal", *rest)       # no second land, no creature: nothing better is held

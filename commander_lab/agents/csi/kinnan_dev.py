@@ -788,6 +788,7 @@ SETUP_PROOFS = 40               # boards proved for the next turn, the most prom
 SETUP_PROOF_NODES = 400         # positions of the next turn, all proofs together
 OUT_BOARDS = 4                  # boards without a proof compared by the draws that would win from them
 OUT_NODES = 400                 # positions of the next turn for all those draws together
+NEXT_BOARDS, NEXT_NODES = 6, 30    # boards compared by the turn after the next one, and positions looked at for each
 OUTS = 120.0                    # what the share of winning draws is worth: every card of the library, over a tapped-out engine
 WIN_NEXT, ENGINE_UP, ENGINE_NEXT = 1000.0, 100.0, 60.0
 DIG, DRAW = 3.0, 1.2            # a look at the library this turn, in mana of the next one
@@ -1092,6 +1093,37 @@ def _draws(pos: Any) -> list[tuple[str, int]]:
     return sorted([(v[0], len(v)) for v in lands.values()], key=lambda t: (-t[1], t[0])) + out
 
 
+def _by_next(best: tuple, boards: list) -> tuple:
+    """No draw wins next turn and the commander would take a source that is gone after one use: the best few boards are compared by
+    what the cards we hold make of the turn after them (tr-r11e fresh-12: Lotus Petal and the only land for Kinnan now, against
+    Delighted Halfling now, Kinnan from two lands next turn and the Petal kept)."""
+    import heapq
+    top = sorted(boards, key=lambda b: (-b[0], len(b[1])))[:NEXT_BOARDS]
+    far = []
+    for w, steps, nxt in top:
+        ramp, find = _develops(nxt)
+        heap: list = [(0.0, 0, nxt)]
+        seen: set = set()
+        n = pushed = 0
+        v = w
+        while heap and n < NEXT_NODES:
+            _f, _i, p = heapq.heappop(heap)
+            k = (p.key(), getattr(p, "looked", 0.0))
+            if k in seen:
+                continue
+            seen.add(k)
+            n += 1
+            u = _worth(p, next_turn(p))
+            v = max(v, u)
+            for _st, q in _setup_moves(p, ramp, find):
+                pushed += 1
+                heapq.heappush(heap, (-u, pushed, q))
+        far.append((v, w, steps))
+    idle = next((v for v, _w, steps in far if not steps), best[1])
+    v, w, steps = max(far, key=lambda t: (t[0], t[1], -len(t[2])))
+    return (v, min(idle, v), steps, None) if steps else best
+
+
 def _by_draws(pos: Any, best: tuple, base: float, boards: list) -> tuple:
     """No board wins next turn with the cards known now: the best few are told apart by the share of the library that would win
     from them. Our own list and what we have seen of it, never the order (tr-r11d seen-03: two elves on turn 1 won with any land
@@ -1117,6 +1149,9 @@ def _by_draws(pos: Any, best: tuple, base: float, boards: list) -> tuple:
             used = note.get("nodes", 0)
             most, left[0] = most - used, left[0] - used
         share.append((w + OUTS * got / len(pos.lib), steps))
+    if all(v == w for (v, _s), (w, *_r) in zip(share, top)) and any(
+            st.kind == "cast" and st.name in pos.command and any(s.sac for s, _c in st.pay.taps) for st in top[0][1]):
+        return _by_next(best, boards)
     idle = next((v for v, steps in share if not steps), base)
     v, steps = max(share, key=lambda t: (t[0], -len(t[1])))
     return (v, idle, steps, None) if v > best[0] or max(idle, base) > best[0] else best
