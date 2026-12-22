@@ -86,3 +86,16 @@ def test_a_win_that_mostly_fails_is_not_called_one():
     name, d, _ag = _play(ROWS["nauseam-pick"])
     assert name == "Culling the Weak", d.rationale       # and its value, not another line's hold, decides
     assert S.LONG_SHOT <= 0.5
+
+
+def test_a_shockland_is_untapped_for_the_win_that_needs_it():
+    _n, d, _ag = _play(ROWS["shock"])
+    assert d.params["choice"] == "yes" and "this turn's win" in d.rationale, d.rationale
+    # the control: no win was found with it, and the general rule keeps its answer at 9 life
+    _n, d, _ag = _play(ROWS["shock"][1:])
+    assert d.params["choice"] == "no", d.rationale
+
+
+def test_waiting_for_a_long_shot_promises_nothing():
+    _n, d, _ag = _play(ROWS["nauseam-stack"])
+    assert d.params["choice"] == "no" and "verified win" not in d.rationale and "fails" in d.rationale, d.rationale

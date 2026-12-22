@@ -506,7 +506,19 @@ class CsiSpecialist(Specialist):
         m = COMMAND_ZONE.match(msg)
         if m:
             return self._commander_zone(ctx, m)
+        m = SHOCK.match(msg)
+        if m:
+            return self._shock(ctx, m.group(1))
         return []
+
+    def _shock(self, ctx: Context, name: str) -> list[Recommendation]:
+        """A shockland's 2 life when this turn's verified win was found with the land in it: the search counted its mana (tr-r10
+        seen-06 replayed: Watery Grave fetched for the Oracle's {U}{U}, the 2 life refused at 9 life, the win gone). The
+        line is the one its pick or its land drop recorded; without one the general rule decides."""
+        line = ctx.memory.__dict__.get("csi_line") or {}
+        if line.get("turn") != ctx.view.turn or name not in (line.get("cards") or ()) or int(ctx.view.me.life or 0) <= 2:
+            return []
+        return [self.rec({"choice": "yes"}, 320.0, f"{name} untapped: this turn's win was found with its mana", csi_level=3)]
 
     def _sac_or_pay(self, ctx: Context, m) -> list[Recommendation]:
         """'Sacrifice a legendary creature or {2}?' (Louisoix's Sacrifice) mid-cast: the cast is already under way, so
@@ -3018,8 +3030,9 @@ class CsiSpecialist(Specialist):
             # the prompts of our resolving spells come without a search (Consultation's ~33,000 names): they read it
             ctx.memory.__dict__["csi_stack_win"] = (ctx.view.turn, str(base.win_now.won),
                                                     tuple(str(it.get("name")) for it in ctx.view.stack or []))
-            out.append(self.rec({"choice": "no"}, 330.0, f"let our stack resolve: a verified win follows "
-                                f"({base.win_now.won}, {len(base.win_now.acts)} step(s))", csi_level=3))
+            what = f"a verified win follows ({base.win_now.won}, {len(base.win_now.acts)} step(s))" \
+                if base.win_now.risk <= LONG_SHOT else f"{base.win_now.won} follows, and fails {base.win_now.risk:.0%}"
+            out.append(self.rec({"choice": "no"}, 330.0, f"let our stack resolve: {what}", csi_level=3))
         for v, c, a, val in scored:
             i = index_of.get(id(c))
             key = {"choice": choice_key(c)}
@@ -3673,6 +3686,7 @@ BREACH_CARD = "Underworld Breach"
 CAVERNS = "Gemstone Caverns"
 CRADLE = "Gaea's Cradle"
 RAIN = "Rain of Filth"
+SHOCK = re.compile(r"pay 2 life\? \(otherwise (.+) becomes tapped\)", re.I)
 
 
 def _is_tutor(name: str) -> bool:
