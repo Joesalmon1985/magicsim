@@ -395,3 +395,18 @@ def test_a_return_spell_with_a_permanent_to_return_is_a_cast():
     assert W._plain_spell(p, "Sink into Stupor")
     assert not W._plain_spell(board([KINNAN, HORROR], ["Sink into Stupor"]), "Sink into Stupor")
     assert not W._plain_spell(p, "Force of Negation")   # a counterspell has nothing of ours to answer
+
+
+def test_coloured_rocks_pay_from_the_pool_beside_a_colour_maker():
+    """Mox Amber and Mox Opal make no colourless; with Stonework Packbeast in play the draw waited for it for ever."""
+    key = "coloured-rocks-and-a-converter"
+    got, d, _perm = decided(key)
+    assert got == "mana:Mox Amber" and "for U" in d.rationale
+    row = json.loads(json.dumps(ROWS[key][0]))
+    next(b for b in row["observation"]["board"] if b.get("is_you"))["mana_pool"] = {"G": 3, "U": 2}
+    ROWS["paid"] = [row]
+    try:
+        got, d, _perm = decided("paid")
+    finally:
+        del ROWS["paid"]
+    assert got == "Faerie Mastermind" and sorted(d.params["mana_plan"].split(",")) == ["BLUE", "GREEN", "GREEN", "GREEN"], d.rationale

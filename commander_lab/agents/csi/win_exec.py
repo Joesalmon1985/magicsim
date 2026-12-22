@@ -85,7 +85,9 @@ def live_pay(pos: W.Pos, cost: str, x: int = 0, step: W.Step | None = None, rese
     colourless = len(k.pips) - len(pips)
     words = Counter({c: n for c, n in pos.pool.items() if n > 0})
     conv = pos.converter()
-    loop = W.colour_pair(pos) if conv is None else None
+    # rocks that make no colourless pay from the pool as it is, a colour maker in play or not (tr-trykin-1 seen-07: with
+    # Stonework Packbeast out, 735 green stood in the pool and the draw waited for colourless until the game was a draw)
+    loop = W.colour_pair(pos) if conv is None or pos.rock == "bounce" and W.bounce_pair(pos) is None else None
     if loop is not None and (pips or pos.rock == "bounce"):
         return _pool_pay(pos, generic + colourless, pips, loop, reserve)
     plan: list[str] = []
