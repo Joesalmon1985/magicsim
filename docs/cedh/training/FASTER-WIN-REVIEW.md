@@ -9,7 +9,7 @@ earlier table turn than the turn the game really ended on? That includes the win
 
 Per seat, from the opening hand on (`scripts/rec_view.py <game folder> <seat name> --turn A-B [--full]`; decision rows in
 `runs/<round>-<cell>/20*/decisions/seat<N>.jsonl`, one json per row with observation, legal choices, decision, rationale):
-1. Mulligans: each hand kept or thrown back, the pilot's stated reason, and whether the other choice looks clearly faster.
+1. Mulligans (paused by the owner, 22 Dec 2026: skip this item, and judge each seat from the hand it kept): each hand kept or thrown back, the pilot's stated reason, and whether the other choice looks clearly faster.
 2. Every own turn: land choice, mana order, unspent mana, cards left uncast, tutor target, what was fetched, dug or milled, attacks,
    card draw left unused. Build the fastest line you can from the seat's visible cards, backwards from the win: what was the first turn a
    win could be on, with which exact sequence?

@@ -1,6 +1,6 @@
 # Interactive play: design
 
-Status: plan, not built. Work starts only when a whole goldfish round, unseen deals and mulligans included, has no
+Status: plan, not built. Work starts only when a whole goldfish round, unseen deals included, has no
 game that any seat could have won faster.
 
 The owner's rule (22 Dec 2026): keep the interaction logic almost siloed from the winning and developing logic, with a
