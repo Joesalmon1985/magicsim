@@ -319,7 +319,7 @@ def sacrifice_artifact(s, keep: tuple[str, ...] = (BASALT, GRIM)):
     """Reshape's and Transmute Artifact's additional cost: the least useful artifact (a spent one-shot first, then
     the smallest rock), never a monolith. None when there is none."""
     from .model import replace
-    cands = [n for n in sorted(s.battlefield) if n not in keep and n in SACRIFICEABLE]
+    cands = [n for n in s.battlefield if n in SACRIFICEABLE and n not in keep]      # the sort below is total
     if not cands:
         return None, None
     tapped = {x.name for x in s.tapped}

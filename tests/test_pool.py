@@ -17,7 +17,8 @@ from commander_lab import pool  # noqa: E402
 
 # module-level dicts that start empty and are filled at import from the repository, never from a game
 FILLED_AT_IMPORT = {("competitive/roles.py", "BESPOKE"), ("csi/advisers.py", "ADVISERS"), ("staple/combos.py", "BY_PIECE")}
-RESET = {("competitive/roles.py", "_CACHE"), ("csi/model.py", "_CARD_INFO"), ("csi/handplan.py", "_PLANS"),
+RESET = {("competitive/roles.py", "_CACHE"), ("csi/model.py", "_CARD_INFO"), ("csi/model.py", "_LAND_RANK"), ("csi/model.py", "_PAID"),
+         ("csi/handplan.py", "_PLANS"),
          ("csi/win_loops.py", "_ROLES"), ("csi/win_loops.py", "_DECKS"), ("csi/win_search.py", "_ROLES")}
 
 

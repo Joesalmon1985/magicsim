@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from functools import lru_cache
 from math import comb
 from itertools import combinations
 from dataclasses import dataclass, field, fields
@@ -87,10 +88,9 @@ def replace(obj, **changes):
         new = object.__new__(AState)
         d = new.__dict__
         d.update(obj.__dict__)
-        for k, v in changes.items():
-            if k not in _ASTATE_FIELDS:
-                raise TypeError(f"AState has no field {k!r}")
-            d[k] = v
+        d.update(changes)
+        if len(d) != len(_ASTATE_FIELDS):
+            raise TypeError(f"AState has no field {sorted(set(changes) - _ASTATE_FIELDS)}")
         return new
     return _dc_replace(obj, **changes)
 
@@ -102,6 +102,19 @@ class Src:
     one_shot: bool = False            # Lotus Petal, Mana Vault's single use this model counts
     pain: int = 0                     # life per activation for coloured mana
     land: bool = False
+
+    # the dataclass's own hash and repr, computed once per object: the search asks for them millions of times
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = self.__dict__["_h"] = hash((self.name, self.colours, self.amount, self.one_shot, self.pain, self.land))
+        return h
+
+    def order(self) -> str:
+        o = self.__dict__.get("_o")
+        if o is None:
+            o = self.__dict__["_o"] = repr(self)
+        return o
 
 
 @dataclass(frozen=True)
@@ -164,7 +177,7 @@ class AState:
         return sum(s.amount for s in self.sources) + sum(v for _k, v in self.pool)
 
     def key(self) -> tuple:
-        return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=repr)), self.pool, self.graveyard,
+        return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=Src.order)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ())
 
@@ -186,6 +199,7 @@ def src_colours(src: Src, opp: str) -> str:
 KEEP_WORTH = {"U": 3.0, "B": 2.5, "R": 1.0, "W": 0.6, "G": 0.1, "C": 0.0}
 
 
+@lru_cache(maxsize=None)              # a handful of colour strings
 def _keep_worth(cols: str) -> float:
     return sum(KEEP_WORTH.get(c, 0.0) for c in cols)
 
@@ -193,13 +207,13 @@ def _keep_worth(cols: str) -> float:
 POOL = "<pool>"      # a trace entry paid from mana already floating, not from a source
 
 
-def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = None,
-        prefer: frozenset[str] = frozenset()) -> AState | None:
-    """Pay `cost` from the pool and untapped sources; None when it cannot be paid. Greedy: coloured pips with the
-    fewest suitable sources first, each from the source with the fewest colours (painless before painful,
-    reusable before one-shot); generic last, colourless and leftover sources first. `trace` receives (source,
-    colour) per activation, so the player can ask the engine to pay the same way. Sources named in `prefer` pay
-    first (a source the cast itself is about to switch off: cast_preference)."""
+_PAID: dict = {}
+PAID_MAX = 100_000
+
+
+def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
+              prefer: frozenset[str]) -> tuple[tuple[Src, ...], tuple[Src, ...], int, Counter] | None:
+    """The payment itself: the sources left, those used, life and pool after it. Reads of `s` only what pay's key names."""
     pool = s.pool_counter()
     floating = Counter(pool)        # mana already in the pool: paid as pool entries (POOL) in the trace
     opp = s.opp_colours
@@ -282,6 +296,31 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
             trace.append((src.name, made))
         c = max(pool, key=lambda k: pool[k])
         pool[c] -= 1
+    return tuple(sources), tuple(used), life, pool
+
+
+def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = None,
+        prefer: frozenset[str] = frozenset()) -> AState | None:
+    """Pay `cost` from the pool and untapped sources; None when it cannot be paid. Greedy: coloured pips with the
+    fewest suitable sources first, each from the source with the fewest colours (painless before painful,
+    reusable before one-shot); generic last, colourless and leftover sources first. `trace` receives (source,
+    colour) per activation, so the player can ask the engine to pay the same way. Sources named in `prefer` pay
+    first (a source the cast itself is about to switch off: cast_preference)."""
+    if trace is not None:
+        paid = _pay_plan(s, cost, life_ok, trace, prefer)
+    else:
+        # everything _pay_plan reads; nine in ten payments of a search are one it has worked out before (P-04)
+        k = (s.sources, s.pool, cost, life_ok, prefer, s.life, s.opp_colours, bool(s.deck),
+             kn.KINNAN in s.battlefield, kn.NYX in s.battlefield)
+        paid = _PAID.get(k, _PAID)
+        if paid is _PAID:
+            if len(_PAID) > PAID_MAX:
+                _PAID.clear()
+            paid = _PAID[k] = _pay_plan(s, cost, life_ok, None, prefer)
+    if paid is None:
+        return None
+    left, used, life, pool = paid
+    sources = list(left)
     spent_art = sum(1 for u in used if u.one_shot and (u.name == "Lotus Petal" or u.name in TREASURES))
     if spent_art:
         # a sacrificed Petal or Treasure is an artifact fewer: Mox Opal may lose metalcraft
@@ -503,6 +542,17 @@ def land_cost_rank(name: str, catalogue: Any = None) -> int:
     (Tropical Island), 1 untapped for life (a shockland: 'As this enters, you may pay 2 life. If you don't, it enters
     tapped'; a land whose mana costs life), 2 always tapped. tr-r07acc gf-seen-single g03 RogThras row 9: Verdant
     Catacombs fetched Breeding Pool over Tropical Island (the first by name)."""
+    key = (id(catalogue), name)
+    hit = _LAND_RANK.get(key)
+    if hit is None:
+        hit = _LAND_RANK[key] = _land_cost_rank(name, catalogue)
+    return hit
+
+
+_LAND_RANK: dict[tuple[int, str], int] = {}        # per catalogue, as _CARD_INFO; cleared with it between games
+
+
+def _land_cost_rank(name: str, catalogue: Any) -> int:
     e = (catalogue.get(name) if catalogue is not None else None) or {}
     rules = " ".join(str(r) for r in e.get("rules") or [])
     if e.get("enters_tapped") and not _LIFE_ON_ENTRY.search(rules):
