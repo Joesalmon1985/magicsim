@@ -14,7 +14,7 @@ import subprocess
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -118,11 +118,22 @@ def perf_jvm_flags(perf: PerfConfig) -> list[str]:
         flags.append("-Dxmage.views.sharedCopy=true")
         if perf.shared_view_copy_playable:
             flags.append("-Dxmage.views.sharedCopy.playable=true")
+    for on, name in ((perf.prompt_only_views, "xmage.views.promptOnly"), (perf.lazy_card_copy, "xmage.copy.lazyCards"),
+                     (perf.turn_snapshots, "xmage.views.turnSnapshots"),
+                     (perf.data_only_spectator, "xmage.observer.dataOnly")):
+        if on:
+            flags.append(f"-D{name}=true")
     return flags
 
 
 def make_server(cfg: LabConfig, engine: Engine, run_dir: Path) -> "Server":
-    return Server(engine, run_dir, perf=cfg.perf)
+    perf = cfg.perf
+    if cfg.has_human:      # a person's client draws every state change, and may reconnect in the middle of a turn
+        perf = replace(perf, prompt_only_views=False, turn_snapshots=False)
+    if not (engine.root / "Mage" / "target" / "classes" / "mage" / "game" / "LazyCardMap.class").exists():
+        # without it the switches above would silently do nothing, and the pilots' skips name a guard it does not know
+        raise EngineError("the engine lacks patch 0018: run scripts/setup.ps1 (no game or `lab play` may be running)")
+    return Server(engine, run_dir, perf=perf)
 
 
 @dataclass

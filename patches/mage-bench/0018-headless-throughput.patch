@@ -1,0 +1,647 @@
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -234,7 +234,8 @@
+         //this.tableEventSource = game.tableEventSource; // client-server part, not need on copy/simulations
+         //this.playerQueryEventSource = game.playerQueryEventSource; // client-server part, not need on copy/simulations
+ 
+-        this.gameCards = CardUtil.deepCopyObject(game.gameCards);
++        Map<UUID, Card> lazyCards = LazyCardMap.of(game.gameCards); // commander-lab patch 0018
++        this.gameCards = lazyCards != null ? lazyCards : CardUtil.deepCopyObject(game.gameCards);
+         this.meldCards = CardUtil.deepCopyObject(game.meldCards);
+ 
+         this.lki = CardUtil.deepCopyObject(game.lki);
+@@ -306,7 +307,7 @@
+ 
+     @Override
+     public Game createSimulationForPlayableCalc() {
+-        Game res = this.copy();
++        Game res = LazyCardMap.copyLazily(this::copy); // commander-lab patch 0018: dropped within the calculation
+         ((GameImpl) res).simulation = true;
+         ((GameImpl) res).checkPlayableState = true;
+         return res;
+diff --git a/Mage/src/main/java/mage/game/LazyCardMap.java b/Mage/src/main/java/mage/game/LazyCardMap.java
+new file mode 100644
+--- /dev/null
++++ b/Mage/src/main/java/mage/game/LazyCardMap.java
+@@ -0,0 +1,131 @@
++package mage.game;
++
++import mage.cards.Card;
++
++import java.util.AbstractMap;
++import java.util.HashMap;
++import java.util.Map;
++import java.util.Set;
++import java.util.UUID;
++import java.util.function.Supplier;
++
++/**
++ * Commander AI Lab (engine patch 0018): the cards of a short-lived game copy, each copied when it is first read.
++ * <p>
++ * A copy of a Commander game deep-copies all 400 cards with their abilities, and most of them sit in libraries where
++ * neither a view nor the playable calculation looks. That was about 40% of the server's CPU. Here a card is copied by
++ * the same {@code Card.copy()}, but only on its first {@link #get}; anything that walks the whole map copies them all,
++ * into the same kind of map in the same order as the full copy does.
++ * <p>
++ * Only for copies that are used and dropped on the game thread while the live game stands still: the source must not
++ * change while this map is in use. {@link #copyLazily} is the only way to get one. Off unless
++ * {@code -Dxmage.copy.lazyCards=true}.
++ */
++public final class LazyCardMap extends AbstractMap<UUID, Card> {
++
++    public static final String SWITCH = "xmage.copy.lazyCards";
++
++    private static final ThreadLocal<Boolean> LAZY = new ThreadLocal<>();
++
++    private final Map<UUID, Card> source;
++    private HashMap<UUID, Card> own = new HashMap<>();
++    private boolean complete = false;
++
++    private LazyCardMap(Map<UUID, Card> source) {
++        this.source = source;
++    }
++
++    /**
++     * Runs a game copy whose cards are copied on demand (a plain copy when the switch is off).
++     */
++    public static Game copyLazily(Supplier<Game> copy) {
++        if (!Boolean.getBoolean(SWITCH) || Boolean.TRUE.equals(LAZY.get())) {
++            return copy.get();
++        }
++        LAZY.set(Boolean.TRUE);
++        try {
++            return copy.get();
++        } finally {
++            LAZY.remove();
++        }
++    }
++
++    /**
++     * The card map for a copy of a game with these cards, or null when the caller must make the full copy itself.
++     */
++    static Map<UUID, Card> of(Map<UUID, Card> cards) {
++        if (Boolean.TRUE.equals(LAZY.get())) {
++            return new LazyCardMap(cards);
++        }
++        if (cards instanceof LazyCardMap) {
++            // a lasting copy of a short-lived one: copy everything now
++            LazyCardMap all = new LazyCardMap(cards);
++            all.completeAll();
++            return all.own;
++        }
++        return null;
++    }
++
++    private static Card peek(Map<UUID, Card> cards, Object id) {
++        if (cards instanceof LazyCardMap) {
++            LazyCardMap lazy = (LazyCardMap) cards;
++            Card card = lazy.own.get(id);
++            return card != null || lazy.complete ? card : peek(lazy.source, id);
++        }
++        return cards.get(id);
++    }
++
++    @Override
++    public Card get(Object id) {
++        Card card = own.get(id);
++        if (card == null && !complete) {
++            Card original = peek(source, id);
++            if (original != null) {
++                card = original.copy();
++                own.put((UUID) id, card);
++            }
++        }
++        return card;
++    }
++
++    @Override
++    public boolean containsKey(Object id) {
++        return own.containsKey(id) || !complete && peek(source, id) != null;
++    }
++
++    @Override
++    public Card put(UUID id, Card card) {
++        completeAll();
++        return own.put(id, card);
++    }
++
++    @Override
++    public Card remove(Object id) {
++        completeAll();
++        return own.remove(id);
++    }
++
++    @Override
++    public void clear() {
++        own = new HashMap<>();
++        complete = true;
++    }
++
++    @Override
++    public Set<Map.Entry<UUID, Card>> entrySet() {
++        completeAll();
++        return own.entrySet();
++    }
++
++    private void completeAll() {
++        if (complete) {
++            return;
++        }
++        HashMap<UUID, Card> all = new HashMap<>(source.size());     // as CardUtil.deepCopyHashMap: same buckets, same order
++        for (UUID id : source.keySet()) {
++            all.put(id, get(id));
++        }
++        own = all;
++        complete = true;
++    }
++}
+diff --git a/Mage/src/main/java/mage/players/SkipGuard.java b/Mage/src/main/java/mage/players/SkipGuard.java
+--- a/Mage/src/main/java/mage/players/SkipGuard.java
++++ b/Mage/src/main/java/mage/players/SkipGuard.java
+@@ -12,6 +12,7 @@
+ import java.util.HashSet;
+ import java.util.LinkedHashSet;
+ import java.util.Set;
++import java.util.TreeSet;
+ import java.util.UUID;
+ 
+ /**
+@@ -30,24 +31,28 @@
+  * <li>{@code top}: the top of the stack is no longer the same ability (source name, controller and rules text), so only
+  * a run of identical triggers is passed;</li>
+  * <li>{@code cards}: a nontoken permanent of another player enters, leaves or changes control;</li>
++ * <li>{@code offer} (engine patch 0018): as {@code cards}, but a change there ends the skip only if it changes what the
++ * engine offers the player: the spells, lands and abilities it could play now. A pilot whose pass rests on that offer
++ * would be asked the same question again (three opponents, at every blink of a combo);</li>
+  * <li>{@code board}: any permanent of another player changes, or another graveyard's size does;</li>
+  * <li>{@code life}: any player's life total;</li>
+  * <li>{@code step}: the turn or the step;</li>
+  * <li>{@code ask}: not a watch: when the skip ends within its turn the player is asked even in a step the user's
+  * settings pass with an empty stack (an end step in which the seat has just acted).</li>
+  * </ul>
+- * A guard is a fixed record; it only reads the game.
++ * A guard only reads the game.
+  */
+ public final class SkipGuard implements Serializable {
+ 
+     public static final String PREFIX = "guard:";
+-    private static final Set<String> KNOWN = Set.of("own", "stack", "top", "cards", "board", "life", "step", "ask");
++    private static final Set<String> KNOWN = Set.of("own", "stack", "top", "cards", "offer", "board", "life", "step", "ask");
+ 
+     private final Set<String> watches;
+     private final String own;
+     private final Set<UUID> stack;
+     private final String top;
+-    private final String cards;
++    private String cards; // moves on when a change left the offer as it was
++    private final String offer;
+     private final String board;
+     private final String life;
+     private final String step;
+@@ -61,7 +66,8 @@
+             this.stack.add(object.getId());
+         }
+         this.top = watches.contains("top") ? top(game) : null;
+-        this.cards = watches.contains("cards") ? cards(player, game) : null;
++        this.offer = watches.contains("offer") ? offer(player, game) : null;
++        this.cards = watches.contains("cards") || offer != null ? cards(player, game) : null;
+         this.board = watches.contains("board") ? board(player, game) : null;
+         this.life = watches.contains("life") ? life(game) : null;
+         this.step = watches.contains("step") ? step(game) : null;
+@@ -104,8 +110,17 @@
+         if (own != null && !own.equals(own(player, game))) {
+             return "own";
+         }
+-        if (cards != null && !cards.equals(cards(player, game))) {
+-            return "cards";
++        if (cards != null) {
++            String now = cards(player, game);
++            if (!cards.equals(now)) {
++                if (offer == null || watches.contains("cards")) {
++                    return "cards";
++                }
++                if (!offer.equals(offer(player, game))) {
++                    return "offer";
++                }
++                cards = now;
++            }
+         }
+         if (board != null && !board.equals(board(player, game))) {
+             return "board";
+@@ -178,6 +193,15 @@
+         return sb.toString();
+     }
+ 
++    /** What the engine offers the player: the source and text of every spell, land and ability it could play now. */
++    private static String offer(Player player, Game game) {
++        Set<String> plays = new TreeSet<>();
++        for (Ability ability : player.getPlayable(game, true)) {
++            plays.add(ability.getSourceId() + ":" + ability.getRule());
++        }
++        return String.join("\n", plays);
++    }
++
+     private static String board(Player player, Game game) {
+         StringBuilder sb = new StringBuilder();
+         for (Permanent permanent : game.getBattlefield().getAllPermanents()) {
+diff --git a/Mage/src/main/java/mage/util/ManaUtil.java b/Mage/src/main/java/mage/util/ManaUtil.java
+--- a/Mage/src/main/java/mage/util/ManaUtil.java
++++ b/Mage/src/main/java/mage/util/ManaUtil.java
+@@ -23,6 +23,7 @@
+ import mage.players.Player;
+ 
+ import java.util.*;
++import java.util.concurrent.ConcurrentHashMap;
+ 
+ /**
+  * @author noxx, JayDi85
+@@ -534,6 +535,29 @@
+         }
+     }
+ 
++    // commander-lab patch 0018: the colours of the mana symbols in a rules text, remembered per text. Every card in every
++    // view asks for its colour identity, which ran six regular expressions over each of its rules (16% of server CPU).
++    private static final Map<String, Integer> RULE_COLORS = new ConcurrentHashMap<>();
++    private static final int RULE_COLORS_MAX = 50_000;
++
++    private static int ruleColors(String rule) {
++        Integer known = RULE_COLORS.get(rule);
++        if (known != null) {
++            return known;
++        }
++        String text = rule.replaceAll("(?i)<i.*?</i>", ""); // Ignoring reminder text in italic
++        int colors = (text.matches(regexWhite) ? 1 : 0)
++                | (text.matches(regexBlue) ? 2 : 0)
++                | (text.matches(regexBlack) ? 4 : 0)
++                | (text.matches(regexRed) ? 8 : 0)
++                | (text.matches(regexGreen) ? 16 : 0);
++        if (RULE_COLORS.size() >= RULE_COLORS_MAX) {
++            RULE_COLORS.clear(); // texts with changing numbers must not grow it without limit
++        }
++        RULE_COLORS.put(rule, colors);
++        return colors;
++    }
++
+     /**
+      * Find full card's color identity (from mana cost and rules)
+      *
+@@ -567,22 +591,12 @@
+ 
+         // from rules
+         for (String rule : cardRules) {
+-            rule = rule.replaceAll("(?i)<i.*?</i>", ""); // Ignoring reminder text in italic
+-            if (!res.isWhite() && (rule.matches(regexWhite))) {
+-                res.setWhite(true);
+-            }
+-            if (!res.isBlue() && (rule.matches(regexBlue))) {
+-                res.setBlue(true);
+-            }
+-            if (!res.isBlack() && rule.matches(regexBlack)) {
+-                res.setBlack(true);
+-            }
+-            if (!res.isRed() && (rule.matches(regexRed))) {
+-                res.setRed(true);
+-            }
+-            if (!res.isGreen() && (rule.matches(regexGreen))) {
+-                res.setGreen(true);
+-            }
++            int colors = ruleColors(rule); // commander-lab patch 0018
++            res.setWhite(res.isWhite() || (colors & 1) != 0);
++            res.setBlue(res.isBlue() || (colors & 2) != 0);
++            res.setBlack(res.isBlack() || (colors & 4) != 0);
++            res.setRed(res.isRed() || (colors & 8) != 0);
++            res.setGreen(res.isGreen() || (colors & 16) != 0);
+         }
+ 
+         // SECOND SIDE CARD
+@@ -605,22 +619,12 @@
+ 
+             // from rules
+             for (String rule : secondSideCard.getRules()) {
+-                rule = rule.replaceAll("(?i)<i.*?</i>", ""); // Ignoring reminder text in italic
+-                if (!res.isWhite() && rule.matches(regexWhite)) {
+-                    res.setWhite(true);
+-                }
+-                if (!res.isBlue() && rule.matches(regexBlue)) {
+-                    res.setBlue(true);
+-                }
+-                if (!res.isBlack() && rule.matches(regexBlack)) {
+-                    res.setBlack(true);
+-                }
+-                if (!res.isRed() && rule.matches(regexRed)) {
+-                    res.setRed(true);
+-                }
+-                if (!res.isGreen() && rule.matches(regexGreen)) {
+-                    res.setGreen(true);
+-                }
++                int colors = ruleColors(rule); // commander-lab patch 0018
++                res.setWhite(res.isWhite() || (colors & 1) != 0);
++                res.setBlue(res.isBlue() || (colors & 2) != 0);
++                res.setBlack(res.isBlack() || (colors & 4) != 0);
++                res.setRed(res.isRed() || (colors & 8) != 0);
++                res.setGreen(res.isGreen() || (colors & 16) != 0);
+             }
+         }
+ 
+diff --git a/Mage.Server/src/main/java/mage/server/game/GameController.java b/Mage.Server/src/main/java/mage/server/game/GameController.java
+--- a/Mage.Server/src/main/java/mage/server/game/GameController.java
++++ b/Mage.Server/src/main/java/mage/server/game/GameController.java
+@@ -78,6 +78,8 @@
+     // Seeded in the constructor, before the game thread exists, so it is never null;
+     // see GameSessionWatcher.buildGameView for the read/publish protocol.
+     private final AtomicReference<GameSessionWatcher.GameSnapshot> lastStableGame;
++    private static final boolean TURN_SNAPSHOTS = Boolean.getBoolean("xmage.views.turnSnapshots");
++    private int lastSnapshotTurn = Integer.MIN_VALUE;
+     private final UUID chatId;
+     private final UUID tableId;
+     private final UUID choosingPlayerId;
+@@ -879,7 +881,13 @@
+         // construction mutates its source. This runs before lookedAt/revealed are
+         // cleared (GameImpl.fireUpdatePlayersEvent clears them after this callback),
+         // so the snapshot matches the state the update below broadcasts to clients.
+-        lastStableGame.set(GameSessionWatcher.GameSnapshot.of(game.copy()));
++        // commander-lab patch 0018: with -Dxmage.views.turnSnapshots=true only the first update of a turn publishes
++        // one. Only a client that joins a running game off the game thread reads it, which headless games do not have.
++        int turn = game.getTurnNum();
++        if (!TURN_SNAPSHOTS || turn != lastSnapshotTurn) {
++            lastSnapshotTurn = turn;
++            lastStableGame.set(GameSessionWatcher.GameSnapshot.of(game.copy()));
++        }
+         for (final GameSessionPlayer gameSession : getGameSessions()) {
+             gameSession.update();
+         }
+diff --git a/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java b/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java
+--- a/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java
++++ b/Mage.Server/src/main/java/mage/server/game/GameSessionWatcher.java
+@@ -53,6 +53,27 @@
+     protected boolean killed = false;
+     protected final boolean isPlayer;
+     private int bridgeEventCursor = 0;
++
++    /**
++     * Commander AI Lab (engine patch 0018): a player session gets no view for a state change that asks it nothing.
++     * Every prompt carries its own up-to-date view, so for a headless seat the views in between are built, sent and
++     * thrown away. The first one of each turn is still sent: the bridge counts rounds and its per-turn limits by it.
++     * Never for a person's client, which draws them. Off unless {@code -Dxmage.views.promptOnly=true}.
++     */
++    private static final boolean PROMPT_ONLY = Boolean.getBoolean("xmage.views.promptOnly");
++    private int lastUpdateTurn = Integer.MIN_VALUE;
++
++    private boolean skipsUpdate() {
++        if (!PROMPT_ONLY || !isPlayer) {
++            return false;
++        }
++        int turn = game.getTurnNum();
++        if (turn == lastUpdateTurn) {
++            return true;
++        }
++        lastUpdateTurn = turn;
++        return false;
++    }
+ 
+     public GameSessionWatcher(UserManager userManager, UUID userId, Game game, AtomicReference<GameSnapshot> lastStableGame, boolean isPlayer) {
+         this.userManager = userManager;
+@@ -104,7 +125,7 @@
+     }
+ 
+     public void update() {
+-        if (!killed) {
++        if (!killed && !skipsUpdate()) {
+             userManager.getUser(userId).ifPresent(user -> user.fireCallback(
+                 gameCallbackWithBridgeEvents(ClientCallbackMethod.GAME_UPDATE, getGameView())));
+         }
+@@ -112,7 +133,7 @@
+     }
+ 
+     public void inform(final String message) {
+-        if (!killed) {
++        if (!killed && !skipsUpdate()) {
+             userManager.getUser(userId).ifPresent(user -> user.fireCallback(
+                 gameCallbackWithBridgeEvents(ClientCallbackMethod.GAME_UPDATE_AND_INFORM,
+                     new GameClientMessage(getGameView(), null, message))));
+diff --git a/Mage.Server/src/main/java/mage/server/game/SharedViewSource.java b/Mage.Server/src/main/java/mage/server/game/SharedViewSource.java
+--- a/Mage.Server/src/main/java/mage/server/game/SharedViewSource.java
++++ b/Mage.Server/src/main/java/mage/server/game/SharedViewSource.java
+@@ -1,6 +1,7 @@
+ package mage.server.game;
+ 
+ import mage.game.Game;
++import mage.game.LazyCardMap;
+ 
+ /**
+  * Commander AI Lab (engine patch 0005): one game copy shared by the read-only views built while the game
+@@ -75,7 +76,7 @@
+         }
+         if (scope.copy == null || scope.live != live) {
+             scope.live = live;
+-            scope.copy = live.copy();
++            scope.copy = LazyCardMap.copyLazily(live::copy); // commander-lab patch 0018: dropped with the scope
+         }
+         return scope.copy;
+     }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgePromptFormatting.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgePromptFormatting.java
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgePromptFormatting.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgePromptFormatting.java
+@@ -2,11 +2,16 @@
+ 
+ import java.util.ArrayList;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Objects;
++import java.util.concurrent.ConcurrentHashMap;
+ import java.util.regex.Pattern;
+ 
+ public final class BridgePromptFormatting {
+ 
++    private static final Map<String, String> STRIPPED = new ConcurrentHashMap<>();
++    private static final int STRIPPED_MAX = 20_000;
++    private static final Pattern BR_PATTERN = Pattern.compile("(?i)<br\\s*/?>");
+     private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<[^>]+>");
+     private static final Pattern HEX_SUFFIX_PATTERN = Pattern.compile(" \\[[0-9a-f]{3}\\]");
+ 
+@@ -21,10 +26,19 @@
+         if (s == null || s.isEmpty()) {
+             return s;
+         }
++        // commander-lab patch 0018: remembered per text; every published state strips the rules of every card in view again
++        String known = STRIPPED.get(s);
++        if (known != null) {
++            return known;
++        }
+         // XMage uses <br> to separate labels from values in prompt text.
+-        String result = s.replaceAll("(?i)<br\\s*/?>", ": ");
++        String result = BR_PATTERN.matcher(s).replaceAll(": ");
+         result = HTML_TAG_PATTERN.matcher(result).replaceAll("");
+         result = HEX_SUFFIX_PATTERN.matcher(result).replaceAll("");
++        if (STRIPPED.size() >= STRIPPED_MAX) {
++            STRIPPED.clear();
++        }
++        STRIPPED.put(s, result);
+         return result;
+     }
+ 
+diff --git a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverGamePanel.java b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverGamePanel.java
+--- a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverGamePanel.java
++++ b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverGamePanel.java
+@@ -29,6 +29,12 @@
+ public class ObserverGamePanel extends GamePanel {
+ 
+     private static final Logger logger = Logger.getLogger(ObserverGamePanel.class);
++
++    /**
++     * Commander AI Lab (engine patch 0018): a windowless spectator writes its logs from each view and does not draw it
++     * (card panels, zones and hands that nobody sees). Off unless {@code -Dxmage.observer.dataOnly=true}.
++     */
++    private static final boolean DATA_ONLY = Boolean.getBoolean("xmage.observer.dataOnly");
+ 
+     private final RoundTracker roundTracker = new RoundTracker();
+     private final ObserverLayoutManager layoutManager = new ObserverLayoutManager();
+@@ -208,7 +214,9 @@
+             Map<String, Serializable> options,
+             Set<UUID> targets
+     ) {
+-        super.updateGame(messageId, game, showPlayable, options, targets);
++        if (!DATA_ONLY) {
++            super.updateGame(messageId, game, showPlayable, options, targets);
++        }
+         roundTracker.update(game);
+         requestPermissionsAndSignalReady(game);
+         gameEventLogger.writeStateSnapshotIfChanged(game, roundTracker, getLoadedCards());
+@@ -216,6 +224,10 @@
+ 
+     @Override
+     public synchronized void updateGame(int messageId, GameView game) {
++        if (DATA_ONLY) {
++            updateGame(messageId, game, false, null, null);
++            return;
++        }
+         super.updateGame(messageId, game);
+         layoutManager.schedulePopupDismissal(this);
+         layoutManager.hideHandContainer(this);
+diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/LazyCardMapTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/LazyCardMapTest.java
+new file mode 100644
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/utils/LazyCardMapTest.java
+@@ -0,0 +1,93 @@
++package org.mage.test.utils;
++
++import mage.cards.Card;
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import mage.game.Game;
++import mage.game.LazyCardMap;
++import org.junit.After;
++import org.junit.Assert;
++import org.junit.Before;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.stream.Collectors;
++
++/**
++ * commander-lab (engine patch 0018): a game copy whose cards are copied on demand is the full copy to everyone who reads it.
++ */
++public class LazyCardMapTest extends CardTestPlayerBase {
++
++    @Before
++    public void on() {
++        System.setProperty(LazyCardMap.SWITCH, "true");
++    }
++
++    @After
++    public void off() {
++        System.clearProperty(LazyCardMap.SWITCH);
++    }
++
++    private void start() {
++        addCard(Zone.HAND, playerA, "Fire // Ice");
++        addCard(Zone.HAND, playerA, "Bala Ged Recovery");
++        addCard(Zone.HAND, playerA, "Brazen Borrower");
++        addCard(Zone.GRAVEYARD, playerB, "Grizzly Bears");
++        addCard(Zone.BATTLEFIELD, playerA, "Forest", 3);
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++    }
++
++    private static List<String> describe(Game game) {
++        List<String> out = new ArrayList<>();
++        for (Card card : game.getCards()) {
++            out.add(card.getId() + card.getName() + card.getZoneChangeCounter(game) + game.getState().getZone(card.getId())
++                    + card.getAbilities(game).stream().map(a -> a.getId() + a.getRule()).collect(Collectors.joining()));
++        }
++        return out;
++    }
++
++    @Test
++    public void theSameCardsInTheSameOrder() {
++        start();
++        Game full = currentGame.copy();
++        Game lazy = LazyCardMap.copyLazily(currentGame::copy);
++        Assert.assertTrue(full.getCards().size() > 20);
++        Assert.assertEquals(describe(full), describe(lazy));
++        Assert.assertEquals(describe(full), describe(LazyCardMap.copyLazily(currentGame::copy).copy()));
++    }
++
++    @Test
++    public void aCardReadFromTheCopyIsNotTheLiveOne() {
++        start();
++        Game lazy = LazyCardMap.copyLazily(currentGame::copy);
++        for (Card live : currentGame.getCards()) {
++            Card copy = lazy.getCard(live.getId());
++            Assert.assertNotSame(live, copy);
++            Assert.assertSame("one copy per card", copy, lazy.getCard(live.getId()));
++        }
++        // a plain card: a split or adventure card answers getAbilities() with a new list each time
++        Card some = playerB.getGraveyard().getCards(lazy).iterator().next();
++        int before = currentGame.getCard(some.getId()).getAbilities().size();
++        Assert.assertTrue(before > 0);
++        some.getAbilities().clear();
++        Assert.assertEquals(before, currentGame.getCard(some.getId()).getAbilities().size());
++        // a copy of the copy sees what the copy changed, also for a card it reads first
++        Game nested = LazyCardMap.copyLazily(lazy::copy);
++        Assert.assertEquals(0, nested.getCard(some.getId()).getAbilities().size());
++        Assert.assertNotSame(some, nested.getCard(some.getId()));
++        Assert.assertNull(lazy.getCard(java.util.UUID.randomUUID()));
++    }
++
++    @Test
++    public void whatCanBePlayedIsTheSame() {
++        start();
++        List<String> lazy = playerA.getPlayable(currentGame, true).stream().map(a -> a.getSourceId() + a.getRule()).collect(Collectors.toList());
++        System.clearProperty(LazyCardMap.SWITCH);
++        List<String> full = playerA.getPlayable(currentGame, true).stream().map(a -> a.getSourceId() + a.getRule()).collect(Collectors.toList());
++        Assert.assertFalse(full.isEmpty());
++        Assert.assertEquals(full, lazy);
++    }
++}
+diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/SkipGuardTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/SkipGuardTest.java
+--- a/Mage.Tests/src/test/java/org/mage/test/utils/SkipGuardTest.java
++++ b/Mage.Tests/src/test/java/org/mage/test/utils/SkipGuardTest.java
+@@ -85,6 +85,24 @@
+         Assert.assertEquals("life", life.broken(playerA, currentGame));
+     }
+ 
++    /** Engine patch 0018: the same change ends an "offer" skip only when it changes what the player could play. */
++    @Test
++    public void anOpponentsCardIsAskedOnlyWhenItChangesTheOffer() {
++        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 2);
++        addCard(Zone.HAND, playerA, "Doom Blade");
++        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears");
++        addCard(Zone.BATTLEFIELD, playerB, "Hill Giant");
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++        SkipGuard cards = guard("own,cards");
++        SkipGuard offer = guard("own,offer");
++        getPermanent("Grizzly Bears", playerB).destroy(null, currentGame, true);
++        Assert.assertEquals("cards", cards.broken(playerA, currentGame));
++        Assert.assertNull("Doom Blade still has a target", offer.broken(playerA, currentGame));
++        getPermanent("Hill Giant", playerB).destroy(null, currentGame, true);
++        Assert.assertEquals("Doom Blade has lost its last target", "offer", offer.broken(playerA, currentGame));
++    }
++
+     @Test
+     public void cancelAndANewSkipDropTheGuard() {
+         start();

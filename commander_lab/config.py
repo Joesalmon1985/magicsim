@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -110,6 +111,10 @@ class PerfConfig:
     no_compress: bool = False          # P6: send engine callbacks uncompressed (-Dxmage.network.nocompress)
     shared_view_copy: bool = False     # server: one game copy per event for read-only views (engine patch 0005)
     shared_view_copy_playable: bool = False  # with shared_view_copy: share it with the priority player's view too
+    prompt_only_views: bool = False    # server: no board view to a headless seat for a change that asks it nothing (engine patch 0018)
+    lazy_card_copy: bool = False       # server: short-lived game copies copy a card when it is read (engine patch 0018)
+    turn_snapshots: bool = False       # server: one off-thread snapshot a turn instead of one per update (engine patch 0018)
+    data_only_spectator: bool = False  # spectator: write its logs without drawing the board nobody sees (engine patch 0018)
     shared_bridge_jvm: bool = False    # P5: with persistent_session, run all four seats' bridges in one JVM
     shared_bridge_heap_mb: int = 2048
 
@@ -167,7 +172,10 @@ def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | No
     if "output_dir" in sim_raw:
         sim_raw["output_dir"] = _resolve(sim_raw["output_dir"], base) if not Path(sim_raw["output_dir"]).is_absolute() else Path(sim_raw["output_dir"])
     sim = _take(sim_raw, SimConfig, "[sim]")
-    perf = _take(dict(data.get("perf", {})), PerfConfig, "[perf]")
+    # COMMANDER_LAB_PERF="prompt_only_views=false,server_heap_mb=2048": [perf] values for one run, to measure a switch
+    # without editing the config (TOML values; an unknown name is an error as in the file)
+    override = os.environ.get("COMMANDER_LAB_PERF", "")
+    perf = _take(dict(data.get("perf", {})) | tomllib.loads(override.replace(",", "\n")), PerfConfig, "[perf]")
     if game.engine_seed:
         # P9: identity hash codes from a global sequence instead of thread-local random numbers, so iteration
         # over HashSets/HashMaps of enums and other identity-hashed objects repeats between runs (measured: no
