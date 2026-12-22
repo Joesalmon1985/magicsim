@@ -68,6 +68,14 @@ def from_toml(path, seat):
     return me, seats, dict(mine=True, phase="main1", land_drop=True)
 
 
+def imprint_of(p):
+    """The card a permanent's rules text says it has imprinted; "" when its rules show none, None when no rules are given."""
+    rules = p.get("rules")
+    if not rules: return None
+    m = re.search(r"\[Imprinted card - (.+?)\]", " ".join(map(str, rules)))
+    return m.group(1) if m else ""
+
+
 def from_row(d):
     """A decision row (commander-lab/decision/v1): own hand and graveyard, every public zone, living opponents only."""
     seats, me = [], None
@@ -76,7 +84,8 @@ def from_row(d):
         s = dict(name=b["name"], life=b["life"], hand=[nm(x) for x in b.get("hand", [])], graveyard=[nm(x) for x in b.get("graveyard", [])],
                  exile=[nm(x) for x in b.get("exile", [])], pool=b.get("mana_pool") or {}, library=b.get("library_size"),
                  battlefield=[dict(name=p["name"], tapped=bool(p.get("tapped")), sick=bool(p.get("summoning_sick")), power=p.get("power"),
-                                   counters=p.get("counters", {}), loyalty=p.get("loyalty"), modified=bool(p.get("modified"))) for p in b.get("battlefield", [])])
+                                   counters=p.get("counters", {}), loyalty=p.get("loyalty"), modified=bool(p.get("modified")),
+                                   imprint=imprint_of(p)) for p in b.get("battlefield", [])])
         if b.get("is_you"): me = s
         elif b["life"] > 0: seats.append(s)
     step = d.get("step") or ""
@@ -229,6 +238,10 @@ class S:
             u = []
             out_ = a["out"]
             if "luck counter" in a.get("note", "") and not p.get("modified"): out_ = "C"      # Gemstone Caverns: colourless unless it carries its luck counter
+            if a.get("note") == "imprinted colour" and p.get("imprint") is not None:      # Chrome Mox: only the exiled card's colours
+                col = s.cards.get(p["imprint"], {"colors": "*" if p["imprint"] else ""}).get("colors", "")      # a card we do not know: any
+                if not col: continue
+                out_ = "*" if col == "*" else f"[{col}]"
             for tok in re.findall(r"\[.*?\]|.", out_):
                 if tok == "N": u += ["G"] * len(s.creatures())
                 elif tok == "P": u += ["*"] * s.maxpower()

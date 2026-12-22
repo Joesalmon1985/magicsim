@@ -228,3 +228,18 @@ def test_a_source_that_paid_is_not_tapped_again():
     rule = next(r for r in c["rules"] if r["id"] == "K-C2")
     assert st.clone().atom("untapped:Treasure Vault", rule)
     assert st.pay("{2}") and not st.atom("untapped:Treasure Vault", rule)
+
+
+# ------------------------------------------------------------------ Chrome Mox makes its imprinted card's colours only
+
+@pytest.mark.parametrize("rules,units", [
+    (["[Imprinted card - Delney, Streetwise Lookout]"], ["W"]),      # tr-r11b fresh-05: Oracle and Consultation were never payable
+    (["Imprint"], []),
+    (None, ["*"]),
+])
+def test_chrome_mox_makes_only_its_imprinted_colours(rules, units):
+    p = {"name": "Chrome Mox", "rules": rules}
+    me = dict(name="Chrome Mox", tapped=False, sick=False, imprint=cr.imprint_of(p))
+    st = cr.S.__new__(cr.S)
+    st.cards, st.facts, st.tags, st.bf = cat("bluefarm")["cards"], set(), set(), [me]
+    assert st.out(me) == units
