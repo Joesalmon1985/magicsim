@@ -35,8 +35,9 @@ def _rock_in_hand(name: str) -> int:
         return 0
     return int(k.params.get("amount", 1))
 from . import kinnan as kn
-from .model import (replace, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, Act, AState, actions, apply, card_cost,
-                    card_types, dig_probability, may_win, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
+from .model import (replace, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
+                    card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
+from .bf_model import actions, apply, may_win
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
     "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
@@ -237,6 +238,8 @@ def _tutor_relevance(s: AState, catalogue: Any) -> set[str]:
         # Sevinne's Reclamation returns a binned Oracle or Breach (research notes 1 and 3; pile tutors always
         # consider it: model._cast_options)
         keep.add(RECLAIM)
+    if s.breach or BREACH in s.hand or BREACH in s.graveyard:
+        keep.add(STATION)                 # the Station route's other half
     return {c for c in s.library if c in keep}
 
 

@@ -24,9 +24,12 @@ from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
 from . import kinnan_dev
-from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, petal_loop, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, petal_loop, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
+
+from .bf_model import actions, apply
+from . import bf_model
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -2930,6 +2933,11 @@ class CsiSpecialist(Specialist):
                     pairs.append((V.value(nxt, horizon=False).value, i, c, Act("cast", _name(c)), nxt))
                 continue
             for a in _acts_for_choice(c, opts, s):
+                if a.target == "pile" and not s.deck:
+                    val, nxt = _pile_worth(V, s, a, cat, False)
+                    if nxt is not None:
+                        pairs.append((val.value, i, c, a, nxt))
+                    continue
                 nxt = apply(s, a, cat)
                 if nxt is not None:
                     nxt = self._ritual_follow_up(a, nxt, V, cat)
@@ -2941,7 +2949,10 @@ class CsiSpecialist(Specialist):
         # with a win verified this turn only keeping it matters: no next-turn horizon
         horizon = not csi.base.win_now.won
         for _cheap, i, c, a, nxt in sorted(pairs, key=lambda t: (-t[0], t[1])):
-            val = V.value(nxt, horizon=horizon)
+            if a.target == "pile" and not s.deck:
+                val, nxt = _pile_worth(V, s, a, cat, horizon, best_of[i][0] if i in best_of else None)
+            else:
+                val = V.value(nxt, horizon=horizon)
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
                 nxt_of[i] = nxt
@@ -3454,7 +3465,8 @@ class CsiSpecialist(Specialist):
                             in ("tutor", "ritual", "petal", "led", "ad_nauseam", "necro"))),
                            key=lambda n: (rank.get(n, len(rank)), n))[:10]
             best = None
-            for pile in combinations(cands, min(size, len(cands))):
+            built = [] if s.deck else bf_model.piles(s, size, lambda c: c in names)
+            for pile in built + list(combinations(cands, min(size, len(cands)))):
                 # the worst opponent choice first; between equal worsts, the better average
                 score = worst_of(pile)
                 if best is None or score > best[0]:
@@ -3621,6 +3633,24 @@ def _wheel_loop(s: AState) -> bool:
     seven cards are left: Wheel with fewer would draw us out."""
     return s.breach and WHEEL in s.graveyard and FREEZE_CARD not in s.graveyard and FREEZE_CARD not in s.hand \
         and s.library_size >= 7 and (LED in s.battlefield or LED in s.graveyard)
+
+
+def _pile_worth(V, s: AState, a: Act, cat: Any, horizon: bool, floor: float | None = None):
+    """A pile is worth what is left after the split that is worst for us: (its valuation, that state), (None, None) when
+    it cannot be paid. The splits are read until one is no better than `floor`, the best pile so far (tr-r10b seen-05: one
+    split taken by a fixed ranking read [Consultation, Pact, Breach] as a sure win next turn, and it was not)."""
+    won = next((act for act in ((V.win(s).acts or (None,))[0],) if act == a), None)
+    if won is not None:
+        val = V.value(s, horizon=False)               # the search proved this pile against every split
+        return val, bf_model.splits(s, a, cat)[0]
+    worst, left = None, None
+    for x in bf_model.splits(s, a, cat):
+        v = V.value(x, horizon=horizon)
+        if worst is None or v.value < worst.value:
+            worst, left = v, x
+        if floor is not None and worst.value <= floor:
+            break
+    return worst, left
 
 
 def _passive(s: AState, V=None) -> AState:
