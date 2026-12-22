@@ -1,0 +1,154 @@
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -21,6 +21,7 @@
+ import mage.abilities.effects.keyword.StunCounterEffect;
+ import mage.abilities.hint.common.DayNightHint;
+ import mage.abilities.keyword.*;
++import mage.abilities.effects.mana.ManaEffect;
+ import mage.abilities.mana.DelayedTriggeredManaAbility;
+ import mage.abilities.mana.TriggeredManaAbility;
+ import mage.cards.*;
+@@ -108,6 +109,14 @@
+     protected boolean simulation = false; // for inner simulations (game without user messages)
+     protected boolean aiGame = false; // for inner simulations (ai game, debug only)
+     protected boolean checkPlayableState = false; // for inner playable calculations (game without user dialogs)
++
++    // commander-lab patch 0019: a playable calculation taps nothing and moves nothing, it only asks each mana source what it
++    // would add. Every triggered mana ability it simulates (Kinnan, Bonder Prodigy) still applied all continuous effects
++    // twice, to an unchanged game: 55% of the server's time in long combo turns. They are applied for the first one, and
++    // skipped while the triggers only add mana. Read at each use, so that a test can compare both ways.
++    public static final String MANA_EFFECTS_ONCE = "xmage.playable.manaEffectsOnce";
++    private boolean manaEffectsApplied = false; // this calculation has applied them, and nothing but mana came since
++    private boolean skipApplyEffects = false;
+ 
+     protected AtomicInteger totalErrorsCount = new AtomicInteger(); // for debug only: error stats
+ 
+@@ -2097,6 +2106,9 @@
+ 
+     @Override
+     public synchronized void applyEffects() {
++        if (skipApplyEffects) {
++            return; // commander-lab patch 0019
++        }
+         state.applyEffects(this);
+     }
+ 
+@@ -2309,10 +2321,22 @@
+             // ability that triggered it, without waiting for priority.
+             Ability manaAbility = ability.copy();
+             manaAbility.initSourceObjectZoneChangeCounter(this, false);
+-            if (manaAbility.activate(this, false)) {
+-                manaAbility.resolve(this);
+-            }
++            boolean onlyMana = checkPlayableState && Boolean.getBoolean(MANA_EFFECTS_ONCE)
++                    && manaAbility.getCosts().isEmpty() && manaAbility.getManaCosts().isEmpty()
++                    && manaAbility.getModes().size() == 1
++                    && manaAbility.getEffects().stream().allMatch(ManaEffect.class::isInstance);
++            boolean outer = skipApplyEffects;
++            skipApplyEffects = onlyMana && manaEffectsApplied;
++            try {
++                if (manaAbility.activate(this, false)) {
++                    manaAbility.resolve(this);
++                }
++            } finally {
++                skipApplyEffects = outer;
++            }
++            manaEffectsApplied = onlyMana;
+         } else {
++            manaEffectsApplied = false;
+             TriggeredAbility newAbility = ability.copy();
+             newAbility.newId();
+             newAbility.initSourceObjectZoneChangeCounter(this, false);
+diff --git a/Mage.Tests/src/test/java/org/mage/test/utils/ManaEffectsOnceTest.java b/Mage.Tests/src/test/java/org/mage/test/utils/ManaEffectsOnceTest.java
+new file mode 100644
+--- /dev/null
++++ b/Mage.Tests/src/test/java/org/mage/test/utils/ManaEffectsOnceTest.java
+@@ -0,0 +1,87 @@
++package org.mage.test.utils;
++
++import mage.Mana;
++import mage.constants.PhaseStep;
++import mage.constants.Zone;
++import mage.game.GameImpl;
++import org.junit.After;
++import org.junit.Assert;
++import org.junit.Test;
++import org.mage.test.serverside.base.CardTestPlayerBase;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.stream.Collectors;
++
++/**
++ * commander-lab (engine patch 0019): the mana a player could make, and what they could play with it, is the same when the
++ * continuous effects are applied once in the calculation instead of twice for every simulated mana trigger.
++ */
++public class ManaEffectsOnceTest extends CardTestPlayerBase {
++
++    @After
++    public void off() {
++        System.clearProperty(GameImpl.MANA_EFFECTS_ONCE);
++    }
++
++    private List<String> offer(boolean once) {
++        System.setProperty(GameImpl.MANA_EFFECTS_ONCE, String.valueOf(once));
++        List<String> out = new ArrayList<>();
++        for (Mana mana : playerA.getManaAvailable(currentGame)) {
++            out.add(mana.toString());
++        }
++        out.addAll(playerA.getPlayable(currentGame, true).stream()
++                .map(a -> a.getSourceId() + " " + a.getRule()).sorted().collect(Collectors.toList()));
++        return out;
++    }
++
++    private void same(int atLeast) {
++        List<String> before = offer(false);
++        Assert.assertEquals(before, offer(true));
++        Assert.assertEquals(before, offer(false)); // the calculation left the game as it was
++        int most = 0;
++        for (Mana m : playerA.getManaAvailable(currentGame)) {
++            most = Math.max(most, m.count());
++        }
++        Assert.assertTrue("most mana " + most + " of " + before, most >= atLeast);
++    }
++
++    private void board(String... names) {
++        for (String name : names) {
++            addCard(Zone.BATTLEFIELD, playerA, name);
++        }
++        addCard(Zone.HAND, playerA, "Grizzly Bears");
++        addCard(Zone.HAND, playerA, "Counterspell");
++        addCard(Zone.HAND, playerA, "Craw Wurm");
++        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
++        execute();
++    }
++
++    @Test
++    public void kinnanAndRocks() {
++        board("Kinnan, Bonder Prodigy", "Forest", "Sol Ring", "Birds of Paradise", "Fellwar Stone", "Mana Vault");
++        // by hand it is 10; the engine finds 5, with or without the patch (docs/performance/REGISTER.md, open items)
++        same(5);
++    }
++
++    @Test
++    public void nyxbloomTriples() {
++        board("Kinnan, Bonder Prodigy", "Nyxbloom Ancient", "Forest", "Sol Ring", "Island");
++        same(12);
++    }
++
++    @Test
++    public void aTriggerForEveryLandAndAGrantedManaAbility() {
++        board("Mana Flare", "Cryptolith Rite", "Kinnan, Bonder Prodigy", "Forest", "Island", "Grizzly Bears", "Memnite");
++        same(6);
++    }
++
++    @Test
++    public void aTriggerThatIsNotMana() {
++        // Manabarbs deals damage for each land tapped: the calculation neither applies it nor trips over it
++        board("Manabarbs", "Kinnan, Bonder Prodigy", "Forest", "Island", "Sol Ring");
++        int life = playerA.getLife();
++        same(5);
++        Assert.assertEquals(life, playerA.getLife());
++    }
++}

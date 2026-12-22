@@ -36,6 +36,7 @@ prompt_only_views = true       # engine patch 0018 (docs/performance/REGISTER.md
 lazy_card_copy = true
 turn_snapshots = true
 data_only_spectator = true
+mana_effects_once = true         # engine patch 0019
 server_heap_mb = 3072          # was 1024: a drawn deck in one turn fills it, and the server then spends its time in garbage collection
 spectator_heap_mb = 768
 shared_bridge_jvm = true

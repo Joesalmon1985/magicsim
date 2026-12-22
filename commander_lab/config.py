@@ -115,6 +115,7 @@ class PerfConfig:
     lazy_card_copy: bool = False       # server: short-lived game copies copy a card when it is read (engine patch 0018)
     turn_snapshots: bool = False       # server: one off-thread snapshot a turn instead of one per update (engine patch 0018)
     data_only_spectator: bool = False  # spectator: write its logs without drawing the board nobody sees (engine patch 0018)
+    mana_effects_once: bool = False    # server: a playable calculation applies the effects once, not per mana trigger (patch 0019)
     shared_bridge_jvm: bool = False    # P5: with persistent_session, run all four seats' bridges in one JVM
     shared_bridge_heap_mb: int = 2048
 

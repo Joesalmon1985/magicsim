@@ -32,6 +32,7 @@ prompt_only_views = true       # engine patch 0018 (docs/performance/REGISTER.md
 lazy_card_copy = true
 turn_snapshots = true
 data_only_spectator = true
+mana_effects_once = true         # engine patch 0019
 server_heap_mb = 1024
 spectator_heap_mb = 768
 shared_bridge_jvm = true

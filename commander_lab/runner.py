@@ -120,7 +120,8 @@ def perf_jvm_flags(perf: PerfConfig) -> list[str]:
             flags.append("-Dxmage.views.sharedCopy.playable=true")
     for on, name in ((perf.prompt_only_views, "xmage.views.promptOnly"), (perf.lazy_card_copy, "xmage.copy.lazyCards"),
                      (perf.turn_snapshots, "xmage.views.turnSnapshots"),
-                     (perf.data_only_spectator, "xmage.observer.dataOnly")):
+                     (perf.data_only_spectator, "xmage.observer.dataOnly"),
+                     (perf.mana_effects_once, "xmage.playable.manaEffectsOnce")):
         if on:
             flags.append(f"-D{name}=true")
     return flags
