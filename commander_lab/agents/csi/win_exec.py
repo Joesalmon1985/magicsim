@@ -402,7 +402,10 @@ def float_next(pos: W.Pos, step: W.Step) -> W.Step | None:
     listed for its spell does not show that its transmute is missing (tr-r10b fresh-03: Drift of Phantasms was cast)."""
     if step.pay is None:
         return None
-    have = Counter({c: n for c, n in pos.pool.items() if n > 0})
+    pool = pos.pool
+    if not (step.kind == "activate" and any(str(p.id) == step.pid and p.is_creature for p in pos.bf)):
+        pool = pool - pos.held()            # held mana (Shang-Chi) pays for creatures' abilities alone
+    have = Counter({c: n for c, n in pool.items() if n > 0})
     cost = R.parse(step.cost)
     need = None
     for pip in sorted(cost.pips, key=len):

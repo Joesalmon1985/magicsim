@@ -5,6 +5,7 @@ from collections import Counter
 
 import pytest
 
+from commander_lab.agents.csi import win_exec
 from commander_lab.agents.csi import win_loops as L
 from commander_lab.agents.csi import win_search as W
 from tests.test_sisay_r11_chains import ROWS, ask
@@ -61,3 +62,15 @@ def test_held_mana_floats_past_a_spell_and_pays_for_a_creatures_ability():
     q.paid(W.pays(p, "{2}{G}", ability=True, creature=True, keeps=("",))[0])
     assert not q.held() and p.held() == Counter("GG")
     assert W.pays(floats(p.copy(), {"G": 2}), "{G}{G}")
+
+
+def test_a_spell_waits_for_a_tap_when_the_pool_is_held_for_creatures():
+    """The executor floats what the step's payment needs: held mana is no part of it for a spell, and is for a creature."""
+    p = floats(board((KINNAN, PROPHET, "Forest"), ("Sol Ring",)), {"G": 1}, {"G": 1})
+    forest = next(s for s in p.sources() if s.name == "Forest")
+    pay = next(w for w in W.pays(p, "{1}") if forest.key in w.used)
+    assert win_exec.float_next(p, W.Step("cast", "Sol Ring", cost="{1}", pay=pay)).name == "Forest"
+    pid = next(str(b.id) for b in p.bf if b.name == PROPHET)
+    assert win_exec.float_next(p, W.Step("activate", PROPHET, cost="{1}", pay=pay, pid=pid)) is None
+    p.items.held = Counter()
+    assert win_exec.float_next(p, W.Step("cast", "Sol Ring", cost="{1}", pay=pay)) is None         # plain mana pays
