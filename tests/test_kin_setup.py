@@ -33,7 +33,7 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
         d = ag.decide(q)
     names = {str(c.get("id")): c.get("name") for c in rows[-1]["legal"].get("choices") or []}
     me = next(b for b in rows[-1]["observation"]["board"] if b.get("is_you"))
-    perm = {str(p["id"]): p["name"] for p in me["battlefield"]}
+    perm = {str(p["id"]): p["name"] for p in me.get("battlefield") or []}
     got = str(d.params.get("choice"))
     return ("mana:" + perm[got[5:]] if got.startswith("mana:") else names.get(got, got)), d, perm
 
@@ -61,6 +61,9 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("digger-pays-for-itself", "mana:" + KINNAN),   # the engine takes no mana from the permanent whose ability is being paid
     ("grove-cannot-pay-itself", "no"),              # {1}, {T}, sacrifice, and nothing else untapped
     ("colourless-rocks", "Hullbreaker Horror"),     # it turns over Sol Ring and Mana Vault, both in play
+    ("the-next-rock-is-paid", "Mana Vault"),        # the dig may miss: it does not take the mana that keeps the rocks turning
+    ("battle-finds-the-horror", "Invasion of Ikoria"),      # Hullbreaker Horror, then Sink into Stupor starts the rocks
+    ("tutor-is-no-body", "no"),                     # Drift of Phantasms is not cast with Grim Monolith's only mana
     ("transmute-takes-all-mana", "Forest"),         # a set-up: the six mana are spent, Treasure Vault's too
 ])
 def test_the_recorded_decision(key, want):
@@ -75,6 +78,9 @@ def test_a_rock_loop_goes_on_when_one_rock_makes_nothing():
 
 
 @pytest.mark.parametrize("key,wins", [("untap-all-starts-the-rocks", True), ("key-is-the-third-artifact", True), ("colourless-rocks", True),
+                                      ("battle-finds-the-horror", True),
+                                      ("tezzeret-takes-all-mana", False),       # five mana, Treasure Vault's among them
+                                      ("reshape-one-short", False),             # after Kinnan four mana are left, Reshape for three asks five
                                       ("transmute-takes-all-mana", False),      # nothing coloured and no Treasure Vault left
                                       ("digger-pays-for-itself", False)])       # no spell to cast: only a dig, and it may miss
 def test_what_is_a_win_and_what_is_not(key, wins):
@@ -354,3 +360,38 @@ def _aged(pos, i):
     q = pos.copy()
     q.life -= i
     return q
+
+
+# ---- told apart by the draws that win --------------------------------------------------------------------------------------
+
+def test_the_turn_most_draws_win_from():
+    """Both elves on turn 1: a third of the library wins on turn 2; Kinnan first needs one of seven cards."""
+    p = _pos("elves-before-kinnan")
+    steps = [s.name for s in K.setup(p)[2]]
+    assert {"Delighted Halfling", "Elvish Mystic"} <= set(steps) and KINNAN not in steps
+    assert "Delighted Halfling" != W.imprint(p)         # an elf is worth more than a spare spell
+
+
+def test_draws_are_counted_from_the_list_and_never_taken():
+    p = board(["Island", "Tropical Island"], ["Force of Will", "Llanowar Elves"], land_drop=False)
+    kinds = K._draws(p)
+    lands = [n for n in p.lib if "Land" in (p.card(n).get("types") or [])]
+    assert sum(k for n, k in kinds if n in lands) == len(lands) and all(n in p.lib for n, _k in kinds)
+    lib = p.lib
+    assert K._setup(p)[3] is None and p.lib == lib       # nothing is claimed as won
+
+
+def test_what_the_next_cast_costs_is_kept():
+    from commander_lab.agents.csi import win_exec as X
+    names = [KINNAN, HORROR, "Sol Ring"]
+    p = board(names, ["Mana Vault"], tapped=["Sol Ring"], land_drop=False)
+    assert X._next_cast(p) == 1
+    assert X._next_cast(board(names, ["Mana Vault"], land_drop=False)) == 0          # Sol Ring pays it
+    assert X._next_cast(board([KINNAN, HORROR, AMBER, "Arcane Signet"], [OPAL], tapped=[AMBER], land_drop=False)) == 0
+
+
+def test_a_return_spell_with_a_permanent_to_return_is_a_cast():
+    p = board([KINNAN, HORROR, AMBER, "Mana Vault"], ["Sink into Stupor"], theirs=["Sol Ring"])
+    assert W._plain_spell(p, "Sink into Stupor")
+    assert not W._plain_spell(board([KINNAN, HORROR], ["Sink into Stupor"]), "Sink into Stupor")
+    assert not W._plain_spell(p, "Force of Negation")   # a counterspell has nothing of ours to answer

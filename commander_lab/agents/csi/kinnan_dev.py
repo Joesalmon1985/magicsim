@@ -334,7 +334,19 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     out += _no_payment(spec, ctx)
     out += _once_only(spec, ctx)
     out += _kept_for_the_win(spec, ctx)
+    out += _tutor_as_a_body(spec, ctx)
     return out
+
+
+def _tutor_as_a_body(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A card that transmutes is a tutor, not a blocker (tr-r11d seen-01: Drift of Phantasms was cast with Grim Monolith's only
+    mana; the turn 3 win it finds came a turn later). The search transmutes it by its own step."""
+    from . import modules as M
+    pos = _pos(ctx)
+    if pos is None:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {_name(c)} is kept for its transmute", csi_level=4) for c in ctx.choices or []
+            if c.get("action") == "cast" and any(t.mode == "transmute" for t in M.tutors(pos.card(_name(c))))]
 
 
 def _over_our_own(spec: Any, ctx: Context) -> list[Recommendation]:
@@ -694,6 +706,9 @@ SETUP_NODES = 120               # positions of this turn looked at (counts, so a
 SETUP_MOVES = 350               # and moves made from them: a full hand has many at every position
 SETUP_PROOFS = 40               # boards proved for the next turn, the most promising first
 SETUP_PROOF_NODES = 400         # positions of the next turn, all proofs together
+OUT_BOARDS = 4                  # boards without a proof compared by the draws that would win from them
+OUT_NODES = 400                 # positions of the next turn for all those draws together
+OUTS = 120.0                    # what the share of winning draws is worth: every card of the library, over a tapped-out engine
 WIN_NEXT, ENGINE_UP, ENGINE_NEXT = 1000.0, 100.0, 60.0
 DIG, DRAW = 3.0, 1.2            # a look at the library this turn, in mana of the next one
 MAKER = 4.0                     # Kinnan in play, over what it already adds: rule 1
@@ -951,9 +966,59 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
             best = (w, base, steps, route)
         if route is not None:
             break
+    if best[3] is None and best[0] < ENGINE_NEXT:
+        best = _by_draws(pos, best, base, [(idle[0], [], idle[1])] + [b[:3] for b in order[:SETUP_PROOFS] if b[1]])
     have = {str(p.id) for p in pos.bf}
     free = [st for st in best[2] if st.kind == "draw" and st.pay is None and st.pid in have]        # a free card before anything is spent
     return best[0], best[1], free + [st for st in best[2] if st not in free], best[3]
+
+
+def _draws(pos: Any) -> list[tuple[str, int]]:
+    """The library's cards that could finish next turn's win, alike lands as one: (a name, how many cards it stands for)."""
+    from . import resources as R
+    from . import win_search as W
+    lands: dict = {}
+    out = []
+    for n in sorted(pos.lib):
+        c = pos.card(n)
+        text = " ".join(str(r) for r in c.get("rules") or []).lower()
+        if "Land" in (c.get("types") or []):
+            fetch = R.FETCH_RE.search(text)
+            lands.setdefault((bool(fetch), "enters tapped" in text, frozenset(R._produced(c.get("rules") or [])) & frozenset("GU"),
+                              "{t}: add {c}{c}" in text), []).append(n)
+        elif W.roles(c) & {"rock", "mana", "tutor", "maker", "outlet", "bounce", "untap_all"}:
+            out.append((n, 1))
+    return sorted([(v[0], len(v)) for v in lands.values()], key=lambda t: (-t[1], t[0])) + out
+
+
+def _by_draws(pos: Any, best: tuple, base: float, boards: list) -> tuple:
+    """No board wins next turn with the cards known now: the best few are told apart by the share of the library that would win
+    from them. Our own list and what we have seen of it, never the order (tr-r11d seen-03: two elves on turn 1 won with any land
+    on turn 2, Kinnan first did not)."""
+    from . import win_search as W
+    if not pos.lib_size or not pos.lib:
+        return best
+    top = sorted(boards, key=lambda b: (-b[0], len(b[1])))[:OUT_BOARDS]
+    if not any(b[1] for b in top):
+        return best
+    draws, left = _draws(pos), [OUT_NODES * 10 // max(10, len(pos.hand))]
+    share = []
+    for w, steps, nxt in top:
+        got = 0
+        most = left[0] // max(1, len(top) - len(share))
+        for n, k in draws:
+            if most <= 0:
+                break
+            q = nxt.copy()
+            q.hand, q.lib, q.lib_size = q.hand + (n,), q.lib - {n}, q.lib_size - 1
+            note: dict = {}
+            got += k * (W.prove(q, max_nodes=min(30, most), note=note) is not None)
+            used = note.get("nodes", 0)
+            most, left[0] = most - used, left[0] - used
+        share.append((w + OUTS * got / len(pos.lib), steps))
+    idle = next((v for v, steps in share if not steps), base)
+    v, steps = max(share, key=lambda t: (t[0], -len(t[1])))
+    return (v, idle, steps, None) if v > best[0] or max(idle, base) > best[0] else best
 
 
 def setup_route(pos: Any) -> Any:

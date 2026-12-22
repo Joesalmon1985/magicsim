@@ -991,16 +991,17 @@ def earthbent(q: Pos) -> Perm | None:
 
 
 def imprint(q: Pos) -> str:
-    """The card Chrome Mox exiles: a coloured card with no part in the win, green first."""
+    """The card Chrome Mox exiles: a coloured card with no part in the win that makes no mana itself, green first (tr-r11d
+    seen-03: Delighted Halfling was counted as exiled, and the turn with both elves was never looked at)."""
     cands = []
     for n in sorted(set(q.hand)):
         c = q.card(n)
         cols = set(M.card_colours(c))
         if {"Artifact", "Land"} & set(c.get("types") or []) or not cols:
             continue
-        cands.append((bool(roles(c) - {"clone"}), bool(roles(c)), "G" not in cols, -len(cols), n))
+        cands.append((bool(roles(c) - {"clone"}), bool(roles(c)), bool(R.mana_lines(c.get("rules") or [])), "G" not in cols, -len(cols), n))
     best = min(cands) if cands else None
-    return best[4] if best and not best[0] else ""
+    return best[-1] if best and not best[0] else ""
 
 
 def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
@@ -1065,7 +1066,8 @@ def _plain_spell(pos: Pos, name: str) -> bool:
     text = " ".join(str(r) for r in c.get("rules") or []).lower()
     if roles(c) or "{X}" in str(c.get("mana_cost")) or "additional cost" in text or "you lose" in text or "your library" in text:
         return False
-    aims = re.findall(r"target ([^.,]*)", text)
+    # 'target spell or nonland permanent' takes the permanent (Sink into Stupor)
+    aims = [re.sub(r"^spell or (?=(?:nonland )?permanent)", "", a) for a in re.findall(r"target ([^.,]*)", text)]
     theirs = [p for o in pos.opps if getattr(o, "alive", True) for p in o.battlefield if not {"hexproof", "shroud"} & set(p.keywords or [])]
 
     def there(a: str) -> bool:
@@ -1397,7 +1399,12 @@ def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
         out += _permanent(pos, n)
     out += _start_loop(pos)
     out += _spell_mana(pos)
-    out += _tutor_moves(pos, wanted)
+    # two rocks in play and a spell to follow: the creature that turns them over is half an engine as well (tr-r11d fresh-06:
+    # Invasion of Ikoria for Hullbreaker Horror, Sink into Stupor held)
+    held = [n for n in set(pos.hand) if "Land" not in (pos.card(n).get("types") or [])]
+    turn = {"bounce"} if len(held) > 1 and sum("mana" in roles(p.card) for p in pos.bf) > 1 \
+        and not any("bounce" in roles(c) for c in [p.card for p in pos.bf] + [pos.card(n) for n in held]) else set()
+    out += _tutor_moves(pos, wanted | turn)
     # a searcher that must be cast before it is activated (Moonsilver Key), or a clone of an engine half
     if wanted and not pos.hate.no_search:
         for n in sorted(pos.hand):

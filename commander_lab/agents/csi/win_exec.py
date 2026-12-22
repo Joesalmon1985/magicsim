@@ -322,6 +322,8 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     keep = 0
     if perm is not None and perm.tapped and kind != "finish":
         keep = M.untap_rock(q.rules(perm)).untap
+    elif q.rock == "bounce" and kind != "finish":
+        keep = _next_cast(q)
     x = step.x
     if step.clear == NOTHING and q.instant:
         tap = win_deckout.pip_first(q, step.cost)
@@ -359,6 +361,17 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     if step.clear == NOTHING:
         action["text"] = "done"                 # the mode the bridge picks for the spell-bounce trigger: none
     return Act(action, step.label(), step, pay.colours, text), ""
+
+
+def _next_cast(pos: W.Pos) -> int:
+    """What the rock in hand costs while the one in play is tapped: a payoff that takes this too stops the loop (tr-r11d
+    fresh-02: the dig took all seven mana, it missed, and nothing paid Mana Vault's {1})."""
+    pair = W.colour_pair(pos) or W.bounce_pair(pos)
+    if pair is None:
+        return 0
+    a, b = pair[:2] if pair[0] in pos.hand else (pair[1], pair[0])
+    makes = {s.key for s in pos.sources() if not (s.cost.total or s.sac or s.life or s.spend)}
+    return 0 if any(p.name == b and not p.tapped and str(p.id) in makes for p in pos.bf) else R.parse(W.cost_of(pos, a)).total
 
 
 def _own_mana(pos: W.Pos, step: W.Step) -> bool:
