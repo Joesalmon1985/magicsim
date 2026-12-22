@@ -43,6 +43,12 @@ def test_the_fetch_that_pays_for_the_ritual_is_cracked_for_the_engine():
     assert "Watery Grave (+1" not in d.rationale, d.rationale
 
 
+def test_the_commander_from_the_command_zone_is_a_play_like_any_other():
+    # tr-r11e seen-04, turn 2: Tymna is worth a little by the plan, and there is no ritual to feed
+    name, d, _ag = _play(ROWS["commander"])
+    assert name == "Tymna the Weaver" and "progress: cast Tymna" in d.rationale, d.rationale
+
+
 class _Spec:
     @staticmethod
     def rec(_action, score, why, **_kw):

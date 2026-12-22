@@ -3115,7 +3115,7 @@ class CsiSpecialist(Specialist):
                 out.extend(bf_board.offering(self, ctx, s, V) or bf_board.bodies(self, ctx, s, _commander_cost(ctx, bf_board.TYMNA)))
             elif not s.deck and all(t[0] - base_v < SMALL_GAIN and t[3].p_next < base.p_next + 0.1 and t[2].target != "pile"
                                     for t in better):
-                out.extend(bf_board.offering(self, ctx, s, V, [x for t in better if (x := apply(s, t[2], cat)) is not None]))
+                out.extend(bf_board.offering(self, ctx, s, V, [nxt_of[i] for i in sorted(nxt_of) if any(ctx.choices[i] is t[1] for t in better)]))
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
         endorsed = {id(c) for v, c, _a, _val in scored if v >= win_v or v - base_v >= margin}
         early = ctx.view.my_turn and (ctx.view.step or "") in ("UPKEEP", "DRAW") and not base.win_now.won
