@@ -680,6 +680,15 @@ class CsiSpecialist(Specialist):
         if not all("Land" in card_types(n, cat) for n in names):
             return None
         V = ctx.csi_valuer  # type: ignore[attr-defined]
+        spell = _resolving_source(ctx)
+        if _sacrifice_cost(spell, cat):
+            # not an option but the price of our own spell: refused, the cast is undone and offered again (tr-r11 fresh-01,
+            # fresh-02: Crop Rotation cast eight times for nothing). The land we miss least, a tapped one before others
+            tapped = {p.name for p in ctx.view.me.battlefield if p.tapped}
+            n = max(sorted(set(names)), key=lambda n: (round(V.value(_without(s, n, "battlefield"), horizon=True).value, 3),
+                                                       n in tapped))
+            c = next(c for c in ctx.choices if _name(c) == n)
+            return [self.rec({"choice": choice_key(c)}, 200.0, f"sacrifice {n}: the cost of {spell}", csi_level=2)]
         keep = V.value(s, horizon=True).value
         lands = [p for p in ctx.view.me.battlefield if getattr(p, "is_land", False)]
         best = max(names, key=lambda n: (V.value(_without(s, n, "battlefield"), horizon=True).value, n))
@@ -2966,6 +2975,11 @@ class CsiSpecialist(Specialist):
                 # Sevinne's Reclamation's graveyard target (_recursion_target)
                 pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
         scored = self._look_ahead(ctx, csi, s, V, scored, nxt_of, base_v, own_stack)
+        # a tutor recommended for a target is committed to it (_library_pick): read with the hand it was chosen from
+        ctx.memory.__dict__["csi_tutor_for"] = {
+            a.card: (_pick_position(ctx, a.card), a.target) for v, _c, a, _val in scored
+            if a.target and a.target != "pile" and a.kind == "cast" and v - base_v >= self.p("csi_progress_margin", 1.0)
+            and knowledge(a.card) is not None and knowledge(a.card).fx == "tutor"}
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
         out: list[Recommendation] = []
@@ -3382,6 +3396,9 @@ class CsiSpecialist(Specialist):
         # a tie goes to the target the cast was valued with (csi_pending), not to the alphabet
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(source or "")
         planned = pend[1] if pend and pend[0] == ctx.view.turn else None
+        meant = (ctx.memory.__dict__.get("csi_tutor_for") or {}).get(source or "", (None, None))[1]
+        if meant in cheap and meant not in shortlist:
+            shortlist.append(meant)
         if planned in cheap and planned not in shortlist:
             # the target the cast was committed to is always valued (tr-r07acc gf-seen-single g02 BlueFarm row 147:
             # Diabolic Intent was cast for 'Intent -> Grinding Station' (breach_grinding_station), Grinding Station
@@ -3408,6 +3425,12 @@ class CsiSpecialist(Specialist):
             # of Souls' colour for a noncreature spell; Ad Nauseam then tapped out and won nothing)
             best = planned
             ranked = [planned] + [n for n in ranked if n != planned]
+        where, target = (ctx.memory.__dict__.get("csi_tutor_for") or {}).get(source or "", (None, None))
+        if target in full and best != target and not full[best].win_now.won and where == _pick_position(ctx, source):
+            # cast for this card, its cost and X paid for it, and nothing has changed since (tr-r11 fresh-07: Reshape was
+            # cast with X=2 for Grim Monolith and the search took Treasure Vault)
+            best = target
+            ranked = [target] + [n for n in ranked if n != target]
         bv = full[best]
         second = full[ranked[1]].value if len(ranked) > 1 else 0.0
         for c in ctx.choices:
@@ -3555,6 +3578,23 @@ ROLE_WORTH = {"oracle": 10, "oracle_partner": 10, "breach": 9, "led": 9, "brain_
 
 
 BREACH_CARD = "Underworld Breach"
+
+
+SACRIFICE_COST = re.compile(r"additional cost to cast (?:this spell|\{this\}|it)[^.]*\bsacrifice\b", re.I)
+
+
+def _sacrifice_cost(spell: str | None, catalogue: Any) -> bool:
+    """The spell on top of our stack asks for a sacrifice as it is cast (Crop Rotation, Diabolic Intent)."""
+    e = (catalogue.get(spell) if catalogue is not None and spell else None) or {}
+    return any(SACRIFICE_COST.search(str(r)) for r in e.get("rules") or [])
+
+
+def _pick_position(ctx: Context, tutor: str | None) -> tuple:
+    """What a tutor's target was chosen from: the turn, the rest of our hand and the library's size."""
+    hand = sorted(h.name for h in ctx.view.hand)
+    if tutor in hand:
+        hand.remove(tutor)
+    return ctx.view.turn, tuple(hand), ctx.view.me.library_size
 
 
 def _oracle_exiled(ctx: Context) -> bool:
