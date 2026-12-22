@@ -215,6 +215,16 @@ def haste_for_abilities(view: Any) -> bool:
     return any(q.name in HASTE_FOR_ABILITIES for q in view.me.battlefield)
 
 
+def own_haste(view: Any) -> None:
+    """Takes "haste" from the keywords of a creature that has it only in a reminder text or gives it to others: Badgermole Cub's
+    earthbend, Ragavan's dash (tr-r11b fresh-03: a sick Cub was counted as mana and the engine undid the cast twice)."""
+    for p in view.me.battlefield:
+        if p.is_creature and p.has("haste"):
+            lines = [re.sub(r"\([^)]*\)", "", str(r)).lower() for r in p.rules or []]
+            if lines and not any(w.strip(" .") == "haste" for r in lines for w in r.split(",")):
+                p.keywords = set(p.keywords) - {"haste"}
+
+
 def can_tap_now(view: Any, p: Any) -> bool:
     """Not summoning sick, or hasted, or under Samut / Shang-Chi / Tyvar (their abilities as though they had haste)."""
     return not (p.is_creature and p.summoning_sick and not (p.has("haste") or haste_for_abilities(view)))

@@ -230,3 +230,20 @@ def test_spirit_guides_in_hand_pay_last_and_never_for_themselves():
         set(rs.explicit_plan(c, "{2}{U}").split(",")) == {"ct", "t:0", "h1"}
     assert rs.explicit_plan(c, "{2}{G}{G}", exclude=["Elvish Spirit Guide"]) is None
     assert rs.read(c) == rs.read(c, hand=False) and len(rs.read(c, hand=True)) == len(rs.read(c)) + 1
+
+
+def test_every_deck_reads_haste_from_the_rules_not_a_reminder():
+    """tr-r11b fresh-03: a summoning-sick Badgermole Cub was counted as mana."""
+    from types import SimpleNamespace as N
+
+    from commander_lab.agents.csi import player, resources
+
+    def perm(rules):
+        p = N(is_creature=True, keywords={"haste"}, rules=rules)
+        p.has = lambda k: k in p.keywords
+        return p
+    cub, dash, kraum, bare = (perm(["When {this} enters, earthbend 1. <i>(It becomes a 0/0 creature with haste.)</i>"]),
+                              perm(["Dash {1}{R} <i>(If you do, it gains haste.)</i>"]), perm(["Flying, haste"]), perm([]))
+    resources.own_haste(N(me=N(battlefield=[cub, dash, kraum, bare])))
+    assert [p.has("haste") for p in (cub, dash, kraum, bare)] == [False, False, True, True]
+    assert player.own_haste is resources.own_haste          # CsiPlayer.decide corrects every deck's view

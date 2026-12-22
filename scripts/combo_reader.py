@@ -68,6 +68,16 @@ def from_toml(path, seat):
     return me, seats, dict(mine=True, phase="main1", land_drop=True)
 
 
+def present(perms):
+    """The permanents without phased-out creatures, which the row still lists: Gaea's Cradle's own line says how many creatures the
+    seat controls. Which ones are out is not said; the weakest are taken for them, so a win is claimed less often, not more."""
+    said = [int(m.group(1)) for p in perms for r in p.get("rules") or [] for m in [re.fullmatch(r"\s*creatures you control: (\d+)\s*", str(r), re.I)] if m]
+    ours = [p for p in perms if p.get("power") is not None]
+    gone = len(ours) - said[0] if said else 0
+    off = {id(p) for p in sorted(ours, key=lambda p: int(p.get("power") or 0))[:max(gone, 0)]}
+    return [p for p in perms if id(p) not in off]
+
+
 def imprint_of(p):
     """The card a permanent's rules text says it has imprinted; "" when its rules show none, None when no rules are given."""
     rules = p.get("rules")
@@ -85,7 +95,7 @@ def from_row(d):
                  exile=[nm(x) for x in b.get("exile", [])], pool=b.get("mana_pool") or {}, library=b.get("library_size"),
                  battlefield=[dict(name=p["name"], tapped=bool(p.get("tapped")), sick=bool(p.get("summoning_sick")), power=p.get("power"),
                                    counters=p.get("counters", {}), loyalty=p.get("loyalty"), modified=bool(p.get("modified")),
-                                   imprint=imprint_of(p)) for p in b.get("battlefield", [])])
+                                   imprint=imprint_of(p)) for p in present(b.get("battlefield", []))])
         if b.get("is_you"): me = s
         elif b["life"] > 0: seats.append(s)
     step = d.get("step") or ""

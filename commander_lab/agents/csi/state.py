@@ -84,6 +84,11 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             # Gemstone Caverns put in from the opening hand keeps its luck counter: any colour (tr-r05 g02-0d8e: the
             # model read it as {C}, saw no ritual it could pay, and the staple's rituals went unchecked)
             src = Src(src.name, k.params["luck"], src.amount, src.one_shot, src.pain, src.land)
+        if any("add {g} for each creature you control" in str(r).lower() for r in card["rules"]):
+            n = sum(1 for q in me.battlefield if q.is_creature)
+            if not n:
+                continue                      # Gaea's Cradle with no creature makes nothing (it was read as one mana)
+            src = Src(src.name, src.colours, n, src.one_shot, src.pain, src.land)
         if lock and "Artifact" in types:
             continue                          # an opponent's Collector Ouphe / Null Rod / Stony Silence
         if p.is_creature and p.summoning_sick:

@@ -243,3 +243,12 @@ def test_chrome_mox_makes_only_its_imprinted_colours(rules, units):
     st = cr.S.__new__(cr.S)
     st.cards, st.facts, st.tags, st.bf = cat("bluefarm")["cards"], set(), set(), [me]
     assert st.out(me) == units
+
+
+def test_a_phased_out_creature_is_not_on_the_battlefield():
+    """tr-r11b fresh-09: Rograkh, phased out by Talon Gates, is still listed; Gaea's Cradle counts one creature fewer."""
+    row = json.loads((FIX / "rog-rows.json").read_text(encoding="utf8"))["r11b-fresh-09-101"][-1]
+    perms = next(b for b in row["observation"]["board"] if b.get("is_you"))["battlefield"]
+    names = [p["name"] for p in cr.present(perms)]
+    assert len(names) == len(perms) - 1 and "Rograkh, Son of Rohgahh" not in names
+    assert cr.present(names_only := [{"name": "Gaea's Cradle"}, {"name": "X", "power": "1"}]) == names_only

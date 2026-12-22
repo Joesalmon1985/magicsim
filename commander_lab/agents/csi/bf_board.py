@@ -72,7 +72,7 @@ def spread(spec: Any, ctx: Context) -> list[Recommendation]:
     if mem.get("turn") == v.turn:           # the attack adviser's plan for this prompt: what it risks anyway may stay risked
         aim = dict(mem.get("defender_by_attacker") or {})
         for o in foes:                      # and a kill it sees stays whole
-            if sum(combat._dmg(p) for p in ours if aim.get(p.id) == o.name) >= o.life:
+            if sum(combat._dmg(p) for p in ours if aim.get(p.id) == o.name) >= combat.life_to_kill(o):
                 return []
         for p in ours:
             d = aim.get(p.id)

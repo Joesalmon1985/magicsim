@@ -33,6 +33,7 @@ from .arbiter import arbitrate_levels, decided_level
 from .context import StrategicContext, build_context
 from .knowledge import knowledge
 from .planner import Params, Valuer
+from .resources import own_haste
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
 from .strategy import choose as choose_strategy
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
@@ -307,6 +308,7 @@ class CsiPlayer(CompetitivePlayer):
             if forced is not None:
                 return Decision(params={"choice": forced}, source=SOURCE, latency_ms=(time.perf_counter() - t0) * 1000,
                                 rationale=f"mulligan trial: answer '{forced}' set by {FORCED_HANDS}")
+        own_haste(view)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)
         try:

@@ -339,11 +339,8 @@ def correct_view(ctx: Context) -> None:
       planned at one mana an iteration). Gaea's Cradle's own line says how many creatures we control;
     * "haste" in a reminder text is not haste (fresh-03: Badgermole Cub's earthbend; the engine refused the sick Cub's tap)."""
     me = ctx.view.me
-    for p in me.battlefield:
-        if p.is_creature and p.summoning_sick and p.has("haste"):
-            lines = [re.sub(r"\([^)]*\)", "", str(r)).lower() for r in p.rules or []]
-            if not any(w.strip(" .") == "haste" for r in lines for w in r.split(",")):
-                p.keywords = set(p.keywords) - {"haste"}
+    from .resources import own_haste
+    own_haste(ctx.view)
     said = [int(m.group(1)) for p in me.battlefield for r in p.rules or [] for m in [_COUNT.fullmatch(str(r).strip().lower())] if m]
     ours = [p for p in me.battlefield if p.is_creature]
     gone = len(ours) - said[0] if said else 0
