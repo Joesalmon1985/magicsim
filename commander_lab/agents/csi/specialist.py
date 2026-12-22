@@ -24,7 +24,7 @@ from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
 from . import kinnan_dev
-from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, petal_loop, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
 

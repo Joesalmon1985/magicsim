@@ -51,6 +51,16 @@ def _draws(catalogue, name: str) -> bool:
     entry = (catalogue.get(name) if catalogue else None) or {}
     return any("draw" in str(r).lower() for r in entry.get("rules") or [])
 
+class _Card(dict):
+    """A graveyard card that also answers to ``.name``: one adviser of the frozen reference reads it so and lost its whole
+    say on every prompt with Underworld Breach about (competitive/specialists.oracle_finishes_before_draw)."""
+    __slots__ = ()
+
+    @property
+    def name(self) -> str:
+        return str(self.get("name") or "")
+
+
 class CsiPlayer(CompetitivePlayer):
     kind = "csi"
 
@@ -268,6 +278,7 @@ class CsiPlayer(CompetitivePlayer):
         view = build_view(req, self.catalogue)
         view.stack = list(reversed(view.stack or []))
         me = next((pl for pl in (req.observation or {}).get("board") or [] if pl.get("is_you")), None)
+        view.me.graveyard = [_Card(c) if isinstance(c, dict) else c for c in view.me.graveyard or []]
         view.my_exile = [c for c in ((me or {}).get("exile") or []) if isinstance(c, dict)]  # type: ignore[attr-defined]
         kind = classify_request(req)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,

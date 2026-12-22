@@ -86,3 +86,25 @@ def test_selvala_pays_the_spell_being_cast():
 def test_a_held_spell_does_not_stop_thrasios(key):
     _d, name, _who = play("RogThras " + key)
     assert name == "Thrasios, Triton Hero"
+
+
+def test_a_waiting_win_keeps_its_mana_from_an_optional_payment():
+    """Bench sp07: Emiel's trigger over a won board; its {G/W} was paid with the Bloom Tender the win blinks."""
+    agent = CsiPlayer(config=AgentConfig.load(ROOT / "configs" / "agents" / f"{SEATS['Sisay']}.toml"))
+    commanders, deck = deck_lines("sisay")
+    rows = [ROWS["Sisay sp07:0"], ROWS["Sisay sp07:1"]]
+    agent.on_game_start(SeatInfo(game_id="t", seat=rows[0]["seat"], name="Sisay", commander=" + ".join(commanders),
+                                 decklist=deck))
+    for row in rows:
+        req = _replay(row)
+        req.player_name = "Sisay"
+        d = agent.decide(req)
+        assert d.params == {"choice": "no"} and "a win is on the board" in d.rationale, d.rationale
+
+
+@pytest.mark.parametrize("text,optional", [
+    ("Pay {G/W} and put a +1/+1 counter on it?", True), ("Pay {3}{U}{U}? If you don't, you lose the game", False),
+    ("Pay {2} or sacrifice it?", False), ("Put a land onto the battlefield?", False)])
+def test_only_payments_whose_refusal_costs_nothing_are_declined(text, optional):
+    from commander_lab.agents.csi.coordinator import _optional_payment
+    assert _optional_payment(text) is optional

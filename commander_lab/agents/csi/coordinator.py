@@ -414,6 +414,12 @@ def _passive(it: dict) -> bool:
     return str(it.get("ability_text") or "").strip().lower().startswith(("when", "at the beginning"))
 
 
+def _optional_payment(message: str | None) -> bool:
+    """'Pay {G/W} and put a +1/+1 counter on it?': a payment whose refusal costs nothing we have."""
+    low = str(message or "").strip().lower()
+    return low.startswith("pay {") and not any(w in low for w in ("lose", "sacrifice", "unless", "counter it", "counter that"))
+
+
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
@@ -449,6 +455,9 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         return {"route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
                 "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
 
+    if kind == "ask" and plan is None and mem.get("csi_win_waits") == view.turn and _optional_payment(ctx.req.message):
+        # the waiting win needs its mana (bench sp07: {G/W} for Emiel's +1/+1 counter tapped the Bloom Tender it blinks)
+        return {"choice": "no"}, "a win is on the board: its mana is kept", None
     if kind != "priority":
         if plan is None or plan.act is None or kind in ("attackers", "attack_target", "blockers", "mulligan"):
             return None, event, None
@@ -486,6 +495,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             if mem.get("csi_win_no_stack") != key:
                 got = held()
                 if got is not None:
+                    mem["csi_win_waits"] = view.turn
                     return {"choice": "no"}, "a win is on the board: our own triggers resolve first", None
                 mem["csi_win_no_stack"] = key
         if plan is None:

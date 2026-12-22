@@ -335,9 +335,19 @@ def summarise(deck: str, label: str) -> list[dict]:
             why = "did not lose" if ok else f"lost ({_loss(g, pilot)})"
         else:
             ok, why = check_setup(sc, rows, winner == pilot, row)
+        broke = pilot_errors(g, seat)
+        if broke:                           # the pilot plays on without the layer that broke: never a clean result
+            ok, why = False, f"{why}; PILOT ERROR {broke}"
         row.update(result="PASS" if ok else "FAIL", why=why)
         res.append(row)
     return res
+
+
+def pilot_errors(g: Path, seat: int) -> str:
+    """Errors a pilot layer raised in this game (the agent swallows them and counts them in agents.json, by seat)."""
+    p = g / "agents.json"
+    own = (json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}).get(str(seat)) or {}
+    return ", ".join(f"{k} x{v}" for k, v in (own.get("unsupported") or {}).items() if "_error:" in k)
 
 
 def check_setup(sc: dict, rows: list[dict], won: bool, row: dict | None = None) -> tuple[bool, str]:
