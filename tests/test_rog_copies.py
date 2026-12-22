@@ -109,3 +109,36 @@ def test_the_cub_comes_first_with_nantuko_in_hand():
         assert play("tmp")[0][0] == rog.THRASIOS                # without it Thrasios as before
     finally:
         del ROWS["tmp"]
+
+
+def test_the_copys_payment_goes_with_the_land():
+    # tr-tryrog-30: {G}{G} floated, and without a plan the bridge tapped Talon Gates for the {1}{G}
+    name, d = play("r30-fresh-08-49")[0]
+    assert str(d.params["choice"]).startswith("mana:"), d.rationale
+    assert "Oboro Breezecaller" in d.rationale                  # the whole line this turn: Flesh Duplicate as a second Cloud of Faeries
+    name, d = play("r30-fresh-08-51")[0]
+    assert name == rog.TALON and d.params["mana_plan"] == "GREEN,GREEN" and d.params["text"].startswith("play")
+
+
+def test_a_copy_without_its_pieces_is_no_engine():
+    row = copy.deepcopy(ROWS["r30-fresh-08-51"][0])
+    me = next(p for p in row["observation"]["board"] if p.get("is_you"))
+    me["hand"] = [c for c in me["hand"] if c["name"] not in ("Invasion of Ikoria", "Finale of Devastation", "Flesh Duplicate")]
+    ROWS["tmp"] = [row]
+    try:
+        name, d = play("tmp")[0]
+    finally:
+        del ROWS["tmp"]
+    assert name == rog.TALON and "[landfall]" in d.rationale and d.params["mana_plan"] == "GREEN,GREEN", d.rationale
+    assert "set-up for" not in d.rationale
+
+
+def test_an_earthbent_land_is_still_a_land():
+    from commander_lab.agents.csi.rogthras import correct_view
+    from tests.test_win_exec import CAT
+    def perm(n, creature):
+        return SimpleNamespace(id=n, name=n, power=1, toughness=1, is_creature=creature, is_land=False, rules=[], card=CAT.get(n), keywords=set(), summoning_sick=False, has=lambda k: False)
+    tower, cub = perm("Command Tower", True), perm(CUB, True)
+    view = SimpleNamespace(me=SimpleNamespace(battlefield=[tower, cub]))
+    correct_view(SimpleNamespace(view=view))
+    assert tower.is_land and tower.is_creature and not cub.is_land

@@ -456,7 +456,7 @@ def _clones(q: Any, name: str) -> list[tuple[Move, Any]]:
     """A clone as one of the creatures worth copying on any battlefield; Mockingbird's X is what the copy asks, or 0 for a 1/1 body."""
     out: list = []
     ways = [(t, max(0, int((t.card or {}).get("mana_value") or 0) - 1) if name == MOCKINGBIRD else 0)
-            for t in _wanted_bodies(q, [p for p in list(q.bf) + _theirs(q) if p.card])[:3]]
+            for t in _wanted_bodies(q, [p for p in list(q.bf) + _theirs(q) if p.card])[:4 if getattr(q, "host", "") else 3]]
     for t, x in ways + ([(None, 0)] if name == MOCKINGBIRD else []):
         for p in _payments(q, W.cost_of(q, name), x, maker=t is not None and t.name == KINNAN):
             s = _after(q, p)
@@ -885,6 +885,28 @@ def _entering(q: Any) -> list[tuple[Move, Any]]:
             _effects(s, CUB)
             out.append((replace(m, first=tuple(first) + m.first, copy=True), s))
     return out
+
+
+def landfall(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
+    """Nothing else is planned: a land that enters now with {1}{G} for a copy of the Badgermole Cub (a rogthras.Step), or None. The
+    land the hand needs first, then the one that leaves most mana."""
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm, pos.host, pos.paid_for = b.storm, b.host, {}
+    _grant(pos)
+    if pos.hate.unknown:
+        return None
+    got = rog.land_choice(b)
+    want = str(got[0].get("name")) if got is not None else ""
+    ms = [(m, s) for m, s in _entering(pos) if m.copy]
+    tried = mem.setdefault("landfalls", set())
+    for m, _s in sorted(ms, key=lambda e: (e[0].name != want, -_mana(e[1]), len(e[0].first), e[0].name, e[0].first)):
+        step = _as_step(b, m, pos)
+        if step is not None and (m.key, pos.key()) not in tried:
+            tried.add((m.key, pos.key()))
+            step.text += " [landfall]"
+            return step
+    return None
 
 
 def _bestow(q: Any) -> list[tuple[Move, Any]]:
@@ -1413,7 +1435,7 @@ def _as_step(b: Any, m: Move, pos: Any) -> Any:
         return None
     kind = "witness" if m.name == rog.WITNESS and m.picks or m.name in rog.COPIERS and m.picks[:1] == (rog.WITNESS,) else {"cast": "setup", "girl": "squirrel"}.get(m.kind, m.kind)
     return rog.Step(kind, c, pay, m.label(), targets=list(m.targets), names=[n for n in m.picks if n], x=m.x, ability=ability,
-                    give=m.give, copy=m.copy)
+                    give=m.give, copy=m.copy, tail=rog._copy_words(m.pay.left if m.pay is not None else b.pool) if m.copy else ())
 
 
 def _float_step(b: Any, pid: str, entry: str, colour: str, why: str) -> Any:

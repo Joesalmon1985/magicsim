@@ -335,12 +335,16 @@ _COUNT = re.compile(r"creatures you control: (\d+)")
 
 
 def correct_view(ctx: Context) -> None:
-    """Two things the seat's view shows wrongly, put right before anything here counts mana:
+    """Three things the seat's view shows wrongly, put right before anything here counts mana:
 
     * a phased-out permanent is still listed (tr-r11b fresh-09: Rograkh, phased out by Talon Gates; a loop that nets nothing was
       planned at one mana an iteration). Gaea's Cradle's own line says how many creatures we control;
-    * "haste" in a reminder text is not haste (fresh-03: Badgermole Cub's earthbend; the engine refused the sick Cub's tap)."""
+    * "haste" in a reminder text is not haste (fresh-03: Badgermole Cub's earthbend; the engine refused the sick Cub's tap);
+    * an earthbent land is a creature "that's still a land" (tr-tryrog-30 fresh-08): untaps, returns and land counts see it."""
     me = ctx.view.me
+    for p in me.battlefield:
+        if p.is_creature and "Land" in ((getattr(p, "card", None) or {}).get("types") or []):
+            p.is_land = True
     from .resources import own_haste
     own_haste(ctx.view)
     said = [int(m.group(1)) for p in me.battlefield for r in p.rules or [] for m in [_COUNT.fullmatch(str(r).strip().lower())] if m]
@@ -872,6 +876,12 @@ def copies(b: Board, pool: Counter | None = None, used: Any = frozenset()) -> li
     return out if out[-1] > out[-2] and out[-1] > out[0] else []
 
 
+def _copy_words(pool: Any) -> tuple:
+    """The pool words that pay {1}{G}: what is no green first."""
+    other = next((x for x in "CWUBRG" if (Counter(pool) - Counter("G")).get(x)), "G")
+    return POOL_WORDS[other], POOL_WORDS["G"]
+
+
 def copies_step(b: Board) -> "Step | str":
     """The next action of the copies' loop. The mana floats before the land is untapped or returned, and before Talon Gates enters:
     landfall's {1}{G} is then paid from the pool, whatever the engine would have tapped for it."""
@@ -900,14 +910,15 @@ def copies_step(b: Board) -> "Step | str":
     if b.land_drop:
         c = b.choice(TALON, "land")
         return "Talon Gates is not offered" if c is None else Step("talon", c, None, "play Talon Gates, copy Badgermole Cub",
-                                                                   ability="play talon gates", copy=True)
+                                                                   ability="play talon gates", copy=True, tail=_copy_words(b.pool))
     c, hold = b.choice(TALON, "activate") or b.choice(TALON), Counter({"G": 1})
     other = next((x for x in "CWUBRG" if (b.pool - hold).get(x)), "G")
     p = pay(b, "{4}", pool=b.pool - hold - Counter({other: 1}), avoid=set(b.taps))
     if c is None or p is None:
         return "Talon Gates is not offered from the hand" if c is None else "Talon Gates' {4} cannot be paid"
+    words = (POOL_WORDS[other], POOL_WORDS["G"])
     p.pool = p.pool + hold + Counter({other: 1})
-    return Step("talon", c, p, "Talon Gates' {4}: onto the battlefield from the hand, copy Badgermole Cub", ability="from your hand", copy=True)
+    return Step("talon", c, p, "Talon Gates' {4}: onto the battlefield from the hand, copy Badgermole Cub", ability="from your hand", copy=True, tail=words)
 
 
 def witness_off_cradle(b: Board, blue=None) -> bool:
@@ -1537,14 +1548,19 @@ class Step:
     x: int = 0
     ability: str = ""                                       # fragment of the ability text ('choose ability' prompt)
     give: str = ""                                          # the card a cost discards or sacrifices
+    tail: tuple = ()                                        # pool words for the payment the landfall asks for next
     copy: bool | None = None                                # Springheart Nantuko's landfall: pay for the copy (None: not planned)
 
     def action(self) -> dict[str, Any]:
         a: dict[str, Any] = {"choice": choice_key(self.choice)} if self.choice is not None else {"choice": "no"}
         if self.kind == "float":
             a["auto_tap"] = True            # a permanent's mana into the pool at priority (bridge patch 0017)
-        if self.payment is not None and self.payment.plan:
-            a["mana_plan"] = self.payment.plan
+        if self.payment is not None and self.payment.plan or self.tail:
+            # the bridge pays from untapped permanents before the pool where it has no plan: the plan of this action still stands
+            # when landfall's {1}{G} is asked for (tr-tryrog-30: it tapped Talon Gates, with {G}{G} floating)
+            a["mana_plan"] = ",".join(([self.payment.plan] if self.payment is not None and self.payment.plan else []) + list(self.tail))
+        if self.copy and str((self.choice or {}).get("name")) == TALON and self.payment is None:
+            a["text"] = "play " + TALON.lower()     # not its {4} ability
         if self.kind == "bestow":
             a["text"] = "bestow"            # which of the card's two casts: the bridge takes the ability named here
         return a
@@ -2632,6 +2648,10 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 setup = rog_setup.ahead(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
                 if isinstance(setup, str):          # this turn's part is done: the draws keep the hand, nothing else is cast
                     return _idle(spec, ctx, b, setup)
+        if setup is None and b.host and not plan.line and ctx.p("rog_setup", 1):
+            from . import rog_setup
+            from .specialist import _commander_cost as cost_of
+            setup = rog_setup.landfall(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
         if setup is None:
             _record(ctx, dict({"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind}, **dig_rec))
             recs = develop(spec, ctx, mem, b, plan)
@@ -2643,6 +2663,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             if setup is None:
                 return with_finale_veto(spec, ctx, b, recs or land_order(spec, ctx, b))
         plan = Plan("setup", "", "", "a mana source from now on" if "[mana:" in step_text(setup) else
+                    "another Badgermole Cub" if "[landfall]" in step_text(setup) else
                     "every step of it is payable now" if "[next turn:" not in step_text(setup) else
                     "with the cards now in hand the engine runs next turn")
         mem["plan"] = plan.summary()
@@ -4145,9 +4166,19 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             act["mana_plan"] = kick.payment.plan
         return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
     cub = next((p for p in b.perms.values() if _is_cub(p)), None)
-    c = b.castable(NANTUKO) if cub is not None and ctx.p("rog_copies", 1) else None
-    p = pay(b, "{1}{G}") if c is not None else None
-    if p is not None:
+    held = cub is not None and NANTUKO in b.hand and not noncreature_ok(b, NANTUKO) and ctx.p("rog_copies", 1)
+    c, p = b.castable(NANTUKO) if held else None, pay(b, "{1}{G}") if held else None
+    if p is not None and c is None and p.entries and b.land_drop:
+        # payable with the Cub's additional {G}, which the engine does not count: it floats, and the bestow is listed
+        from .rog_setup import _float_step
+        entry = max(p.entries, key=lambda e: max((len(t.units) for t in b.taps.get(e.split(":")[0], [])), default=0))
+        f = _float_step(b, entry.split(":")[0], entry, "G", "Springheart Nantuko's bestow")
+        mem["step"] = {"kind": "float", "targets": [], "names": [], "x": 0, "colours": ["G"], "ability": f.ability, "card": "", "n": 0}
+        mem["active"] = True
+        if (ctx.view.turn, entry) not in mem.setdefault("bestow_floats", []):
+            mem["bestow_floats"].append((ctx.view.turn, entry))
+            return [spec.rec(f.action(), 60.0, "rog lines: " + f.text, csi_level=5, rog_lines=f.text)]
+    if p is not None and c is not None:
         # before the land drop: from now on each land is another Badgermole Cub for {1}{G}, or an Insect
         why = "rog lines: Springheart Nantuko bestowed on Badgermole Cub: each land copies it"
         _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop={"line": COPIES, "next": "bestow Springheart Nantuko"}))
