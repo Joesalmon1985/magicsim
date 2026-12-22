@@ -2966,6 +2966,20 @@ class CsiSpecialist(Specialist):
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
                 nxt_of[i] = nxt
+        if horizon and not s.deck and not stack and ctx.view.my_turn and ctx.view.is_main_phase and valued:
+            # a land or a rock is worth the tutor or draw engine it makes castable this turn, read once the plays themselves are
+            # valued (tr-r11 fresh-11: Tymna took three mana, and the land after her would have made four for Gifts Ungiven,
+            # which wins next turn against five splits in six)
+            floor, sure = max([base_v] + [v[5] for v in valued]), max([base.p_next] + [v[4].p_next for v in valued])
+            for k, (i, c, a, nxt, val, v) in enumerate(valued):
+                then = _spell_follow_up(V, s, a, nxt, cat, relevant, floor, sure)
+                if then is None:
+                    continue
+                floor = then[0].value
+                valued[k] = (i, c, a, then[1], then[0], floor)
+                if floor > best_of[i][0]:
+                    best_of[i] = (floor, a, then[0], c)
+                    nxt_of[i] = then[1]
         if horizon and not s.deck and not base.win_now.won and valued:
             if not ctx.view.my_turn:
                 # mana that empties before our turn wins nothing in it (tr-r11 fresh-08 row 85: Dark Ritual cast in Kinnan's
@@ -3791,6 +3805,35 @@ def _wheel_loop(s: AState) -> bool:
     seven cards are left: Wheel with fewer would draw us out."""
     return s.breach and WHEEL in s.graveyard and FREEZE_CARD not in s.graveyard and FREEZE_CARD not in s.hand \
         and s.library_size >= 7 and (LED in s.battlefield or LED in s.graveyard)
+
+
+FOLLOWS = frozenset({"tutor", "necro", "ad_nauseam", "wheel"})
+FOLLOW_GAIN = 0.2               # a smaller gain in next turn's win is no reason to choose a land by one spell
+
+
+def _spell_follow_up(V, s: AState, a: Act, nxt: AState, cat: Any, relevant: set[str], floor: float, sure: float = 0.0):
+    """(valuation, state) of the best tutor or draw engine that `a`, a land, a fetch or a rock, makes castable this turn, when it
+    is worth more than `floor` and wins next turn clearly more often than `sure`, what the plays offered now reach; else None.
+    A spell that could be paid before `a` is a choice of its own already."""
+    k = knowledge(a.card)
+    if nxt.won or not (a.kind in ("land", "fetch") or a.kind == "cast" and k is not None and k.fx in
+                       ("rock", "mox_opal", "mox_diamond", "mox_chrome")):
+        return None
+    new = {h for h in nxt.hand if (kh := knowledge(h)) is not None and kh.fx in FOLLOWS and pay(nxt, card_cost(h, cat)) is not None
+           and pay(s, card_cost(h, cat)) is None}
+    best = None
+    for b in actions(nxt, cat, relevant) if new else ():
+        if b.kind != "cast" or b.card not in new:
+            continue
+        if b.target == "pile":
+            val, end = _pile_worth(V, nxt, b, cat, True, max(floor, V.p.win_next * (sure + FOLLOW_GAIN)))
+        else:
+            end = apply(nxt, b, cat)
+            val = V.value(end) if end is not None else None
+        if val is not None and val.value > floor and val.p_next >= sure + FOLLOW_GAIN and \
+                val.win_now.risk <= LONG_SHOT:
+            best, floor = (val, end), val.value
+    return best
 
 
 def _pile_worth(V, s: AState, a: Act, cat: Any, horizon: bool, floor: float | None = None):
