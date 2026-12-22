@@ -203,6 +203,7 @@ class Pos:
         self.main = True                # we may cast at sorcery speed
         self.instant = False            # another player's turn: only what can be done at instant speed (win_deckout)
         self.items: list = []           # the pool in the order it was made, oldest first (win_loops)
+        self.casts_now: int | None = None       # our spells cast this turn, when the seat knows
         self.graves: tuple = ()         # the cards in every graveyard
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
@@ -222,6 +223,11 @@ class Pos:
         return p
 
     # -- queries
+    def held(self) -> Counter:
+        """The part of the pool that pays for creatures' abilities alone (win_loops.Pool): no spell, no other ability."""
+        got = getattr(self.items, "held", None)
+        return self.pool & Counter(got) if got else Counter()
+
     def card(self, name: str) -> dict:
         got = self._cards.get(name)
         if got is None:
@@ -286,7 +292,7 @@ class Pos:
     def key(self) -> tuple:
         return (tuple(sorted((p.name, p.tapped) for p in self.bf)), tuple(sorted(self.hand)),
                 tuple(sorted((k, v) for k, v in self.pool.items() if v)), self.inf, self.lib_size, len(self.lib),
-                self.land_drop, self.life, self.hate.noncreature_left, self.hate.spells_left, len(self.gy))
+                self.land_drop, self.life, self.hate.noncreature_left, self.hate.spells_left, len(self.gy), tuple(sorted(self.held().items())))
 
     # -- changes
     def add(self, name: str, *, tapped: bool = False, card: dict | None = None, rules: list | None = None) -> Perm:
@@ -330,7 +336,11 @@ class Pos:
                 self.leave(k)
             else:
                 self.tap(k)
+        was, held = self.pool, self.held()
         self.pool = Counter({k: v for k, v in pay.left.items() if v > 0})
+        if held:                                # an ability of a creature takes it first; any other payment left it all
+            self.items = win_loops.Pool([Counter(self.pool)])
+            self.items.held = held - (was - self.pool)
         self.life -= pay.life
         self._src = None
 
@@ -345,6 +355,8 @@ class Pos:
     def spent(self, name: str) -> None:
         """A spell of ours was cast: the opponents' limits count it."""
         nc = "Creature" not in (self.card(name).get("types") or [])
+        if self.casts_now is not None:
+            self.casts_now += 1
         self.hate = replace(self.hate, spells_left=self.hate.spells_left - 1,
                             noncreature_left=self.hate.noncreature_left - (1 if nc else 0))
         up = self.untapped_by_spells() if nc else set()
@@ -400,7 +412,8 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
         p.shield = tuple(sorted(protected_opponents(ctx)))
     sd = mem.get("csi_shared_draws") or (None, 0)
     p.shared_draws = sd[1] if sd[0] == v.turn else 0
-    p.hate = read_hate(v, nc[1] if nc[0] == v.turn else 0, al[1] if al[0] == v.turn else 0)
+    p.casts_now = al[1] if al[0] == v.turn else 0
+    p.hate = read_hate(v, nc[1] if nc[0] == v.turn else 0, p.casts_now)
     return p
 
 
@@ -583,10 +596,14 @@ _KEEPS = ("", "{G}{G}", "{U}{U}", "{G}{U}", "{U}", "{G}", "{G}{G}{G}")
 
 
 def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps: Iterable[str] | None = None,
-         ability: bool = False, legendary: bool = False, prefer: Iterable[str] = (), maker: bool = False) -> list:
+         ability: bool = False, legendary: bool = False, prefer: Iterable[str] = (), maker: bool = False,
+         creature: bool = False) -> list:
     """Distinct payments of ``cost`` now: with an engine live generic mana is free and only the pips are paid from
-    sources (none at all under a colour maker). Phyrexian pips may be paid with life."""
+    sources (none at all under a colour maker). Phyrexian pips may be paid with life. Mana held for creatures' abilities
+    pays only for one (``creature``: the ability is a creature's)."""
     out, seen = [], set()
+    held = Counter() if creature else pos.held()
+    pool = pos.pool - held if held else pos.pool
     alts = [(cost, 0)]
     ph = re.findall(r"\{[WUBRG]/P\}", cost)
     if ph and pos.life > 2 * len(ph) + 3:
@@ -616,10 +633,12 @@ def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps:
             # the preferred sources may be the very ones ``keep`` needs (tr-r11: Basalt Monolith from an elf and a land, two blue
             # lands kept for the next spell): a preference is no reason to refuse a payment
             for spare, like in [(v, w) for w in ((first if keep is None else prefer), *([()] if keep else [])) for v in ([vaults] if vaults else []) + [[]]]:
-                p = p or R.pay(k, pos.sources(), pos.pool, keep=[keep] if keep else (), exclude=[*exclude, *spare], ability=ability,
+                p = p or R.pay(k, pos.sources(), pool, keep=[keep] if keep else (), exclude=[*exclude, *spare], ability=ability,
                                legendary=legendary, life=pos.life, floor=LIFE_FLOOR, prefer=like, unbounded=("C",) if pos.inf else ())
             if p is None or not p.explicit:
                 continue
+            if held:
+                p.left = p.left + held          # it floats on
             sig = (frozenset(p.used), tuple(sorted(p.left.items())), life)
             if sig not in seen:
                 seen.add(sig)
@@ -787,7 +806,7 @@ def _affordable(q: Pos, pairs: list) -> list | None:
     q, out = q.copy(), []
     for st, perm in pairs:
         cost = st.cost
-        opts = pays(q, cost, exclude=[st.pid], ability=True) if st.kind == "activate" else \
+        opts = pays(q, cost, exclude=[st.pid], ability=True, creature=any(str(b.id) == st.pid and b.is_creature for b in q.bf)) if st.kind == "activate" else \
             [p for p in pays(q, cost) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
         if not opts:
             return None
@@ -847,7 +866,7 @@ def _next_body(q: Pos, order: str, mine: list[Perm]) -> tuple[Step, Perm] | None
         if cl is None or not cl.cost or q.off(p) or p.tapped or any(p is e or str(p.id) == str(e.id) for e in mine):
             continue
         t = next((t for t in tramplers if may_copy(q, cl, t)), None)
-        opts = pays(q, cl.cost, exclude=[str(p.id)], ability=True) if t is not None else []
+        opts = pays(q, cl.cost, exclude=[str(p.id)], ability=True, creature=p.is_creature) if t is not None else []
         if opts and (order == "trample" or not cands):
             q.paid(opts[0])
             q.leave(str(p.id))
@@ -1138,7 +1157,7 @@ def _live(pos: Pos) -> list[tuple[Step, Pos]]:
     out = []
     for net, p, rock in engines(pos)[:2]:
         cost = "{%d}" % rock.untap
-        for pay in ([None] if not p.tapped else pays(pos, cost, exclude=[str(p.id)], ability=True)):
+        for pay in ([None] if not p.tapped else pays(pos, cost, exclude=[str(p.id)], ability=True, creature=p.is_creature)):
             q = pos.copy()
             if pay is not None:
                 q.paid(pay)
@@ -1327,8 +1346,8 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                 left = {s.key for s in gone.sources()}
                 last = [s.key for s in pos.sources() if s.key not in left and s.key != str(p.id)]
                 for aim in _aims(pos, t, p.name, wanted):
-                    for pay in (pays(pos, t.cost, exclude=[str(p.id)], ability=True, prefer=last) if last else []) + \
-                            pays(pos, t.cost, exclude=[str(p.id)], ability=True):
+                    for pay in (pays(pos, t.cost, exclude=[str(p.id)], ability=True, creature=p.is_creature, prefer=last) if last else []) + \
+                            pays(pos, t.cost, exclude=[str(p.id)], ability=True, creature=p.is_creature):
                         q = pos.copy()
                         q.paid(pay)
                         q.leave(str(p.id))
@@ -1401,7 +1420,7 @@ def _copies(pos: Pos, wanted: set, colours: bool = False) -> list[tuple[Step, Po
         for t in copy_targets(pos, cl):
             if t.name == p.name or not fits(t):
                 continue
-            for pay in pays(pos, cl.cost, exclude=[str(p.id)], ability=True):
+            for pay in pays(pos, cl.cost, exclude=[str(p.id)], ability=True, creature=p.is_creature):
                 q = pos.copy()
                 q.paid(pay)
                 q.leave(str(p.id))
@@ -1451,7 +1470,7 @@ def missing_half(pos: Pos) -> set:
     most = {}
     for s in pos.sources():
         most[s.key] = max(most.get(s.key, 0), s.amount - s.cost.total)
-    mana = sum(most.values()) + sum(pos.pool.values()) + 1
+    mana = sum(most.values()) + sum((pos.pool - pos.held()).values()) + 1
     cards = [p.card for p in pos.bf] + [pos.card(n) for n in pos.command] + \
         [c for n in set(pos.hand) if "maker" not in roles(c := pos.card(n)) or int(c.get("mana_value") or 0) <= mana]
     bonus = sum(M.tap_bonus((c or {}).get("rules") or []) for c in cards)
@@ -1491,7 +1510,7 @@ def _spell_mana(pos: Pos) -> list[tuple[Step, Pos]]:
         return []
     cheap = [n for n in sorted(set(pos.hand)) if not {"Creature", "Land"} & set(pos.card(n).get("types") or ["Land"]) and castable_now(pos, n)]
     out = []
-    have = sum(s.amount for s in pos.sources()) + sum(pos.pool.values())
+    have = sum(s.amount for s in pos.sources()) + sum((pos.pool - pos.held()).values())
     if any(R.parse(cost_of(pos, n)).total <= have for n in cheap):
         for s in pos.sources():
             if s.key in up and not (s.cost.total or s.sac or s.life or s.spend) and len({frozenset(u) for u in s.units}) == 1:
@@ -1817,7 +1836,7 @@ def _engine_look(pos: Pos) -> Route | None:
             d = M.digger(q.rules(p))
             if d is None or q.off(p):
                 continue
-            got = pays(q, d.cost, ability=True, keeps=(keep,))
+            got = pays(q, d.cost, ability=True, keeps=(keep,), creature=p.is_creature)
             take = dig_takes(q, d)
             if not take:
                 continue
