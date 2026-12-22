@@ -166,6 +166,9 @@ def position_text(sc: dict, pilot: str) -> str:
 def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, recording: str,
                  interactions: int = 750, max_decisions: int = 1500) -> Path:
     text = (ROOT / "configs" / "cedh" / f"goldfish-{deck}.toml").read_text(encoding="utf-8")
+    if "lazy_card_copy" not in text:       # Blue Farm's file is frozen (tests/test_reference_freeze.py): only this copy gets them
+        text = re.sub(r"^(shared_view_copy_playable = true.*)$", r"\1\nprompt_only_views = true\nlazy_card_copy = true\n"
+                      r"turn_snapshots = true\ndata_only_spectator = true\nmana_effects_once = true", text, count=1, flags=re.M)
     text = re.sub(r'^agent_config = "configs/agents/cca-001\.toml"', f'agent_config = "{agent}"', text, count=1,
                   flags=re.M)
     assert agent in text
@@ -204,7 +207,9 @@ def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, r
         port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500, seed: int = 4242) -> None:
     out_dir = ROOT / "runs" / f"bench-{label}-configs"
     cfg = bench_config(deck, scenarios, out_dir, agent, recording, interactions, max_decisions)
-    shards = max(1, min(shards, MAX_SHARDS, len(scenarios)))
+    from commander_lab.pool import workers_that_fit
+
+    shards = workers_that_fit(max(1, min(shards, MAX_SHARDS, len(scenarios))))      # each is a server and its clients
     procs = []
     for k in range(shards):
         base = port_base + 100 * k

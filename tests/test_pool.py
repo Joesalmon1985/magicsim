@@ -179,5 +179,14 @@ def test_an_engine_without_the_patch_is_refused(tmp_path):
         make_server(cfg_of("pod-csi-v1.toml"), SimpleNamespace(root=tmp_path), tmp_path)
 
 
+def test_no_more_workers_than_the_memory_holds():
+    assert pool.workers_that_fit(8, (10.8, 33.9)) == 5          # the machine round perf-w8 ran out on
+    assert pool.workers_that_fit(4, (10.8, 33.9)) == 4
+    assert pool.workers_that_fit(4, (33.0, 33.9)) == 1          # never none: one game is what a round needs to go on
+    if sys.platform == "win32":
+        used, limit = pool.commit_gb()
+        assert 0 < used < limit
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__]))

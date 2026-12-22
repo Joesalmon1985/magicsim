@@ -572,6 +572,8 @@ class PoolWorker:
 
 def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, round_dir: Path) -> None:
     """The round's cells on `max_games` long-lived workers (commander_lab/pool.py), each reusing its engine processes."""
+    from commander_lab.pool import workers_that_fit
+
     (round_dir / "logs").mkdir(exist_ok=True)
     pending = longest_first(cells)
     tries: dict[str, int] = {}
@@ -592,7 +594,11 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
         return True
 
     try:
-        for i in range(min(max_games, MAX_WORKERS, len(pending))):
+        want = min(max_games, MAX_WORKERS, len(pending))
+        fit = workers_that_fit(want)
+        if fit < want:
+            stamp(f"memory: {fit} workers fit, not {want} (commander_lab/pool.py, workers_that_fit)")
+        for i in range(fit):
             workers.append(PoolWorker(i, port_base, round_dir, answers))
             next_job(workers[-1])
         while any(w.job for w in workers):

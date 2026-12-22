@@ -4,6 +4,12 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
+## Speed (22 Dec 2026): read before testing anything
+
+A 24-game round takes 10 minutes, not 23 (`docs/performance/REGISTER.md`). Check a pilot change on recorded games first
+(`scripts/pilot_replay.py <round>`, under 3 minutes, no engine), then boards, then a round; compare rounds with
+`scripts/compare_rounds.py`. The current position of the Sisay work is in `docs/cedh/architecture/AUDIT.md`, "Resume here".
+
 ## State
 
 - **Branch:** `cedh-agent-v1` (pushed). Accepted build: **tp-b10m4** (M4 v1, merged as 86a4d36).

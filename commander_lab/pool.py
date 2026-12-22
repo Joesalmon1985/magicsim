@@ -44,6 +44,37 @@ def fresh_process_state() -> None:
         cache.clear()
 
 
+WORKER_GB = 3.8        # committed at its peak by one worker: server, spectator, bridges and Python (measured, perf-w5)
+RESERVE_GB = 3.0       # left for everything else on the machine
+
+
+def commit_gb() -> tuple[float, float] | None:
+    """(in use, limit) of the memory Windows can promise, RAM and page file together; None elsewhere."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    class Info(ctypes.Structure):
+        _fields_ = [("cb", ctypes.c_ulong), *((n, ctypes.c_size_t) for n in (
+            "total", "limit", "peak", "phys", "avail", "cache", "ktotal", "kpaged", "knonpaged", "page")),
+            *((n, ctypes.c_ulong) for n in ("handles", "processes", "threads"))]
+
+    i = Info()
+    i.cb = ctypes.sizeof(i)
+    if not ctypes.windll.psapi.GetPerformanceInfo(ctypes.byref(i), i.cb):
+        return None
+    return i.total * i.page / 2**30, i.limit * i.page / 2**30
+
+
+def workers_that_fit(wanted: int, commit: tuple[float, float] | None = None) -> int:
+    """At most `wanted` workers, as many as the machine can promise memory to, at least one. Eight on a 34 GB limit ran it
+    out: six of 24 games died with their servers, and any other program could have (round perf-w8)."""
+    commit = commit or commit_gb()
+    if commit is None:
+        return wanted
+    return max(1, min(wanted, int((commit[1] - commit[0] - RESERVE_GB) / WORKER_GB)))
+
+
 def session_key(cfg: Any) -> str:
     """What a session was started with: a job with the same key can use it."""
     return json.dumps({"seats": sorted(s.name for s in cfg.seats), "perf": asdict(cfg.perf),

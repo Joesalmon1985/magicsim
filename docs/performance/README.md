@@ -6,6 +6,9 @@ Programme brief: [`docs/briefs/xmage-performance-v1.md`](../briefs/xmage-perform
 (gitignored; the run ids are given so the tables can be regenerated). No LLM was used: every seat is the
 Generalist agent, and the audit counts zero LLM requests in every benchmark run.
 
+**December 2026, the cEDH rounds: see [REGISTER.md](REGISTER.md)** (2.3x on the 24-game round; how to test a pilot change, smallest check first). What follows is the
+earlier programme.
+
 **Headline.** On the same seeded games, the optimised architecture completes **2.95x** as many games per
 hour as the original with one game at a time (86.4 against 29.3), and **4.65x** at its best concurrency (136
 games/h at 4 concurrent games). CPU per game is 83 CPU-seconds against 284, and memory per concurrent game

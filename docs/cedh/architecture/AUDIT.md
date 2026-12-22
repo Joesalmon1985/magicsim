@@ -885,6 +885,9 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
   with a filter), then RogThras. Gate after each.
 
 ### Resume here (21 Dec 2026, 23:30: finishing the Sisay step; stopped by the owner for the night)
+**Update, 22 Dec 2026:** the performance work (`docs/performance/REGISTER.md`) came in between and changed no pilot's play. This worktree's engine (b16) now
+also has patches 0018 and 0019 and its code needs them; the live engine stops at 0017. `scripts/pilot_replay.py` checks a pilot change
+against recorded games without the engine. The steps below stand as they were.
 Code on wip/arch-mig. Steps of the Sisay finishing brief, where each stands:
 * **1. Deploy 0017: done at about 22:56, smoke NOT run.** `scripts/setup.ps1` from this worktree applied 0017 to
   `CommanderAILab/upstream/mage-bench`, rebuilt the patched modules, installed them into `~/.m2` and doctor passed. No java or python process
