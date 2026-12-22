@@ -1015,4 +1015,4 @@ def _float_step(b: Any, pid: str, entry: str, colour: str, why: str) -> Any:
     p = b.perms.get(str(pid))
     name = p.name if p is not None else pid
     return rog.Step("float", {"id": f"mana:{pid}", "name": name}, rog.Payment([], [], Counter(), set(), [colour]),
-                    f"{name}'s {colour} floats before {why}", ability="add {" + colour.lower() + "}" if ":" in str(entry) else "")
+                    f"{name}'s {colour} floats before {why}", ability="add {" + colour.lower() + "}" if ":" in str(entry) else "add")

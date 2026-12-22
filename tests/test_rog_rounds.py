@@ -149,8 +149,9 @@ def test_a_filter_is_fed_with_colourless():
 
 
 def test_squirrel_girls_own_mana_floats_first():
-    got = play("board-rs02-18")
-    assert got[-1][1].params["choice"].startswith("mana:"), got[-1][1].rationale
+    got = play("board-rs02-19")                 # and of her two abilities the mana one is picked
+    assert got[-2][1].params["choice"].startswith("mana:"), got[-2][1].rationale
+    assert got[-1][1].params["choice"] == "1", got[-1][1].rationale
 
 
 def test_nothing_is_cast_over_our_own_trigger_with_the_kill_in_hand():
@@ -166,3 +167,16 @@ def test_a_large_x_draw_is_not_cast_into_a_small_library():
     assert combat.empty_library(SPEC, ctx)
     ctx.view.me.library_size = 60
     assert not combat.empty_library(SPEC, ctx)
+
+
+def test_colourless_mana_does_not_count_as_squirrel_mana():
+    """rs06 row 7: with Ancient Tomb ten mana, four of it colourless: the third activation could not be paid, so the land alone is
+    no engine; Dryad Arbor or Chatterstorm with it is."""
+    _name, d = play("board-rs06-7")[-1]
+    assert "land Ancient Tomb; 1 positions" not in d.rationale, d.rationale
+
+
+def test_a_thin_dig_casts_the_creatures_it_drew():
+    """rs05: one mana an iteration, and Marwyn, Formidable Speaker and Training Grounds stayed in hand for a thousand decisions."""
+    _name, d = play("board-rs05-dig")[-1]
+    assert "during the dig" in d.rationale, d.rationale

@@ -582,15 +582,26 @@ def squirrel_runs(b: Board) -> tuple[bool, str]:
     return _squirrels_run(b, b.mana_total(creature_ability=True) + earth_mana(b), max(1, b.squirrels))
 
 
-def _squirrels_run(b: Board, m: int, s: int) -> tuple[bool, str]:
+def green_total(b: Board) -> int:
+    """How much of ``mana_total`` can be green."""
+    return b.pool["G"] + sum(max((sum("G" in u.colors for u in _usable(t.units, True, False)) for t in opts), default=0)
+                             for opts in b.taps.values())
+
+
+def _squirrels_run(b: Board, m: int, s: int, spent: int = 0) -> tuple[bool, str]:
+    """``m``: the mana for it, ``spent`` green of ours already used. Each activation needs three green, and Sol Ring pays one
+    generic of it (bench r11rog rs06: ten mana, four of it colourless, stopped at the third activation)."""
     each, cost = token_yield(b), 3 if reduced(b) else 4
+    green = min(m, green_total(b) + earth_mana(b) - spent)
+    other = m - green
     for _ in range(12):
         if s >= 64:
             return True, ""
-        if m < cost:
+        off = min(other, cost - 3)
+        if green < cost - off:
             return False, f"{b.squirrels} Squirrels and {b.mana_total(creature_ability=True)} untapped mana: " \
                           "Squirrel Girl's activations stop before the Squirrels pay for them"
-        m, s = m - cost + each * s, 2 * s
+        green, other, s = green - (cost - off) + each * s, other - off, 2 * s
     return True, ""
 
 
@@ -668,7 +679,7 @@ def own_float(b: Board, name: str, cost: str) -> "Step | None":
     colours = set().union(*(u.colors for u in t.units)) if t is not None and t.units else {"G"}
     colour = "G" if "G" in colours else sorted(colours)[0]
     return Step("float", {"id": f"mana:{q.id}", "name": q.name}, Payment([], [], Counter(), set(), [colour]),
-                f"float {q.name}'s own mana before its ability", ability="add" if ":" in entry else "")
+                f"float {q.name}'s own mana before its ability", ability="add one mana")
 
 
 def earth_step(b: Board) -> "Step | None":
@@ -774,7 +785,7 @@ def chatter_kick(b: Board) -> Step | None:
     if p is None:
         return None
     m = b.mana_total(creature_ability=True) - 2
-    if not _squirrels_run(b, m, b.squirrels + 1 + b.storm)[0]:
+    if not _squirrels_run(b, m, b.squirrels + 1 + b.storm, 1)[0]:
         return None
     return Step("chatter", c, p, f"Chatterstorm: {b.storm + 1} Squirrels start Squirrel Girl's doubling "
                                  f"({b.squirrels} now, {m} mana after it)")
@@ -1722,18 +1733,19 @@ def bodies_allowed(b: Board, plan: Plan) -> bool:
     return not (b.turn_seconds and _elapsed(b) > b.turn_seconds)
 
 
-def body_step(b: Board, line: str, keep, why: str) -> Step | None:
+def body_step(b: Board, line: str, keep, why: str, helpers: bool = False) -> Step | None:
     """A creature from hand cast with the engine's mana (Joe's Kinnan rule for every deck: 'play all the creatures
     they can saving 2 green for finale'): cheapest first, paid outside the loop's reserve and never by an attacker,
     and only when ``keep(payment)`` says the finisher's reserve is still there; each card tried once a turn. Not a
     goldfish interaction card (Collector Ouphe would switch off our own artifacts), a control-exchange creature
-    (Gilded Drake), an X-cost creature, or the Witness loop's own Witness."""
+    (Gilded Drake), an X-cost creature, or the Witness loop's own Witness. ``helpers``: Training Grounds too, first."""
     from .goldfish import interaction_cards
     inter = interaction_cards()
     tried = b.dig.setdefault("bodies", []) if b.dig is not None else []
     avoid = attacker_ids(b) | x_suspects(b)
-    for h in sorted(b.hand, key=lambda h: (_mv(b, h), h)):
-        if h in tried or h in inter or h in (SNAP, WITNESS) or not _is_creature(b, h):
+    less = [r for r in REDUCERS if helpers and not reduced(b)]
+    for h in sorted(b.hand, key=lambda h: (h not in less, _mv(b, h), h)):
+        if h in tried or h in inter or h in (SNAP, WITNESS) or not (_is_creature(b, h) or h in less):
             continue
         cost = _cost_of(b, h)
         e = (b.catalogue.get(h) if b.catalogue is not None else None) or {}
@@ -1744,7 +1756,7 @@ def body_step(b: Board, line: str, keep, why: str) -> Step | None:
         if p is None or not keep(p):
             continue
         tried.append(h)
-        return Step("body", c, p, f"cast {h} {why}")
+        return Step("body", c, p, f"cast {h} " + ("during the dig: abilities cost less" if h in less else why))
     return None
 
 
@@ -2016,11 +2028,13 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
         if b.library_size <= floor:
             return f"the library is down to {b.library_size}: no more Thrasios draws"
         keep = engine_reserve(b, line)
-        if (plan.then and line in CRADLE_LINES and engines_net(b, line) < 3) or plan.bodies:
+        # one mana an iteration is some twenty decisions a draw (bench r11rog rs05: 1000 decisions, five creatures and
+        # Training Grounds held): there the first dig too
+        if line in CRADLE_LINES and engines_net(b, line) < (3 if plan.then else 2) or plan.bodies:
             # a cheap creature from the drawn cards raises Gaea's Cradle's N, so every later draw costs fewer
             # iterations (bodies are the kill's next step anyway)
             bs = body_step(b, line, lambda p: sum(p.pool.values()) >= keep and loop_survives(b, line, p),
-                           "during the dig: Gaea's Cradle makes one more an iteration")
+                           "during the dig: Gaea's Cradle makes one more an iteration", helpers=True)
             if bs is not None:
                 return bs
         # the loop first while the pool cannot pay a draw (and its opposing taxes); then draws from the pool
