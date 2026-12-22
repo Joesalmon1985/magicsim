@@ -69,7 +69,7 @@ def test_prompt_picks_the_fetch_the_activation_planned(act, prompt, old_plan):
 
 # ---- S2: the land drop first, then the plan's step -----------------------------------------------------------------
 
-@pytest.mark.parametrize("key", ["ae5f-68", "b167-67", "7f9b-92", "c4e2-52", "9b12-94"])
+@pytest.mark.parametrize("key", ["ae5f-68", "b167-67", "7f9b-92", "9b12-94"])
 def test_land_drop_comes_before_other_spells(key):
     """gf ae5f row 68 (Demonic Tutor), b167 row 67 (Colossal Skyturtle), 7f9b row 92 (Gleaming Splendor with Sisay
     castable), c4e2 row 52 (Kinnan), 9b12 row 94 (Loki's Scepter): a spell went before the land and the planner was
@@ -79,6 +79,12 @@ def test_land_drop_comes_before_other_spells(key):
     d, plan = _decide(row)
     assert _picked(row, d).get("action") == "land" and "land drop first" in d.rationale, d.rationale
     assert plan["next"] == f"cast {SISAY}", plan
+
+
+def test_land_drop_comes_first_in_the_old_plan(old_plan):
+    """c4e2 row 52, the search planner alone. The exact-board plan has a line a turn sooner that gives the only land to Mox
+    Diamond (test_sis_mana_makers: two turns, three with the land played first)."""
+    test_land_drop_comes_before_other_spells("c4e2-52")
 
 
 def test_fetch_land_is_cracked_when_the_plans_cast_needs_it():
