@@ -35,7 +35,7 @@ def role(jfr: Path, tool: Path) -> str:
     out = subprocess.run([str(tool), "summary", str(jfr)], capture_output=True, text=True, timeout=120).stdout
     res = subprocess.run([str(tool), "print", "--events", "jdk.JVMInformation", str(jfr)], capture_output=True,
                          text=True, timeout=120).stdout
-    for key, name in (("mage.server.Main", "server"), ("ObserverMain", "spectator"), ("BridgeClient", "bridge"),
+    for key, name in (("mage.server.Main", "server"), ("ObserverMain", "spectator"), ("BridgeClient", "bridge"), ("MultiSeatBridge", "bridge"),
                       ("DeckCheck", "deckcheck")):
         if key in res:
             return name
@@ -157,7 +157,7 @@ def main() -> int:
                     cmdline = " ".join(k.cmdline())
                 except psutil.Error:
                     continue
-                if not any(key in cmdline for key in ("mage.server.Main", "ObserverMain", "BridgeClient")):
+                if not any(key in cmdline for key in ("mage.server.Main", "ObserverMain", "BridgeClient", "MultiSeatBridge")):
                     continue
                 subprocess.run([str(jcmd), str(k.pid), "JFR.dump", f"filename={out_dir / f'{k.pid}-dump.jfr'}"],
                                capture_output=True, timeout=60)
