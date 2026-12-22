@@ -114,14 +114,16 @@ def offering(spec: Any, ctx: Context, s: AState, V: Any) -> list[Recommendation]
     return [spec.rec({"choice": choice_key(c)}, 24.0, f"{BODY} {body} is the sacrifice that pays for {engines[0]} next turn", csi_level=5)]
 
 
-def imprint(spec: Any, ctx: Context, s: AState, names: list[str]) -> list[Recommendation]:
+def imprint(spec: Any, ctx: Context, s: AState, names: list[str], meant: str | None = None) -> list[Recommendation]:
     """Chrome Mox in a race exiles a counter or a shield, which does nothing here, before a card that does something; of those
-    the one whose colours our mana lacks most (tr-r11e fresh-10: Faerie Mastermind went, Culling the Weak's creature)."""
+    the one whose colours our mana lacks most (tr-r11e fresh-10: Faerie Mastermind went, Culling the Weak's creature).
+    `meant`, the card the cast was valued with, stays when none of them gives colours as good."""
     from .goldfish import interaction_cards, shield_cards
     dead = interaction_cards() | shield_cards()
-    fit = {n: colour_fit(replace(s, sources=s.sources + (Src("Chrome Mox", cols),)))
-           for n in sorted(set(names)) if n in dead and (cols := colours_of(n, ctx.catalogue))}
-    if not fit:
+    fits = {n: colour_fit(replace(s, sources=s.sources + (Src("Chrome Mox", cols),)))
+            for n in sorted(set(names)) if (cols := colours_of(n, ctx.catalogue))}
+    fit = {n: f for n, f in fits.items() if n in dead}
+    if not fit or max(fit.values()) < fits.get(meant, 0.0) - 1e-9:
         return []
     n = max(fit, key=lambda n: (fit[n], -card_cost(n, ctx.catalogue).total, n))
     c = next(c for c in ctx.choices if str(c.get("name")) == n)

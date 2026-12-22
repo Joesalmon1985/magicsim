@@ -82,6 +82,15 @@ def test_with_no_dead_card_the_plan_chooses_the_bottom():
 def test_chrome_mox_imprints_the_counter():
     name, d, _ag = _play(ROWS["imprint"])
     assert name == "Swan Song", d.rationale
+    # with the cast before it, which was valued with Faerie Mastermind as the card to exile (tr-trybf-15 fresh-10)
+    name, d, _ag = _play(ROWS["imprint-cast"])
+    assert name == "Swan Song", d.rationale
+    # the card meant stays when the counter's colour is worth less to our mana
+    s = AState(hand=("Swan Song", "Demonic Tutor"), sources=(Src("Tundra", "WU", land=True),), library=LIB, library_size=80)
+
+    class Ctx:
+        catalogue, choices = CAT, []
+    assert bf_board.imprint(None, Ctx, s, ["Swan Song", "Demonic Tutor"], "Demonic Tutor") == []
 
 
 def test_with_no_counter_the_imprint_is_left_to_the_others():

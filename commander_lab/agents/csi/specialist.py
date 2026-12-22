@@ -359,7 +359,11 @@ class CsiSpecialist(Specialist):
             if self.p("csi_goldfish", 0) and not s.deck and msg == "select a nonartifact, nonland card" \
                     and any(p.name == "Chrome Mox" for p in ctx.view.me.battlefield):
                 # (the engine lists cards it does not name too: only those of our hand count)
-                return self._planned_card(ctx, names) or bf_board.imprint(self, ctx, s, [n for n in names if n in s.hand])
+                planned = self._planned_card(ctx, names)
+                if planned and csi.base.win_now.won:
+                    return planned
+                meant = self._pending(ctx)[1] if planned else None
+                return bf_board.imprint(self, ctx, s, [n for n in names if n in s.hand], meant) or planned
             if all(n in s.graveyard for n in names) and "exile" in msg:
                 return self._lose_from(ctx, csi, "graveyard")
             if "from your graveyard" in msg:
