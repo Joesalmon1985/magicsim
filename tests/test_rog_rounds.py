@@ -394,3 +394,90 @@ def test_a_failed_payment_is_still_tried_again():
         assert name == "Finale of Devastation" and "retry" in d.rationale, d.rationale
     finally:
         del ROWS["alone"]
+
+
+# ---- tr-r11e: blocks, Earthcraft, the army ------------------------------------------------------------------------------
+
+def _changed(key, change):
+    """The rows of ``key`` replayed after ``change(row, my seat, opponents)``: the last decision."""
+    rows = json.loads(json.dumps(ROWS[key]))
+    board = rows[-1]["observation"]["board"]
+    change(rows[-1], next(s for s in board if s.get("is_you")), [s for s in board if not s.get("is_you")])
+    ROWS["alone"] = rows
+    try:
+        return play("alone")[-1]
+    finally:
+        del ROWS["alone"]
+
+
+def test_a_piece_of_the_lines_does_not_trade_in_a_block_we_do_not_need():
+    """fresh-12: at 39 life Samut blocked a 2/2 and both died; the block prompt has to reach RogThras's own rule."""
+    _n, d = play("r11e-fresh-12-40")[-1]
+    assert d.params.get("choice") == "no" and "a piece of" in d.rationale, d.rationale
+
+
+@pytest.mark.parametrize("life,extra", [(12, 0), (3, 0), (39, 30)])
+def test_a_block_that_life_needs_is_still_made(life, extra):
+    """Low life, or what the other opponents' creatures could add before our turn."""
+    def change(_row, me, opps):
+        me["life"] = life
+        if extra:
+            next(p for o in opps for p in o["battlefield"] if p["name"] == "Kinnan, Bonder Prodigy")["power"] = str(extra)
+    _n, d = _changed("r11e-fresh-12-40", change)
+    assert d.params.get("blockers", "").startswith("p29:"), d.rationale
+
+
+def test_commander_damage_counts_before_a_block_is_refused():
+    def change(row, _me, opps):
+        tymna = next(p for o in opps for p in o["battlefield"] if p["name"] == "Tymna the Weaver")
+        tymna["is_commander"] = True
+        tymna.setdefault("rules", []).append("Commander did 19 combat damage to player RogThras.")
+    _n, d = _changed("r11e-fresh-12-40", change)
+    assert d.params.get("blockers", "").startswith("p29:"), d.rationale
+
+
+def test_a_recorded_block_for_survival_stands():
+    _n, d = play("r10c-seen-09-44")[-1]
+    assert d.params.get("blockers") == ROWS["r10c-seen-09-44"][0]["decision"]["blockers"], d.rationale
+
+
+def test_another_decks_block_prompt_falls_through_to_the_committee():
+    from commander_lab.agents.csi import coordinator
+    from commander_lab.agents.csi.specialist import CsiSpecialist
+    ctx = SimpleNamespace(kind="blockers", choices=[], csi_model_enabled=False, csi_deck=("Sisay", ("Sisay, Weatherlight Captain",)),
+                          memory=SimpleNamespace())
+    assert [name for _o, name, _f, _g in coordinator._chain(CsiSpecialist(), ctx)] == ["rog_lines"]
+    assert coordinator.prompt(CsiSpecialist(), ctx) == []
+    ag = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001-basic-goldfish.toml"))
+    cmd, dl = deck_lines("sisay")
+    row = ROWS["r11e-fresh-12-40"][0]
+    ag.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name="RogThras", commander=" + ".join(cmd), decklist=dl))
+    q = _replay(row)
+    q.player_name, q.seq = "RogThras", 0
+    d = ag.decide(q)
+    assert d.params == {"blockers": row["decision"]["blockers"]} and "rog lines" not in d.rationale, d.rationale
+
+
+def test_earthcraft_pays_for_a_creature_mana_grant():
+    """fresh-03: one colourless floats, Rograkh is idle, and Cryptolith Rite stayed in hand."""
+    name, d = play("r11e-fresh-03-17")[-1]
+    assert name == "Earthcraft" and "for Cryptolith Rite" in d.rationale, d.rationale
+
+
+def test_earthcraft_is_not_used_for_what_it_cannot_complete():
+    def change(_row, me, _opps):
+        me["mana_pool"] = {}                    # {G} from Rograkh alone does not pay {1}{G}
+    assert _changed("r11e-fresh-03-17", change)[0] == "no"
+
+
+def test_the_army_is_found_past_the_engines():
+    """fresh-12 round 4: Squirrel Girl, three untaps of Gaea's Cradle, a Witness for Samut and seven plays more, all this turn."""
+    name, d = play("r11e-fresh-12-82")[-1]
+    assert name == "Green Sun's Zenith" and "set-up for attack" in d.rationale, d.rationale
+
+
+def test_no_army_without_haste_in_reach():
+    def change(_row, me, _opps):
+        me["graveyard"] = [c for c in me["graveyard"] if not c["name"].startswith("Samut")]
+        me.setdefault("exile", []).append({"name": "Samut, Hazoret's Champion"})
+    assert "set-up for attack" not in _changed("r11e-fresh-12-82", change)[1].rationale

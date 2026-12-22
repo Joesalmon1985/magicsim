@@ -254,6 +254,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
         if kind in ("amount", "choose_ability"):
             return [("sisay_dev", "sisay_dev", spec._sisay_dev, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False)]
+        if kind == "blockers":
+            return [("rogthras", "rog_lines", spec._rog_lines, False)]
         if kind == "multi_amount":
             return [("sisay_convert", "sisay_convert", spec._sisay_convert, False),
                     ("sisay_dev", "sisay_dev", spec._sisay_dev, False)]

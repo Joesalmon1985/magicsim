@@ -176,3 +176,42 @@ def test_crop_rotation_keeps_the_hands_colours():
     b = S.board_of(p, base(p))
     ids = {x.name: str(x.id) for x in p.bf}
     assert rog.crop_gives(b, CRADLE) in (ids["Forest"], ids["Taiga"])
+
+
+# ---- tr-r11e: the army's own search, and lands other than Gaea's Cradle ----------------------------------------------------------------
+
+def test_the_armys_payments_keep_samuts_red():
+    p = position([CRADLE, "Sokenzan, Crucible of Defiance", "Tropical Island", "Sol Ring", OBORO, ROG, THR], ["Green Sun's Zenith"])
+    p.army = True
+    left = [next(x for x in q.bf if x.name.startswith("Sokenzan")).tapped for _m, q in S._tutors(p)]
+    assert left and not all(left)
+
+
+def test_the_army_search_ends_by_count_and_needs_the_pieces():
+    p = position([CRADLE, "Forest", OBORO, ROG, THR], ["Cloud of Faeries"])
+    assert S.army(p, base(p)) == ([], "", 0)                    # neither Squirrel Girl nor Samut is within reach
+    p = position([CRADLE, "Forest", "Taiga", OBORO, ROG, THR, rog.GIRL], ["Green Sun's Zenith", rog.SAMUT, "Chatterstorm"])
+    assert S.army(p, base(p), (), 3)[2] <= 3
+
+
+def _bent(hand, extra=()):
+    p = position(["Badgermole Cub", "Volcanic Island", "Candelabra of Tawnos", *extra], hand)
+    p.bf = [S.replace(x, is_creature=True, power=1, toughness=1) if x.name == "Volcanic Island" else x for x in p.bf]
+    p._src = None
+    return p
+
+
+def test_candelabra_untaps_an_earthbent_land_in_either_colour():
+    """tr-r11e fresh-07: {U}{G}, {U} into Candelabra, {R}{G}: three mana, and the additional {G} is always green."""
+    got = [q.pool for _m, q in S._untaps(_bent([]))]
+    assert got and all(sum(g.values()) == 1 for g in got) and {c for g in got for c in +g} >= {"G"}
+    flat = position(["Volcanic Island", "Candelabra of Tawnos"])
+    assert not S._untaps(flat)                                  # one mana for one mana is no gain
+
+
+def test_an_engine_through_candelabra_and_an_earthbent_land():
+    p = _bent(["Invasion of Ikoria", "Formidable Speaker", "Swan Song"], [ROG, rog.SHANGCHI, "Lotus Petal", "Lotus Petal"])
+    moves, line, _n = S.solve(p, base(p))
+    assert line == "squirrel_vitality_shangchi" and moves[0].kind == "untap"
+    p = _bent(["Invasion of Ikoria", "Formidable Speaker", "Swan Song"], [ROG, rog.SHANGCHI, "Lotus Petal"])
+    assert S.solve(p, base(p))[0] == []                         # one mana short is not claimed

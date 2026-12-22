@@ -10,6 +10,7 @@ is live the ordinary executor plays the turn. Only the seat's own view is read, 
 from __future__ import annotations
 
 import heapq
+import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -26,9 +27,11 @@ TOKEN = {"name": "Squirrel Token", "types": ["Creature"], "subtypes": ["Squirrel
          "rules": [], "mana_value": 0}
 MAX_NODES = 600                 # positions expanded (a count, so replays repeat exactly)
 MAX_STEPS = 9                   # actions before the engine runs
+ARMY_NODES, ARMY_STEPS = 300, 14        # the second search, for the army that attacks this turn (``army``)
 MAX_PLAYS = 24                  # set-up steps a turn: a plan that keeps moving without arriving is dropped
 PIECES = (rog.GIRL, rog.VITALITY, rog.RITE, rog.SHANGCHI, rog.SAMUT, rog.EARTHCRAFT, rog.OBORO, rog.TALON, rog.CRADLE,
           rog.WITNESS, rog.SNAP)
+ARMY = (rog.GIRL, rog.SAMUT, rog.CRADLE, rog.OBORO, rog.WITNESS)       # what the army that attacks at once is made with
 HELP = (CUB, KINNAN) + rog.REDUCERS         # not pieces: they raise what each creature or activation makes
 
 
@@ -61,6 +64,7 @@ class SetupPos(W.Pos):
     apool: Counter = Counter()
     storm = 0                       # spells of ours cast this turn
     paid_for: dict | None = None    # payments worked out in this search (``_pays``)
+    army = False                    # the second search's position (``army``)
 
     @classmethod
     def of(cls, pos: Any, pool: Any = None, apool: Any = None) -> "SetupPos":
@@ -265,8 +269,13 @@ def _pays(q: Any, cost: str, **kw: Any) -> list:
 def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False) -> list:
     """A few distinct payments: as the payer likes, Gaea's Cradle first (its green floats), and without it."""
     cid = next((str(p.id) for p in q.bf if p.name == rog.CRADLE and not p.tapped), "")
-    out = _pays(q, cost, x=x, legendary=legendary, keeps=("", "{G}{G}", "{U}"))[:2]
-    if cid:
+    if getattr(q, "army", False):                      # Gaea's Cradle waits for more creatures, and Samut's {R} is kept while she is to come
+        red = () if any(p.name == rog.SAMUT for p in q.bf) else ("{R}",)
+        out = _pays(q, cost, x=x, legendary=legendary, exclude=[cid] if cid else [], keeps=red + ("",))
+        out += _pays(q, cost, x=x, legendary=legendary, keeps=red + ("",)) if cid else []
+    else:
+        out = _pays(q, cost, x=x, legendary=legendary, keeps=("", "{G}{G}", "{U}"))[:2]
+    if cid and not getattr(q, "army", False):
         out += _pays(q, cost, x=x, legendary=legendary, exclude=[cid], keeps=("",))[:1]
         out += _pays(q, cost, x=x, legendary=legendary, prefer=[cid], keeps=("",))[:1]
     seen, kept = set(), []
@@ -315,11 +324,22 @@ def _float_first(q: Any, pid: str) -> tuple | None:
     return pid, s.entry, "G" if "G" in s.colours else sorted(s.colours)[0]
 
 
+def _floats_of(q: Any, p: Any) -> list[tuple]:
+    """``_float_first`` in every colour the land may be tapped for (an earthbent Volcanic Island: {U}{G} or {R}{G})."""
+    if p.name == rog.CRADLE:
+        f = _float_first(q, str(p.id))
+        return [f] if f is not None else []
+    got = [s for s in q.sources() if s.key == str(p.id) and not s.cost.total and not s.life and s.units and not s.spend]
+    most = max((s.amount for s in got), default=0)
+    return sorted({(str(p.id), s.entry, c) for s in got if s.amount == most for c in s.units[0]}, key=lambda f: ("GURWBC".index(f[2]), f[1]))[:3]
+
+
 def _floated(q: Any, first: tuple) -> Any:
     t = q.copy()
     src = next(s for s in q.sources() if s.key == first[0] and s.entry == first[1])
     t.tap(first[0])
-    t.pool[first[2]] += src.amount
+    for u in src.units:                 # an additional {G} stays green whatever the first one is
+        t.pool[first[2] if first[2] in u else sorted(u)[0]] += 1
     return t
 
 
@@ -330,7 +350,7 @@ def _mv(q: Any, name: str) -> int:
 def wanted(q: Any) -> set:
     """Library cards a search may usefully take from here."""
     have = {p.name for p in q.bf} | set(q.hand)
-    out = {n for n in PIECES + HELP if n not in have}
+    out = {n for n in (ARMY if getattr(q, "army", False) else PIECES + HELP) if n not in have}
     if rog.VITALITY in have or rog.RITE in have:
         out -= {rog.RITE}
     return out & set(q.lib)
@@ -575,11 +595,17 @@ def _yield(q: Any, p: Any) -> int:
     return max((s.amount - s.cost.total for s in R.perm_sources(_view(q), p, check_tap=False) if not s.spend), default=0)
 
 
+def _best_land(q: Any) -> Any:
+    """The land worth untapping: Gaea's Cradle, or without it the one that makes most (Badgermole Cub's makes two)."""
+    lands = [p for p in q.bf if p.is_land]
+    return next((p for p in lands if p.name == rog.CRADLE), None) or max(lands, key=lambda p: (_yield(q, p), not p.tapped, p.name), default=None)
+
+
 def _oboro(q: Any) -> list[tuple[Move, Any]]:
     """Oboro Breezecaller: a land returned to hand (its mana made first), Gaea's Cradle untapped (its mana made first)."""
     if q.hate.creatures_off or not any(p.name == rog.OBORO for p in q.bf):
         return []
-    cradle = next((p for p in q.bf if p.name == rog.CRADLE), None)
+    cradle = _best_land(q)
     if cradle is None or _yield(q, cradle) < 3:
         return []
     # the land that makes least; with the land drop free, one that can be played again untapped
@@ -593,11 +619,15 @@ UNTAPS = {rog.CANDELABRA: "{1}", rog.MAGUS: "{1}", "Deserted Temple": "{1}", "Mi
           rog.SPEAKER: "{1}"}
 
 
-def _untapping(q: Any, kind: str, name: str, cost: str, target: Any, back: Any = None, by: Any = None) -> list[tuple[Move, Any]]:
+def _untapping(q: Any, kind: str, name: str, cost: str, target: Any, back: Any = None, by: Any = None,
+               before: tuple = ()) -> list[tuple[Move, Any]]:
     """An ability that untaps ``target``, with that land's mana floating first; ``back`` is returned to hand for it."""
-    s, first = q, []
+    ways = _floats_of(q, target) if not target.tapped and target.name != rog.CRADLE else []
+    if len(ways) > 1:
+        return [m for f in ways for m in _untapping(_floated(q, f), kind, name, cost, target, back, by, (f,))]
+    s, first = q, list(before)
     for land in (target, back):
-        if land is not None and not land.tapped:
+        if land is not None and not land.tapped and not any(f[0] == str(land.id) for f in before):
             f = _float_first(s, str(land.id))
             if f is not None:
                 first.append(f)
@@ -628,8 +658,8 @@ def _after(q: Any, p: Any) -> Any:
 
 
 def _untaps(q: Any) -> list[tuple[Move, Any]]:
-    cradle = next((p for p in q.bf if p.name == rog.CRADLE), None)
-    if cradle is None or _yield(q, cradle) < 3:
+    cradle = _best_land(q)
+    if cradle is None or _yield(q, cradle) < (3 if cradle.name == rog.CRADLE else 2):
         return []
     ready = bool({p.name for p in q.bf} & {rog.SHANGCHI, rog.SAMUT})
     out = []
@@ -722,6 +752,21 @@ def _mana(q: Any) -> int:
     return sum(best.values()) + sum(q.pool.values())
 
 
+def follow(q: Any, b: Any, hint: tuple) -> tuple[list, str]:
+    """The moves of ``hint`` (their keys) from here up to the position that is live, or none when they no longer lead to one."""
+    done: list = []
+    for key in hint:
+        got = next(((m, s) for m, s in moves(q) if m.key == key), None)
+        if got is None:
+            break
+        done.append(got[0])
+        q = got[1]
+        line = live(q, b)
+        if line:
+            return done, line
+    return [], ""
+
+
 def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visited: list | None = None
           ) -> tuple[list, str, int]:
     """(the moves that leave an engine running, the engine, positions expanded); no moves when none was found. ``visited``
@@ -731,16 +776,9 @@ def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visite
     pos = SetupPos.of(pos)
     pos.paid_for = {}
     if hint:                                        # the plan of the last decision, while it still works
-        q, done = pos, []
-        for key in hint:
-            got = next(((m, s) for m, s in moves(q) if m.key == key), None)
-            if got is None:
-                break
-            done.append(got[0])
-            q = got[1]
-            line = live(q, b)
-            if line:
-                return done, line, len(done)
+        done, line = follow(pos, b, hint)
+        if line:
+            return done, line, len(done)
     heap: list = [(0.0, 0, Node(pos))]
     seen: set = set()
     nodes = pushed = 0
@@ -769,6 +807,56 @@ def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visite
     return [], "", nodes
 
 
+def lacks_army(q: Any) -> int:
+    return sum(n not in {p.name for p in q.bf} for n in (rog.GIRL, rog.SAMUT, rog.CRADLE))
+
+
+def army(pos: Any, b: Any, hint: tuple = (), max_nodes: int = ARMY_NODES) -> tuple[list, str, int]:
+    """``solve`` for one end only, Squirrel Girl's army with Samut's haste: its lines are longer than an engine's (tr-r11e: a
+    Witness for Samut, three untaps of Gaea's Cradle and five activations, 13 plays), so the first search's limits and its
+    taste for any engine's pieces hide them. It looks for these pieces only, and dives once both are there."""
+    if pos.hate.unknown or pos.hate.creatures_off or not b.lives:
+        return [], "", 0
+    held = set(pos.hand) | set(pos.command)
+    supply = sum(n in ARMY or n in rog.table()[1] for n in held) + (rog.RHYTHM in pos.gy)
+    if lacks_army(pos) > supply or not (rog.SAMUT in held | pos.lib | pos.gy or lacks_army(pos) == 0):
+        return [], "", 0
+    pos = SetupPos.of(pos)
+    pos.army, pos.paid_for = True, {}
+    if hint:
+        done, line = follow(pos, b, hint)
+        if line == "attack":
+            return done, line, len(done)
+    heap: list = [(0.0, 0, Node(pos))]
+    seen: set = set()
+    nodes = pushed = 0
+    while heap and nodes < max_nodes:
+        _f, _i, n = heapq.heappop(heap)
+        k = n.pos.key()
+        if k in seen:
+            continue
+        seen.add(k)
+        nodes += 1
+        if n.moves and lacks_army(n.pos) == 0 and live(n.pos, b) == "attack":
+            return n.moves, "attack", nodes
+        if len(n.moves) >= ARMY_STEPS:
+            continue
+        for m, q in moves(n.pos):
+            if q.key() in seen:
+                continue
+            pushed += 1
+            bodies = sum(p.is_creature for p in q.bf)
+            heapq.heappush(heap, (3.0 * lacks_army(q) + 0.3 * len(n.moves) - 0.35 * min(_mana(q) + _cradle_left(q), 40)
+                                  - 1.5 * math.log2(1 + bodies), pushed, Node(q, n.moves + [m])))
+    return [], "", nodes
+
+
+def _cradle_left(q: Any) -> int:
+    """What Gaea's Cradle makes once more, tapped or not, when something untaps it."""
+    n = {p.name for p in q.bf}
+    return sum(p.is_creature for p in q.bf) if rog.CRADLE in n and n & ({rog.OBORO} | set(UNTAPS)) else 0
+
+
 # ---- the step the seat plays --------------------------------------------------------------------------------------------
 
 def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
@@ -782,8 +870,14 @@ def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) 
     if st["n"] >= MAX_PLAYS or k in st["none"]:
         return None
     visited: list = []
-    plan, line, nodes = solve(pos, b, st["hint"], visited=visited)
+    plan, line, nodes = army(pos, b, st["hint"], 0) if st.get("army") else ([], "", 0)
+    if not plan:
+        plan, line, nodes = solve(pos, b, () if st.get("army") else st["hint"], visited=visited)
+        st["army"] = False
     ctx.rog_seen = visited              # what this decision's search saw, for ``ahead``
+    if not plan:
+        plan, line, more = army(pos, b)
+        st["army"], nodes = bool(plan), nodes + more
     while plan:
         m = plan[0]
         s = _as_step(b, m, pos)

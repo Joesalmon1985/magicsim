@@ -918,6 +918,8 @@ class Plan:
             head = f"digs the deck first, then wins this turn ({self.then} verified)"
         elif self.kind == "dig" and self.finisher == "assemble":
             head = "digs (not a verified win): assembles a finisher"
+        elif self.kind == "setup" and "mana source" in self.reason:
+            head = "develops"
         elif self.kind == "setup" and "next turn" in self.reason:
             head = "prepares an engine for next turn"
         parts = [p for p in (self.line, self.finisher) if p and p != "attack"] or (["attack"] if self.finisher else [])
@@ -2261,6 +2263,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     shielded(ctx)               # The One Ring's turn is remembered from every decision
     correct_view(ctx)
     _note_cast(ctx)
+    if ctx.kind == "blockers" and ctx.p("rog_lines", 1):
+        return keep_from_blocking(spec, ctx)
     recs = _evaluate(spec, ctx)
     if ctx.view.my_turn or not int(ctx.view.me.library_size or 0):
         never = empty_library(spec, ctx)
@@ -2268,6 +2272,62 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
         recs = list(recs) + x_vetoes(spec, ctx) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx)
     return recs
+
+
+BLOCK_LIFE = 10                 # below this the reference pilot chumps: the choice stays its own
+
+
+def line_role(p: Any, target: str = "") -> str:
+    """What a creature of ours is to the deck's lines, read from the line table (``target``: the line now pursued, named first)
+    and its own text; "" for a mere body."""
+    lines = sorted(table()[0].values(), key=lambda ln: ln.id != target)
+    line = next((ln for ln in lines for pc in ln.pieces if p.name in ln.slot_cards(pc)), None)
+    text = " ".join(str(r) for r in p.rules or []).lower()
+    return f"a piece of {line.id}" if line is not None else "the haste of the attack" if "creatures you control have haste" in text \
+        else "a mana multiplier" if CUB_TAP.search(text) or KINNAN_TAP.search(text) else ""
+
+
+def keep_from_blocking(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A deck that races gives up no piece of its lines in a block it does not need (tr-r11e fresh-12: Samut, Hazoret's Champion traded
+    with a 2/2 at 39 life with Nature's Rhythm in hand, and the next turn's attack had no haste). The reference pilot's own blocks,
+    planned without the pieces that would die; only when this attack and then every other opponent's whole board, unblocked, still
+    leave more than ``BLOCK_LIFE`` before our next turn, and no commander comes near 21."""
+    if not ctx.p("csi_goldfish", 0) or not ctx.p("rog_keep_blockers", 1):
+        return []
+    from ..generalist.combat import duel, fighter_from, plan_blocks
+    view, attackers, mine, roles = ctx.view, {}, {}, {}
+    groups = [a for g in view.combat if g.get("defending") in (view.me.name, None) for a in g.get("attackers") or []]
+    for a in groups or view.incoming:
+        attackers.setdefault(str(a.get("id")), fighter_from(view.perms_by_id.get(str(a.get("id"))), a, ctx.valuer, view))
+    target = (ctx.memory.__dict__.get(MEM) or {}).get("target", "")
+    for c in ctx.choices or []:
+        i = choice_key(c)
+        p = view.perms_by_id.get(i)
+        if p is not None and p.is_creature and i not in ctx.memory.bad_blockers.get(view.turn, set()):
+            mine.setdefault(i, fighter_from(p, c, ctx.valuer, view))
+            if line_role(p, target):
+                roles[i] = line_role(p, target)
+    params = {**ctx.config.params, **ctx.profile.params}
+    foes = list(attackers.values())
+    # a plan made with the pieces, to see whether one would die in it: in a double block either may
+    pairs = plan_blocks(view, foes, list(mine.values()), params).pairs if roles and foes else []
+    crowd = Counter(a for _b, a in pairs)
+    lost = [b for b, a in pairs if b in roles and (crowd[a] > 1 or duel(attackers[a], mine[b])[1])]
+    if not lost:
+        return []
+    plan = plan_blocks(view, foes, [f for i, f in mine.items() if i not in roles], params)
+    # what may still come before our turn: every creature of the opponents that is not attacking now (whose turn it is does not
+    # matter: too many counted is the safe side), and what attacks now and could attack again is counted once
+    later = [fighter_from(p, {}, ctx.valuer, view) for o in view.opponents for p in o.battlefield
+             if p.is_creature and str(p.id) not in attackers]
+    if view.me.life - plan.features["incoming_after"] - sum(f.damage for f in later) <= BLOCK_LIFE or any(
+            f.commander and f.commander_damage.get(view.me.name, 0) + f.damage >= 21 for f in foes + later):
+        return []
+    crowd = Counter(a for _b, a in plan.pairs)
+    pairs = [(b, a) for b, a in dict(plan.pairs).items() if "menace" not in attackers[a].keywords or crowd[a] > 1]
+    act = {"blockers": ",".join(f"{b}:{a}" for b, a in pairs)} if pairs else {"choice": "no"}
+    return [spec.rec(act, 60.0, "rog lines: no block that loses " + ", ".join(f"{mine[i].name} ({roles[i]})" for i in lost) +
+                     f": {view.me.life} life is enough until our turn", csi_level=3)]
 
 
 def early_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
@@ -2438,8 +2498,12 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                     return _idle(spec, ctx, b, setup)
         if setup is None:
             _record(ctx, dict({"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind}, **dig_rec))
-            return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan) or land_order(spec, ctx, b))
-        plan = Plan("setup", "", "", "every step of it is payable now" if "[next turn:" not in step_text(setup) else
+            recs = develop(spec, ctx, mem, b, plan)
+            setup = earth_cast(b) if not recs and not plan.line and not _answers_held(ctx) and ctx.p("rog_earth_cast", 1) else None
+            if setup is None:
+                return with_finale_veto(spec, ctx, b, recs or land_order(spec, ctx, b))
+        plan = Plan("setup", "", "", "a mana source from now on" if "[mana:" in step_text(setup) else
+                    "every step of it is payable now" if "[next turn:" not in step_text(setup) else
                     "with the cards now in hand the engine runs next turn")
         mem["plan"] = plan.summary()
     if plan.finisher == "attack":
@@ -3305,6 +3369,38 @@ def body_actions(b: Board, exclude: set[str] = frozenset()) -> list[tuple]:
                 out.append((0 if name == ROGRAKH else 1, 0 if name == ROGRAKH else 2 + 2 * int(b.tax.get(name, 0)),
                             ("body", name, "creatures", c, p, 0)))
     return [a for _, _, a in sorted(out, key=lambda t: (t[0], t[1], t[2][1]))]
+
+
+def earth_cast(b: Board) -> Step | None:
+    """With Earthcraft and a basic Forest every creature makes {G} at once, so one more is a mana source like an elf; and a grant of
+    creature mana gives the colours Earthcraft does not (tr-r11e fresh-03: {C} floating and Rograkh idle, Cryptolith Rite stayed in
+    hand). The next step of the cheapest such cast that this turn's mana, Earthcraft's {G} included, pays in full."""
+    n = earth_mana(b)
+    f = earth_basic(b)
+    if f is None:
+        return None
+    from .goldfish import interaction_cards
+    inter = interaction_cards()
+
+    def fits(h):
+        text = " ".join(str(r) for r in ((b.catalogue.get(h) if b.catalogue is not None else None) or {}).get("rules") or []).lower()
+        return h in (VITALITY, RITE) and not (b.has(VITALITY) or b.has(RITE)) or _is_creature(b, h) and h not in inter and \
+            "exchange control" not in text
+    more = replace(b, pool=b.pool + Counter({"G": n}))
+    for h in sorted((h for h in b.hand if fits(h)), key=lambda h: (not _is_creature(b, h), _mv(b, h), h)):
+        cost = _cost_of(b, h)
+        if not cost or "{X}" in cost or noncreature_ok(b, h):
+            continue
+        p = pay(b, cost)
+        if p is None and pay(more, cost) is not None:
+            step = earth_step(b)
+            if step is not None:
+                step.text += f" for {h} [mana: {h}]"
+                return step
+        c = b.castable(h) if p is not None else None
+        if c is not None:
+            return Step("setup", c, p, f"cast {h} [mana: {h}]")
+    return None
 
 
 def _in_place(b: Board, line: Line, piece: str) -> bool:
