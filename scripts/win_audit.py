@@ -114,7 +114,8 @@ def summarise(row, nxt_sig_row=None):
     if not isinstance(plan, str): plan = json.dumps(plan)
     notes = re.findall(r'"abandoned":"([^"]{0,200})"', plan) + [x for x in re.findall(r'"plan":"([^"]{0,260})"', plan) if re.match(r"verified|digs|abandon|nothing|no line", x)][:2]
     m = TAG.search(rat)
-    return dict(i=int(row["decision_id"].rsplit(":", 1)[1]), turn=row["turn"], mine=row["active_player"] == row["player"], step=row.get("step"),
+    return dict(i=int(row["decision_id"].rsplit(":", 1)[1]) - 1,      # the line index in the seat's file
+                 turn=row["turn"], mine=row["active_player"] == row["player"], step=row.get("step"),
                 dt=row["decision_type"], msg=(row.get("message") or "")[:60], chosen=ch, passed=bool(row.get("is_pass")),
                 acc=row.get("accepted"), err=row.get("engine_error"), inv=len(row.get("invalid_attempts") or []), r=rat[:420],
                 level=(int(m.group(1)), m.group(2)) if m else None, notes=notes, sig=state_signature(row),
@@ -258,7 +259,7 @@ def resolve(args):
         if (d / "decisions").is_dir() and (d / "game.json").exists() and d.resolve() not in seen:
             seen.add(d.resolve()); games.append(d)
     for a in args:
-        for p in (glob.glob(a) or [a]):
+        for p in (glob.glob(a) or glob.glob(f"runs/{a}") or [a]):        # a round's bare name too
             p = pathlib.Path(p)
             if not p.is_dir(): continue
             add(p)

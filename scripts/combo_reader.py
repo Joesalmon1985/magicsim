@@ -225,6 +225,7 @@ class S:
             if "artifact" in s.types(n) and "no_artifact_abilities" in s.tags: continue
             if n == "Deathrite Shaman" and (cycle or not s.land_in_graveyard): continue      # exiles a land card; uses the stack
             if a.get("cost") == "{G}" and not cycle and not s.start_green(p): continue
+            if n == "Mox Opal" and sum("artifact" in s.types(q["name"]) or q["name"] == "Treasure Token" for q in s.bf) < 3: continue      # metalcraft
             u = []
             out_ = a["out"]
             if "luck counter" in a.get("note", "") and not p.get("modified"): out_ = "C"      # Gemstone Caverns: colourless unless it carries its luck counter
@@ -324,6 +325,14 @@ class S:
             if len(units) < generic: return False
             units.sort(key=lambda u: (u != "C", u == "*", len(u))); units = units[generic:]
         s.pay_units = units
+        return True
+
+    def reserve(s, p):
+        """p is tapped for its other ability, so its mana is not spent as well: that many units go (C first, then the least
+        flexible: one spent in their place paid the same generic mana). False when too few are left."""
+        n = len(s.out(p))
+        if len(s.pay_units) < n: return False
+        s.pay_units = sorted(s.pay_units, key=lambda u: (u != "C", u == "*", len(u)))[n:]
         return True
 
     # ---- atoms
@@ -467,8 +476,9 @@ class S:
         if k == "bf": return s.has(v)
         if k == "refresh":              # a tapped rock that untaps for mana (Basalt {3}, Grim {4}): paid once, to start the engine
             return any(p["name"] == v and p["tapped"] for p in s.bf) and s.pay({"Basalt Monolith": "{3}", "Grim Monolith": "{4}"}[v])
-        if k == "untapped": return any(p["name"] == v and not p["tapped"] for p in s.bf)
-        if k == "ready": return any(p["name"] == v and s.ready(p) for p in s.bf)
+        if k in ("untapped", "ready"):
+            p = next((p for p in s.bf if p["name"] == v and (not p["tapped"] if k == "untapped" else s.ready(p))), None)
+            return p is not None and (rule["kind"] == "engine" or s.reserve(p))
         if k == "hand": return v in s.hand
         if k == "gy": return v in s.gy
         if k == "lib": return v in s.lib
@@ -522,6 +532,9 @@ class S:
                 if not t.match(n, f, mv if x == "X" else x if x is not None else 999): continue
                 u = t.clone()
                 cost = r["pay"]
+                if r["name"] == "Transmute Artifact":      # and the mana value difference to the artifact given up, the dearest but the rocks an engine needs
+                    gone = max((t.cards.get(p["name"], {}).get("mv", 0) for p in t.bf if "artifact" in t.types(p["name"]) and "Monolith" not in p["name"]), default=0)
+                    cost += "{%d}" % max(0, mv - gone)
                 if not u.pay(cost, ca, x=mv if x == "X" else 0): continue
                 src = next((h for h in u.hand if h.split(" (")[0] in r["name"]), None)
                 if src: u.hand.remove(src)

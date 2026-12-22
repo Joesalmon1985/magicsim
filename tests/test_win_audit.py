@@ -197,3 +197,34 @@ def test_a_game_the_runner_set_aside_is_not_read(tmp_path):
         (tmp_path / name / "decisions").mkdir(parents=True)
         (tmp_path / name / "game.json").write_text("{}", encoding="utf-8")
     assert [g.name for g in wa.resolve([str(tmp_path)])] == ["20260101-000100-g01-bbbb"]
+
+
+def _k(hand, field, tapped=(), lib_out=()):
+    me = dict(name="Kinnan", life=30, hand=list(hand), graveyard=list(lib_out), exile=[], pool={}, library=80,
+              battlefield=[dict(name=n, tapped=n in tapped, sick=False) for n in field])
+    opp = [dict(name=f"O{i}", life=40, hand=[], graveyard=[], exile=[], pool={}, library=80, battlefield=[]) for i in range(3)]
+    return me, opp, dict(mine=True, phase="main1", land_drop=False, round=4)
+
+
+def test_mox_opal_needs_three_artifacts():
+    field = ["Kinnan, Bonder Prodigy", "Mox Opal", "Island"]
+    c = cat("kinnan")
+    assert len(cr.S(c, *_k((), field)).pay_units) == 1
+    assert len(cr.S(c, *_k((), field + ["Springleaf Drum", "Treasure Vault"])).pay_units) == 6      # Vault is a land: 1 + 2 + 2 + 1
+
+
+def test_transmute_artifact_charges_the_mana_value_difference():
+    # Mox Amber is given up for Basalt Monolith: {U}{U} and {3}
+    c, rule = cat("kinnan"), next(r for r in cat("kinnan")["rules"] if r["id"] == "K-T11")
+    basalt = lambda st: any("Basalt Monolith" in line for o in cr.S(c, *st).try_rule(rule)[0] for line in o.line)
+    short = ["Kinnan, Bonder Prodigy", "Mox Amber", "Island", "Island"]
+    assert not basalt(_k(("Transmute Artifact",), short))
+    assert basalt(_k(("Transmute Artifact",), short + ["Island"]))
+
+
+def test_a_source_that_paid_is_not_tapped_again():
+    c = cat("kinnan")
+    st = cr.S(c, *_k((), ["Kinnan, Bonder Prodigy", "Treasure Vault", "Island"]))
+    rule = next(r for r in c["rules"] if r["id"] == "K-C2")
+    assert st.clone().atom("untapped:Treasure Vault", rule)
+    assert st.pay("{2}") and not st.atom("untapped:Treasure Vault", rule)
