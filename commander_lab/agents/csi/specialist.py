@@ -30,7 +30,7 @@ from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SAC
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_model
+from . import bf_board, bf_model
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -204,7 +204,10 @@ class CsiSpecialist(Specialist):
         if ctx.kind in ("attackers", "attack_target"):
             # kill-the-table split (combat.py): both pilot configs, goldfish and interactive
             from . import combat
-            return combat.evaluate(self, ctx) + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
+            split = combat.evaluate(self, ctx)
+            if not split and self.p("csi_goldfish", 0):
+                split = bf_board.spread(self, ctx)      # Tymna draws for each opponent hit
+            return split + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
         if ctx.kind == "priority":
             from . import combat
             hold = combat.evaluate(self, ctx)           # a lethal attack is under way: nothing before its damage
@@ -686,8 +689,11 @@ class CsiSpecialist(Specialist):
             # not an option but the price of our own spell: refused, the cast is undone and offered again (tr-r11 fresh-01,
             # fresh-02: Crop Rotation cast eight times for nothing). The land we miss least, a tapped one before others
             tapped = {p.name for p in ctx.view.me.battlefield if p.tapped}
+            makes = {x.name: (x.amount, len(x.colours)) for x in s.sources + s.tapped}
+            if CRADLE in names:
+                makes[CRADLE] = (max(s.creatures, makes.get(CRADLE, (0, 0))[0]), 1)
             n = max(sorted(set(names)), key=lambda n: (round(V.value(_without(s, n, "battlefield"), horizon=True).value, 3),
-                                                       n in tapped))
+                                                       n in tapped, tuple(-x for x in makes.get(n, (0, 0)))))
             c = next(c for c in ctx.choices if _name(c) == n)
             return [self.rec({"choice": choice_key(c)}, 200.0, f"sacrifice {n}: the cost of {spell}", csi_level=2)]
         keep = V.value(s, horizon=True).value
@@ -2389,8 +2395,32 @@ class CsiSpecialist(Specialist):
         spells = [x for x in seen if x[0] >= since]
         if spells:
             return []
+        if self.p("csi_goldfish", 0) and not self._upkeep_costs_a_play(ctx, msg):
+            # an opponent's first spell is still to come, and the mana has no other use (tr-r11 fresh-07: two cards missed)
+            return [self.rec({"choice": "yes"}, 60.0, "Mystic Remora: the mana has no other use this turn", csi_level=4)]
         return [self.rec({"choice": "no"}, 300.0, f"Mystic Remora: no opponent noncreature spell seen since it came in "
                          f"(turn {since}): its upkeep buys no cards", csi_level=4)]
+
+    def _upkeep_costs_a_play(self, ctx: Context, msg: str) -> bool:
+        """Paying the {N} of `msg` now leaves a play of this turn (a card in hand, a commander, the land drop counted) unpaid."""
+        s = getattr(getattr(ctx, "csi", None), "state", None)
+        n = re.match(r"pay \{(\d+)\}", msg)
+        if s is None or n is None:
+            return True
+        from .goldfish import interaction_cards, shield_cards
+        idle = interaction_cards() | shield_cards() | {ORACLE, *FINISHER_ONLY}         # nor a win piece on its own
+        paid = pay(s, parse("{%s}" % n.group(1)))
+        if paid is None:
+            return True
+        cat = ctx.catalogue
+        costs = {h: card_cost(h, cat) for h in s.hand if "Land" not in card_types(h, cat) and h not in idle}
+        costs.update({c: parse(_commander_cost(ctx, c)) for c in ctx.view.me.commanders or [] if c not in s.battlefield})
+
+        def castable(x: AState) -> set[str]:
+            x = replace(x, sorcery=True, main=True, land_drop=True)
+            after = [x] + [y for a in actions(x, cat, set()) if a.kind == "land" and (y := apply(x, a, cat)) is not None]
+            return {c for c, cost in costs.items() if any(pay(y, cost) is not None for y in after)}
+        return castable(s) != castable(paid)
 
     def _station_step(self, ctx: Context, s: AState) -> list[Recommendation]:
         """The Breach + Grinding Station loop's executor (model.station_loop_ready): with our stack empty in our main
@@ -2866,6 +2896,16 @@ class CsiSpecialist(Specialist):
         return [self.rec(key, 22.0, f"Necropotence: pay 1 life for card {paid + 1} of {cap} (life {s.life}, floor "
                          f"{floor:g}; {window}); no win this turn, the cards arrive at our end step", csi_level=5)]
 
+    def _without_long_shot(self, V, s: AState, val, a: Act | None, horizon: bool):
+        """A win this turn through Rain of Filth that fails too often is one the pilot will not play (_rain_long_shot): a step
+        towards it is worth what it brings without it (tr-r10b fresh-06, tr-r11 seen-06: Diabolic Intent sacrificed Tymna for
+        Ad Nauseam at risk 0.98, and Rain was then never cast)."""
+        w = val.win_now
+        if not w.won or w.risk <= self.p("csi_rain_risk", 0.35) or a is not None and a.card == RAIN \
+                or not any(x.card == RAIN for x in w.acts):
+            return val
+        return V.value(replace(s, hand=tuple(h for h in s.hand if h != RAIN)), horizon=horizon)
+
     def _deploy_rock(self, ctx: Context, base, base_v: float, scored, margin: float,
                      own_stack: bool) -> list[Recommendation]:
         """The next-turn horizon values passing as if the turn's mana rocks were cast before it ends
@@ -2970,7 +3010,7 @@ class CsiSpecialist(Specialist):
             if a.target == "pile" and not s.deck:
                 val, nxt = _pile_worth(V, s, a, cat, horizon, best_of[i][0] if i in best_of else None)
             else:
-                val = V.value(nxt, horizon=horizon)
+                val = self._without_long_shot(V, nxt, V.value(nxt, horizon=horizon), a, horizon)
             valued.append((i, c, a, nxt, val, val.value))
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
@@ -3092,6 +3132,11 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
         out.extend(self._deploy_rock(ctx, base, base_v, scored, margin, own_stack))
+        if not base.win_now.won and not own_stack and not any(v - base_v >= margin for v, *_ in scored):
+            out.extend(bf_board.tutor_land(self, ctx, s, scored))
+        if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6 and \
+                not any(v - base_v >= margin for v, *_ in scored):
+            out.extend(bf_board.bodies(self, ctx, s, _commander_cost(ctx, bf_board.TYMNA)))
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
         endorsed = {id(c) for v, c, _a, _val in scored if v >= win_v or v - base_v >= margin}
         early = ctx.view.my_turn and (ctx.view.step or "") in ("UPKEEP", "DRAW") and not base.win_now.won
@@ -3465,7 +3510,8 @@ class CsiSpecialist(Specialist):
             # missed the shortlist, and Ad Nauseam, a 'win' at risk 0.975 worth 40 against Grinding Station's 108,
             # was taken; the line's lock then vetoed it)
             shortlist.append(planned)
-        full = {n: V.value(_after_pick(s, n, kind), horizon=True) for n in shortlist}
+        full = {n: self._without_long_shot(V, x, V.value(x, horizon=True), None, True)
+                for n, x in ((n, _after_pick(s, n, kind)) for n in shortlist)}
         if not s.deck and full and not any(v.win_now.won or v.p_next >= 0.5 for v in full.values()):
             far = _far_values(V, [(_after_pick(s, n, kind), v) for n, v in full.items()], self.p("csi_far_nodes_pick", 24000))
             if far is not None:
@@ -3676,6 +3722,8 @@ ROLE_WORTH = {"oracle": 10, "oracle_partner": 10, "breach": 9, "led": 9, "brain_
 
 BREACH_CARD = "Underworld Breach"
 CAVERNS = "Gemstone Caverns"
+CRADLE = "Gaea's Cradle"
+RAIN = "Rain of Filth"
 NECRO_HAND_MAX = 20                     # the hand Necropotence may pay for (Joe, 16 Dec: 15 to 20, life not below 10)
 
 

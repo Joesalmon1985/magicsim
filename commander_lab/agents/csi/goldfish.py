@@ -50,6 +50,7 @@ from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
 from .arbiter import level_of
+from .bf_board import BODY
 
 REGISTRY_CATEGORIES = ("counterspell", "redirect", "targeted_removal", "mana_land_removal", "stax")
 KNOWLEDGE_ADVISERS = ("counterspell", "redirect", "bounce", "hate_creature")
@@ -109,6 +110,8 @@ def goldfish_vetoes(choices: list[dict[str, Any]], recs: list[Recommendation], s
         if r.score > 0 and r.specialist != "stack" and (level_of(r) in (1, 3) or
                                                          (level_of(r) == 2 and r.specialist in LINE_SPECIALISTS)):
             supported.add(r.key)
+        elif r.score > 0 and r.specialist == "csi" and str(r.reason).startswith(BODY):
+            supported.add(r.key)                 # cast as a creature, not as interaction (bf_board.bodies)
     out: list[Recommendation] = []
     seen: set[str] = set()
     for r in recs:
@@ -236,7 +239,7 @@ def install_goldfish_staple(player) -> None:
 
 
 CHANNEL_CREATURES = ("Colossal Skyturtle",)
-DEV_PREFIXES = ("sisay dev:",)            # a development plan's own reason (sisay_dev: Skyturtle returns Mount Doom)
+DEV_PREFIXES = ("sisay dev:", BODY)      # a development plan's own reason (sisay_dev: Skyturtle returns Mount Doom)
 
 
 def goldfish_channel_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[Recommendation]:

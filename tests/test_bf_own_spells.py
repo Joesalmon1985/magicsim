@@ -41,6 +41,7 @@ def pilot(monkeypatch):
 def test_a_sacrifice_that_is_the_cost_is_paid(pilot, key):
     name, d = pilot(ROWS[key])
     assert "Land" in S.card_types(name, CAT) and "the cost of Crop Rotation" in d.rationale
+    assert name != "Gaea's Cradle"              # among lands the plan values alike, the one that makes least
 
 
 def test_only_a_cost_is_a_cost():
