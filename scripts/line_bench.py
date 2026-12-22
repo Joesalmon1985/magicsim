@@ -16,7 +16,7 @@ Scenario file:
     line = "oracle_consultation"       # the catalogue line it tests (docs/cedh/<deck>/lines.md)
     level = 1                          # brief levels 1-7, or 0 for a bug or interaction scenario
     expect = "win"                     # win: win within own_turns | lose_not: the pilot must not lose | setup
-    own_turns = 1
+    own_turns = 1                      # 0: before its own first turn (then first = "<seat>" names who starts)
     note = "all pieces and mana ready"
     [position.BlueFarm]                # any seat by name; the pilot's seat starts and skips its first draw
     hand = ["Thassa's Oracle", "Demonic Consultation"]
@@ -148,8 +148,9 @@ def position_text(sc: dict, pilot: str) -> str:
         if seat != pilot:
             pos = _bodies(pos, seat)
         lines.append(f"[{seat}]")
-        if seat == pilot:
+        if seat == sc.get("first", pilot):
             lines.append("start = yes")
+        if seat == pilot:
             lines.append("skip_draw = " + ("no" if pos.get("draw_first") else "yes"))
         for key in ("life", "hand", "battlefield", "tapped", "graveyard", "exile", "library_top"):
             if key not in pos:
@@ -186,7 +187,7 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
     for seat, path in seat_decks(scenarios, pilot, out_dir).items():
         old = next(d for d, n in PILOT.items() if n == seat)
         text = text.replace(f'"decks/benchmark/cedh-pod-v1/{old}.txt"', json.dumps(path))
-    limit = max(int(sc.get("own_turns", 1)) for sc in scenarios)
+    limit = max(1, *(int(sc.get("own_turns", 1)) for sc in scenarios))
     head = ("[game]\n"
             f"max_turns = {4 * limit}\n"
             f"max_decisions_per_seat = {max_decisions}\n"

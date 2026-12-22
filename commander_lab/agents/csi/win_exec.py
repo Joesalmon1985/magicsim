@@ -26,6 +26,7 @@ from . import modules as M
 from . import resources as R
 from . import win_loops
 from . import win_search as W
+from .win_deckout import NOTHING, gives_flash
 
 TAPS_A_LOOP = 3                 # bridge decisions one engine cycle takes: tap, untap, let the untap resolve
 WAIT, ACT = "wait", "act"
@@ -269,7 +270,7 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     if q.pool.get("C", 0) < pay.need:
         a = tick(ctx, q, pay.need, first)
         return (a, "") if a is not None else (None, "the engine cannot be turned over")
-    if kind in ("cast", "drawx", "finish", "copy", "transmute", "bounce"):
+    if kind in ("cast", "cycle", "drawx", "finish", "copy", "transmute", "bounce"):
         c = _choice(ctx, name=step.name, actions=("cast", "commander")) or _choice(ctx, name=step.name)
         text = "transmute" if kind == "transmute" else "cast"
     else:
@@ -277,7 +278,10 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         text = step.text
     if c is None:
         return None, f"{step.label()}: the engine does not offer it"
-    return Act(_send(c, None if _own_mana(q, step) else pay.plan or None), step.label(), step, pay.colours, text), ""
+    action = _send(c, None if _own_mana(q, step) else pay.plan or None)
+    if step.clear == NOTHING:
+        action["text"] = "done"                 # the mode the bridge picks for the spell-bounce trigger: none
+    return Act(action, step.label(), step, pay.colours, text), ""
 
 
 def _own_mana(pos: W.Pos, step: W.Step) -> bool:
@@ -356,6 +360,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         if "pay {x}" in low and step is not None and step.give:
             n = re.search(r"\{(\d+)\}$", step.cost)          # the last part of its cost is the difference (_tutor_moves)
             return {"choice": "yes"}, f"X={n.group(1) if n else 0} for {step.picks[0] if step.picks else 'it'}"
+        if pos.instant and step is not None and step.kind == "dig" and "onto the battlefield" in low:
+            return {"choice": "yes"}, "the dig may have found it"
         if "2 life" in low:
             ok = pos.life > 4 and not (step is not None and step.kind == "draw")    # the engine needs no land untapped
             return {"choice": "yes" if ok else "no"}, "2 life"
@@ -364,6 +370,11 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return None
     if not ctx.choices:
         return None
+    if low.startswith("pick triggered ability"):
+        return {"choice": choice_key(ctx.choices[0])}, "trigger order"      # ours alone, and no step depends on it
+    if step is not None and step.clear == NOTHING and low.startswith("choose mode"):
+        c = next((c for c in ctx.choices if _norm(_text(c)) == "done"), None)
+        return ({"choice": choice_key(c)}, "returns nothing") if c is not None else None
     if kind == "choose_ability" or low.startswith("choose spell or ability to play"):
         want = _norm(act.ability if act is not None else "")
         if want:
@@ -392,6 +403,11 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return {"choice": "no"}, "keep the top card: the line may need it"      # a drawn Hedge Maze buried the finisher
     if step is None:
         return None
+    if step.kind == "cycle" and "library" in low:
+        return {"choice": "no"}, "finds nothing: the spell only goes round"
+    if "target player" in low and step.picks:
+        c = next((c for c in ctx.choices if _norm(c.get("name") or c.get("description")) == _norm(pos.name)), None)
+        return ({"choice": choice_key(c)}, "our own graveyard") if c is not None and step.picks[0] == pos.name else None
     if step.give and "sacrifice" in low:
         c = _by_name(ctx, [step.give])
         return ({"choice": choice_key(c)}, f"sacrifice {step.give}") if c else None
@@ -404,10 +420,10 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
             and any(_norm(it.get("name")) == _norm(step.name) for it in ctx.view.stack or []):      # not a clone's own choice
         # Hullbreaker Horror's trigger on a step's spell: the blocker the kill needs gone, else an opponent's creature
         theirs = [c for c in ctx.choices if c.get("controller")]
-        c = next((c for c in theirs if step.clear and str(c.get("id")) == step.clear), None) or \
+        c = next((c for c in ctx.choices if step.clear and str(c.get("id")) == step.clear), None) or \
             next((c for c in theirs if c.get("toughness") is not None), None) or (theirs[0] if theirs else None)
         if c is None:                   # the engine takes no refusal: the permanent of ours the line misses least
-            ours = sorted(ctx.choices, key=lambda c: (len(W.roles(pos.card(str(c.get("name"))))), c.get("toughness") is not None,
+            ours = sorted(ctx.choices, key=lambda c: (gives_flash(pos.card(str(c.get("name"))).get("rules")), len(W.roles(pos.card(str(c.get("name"))))), c.get("toughness") is not None,
                                                       str(c.get("name"))))
             c = ours[0] if ours else None
         return ({"choice": choice_key(c)}, f"returns {c.get('name')}") if c is not None else None
@@ -425,6 +441,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
             ok = [c for c in ctx.choices if not ("Legendary" in (pos.card(str(c.get("name"))).get("supertypes") or []) and c.get("name") in mine)]
             c = min(ok, key=worth) if ok else None
             return ({"choice": choice_key(c)}, f"copies {c.get('name')}") if c is not None else ({"choice": "no"}, "copies nothing")
+        if pos.instant:
+            return {"choice": "no"}, "dig takes nothing"        # no attack comes: a body is worth nothing
         # nothing the line waits for: a body that attacks, a trampler first
         bodies = [c for c in ctx.choices if "Creature" in (pos.card(str(c.get("name"))).get("types") or [])
                   and not W._no_body(pos.card(str(c.get("name")))) and not W._enters_as_copy(pos.card(str(c.get("name"))))]

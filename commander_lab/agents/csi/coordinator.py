@@ -355,6 +355,7 @@ class WinPlan:
         self.decisions = 0
         self.replans = 0
         self.log: list[str] = []
+        self.base = 0                           # on another player's turn: what was on the stack under our steps
 
 
 def win_answer_sent(memory: Any, action: dict) -> None:
@@ -425,6 +426,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         event = _end_win(ctx, plan, "the turn ended without the win")
         plan = None
 
+    away = not view.my_turn and _instant_deck(player)       # a win at instant speed, on another player's turn
+
     def position() -> Any:
         p = win_search.position(ctx, player.deck_cards, player.commander_names, commander_cost=_commander_cost,
                                 goldfish=player.goldfish)
@@ -433,6 +436,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             now = (view.turn, view.step, view.me.name)
             p.items = win_loops.track(items if where == now else None, p.pool)
             mem["csi_pool_items"] = (now, p.items)
+        p.instant = away
         return p
 
     def record() -> dict:
@@ -451,7 +455,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         return got[0], f"committed win: {got[1]}", record()
 
     loops = win_loops.deck_can(player.deck_cards, player.catalogue)     # its wins are abilities: any step will do
-    if not view.my_turn and not loops:
+    if not view.my_turn and not loops and not away:
         return None, event, None
     ours = [bool(_ours_item(ctx, it)) for it in view.stack or []]
 
@@ -460,7 +464,17 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         pos = position()
         pos.main, pos.land_drop = True, view.land_drops_used == 0
         return win_search.prove(pos)
-    if view.stack:
+    if away and view.stack:
+        depth = len(view.stack)
+        if plan is not None and depth > plan.base:
+            if player.goldfish or ours[-1] or _passive(view.stack[-1]):
+                return {"choice": "no"}, "committed win: let our step resolve", record()
+            return None, event, None
+        if plan is not None:
+            plan.base = depth                   # something under our steps resolved
+    elif away and plan is not None:
+        plan.base = 0
+    if view.stack and not away:
         if plan is None and loops and view.my_turn and all(o or _passive(it) for o, it in zip(ours, view.stack)):
             key = (view.turn, _position_key(view, _floating(ctx)), "stack")
             if mem.get("csi_win_no_stack") != key:
@@ -479,10 +493,12 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 "DECLARE_ATTACKERS", "DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE", "COMBAT_DAMAGE", "END_COMBAT"):
             return {"choice": "no"}, "committed win: to the attack", record()
         return None, _end_win(ctx, plan, "the attack did not finish every opponent"), None
-    if not (view.is_main_phase and view.precombat) and not loops:
+    if not (view.is_main_phase and view.precombat) and not loops and not away:
         return None, event, None
     pool = _floating(ctx)
     sig = _position_key(view, pool) + ((view.step,) if loops else ())
+    if away:
+        sig += (view.step, len(view.stack or []), tuple(o.library_size for o in view.opponents))
     if plan is None:
         if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig):
             return None, event, None
@@ -499,6 +515,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             mem["csi_win_no"] = (view.turn, sig)
             return None, event, None
         plan = WinPlan(view.turn, route)
+        plan.base = len(view.stack or []) if away else 0
         mem[WIN] = plan
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
         st["committed"] += 1
@@ -559,6 +576,15 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     plan.act, plan.act_sig, plan.colours = act, sig, list(act.colours)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"committed win: {act.why}", record()
+
+
+def _instant_deck(player: Any) -> bool:
+    """The decklist holds a win at instant speed (asked once a pilot)."""
+    got = getattr(player, "_csi_instant_deck", None)
+    if got is None:
+        from . import win_deckout
+        got = player._csi_instant_deck = win_deckout.deck_can(player.deck_cards, player.catalogue)
+    return got
 
 
 def _as_planned(view: Any, pool: dict, route: Any) -> bool:

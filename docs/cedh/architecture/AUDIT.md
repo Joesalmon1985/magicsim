@@ -884,7 +884,24 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
 * **Scale of M2.** The step is large. Split it: Sisay first (three engines, one finisher), then Kinnan (C-only engines
   with a filter), then RogThras. Gate after each.
 
-### Resume here (21 Dec 2026, 23:30: finishing the Sisay step; stopped by the owner for the night)
+### Resume here (22 Dec 2026: Sisay step finished, everything on main; goldfish training rounds next)
+* **Owner's order, 22 Dec:** all work to `main`; then new gf24 rounds (12 seen, 12 unseen deals, goldfish pilots), every game reviewed for a win a
+  seat could have had sooner or executed badly, root causes fixed in the pilots; when a round is clean, interactive training: review the losing
+  seats only (could they have stopped the win, protected their own attempt, or waited until they had it).
+* **Win at instant speed** (`csi/win_deckout.py`, Kinnan, K-F3): on another player's turn a spell-bounce creature and two rocks make mana without bound,
+  Kinnan digs, and an 'each player draws' ability decks the table while a recycled creature refills our library. All roles from rules text; the proof is a
+  count (`outlasts`). Asked only on other players' turns, only for a deck that holds the shape. `perf-base` offline: 40,521 of 40,725 answers as before,
+  every difference in one seat, the missed win of fresh-03. XMage: boards kp16 and kp17 won on Sisay's turn (`runs/bench-offturn2`), kn07 (parts exiled) claims
+  nothing. A long win: 3,100 decisions against three 94-card libraries.
+* Hullbreaker's trigger may return nothing: a step with `clear = NOTHING` sends `text = "done"`, the mode the bridge picks.
+* `win_search.position`: a clone's own card (`original_card`) no longer counts as being in the library.
+* **Start-up race: proved** (`runs/bench-race2`, deck-check cache cleared, three shards at once: 21 of 21 boards have a game record).
+  Kinnan boards on the engine with 0018 and 0019: 21 of 21 (`runs/bench-perf-kpn`). `line_bench` for Kinnan needs `--agent-config
+  configs/agents/csi-001-goldfish.toml`; its default pilot has no win executor and fails every kp board.
+* Still open: the live engine has neither 0018 nor 0019, and the live smoke of 0017 has not been run. Run `scripts/setup.ps1` only when no
+  `commander_lab play` runs, checked right before the jars are replaced.
+
+### Older: 21 Dec 2026, 23:30 (finishing the Sisay step; stopped by the owner for the night)
 **Update, 22 Dec 2026:** the performance work (`docs/performance/REGISTER.md`) came in between and changed no pilot's play. This worktree's engine (b16) now
 also has patches 0018 and 0019 and its code needs them; the live engine stops at 0017. `scripts/pilot_replay.py` checks a pilot change
 against recorded games without the engine. The steps below stand as they were.

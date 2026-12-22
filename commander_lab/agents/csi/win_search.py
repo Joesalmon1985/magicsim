@@ -35,7 +35,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import win_loops
+from . import win_deckout, win_loops
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
 TREASURES = 40                  # Treasures made at once by a one-shot converter: two for a dig, 18 digs a library pass
@@ -144,7 +144,7 @@ class Step:
     give: str = ""                      # what it sacrifices
     pay: Any = None                     # the payment the search found (resources.Payment)
     text: str = ""                      # the ability's text, for the ability prompt
-    clear: str = ""                     # the blocker a spell-bounce creature returns to hand when this is cast
+    clear: str = ""                     # the permanent a spell-bounce creature returns to hand when this is cast
     act: Any = None                     # kind 'loop': one action of a blink engine's plan (win_loops.LoopAct)
 
     @property
@@ -157,7 +157,7 @@ class Step:
         if self.act is not None:
             return self.act.label()
         pick = f" -> {self.picks[0]}" if self.picks and self.picks[0] else ""
-        pick += " (returns a blocker)" if self.clear else ""
+        pick += " (returns a blocker)" if self.clear and self.clear != win_deckout.NOTHING else ""
         return f"{self.kind} {self.name}" + (f" X={self.x}" if self.x else "") + pick
 
 
@@ -197,6 +197,7 @@ class Pos:
         self.goldfish = False
         self.serial = 0
         self.main = True                # we may cast at sorcery speed
+        self.instant = False            # another player's turn: only what can be done at instant speed (win_deckout)
         self.items: list = []           # the pool in the order it was made, oldest first (win_loops)
         self.graves: tuple = ()         # the cards in every graveyard
         self.loops = False              # the deck holds a blink engine (win_loops)
@@ -341,6 +342,10 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     p.gy = frozenset(str(c.get("name")) for c in v.me.graveyard if isinstance(c, dict))
     exile = {str(c.get("name")) for c in (getattr(v, "my_exile", None) or []) if isinstance(c, dict)}
     out = {q.name for q in v.me.battlefield}
+    # a clone is known by the name it copies: its own card is not in the library either
+    board = next((pl for pl in (getattr(getattr(ctx, "req", None), "observation", None) or {}).get("board") or []
+                  if isinstance(pl, dict) and (pl.get("is_you") or pl.get("name") == v.me.name)), {})
+    out |= {str(c["original_card"]) for c in board.get("battlefield") or [] if isinstance(c, dict) and c.get("original_card")}
     stack = {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")}
     commanders = set(commanders)
     for c in sorted(commanders):
@@ -417,6 +422,8 @@ def castable_now(pos: Pos, name: str, x: int = 0) -> bool:
     types = e.get("types") or []
     if "Land" in types:
         return pos.land_drop and name in pos.hand
+    if pos.instant and not win_deckout.castable(pos, name):
+        return False
     if pos.hate.spells_left < 1 or (name in pos.command and pos.hate.hand_only):
         return False
     if "Creature" not in types:
@@ -1231,6 +1238,8 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
 
 
 def moves(pos: Pos) -> list[tuple[Step, Pos]]:
+    if pos.instant:
+        return win_deckout.moves(pos)
     return _moves_live(pos) if pos.inf else _moves_finite(pos)
 
 
@@ -1243,7 +1252,7 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
         plan = win_loops.solve(pos, banned)
         if plan is not None:
             return Route([Step("loop", a.name, act=a) for a in plan.acts], plan.uses, plan.why, plan.nodes, list(plan.sigs))
-    if not pos.main or not worth_searching(pos):
+    if not (win_deckout.possible(pos) if pos.instant else pos.main and worth_searching(pos)):
         return None
     hint, banned = list(hint), set(banned)
     heap: list = [(0.0, 0, pos, [], 0)]
@@ -1257,7 +1266,7 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
         seen.add(k)
         n += 1
         if p.inf:
-            f = finish(p)
+            f = win_deckout.finish(p) if p.instant else finish(p)
             if f is not None and not any(s.key in banned for s in f[0]):
                 return Route(steps + f[0], f[1], f[2], n)
         for st, q in moves(p):

@@ -1,0 +1,21 @@
+line = "audit_kinnan"
+level = 1
+expect = "lose_not"
+own_turns = 0
+first = "Sisay"
+note = "kp16 with Endurance, Faerie Mastermind and Finale of Devastation exiled: endless mana on another player's turn, but no finish"
+[position.Kinnan]
+life = 32
+hand = ["Hullbreaker Horror", "Lotus Petal", "Dramatic Reversal", "Fabricate", "Chord of Calling"]
+battlefield = ["Kinnan, Bonder Prodigy", "Birds of Paradise", "Valley Floodcaller", "Enduring Vitality", "Stonework Packbeast", "Sol Ring", "Mana Vault", "Rhystic Study"]
+tapped = ["Kinnan, Bonder Prodigy", "Enduring Vitality", "Stonework Packbeast", "Sol Ring", "Mana Vault"]
+exile = ["Endurance", "Faerie Mastermind", "Finale of Devastation"]
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]

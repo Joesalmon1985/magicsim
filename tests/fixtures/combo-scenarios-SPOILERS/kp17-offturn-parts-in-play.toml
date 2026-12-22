@@ -1,0 +1,20 @@
+line = "audit_kinnan"
+level = 1
+expect = "win"
+own_turns = 0
+first = "Sisay"
+note = "the same finish with the parts at hand: Mastermind in play, Endurance in hand, Hullbreaker in play"
+[position.Kinnan]
+life = 32
+hand = ["Mana Vault", "Endurance", "Dramatic Reversal", "Fabricate", "Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Hullbreaker Horror", "Valley Floodcaller", "Faerie Mastermind", "Stonework Packbeast", "Sol Ring", "Rhystic Study"]
+tapped = ["Kinnan, Bonder Prodigy", "Stonework Packbeast"]
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite", "Memnite"]
