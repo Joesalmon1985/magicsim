@@ -46,9 +46,20 @@ def test_attackers_go_where_nobody_blocks_them():
     assert name == aim["p174"], d.rationale
 
 
-def test_blocked_everywhere_else_the_plan_is_the_old_one():
-    _n, d, _ag = _play(ROWS["no-spread"])
-    assert d.params["attackers"] == "all" and "Tymna draws" not in d.rationale
+def test_the_flyer_leaves_the_defender_tymna_attacks_anyway():
+    _n, d, ag = _play(ROWS["flyer"])
+    aim = ag.memory.attack_plan["defender_by_attacker"]
+    assert aim["p6"] == "Kinnan" and aim["p5"] != "Kinnan" and "2 opponents" in d.rationale, d.rationale
+
+
+def test_a_kill_or_no_tymna_keeps_the_old_attack():
+    row = copy.deepcopy(ROWS["flyer"][0])
+    foe = next(b for b in row["observation"]["board"] if b.get("name") == "Kinnan" or b.get("player") == "Kinnan")
+    foe["life"] = 6
+    _n, d, _ag = _play([row])
+    assert "Tymna draws" not in d.rationale, d.rationale
+    _n, d = interactive(ROWS["flyer"][0])
+    assert "Tymna draws" not in d.rationale, d.rationale
 
 
 def test_the_first_land_pays_for_the_tutor():

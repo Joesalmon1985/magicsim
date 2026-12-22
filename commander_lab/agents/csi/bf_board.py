@@ -55,8 +55,8 @@ def bodies(spec: Any, ctx: Context, s: AState, tymna_cost: str) -> list[Recommen
 
 
 def spread(spec: Any, ctx: Context) -> list[Recommendation]:
-    """The first declaration of our combat with Tymna in play: one unblockable attacker per opponent before a second one at
-    anybody. Quiet unless that reaches two opponents or more."""
+    """The first declaration of our combat with Tymna in play: one attacker per opponent before a second one at anybody, each
+    where no untapped creature can block it or where the attack was going already. Quiet unless that reaches two opponents or more."""
     from . import combat
     v = ctx.view
     mem = ctx.memory.attack_plan
@@ -69,6 +69,15 @@ def spread(spec: Any, ctx: Context) -> list[Recommendation]:
                   key=lambda p: p.id)
     foes = [o for o in v.opponents if getattr(o, "alive", True)]
     free = {p.id: [o.name for o in foes if not any(combat._can_block(b, p) for b in combat.blockers_of(o))] for p in ours}
+    if mem.get("turn") == v.turn:           # the attack adviser's plan for this prompt: what it risks anyway may stay risked
+        aim = dict(mem.get("defender_by_attacker") or {})
+        for o in foes:                      # and a kill it sees stays whole
+            if sum(combat._dmg(p) for p in ours if aim.get(p.id) == o.name) >= o.life:
+                return []
+        for p in ours:
+            d = aim.get(p.id)
+            if p.id in (mem.get("order") or ()) and d in {o.name for o in foes} and d not in free[p.id]:
+                free[p.id].append(d)
     hit: dict[str, str] = {}                # opponent -> attacker (augmenting paths: the most opponents reached)
 
     def reach(a: str, seen: set[str]) -> bool:
@@ -93,7 +102,7 @@ def spread(spec: Any, ctx: Context) -> list[Recommendation]:
                               "primary": assign[order[0]]}
     ctx.memory.attack_turns.add(v.turn)
     return [spec.rec({"attackers": ",".join(order)}, combat.SCORE, f"Tymna draws for each opponent hit: {len(hit)} opponents, "
-                     f"{len(order)} attackers nobody blocks", csi_level=5)]
+                     f"{len(order)} attackers", csi_level=5)]
 
 
 def tutor_land(spec: Any, ctx: Context, s: AState, scored: list) -> list[Recommendation]:
