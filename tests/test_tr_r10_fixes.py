@@ -82,10 +82,15 @@ def test_selvala_pays_the_spell_being_cast():
     assert dict(zip(items, d.params["amounts"])).get("W", 0) >= 2, d.params
 
 
-@pytest.mark.parametrize("key", ["fresh-04:99", "fresh-04:115"])
-def test_a_held_spell_does_not_stop_thrasios(key):
-    _d, name, _who = play("RogThras " + key)
+def test_a_held_spell_does_not_stop_thrasios():
+    _d, name, _who = play("RogThras fresh-04:115")
     assert name == "Thrasios, Triton Hero"
+
+
+def test_the_held_spell_starts_an_engine_the_same_turn():
+    """Before combat, with every creature untapped, Finale X = 3 for Spellseeker runs the Witness loop this turn: no draw is waited for."""
+    d, name, _who = play("RogThras fresh-04:99")
+    assert name == "Finale of Devastation" and "set-up for witness_snap_cradle" in d.rationale, d.rationale
 
 
 def test_a_waiting_win_keeps_its_mana_from_an_optional_payment():

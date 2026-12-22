@@ -138,3 +138,9 @@ def test_a_tap_the_payment_does_not_reach_is_no_part_of_it():
     more = S.replace(pay, taps=[(src["Forest"], ""), (src["Taiga"], ""), (src["Sol Ring"], "")], colours=[],
                      entries=[src[n].entry for n in ("Forest", "Taiga", "Sol Ring")], used={src[n].key for n in src})
     assert len(S._followed(p, "{1}{G}", 0, more).entries) == 2
+
+
+def test_a_ready_engine_whose_first_move_is_unpayable_is_set_up():
+    """tr-tryrog-18 fresh-09: {C}{C} floating, Talon Gates' {4} unpayable; Oboro's {2} untaps Gaea's Cradle first."""
+    name, d = play("tryrog-18-fresh-09-67")[-1]
+    assert name == rog.OBORO and "set-up for oboro_talon_cradle" in d.rationale, d.rationale

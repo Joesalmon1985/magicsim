@@ -1044,6 +1044,7 @@ def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) 
 # ---- next turn ----------------------------------------------------------------------------------------------------------
 
 AHEAD_ENDS, AHEAD_NODES, AHEAD_TURN = 12, 90, 2400        # end positions tried, positions for each, positions a turn
+HOLD_NODES = 250                # for the cards held as they are
 
 
 def next_turn(q: Any, first: Any) -> Any:
@@ -1160,6 +1161,12 @@ def later(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
     return step
 
 
+def _draws(pos: Any, cost: str) -> bool:
+    """Thrasios can draw now, and no land waits for its drop."""
+    return any(p.name == rog.THRASIOS for p in pos.bf) and not (pos.land_drop and any(
+        "Land" in (pos.card(n).get("types") or []) for n in pos.hand)) and bool(_ability_pays(pos, cost, rog.THRASIOS))
+
+
 def ahead(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
     """Nothing starts this turn: the next move of the plan whose end position runs an engine next turn (a rogthras.Step), a
     sentence once this turn's moves are played, or None when no such plan was found."""
@@ -1189,6 +1196,14 @@ def ahead(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
     if plan is None:
         if k in st["none"] or st["used"] >= AHEAD_TURN:
             return None
+        if _draws(pos, rog.draw_ability(b)):
+            # held as they are the cards win next turn: the mana draws now, each card may start the engine this turn, and no search
+            # is spent for it (tr-r10 fresh-04: Finale for Spellseeker instead of four draws, for the same next turn)
+            again, line, nodes = solve(next_turn(pos, pos), b, (), min(HOLD_NODES, AHEAD_TURN - st["used"]))
+            st["used"] += nodes
+            if again:
+                st["moves"], st["next"], st["line"] = None, (), ""
+                return f"the cards held run {line} next turn"
         visited = getattr(ctx, "rog_seen", None) or []
         if not visited:
             solve(pos, b, (), MAX_NODES // 2, visited)

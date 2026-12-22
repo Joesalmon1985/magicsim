@@ -2515,6 +2515,15 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         _record(ctx, {"plan": plan.summary(), "line": None, "kind": plan.kind})
         return with_finale_veto(spec, ctx, b, [])
     step = setup if plan.kind == "setup" else engine_step(b, plan.line) if latched else next_step(b, plan)
+    if isinstance(step, str) and plan.kind == "dig" and not plan.then and not latched and ctx.p("rog_setup", 1):
+        # every piece is there and its first move cannot be paid: what pays for it is a set-up of its own (tr-tryrog-18 fresh-09:
+        # {C}{C} floating, Talon Gates' {4} unpayable, and Oboro's {2} untaps Gaea's Cradle first)
+        from . import rog_setup
+        from .specialist import _commander_cost as cost_of
+        setup = rog_setup.step(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+        if setup is not None and not isinstance(setup, str):
+            step, plan = setup, Plan("setup", "", "", "every step of it is payable now")
+            mem["plan"] = plan.summary()
     stall = "" if isinstance(step, str) else _stalled(mem, b, plan, step)
     if plan.then and b.dig is not None and (isinstance(step, str) or stall):
         # the dig before a verified kill cannot go on (bench rog-routes-1 drawall-witness-magus: the progress guard
