@@ -56,10 +56,43 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("loop-from-a-clone-2", "Mirrormade"),
     ("engine-step-not-listed", "mana:Mox Opal"),    # Reshape's {U}{U} is one Mox and Kinnan: floated, the committed win goes on
     ("rock-for-a-draw", "no"),                      # Basalt is not tapped for one card
+    ("untap-all-starts-the-rocks", "Dramatic Reversal"),    # its cast returns a Mox and it untaps the other: a win this turn
+    ("key-is-the-third-artifact", "Moonsilver Key"),        # a win this turn, no draw first
+    ("digger-pays-for-itself", "mana:" + KINNAN),   # the engine takes no mana from the permanent whose ability is being paid
+    ("grove-cannot-pay-itself", "no"),              # {1}, {T}, sacrifice, and nothing else untapped
+    ("colourless-rocks", "Hullbreaker Horror"),     # it turns over Sol Ring and Mana Vault, both in play
+    ("transmute-takes-all-mana", "Forest"),         # a set-up: the six mana are spent, Treasure Vault's too
 ])
 def test_the_recorded_decision(key, want):
     got, d, _perm = decided(key)
     assert got == want, d.rationale
+
+
+def test_a_rock_loop_goes_on_when_one_rock_makes_nothing():
+    """Mox Opal beside Arcane Signet alone makes no mana; Mox Amber does and is cast again: the committed win goes on."""
+    got, d, _perm = decided("rocks-without-metalcraft")
+    assert got == "Mox Amber" and "committed win: engine: cast Mox Amber, return Mox Opal" in d.rationale
+
+
+@pytest.mark.parametrize("key,wins", [("untap-all-starts-the-rocks", True), ("key-is-the-third-artifact", True), ("colourless-rocks", True),
+                                      ("transmute-takes-all-mana", False),      # nothing coloured and no Treasure Vault left
+                                      ("digger-pays-for-itself", False)])       # no spell to cast: only a dig, and it may miss
+def test_what_is_a_win_and_what_is_not(key, wins):
+    assert (W.prove(_pos(key)) is not None) is wins
+
+
+def test_the_dig_is_paid_once_its_own_mana_floats():
+    rows = json.loads(json.dumps(ROWS["digger-pays-for-itself"]))
+    after = json.loads(json.dumps(rows[-1]))
+    me = next(b for b in after["observation"]["board"] if b.get("is_you"))
+    me["mana_pool"] = {"G": 3}
+    next(p for p in me["battlefield"] if p["name"] == KINNAN)["tapped"] = True
+    ROWS["floated"] = rows + [after]
+    try:
+        got, d, _perm = decided("floated")
+    finally:
+        del ROWS["floated"]
+    assert got == KINNAN and "p7" not in d.params["mana_plan"].split(","), d.rationale
 
 
 def test_the_payment_leaves_what_the_rest_of_the_turn_needs():
@@ -235,3 +268,89 @@ def test_no_exact_payment_no_cast():
     # Kinnan's extra mana from a source for legends only is free of that limit
     assert not refused([KINNAN, "Delighted Halfling", "Mana Confluence"], "Transmute Artifact")
     assert refused(["Delighted Halfling", "Mana Confluence"], "Transmute Artifact")
+
+
+# ---- two rocks and a spell-bounce creature -----------------------------------------------------------------------------
+
+HORROR, OPAL, AMBER = "Hullbreaker Horror", "Mox Opal", "Mox Amber"
+
+
+def test_a_rock_that_counts_artifacts_counts_without_its_partner():
+    two = board([KINNAN, HORROR, OPAL, AMBER, "Arcane Signet"])
+    assert W._rock_mana(two, OPAL, (OPAL, AMBER))[0] == 0 and set(W.rock_loop(two)[:2]) == {OPAL, AMBER}     # Amber alone makes the mana
+    assert W._rock_mana(board([KINNAN, HORROR, OPAL, AMBER, "Arcane Signet", "Sol Ring"]), OPAL, (OPAL, AMBER))[0] == 2
+    # Opal and Signet: two artifacts at most, so neither pays for the other for ever
+    assert W.rock_loop(board([KINNAN, HORROR, OPAL, "Arcane Signet"])) is None
+
+
+def test_an_untap_all_starts_the_rocks_only_when_it_can_be_paid():
+    names = [KINNAN, HORROR, OPAL, AMBER, "Arcane Signet"]
+    p = board(names + ["Island"], ["Dramatic Reversal"], tapped=names[2:], land_drop=False, pool={"W": 1})
+    st, q = W._start_loop(p)[0]
+    back = next(b.name for b in p.bf if str(b.id) == st.clear)
+    assert back == OPAL and not next(b for b in q.bf if b.name == AMBER).tapped      # what stays makes mana
+    assert W.prove(p) is not None
+    p = board(names + ["Island"], ["Dramatic Reversal"], tapped=names[2:], land_drop=False)
+    assert W.prove(p) is None                                                       # {1}{U} from one land
+    p = board([n for n in names if n != HORROR] + ["Island"], ["Dramatic Reversal"], tapped=names[2:], land_drop=False, pool={"W": 1})
+    assert W._start_loop(p) == []
+
+
+def test_two_colourless_rocks_in_play_start_with_any_spell():
+    p = board([KINNAN, HORROR, "Sol Ring", "Mana Vault"], ["Lotus Petal"], tapped=["Mana Vault"], land_drop=False)
+    st, q = W._start_loop(p)[0]
+    assert st.name == "Lotus Petal" and "Mana Vault" in q.hand and W.bounce_pair(q)
+    q = p.copy()
+    q.inf, q.rock = True, "x"
+    assert W._start_loop(q) == []                   # an engine that runs makes colourless already
+    assert W._start_loop(board([KINNAN, HORROR, "Sol Ring"], ["Lotus Petal"], land_drop=False)) == []
+    assert W._start_loop(board([KINNAN, "Sol Ring", "Mana Vault"], ["Lotus Petal"], land_drop=False)) == []
+
+
+# ---- a permanent does not pay for its own ability ------------------------------------------------------------------------
+
+def _vetoed(p, monkeypatch, *abilities):
+    monkeypatch.setattr(K, "_pos", lambda ctx: p)
+    spec = SimpleNamespace(rec=lambda act, score, why, **k: (act["choice"], score))
+    c = {"id": str(p.bf[0].id), "name": p.bf[0].name, "action": "activate", "playable_abilities": list(abilities)}
+    return bool(K._no_payment(spec, SimpleNamespace(choices=[c])))
+
+
+def test_an_ability_only_its_own_permanent_could_pay_is_left_alone(monkeypatch):
+    draw = "{1}, {T}, Sacrifice {this}: Draw a card."
+    assert _vetoed(board(["Waterlogged Grove"]), monkeypatch, draw)
+    assert not _vetoed(board(["Waterlogged Grove", "Island"]), monkeypatch, draw)
+    assert not _vetoed(board(["Waterlogged Grove"], pool={"C": 1}), monkeypatch, draw)
+    assert not _vetoed(board(["Waterlogged Grove"]), monkeypatch, draw, "{T}: Draw a card.")    # another ability costs no mana
+
+
+def test_the_digger_s_mana_floats_before_an_engine_pays_for_its_dig():
+    from commander_lab.agents.csi import win_exec as X
+    p = board([KINNAN, BASALT, "Island"], land_drop=False)
+    k = p.bf[0]
+    p.bf[0] = replace(k, rules=list(p.rules(k)) + ["{T}: Add one mana of any color."], summoning_sick=False)
+    p._src = None
+    step = W.Step("dig", KINNAN, pid=str(k.id), cost="{5}{G}{U}", pay=R.pay("{G}{U}", p.sources(), {}, exclude=[str(p.bf[1].id)]))
+    assert str(k.id) in step.pay.used
+    tap = X._own_tap(p, step, live=True)
+    assert tap is not None and tap.act.pid == str(k.id) and tap.act.colour == "G"
+    assert X._own_tap(p, replace(step, cost="{6}{G}{U}")) is None       # seven mana without the engine: nothing is floated for a dig that cannot be paid
+    step.pay = None
+    assert X._own_tap(p, step, live=True) is None
+
+
+# ---- a hand full of cards --------------------------------------------------------------------------------------------------
+
+def test_a_very_large_hand_gets_fewer_positions(monkeypatch):
+    monkeypatch.setattr(W, "worth_searching", lambda pos: True)
+    monkeypatch.setattr(W, "moves", lambda pos: [(W.Step("x", str(pos.life - i)), _aged(pos, i)) for i in (1, 2)])
+    for cards, most in ((12, W.MAX_NODES), (34, W.MAX_NODES * 144 // 34 ** 2)):
+        note = {}
+        p = board([], ["Island"] * cards, life=10 ** 6)
+        assert W.prove(p, note=note) is None and note["nodes"] == most
+
+
+def _aged(pos, i):
+    q = pos.copy()
+    q.life -= i
+    return q

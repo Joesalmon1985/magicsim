@@ -38,6 +38,7 @@ from . import resources as R
 from . import win_deckout, win_loops
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
+FULL_HAND = 12                  # cards in hand up to which a proof gets all of them (34 cards took 10 s and found nothing)
 TREASURES = 40                  # Treasures made at once by a one-shot converter: two for a dig, 18 digs a library pass
 TREASURES_ANY = 8               # this many any-colour one-shots in play count as coloured mana for every need left
 X_MARGIN = 5                    # over the lethal X
@@ -420,16 +421,36 @@ def tap_yield(pos: Pos, name: str) -> int:
     return best * pos.multiplier + pos.bonus if best else 0
 
 
+def _gains(pos: Pos) -> dict:
+    """What each rock of ours makes over its own cast, colourless ones only."""
+    out = {}
+    for n in set(pos.hand) | {p.name for p in pos.bf}:
+        y = tap_yield(pos, n)
+        if y:
+            out[n] = y - int(pos.card(n).get("mana_value") or 0) - pos.hate.spell_tax - pos.hate.noncreature_tax
+    return out
+
+
+def _pair_in_play(pos: Pos) -> tuple[str, str] | None:
+    """Two rocks in play that a spell-bounce creature could turn over: one that makes the colours our costs ask for, else the
+    two colourless ones that gain most (perf-base fresh-03: Sol Ring and Mana Vault, everything else in hand)."""
+    got = rock_loop(pos)
+    inplay = {p.name for p in pos.bf}
+    if got is not None and {*got[:2]} <= inplay and _pips(pos) <= got[2]:
+        return got[:2]
+    if pos.inf or pos.hate.noncreature_left < 90 or pos.hate.spells_left < 90 or pos.hate.artifacts_off or \
+            not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):          # an engine that runs already makes colourless
+        return None
+    top = sorted((-g, n) for n, g in _gains(pos).items() if g > 0 and n in inplay)
+    return (top[0][1], top[1][1]) if len(top) > 1 else None
+
+
 def bounce_pair(pos: Pos) -> tuple[str, str] | None:
     """Two rocks a spell-bounce creature returns to each other at a profit: (the one to cast now, the one in play)."""
     if pos.hate.noncreature_left < 90 or pos.hate.spells_left < 90 or pos.hate.artifacts_off or \
             not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
         return None
-    gain = {}
-    for n in set(pos.hand) | {p.name for p in pos.bf}:
-        y = tap_yield(pos, n)
-        if y:
-            gain[n] = y - int(pos.card(n).get("mana_value") or 0) - pos.hate.spell_tax - pos.hate.noncreature_tax
+    gain = _gains(pos)
     best = None
     for a in pos.hand:
         for b in (p.name for p in pos.bf):
@@ -439,9 +460,10 @@ def bounce_pair(pos: Pos) -> tuple[str, str] | None:
     return (best[1], best[2]) if best else None
 
 
-def _rock_mana(pos: Pos, name: str) -> tuple[int, frozenset]:
+def _rock_mana(pos: Pos, name: str, without: tuple = ()) -> tuple[int, frozenset]:
     """What one free tap of a noncreature rock makes for us on this board, any colour counted (Mox Amber by our legends,
-    Arcane Signet by our commanders, a mana maker's extra), and the colours it can be."""
+    Arcane Signet by our commanders, a mana maker's extra), and the colours it can be. ``without``: rocks that are not in
+    play when it is tapped."""
     c = pos.card(name)
     types = c.get("types") or []
     text = " ".join(str(r) for r in c.get("rules") or []).lower()
@@ -450,12 +472,17 @@ def _rock_mana(pos: Pos, name: str) -> tuple[int, frozenset]:
         return 0, frozenset()
     q = pos.copy()
     q.rock = ""
+    if without:
+        q.bf = [p for p in q.bf if p.name not in without]
     pid = str(q.add(name).id)
     got = [s for s in q.sources() if s.key == pid and not s.cost.total and not s.sac and not s.life and not s.spend]
     if not got:
         return 0, frozenset()
     n = max(s.amount for s in got)
     return n, frozenset().union(*(s.colours for s in got if s.amount == n))
+
+
+_COUNTS = re.compile(r"only if you control|metalcraft", re.I)
 
 
 def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
@@ -467,16 +494,29 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
     key = (pos.hand, tuple((p.name, p.is_creature) for p in pos.bf))
     if pos._loop is not None and pos._loop[0] == key:
         return pos._loop[1]
-    made = {}
+    made, asks = {}, set()
     for n in sorted(set(pos.hand) | {p.name for p in pos.bf}):
         y, cols = _rock_mana(pos, n)
         if y:
             made[n] = (y, int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax, cols)
+            if _COUNTS.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])):
+                asks.add(n)
+        elif _COUNTS.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])) and "mana" in roles(pos.card(n)) \
+                and "Artifact" in (pos.card(n).get("types") or []):
+            made[n] = (0, int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax, cols)
     best = None
     for a in made:
         for b in made:
+            if a >= b:
+                continue
             (ya, pa, ca), (yb, pb, cb) = made[a], made[b]
-            if a < b and ya >= pb and yb >= pa and ya + yb > pa + pb:
+            # one of the two is always in hand: Mox Opal counts its three artifacts without the other (tr-r10c fresh-07: Arcane
+            # Signet, Mox Amber and Mox Opal; the Opal made nothing and the committed win stopped). It still returns the Amber
+            if a in asks:
+                ya, ca = _rock_mana(pos, a, (a, b))
+            if b in asks:
+                yb, cb = _rock_mana(pos, b, (a, b))
+            if ya >= pb and yb >= pa and ya + yb > pa + pb:
                 t = (len((ca | cb) & set("GU")), ya + yb - pa - pb, a, b, ca | cb)
                 best = max(best, t, key=lambda t: t[:4]) if best else t
     pos._loop = (key, (best[2], best[3], best[4]) if best else None)
@@ -1007,9 +1047,10 @@ def _live(pos: Pos) -> list[tuple[Step, Pos]]:
         a, b = loop[:2] if loop[0] in pos.hand else (loop[1], loop[0])
         up = next((p for p in pos.bf if p.name == b), None)
         q0 = pos.copy()
-        if not up.tapped:                       # the rock in play makes its mana before it is returned
+        most = max((s.amount for s in pos.sources() if s.key == str(up.id) and not (s.cost.total or s.sac or s.life or s.spend)), default=0)
+        if not up.tapped and most:              # the rock in play makes its mana before it is returned
             q0.tap(str(up.id))
-            q0.pool = q0.pool + Counter({"G" if "G" in loop[2] else min(loop[2]): _rock_mana(pos, b)[0]})
+            q0.pool = q0.pool + Counter({"G" if "G" in loop[2] else min(loop[2]): most})
         for pay in pays(q0, cost_of(pos, a), keeps=("",))[:1]:
             q = pos.copy()
             q.inf, q.rock, q.net, q._src = True, "bounce", 1, None
@@ -1049,21 +1090,24 @@ def _rock_copies(pos: Pos, name: str, cl: Any) -> list[tuple[Step, Pos]]:
 
 
 def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
-    """Both rocks of a loop in play: any spell of ours returns one of them to hand, and the loop runs from there."""
-    got = rock_loop(pos)
-    inplay = {p.name: p for p in pos.bf}
-    if got is None or not (got[0] in inplay and got[1] in inplay) or not _pips(pos) <= got[2]:
+    """Both rocks of a loop in play: any spell of ours returns one of them to hand, and the loop runs from there. A spell that
+    untaps our permanents does it too, and the rock that stays is untapped (tr-r10c fresh-07: Dramatic Reversal)."""
+    got = _pair_in_play(pos)
+    if got is None:
         return []
+    inplay = {p.name: p for p in pos.bf}
     out = []
     for n in sorted(set(pos.hand), key=lambda n: (int(pos.card(n).get("mana_value") or 0), n)):
         types = pos.card(n).get("types") or []
         spell = {"Instant", "Sorcery"} & set(types)
         cl = M.clone(pos.card(n).get("rules"))
+        untap = spell and "untap_all" in roles(pos.card(n))
         if "Land" in types or cl and cl.cost or not (
-                _plain_spell(pos, n) if spell else {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types)):
+                untap or _plain_spell(pos, n) if spell else {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types)):
             continue
-        for st, q in (_rock_copies(pos, n, cl) if cl else _cast(pos, n) if spell else _permanent(pos, n))[:2]:
-            back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (not next(b.tapped for b in q.bf if b.id == p.id), p.mana_value, p.name))
+        for st, q in (_rock_copies(pos, n, cl) if cl else _untaps(pos, n) if untap else _cast(pos, n) if spell else _permanent(pos, n))[:2]:
+            back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (
+                _rock_mana(pos, p.name, got)[0] if untap else not next(b.tapped for b in q.bf if b.id == p.id), p.mana_value, p.name))
             st.clear = str(back.id)
             q.leave(str(back.id))
             q.hand = q.hand + (back.name,)
@@ -1139,8 +1183,15 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
     for p in pos.bf:
         for t in M.tutors(p.card):
             if t.mode == "ability" and not pos.off(p) and not (t.tap and (p.tapped or (p.is_creature and p.summoning_sick))):
+                # what makes mana only while this is in play pays for it (tr-r10c seen-05: Moonsilver Key is Mox Opal's third
+                # artifact, and Basalt Monolith needs the Opal's other mana)
+                gone = pos.copy()
+                gone.leave(str(p.id))
+                left = {s.key for s in gone.sources()}
+                last = [s.key for s in pos.sources() if s.key not in left and s.key != str(p.id)]
                 for target in _targets(pos, t, p.name, wanted):
-                    for pay in pays(pos, t.cost, exclude=[str(p.id)], ability=True):
+                    for pay in (pays(pos, t.cost, exclude=[str(p.id)], ability=True, prefer=last) if last else []) + \
+                            pays(pos, t.cost, exclude=[str(p.id)], ability=True):
                         q = pos.copy()
                         q.paid(pay)
                         q.leave(str(p.id))
@@ -1535,6 +1586,8 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
     if not (win_deckout.possible(pos) if pos.instant else pos.main and worth_searching(pos)):
         return None
     hint, banned = list(hint), set(banned)
+    full = max(FULL_HAND, len(pos.hand))        # both the moves of a position and the cost of each grow with the hand
+    max_nodes = max(1, max_nodes * FULL_HAND ** 2 // full ** 2)
     heap: list = [(0.0, 0, pos, [], 0)]
     seen: set = set()
     n = pushed = 0

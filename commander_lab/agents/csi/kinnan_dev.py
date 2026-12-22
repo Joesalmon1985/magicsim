@@ -369,12 +369,30 @@ def _no_payment(spec: Any, ctx: Context) -> list[Recommendation]:
     for c in ctx.choices or []:
         n = _name(c)
         cost = str(c.get("mana_cost") or "")
+        if c.get("action") == "activate":
+            out += _no_activation(spec, c, pos, srcs)
+            continue
         if c.get("action") != "cast" or not cost or _PAID_OTHERWISE.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])):
             continue
         cost = re.sub(r"\{[WUBRG]/P\}", "", cost)              # life pays those
         if R.pay(cost, srcs, pos.pool, legendary="Legendary" in (pos.card(n).get("supertypes") or [])) is None:
             out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: no payment for {n} ({cost})", csi_level=4))
     return out
+
+
+def _no_activation(spec: Any, c: dict, pos: Any, srcs: list) -> list[Recommendation]:
+    """An ability is offered on the strength of its own permanent's mana, which cannot pay for it (tr-r10c seen-01: Waterlogged
+    Grove's '{1}, {T}, Sacrifice' with nothing else untapped). Vetoed when none of the listed abilities can be paid."""
+    from . import resources as R
+    costs = [m[1] if (m := re.match(r"((?:\{[^}]+\})+)", str(a))) else "" for a in c.get("playable_abilities") or []]
+    costs = [re.sub(r"\{(?:T|Q|X|[WUBRG]/P)\}", "", k) for k in costs]
+    if not costs or not all(costs) or any("less to activate" in str(r).lower() for p in pos.bf for r in pos.rules(p)):
+        return []
+    others = [s for s in srcs if s.id != str(c.get("id"))]
+    if any(R.pay(k, others, pos.pool, ability=True, life=pos.life) is not None for k in costs):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: no payment for {_name(c)}'s ability ({costs[0]}) without its own mana",
+                     csi_level=4)]
 
 
 def _once_only(spec: Any, ctx: Context) -> list[Recommendation]:

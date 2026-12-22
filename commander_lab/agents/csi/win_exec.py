@@ -154,8 +154,9 @@ def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
     if up is not None and not up.tapped:
         got = [s for s in pos.sources() if s.key == str(up.id) and not s.cost.total and not s.sac and not s.life and not s.spend]
         got.sort(key=lambda s: (colour not in s.colours, -s.amount, s.index))
-        if not got:
-            return None
+    else:
+        got = []
+    if got:                                 # Mox Opal below three artifacts makes nothing and is only cast and returned
         src = got[0]
         c = colour if colour in src.colours else min(src.colours & set(R.POOL_WORDS), default="C")
         lines = R.mana_lines(pos.rules(up))
@@ -327,6 +328,9 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         a = win_loops.action(ctx, tap.act) if tap is not None else None
         if a is not None:
             return Act(a, f"{tap.label()} (for {step.label()})", tap), ""
+    own = _own_tap(q, step, live=True) if kind not in ("cast", "transmute") else None
+    if own is not None:
+        return Act(win_loops.action(ctx, own.act), f"{own.label()} (for {step.label()})", own), ""
     pay = live_pay(q, step.cost, x, step, keep)
     if pay is None:
         return None, f"{step.label()}: its coloured cost cannot be paid"
@@ -397,6 +401,25 @@ def float_next(pos: W.Pos, step: W.Step) -> W.Step | None:
     return win_deckout._tap(pos, s, sorted(need & s.colours if need else s.colours)[0])
 
 
+def _own_tap(pos: W.Pos, step: W.Step, live: bool = False) -> W.Step | None:
+    """The activated permanent pays for its own ability: the engine takes no mana from it while the ability is being paid
+    (tr-r10c seen-01: Kinnan's dig with Enduring Vitality, undone twice), so its mana is floated first. ``live``: an engine pays the generic part."""
+    if step.pay is None or not step.pid or step.pid not in step.pay.used:
+        return None
+    others = [s for s in pos.sources() if s.key != step.pid]
+    cost = R.parse(step.cost, step.x)
+    if live:
+        cost = R.Cost(tuple(p for p in cost.pips if p != R.COLOURLESS), 0)
+    for s in pos.sources():
+        if s.key != step.pid or s.cost.total or s.life or s.sac or s.spend:
+            continue
+        for c in sorted(frozenset().union(*s.units), key=lambda c: "GUWBRC".find(c)):
+            pool = pos.pool + Counter([c if c in u else min(u) for u in s.units] + ([c] if s.extra else []))
+            if R.pay(cost, others, pool, ability=True, life=pos.life, floor=1) is not None:
+                return win_deckout._tap(pos, s, c)
+    return None
+
+
 def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None, str]:
     if step.kind == "land":
         c = _choice(ctx, name=step.name, actions=("land",))
@@ -405,6 +428,9 @@ def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None,
         c = _choice(ctx, pid=step.pid)
     else:
         c = _choice(ctx, name=step.name, actions=("cast", "commander")) or _choice(ctx, name=step.name)
+    own = _own_tap(pos, step) if step.kind not in ("cast", "transmute") else None
+    if own is not None:
+        return Act(win_loops.action(ctx, own.act), f"{own.label()} (for {step.label()})", own), ""
     if step.kind == "transmute" or c is None:
         tap = float_next(pos, step)
         if tap is not None:
