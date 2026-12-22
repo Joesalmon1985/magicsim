@@ -1035,6 +1035,19 @@ def _plain_spell(pos: Pos, name: str) -> bool:
     return bool(aims) and there(aims[0])
 
 
+def _rock_copies(pos: Pos, name: str, cl: Any) -> list[tuple[Step, Pos]]:
+    """A clone cast for its cast (tr-r11b fresh-02: Mirrormade): it becomes the rock in play that makes most, never a legend."""
+    ours = [] if cl.theirs else [p for p in pos.bf if may_copy(pos, cl, p) and "mana" in roles(p.card)
+                                 and "Legendary" not in ((p.card or {}).get("supertypes") or [])]
+    ours = sorted(ours, key=lambda p: (-_rock_mana(pos, p.name)[0], p.name))
+    out = []
+    for st, q in _cast(pos, name) if ours else []:
+        q.add(ours[0].name, card=ours[0].card, rules=list(pos.rules(ours[0])), tapped=pos.hate.enter_tapped)
+        st.picks = (ours[0].name,)
+        out.append((st, q))
+    return out
+
+
 def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
     """Both rocks of a loop in play: any spell of ours returns one of them to hand, and the loop runs from there."""
     got = rock_loop(pos)
@@ -1045,10 +1058,11 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
     for n in sorted(set(pos.hand), key=lambda n: (int(pos.card(n).get("mana_value") or 0), n)):
         types = pos.card(n).get("types") or []
         spell = {"Instant", "Sorcery"} & set(types)
-        if "Land" in types or M.clone(pos.card(n).get("rules")) or not (
+        cl = M.clone(pos.card(n).get("rules"))
+        if "Land" in types or cl and cl.cost or not (
                 _plain_spell(pos, n) if spell else {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types)):
             continue
-        for st, q in (_cast(pos, n) if spell else _permanent(pos, n))[:2]:
+        for st, q in (_rock_copies(pos, n, cl) if cl else _cast(pos, n) if spell else _permanent(pos, n))[:2]:
             back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (not next(b.tapped for b in q.bf if b.id == p.id), p.mana_value, p.name))
             st.clear = str(back.id)
             q.leave(str(back.id))

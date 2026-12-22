@@ -52,6 +52,9 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("over-our-tutor", "no"),                       # no flash creature over our own spell
     ("over-our-tutor-2", "no"),
     ("no-payment", "no"),                           # {1}{U}{U} from {G}, Ancient Tomb and Stonework Packbeast: three mana, one blue
+    ("loop-from-a-clone", "Mirrormade"),            # its cast lets Hullbreaker Horror turn the rocks over: a win, not one dig
+    ("loop-from-a-clone-2", "Mirrormade"),
+    ("engine-step-not-listed", "mana:Mox Opal"),    # Reshape's {U}{U} is one Mox and Kinnan: floated, the committed win goes on
     ("rock-for-a-draw", "no"),                      # Basalt is not tapped for one card
 ])
 def test_the_recorded_decision(key, want):
@@ -183,6 +186,10 @@ def test_a_spell_with_a_target_starts_the_rock_loop():
     without = board(bf, ["Into the Flood Maw"])
     assert [s.name for s, _q in W._start_loop(with_target)][:1] == ["Into the Flood Maw"]
     assert not W._start_loop(without)
+    # a clone is cast for its cast too, as a copy of a rock that is no legend; with only legends to copy it is not
+    clone = W._start_loop(board([*bf, GRIM], ["Mirrormade"]))
+    assert clone and all(st.name == "Mirrormade" and st.picks in ((GRIM,), ("Arcane Signet",)) for st, _q in clone)
+    assert not W._start_loop(board(["Hullbreaker Horror", "Mox Amber", "Island", "Tropical Island"], ["Mirrormade"]))
     assert not W._start_loop(board(bf, ["Dispel"], blockers=(1, 0, 0)))          # a spell to counter is not there
 
 

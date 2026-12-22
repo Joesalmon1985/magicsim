@@ -344,8 +344,11 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     else:
         c = _choice(ctx, pid=step.pid)
         text = step.text
-    if c is None:
-        return None, f"{step.label()}: the engine does not offer it"
+    if c is None:                           # not listed for Kinnan's extra mana alone (tr-r11b fresh-07: Reshape's {U}{U} from Mox Opal)
+        tap = float_next(q, step)
+        a = win_loops.action(ctx, tap.act) if tap is not None else None
+        return (Act(a, f"{tap.label()} (for {step.label()})", tap), "") if a is not None else (
+            None, f"{step.label()}: the engine does not offer it")
     action = _send(c, None if _own_mana(q, step) else pay.plan or None)
     if kind == "transmute":
         action["text"] = text
