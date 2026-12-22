@@ -239,6 +239,10 @@ def test_x_tutor_casts_carry_an_explicit_payment_and_a_payable_x():
     does not: Finale is kept for the finish, and the payment check runs with the veto off (rog_finale_veto = 0)."""
     row = ROWS["93e0-268"]
     d = _agent(row, INTERACTIVE).decide(_req(row))
+    assert "tutor Finale of Devastation X=3 -> Spellseeker [set-up for squirrel_vitality_shangchi" in d.rationale, d.rationale
+    a = _agent(row, INTERACTIVE)
+    a.config.params["rog_setup"] = 0          # without the set-up search (Finale X = 3 starts an engine) the veto decides
+    d = a.decide(_req(row))
     assert d.params.get("choice") != _legal(row, "Finale of Devastation", "cast"), d.rationale
     for cast, amount, old_x, card, bad in (("ca4a-81", "ca4a-82", 4, "Chord of Calling", ("Shang-Chi, Master of Kung Fu", "Mox Amber")),
                                            ("93e0-268", "93e0-269", 11, "Finale of Devastation", ("Mox Diamond", "Shang-Chi, Master of Kung Fu"))):
@@ -246,6 +250,7 @@ def test_x_tutor_casts_carry_an_explicit_payment_and_a_payable_x():
         a = _agent(row, INTERACTIVE)
         if card == "Finale of Devastation":
             a.config.params["rog_finale_veto"] = 0
+            a.config.params["rog_setup"] = 0
         d = a.decide(_req(row))
         assert d.params.get("choice") == _legal(row, card, "cast"), d.rationale
         plan = d.params.get("mana_plan", "")
