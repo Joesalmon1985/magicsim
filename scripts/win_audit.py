@@ -122,15 +122,46 @@ def summarise(row, nxt_sig_row=None):
                 stack=len(row["observation"].get("stack") or []), choice_id=d.get("choice"))
 
 
-def audit_seat(path, seat, deck_name, cats, stats):
+# finishing lines that kill by damage; the others deck the table or win outright, which protection does not stop
+DAMAGE = ("K-F1", "K-F2", "S-F1", "S-F2", "S-F3", "R-F1", "R-F2", "R-F3", "B-F8")
+
+
+class Shields:
+    """Opponents under The One Ring's "protection from everything until your next turn", from what the seat's rows show. A Ring first
+    seen was cast on its controller's latest turn; the shield lasts until that player's next one. ``seats``: the names by seat number; the
+    engine passes the turn to the seat before, from whoever the first row shows as active."""
+    def __init__(s, seats): s.seats, s.order, s.until = list(seats), [], {}
+    def pos(s, rnd, name): return rnd * len(s.order) + s.order.index(name)
+    def see(s, row):
+        """The names shielded at this row."""
+        active = row.get("active_player")
+        if active not in s.seats: return []
+        if not s.order:
+            k = s.seats.index(active)
+            s.order = [s.seats[(k - i) % len(s.seats)] for i in range(len(s.seats))]
+        now, out = s.pos(row["turn"], active), []
+        for b in row["observation"].get("board", []):
+            if b.get("is_you") or b.get("name") not in s.order: continue
+            for p in b.get("battlefield", []):
+                if p["name"] != "The One Ring": continue
+                k = str(p.get("id"))
+                if k not in s.until:
+                    cast = s.pos(row["turn"], b["name"])
+                    s.until[k] = cast + (len(s.order) if cast <= now else 0)
+                if now < s.until[k] and b.get("life", 1) > 0: out.append(b["name"])
+        return sorted(set(out))
+
+
+def audit_seat(path, seat, deck_name, cats, stats, order=()):
     """Stream one seat's log. Returns (rows, evals): light summaries of every row and the evaluated rows."""
     rows, evals, cache = [], [], {}
-    last_sig, counts = {}, {}
+    last_sig, counts, shields = {}, {}, Shields(order)
     with open(path, encoding="utf8") as f:
         for line in f:
             row = json.loads(line)
             s = summarise(row)
             rows.append(s)
+            shielded = shields.see(row)
             if row["decision_type"] != "GAME_SELECT" or s["stack"] or not row.get("step") or own_view(row) is None: continue
             mine = s["mine"]
             if mine and row["step"] not in MAIN_STEPS: continue
@@ -149,6 +180,9 @@ def audit_seat(path, seat, deck_name, cats, stats):
             ev = dict(i=s["i"], turn=row["turn"], mine=mine, step=row["step"], win=res["win_this_turn"], certain=res["certain"], near=res["near_miss"],
                       capped=res["capped"], spent=res["spent"], margin=res["margin"], engine=res["unbounded_engine"], outlets=res["outlet_names"],
                       line=res["line"] if res["win_this_turn"] else [], used=res["used"])
+            if ev["win"] and shielded and any(str(x).split(" ")[0] in DAMAGE for x in ev["line"]):
+                ev.update(win=False, certain=False, line=[], shielded=shielded)       # its damage does not reach them
+                stats["shielded"] = stats.get("shielded", 0) + 1
             if res["win_this_turn"] or res["near_miss"]:
                 nm = lambda x: x if isinstance(x, str) else x["name"]
                 ev["pos"] = dict(hand=sorted(nm(x) for x in b.get("hand", [])), battlefield=sorted(p["name"] + (" (tapped)" if p.get("tapped") else "") for p in b.get("battlefield", [])),
@@ -220,7 +254,7 @@ def audit_game(gdir, cats_loaded=None):
         p = g / "decisions" / f"seat{s['seat']}.jsonl"
         if not p.exists(): continue
         t0 = time.time(); st = {}
-        rows, evals = audit_seat(p, s["seat"], s["name"], cats, st)
+        rows, evals = audit_seat(p, s["seat"], s["name"], cats, st, [q["name"] for q in sorted(gj["seats"], key=lambda q: q["seat"])])
         per_seat[s["seat"]] = (deck, rows, evals, st, time.time() - t0)
     for seat, (deck, rows, evals, st, dt) in per_seat.items():
         mine_rounds = sorted({r["turn"] for r in rows if r["mine"]})

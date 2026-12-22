@@ -36,7 +36,7 @@ sooner; at 200 shuffles one sits on the line and three are clearly worse than a 
 ## Rig
 
 * `scripts/undone_casts.py`: casts the engine undid. `scripts/kept_promises.py`: turns a win was promised and not delivered.
-* The audit gave Chrome Mox any colour and counted phased-out creatures. It still does not know The One Ring's protection.
+* The audit gave Chrome Mox any colour and counted phased-out creatures. It now leaves out damage kills while an opponent is behind The One Ring.
 * Tests that assert a decision count decisions instead of seconds, so a busy machine cannot change them.
 * A single deal: `train_round.py --replay-of tr-r11 --round <id> --only rp-gf24-fresh-02-g1 --max-games 1` from a detached checkout.
 

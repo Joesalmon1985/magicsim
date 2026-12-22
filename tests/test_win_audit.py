@@ -252,3 +252,29 @@ def test_a_phased_out_creature_is_not_on_the_battlefield():
     names = [p["name"] for p in cr.present(perms)]
     assert len(names) == len(perms) - 1 and "Rograkh, Son of Rohgahh" not in names
     assert cr.present(names_only := [{"name": "Gaea's Cradle"}, {"name": "X", "power": "1"}]) == names_only
+
+
+def test_the_one_ring_shields_until_its_controllers_next_turn():
+    """tr-r11d fresh-12 round 3: Kinnan had just cast The One Ring; 36 Squirrels at it did nothing."""
+    def row(turn, active, ring=True):
+        return dict(turn=turn, active_player=active, observation=dict(board=[
+            dict(name="Me", is_you=True, battlefield=[dict(id="r0", name="The One Ring")]),
+            dict(name="K", life=30, battlefield=[dict(id="r1", name="The One Ring")] if ring else [])]))
+    before, after = wa.Shields(["K", "Me"]), wa.Shields(["Me", "K"])
+    assert before.see(row(1, "K", ring=False)) == [] and after.see(row(1, "Me", ring=False)) == []
+    assert before.see(row(3, "Me")) == ["K"]                # cast on K's turn of this round, just before ours
+    assert before.see(row(4, "K")) == before.see(row(4, "Me")) == []
+    assert after.see(row(3, "K")) == ["K"]
+    assert after.see(row(4, "Me")) == ["K"]                 # K's next turn is still to come
+    assert after.see(row(4, "K")) == []
+
+
+def test_the_turn_passes_to_the_seat_before():
+    s = wa.Shields(["RogThras", "Sisay", "BlueFarm", "Kinnan"])
+    s.see(dict(turn=1, active_player="Sisay", observation={}))
+    assert s.order == ["Sisay", "RogThras", "Kinnan", "BlueFarm"]
+
+
+def test_every_damage_finisher_is_a_rule_of_the_catalogue():
+    ids = {r["id"] for d in DECK.values() for r in cat(d)["rules"]}
+    assert set(wa.DAMAGE) <= ids
