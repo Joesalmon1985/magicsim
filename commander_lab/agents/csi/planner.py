@@ -90,6 +90,8 @@ class Params:
         p = cls()
         for f in ("depth", "budget", "draw_budget", "dig_life_floor", "necro_hand", "necro_life_floor", "decision_nodes", "spent_budget", "decision_ms"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
+        if get("csi_goldfish", 0):
+            p.necro_hand = max(p.necro_hand, 20)            # what specialist._necro pays for in a race (NECRO_HAND_MAX)
         for f in ("progress_weight", "win_now", "win_next", "route_breadth", "tymna_draw", "no_route"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
         return p
@@ -327,7 +329,8 @@ class Valuer:
             detail["dig"] = dig
         if s.top:
             r = self.win(next_turn(s), self.p.draw_budget)
-            out = (1.0 - r.risk if r.won else 0.0, {"top": s.top[0], "wins_with": r.won})
+            # Necropotence's cards come on top of the known draw (tr-r11 fresh-03 row 160)
+            out = (max(1.0 - r.risk if r.won else 0.0, (dig or 0.0) * (1.0 - s.risk)), {"top": s.top[0], "wins_with": r.won})
             self.next_cache[k] = out
             return out
         lib = max(1, s.library_size)

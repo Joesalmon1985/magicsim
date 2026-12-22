@@ -18,9 +18,10 @@ from typing import Any, Iterator
 from .knowledge import knowledge
 from . import model
 from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM,
-                    STATION, Act, AState, max_mana, parse, pay, pile_splits, replace, tutor_can_find)
+                    STATION, ANY, Act, AState, Src, max_mana, parse, pay, pile_splits, replace, station_loop_ready, tutor_can_find)
 
 PETAL = "Lotus Petal"
+OPAL = "Mox Opal"
 MAX_PILES = 16
 TO_HAND = ("Demonic Tutor", "Diabolic Intent", "Gamble")      # sorcery-speed tutors to hand, cheapest use first
 
@@ -78,8 +79,10 @@ def piles(s: AState, size: int, can_find) -> list[tuple[str, ...]]:
 
 
 def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list[Act]:
-    """The model's actions, a pile tutor's piles replaced by the ones above."""
+    """The model's actions, a pile tutor's piles replaced by the ones above, and the tutors it leaves out."""
     acts = model.actions(s, catalogue, relevant)
+    if not s.deck and not s.won:
+        acts += _named(s, relevant) + _escaped_tutors(s, catalogue, relevant, acts)
     names = () if s.deck else dict.fromkeys(a.card for a in acts if a.target == "pile")
     if not names:
         return acts
@@ -93,6 +96,36 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             got = [a.extra for a in acts if a.target == "pile" and a.card == n]       # what the model could still build
         out += [Act("cast", n, "pile", p) for p in got]
     return out
+
+
+def _named(s: AState, relevant: set[str] | None) -> list[Act]:
+    """Demonic Consultation naming a card we need (tr-r11 fresh-11): what is left of the library is unknown afterwards, so
+    only a finish that needs none of it counts, with Thassa's Oracle outside the library already."""
+    if CONSULT not in s.hand or not s.sorcery or s.oracle_trigger or ORACLE in s.library or ORACLE in s.exile \
+            or ORACLE in s.top or ORACLE in s.battlefield:
+        return []
+    want = [c for c in NAMED if c in s.library and (relevant is None or c in relevant)]
+    return [Act("cast", CONSULT, c) for c in want]
+
+
+NAMED = (BREACH, LED, STATION, FREEZE)
+CONSULT_BLIND = 6                       # cards it exiles unseen before it looks for the named one
+
+
+def _escaped_tutors(s: AState, catalogue: Any, relevant: set[str] | None, have: list[Act]) -> list[Act]:
+    """With Underworld Breach in play a tutor in the graveyard is a tutor in hand for three other cards (tr-r11 fresh-04: Gamble
+    for Grinding Station). The model offers one of them, by name, and never for the Station."""
+    if not s.breach or not s.sorcery or len(s.graveyard) < 4:
+        return []
+    to_hand = [g for g in s.graveyard if (k := knowledge(g)) is not None and k.fx == "tutor" and k.params.get("kind") in ("direct", "random")
+               and "sacrifice" not in k.params]
+    if not to_hand:
+        return []
+    t = min(to_hand, key=lambda g: (model.card_cost(g, catalogue).total, knowledge(g).params["kind"] != "direct", g))
+    old = {(a.card, a.target) for a in have if a.kind == "escape"}
+    return [Act("escape", t, c) for c in (ORACLE, CONSULT, PACT, LED, FREEZE, STATION)
+            if c in s.library and c not in s.hand and (relevant is None or c in relevant) and (t, c) not in old
+            and tutor_can_find(t, c, catalogue)]
 
 
 def splits(s: AState, a: Act, catalogue: Any) -> list[AState]:
@@ -141,11 +174,78 @@ def led_loop(s: AState) -> bool:
     return fuel >= 6
 
 
+def _hand_discarded(s: AState) -> AState | None:
+    """The Station loop that ends by cracking a milled Lion's Eye Diamond puts our hand in the graveyard first, and those
+    cards pay the Oracle's escape (model.milled_blue counts the graveyard alone; tr-r10b fresh-08 was one card short on
+    turn 3 with two spare cards in hand). `s` as that last escape sees it, or None when it does not apply. Lotus Petal is
+    left out: it discards nothing."""
+    if not s.breach or STATION not in s.battlefield or LED not in s.library or s.deck:
+        return None
+    held = [h for h in s.hand if h not in LOOP_ARTIFACTS]
+    arts = [a for a in LOOP_ARTIFACTS if a in s.battlefield or a in s.hand]
+    if not held or not arts:
+        return None                             # the loop's first escape is paid before anything is discarded
+    return replace(s, hand=tuple(h for h in s.hand if h in LOOP_ARTIFACTS), graveyard=s.graveyard | set(held),
+                   library=s.library - {"Lotus Petal"})
+
+
+def station_ready(s: AState) -> str | None:
+    """The artifact the Station loop runs on (model.station_loop_ready), our hand counted as the Diamond's discard."""
+    art = station_loop_ready(s)
+    if art is None:
+        d = _hand_discarded(s)
+        # once under way the artifact may lie in the graveyard between two mills
+        if d is None and s.breach and STATION in s.battlefield and LED in s.library and not s.deck and s.hand:
+            d = replace(s, graveyard=s.graveyard | {h for h in s.hand if h not in LOOP_ARTIFACTS},
+                        hand=tuple(h for h in s.hand if h in LOOP_ARTIFACTS))
+            if not any(a in s.graveyard and len(s.graveyard - {ORACLE, a}) >= 3 for a in LOOP_ARTIFACTS):
+                return None
+        art = station_loop_ready(d) if d is not None else None
+    return art
+
+
+def _consulted(s: AState, a: Act, catalogue: Any) -> AState | None:
+    nxt = model.apply(s, _dc_replace(a, target=""), catalogue)
+    if nxt is None or a.target not in s.library:
+        return None
+    return _dc_replace(_found(s, nxt, a.target), trail=(*s.trail, a.label()))
+
+
+def _found(s: AState, nxt: AState, card: str) -> AState:
+    """`nxt`, our Consultation resolved, with `card` found: `s` is the state before."""
+    size = max(1, s.library_size)
+    left = max(0, size - CONSULT_BLIND) // 2                 # the named card lies halfway down on average
+    return _dc_replace(nxt, hand=nxt.hand + (card,), library_gone=False, library=frozenset(), library_size=max(1, left), top=(),
+                       risk=1 - (1 - s.risk) * (1 - min(1.0, CONSULT_BLIND / size)))
+
+
+def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str, str] | None = None,
+                  bargained: frozenset[str] = frozenset()) -> AState:
+    """model.resolve_stack, with a Consultation that was cast for a card finding it."""
+    for n in names:
+        nxt = model.resolve_stack(s, [n], catalogue, targets, bargained)
+        want = (targets or {}).get(n, "")
+        s = _found(s, nxt, want) if n == CONSULT and not s.deck and want in s.library else nxt
+    return s
+
+
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won."""
-    nxt = model.apply(s, a, catalogue)
+    nxt = _consulted(s, a, catalogue) if a.card == CONSULT and a.target and a.kind == "cast" else model.apply(s, a, catalogue)
+    if nxt is not None and s.artifacts < 3 <= nxt.artifacts and OPAL in nxt.battlefield and not nxt.artifact_lock \
+            and not s.deck and not any(x.name == OPAL for x in nxt.sources + nxt.tapped) and "crack" not in " ".join(s.trail):
+        # the third artifact turns Mox Opal on (the model only ever turns it off)
+        nxt = _dc_replace(nxt, sources=nxt.sources + (Src(OPAL, ANY),))
+    if nxt is not None and s.top and nxt.top == (a.target, *s.top):
+        # a second tutor to the top shuffles the first one's card away
+        nxt = _dc_replace(nxt, top=(a.target,), library=nxt.library | set(s.top))
     if nxt is not None and not nxt.won and nxt.breach and not s.breach and led_loop(nxt):
         return replace(nxt, won="breach_led_brainfreeze")
+    if nxt is not None and not nxt.won and nxt.breach and STATION in nxt.battlefield:
+        d = _hand_discarded(nxt)
+        w = model._station_loop(d) if d is not None else None
+        if w is not None and w.won:
+            return replace(nxt, won=w.won, risk=w.risk, library=frozenset(), library_size=0, top=())
     return nxt
 
 
@@ -176,4 +276,4 @@ def may_win(s: AState, catalogue: Any) -> bool:
         near((*pieces, STATION), any(a in reach for a in LOOP_ARTIFACTS))
 
 
-__all__ = ["actions", "apply", "led_loop", "may_win", "packages", "piles", "splits"]
+__all__ = ["actions", "apply", "led_loop", "may_win", "packages", "piles", "resolve_stack", "splits", "station_ready"]

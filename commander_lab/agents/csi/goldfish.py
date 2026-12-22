@@ -189,7 +189,8 @@ def make_staple_goldfish():
     targeted_removal, mana_land_removal, stax, board_wipe, protection) give no advice for any hook (cast, activate,
     modify, target, answer, reservation, hand value); a land of those categories is still played as a land.
     ``scs_remora_goldfish = 1``: Mystic Remora's cumulative upkeep is paid only from mana the hand cannot use this
-    turn (round 9: three decks paid it every turn with development uncast in hand, F-090)."""
+    turn (round 9: three decks paid it every turn with development uncast in hand, F-090).
+    Necropotence's life floor is CSI's."""
     from ..staple.categories.cards import _braces, _spare_mana_use, _total
     from ..staple.specialist import StapleCardSpecialist
 
@@ -202,6 +203,10 @@ def make_staple_goldfish():
                     stats["interaction_off"] = stats.get("interaction_off", 0) + 1
                     return None
             res = super()._call(s, name, hook, stats, *args)
+            if name == "Necropotence" and hook == "activate" and res and "life floor" in (res[0].avoid or []):
+                # CSI sizes the payment (specialist._necro: the owner's floor of 10 life); the staple's floor follows every
+                # creature in play, 25 with a few of them (tr-r10b seen-02: none paid for on two turns at 26 life)
+                return None
             if s.p("scs_remora_goldfish", 0) and name == "Mystic Remora" and hook == "ask" and res \
                     and (res[0].features or {}).get("upkeep") and res[0].action.get("choice") == "yes":
                 n = max(1, _total(_braces(args[0])))

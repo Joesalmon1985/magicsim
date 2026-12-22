@@ -24,11 +24,12 @@ from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
 from . import kinnan_dev
-from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, petal_loop, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
-                    card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
+from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+                    card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source)
 
-from .bf_model import actions, apply
+from .bf_model import actions, apply, resolve_stack
+from .skips import END_STEPS
 from . import bf_model
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
@@ -973,6 +974,9 @@ class CsiSpecialist(Specialist):
         want = ("Thassa's Oracle", "Underworld Breach", "Demonic Tutor", "Vampiric Tutor", "Imperial Seal",
                 "Tainted Pact", "Finale of Devastation", "Green Sun's Zenith", "Chord of Calling")
         order = [n for n in want if n in lib] + sorted(lib)
+        pend = (ctx.memory.__dict__.get("csi_pending") or {}).get("Demonic Consultation")
+        if pend and pend[0] == ctx.view.turn and pend[1] in lib:
+            order.insert(0, pend[1])                # the card its cast was planned for (bf_model._named)
         by = {str(c.get("description") or c.get("name") or ""): c for c in ctx.choices or []}
         nm = next((n for n in order if n in by), None)
         why = "Demonic Consultation as a tutor: name {}, still in the library (no Oracle trigger of ours waits)"
@@ -2396,7 +2400,7 @@ class CsiSpecialist(Specialist):
             return []
         mem = ctx.memory.__dict__.setdefault("csi_station", {})
         running = mem.get("turn") == ctx.view.turn and s.breach and STATION in s.battlefield
-        art = station_loop_ready(s)
+        art = bf_model.station_ready(s)
         if art is None and not running:
             return []
         if ctx.view.stack:
@@ -2839,8 +2843,12 @@ class CsiSpecialist(Specialist):
         # Upon a Wind, Valley Floodcaller, a Final Fortune whose extra turn wins) the cards are used at our end step
         # before cleanup: pay big. Without one, cleanup bins all but seven: a moderate hand, at most ~10 cards
         enabler = _end_step_enabler(s, ctx.catalogue)
-        if enabler:
-            cap = max(0, int(self.p("csi_necro_hand_open", 25)) - len(s.hand))
+        if self.p("csi_goldfish", 0):
+            # nobody waits for our tapped-out turn: the whole hand the owner allows, each card a better seven to keep (tr-r10b
+            # seen-02 and fresh-05, tr-r11 seen-05: ten cards were an 8 to 20% win next turn, twenty about 50%)
+            cap = max(0, NECRO_HAND_MAX - len(s.hand))
+        elif enabler:
+            cap = max(0, min(int(self.p("csi_necro_hand_open", 25)), NECRO_HAND_MAX) - len(s.hand))
         else:
             cap = max(0, min(int(self.p("csi_necro_hand", 15)) - len(s.hand), int(self.p("csi_necro_closed", 10))))
         floor = self.p("csi_necro_life_floor", 10)
@@ -2957,14 +2965,39 @@ class CsiSpecialist(Specialist):
         nxt_of: dict[int, AState] = {}
         # with a win verified this turn only keeping it matters: no next-turn horizon
         horizon = not csi.base.win_now.won
+        valued = []
         for _cheap, i, c, a, nxt in sorted(pairs, key=lambda t: (-t[0], t[1])):
             if a.target == "pile" and not s.deck:
                 val, nxt = _pile_worth(V, s, a, cat, horizon, best_of[i][0] if i in best_of else None)
             else:
                 val = V.value(nxt, horizon=horizon)
+            valued.append((i, c, a, nxt, val, val.value))
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
                 nxt_of[i] = nxt
+        if horizon and not s.deck and not base.win_now.won and valued:
+            if not ctx.view.my_turn:
+                # mana that empties before our turn wins nothing in it (tr-r11 fresh-08 row 85: Dark Ritual cast in Kinnan's
+                # main phase; the search for our next turn ran out of nodes with the ritual in hand and not without it)
+                best_of = {i: (min(v[0], base_v), *v[1:]) if _temporary_mana(v[1]) and not v[2].win_now.won else v
+                           for i, v in best_of.items()}
+            if max(v[4].p_next for v in valued) - base.p_next >= 0.3:
+                # so large a gain is checked with a whole search of what we give up, not a next-turn one cut short
+                deep = V.win(next_turn(_passive(s, V) if not own_stack else V._end_of_turn(after_stack(s))), V.p.budget)
+                p = 1.0 - deep.risk if deep.won else 0.0
+                if p > base.p_next:
+                    base = replace(base, value=base.value + V.p.win_next * (p - base.p_next), p_next=p)
+                    base_v = base.value
+        if horizon and not s.deck and not stack and ctx.view.my_turn and ctx.view.is_main_phase and \
+                max([base.p_next] + [v[4].p_next for v in valued]) < 0.5:
+            far = _far_values(V, [(_passive(s, V), base)] + [(v[3], v[4]) for v in valued], self.p("csi_far_nodes", 8000))
+            if far is not None:
+                base_v = far[0]
+                best_of.clear()
+                for (i, c, a, nxt, val, _v), v in zip(valued, far[1:]):
+                    if i not in best_of or v > best_of[i][0]:
+                        best_of[i] = (v, a, val, c)
+                        nxt_of[i] = nxt
         pending = ctx.memory.__dict__.setdefault("csi_pending", {})
         for i in sorted(best_of):
             v, a, val, c = best_of[i]
@@ -2974,6 +3007,10 @@ class CsiSpecialist(Specialist):
                 # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint,
                 # Sevinne's Reclamation's graveyard target (_recursion_target)
                 pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
+            elif a.card == "Demonic Consultation":
+                pending.pop(a.card, None)
+                if a.target:                        # cast to find a card (bf_model._named): the name prompt reads it
+                    pending[a.card] = (ctx.view.turn, a.target, ())
         scored = self._look_ahead(ctx, csi, s, V, scored, nxt_of, base_v, own_stack)
         # a tutor recommended for a target is committed to it (_library_pick): read with the hand it was chosen from
         ctx.memory.__dict__["csi_tutor_for"] = {
@@ -3069,6 +3106,14 @@ class CsiSpecialist(Specialist):
             k = knowledge(_name(c))
             # a tutor to the top in our upkeep is drawn this turn (the model draws it only next turn)
             top_tutor = ctx.view.step == "UPKEEP" and k is not None and k.params.get("kind") == "top"
+            put = ctx.memory.__dict__.get("csi_top_known")
+            if c.get("action") == "cast" and id(c) not in winning and k is not None and k.params.get("kind") == "top" and put \
+                    and put["library"] == s.library_size and ctx.view.turn - put["turn"] <= 1:
+                # the search shuffles: two tutors would find one card (tr-r11 fresh-05: Imperial Seal, then Enlightened Tutor
+                # in the same turn)
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {put['card']} is on top of the "
+                                    f"library and {_name(c)} would shuffle it away", csi_level=4))
+                continue
             if early and c.get("action") in ("cast", "activate") and id(c) not in endorsed and not top_tutor:
                 # our upkeep and draw step: the main phase follows with the same mana and one more card, so a play
                 # the model does not value is mana spent blind (bench b3 adn-l1: on turn 2's upkeep the staple cast
@@ -3084,6 +3129,16 @@ class CsiSpecialist(Specialist):
                                     "sacrifice lands to Rain of Filth for no gain", csi_level=4))
                 continue
             if c.get("action") == "cast" and _name(c) == "Final Fortune":
+                if not ctx.view.my_turn and ctx.view.step not in END_STEPS and not (
+                        ctx.view.step == "POSTCOMBAT_MAIN" and not ctx.view.stack):
+                    # the extra turn comes after this one whenever it is cast: until the end step the mana and the cards
+                    # may win at instant speed, and a player who wins this turn leaves no extra one (tr-r10b fresh-12 and
+                    # tr-r11 seen-12: cast into Kinnan's winning turn, forty rows of draws before a win in our own hand). The engine
+                    # offers the end step on the turn before ours alone (skips.py): on the others the player has passed
+                    # their second main phase with nothing on the stack, which is as late
+                    out.append(self.rec({"choice": choice_key(c)}, -400.0, "protects the plan: Final Fortune waits for "
+                                        "this turn's end step", csi_level=3))
+                    continue
                 proof = _extra_turn_win(s, V, cat)
                 if proof:
                     out.append(self.rec({"choice": choice_key(c)}, 120.0, f"Final Fortune: the extra turn wins without "
@@ -3119,6 +3174,8 @@ class CsiSpecialist(Specialist):
             # with Demonic Consultation on the stack for 'Consultation, then escape Thassa's Oracle', the
             # activated adviser escaped Demonic Tutor and Enlightened Tutor and exiled the Oracle as their cost)
             line = ctx.memory.__dict__.get("csi_line") or {}
+            if line.get("found") in s.library and not stack:
+                line.clear()                    # the card its search was to bring never came: there is no line
             if line.get("turn") == ctx.view.turn and line.get("cards"):
                 for c in ctx.choices:
                     if (c.get("action") == "cast" or _escape(c)) and _name(c) not in line["cards"]:
@@ -3392,6 +3449,9 @@ class CsiSpecialist(Specialist):
         from .planner import ROUTES
         shortlist = sorted(cheap, key=lambda n: -cheap[n])[: int(self.p("csi_target_shortlist", 14))]
         extra = [p for r in ROUTES for p in r.pieces] + [n for n, _v in csi.tutor_targets]
+        if not s.deck and kind != "fetch":
+            from .bf_far import TARGETS
+            extra += sorted(TARGETS)
         shortlist += [n for n in dict.fromkeys(extra) if n in cheap and n not in shortlist]
         # a tie goes to the target the cast was valued with (csi_pending), not to the alphabet
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(source or "")
@@ -3406,13 +3466,20 @@ class CsiSpecialist(Specialist):
             # was taken; the line's lock then vetoed it)
             shortlist.append(planned)
         full = {n: V.value(_after_pick(s, n, kind), horizon=True) for n in shortlist}
+        if not s.deck and full and not any(v.win_now.won or v.p_next >= 0.5 for v in full.values()):
+            far = _far_values(V, [(_after_pick(s, n, kind), v) for n, v in full.items()], self.p("csi_far_nodes_pick", 24000))
+            if far is not None:
+                full = {n: replace(v, value=f) for (n, v), f in zip(full.items(), far)}
         from .model import DUAL_TYPES, land_cost_rank
         # among equal values: the land with more basic land types (colours) first, then, for the same colours, one
         # that is untapped and free before a shockland (tr-r07acc g03 row 9: Tropical Island over Breeding Pool;
         # tr-r07acc2 gate seen-dup BlueFarm+Kinnan row 48: Breeding Pool, not a basic Island, for GU)
         lrank = {n: (-len(DUAL_TYPES.get(n, ())), land_cost_rank(n, ctx.catalogue))
                  if "Land" in card_types(n, ctx.catalogue) else (0, 0) for n in full}
-        ranked = sorted(full, key=lambda n: (-round(full[n].value, 6), n != planned, lrank[n], n))
+        # and of two sure wins this turn the one with fewer steps (csi-dev40a g19: Consultation for the Oracle in hand before
+        # Chrome Mox and an escaped tutor for the same Consultation), a pile an opponent splits last
+        ranked = sorted(full, key=lambda n: (-round(full[n].value, 6), n != planned, full[n].win_now.won.startswith("pile"),
+                                             full[n].win_now.steps() if full[n].win_now.won else 0, lrank[n], n))
         ctx.csi_candidates = [(round(full[n].value, 2), f"{source or 'search'} -> {n}") for n in ranked[:5]]  # type: ignore[attr-defined]
         out = []
         if not ranked:
@@ -3446,7 +3513,7 @@ class CsiSpecialist(Specialist):
                 line = ctx.memory.__dict__.setdefault("csi_line", {})
                 line.clear()
                 line.update(turn=ctx.view.turn, cards={n} | {x.card for x in bv.win_now.acts},
-                            win=str(bv.win_now.won), source=source or "search")
+                            win=str(bv.win_now.won), source=source or "search", found=n)
             elif bv.p_next >= self.p("csi_next_turn_execution", 0.6):
                 lvl, score, why = 3, 200.0, f"next-turn win p={bv.p_next:.2f}"
             else:
@@ -3454,6 +3521,8 @@ class CsiSpecialist(Specialist):
             out.append(self.rec({"choice": choice_key(c)}, score, f"{source or 'search'} target {n}: {why}",
                                 csi_level=lvl, csi_value=round(bv.value, 1)))
             ctx.memory.__dict__["csi_last_pick"] = (prompt, n)
+            if kind == "top":
+                ctx.memory.__dict__["csi_top_known"] = {"card": n, "turn": ctx.view.turn, "library": s.library_size}
             break
         return out
 
@@ -3505,6 +3574,22 @@ class CsiSpecialist(Specialist):
                 break
         return out
 
+    def _opening_exile(self, ctx: Context, s: AState, names: list[str]) -> dict[str, float] | None:
+        """Gemstone Caverns' exile, before the first turn: what each card costs the best early win of the hand that is left
+        (tr-r10b seen-04: Mana Vault went where Otawara would have left a win on turn 1). Lower goes first; None when no
+        early win is seen or the look ran out of nodes, and the ordinary order stands."""
+        if s.deck or CAVERNS not in s.battlefield or len(s.battlefield) > 1 or s.own_turn > 1 or s.my_turn and s.main \
+                or ctx.view.step not in (None, "") or ctx.view.stack:
+            return None
+        from .bf_far import Far
+        V = ctx.csi_valuer  # type: ignore[attr-defined]
+        far = Far(V, int(self.p("csi_far_nodes_pick", 24000)))
+        left = {n: far.opening(_without(s, n, "hand")) for n in dict.fromkeys(names)}
+        if not far.fair or max(left.values()) - min(left.values()) < 5.0:
+            return None
+        # the hand that is left, so the card whose loss leaves the best one goes first
+        return {n: -v for n, v in left.items()}
+
     # -- losing a card: discard, bottom, imprint, escape fuel -----------------------------------------------
     def _lose_from(self, ctx: Context, csi, zone: str) -> list[Recommendation]:
         ev = csi.evaluations
@@ -3546,7 +3631,15 @@ class CsiSpecialist(Specialist):
             # and the next land drops are kept, in that order, before the rest (tr-r01 g05-0fa8: Kinnan's ten
             # cleanup discards at 'suitability 0.95' began with Force of Negation and Force of Will)
             tier = {n: _keep_tier(n, csi.state, ev.get(n), n in lands[:2]) for n in worth}
-            if any(v == 4 for v in tier.values()):
+            if self.p("csi_goldfish", 0):
+                # nothing is countered in a race: a counter or a shield no line uses goes before anything that makes mana or
+                # finds a card (tr-r10b fresh-05: Culling the Weak binned, Force of Negation and Mindbreak Trap kept)
+                from .goldfish import interaction_cards, shield_cards
+                idle = {n for n in tier if n in interaction_cards() | shield_cards() and tier[n] != 4
+                        and "Land" not in card_types(n, ctx.catalogue) and not (ev.get(n) and ev[n].victory > 0)}
+                tier.update(dict.fromkeys(idle, -1))
+                cands = [(max(t[0], max(x[0] for x in cands)) if t[2] in idle else t[0], *t[1:]) for t in cands]
+            elif any(v == 4 for v in tier.values()):
                 # with a win piece kept, one-mana protection (Silence, Swan Song, An Offer You Can't Refuse) is the
                 # win turn's shield, kept with the tutors; with mana to spare the land drops go before it (tr-r05
                 # g06-3950 row 303: Necropotence's cleanup discarded Silence, Swan Song and Offer and kept Ancient
@@ -3560,6 +3653,10 @@ class CsiSpecialist(Specialist):
             cands.sort(key=lambda t: (-t[0], tier[t[2]], -t[1], worth[t[2]], role_worth(t[2], ctx.catalogue), t[2]))
         else:
             cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
+        opening = self._opening_exile(ctx, csi.state, [t[2] for t in cands]) if zone == "hand" and cands else None
+        if opening:
+            cands.sort(key=lambda t: opening[t[2]])
+            cands = [(max(t[0], 0.9) if i == 0 else t[0], *t[1:]) for i, t in enumerate(cands)]
         for rank, (ok, _p, n, c) in enumerate(cands[:3]):
             out.append(self.rec({"choice": choice_key(c)}, 120.0 * ok - 10 * rank,
                                 f"most expendable ({zone}): {n} (suitability {ok:.2f})", csi_level=4))
@@ -3578,6 +3675,8 @@ ROLE_WORTH = {"oracle": 10, "oracle_partner": 10, "breach": 9, "led": 9, "brain_
 
 
 BREACH_CARD = "Underworld Breach"
+CAVERNS = "Gemstone Caverns"
+NECRO_HAND_MAX = 20                     # the hand Necropotence may pay for (Joe, 16 Dec: 15 to 20, life not below 10)
 
 
 SACRIFICE_COST = re.compile(r"additional cost to cast (?:this spell|\{this\}|it)[^.]*\bsacrifice\b", re.I)
@@ -3691,6 +3790,19 @@ def _pile_worth(V, s: AState, a: Act, cat: Any, horizon: bool, floor: float | No
         if floor is not None and worst.value <= floor:
             break
     return worst, left
+
+
+def _far_values(V, valued: list, nodes: float) -> list[float] | None:
+    """The values with the turns after the next counted in (bf_far.Far), or None when the search ran out of nodes on any of
+    them: a comparison is made with the same look at each side or not at all."""
+    from .bf_far import Far
+    far = Far(V, int(nodes))
+    out = []
+    for s, val in valued:
+        out.append(val.value + (0.0 if val.win_now.won else far.worth(s, val.p_next)))
+        if not far.fair:
+            return None
+    return out
 
 
 def _passive(s: AState, V=None) -> AState:
@@ -3892,10 +4004,21 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
     book[1][choice] = tuple(trace)
 
 
+def _exiles_itself(spell: str, catalogue: Any) -> bool:
+    """"Exile Finale of Devastation", "Exile this spell": it never reaches the graveyard."""
+    e = (catalogue.get(spell) if catalogue is not None else None) or {}
+    return any(re.search(rf"\bexile (?:\{{this\}}|this spell|{re.escape(spell)})", str(x), re.I) for x in e.get("rules") or [])
+
+
 def _after_resolution(ctx: Context, s: AState) -> AState:
     """`s` once the spell resolving now (a tutor at its search, Beseech at its free-cast offer) has left the stack:
     with only our own items under it, on our main phase, sorcery speed is back (csi-dev40a g19: Diabolic Intent's
     search was valued with Thassa's Oracle uncastable, and took Demonic Tutor over the Consultation that won)."""
+    # an instant or sorcery is in our graveyard by the time what it found is used: with Underworld Breach every card there
+    # counts (tr-r11 fresh-04 row 18: Gifts Ungiven was a sure next-turn win at the cast and none at the pick)
+    src = _resolving_source(ctx)
+    if src and {"Instant", "Sorcery"} & set(card_types(src, ctx.catalogue)) and not _exiles_itself(src, ctx.catalogue):
+        s = replace(s, graveyard=s.graveyard | {src})
     if all(_ours_item(ctx, it) for it in (ctx.view.stack or [])) and not s.oracle_trigger and ctx.view.my_turn \
             and ctx.view.is_main_phase:
         return replace(s, sorcery=True)
@@ -3904,7 +4027,8 @@ def _after_resolution(ctx: Context, s: AState) -> AState:
 
 def _after_pick(s: AState, card: str, kind: str) -> AState:
     if kind == "top":
-        return replace(s, top=(card,) + s.top, library=s.library - {card})
+        # the search shuffles: a card put on top before goes back into the library
+        return replace(s, top=(card,), library=(s.library | set(s.top)) - {card})
     if kind == "fetch":
         src = land_source(card)
         return replace(s, sources=s.sources + ((src,) if src else ()), library=s.library - {card},
