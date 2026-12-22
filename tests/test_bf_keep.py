@@ -5,6 +5,8 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from commander_lab.agents.csi import bf_board, bf_keep
 from commander_lab.agents.csi.goldfish import interaction_cards, shield_cards
 from commander_lab.agents.csi.model import AState, Src
@@ -52,7 +54,8 @@ def test_a_risky_win_is_still_a_win():
     V = Valuer(CAT, Params())
     whole = bf_keep.winning(V, s, s.hand)
     kept = bf_keep.keep(V, s, s.hand, 7, DEAD)
-    assert whole > 0.85 and 0.5 <= bf_keep.winning(V, s, kept) < whole and "Gamble" in kept
+    # thirteen cards, two of them the line's: two discards of twelve end it
+    assert whole == pytest.approx(10 / 12) and 0.5 <= bf_keep.winning(V, s, kept) < whole and "Gamble" in kept
 
 
 def test_a_small_hand_is_left_alone():

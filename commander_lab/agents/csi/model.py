@@ -154,7 +154,8 @@ class AState:
     opp_colours: str = ""             # colours opponents' lands could produce (Exotic Orchard, Fellwar Stone)
     won: str = ""                     # the winning line, once the model reaches a win
     risk: float = 0.0                 # probability the sequence fails on a random outcome (Gamble)
-    at_risk: str = ""                 # the card a random discard may take (Gamble's target)
+    at_risk: str = ""                 # the card a random discard still to come was cast for (Gamble's target); it may
+                                      # take any card in hand: ``discards``
     dug: int = 0                      # unknown cards Ad Nauseam / Wheel of Fortune put in hand (not modelled one by one)
     fail_next: float = 0.0            # when a risky win fails: the chance to win next turn instead (Ad Nauseam)
     fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
@@ -1174,11 +1175,47 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
             return beseech_free(bargained(s2), a.target, catalogue)
         return s2
     s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
-    if kind == "random":
-        n = len(s2.hand)
-        if n > 1:
-            s2 = replace(s2, risk=1 - (1 - s2.risk) * (1 - 1.0 / n), at_risk=a.target)
-    return s2
+    return found_at_random(s2, a.target) if kind == "random" else s2
+
+
+def found_at_random(s: AState, card: str) -> AState:
+    """`card` was just found and a random discard is to come: the whole hand is at stake, the found card with it. What losing
+    each card means is the search's to say (planner._Chances); ``risk`` counts the found card alone, a lower bound for a
+    state nobody searches on from."""
+    n = len(s.hand)
+    if n == 1:
+        return discarded(s, card)
+    return replace(s, risk=1 - (1 - s.risk) * (1 - 1.0 / n), at_risk=card)
+
+
+def random_discard(a: Act) -> bool:
+    """This act ends in a random discard of our own that the model leaves pending (``AState.at_risk``)."""
+    k = knowledge(a.card)
+    return a.kind in ("cast", "escape", "flashback") and k is not None and k.fx == "tutor" and k.params.get("kind") == "random"
+
+
+def discarded(s: AState, card: str) -> AState:
+    """`card` discarded from hand: to the graveyard, or exiled under Necropotence."""
+    hand = list(s.hand)
+    hand.remove(card)
+    return replace(s, hand=tuple(hand), at_risk="",
+                   **({"exile": s.exile | {card}} if NECRO in s.battlefield else {"graveyard": s.graveyard | {card}}))
+
+
+def pending(s: AState) -> bool:
+    """A random discard is still to come: the tutor has found its card and the hand has not yet paid for it."""
+    return s.risk > 0 and bool(s.at_risk) and s.at_risk in s.hand
+
+
+def discards(s: AState) -> list[tuple[float, AState]]:
+    """Each card a pending random discard may take: its chance, and the state without it. The found card's own share of
+    ``risk`` is taken out: what was at stake before the discard stays."""
+    n = len(s.hand)
+    if n < 2:
+        return [(1.0, replace(discarded(s, s.at_risk), risk=0.0))]
+    before = max(0.0, 1 - (1 - s.risk) / (1 - 1.0 / n))
+    before = 0.0 if before < 1e-9 else before
+    return [(c / n, replace(discarded(s, x), risk=before)) for x, c in sorted(Counter(s.hand).items())]
 
 
 BARGAIN = ("Lotus Petal", "Lion's Eye Diamond", "Chrome Mox", "Mox Diamond", "Mox Opal", "Sol Ring", "Mana Vault",

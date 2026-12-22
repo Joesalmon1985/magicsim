@@ -24,7 +24,7 @@ from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
 from . import kinnan_dev
-from .model import (replace, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (replace, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source)
 
@@ -3523,6 +3523,11 @@ class CsiSpecialist(Specialist):
             # another tutor and the card itself win next turn alike: the card, which leaves the tutor's mana over
             best = next((n for n in ranked if not _is_tutor(n) and full[n].p_next >= full[best].p_next - 0.005), best)
             ranked = [best] + [n for n in ranked if n != best]
+        if full[best].detail.get("random") and not full[best].win_now.won:
+            # a win next turn through a random discard, and one as likely that does without: the plain one
+            plain = [n for n in ranked if not full[n].detail.get("random") and full[n].p_next >= full[best].p_next - 0.005]
+            best = next((n for n in plain if not _is_tutor(n)), plain[0] if plain else best)
+            ranked = [best] + [n for n in ranked if n != best]
         bv = full[best]
         second = full[ranked[1]].value if len(ranked) > 1 else 0.0
         for c in ctx.choices:
@@ -4125,7 +4130,7 @@ def _after_pick(s: AState, card: str, kind: str) -> AState:
         src = land_source(card)
         return replace(s, sources=s.sources + ((src,) if src else ()), library=s.library - {card},
                        library_size=s.library_size - 1, battlefield=s.battlefield | {card})
-    return _to_hand(s, card)
+    return found_at_random(_to_hand(s, card), card) if kind == "random" else _to_hand(s, card)
 
 
 __all__ = ["CsiSpecialist", "_without", "fetch_targets", "ORACLE", "PARTNERS"]

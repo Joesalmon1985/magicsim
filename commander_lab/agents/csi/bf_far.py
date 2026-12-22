@@ -15,7 +15,7 @@ from typing import Any
 from .bf_board import fodder
 from .bf_model import actions, apply
 from .knowledge import knowledge
-from .model import AState, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, STATION, next_turn
+from .model import AState, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, STATION, discards, next_turn, pending
 
 NECRO = "Necropotence"
 # what a development turn may fetch: the pieces, the draw engines and the mana that casts them
@@ -36,7 +36,7 @@ class Far:
 
     def _win(self, s: AState) -> float:
         from .planner import search_win
-        k = (s.key(), s.library_size)
+        k = (s.key(), s.library_size, pending(s))
         if k not in self.memo:
             if self.left <= 0:
                 self.fair = False
@@ -97,6 +97,9 @@ class Far:
 
     def worth(self, s: AState, p_next: float) -> float:
         """What the turns after the next add to the value of `s`, in the units of a win next turn."""
+        if pending(s):
+            # the random discard comes first: the mean over what it may take
+            return sum(q * self.worth(x, self.V.p_next(self.V._end_of_turn(x))[0]) for q, x in discards(s))
         s = self.V._end_of_turn(s)
         two, three = self.turns(s)
         return self.V.p.win_next * (WEIGHT[0] * max(0.0, two - p_next) + WEIGHT[1] * max(0.0, three - max(two, p_next)))

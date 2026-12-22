@@ -35,7 +35,7 @@ def _rock_in_hand(name: str) -> int:
         return 0
     return int(k.params.get("amount", 1))
 from . import kinnan as kn
-from .model import (replace, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
+from .model import (replace, discards, pending, random_discard, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, may_win
 
@@ -121,10 +121,94 @@ LOOP_STEPS = 60              # its length, the same for every library: lines int
 LOOP_LOOK = 150              # nodes spent, once a sure win by the loop is found, on a shorter one
 
 
+DISCARD_NODES = 400          # nodes one search may spend on finding another win after a random discard
+DISCARD_LOOK = 60            # ... of them for one state
+DISCARD_LINES = 60           # winning lines with a random discard weighed in one search
+
+
+class _Chances:
+    """The chance that a line with a random discard in it (Gamble) wins: over the whole hand at that moment, the share of
+    discards after which the rest of the line, or else another short one, still does. (tr-trybf-16 fresh-10 row 158:
+    'Gamble for Brain Freeze, 14% to fail' counted the found card alone; the discard took Demonic Tutor, the line's next
+    card, and six discards of the seven would have ended it.)"""
+
+    def __init__(self, catalogue: Any, p: Params, rel: set[str], memo: dict | None, deep: bool):
+        self.catalogue, self.p, self.rel = catalogue, p, rel
+        self.memo = memo if memo is not None else {}
+        self.left = DISCARD_NODES if deep else 0
+        self.lines = DISCARD_LINES
+        self.nodes = 0
+
+    def after(self, s: AState, acts: tuple[Act, ...], depth: int) -> float:
+        return sum(q * (self.line(x, acts, depth) or self.other(x, depth)) for q, x in discards(s))
+
+    def line(self, s: AState, acts: tuple[Act, ...], depth: int) -> float:
+        for i, a in enumerate(acts):
+            if a.target == "pile":
+                return self.other(s, depth - i)           # proved against the opponent's splits, by a search
+            nxt = self._play(s, a)
+            if nxt is None:
+                return 0.0
+            if nxt.won:
+                return 1.0 - nxt.risk
+            if random_discard(a) and pending(nxt):
+                return self.after(nxt, acts[i + 1:], depth - i - 1)
+            s = nxt
+        return 0.0
+
+    def other(self, s: AState, depth: int) -> float:
+        if depth <= 0 or not may_win(s, self.catalogue):
+            return 0.0
+        k = ("discard", s.key(), s.library_size // 10, depth, round(s.risk, 6))
+        r = self.memo.get(k)
+        if r is None:
+            if self.left <= 0:
+                return 0.0
+            out = search_win(s, self.catalogue, replace(self.p, depth=depth), min(DISCARD_LOOK, self.left), self.rel, self.memo,
+                             look=False, deep=False)
+            self.left -= out.nodes
+            self.nodes += out.nodes
+            r = self.memo[k] = 1.0 - out.risk if out.won else 0.0
+        return r
+
+    def best(self, s: AState, path: tuple[Act, ...], now: bool) -> tuple[tuple[Act, ...], float]:
+        """The line and its risk; the same line with the random discard as late as it still wins, when that is safer: what
+        has left the hand cannot be discarded. ``now``: the discard comes before the line's first act."""
+        self.lines -= 1
+        depth = self.p.depth
+        if now:
+            return path, 1.0 - self.after(s, path, depth)
+        out, p = path, self.line(s, path, depth)
+        i = next(i for i, a in enumerate(path) if random_discard(a))
+        for j in range(len(path) - 1, i, -1):
+            later = path[:i] + path[i + 1:j + 1] + (path[i],) + path[j + 1:]
+            if any(a.card == path[i].target for a in path[i + 1:j + 1]) or not self._wins(s, later):
+                continue
+            q = self.line(s, later, depth)
+            if q > p + 1e-9:
+                out, p = later, q
+            break
+        return out, 1.0 - p
+
+    def _wins(self, s: AState, acts: tuple[Act, ...]) -> bool:
+        for a in acts:
+            if a.target == "pile":
+                return True                               # as proved as before: `line` proves it again
+            s = self._play(s, a)
+            if s is None or s.won:
+                return s is not None
+        return False
+
+    def _play(self, s: AState, a: Act) -> AState | None:
+        """`a` applied, or None when it is not to be had any more (its card, or the card it imprints, was discarded)."""
+        return apply(s, a, self.catalogue) if a in actions(s, self.catalogue, self.rel) else None
+
+
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
-               relevant: set[str] | None = None, memo: dict | None = None, look: bool = True) -> SearchResult:
+               relevant: set[str] | None = None, memo: dict | None = None, look: bool = True, deep: bool = True) -> SearchResult:
     """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins. ``look``: once the
     Station loop is a sure win, search a little further for a shorter one.
+    ``deep``: after a random discard, look for another win than the line's own.
     Bounded by depth and node budget; repeated states are skipped (no cycles)."""
     budget = p.budget if budget is None else budget
     if s.deck == "kinnan" and not s.won:
@@ -137,6 +221,8 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
     nodes = 0
     tails: dict[int, int] = {}       # a won state -> the steps still to play: a pile's worst split, a loop's cycles
     found = 0                        # the node at which a sure win by the loop was first found
+    chances = _Chances(catalogue, p, rel, memo, deep)
+    now = pending(s)                 # a random discard comes before anything this search plays
 
     def dfs(st: AState, path: tuple[Act, ...], depth: int, past: bool = False) -> None:
         nonlocal nodes, best, found
@@ -147,8 +233,15 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
             return
         if st.won:
             n = len(path) + tails.get(id(st), 0)
-            if not best.won or (st.risk, n) < (best.risk, best.steps()):
-                best = SearchResult(st.won, tuple(a.label() for a in path), path, st.risk, fail_next=st.fail_next,
+            risk = st.risk
+            if now or any(random_discard(a) for a in path):
+                if chances.lines <= 0 or best.won and best.risk == 0 and n >= best.steps():
+                    return
+                path, risk = chances.best(s, path, now)
+                if risk >= 1.0:
+                    return
+            if not best.won or (risk, n) < (best.risk, best.steps()):
+                best = SearchResult(st.won, tuple(a.label() for a in path), path, risk, fail_next=st.fail_next,
                                     length=n)
                 if best.risk or best.won != STATION_LOOP:
                     found = 0
@@ -172,7 +265,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                 # a pile is proved against every split the opponent can choose; the plan ends at the pile and the
                 # next decision plays the split the opponent chose (research note 1). The likeliest failing split
                 # (the opponent's static ranking) first, and a few piles per position: each costs searches
-                splits = pile_splits(st, a, nxt)
+                splits = [replace(x, at_risk="") for x in pile_splits(st, a, nxt)]
                 if not all(may_win(x, catalogue) for x in splits):
                     continue
                 proved += 1
@@ -186,7 +279,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                     sub_r = memo.get(mk) if memo is not None else None
                     if sub_r is None:
                         sub_r = search_win(x, catalogue, replace(p, depth=depth - 1),
-                                           min(200, max(1, budget - nodes)), rel, memo, look=False)
+                                           min(200, max(1, budget - nodes)), rel, memo, look=False, deep=False)
                         nodes += sub_r.nodes
                         if memo is not None:
                             memo[mk] = sub_r
@@ -215,7 +308,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                 return
 
     dfs(s, (), p.depth)
-    best.nodes = nodes
+    best.nodes = nodes + chances.nodes
     best.exhausted = nodes >= budget
     return best
 
@@ -307,7 +400,7 @@ class Valuer:
         return (time.perf_counter() - self.t_mark) * 1000 > self.p.decision_ms * factor
 
     def win(self, s: AState, budget: int | None = None) -> SearchResult:
-        k = ("w", s.key(), s.library_size // 10, budget)
+        k = ("w", s.key(), s.library_size // 10, budget, s.risk, pending(s))
         r = self.cache.get(k)
         if r is None:
             used = self.nodes - self.mark
@@ -339,7 +432,7 @@ class Valuer:
 
     def p_next(self, s: AState) -> tuple[float, dict[str, Any]]:
         """Probability of a verified win on our next turn from end-of-turn state `s` (no further actions now)."""
-        k = s.key()
+        k = (s.key(), s.risk)
         hit = self.next_cache.get(k)
         if hit is not None:
             return hit
@@ -350,7 +443,8 @@ class Valuer:
         if s.top:
             r = self.win(next_turn(s), self.p.draw_budget)
             # Necropotence's cards come on top of the known draw (tr-r11 fresh-03 row 160)
-            out = (max(1.0 - r.risk if r.won else 0.0, (dig or 0.0) * (1.0 - s.risk)), {"top": s.top[0], "wins_with": r.won})
+            out = (max(1.0 - r.risk if r.won else 0.0, (dig or 0.0) * (1.0 - s.risk)), {"top": s.top[0], "wins_with": r.won,
+                                                                                                    "random": any(map(random_discard, r.acts))})
             self.next_cache[k] = out
             return out
         lib = max(1, s.library_size)
@@ -449,20 +543,20 @@ class Valuer:
             v = self.p.win_now * (1.0 - w.risk) + self.p.win_next * fail
             return Valuation(v, w, round(1.0 - w.risk + fail, 3), 0.0,
                              {"win": w.won, "sequence": list(w.sequence), "risk": w.risk})
-        pn, det = self.p_next(self._end_of_turn(s)) if horizon else (0.0, {})
+        pn, det = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s)) if horizon else (0.0, {})
+        if pn and pending(s):
+            # the discard comes first, then the rest of this turn and the next one's draw: the mean over the hand. Once the
+            # decision's nodes are well spent, none for the discards after which no route is left at all
+            spent = self.nodes - self.mark > 1.5 * self.p.decision_nodes
+            pn = sum(q * (pn * may_win(next_turn(x), self.catalogue) if spent else self.p_next(self._end_of_turn(x))[0])
+                     for q, x in discards(s))
         # a known top card is next turn's draw: count it as held (otherwise every card a top-tutor finds ties)
         pr = self.progress(replace(s, hand=s.hand + s.top[:1], top=s.top[1:]) if s.top else s)
-        if s.risk > 0 and s.at_risk and s.at_risk in s.hand:
-            # a random discard still to come (Gamble): the next-turn chance already carries its risk, but the
-            # progress term counted the fetched card as safely held. Weigh in the state where the discard takes it
-            # (exiled under Necropotence). lel-dev40e g40: Gamble for Thassa's Oracle with five cards in hand and
-            # Necropotence out exiled the Oracle on turn 5, and every route was blocked for the five turns left
-            hand = list(s.hand)
-            hand.remove(s.at_risk)
-            gone = replace(s, risk=0.0, at_risk="", hand=tuple(hand),
-                           **({"exile": s.exile | {s.at_risk}} if "Necropotence" in s.battlefield
-                              else {"graveyard": s.graveyard | {s.at_risk}}))
-            pr = (1 - s.risk) * pr + s.risk * self.progress(gone)
+        if pending(s):
+            # the progress term counted the whole hand as safely held: the mean over what the discard may take (exiled under
+            # Necropotence). lel-dev40e g40: Gamble for Thassa's Oracle with five cards in hand and Necropotence out exiled
+            # the Oracle on turn 5, and every route was blocked for the five turns left
+            pr = sum(q * self.progress(x) for q, x in discards(s))
         return Valuation(self.p.win_next * pn + pr, w, pn, pr, det)
 
     def _end_of_turn(self, s: AState) -> AState:
