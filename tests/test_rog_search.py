@@ -213,5 +213,5 @@ def test_an_engine_through_candelabra_and_an_earthbent_land():
     p = _bent(["Invasion of Ikoria", "Formidable Speaker", "Swan Song"], [ROG, rog.SHANGCHI, "Lotus Petal", "Lotus Petal"])
     moves, line, _n = S.solve(p, base(p))
     assert line == "squirrel_vitality_shangchi" and moves[0].kind == "untap"
-    p = _bent(["Invasion of Ikoria", "Formidable Speaker", "Swan Song"], [ROG, rog.SHANGCHI, "Lotus Petal"])
+    p = _bent(["Invasion of Ikoria", "Formidable Speaker", "Swan Song"], [ROG, rog.SHANGCHI])
     assert S.solve(p, base(p))[0] == []                         # one mana short is not claimed

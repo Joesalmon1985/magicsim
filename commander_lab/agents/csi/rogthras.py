@@ -2500,6 +2500,10 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             _record(ctx, dict({"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind}, **dig_rec))
             recs = develop(spec, ctx, mem, b, plan)
             setup = earth_cast(b) if not recs and not plan.line and not _answers_held(ctx) and ctx.p("rog_earth_cast", 1) else None
+            if setup is None and not recs and not plan.line and not _answers_held(ctx) and ctx.p("rog_setup", 1) and ctx.p("rog_ahead", 1):
+                from . import rog_setup
+                from .specialist import _commander_cost as cost_of
+                setup = rog_setup.later(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
             if setup is None:
                 return with_finale_veto(spec, ctx, b, recs or land_order(spec, ctx, b))
         plan = Plan("setup", "", "", "a mana source from now on" if "[mana:" in step_text(setup) else
@@ -2574,6 +2578,9 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         if card in X_TUTORS:
             mem["xcast"] = {"card": card, "x": step.x, "target": (step.names or [""])[0], "tries": 1, "turn": view.turn,
                             "plan": step.payment.plan if step.payment else "", "min_x": step.x}
+    if step.kind == "setup" and _x_cost(ctx, str((step.choice or {}).get("name") or "")):
+        mem["xcast"] = {"card": step.choice["name"], "x": step.x, "target": (step.names or ["its own body"])[0], "tries": 1,
+                        "turn": view.turn, "plan": step.payment.plan if step.payment else "", "min_x": step.x, "by": "setup"}
     if step.kind == "harmonize":
         mem["harmonized"] = int(mem.get("harmonized", 0)) + 1
     if step.kind == "crack":
@@ -2996,7 +3003,9 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
             for w in want:
                 c = next((c for c in ctx.choices if str(c.get("name") or "") == w), None)
                 if c is not None:
-                    mem["tutor"] = None
+                    # a planned search that puts Spellseeker onto the battlefield is followed by hers
+                    after = want[want.index(w) + 1:] if w == SPELLSEEKER and (mem.get("step") or {}).get("names") == want else []
+                    mem["tutor"] = dict(tut, by=w, want=after) if after else None
                     return _pick(ctx, spec, c, f"{tut['by']} finds {w} for {tut['line']}")
     if tut and tut.get("give") and tut.get("turn") == ctx.view.turn and kind == "target" and "sacrifice" in msg:
         c = next((c for c in ctx.choices or [] if str(c.get("id") or "") == tut["give"]), None)
@@ -3043,6 +3052,14 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
     if k == "earth" and kind == "target" and ctx.choices:
         c = next((c for t in st["targets"] for c in ctx.choices if str(c.get("id") or "") == t), None)
         return _pick(ctx, spec, c, f"Earthcraft: {(c or {}).get('name')}")
+    if k in ("setup", "witness") and st.get("card") in COPIERS + ("Gilded Drake",) and st.get("card", "").lower() in (
+            msg + str(_top(ctx).get("source_card") or _top(ctx).get("name") or "").lower()):
+        if kind == "ask" and "use effect" in msg:
+            return [spec.rec({"choice": "yes" if st["targets"] else "no"}, SCORE, f"rog lines: {st['card']} enters as planned", csi_level=3)]
+        if kind == "target" and ctx.choices and st["targets"]:
+            c = next((c for c in ctx.choices if str(c.get("id") or "") == st["targets"][0]), None)
+            if c is not None:
+                return _pick(ctx, spec, c, f"{st['card']}: {c.get('name')}, as planned")
     if kind == "choose_ability" and st.get("ability"):
         for c in ctx.choices:
             d = str(c.get("description") or c.get("text") or "").lower()
@@ -3214,6 +3231,10 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
         if ch is None or ch.get("action") != "cast":
             return None
         card = str(ch.get("name"))
+        own = ctx.memory.__dict__.setdefault(MEM, {}).get("xcast") or {}
+        if own.get("by") == "setup" and own.get("card") == card and own.get("turn") == ctx.view.turn and \
+                own.get("plan") == action.get("mana_plan"):
+            return None                       # the set-up's own cast: its X is set
         if card not in X_TUTORS:
             # any other X spell (F-075, tr-r08 6068 RogThras1 row 155: Wan Shi Tong cast with a one-source plan
             # computed for X = 0 and announced at X = 4 from 'available mana'; the engine undid the cast, no event,
@@ -3272,6 +3293,16 @@ def guard_x_spell(ctx: Context, card: str) -> tuple[str, str] | None:
     if got is None:
         return None
     x, p = got
+    if card in COPIERS:
+        # a clone's X is what its copy asks and no more (tr-r11e fresh-09: X = 6 for a two-mana Kinnan took the whole turn)
+        from .rog_setup import _wanted_bodies
+        theirs = [q for o in ctx.view.opponents for q in o.battlefield if q.is_creature]
+        need = [max(0, _mv(b, q.name) - 1) for q in _wanted_bodies(
+                SimpleNamespace(bf=ctx.view.me.battlefield), list(ctx.view.me.battlefield) + theirs)]
+        less = next((n for n in need if n <= x), None)
+        q = pay(b, _x_cost(ctx, card), x=less, avoid=x_suspects(b)) if less is not None else None
+        if q is not None:
+            x, p = less, q
     mem["xcast"] = {"card": card, "x": x, "target": "", "tries": 1, "turn": ctx.view.turn, "plan": p.plan,
                     "announced": False, "by": "reference", "min_x": 0}
     return p.plan, f"{card} X={x} paid by {p.plan}"

@@ -91,7 +91,7 @@ def test_the_empty_library_vetoes_draws_only():
 
 @pytest.mark.parametrize("key,name,says", [
     # C and J: wins on the recorded turn that the set-up search did not know the moves for
-    ("r10-seen-06-32", "Sokenzan, Crucible of Defiance", "set-up for witness_snap_cradle"),
+    ("r10-seen-06-32", "Cloud of Faeries", "set-up for witness_snap_cradle"),
     ("r10-fresh-04-66", "Earthcraft", "tutor Finale of Devastation X=4 -> The Unbeatable Squirrel Girl"),
     ("r10-seen-07-53", "Badgermole Cub", "harmonize Nature's Rhythm X=4 -> The Unbeatable Squirrel Girl"),
     ("r11-fresh-12-44", "Nature's Rhythm", "chatter Chatterstorm"),
@@ -101,7 +101,7 @@ def test_the_empty_library_vetoes_draws_only():
     # A and I: nothing starts this turn, and the engine runs next turn with the cards then in hand
     ("r10-seen-07-16", "Sylvan Scrying", "next turn: squirrel_vitality_shangchi"),
     ("r10-fresh-05-19", "Thrasios, Triton Hero", "next turn: squirrel_vitality_shangchi"),
-    ("r10-seen-03-22", "Green Sun's Zenith", "next turn: squirrel_vitality_shangchi"),
+    ("r10-seen-03-22", "Green Sun's Zenith", "the turn after next turn: squirrel_vitality_shangchi"),
     ("r11-fresh-02-40", "Spellseeker", "next turn: witness_snap_cradle"),
     # D: the fetch takes the basic that Earthcraft untaps
     ("r10-seen-12-19", "Forest", "squirrel_earthcraft"),
@@ -470,8 +470,10 @@ def test_earthcraft_is_not_used_for_what_it_cannot_complete():
     assert _changed("r11e-fresh-03-17", change)[0] == "no"
 
 
-def test_the_army_is_found_past_the_engines():
+def test_the_army_is_found_past_the_engines(monkeypatch):
     """fresh-12 round 4: Squirrel Girl, three untaps of Gaea's Cradle, a Witness for Samut and seven plays more, all this turn."""
+    from commander_lab.agents.csi import rog_setup
+    monkeypatch.setattr(rog_setup, "solve", lambda *_a, **_k: ([], "", 0))      # (an engine is found first since round 11)
     name, d = play("r11e-fresh-12-82")[-1]
     assert name == "Green Sun's Zenith" and "set-up for attack" in d.rationale, d.rationale
 
