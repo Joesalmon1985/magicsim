@@ -478,7 +478,7 @@ def test_our_trigger_above_snap_does_not_hand_priority_to_the_reference():
          "ability_text": "Whenever you cast a noncreature spell, ..."},
         {"owner": me, "name": "Snap", "source_card": "Snap"}]
     d = a.decide(_req(r, seq=2))
-    assert d.params.get("choice") == "no" and "let Snap resolve" in d.rationale, d.rationale
+    assert d.params.get("choice") == "no" and "let Valley Floodcaller resolve" in d.rationale, d.rationale
 
 
 def test_the_army_stops_looping_when_squirrel_girl_is_not_offered():

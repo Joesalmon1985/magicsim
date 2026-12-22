@@ -1,0 +1,18 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r11 fresh-12 T3: Nature's Rhythm, harmonized for Squirrel Girl, then Chatterstorm's count"
+[position.RogThras]
+life = 30
+battlefield = ["Chrome Mox", "Gaea's Cradle", "Rograkh, Son of Rohgahh", "Samut, Hazoret's Champion", "Sokenzan, Crucible of Defiance", "Sol Ring", "Thrasios, Triton Hero", "Forest"]
+hand = ["Ancient Tomb", "Chatterstorm", "Dryad Arbor", "Nature's Rhythm"]
+graveyard = []
+tapped = []
+[position.Kinnan]
+life = 40
+battlefield = []
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

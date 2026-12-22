@@ -1,0 +1,18 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r10b seen-07 T4: Oboro untaps Cradle with ordinary lands, harmonize for Squirrel Girl, haste from Samut"
+[position.RogThras]
+life = 30
+battlefield = ["Gaea's Cradle", "Tropical Island", "Otawara, Soaring City", "Delighted Halfling", "Rograkh, Son of Rohgahh", "Oboro Breezecaller", "Shang-Chi, Master of Kung Fu"]
+hand = ["Badgermole Cub", "Training Grounds", "Samut, Hazoret's Champion", "Misty Rainforest", "Faerie Mastermind"]
+graveyard = ["Nature's Rhythm"]
+tapped = []
+[position.Kinnan]
+life = 40
+battlefield = []
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

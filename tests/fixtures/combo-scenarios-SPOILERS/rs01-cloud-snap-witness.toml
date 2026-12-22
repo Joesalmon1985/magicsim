@@ -1,0 +1,18 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r10b seen-06 T3: Cloud of Faeries, Snap on it, Green Sun's Zenith for Eternal Witness who returns Snap"
+[position.RogThras]
+life = 30
+battlefield = ["Gaea's Cradle", "Tropical Island", "Rograkh, Son of Rohgahh", "Thrasios, Triton Hero"]
+hand = ["Cloud of Faeries", "Green Sun's Zenith", "Invasion of Ikoria", "Snap", "Sokenzan, Crucible of Defiance", "Polluted Delta"]
+graveyard = []
+tapped = []
+[position.Kinnan]
+life = 40
+battlefield = []
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

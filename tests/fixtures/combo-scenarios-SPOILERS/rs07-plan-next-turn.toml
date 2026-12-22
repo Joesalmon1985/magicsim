@@ -1,0 +1,18 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 2
+note = "tr-r10b seen-07 T2: nothing starts this turn; Sylvan Scrying for Cradle and Cub now, the engine next turn"
+[position.RogThras]
+life = 30
+battlefield = ["Tropical Island", "Delighted Halfling", "Rograkh, Son of Rohgahh"]
+hand = ["Badgermole Cub", "Green Sun's Zenith", "Nature's Rhythm", "Sylvan Scrying", "Otawara, Soaring City", "Samut, Hazoret's Champion", "Training Grounds"]
+graveyard = []
+tapped = []
+[position.Kinnan]
+life = 40
+battlefield = []
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

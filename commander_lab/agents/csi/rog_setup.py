@@ -278,14 +278,15 @@ def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False) -> list:
     return kept
 
 
-def _ability_pays(q: Any, cost: str) -> list[tuple[Any, Any]]:
+def _ability_pays(q: Any, cost: str, by: str = "") -> list[tuple[Any, Any]]:
     """(payment, position after it) for a creature's ability: mana only such abilities may use goes first, and what is left
-    of it stays theirs."""
+    of it stays theirs. ``by``: the creature, which is not tapped for its own ability (the bridge cannot)."""
+    self_ = [str(p.id) for p in q.bf if p.name == by]
     cid = next((str(p.id) for p in q.bf if p.name == rog.CRADLE and not p.tapped), "")
     own = [s.key for s in q.sources() if s.spend == "creature_ability"]
     out, seen = [], set()
     for off in ([cid], []) if cid else ([],):
-        p = R.pay(cost, q.sources(), q.pool + q.apool, exclude=off, ability=True, creature_ability=True, prefer=own,
+        p = R.pay(cost, q.sources(), q.pool + q.apool, exclude=off + self_, ability=True, creature_ability=True, prefer=own,
                   life=q.life, floor=W.LIFE_FLOOR)
         if p is None or not p.explicit or None in _drums(q, set(p.used)):
             continue
@@ -530,7 +531,7 @@ def _girl(q: Any) -> list[tuple[Move, Any]]:
     cost = "{G}{G}{G}" if _reduced(q) else "{1}{G}{G}{G}"
 
     def once(at):
-        for p, s in _ability_pays(at, cost):
+        for p, s in _ability_pays(at, cost, rog.GIRL):
             n = sum(c.is_creature and rog.is_squirrel(c) for c in s.bf)
             if n > SQUIRRELS:
                 continue
@@ -541,17 +542,23 @@ def _girl(q: Any) -> list[tuple[Move, Any]]:
             yield p, s
     names = {p.name for p in q.bf}
     fresh = earth_basic(q) is not None or bool(names & {rog.VITALITY, rog.RITE} and names & {rog.SHANGCHI, rog.SAMUT})
-    out = []
-    for p, s in once(q):
+    out, first = [], ()
+    got = list(once(q))
+    if not got:                                 # her own mana floats first
+        me = next(p for p in q.bf if p.name == rog.GIRL)
+        f = _float_first(q, str(me.id)) if not me.tapped else None
+        if f is not None:
+            first, got = (f,), list(once(_floated(q, f)))
+    for p, s in got:
         k, last = 1, s
-        out.append((Move("girl", rog.GIRL, cost=cost, x=1, pay=p), s))
+        out.append((Move("girl", rog.GIRL, cost=cost, x=1, pay=p, first=first), s))
         while not fresh and names & {rog.SAMUT, rog.CRADLE}:    # (Squirrels that make mana at once are the engine: ``live`` counts those)
             nxt = next(once(last), None)
             if nxt is None:
                 break
             k, last = k + 1, nxt[1]
         if k > 1:
-            out.append((Move("girl", rog.GIRL, cost=cost, x=k, pay=p), last))
+            out.append((Move("girl", rog.GIRL, cost=cost, x=k, pay=p, first=first), last))
     return out
 
 
@@ -600,7 +607,7 @@ def _untapping(q: Any, kind: str, name: str, cost: str, target: Any, back: Any =
     if by is not None:                          # its own {T} is a cost
         s = s.copy()
         s.tap(str(by.id))
-    paid = _ability_pays(s, cost) if by is None or by.is_creature else \
+    paid = _ability_pays(s, cost, name) if by is None or by.is_creature else \
         [(p, _after(s, p)) for p in _pays(s, cost, keeps=("",), ability=True)]
     out = []
     for p, t in paid[:1]:
@@ -967,8 +974,8 @@ def _as_step(b: Any, m: Move, pos: Any) -> Any:
         return _float_step(b, pid, entry, colour, f"{m.name}'s ability")
     if m.pay is not None and any(str(e).startswith("earth:") for e in m.pay.entries):
         return rog.earth_step(b)
-    pay = rog.Payment(list(m.pay.words), [e for e in m.pay.entries if e], Counter(m.pay.left), set(m.pay.used),
-                      list(m.pay.colours)) if m.pay is not None else None
+    words, entries, colours = rog.fed(m.pay) if m.pay is not None else ([], [], [])
+    pay = rog.Payment(words, [e for e in entries if e], Counter(m.pay.left), set(m.pay.used), colours) if m.pay is not None else None
     if m.pay is not None:
         n = sum(len(s.units) for s, _c in m.pay.taps if s.spend == "creature_ability")
         for c, k in sorted(pay.pool.items()):           # restricted mana left floating (rogthras._stuck)

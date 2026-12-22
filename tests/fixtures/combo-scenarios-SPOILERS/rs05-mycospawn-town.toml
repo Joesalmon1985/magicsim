@@ -1,0 +1,18 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r11 fresh-01 T6: Sowing Mycospawn finds Cradle, This Town Ain't Big Enough takes it back"
+[position.RogThras]
+life = 30
+battlefield = ["Boseiju, Who Endures", "Deserted Temple", "Minamo, School at Water's Edge", "Mox Diamond", "Taiga", "Tropical Island", "Volcanic Island", "Rograkh, Son of Rohgahh", "Shang-Chi, Master of Kung Fu", "Thrasios, Triton Hero", "Valley Floodcaller"]
+hand = ["Sowing Mycospawn", "Deflecting Swat", "This Town Ain't Big Enough"]
+graveyard = ["Nature's Rhythm"]
+tapped = []
+[position.Kinnan]
+life = 40
+battlefield = []
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

@@ -1,0 +1,18 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r11 fresh-09 T4: Vibrance evoked for {G}{G} finds Gaea's Cradle"
+[position.RogThras]
+life = 30
+battlefield = ["Dryad Arbor", "Kinnan, Bonder Prodigy", "Minamo, School at Water's Edge", "Oboro Breezecaller", "Rograkh, Son of Rohgahh", "Sol Ring", "Talon Gates of Madara"]
+hand = ["Ancient Tomb", "Emergence Zone", "Gilded Drake", "Vibrance"]
+graveyard = []
+tapped = []
+[position.Kinnan]
+life = 40
+battlefield = ["Fyndhorn Elves"]
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

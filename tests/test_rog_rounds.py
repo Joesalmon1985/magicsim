@@ -55,7 +55,7 @@ def _ctx(stack=(), goldfish=0, library=0, choices=(), kind="priority", message="
     from tests.test_win_exec import CAT
     me = SimpleNamespace(name="Me", battlefield=[], library_size=library)
     return SimpleNamespace(view=SimpleNamespace(me=me, stack=list(stack), my_turn=True, is_main_phase=main, step=step), kind=kind,
-                           choices=list(choices), catalogue=CAT, req=SimpleNamespace(message=message),
+                           choices=list(choices), catalogue=CAT, req=SimpleNamespace(message=message, observation={}),
                            p=lambda k, d=0: goldfish if k == "csi_goldfish" else d)
 
 
@@ -129,3 +129,40 @@ def test_crop_rotation_waits_while_it_would_cost_a_colour_or_mana(key):
 def test_a_copy_is_not_a_legend_we_control():
     name, d = play("r10-seen-10-86")[0]
     assert name not in ("Kinnan, Bonder Prodigy", "Rograkh, Son of Rohgahh"), d.rationale
+
+
+# ---- what the engine boards showed (r11rog) ----------------------------------------------------------------------------------
+
+def test_an_ability_is_paid_without_its_own_creature():
+    """Thrasios's {2} from Tropical Island and Thrasios himself: the bridge never taps the payer, and the cast was undone."""
+    name, d = play("r11-fresh-10-54")[0]
+    assert name != "Thrasios, Triton Hero", d.rationale
+
+
+def test_a_filter_is_fed_with_colourless():
+    """Talon Gates's {1} took Dryad Arbor's green, and Sol Ring was left for Vibrance's {R/G}."""
+    name, d = play("board-rs03-0")[0]
+    row = ROWS["board-rs03-0"][0]
+    ids = {p["name"]: p["id"] for s in row["observation"]["board"] if s.get("is_you") for p in s["battlefield"]}
+    plan = [e.split(":")[0] for e in d.params["mana_plan"].split(",")]
+    assert name == "Vibrance" and plan == [ids["Talon Gates of Madara"], ids["Sol Ring"], ids["Dryad Arbor"]], d.params
+
+
+def test_squirrel_girls_own_mana_floats_first():
+    got = play("board-rs02-18")
+    assert got[-1][1].params["choice"].startswith("mana:"), got[-1][1].rationale
+
+
+def test_nothing_is_cast_over_our_own_trigger_with_the_kill_in_hand():
+    """rs03 rows 622-627: Flesh Duplicate copied Badgermole Cub, and over its trigger Wan Shi Tong was cast for X = 352."""
+    assert [n for n, _d in play("board-rs03-627")][-1] == "no"
+
+
+def test_a_large_x_draw_is_not_cast_into_a_small_library():
+    offers = [{"name": "Wan Shi Tong, Librarian", "id": "w", "action": "cast", "mana_cost": "{X}{U}{U}"}]
+    ctx = _ctx(choices=offers, library=3, main=True)
+    ctx.view.me.battlefield = [SimpleNamespace(tapped=False, rules=[]) for _ in range(8)]
+    ctx.memory = SimpleNamespace()
+    assert combat.empty_library(SPEC, ctx)
+    ctx.view.me.library_size = 60
+    assert not combat.empty_library(SPEC, ctx)

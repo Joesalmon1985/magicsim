@@ -283,9 +283,14 @@ def empty_library(spec, ctx) -> list[Recommendation]:
     """With no library left, a draw of ours loses the game: a "may draw" is declined, and no spell or ability that draws
     (cycling with it) is chosen. A creature offered outside a main phase without flash is offered for its cycling, whatever
     the action says (tr-r11 fresh-02 row 576: Cloud of Faeries, "cast" in the declare attackers step). Vetoes: the caller
-    adds them to its own advice (``evaluate``'s answer at priority replaces everything else)."""
+    adds them to its own advice (``evaluate``'s answer at priority replaces everything else).
+
+    With cards left, a spell that draws "X" or "half X" cards is vetoed while our mana could make X more than the library
+    holds: X is announced as large as it can be paid (bench r11rog rs03: Wan Shi Tong for X = 352 with one card left, Finale
+    of Devastation held)."""
     view = ctx.view
-    if ctx.kind not in ("priority", "ask") or int(view.me.library_size or 0) > 0 or any(
+    left = int(view.me.library_size or 0)
+    if ctx.kind not in ("priority", "ask") or left > 0 and ctx.kind == "ask" or any(
             _WINS_EMPTY.search(str(r).lower()) for p in view.me.battlefield for r in p.rules or []):
         return []
     if ctx.kind == "ask":
@@ -293,6 +298,20 @@ def empty_library(spec, ctx) -> list[Recommendation]:
         return [spec.rec({"choice": "no"}, 1000.0, "our library is empty: no optional draw", csi_level=2)] \
             if re.search(r"\bdraws? ", msg) and "pay" not in msg else []
     out = []
+    if left > 0:
+        from .resources import floating
+        mana = sum(floating(ctx).values()) + \
+            sum(not p.tapped for p in view.me.battlefield)
+        for c in ctx.choices:
+            if c.get("action") != "cast" or "{X}" not in str(c.get("mana_cost") or (ctx.catalogue.get(str(c.get("name") or "")) or {}).get(
+                    "mana_cost") or "" if ctx.catalogue is not None else ""):
+                continue
+            rules = " ".join(str(r) for r in ((ctx.catalogue.get(str(c.get("name") or "")) or {}).get("rules") or [])).lower()
+            n = mana // 2 if "draw half x cards" in rules else mana if "draw x cards" in rules else 0
+            if n >= left:
+                out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} could draw more than the {left} cards left",
+                                    csi_level=2))
+        return out
     main = view.my_turn and view.is_main_phase and not view.stack
     for c in ctx.choices:
         e = (ctx.catalogue.get(str(c.get("name") or "")) if ctx.catalogue is not None else None) or {}
