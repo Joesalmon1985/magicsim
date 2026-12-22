@@ -801,24 +801,27 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                 return got
         # the choice above is one guess at which sources the generic part can spare (tr-r11e fresh-07: Basalt Monolith from two
         # blue lands' neighbours, not from the lands): every other choice, when one payment of all the costs exists
-        if gen and joint():
+        if gen and joint() is not None:
             return pay_generic_all(st, gen)
         return None
 
     both: list = []
 
-    def joint() -> bool:
+    def joint() -> Payment | None:
+        """One payment of the cost and all that is kept, together."""
         if not both:
             both.append(_pay(Cost(c.pips + tuple(p for k in keeps for p in k.pips), c.generic + sum(k.generic for k in keeps)), srcs, pool,
                              ability=ability, legendary=legendary, creature_ability=creature_ability, any_colour=any_colour,
-                             unbounded=unb, life=life, floor=floor, fresh=fresh, gone=gone) is not None)
+                             unbounded=unb, life=life, floor=floor, fresh=fresh, gone=gone))
         return both[0]
 
     def pay_generic_all(st: _St, gen: int) -> _St | None:
-        """``gen`` paid from every different choice of floating mana and sources (no filters), the fewest taps first."""
+        """``gen`` paid from every different choice of floating mana and of the taps the joint payment made (they do pay for all
+        of it), the fewest taps first."""
+        taps = {s.entry for s, _c in both[0].taps}
         seen: set = set()
         level = [(st, gen)]
-        order = sorted((s for s in srcs if s.units and not s.cost.total), key=lambda s: (
+        order = sorted((s for s in srcs if s.entry in taps and s.units and not s.cost.total), key=lambda s: (
             s.key not in pref and s.id not in pref, s.life > 0, s.sac, len(s.colours & keep_cols), len(s.colours), s.rank, s.index))
         while level and tries[0] < KEEP_TRIES:
             after = []

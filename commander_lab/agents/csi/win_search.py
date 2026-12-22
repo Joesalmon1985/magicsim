@@ -210,6 +210,7 @@ class Pos:
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
         self._cards: dict = {}                  # the catalogue's entries asked for so far, shared by every copy
+        self._copied: dict = {}                 # what a clone is worth most as (best_copy), shared alike
 
     def copy(self) -> "Pos":
         p = Pos.__new__(Pos)
@@ -901,19 +902,15 @@ def add_copy(q: Pos, rules: Iterable[Any], t: Perm, tapped: bool = False) -> Per
     return q.add(t.name, card=card, rules=text, tapped=tapped)
 
 
-_COPY_MEMO: dict = {}
-
-
 def best_copy(pos: Pos, cl: M.Clone, rules: Iterable[Any], only: Iterable[str] | None = None) -> Perm | None:
     """The permanent a clone is worth most as: an engine it starts, a way to draw the library while one runs, then the mana of our
     next turn, then its body."""
     from . import kinnan_dev
     rules = tuple(str(r) for r in rules or ())
     targets = [t for t in copy_targets(pos, cl) if only is None or t.name in only]
+    memo = pos._copied                      # one decision's positions share it
     key = (rules, pos.inf, tuple(sorted((p.name, _num(p.power)) for p in pos.bf)), tuple(sorted(t.name for t in targets)))
-    if key not in _COPY_MEMO:
-        if len(_COPY_MEMO) > 2000:
-            _COPY_MEMO.clear()
+    if key not in memo:
         ranked = []
         for t in targets:
             q = pos.copy()
@@ -927,8 +924,8 @@ def best_copy(pos: Pos, cl: M.Clone, rules: Iterable[Any], only: Iterable[str] |
             elif not engines(pos) and engines(nxt):
                 v += 30
             ranked.append((-v, t.name))
-        _COPY_MEMO[key] = min(ranked)[1] if ranked else ""
-    return next((t for t in targets if t.name == _COPY_MEMO[key]), None)
+        memo[key] = min(ranked)[1] if ranked else ""
+    return next((t for t in targets if t.name == memo[key]), None)
 
 
 def coloured(pos: Pos) -> int:
@@ -1111,8 +1108,12 @@ def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
         return []
     cost = cost_of(pos, name)
     out = []
-    for p in pays(pos, cost, x=x, legendary="Legendary" in (pos.card(name).get("supertypes") or []),
-                  maker="maker" in roles(pos.card(name))):
+    kind = {"legendary": "Legendary" in (pos.card(name).get("supertypes") or []), "maker": "maker" in roles(pos.card(name))}
+    ways = pays(pos, cost, x=x, **kind)
+    spare = getattr(pos, "spare", ())       # rocks that would stay tapped (a set-up turn): one payment without them
+    if spare and ways and all(set(p.used) & spare for p in ways):
+        ways += pays(pos, cost, x=x, exclude=spare, **kind)[:1]
+    for p in ways:
         q = pos.copy()
         q.paid(p)
         q.drop(name)

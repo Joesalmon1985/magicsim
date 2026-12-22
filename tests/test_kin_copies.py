@@ -7,6 +7,7 @@ import pytest
 from commander_lab.agents.csi import kinnan_dev as K
 from commander_lab.agents.csi import modules as M
 from commander_lab.agents.csi import win_search as W
+from tests.test_kin_setup import decided
 from tests.test_win_exec import BASALT, CAT, DECK, GRIM, KINNAN, NYX, board, rules
 
 SELVALA, MECH, RITE = "Selvala, Heart of the Wilds", "Imposter Mech", "Cryptolith Rite"
@@ -95,3 +96,17 @@ def test_the_vault_is_paid_when_it_makes_more():
     assert {p.name: p.tapped for p in K.vault_paid(rich).bf}["Mana Vault"] is False
     assert K.vault_paid(board([KINNAN, "Mana Vault", "Island", "Forest"], tapped=["Mana Vault"])) is None    # two mana, not four
     assert GRIM not in {p.name for p in rich.bf}
+
+
+def test_mana_of_any_colours_is_split_for_this_dig_and_the_next():
+    _got, d, _perm = decided("their-selvala-splits")
+    assert d.params["amounts"] == [0, 1, 0, 0, 2]           # W U B R G; it was three blue, and no second dig
+
+
+def test_a_dig_leaves_the_rock_that_stays_tapped():
+    bf = [KINNAN, "Boseiju, Who Endures", "Breeding Pool", "Sol Ring", GRIM, "Forest", "Island"]
+    grim = next(str(b.id) for b in board(bf).bf if b.name == GRIM)
+    digs = [st for st, _q in K._look_moves(board(bf, land_drop=False)) if st.kind == "dig"]
+    assert any(grim not in st.pay.used for st in digs)
+    poor = [st for st, _q in K._look_moves(board(bf[:5], land_drop=False)) if st.kind == "dig"]
+    assert poor and all(grim in st.pay.used for st in poor)     # seven mana only with it

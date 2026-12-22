@@ -345,7 +345,7 @@ def _rock_for_a_body(spec: Any, ctx: Context) -> list[Recommendation]:
     of ours for mana and is no part of the win, while a dig or a card in hand has a use for its mana next turn (tr-r11e fresh-06)."""
     from . import win_search as W
     pos = _pos(ctx)
-    if pos is None or pos.inf or not ctx.view.my_turn:
+    if pos is None or pos.inf or not ctx.view.my_turn or W.engines(pos):
         return []
     once = {str(p.id) for p in pos.bf if not p.is_creature and not p.is_land and not p.tapped and stays(pos.rules(p))}
     if not once or not (any("digger" in W.roles(p.card) for p in pos.bf) or any(W.roles(pos.card(n)) for n in pos.hand)):
@@ -486,7 +486,7 @@ def _kept_for_the_win(spec: Any, ctx: Context) -> list[Recommendation]:
         once = {"Instant", "Sorcery"} & set(_pos(ctx).card(n).get("types") or []) or W.roles(_pos(ctx).card(n)) & {"clone", "tutor", "xoutlet"}
         if c.get("action") == "cast" and n in need and once:
             out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} is kept: the next turn wins with it", csi_level=4))
-    return out
+    return out if out and W.prove(_pos(ctx)) is None else []       # a win now is not kept waiting
 
 
 def _short_tutors(spec: Any, ctx: Context, s) -> list[Recommendation]:
@@ -810,7 +810,7 @@ def next_turn(pos: Any) -> Any:
             rules += [g for g in grants if not any(g.lower() in r.lower() for r in rules)]
         bf.append(replace(p, tapped=p.tapped and stays(rules), summoning_sick=False, rules=rules,
                           keywords=set(p.keywords) - {"used loyalty"}))
-    q.bf, q.pool, q.items, q._src = bf, Counter(), [], None
+    q.bf, q.pool, q.items, q._src, q.spare = bf, Counter(), [], None, frozenset()
     q.land_drop, q.shared_draws, q.inf, q.rock = True, 0, False, ""
     h = q.hate
     q.hate = replace(h, spells_left=99 if h.spells_left > 90 else 1, noncreature_left=99 if h.noncreature_left > 90 else 1)
@@ -924,6 +924,11 @@ def _develops(pos: Any) -> tuple[set[str], set[str]]:
     return out, {n for _g, n in find[:2]}
 
 
+def _once(pos: Any) -> frozenset:
+    """Our untapped rocks that would stay tapped (Grim Monolith, Mana Vault)."""
+    return frozenset(str(p.id) for p in pos.bf if not p.tapped and stays(pos.rules(p)))
+
+
 def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
     """What the mana of this turn sees of the library: a dig, a draw, a draw for a tap. The board stays as it is known."""
     from . import modules as M
@@ -940,18 +945,26 @@ def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
             q.tap(st.pid)
         q.looked = getattr(q, "looked", 0.0) + worth
         out.append((st, q))
+    once = _once(pos)
+
+    def ways(cost: str) -> list:
+        """The payments of a look, one that leaves the rocks that would stay tapped among them."""
+        got = W.pays(pos, cost, ability=True)[:3]
+        if once and all(set(g.used) & once for g in got):
+            got += W.pays(pos, cost, ability=True, exclude=once)[:1]
+        return got
     for p in pos.bf:
         rules = pos.rules(p)
         if pos.off(p):
             continue
         d, o, t = M.digger(rules), M.draw_outlet(rules), _drawer(pos, p.card)
         if d is not None and not pos.hate.cage and W.dig_takes(pos, d):
-            for pay in W.pays(pos, d.cost, ability=True)[:3]:
+            for pay in ways(d.cost):
                 seen(W.Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=W.dig_picks(pos, d), pay=pay, text=d.text), DIG)
         if pos.hate.no_draw or pos.hate.draw_pain:
             continue
         if o is not None and not o.x_per_card and not o.everyone:
-            for pay in W.pays(pos, o.cost, ability=True)[:3]:
+            for pay in ways(o.cost):
                 seen(W.Step("draw", p.name, pid=str(p.id), cost=o.cost, pay=pay, text=o.text), DRAW)
         if t is not None and not p.tapped and not (p.is_creature and p.summoning_sick):
             seen(W.Step("draw", p.name, pid=str(p.id), text=t.effect), 2 * DRAW)
@@ -961,6 +974,7 @@ def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
 def _setup_moves(pos: Any, ramp: set[str], find: set[str]) -> list[tuple[Any, Any]]:
     from . import modules as M
     from . import win_search as W
+    pos.spare = _once(pos)
     inplay = {p.name for p in pos.bf}
     out = []
     half = W.missing_half(pos)

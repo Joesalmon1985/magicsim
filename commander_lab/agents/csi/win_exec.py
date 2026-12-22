@@ -498,6 +498,22 @@ def _best_find(ctx: Any, pos: W.Pos) -> dict | None:
     return _by_name(ctx, [got]) if got else None
 
 
+def _split(ctx: Any, step: W.Step | None, pos: W.Pos) -> tuple[dict, str] | None:
+    """Mana in any combination of colours: each unit is the colour the step's cost, and a next one like it, is shortest of (tr-r11e
+    fresh-03: a copy of Selvala made three blue, and the next dig had no green)."""
+    items = getattr(ctx.req.legal, "items", None) or []
+    letters = [str((i if isinstance(i, dict) else vars(i)).get("description") or "").strip().upper()[:1] for i in items]
+    total = getattr(ctx.req.legal, "total_max", None)
+    want = Counter(c for p in (R.parse(step.cost).pips if step is not None and step.cost else ()) for c in sorted(p)[:1] if c in letters)
+    if not want or not total:
+        return None
+    have, out = Counter(pos.pool), Counter()
+    for _ in range(int(total)):
+        c = min(sorted(want), key=lambda c: ((have[c] + out[c]) / want[c], c))
+        out[c] += 1
+    return {"amounts": [out[c] for c in letters]}, "split " + "".join(c * n for c, n in sorted(out.items()))
+
+
 def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, str] | None:
     """The answer to a prompt the last issued action raised, or None (not ours, or not understood). ``colours`` is
     consumed as colour prompts are answered."""
@@ -514,6 +530,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     msg = (ctx.req.message or "")
     low = msg.lower()
     kind = ctx.kind
+    if "distribute mana" in low:
+        return _split(ctx, step, pos)
     if kind == "amount":
         if step is not None and step.x is not None and ("{x}" in low or "announce" in low or "value" in low):
             hi = getattr(ctx.req.legal, "max", None)
