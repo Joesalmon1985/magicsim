@@ -498,7 +498,7 @@ _COUNTS = re.compile(r"only if you control|metalcraft", re.I)
 
 def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
     """Two rocks a spell-bounce creature returns to each other, any colour of mana counted: (one, the other, the colours the
-    loop makes). Each tap pays the other's cast, and the two taps make more than the two casts cost."""
+    loop makes). One tap pays the other's cast, and the two taps make more than the two casts cost."""
     if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf) or pos.hate.noncreature_left < 90 or \
             pos.hate.spells_left < 90 or pos.hate.artifacts_off:
         return None
@@ -512,7 +512,7 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
             made[n] = (y, int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax, cols)
             if _COUNTS.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])):
                 asks.add(n)
-        elif _COUNTS.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])) and "mana" in roles(pos.card(n)) \
+        elif re.search(_COUNTS.pattern + "|tap an untapped", " ".join(str(r) for r in pos.card(n).get("rules") or []), re.I) and "mana" in roles(pos.card(n)) \
                 and "Artifact" in (pos.card(n).get("types") or []):
             made[n] = (0, int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax, cols)
     best = None
@@ -527,7 +527,8 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
                 ya, ca = _rock_mana(pos, a, (a, b))
             if b in asks:
                 yb, cb = _rock_mana(pos, b, (a, b))
-            if ya >= pb and yb >= pa and ya + yb > pa + pb:
+            # one that makes nothing by itself (Springleaf Drum) is still a cheap spell that returns the other
+            if (ya >= pb or yb >= pa) and ya + yb > pa + pb:
                 t = (len((ca | cb) & set("GU")), ya + yb - pa - pb, a, b, ca | cb)
                 best = max(best, t, key=lambda t: t[:4]) if best else t
     pos._loop = (key, (best[2], best[3], best[4]) if best else None)
@@ -870,6 +871,89 @@ def may_copy(pos: Pos, cl: M.Clone, p: Perm) -> bool:
     return not cl.of or bool(set(cl.of) & pos.types(p))
 
 
+def copy_targets(pos: Pos, cl: M.Clone) -> list[Perm]:
+    """What a clone may enter as: a permanent of its types, ours or an opponent's as its text says, one of each name; never a
+    legend we have (the legend rule would take one)."""
+    mine = {p.name for p in pos.bf}
+    out: dict = {}
+    for ours, perms in [(True, pos.bf)] + [(False, o.battlefield) for o in pos.opps]:
+        for t in perms if not (ours and cl.theirs) else ():
+            if t.name not in out and may_copy(pos, cl, t) and \
+                    not (t.name in mine and "Legendary" in ((t.card or {}).get("supertypes") or [])):
+                out[t.name] = t
+    return list(out.values())
+
+
+def add_copy(q: Pos, rules: Iterable[Any], t: Perm, tapped: bool = False) -> Perm:
+    """The copy of ``t`` that a clone with ``rules`` enters as: the printed card (a view's line about its owner's board is not
+    ours), changed as the clone says. A Vehicle is no creature, so it is not summoning sick."""
+    rules = [str(r) for r in rules or ()]
+    low = " ".join(rules).lower()
+    card = dict(t.card or {"name": t.name, "types": [], "rules": list(t.rules or ())})
+    text = [str(r) for r in card.get("rules") or t.rules or ()]
+    if "loses all other card types" in low:
+        card["types"] = ["Artifact"]
+        card["subtypes"] = list(card.get("subtypes") or []) + ["Vehicle"]
+        text += [r for r in rules if r.lower().startswith("crew ")]
+    elif "it's an artifact in addition" in low and "Artifact" not in (card.get("types") or []):
+        card["types"] = ["Artifact"] + list(card.get("types") or [])
+    card["rules"] = text
+    return q.add(t.name, card=card, rules=text, tapped=tapped)
+
+
+_COPY_MEMO: dict = {}
+
+
+def best_copy(pos: Pos, cl: M.Clone, rules: Iterable[Any], only: Iterable[str] | None = None) -> Perm | None:
+    """The permanent a clone is worth most as: an engine it starts, a way to draw the library while one runs, then the mana of our
+    next turn, then its body."""
+    from . import kinnan_dev
+    rules = tuple(str(r) for r in rules or ())
+    targets = [t for t in copy_targets(pos, cl) if only is None or t.name in only]
+    key = (rules, pos.inf, tuple(sorted((p.name, _num(p.power)) for p in pos.bf)), tuple(sorted(t.name for t in targets)))
+    if key not in _COPY_MEMO:
+        if len(_COPY_MEMO) > 2000:
+            _COPY_MEMO.clear()
+        ranked = []
+        for t in targets:
+            q = pos.copy()
+            p = add_copy(q, rules, t)
+            kinds = roles(p.card)
+            nxt = kinnan_dev.next_turn(q)
+            v = kinnan_dev._output(nxt) + 0.1 * (_num(p.power) if p.is_creature else 0) + 3 * bool(kinds & {"outlet", "digger", "maker"})
+            v += 0.2 * bool(kinds)
+            if pos.inf:
+                v += 60 * ("outlet" in kinds) + 40 * bool(kinds & {"converter", "treasures"})
+            elif not engines(pos) and engines(nxt):
+                v += 30
+            ranked.append((-v, t.name))
+        _COPY_MEMO[key] = min(ranked)[1] if ranked else ""
+    return next((t for t in targets if t.name == _COPY_MEMO[key]), None)
+
+
+def coloured(pos: Pos) -> int:
+    """Coloured mana at hand: floating, and what the untapped sources make, less what an activation costs."""
+    best: dict = {}
+    for s in pos.sources():
+        n = sum(1 for u in s.units if u - {"C"}) + (1 if s.extra and s.units and s.units[0] - {"C"} else 0) - len(s.cost.pips)
+        if s.spend != "legendary" and s.rank != (9,):
+            best[s.key] = max(best.get(s.key, 0), n)
+    return sum(best.values()) + sum(v for c, v in pos.pool.items() if c != "C")
+
+
+def colour_copies(pos: Pos) -> list[tuple[Step, Pos]]:
+    """A copy of a mana creature or rock that taps for more coloured mana at once than the clone cost: with an engine running
+    colours are all that is short (tr-r11e fresh-03: Imposter Mech as an opponent's Selvala)."""
+    out = []
+    for st, q in _copies(pos, set(), colours=True):
+        out.append((coloured(q) - coloured(pos), st, q))
+    best: dict = {}
+    for gain, st, q in out:
+        if gain > 0 and (st.name not in best or gain > best[st.name][0]):
+            best[st.name] = (gain, st, q)
+    return [(st, q) for _g, st, q in best.values()]
+
+
 # ---- roles ---------------------------------------------------------------------------------------------------------
 
 _ROLES: dict = {}
@@ -972,6 +1056,13 @@ def _entered(q: Pos, name: str) -> Perm | None:
     c = q.card(name)
     rules = [str(r) for r in c.get("rules") or []]
     text = " ".join(rules).lower()
+    if "enter as a copy" in text:
+        cl = M.clone(rules)
+        t = best_copy(q, cl, rules) if cl is not None else None
+        if t is not None:
+            return add_copy(q, rules, t, tapped=q.hate.enter_tapped)
+        if "Creature" in (c.get("types") or []) and _num(c.get("toughness")) <= 0:
+            return None                     # a 0/0 dies
     tapped = "{this} enters tapped" in text or \
         (q.hate.enter_tapped and bool({"Creature", "Artifact"} & set(c.get("types") or [])))
     if "you may exile a nonartifact, nonland card from your hand" in text:
@@ -1031,7 +1122,14 @@ def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
 
 
 def _permanent(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
-    return [(st, q) for st, q in _cast(pos, name) if _entered(q, name) is not None]
+    out = []
+    for st, q in _cast(pos, name):
+        p = _entered(q, name)
+        if p is not None:
+            if p.name != name and _enters_as_copy(pos.card(name)):
+                st.picks = (p.name,)
+            out.append((st, q))
+    return out
 
 
 def _live(pos: Pos) -> list[tuple[Step, Pos]]:
@@ -1059,11 +1157,14 @@ def _live(pos: Pos) -> list[tuple[Step, Pos]]:
         a, b = loop[:2] if loop[0] in pos.hand else (loop[1], loop[0])
         up = next((p for p in pos.bf if p.name == b), None)
         q0 = pos.copy()
-        most = max((s.amount for s in pos.sources() if s.key == str(up.id) and not (s.cost.total or s.sac or s.life or s.spend)), default=0)
+        most = max((s.amount for s in pos.sources() if s.key == str(up.id) and not (s.cost.total or s.sac or s.life or s.spend or s.crew is not None)), default=0)
         if not up.tapped and most:              # the rock in play makes its mana before it is returned
             q0.tap(str(up.id))
             q0.pool = q0.pool + Counter({"G" if "G" in loop[2] else min(loop[2]): most})
-        for pay in pays(q0, cost_of(pos, a), keeps=("",))[:1]:
+        both = cost_of(pos, a)
+        if _rock_mana(pos, a, (a, b))[0] < R.parse(cost_of(pos, b)).total:     # its own tap does not pay for the other one
+            both += cost_of(pos, b)
+        for pay in pays(q0, both, keeps=("",))[:1]:
             q = pos.copy()
             q.inf, q.rock, q.net, q._src = True, "bounce", 1, None
             out.append((Step("bounce", a, cost=cost_of(pos, a), picks=(b,), pay=pay), q))
@@ -1137,12 +1238,33 @@ def _targets(pos: Pos, t: M.Tutor, own: str, wanted: set) -> list[str]:
             and t.finds(pos.card(n), own_mv=mv)]
 
 
+def _aims(pos: Pos, t: M.Tutor, own: str, wanted: set) -> list[tuple[str, ...]]:
+    """What a search is made for: a wanted card, or a creature it puts into play whose own trigger searches for one (tr-r11e
+    fresh-01: Chord of Calling for Trophy Mage for Basalt Monolith)."""
+    out: list[tuple[str, ...]] = [(n,) for n in _targets(pos, t, own, wanted)]
+    if t.dest != "battlefield" or pos.hate.cage:
+        return out
+    mv = int(pos.card(own).get("mana_value") or 0)
+    for n in sorted(pos.lib):
+        card = pos.card(n)
+        if n == own or "Creature" not in (card.get("types") or []) or not t.finds(card, own_mv=mv):
+            continue
+        for u in M.tutors(card):
+            if u.mode == "enters" and u.mv != "X" and not u.give:
+                out += [(n, k) for k in _targets(pos, u, n, wanted) if k != n]
+    return out
+
+
 def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
     if pos.hate.no_search or not pos.lib or not wanted:
         return []
     out: list[tuple[Step, Pos]] = []
 
-    def found(q: Pos, t: M.Tutor, target: str) -> bool:
+    def found(q: Pos, t: M.Tutor, aim: tuple[str, ...]) -> bool:
+        target = aim[0]
+        if len(aim) > 1:                    # the creature, then what its trigger finds
+            u = next(u for u in M.tutors(pos.card(target)) if u.mode == "enters")
+            return found(q, t, aim[:1]) and found(q, u, aim[1:])
         q.lib = q.lib - {target}
         q.lib_size = max(0, q.lib_size - 1)
         if t.dest == "hand":
@@ -1157,7 +1279,8 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
         for t in M.tutors(pos.card(n)):
             if t.mode in ("ability", "loyalty"):
                 continue
-            for target in _targets(pos, t, n, wanted):
+            for aim in _aims(pos, t, n, wanted):
+                target = aim[0]
                 tmv = int(pos.card(target).get("mana_value") or 0)
                 x = tmv if t.mv == "X" else 0
                 if t.mode != "transmute" and not castable_now(pos, n, x):
@@ -1189,9 +1312,9 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                             _entered(q, n)
                         else:
                             q.gy = q.gy | {n}
-                        if found(q, t, target):
+                        if found(q, t, aim):
                             out.append((Step("transmute" if t.mode == "transmute" else "cast", n, cost=need, x=x,
-                                             picks=(target,), give=given.name if given else "", pay=p,
+                                             picks=aim, give=given.name if given else "", pay=p,
                                              text="Transmute" if t.mode == "transmute" else ""), q))
     for p in pos.bf:
         for t in M.tutors(p.card):
@@ -1202,26 +1325,26 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                 gone.leave(str(p.id))
                 left = {s.key for s in gone.sources()}
                 last = [s.key for s in pos.sources() if s.key not in left and s.key != str(p.id)]
-                for target in _targets(pos, t, p.name, wanted):
+                for aim in _aims(pos, t, p.name, wanted):
                     for pay in (pays(pos, t.cost, exclude=[str(p.id)], ability=True, prefer=last) if last else []) + \
                             pays(pos, t.cost, exclude=[str(p.id)], ability=True):
                         q = pos.copy()
                         q.paid(pay)
                         q.leave(str(p.id))
-                        if found(q, t, target):
-                            out.append((Step("activate", p.name, pid=str(p.id), cost=t.cost, picks=(target,), pay=pay,
+                        if found(q, t, aim):
+                            out.append((Step("activate", p.name, pid=str(p.id), cost=t.cost, picks=aim, pay=pay,
                                              text="Search your library"), q))
             elif t.mode == "loyalty" and not p.has("used loyalty"):
                 left = int(p.counters.get("loyalty", 0) or _num((p.card or {}).get("loyalty")) or 4)
-                for target in _targets(pos, t, p.name, wanted):
-                    x = int(pos.card(target).get("mana_value") or 0)
+                for aim in _aims(pos, t, p.name, wanted):
+                    x = int(pos.card(aim[0]).get("mana_value") or 0)
                     if x > left:
                         continue
                     q = pos.copy()
                     q.bf = [replace(b, keywords=set(b.keywords) | {"used loyalty"}, counters=dict(b.counters, loyalty=left - x))
                             if b is p else b for b in q.bf if b is not p or left > x]
-                    if found(q, t, target):
-                        out.append((Step("loyalty", p.name, pid=str(p.id), x=x, picks=(target,), text="Search your library"), q))
+                    if found(q, t, aim):
+                        out.append((Step("loyalty", p.name, pid=str(p.id), x=x, picks=aim, text="Search your library"), q))
     return out
 
 
@@ -1247,48 +1370,44 @@ def _sacrifices(pos: Pos, what: str) -> list[str]:
     return [x[3] for x in sorted(out)]
 
 
-def _copies(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
-    """A clone entering as a copy of a permanent on any battlefield that plays a wanted role."""
+def _copies(pos: Pos, wanted: set, colours: bool = False) -> list[tuple[Step, Pos]]:
+    """A clone entering as a copy of a permanent on any battlefield that plays a wanted role (``colours``: that makes coloured
+    mana)."""
     out = []
-    names = {p.name for p in pos.bf}
+
+    def fits(t: Perm) -> bool:
+        return bool(roles(t.card) & wanted) or colours and bool(R.mana_lines((t.card or {}).get("rules") or t.rules or []))
     for n in sorted(set(pos.hand)):
-        cl = M.clone(pos.card(n).get("rules"))
+        rules = pos.card(n).get("rules")
+        cl = M.clone(rules)
         if cl is None or not castable_now(pos, n):
             continue
-        done = set()
-        for mine, perms in [(True, pos.bf)] + [(False, o.battlefield) for o in pos.opps]:
-            for t in perms if not (mine and cl.theirs) else ():
-                if t.name in done or not roles(t.card) & wanted or not may_copy(pos, cl, t):
+        targets = [t for t in copy_targets(pos, cl) if fits(t)]
+        for st0, q0 in _cast(pos, n) if targets else ():
+            if cl.cost:
+                more = pays(q0, cl.cost, ability=True)
+                if not more:
                     continue
-                if "Legendary" in ((t.card or {}).get("supertypes") or []) and t.name in names:
-                    continue                # the legend rule would take one
-                done.add(t.name)
-                for st, q in _cast(pos, n):
-                    if cl.cost:
-                        more = pays(q, cl.cost, ability=True)
-                        if not more:
-                            continue
-                        q.paid(more[0])
-                    q.add(t.name, card=t.card, rules=list(t.rules or (t.card or {}).get("rules") or []),
-                          tapped=pos.hate.enter_tapped)
-                    st.picks = (t.name,)
-                    st.kind = "copy" if cl.cost else "cast"
-                    out.append((st, q))
+                q0.paid(more[0])
+            for t in targets:
+                q, st = q0.copy(), replace(st0, picks=(t.name,), kind="copy" if cl.cost else "cast")
+                add_copy(q, rules, t, tapped=pos.hate.enter_tapped)
+                out.append((st, q))
     for p in pos.bf:
         cl = M.clone(pos.rules(p))
         if cl is None or not cl.cost or pos.off(p) or p.tapped:
             continue
-        done = set()
-        for t in [t for perms in [pos.bf] + [o.battlefield for o in pos.opps] for t in perms]:
-            if t is p or t.name in done or not roles(t.card) & wanted or not may_copy(pos, cl, t) or \
-                    ("Legendary" in ((t.card or {}).get("supertypes") or []) and t.name in names):
+        for t in copy_targets(pos, cl):
+            if t.name == p.name or not fits(t):
                 continue
-            done.add(t.name)
             for pay in pays(pos, cl.cost, exclude=[str(p.id)], ability=True):
                 q = pos.copy()
                 q.paid(pay)
                 q.leave(str(p.id))
-                q.add(t.name, card=t.card, rules=list(t.rules or (t.card or {}).get("rules") or []))
+                new = add_copy(q, pos.rules(p), t)
+                if not p.summoning_sick:                # it was here all along
+                    q.bf = [replace(b, summoning_sick=False) if b is new else b for b in q.bf]
+                    q._src = None
                 out.append((Step("activate", p.name, pid=str(p.id), cost=cl.cost, picks=(t.name,), pay=pay,
                                  text="becomes a copy"), q))
     return out
@@ -1464,9 +1583,16 @@ def dig_picks(pos: Pos, d: M.Digger) -> tuple:
 
     def shared(n: str) -> bool:             # an outlet all players draw from is the last choice (Faerie Mastermind before Thrasios)
         return any("each player draws" in str(r).lower() for r in pos.card(n).get("rules") or [])
-    return tuple(sorted((n for n in dig_takes(pos, d) if not _no_body(pos.card(n)) and not _enters_as_copy(pos.card(n))),
-                        key=lambda n: (min((best[r] for r in roles(pos.card(n)) if r in best), default=9), shared(n),
-                                       -int(pos.card(n).get("mana_value") or 0), n)))
+    as_what = {}
+    for n in dig_takes(pos, d):
+        c = pos.card(n)
+        if _enters_as_copy(c):
+            t = best_copy(pos, M.clone(c.get("rules")), c.get("rules"))
+            c = t.card if t is not None else None
+        if c and not _no_body(c):
+            as_what[n] = c
+    return tuple(sorted(as_what, key=lambda n: (min((best[r] for r in roles(as_what[n]) if r in best), default=9), shared(n),
+                                                _enters_as_copy(pos.card(n)), -int(pos.card(n).get("mana_value") or 0), n)))
 
 
 def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
@@ -1570,6 +1696,8 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
         wanted.add("clone")
     out += _tutor_moves(pos, wanted)
     out += _copies(pos, wanted - {"finisher", "clone"})
+    if not any_:
+        out += colour_copies(pos)
     for n in sorted(names):
         r = roles(pos.card(n))
         cl = M.clone(pos.card(n).get("rules"))
@@ -1656,6 +1784,26 @@ def _setup(pos: Pos) -> Route | None:
     return kinnan_dev.setup_route(pos)
 
 
+def digs_paid(q: Pos, d: M.Digger, most: int = 5) -> int:
+    """How many digs the coloured mana pays with an engine running (at most ``most``)."""
+    pips = "".join(re.findall(r"\{[WUBRG]\}", d.cost))
+    return most if q.any or not pips else next((k for k in range(most, 0, -1) if pays(q, pips * k, ability=True, keeps=("",))), 0)
+
+
+def more_digs(q: Pos, d: M.Digger) -> Step | None:
+    """The coloured source from hand (a rock, a copy of a mana creature) that leaves mana for more digs than there are without."""
+    ways = colour_copies(q)
+    for n in sorted(set(q.hand)):
+        if "mana" in roles(q.card(n)) and castable_now(q, n):
+            ways += _permanent(q, n)[:1]
+    ways = [(st, x) for st, x in ways if coloured(x) > coloured(q)]
+    if not ways:
+        return None
+    now = digs_paid(q, d)
+    k, _i, st = max((digs_paid(x, d), -i, st) for i, (st, x) in enumerate(ways))
+    return st if k > now else None
+
+
 def _engine_look(pos: Pos) -> Route | None:
     if pos.hate.cage or not pos.lib:
         return None
@@ -1670,7 +1818,12 @@ def _engine_look(pos: Pos) -> Route | None:
                 continue
             got = pays(q, d.cost, ability=True, keeps=(keep,))
             take = dig_takes(q, d)
-            if not got or not take:
+            if not take:
+                continue
+            more = more_digs(q, d)              # a coloured source first, when it pays for one more dig than it costs
+            if more is not None:
+                return Route([st, more], why="a look, not a win (its colours first)")
+            if not got:
                 continue
             return Route([st, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=dig_picks(q, d), pay=got[0], text=d.text)], why="a look, not a win")
     return None

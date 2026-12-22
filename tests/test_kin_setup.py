@@ -68,6 +68,13 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("drum-and-its-only-creature", "no"),           # the two cannot both pay: no cast that is undone
     ("drum-taps-an-idle-creature", PROPHET),       # it makes no mana and cannot attack yet
     ("both-blue-lands-kept", "Gemstone Caverns"),   # a win: Basalt from it and Delighted Halfling, both blue lands left for Reshape
+    ("tutor-finds-a-tutor", "Chord of Calling"),    # Trophy Mage, whose trigger finds Basalt Monolith
+    ("drum-as-the-cheap-spell", "Hullbreaker Horror"),      # Into the Flood Maw starts Arcane Signet and Springleaf Drum
+    ("vehicle-as-their-selvala", "Imposter Mech"),  # no creature, so it taps at once: three digs instead of two
+    ("second-nyxbloom", "Clever Impersonator"),     # what a dig finds may copy
+    ("second-nyxbloom-2", "Phyrexian Metamorph"),
+    ("vault-with-nyxbloom", "yes"),                 # {4} for ten mana
+    ("vault-kept", "no"),                           # its mana is no price for a creature with no part in the win
     ("transmute-takes-all-mana", "Forest"),         # a set-up: the six mana are spent, Treasure Vault's too
 ])
 def test_the_recorded_decision(key, want):
@@ -75,8 +82,9 @@ def test_the_recorded_decision(key, want):
     assert got == want, d.rationale
 
 
-def test_the_kept_lands_win_this_turn():
-    assert decided("both-blue-lands-kept")[1].rationale.startswith("[win] committed")
+@pytest.mark.parametrize("key", ["both-blue-lands-kept", "tutor-finds-a-tutor"])
+def test_the_recorded_row_wins_this_turn(key):
+    assert decided(key)[1].rationale.startswith("[win] committed")
 
 
 def test_a_rock_loop_goes_on_when_one_rock_makes_nothing():

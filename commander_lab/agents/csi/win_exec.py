@@ -155,7 +155,7 @@ def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
     a, b = loop[:2] if loop[0] in pos.hand else (loop[1], loop[0])
     up = next((p for p in pos.bf if p.name == b), None)
     if up is not None and not up.tapped:
-        got = [s for s in pos.sources() if s.key == str(up.id) and not s.cost.total and not s.sac and not s.life and not s.spend]
+        got = [s for s in pos.sources() if s.key == str(up.id) and not s.cost.total and not s.sac and not s.life and not s.spend and s.crew is None]
         got.sort(key=lambda s: (colour not in s.colours, -s.amount, s.index))
     else:
         got = []
@@ -493,7 +493,7 @@ def _best_find(ctx: Any, pos: W.Pos) -> dict | None:
         return None
     from . import kinnan_dev
     names = sorted({str(c.get("name")) for c in ctx.choices if "Creature" in (pos.card(str(c.get("name"))).get("types") or [])
-                    and not W._enters_as_copy(pos.card(str(c.get("name")))) and not W._no_body(pos.card(str(c.get("name"))))})
+                    and (W._enters_as_copy(pos.card(str(c.get("name")))) or not W._no_body(pos.card(str(c.get("name")))))})
     got = kinnan_dev.best_creature(pos, names)
     return _by_name(ctx, [got]) if got else None
 
@@ -611,6 +611,10 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
                 e = pos.card(str(c.get("name")))
                 return (not W.roles(e) & {"outlet", "converter"}, not W._has(pos, str(c.get("name")), "trample"),
                         "Creature" not in (e.get("types") or []), -W._num(c.get("power")), str(c.get("name")))
+            t = W.best_copy(pos, M.Clone(), (), {str(c.get("name")) for c in ctx.choices})
+            c = _by_name(ctx, [t.name]) if t is not None else None
+            if c is not None:
+                return {"choice": choice_key(c)}, f"copies {t.name}"
             mine = {p.name for p in pos.bf}
             ok = [c for c in ctx.choices if not ("Legendary" in (pos.card(str(c.get("name"))).get("supertypes") or []) and c.get("name") in mine)]
             c = min(ok, key=worth) if ok else None

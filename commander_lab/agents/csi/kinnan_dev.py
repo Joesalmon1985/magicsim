@@ -37,6 +37,7 @@ The plan is recorded in the decision details as `kinnan_dev` (line, missing, nex
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
@@ -335,6 +336,31 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     out += _once_only(spec, ctx)
     out += _kept_for_the_win(spec, ctx)
     out += _tutor_as_a_body(spec, ctx)
+    out += _rock_for_a_body(spec, ctx)
+    return out
+
+
+def _rock_for_a_body(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A rock that does not untap (Mana Vault) is not spent on a creature that makes no mana, draws nothing, untaps no permanent
+    of ours for mana and is no part of the win, while a dig or a card in hand has a use for its mana next turn (tr-r11e fresh-06)."""
+    from . import win_search as W
+    pos = _pos(ctx)
+    if pos is None or pos.inf or not ctx.view.my_turn:
+        return []
+    once = {str(p.id) for p in pos.bf if not p.is_creature and not p.is_land and not p.tapped and stays(pos.rules(p))}
+    if not once or not (any("digger" in W.roles(p.card) for p in pos.bf) or any(W.roles(pos.card(n)) for n in pos.hand)):
+        return []
+    bodies = [c for c in ctx.choices or [] if c.get("action") == "cast" and "Creature" in (pos.card(_name(c)).get("types") or [])
+              and not W.roles(pos.card(_name(c))) and not W._enters_as_copy(pos.card(_name(c)))
+              and not re.search(r"\bdraws?\b|untap all|untap target", " ".join(str(r) for r in pos.card(_name(c)).get("rules") or []).lower())]
+    ramp = _develops(pos)[0] if bodies else set()
+    out = []
+    for c in bodies:
+        n = _name(c)
+        paid = [q for _st, q in W._cast(pos, n)]
+        if n not in ramp and paid and all(any(p.tapped for p in q.bf if str(p.id) in once) for q in paid):
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, "kinnan dev: the mana of a rock that stays tapped is worth more next turn "
+                                f"than {n} now", csi_level=4))
     return out
 
 
@@ -593,9 +619,61 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     return out
 
 
+def vault_paid(pos: Any, cost: int = 4) -> Any:
+    """Our upkeep's board after the engine paid ``cost`` its own way (sources in battlefield order) and untapped Mana Vault, or
+    None when the mana is short. What a tap makes over the cost is gone before the main phase."""
+    q, left = pos.copy(), cost - sum(pos.pool.values())
+    for p in pos.bf:
+        got = next((x for x in q.sources() if x.key == str(p.id) and not x.cost.total and not x.sac and x.spend != "legendary"), None)
+        if left <= 0:
+            break
+        if got is not None:
+            left -= got.amount
+            q.tap(str(p.id))
+            q.life -= got.life
+    if left > 0:
+        return None
+    q.pool = type(q.pool)()
+    q.bf = [replace(p, tapped=False) if p.name == "Mana Vault" else p for p in q.bf]
+    q._src = None
+    return q
+
+
+def _vault_offer(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Mana Vault's upkeep offer, taken when the turn is worth more with it (Nyxbloom Ancient and Kinnan make ten of its three:
+    tr-r11e fresh-06); no answer leaves the older rules to decline or pay."""
+    low = (ctx.req.message or "").lower()
+    if not low.startswith("pay {4} to untap mana vault") or "icon_good" in low or not ctx.view.my_turn:
+        return []
+    pos = _pos(ctx)
+    paid = vault_paid(pos) if pos is not None else None
+    if paid is None or not any(p.name == "Mana Vault" and p.tapped for p in pos.bf):
+        return []
+
+    def now(q: Any) -> int:
+        best: dict[str, int] = {}
+        for x in q.sources():
+            best[x.key] = max(best.get(x.key, 0), x.amount - x.cost.total)
+        return sum(best.values())
+    more = now(paid) - now(pos)
+    if more <= 0:
+        return []
+    from . import win_search as W
+
+    def worth(q: Any) -> float:
+        return 2 * WIN_NEXT if W.prove(q, max_nodes=SETUP_PROOF_NODES) is not None else setup(q)[0]
+    kept, spent = worth(pos), worth(paid)
+    # the same plays either way: more mana for the card about to be drawn
+    if spent <= kept + 0.3 and not (more > 1 and spent >= kept):
+        return []
+    return [spec.rec({"choice": "yes"}, 300.0, f"kinnan dev: untap Mana Vault, {more} more mana this turn", csi_level=2)]
+
+
 def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
     """The prompts of the plan's steps: Tezzeret's -X (ability, X, target), a tutor's search (nearest missing
     piece), Finale's search during the Kinnan loop (an evasive creature)."""
+    if ctx.kind == "ask" and is_kinnan(ctx):
+        return _vault_offer(spec, ctx)
     if not is_kinnan(ctx) or not ctx.choices and ctx.kind != "amount":
         return []
     m = _mem(ctx)
@@ -776,10 +854,8 @@ def _engine_looks(pos: Any) -> int:
     d = next((d for p in q.bf if (d := M.digger(q.rules(p))) and not q.off(p)), None)
     if d is None or q.hate.cage:
         return 0
-    if q.any:
-        return 3
-    pips = "".join(re.findall(r"\{[WUBRG]\}", d.cost))
-    return next((k for k in (3, 2, 1) if W.pays(q, pips * k, ability=True, keeps=("",))), 0)
+    n = W.digs_paid(q, d, 3)
+    return min(3, n + (n < 3 and W.more_digs(q, d) is not None))
 
 
 def _worth(pos: Any, nxt: Any) -> float:
