@@ -105,7 +105,7 @@ def test_a_protected_opponent_is_no_win_but_the_others_die(monkeypatch):
     assert L.solve(p) is None
 
 
-@pytest.mark.parametrize("key, found", [("r11-fresh-05-26", "Selvala, Heart of the Wilds"), ("r11-seen-04-7", "Chrome Mox")])
+@pytest.mark.parametrize("key, found", [("r11-fresh-05-26", "Selvala, Heart of the Wilds"), ("r11-seen-04-7", "Mox Diamond")])
 def test_a_tutor_finds_what_the_plan_or_the_hand_lacks(key, found):
     assert name(ROWS[key], ask(ROWS[key])) == found
 

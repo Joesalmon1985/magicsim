@@ -14,7 +14,6 @@ the win search says so; the engine is still turned here on the opponents it reac
 
 from __future__ import annotations
 
-import random
 import re
 from dataclasses import replace
 from typing import Any
@@ -25,7 +24,7 @@ from . import win_chain, win_loops
 MEM = "sis_ahead"
 TURNS = 3                       # how many turns after this one are looked at
 MAX_STATES = 1000               # positions a search may look at (a count, so replays repeat exactly)
-DEALS = 6                       # sampled draws a blind tutor's targets are compared on
+DEALS = 8                       # sampled draws a blind tutor's targets are compared on
 BRIEF = 120                     # positions for each of them (tr-trysis: 250 took two minutes with a full table running)
 EACH = 250                      # each card Chrome Mox may exile
 SCORE = 62.0                    # just above sisay_dev's own steps
@@ -396,13 +395,24 @@ def _imprints(ch: win_chain.Chain, card: str) -> list:
     return [x for x in sorted(set(ch.start.hand)) if x != card and ch.fact(x)[6] and not ch.fact(x)[2] & {"Land", "Artifact"}]
 
 
+def _deals(lib: list, size: int, seed: int) -> list:
+    """Draws from the library by a counted sequence, so a position is always judged by the same ones."""
+    out = []
+    for _ in range(DEALS):
+        rest, deal = list(lib), []
+        for _ in range(size):
+            seed = (seed * 1103515245 + 12345) % 2 ** 31
+            deal.append(rest.pop((seed >> 8) % len(rest)))
+        out.append(deal)
+    return out
+
+
 def sampled(pos: Any, names: list, top: bool) -> dict:
     """name -> how many turns to the win when a tutor finds it, over sampled draws (from the cards our library may hold; its
     order is not known, and every name meets the same draws). ``top``: it is our next draw, else it comes to hand now.
     The best of a first look are looked at again."""
     lib = sorted(pos.lib)
-    rnd = random.Random(f"{pos.lib_size} {sorted(pos.hand)}")
-    deals = [rnd.sample(lib, min(TURNS + 2, len(lib))) for _ in range(DEALS)]
+    deals = _deals(lib, min(TURNS + 2, len(lib)), pos.lib_size * 1009 + len(lib))
 
     def turns(n: str, deal: list) -> int:
         draws = [x for x in deal if x != n][:TURNS]
@@ -466,8 +476,8 @@ def tutor_pick(spec: Any, ctx: Context) -> list:
     why = describe([m for m in line if m.name != name]) if best is not None else ""
     if not why and not onto and pos.goldfish:
         worth = sampled(pos, _worth_finding(ch, offered), top is not None)
-        n = min(worth, key=lambda n: (worth[n], n), default=None)
-        if n is not None and worth[n] < TURNS + 2:
+        n = min(worth, key=lambda n: (worth[n], ch.price_of(n), n), default=None)
+        if n is not None and worth[n] <= TURNS + 2.5:        # a win was in sight in some of them
             best, why = n, f"wins in {worth[n]:.1f} turns over {DEALS} sampled draws"
     if not why:
         base = _reach(pos, "Sol Ring") if pos.card("Sol Ring") else 0

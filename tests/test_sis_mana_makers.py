@@ -16,6 +16,7 @@ from tests.test_sisay_r11_chains import ROWS, ask, pilot, position
 
 ROOT = Path(__file__).resolve().parents[1]
 E11 = json.loads((ROOT / "tests/fixtures/sis-r11e-rows.json").read_text(encoding="utf-8"))
+R4 = json.loads((ROOT / "tests/fixtures/sisay-development-r4.json").read_text(encoding="utf-8"))
 SHANG = "Shang-Chi, Master of Kung Fu"
 SISAY = "Sisay, Weatherlight Captain"
 
@@ -299,3 +300,18 @@ def test_sampled_draws_are_the_same_for_every_name_and_every_time(base):
     q = p.copy()
     q.lib = frozenset(names)                                        # nothing to win with
     assert all(v > A.TURNS + 1 for v in A.sampled(q, names, True).values())
+
+
+def test_a_treasure_a_turn_sooner_comes_before_the_only_land(monkeypatch):
+    """development r4 c4e2 row 52: Lotho, then Mox Amber as the second spell and Mox Diamond for the only land, wins in two
+    turns; with the land played first it takes three."""
+    row = R4["c4e2-52"]
+    d = ask(row)
+    assert "cast Lotho" in d.rationale and "wins in 2 turn(s)" in d.rationale, d.rationale
+    p = position(row, monkeypatch)
+    q = L.enter(p, "Wooded Foothills")
+    q.hand, q.land_drop = C._less(tuple(p.hand), "Wooded Foothills"), False
+    for x in (p, q):
+        x.casts_now, x.precombat = 0, True
+    assert A.turns_of(C.Chain(p).ahead(A.TURNS, A.MAX_STATES)) == 2
+    assert A.turns_of(C.Chain(q).ahead(A.TURNS, A.MAX_STATES)) == 3
