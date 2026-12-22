@@ -202,9 +202,9 @@ def test_the_goldfish_pilot_bottoms_by_the_keep_plan(key):
 def test_a_keep_decision_takes_under_two_seconds():
     worst = 0.0
     for case in MULLS.values():
-        t = time.perf_counter()
+        t = time.process_time()
         verdict(case)
-        worst = max(worst, time.perf_counter() - t)
+        worst = max(worst, time.process_time() - t)
     assert worst < 2.0, worst
 
 

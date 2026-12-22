@@ -787,9 +787,11 @@ def library_of(plan: DeckPlan, hand: Iterable[str]) -> list[str]:
 
 def hand_turns(plan: DeckPlan, hand: Iterable[str], on_play: bool = False, mode: str = "goldfish",
                samples: int = SAMPLES, horizon: int | None = None, library: list[str] | None = None,
-               salt: str = "") -> Estimate:
+               salt: str = "", line: float | None = None) -> Estimate:
     """The expected own turn at which this hand reaches the deck's first engine or win line (see the module
-    docstring). ``mode`` is 'goldfish' (interaction worth nothing); other modes are not modelled here."""
+    docstring). ``mode`` is 'goldfish' (interaction worth nothing); other modes are not modelled here.
+    With ``line`` the question is only which side of it the hand is on: sampling stops, checked every SAMPLES, once the
+    mean is four standard errors away."""
     hand = list(hand)
     horizon = horizon or HORIZONS.get(plan.deck, HORIZON)
     lib = library_of(plan, hand) if library is None else sorted(library)
@@ -805,6 +807,12 @@ def hand_turns(plan: DeckPlan, hand: Iterable[str], on_play: bool = False, mode:
         if ok:
             hits += 1
             goals[g] = goals.get(g, 0) + 1
+        n = len(firsts)
+        if line is not None and n % SAMPLES == 0:
+            mean = sum(firsts) / n
+            if abs(mean - line) > 4 * (sum((x - mean) ** 2 for x in firsts) / (n - 1) / n) ** 0.5:
+                break
+    samples = len(firsts)
     exp = sum(firsts) / len(firsts) if firsts else float(horizon + 1)
     goal = max(goals, key=goals.get) if goals else ""
     reason = (f"{plan.deck} plan: expected turn {exp:.2f} to " + (goal or "no goal") +
@@ -917,14 +925,16 @@ def decide(plan: DeckPlan, hand: list[str], free: bool, *, floor: int = 4, margi
         # the table's V(floor) keeps every random four-card hand and CARD_COST is linear: a four-card hand's real
         # handicap is larger, so a five-card hand with land goes to four only by the no-land floor above
         return KeepVerdict(False, f"keep: {n} cards with land (a mulligan to {floor} only for no land)", "floor")
-    est = hand_turns(plan, hand, on_play, samples=FREE_SAMPLES if free and n == 7 else SAMPLES)
+    v = mulligan_value(plan.deck, n, free)
+    seven = free and n == 7
+    est = hand_turns(plan, hand, on_play, samples=FREE_SAMPLES if seven else SAMPLES,
+                     line=v + (margin if free_margin is None else free_margin) if seven and v is not None else None)
     cost = card_cost(plan.deck) * (7 - n)
     if cost:
         # the goal is a first engine: the cards the win still needs after it are worth something (the table counts
         # them the same way)
         est = Estimate(round(est.turn + cost, 3), est.confidence,
                        est.reason + f" + {cost:.2f} for {7 - n} card(s) fewer than seven", est.goal, est.firsts)
-    v = mulligan_value(plan.deck, n, free)
     if free and n == 7 and free_margin is not None:
         # the free seven: the estimate's noise (20 samples, a pessimistic simulator: BlueFarm ~7.6 against a real
         # median of 4) makes a small margin throw back average sevens - tr-r09mkb doubled Sisay's mulligans

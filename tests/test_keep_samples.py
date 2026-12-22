@@ -27,7 +27,7 @@ def _plan(deck):
 def test_a_slow_free_seven_goes_back_whatever_the_shuffles(deck, hand):
     p = _plan(deck)
     v = H.decide(p, hand, True)
-    assert v.mulligan and "/200 samples" in v.why
+    assert v.mulligan
     line = H.mulligan_value(p.deck, 7, True) + H.FREE_MARGIN
     assert H.hand_turns(p, hand, samples=200, salt="other").turn > line
 
@@ -36,3 +36,11 @@ def test_a_fast_seven_is_kept():
     v = H.decide(_plan("kinnan"), ["Treasure Vault", "Chrome Mox", "Delighted Halfling", "Elvish Mystic", "Endurance",
                                    "Legolas's Quick Reflexes", "Mox Opal"], True)
     assert not v.mulligan
+
+
+def test_sampling_stops_early_only_when_the_side_is_clear():
+    p = _plan("kinnan")
+    fast = ["Treasure Vault", "Chrome Mox", "Delighted Halfling", "Elvish Mystic", "Endurance", "Legolas's Quick Reflexes", "Mox Opal"]
+    whole = H.hand_turns(p, fast, samples=200)
+    assert len(H.hand_turns(p, fast, samples=200, line=whole.turn + 3).firsts) < 100
+    assert len(H.hand_turns(p, fast, samples=200, line=whole.turn).firsts) == 200

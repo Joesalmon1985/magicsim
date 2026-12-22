@@ -17,6 +17,11 @@ from tests.test_competitive import _replay, deck_lines
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/bf-tutors.json").read_text(encoding="utf-8"))
 
+@pytest.fixture(autouse=True)
+def _counted_limits(monkeypatch):
+    """Decisions are counted, not timed, as in the rounds: a busy machine must not change the answer."""
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+
 
 def _play(rows):
     """One pilot through the rows: the last choice's name, the decision, the pilot."""

@@ -21,6 +21,11 @@ from tests.test_competitive import deck_lines
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/r09-bluefarm-3416.json").read_text(encoding="utf-8"))
 
+@pytest.fixture(autouse=True)
+def _counted_limits(monkeypatch):
+    """Decisions are counted, not timed, as in the rounds: a busy machine must not change the answer."""
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+
 
 def _decide(key):
     row = ROWS[key]
