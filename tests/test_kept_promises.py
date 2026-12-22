@@ -1,0 +1,32 @@
+"""scripts/kept_promises.py: turns on which a pilot said it wins and did not."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import kept_promises as kp  # noqa: E402
+
+
+def test_what_counts_as_a_promise():
+    assert kp.promised("sisay dev: float Bloom Tender (wins this turn: loyal Tyvar; attack)")
+    assert kp.promised("[win] committed win: engine: tap Basalt Monolith")
+    assert not kp.promised("sisay dev: cast Relic (wins in 2 turn(s): cast Relic)")
+    assert not kp.promised("rog lines: Oboro (digs (not a verified win): oboro_talon_cradle)")
+    assert not kp.promised("")
+
+
+def test_a_turn_is_broken_unless_the_seat_won_on_it():
+    rows = [{"turn": 5, "rationale": "wins this turn: a"}, {"turn": 5, "rationale": "x"}, {"turn": 5, "rationale": "committed win: b"},
+            {"turn": 9, "rationale": "wins this turn: c"}]
+    assert kp.broken(rows, 9) == [(5, 0, 2, "wins this turn: a")]
+    assert [t for t, *_ in kp.broken(rows, None)] == [5, 9]
+
+
+def test_a_game_folder(tmp_path):
+    g = tmp_path / "run" / "game"
+    (g / "decisions").mkdir(parents=True)
+    (g / "game.json").write_text(json.dumps({"winner": "Sisay"}))
+    for i, (who, t) in enumerate((("Sisay", 9), ("Kinnan", 8))):
+        (g / "decisions" / f"seat{i}.jsonl").write_text(json.dumps({"player": who, "turn": t, "rationale": "wins this turn"}) + "\n")
+    kept, bad = kp._game(str(g))
+    assert kept == 1 and len(bad) == 1 and bad[0].startswith("Kinnan") and "T8" in bad[0]
