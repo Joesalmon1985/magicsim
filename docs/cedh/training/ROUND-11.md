@@ -5,14 +5,17 @@ Winning round = the table round the game ended in. All replays use the same deal
 
 | Games | Build | Winning round, mean | Kinnan | BlueFarm | Sisay | RogThras |
 |---|---|---|---|---|---|---|
-| tr-r10 | `d6ce2f7a` | 4.67 | 9 | 7 | 7 | 1 |
+| tr-r10 | `d6ce2f7a` | 4.62 | 9 | 7 | 7 | 1 |
 | tr-r10b | `be1640e` | 4.29 | 9 | 5 | 6 | 4 |
-| tr-r10c | `e4c3144` | 3.71 | 13 | 6 | 3 | 2 |
+| tr-r10c | `e4c3144` | 3.75 | 13 | 6 | 3 | 2 |
+| tr-r10e | `f6a730f` | 3.42 | 14 | 5 | 2 | 3 |
 | tr-r11 | `ab6b694` | 4.33 | 14 | 4 | 4 | 2 |
 | tr-r11b | `3676a84` | 3.75 | 9 | 9 | 2 | 4 |
-| tr-r11d | `3d7647a` | 3.75 | 14 | 5 | 2 | 3 |
+| tr-r11d | `3d7647a` | 3.79 | 14 | 5 | 2 | 3 |
+| tr-r11e | `f6a730f` | 3.54 | 13 | 5 | 5 | 1 |
 
-Against the first play: round 10, 14 deals sooner, 9 the same, 1 later; round 11, 9 sooner, 12 the same, 3 later.
+Last replays against the first play: round 10, 15 deals sooner, 9 the same, none later; round 11, 10 sooner, 13 the same, 1 later
+(fresh-06, where throwing the hand back was right). Counted by `scripts/round_table.py`; tr-r10b and tr-r11b from the turn count.
 (`tr-r11-*` also matches the 96 opening-hand trials `tr-r11-m0..m3`: count with `tr-r11-gf24-*`.)
 
 ## What was wrong
@@ -39,6 +42,23 @@ sooner; at 200 shuffles one sits on the line and three are clearly worse than a 
 * The audit gave Chrome Mox any colour and counted phased-out creatures. It now leaves out damage kills while an opponent is behind The One Ring.
 * Tests that assert a decision count decisions instead of seconds, so a busy machine cannot change them.
 * A single deal: `train_round.py --replay-of tr-r11 --round <id> --only rp-gf24-fresh-02-g1 --max-games 1` from a detached checkout.
+
+## Hand review of the 12 unseen deals (tr-r11e, six reviewers, every seat; verdicts in `runs/tr-r11e/verdicts/`)
+
+All 48 promised wins of the two last replays were delivered and the audit's last open cases in round 11 were false alarms, yet the
+reviewers found a play that could have won sooner in 10 of the 12 deals. Certain wins, to be verified by the deck's agent:
+
+| Deal | Deck | Sooner by | Missing |
+|---|---|---|---|
+| fresh-01 | Kinnan | 2 rounds | a tutor that finds a tutor |
+| fresh-01 | RogThras | 2 player turns | tutor chains over two turns |
+| fresh-07 | Kinnan | 2 player turns | a payment that keeps a later cost |
+| fresh-09 | RogThras | 3 player turns | a stolen creature; lines of 11 moves |
+| fresh-12 | Sisay | 2 player turns | Shang-Chi as a mana source |
+| fresh-12 | RogThras | 1 player turn | the army that attacks this turn |
+
+By odds: copy cards never copied (Kinnan), Lotho's Treasures (Sisay), Badgermole Cub's place (RogThras), Necropotence ranked too low
+and the seven cards kept at cleanup (Blue Farm). So the audit alone does not close a round: the unseen deals are reviewed by hand.
 
 ## Still open
 
