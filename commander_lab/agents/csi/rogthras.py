@@ -191,6 +191,7 @@ class Board:
     protected: bool = True                      # this turn's protection is cast or not wanted (evaluate: rog_protect)
     storm: int = 0                              # our spells cast this turn (player.py 'csi_casts'): a storm floor
     dig: dict | None = None                     # this turn's draw-the-deck state (evaluate; None: no draw-the-deck)
+    away: tuple = ()                            # living opponents our damage cannot reach this turn (The One Ring)
     tithes: int = 0                             # opposing Smothering Tithes: {2} and two decisions per draw of ours
     dig_seconds: float = 100.0                  # draw-the-deck wall-clock bounds (Kinnan's: 100 s dig, 180 s turn)
     turn_seconds: float = 180.0
@@ -454,10 +455,12 @@ def read_board(ctx: Context, budget: int) -> Board:
     taps = read_taps(ctx)
     names = set(bf)
     squirrels = sum(1 for p in me.battlefield if p.is_creature and is_squirrel(p))
-    opps = [o for o in view.opponents if o.alive and o.life > 0]
+    away = shielded(ctx)
+    opps = [o for o in view.opponents if o.alive and o.life > 0 and o.name not in away]
     casts = ctx.memory.__dict__.get("csi_casts") or (None, 0)
     return Board(bf=bf, hand=hand, gy=gy, command=command, library=library, library_size=int(me.library_size or 0),
                  creatures=sum(1 for p in me.battlefield if p.is_creature), squirrels=squirrels, pool=_pool(ctx),
+                 away=tuple(sorted(o.name for o in view.opponents if o.alive and o.life > 0 and o.name in away)),
                  taps=taps, perms={str(p.id): p for p in me.battlefield}, lives=[int(life_to_kill(o)) for o in opps],
                  blockers=[len(blockers_of(o)) for o in opps], land_drop=int(view.land_drops_used or 0) == 0,
                  haste_all=SAMUT in names, ability_haste=bool(names & {SHANGCHI, SAMUT}), budget=budget,
@@ -469,7 +472,7 @@ def read_board(ctx: Context, budget: int) -> Board:
                  kill_budget=budget + kill_extra(ctx, "rog_lines_budget"))
 
 
-from .combat import answerable, empty_library  # noqa: E402  (an opposing object worth keeping priority for)
+from .combat import answerable, empty_library, shielded  # noqa: E402  (an opposing object worth keeping priority for)
 from .drawpain import draw_damage  # noqa: E402  (F-009: the dig counts its draws' life loss)
 from .killbudget import kill_extra  # noqa: E402  (a verified kill's interactions)
 from . import coordinator  # noqa: E402  (M4: the budget counter, abandonments with their reasons)
@@ -527,7 +530,8 @@ def fed(p: Any) -> tuple[list[str], list[str], list[str]]:
                 continue
             if not plain:
                 break
-            f = min(plain, key=lambda x: (bool(x[0].colours - {"C"}), len(x[0].colours), items.index(x)))
+            able = [x for x in plain if x[0].spend != "legendary"] or plain       # its mana pays for no filter
+            f = min(able, key=lambda x: (bool(x[0].colours - {"C"}), len(x[0].colours), items.index(x)))
             plain.remove(f)
             out.append(f)
             due -= f[0].amount
@@ -569,6 +573,20 @@ def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool 
     stuck = _stuck(b, tapped, left, kept)
     words, entries, colours = fed(p)
     return Payment(words, entries, left - stuck, used_in | tapped, colours, stuck)
+
+
+def filter_pay(ctx: Context, b: Board, cost: str, legendary: bool = False) -> Payment | None:
+    """``pay`` with the filters ``read_taps`` leaves out, each with the source that feeds it named after it (tr-r11d seen-07 row 55:
+    only Talon Gates was named, the engine fed it with Delighted Halfling's legendary-only mana, and Thrasios was undone)."""
+    from . import resources
+    srcs = resources.read(ctx)
+    have = {x.id for x in srcs}
+    srcs = list(srcs) + [x for x in _sources(b) if x.id not in have]        # Mox Amber's red from Rograkh
+    p = resources.pay(cost, srcs, b.pool, legendary=legendary)
+    if p is None:
+        return None
+    words, entries, colours = fed(p)
+    return Payment(words, entries, +Counter(p.left), set(p.used), colours)
 
 
 def _stuck(b: Board, tapped: set[str], left: Counter, before: Counter) -> Counter:
@@ -889,9 +907,13 @@ class Plan:
     storm: int = 0                          # Chatterstorm: storm copies (spells cast before it) the finisher needs
     then: str = ""                          # a dig before a verified kill (draw the deck first): the kill's finisher
     bodies: int = 0                         # M2: attackers Finale (held in hand) is short: the dig casts bodies
+    away: tuple = ()                        # opponents this turn's damage cannot reach: the kill of the others is no win
 
     def summary(self) -> str:
         head = {"setup": "sets up an engine that runs this turn", "win": "wins this turn", "dig": "digs (not a verified win)", "none": "no line this turn"}[self.kind]
+        if self.away and (self.kind == "win" or self.then):
+            head = f"kills all but {', '.join(self.away)} this turn (protected by The One Ring)"
+            return f"{head}: {self.line or 'attack'} + {self.then or self.finisher}; {self.reason}"
         if self.kind == "dig" and self.then:
             head = f"digs the deck first, then wins this turn ({self.then} verified)"
         elif self.kind == "dig" and self.finisher == "assemble":
@@ -1519,8 +1541,9 @@ def engine_step(b: Board, line: str) -> Step | str:
             if c is None:
                 return "Oboro's ability is not offered"
             cost = "{1}" if any(b.has(r) for r in REDUCERS) else "{2}"
-            if cost == "{1}" and cid and cid in b.taps and str(t.id) in b.taps:
-                # Talon's {C} pays it all: Gaea's Cradle is tapped first, or its untap makes nothing (bench rp08)
+            if cid and cid in b.taps and str(t.id) in b.taps and (cost == "{1}" or sum(b.pool.values())):
+                # Talon's {C} and the pool pay it all: Gaea's Cradle is tapped first, or its untap makes nothing (bench rp08;
+                # tr-r11d fresh-09: every sixth iteration lost Cradle's six mana, and the dig never paid a draw)
                 return Step("float", {"id": f"mana:{cid}", "name": CRADLE}, None, "float Gaea's Cradle's mana before Oboro untaps it")
             # Talon's {C} first (it is returned by the cost), Gaea's Cradle while untapped (Oboro untaps it)
             forced = [x for x in (str(t.id), cid) if x and x in b.taps]
@@ -1641,11 +1664,15 @@ def dig_pool_target(b: Board) -> int:
     return 4 * max(0, b.library_size - DIG_RESERVE) + 4
 
 
-def land_step(b: Board) -> Step | None:
+def land_step(b: Board, line: str = "") -> Step | None:
     """The land drop first (mana, colours, landfall for Springheart Nantuko), unless the land is a loop piece the
     engine plays itself (Talon Gates)."""
     if not b.land_drop:
         return None
+    if line == "oboro_talon_cradle" and not b.has(TALON) and b.choice(TALON, "land") is not None:
+        # the loop's own land is worth the {4} its first iteration would pay (tr-r10c seen-02 row 95: Boseiju went first, and the
+        # loop stopped one mana short of Talon Gates)
+        return Step("talon", b.choice(TALON, "land"), None, "play Talon Gates as the land drop")
     for c in b.choices:
         if c.get("action") == "land" and str(c.get("name") or "") not in (TALON,):
             return Step("land", c, None, f"play {c.get('name')} first")
@@ -1913,6 +1940,23 @@ def loop_survives(b: Board, line: str, p: Payment | None) -> bool:
     return True
 
 
+def tax_reserve(b: Board, line: str, step: Step) -> int:
+    """Floating mana an opposing tax on this step must leave: 2, or for a cast or draw beside the loop what the loop still needs up to
+    its next untap of Gaea's Cradle (tr-r10c seen-02 row 116: Rhystic Study took one of the four that Talon Gates needed)."""
+    p = step.payment
+    if step.kind in OWN_STEPS or p is None or line not in CRADLE_LINES or not loop_survives(b, line, p):
+        return 2
+    pool, have = Counter(p.pool), sum(p.pool.values())
+    spare = 0
+    while spare < have:
+        c = next((c for c in "CWUBRG" if pool[c] and c != "G"), "G")
+        pool[c] -= 1
+        if not loop_survives(b, line, replace(p, pool=+pool)):
+            break
+        spare += 1
+    return max(2, have - spare)
+
+
 OWN_STEPS = ("snap", "witness", "oboro", "talon", "finale", "attack", "unlock", "untap", "land", "protect")
                                              # the loop's own steps, the kill itself, and steps with their own rules
 
@@ -1950,7 +1994,7 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
             return f"{name} cannot be paid to remove Deafening Silence"
         return Step("unlock", c, p, f"{name}: remove Deafening Silence", targets=[b.locks["deafening"][0]],
                     ability="channel" if action == "activate" else "return target")
-    land = land_step(b)
+    land = land_step(b, line)
     if land is not None:
         return land
     prot = protect_step(b, plan)
@@ -2214,6 +2258,7 @@ def _commander_tax(ctx: Context, b: Board, mem: dict[str, Any]) -> None:
 
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     """Entry point from CsiSpecialist for RogThras (csi-001-basic, goldfish and interactive)."""
+    shielded(ctx)               # The One Ring's turn is remembered from every decision
     correct_view(ctx)
     recs = _evaluate(spec, ctx)
     if ctx.view.my_turn or not int(ctx.view.me.library_size or 0):
@@ -2335,6 +2380,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return retry
     stopped = bool((b.dig or {}).get("stop"))
     plan = simulate(b)
+    plan.away = b.away
     dig_rec = _dig_record(b, stopped)
     latched = ""
     if plan.kind == "win" or plan.then:
@@ -2374,7 +2420,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             modules.note(ctx, off, req, plan.summary())
     except Exception:  # noqa: BLE001 - the record is instrumentation; it never changes the step
         pass
-    if plan.kind == "win" or plan.then:
+    if (plan.kind == "win" or plan.then) and not plan.away:
         from .metrics import win_found
         win_found("rogthras")                              # M0 counter (metrics.py)
     if plan.kind == "none":
@@ -2410,6 +2456,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["log"].append(f"T{view.turn} dig stopped ({why}): the verified kill goes now")
         mem.pop("prog_dig", None)
         plan = simulate(b)
+        plan.away = b.away
         mem["plan"] = plan.summary()
         dig_rec = _dig_record(b, stopped)
         step = next_step(b, plan) if plan.kind == "win" else f"no kill after the dig stopped: {plan.summary()}"
@@ -2478,7 +2525,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if b.cushion and not b.cushion.get("off"):
         _cushion_note(ctx, b)
     if b.cushion and not b.cushion.get("off") or (plan.line and plan.kind in ("win", "dig")):
-        _cushion.loop_running(ctx, "rogthras", {"G": 2})   # opposing taxes are paid from the pool (c145)
+        _cushion.loop_running(ctx, "rogthras", {"G": tax_reserve(b, plan.line, step)})   # opposing taxes are paid from the pool (c145)
     if step.kind == "finale":
         mem["finale_turn"] = view.turn
         mem["xcast"] = {"card": FINALE, "x": step.x, "target": (step.names or [""])[0], "tries": 1,
@@ -2937,7 +2984,8 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
             if st["ability"] in d or (st["ability"] == "create x" and "squirrel creature tokens" in d):
                 return _pick(ctx, spec, c, f"{st.get('card')}'s ability")
         return None
-    if kind == "choose_choice" and ("color of mana" in msg or "mana color" in msg):
+    if kind == "choose_choice" and ("color of mana" in msg or "mana color" in msg or st.get("colours") and msg.startswith("choose color")):
+        # Gemstone Caverns with its luck counter asks "Choose color" (tr-r11d fresh-02 row 78: green, and Thrasios had no blue)
         want = (st.get("colours") or ["G"]).pop(0) if st.get("colours") else "G"
         word = {v: k2 for k2, v in COLOUR_WORDS.items()}.get(want, "green")
         c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == word), None)
@@ -3973,6 +4021,8 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     c = b.castable(THRASIOS)
     if c is not None and not b.has(THRASIOS):
         p = pay(b, _commander_cost(b, THRASIOS), legendary=True)
+        if p is None:
+            p = filter_pay(ctx, b, _commander_cost(b, THRASIOS), legendary=True)
         if p is not None:
             return done(act_of(c, p), "cast Thrasios (the outlet that digs for the missing pieces)", "cast Thrasios")
     c = b.choice(THRASIOS, "activate")

@@ -70,6 +70,13 @@ def life_to_kill(opp) -> int:
     return opp.life + sum(_dmg(b) for b in blockers_of(opp) if b.has("lifelink"))
 
 
+def shielded(ctx) -> dict[str, str]:
+    """Opponents with protection from everything (The One Ring, cast since their last turn): no damage of ours reaches them
+    (tr-r11d fresh-12 row 67: 36 Squirrels at such a player did nothing, and the split said it killed everyone)."""
+    from .sisay_convert import protected_opponents
+    return protected_opponents(ctx)
+
+
 def through(attackers: list, blockers: list) -> int:
     """Damage that reaches the player when each blocker stops the biggest attacker it legally can."""
     if not any(a.has("flying") or a.has("shadow") or a.has("menace") or a.has("trample") or a.has("can't be blocked")
@@ -203,8 +210,10 @@ def plan_split(ctx, budget: int = 40) -> dict[str, Any] | None:
         if p is None or p.has("defender") or _dmg(p) <= 0:
             continue
         pool.append(p)
-    opps = sorted((o for o in view.opponents if o.alive and o.life > 0), key=lambda o: o.life)
-    if len(opps) < 2 or len(pool) < 2:
+    away = shielded(ctx)
+    opps = sorted((o for o in view.opponents if o.alive and o.life > 0 and o.name not in away), key=lambda o: o.life)
+    away = sorted(o.name for o in view.opponents if o.alive and o.life > 0 and o.name in away)
+    if len(opps) < (1 if away else 2) or len(pool) < 2:
         return None
     pool.sort(key=_dmg, reverse=True)
     cand = opps[:MAX_OPPONENTS]
@@ -215,7 +224,7 @@ def plan_split(ctx, budget: int = 40) -> dict[str, Any] | None:
             if alloc is not None:
                 alloc.pop("__left__")
                 plans.append(_finish(group, alloc))
-    multi = [x for x in plans if len(x["group"]) >= 2]
+    multi = [x for x in plans if len(x["group"]) >= (1 if away else 2)]
     if not multi:
         return None
     top = max(len(x["group"]) for x in multi)
@@ -244,13 +253,13 @@ def plan_split(ctx, budget: int = 40) -> dict[str, Any] | None:
             assign[p.id] = o.name
             order.append(p.id)
     killed = [o.name for o in group]
-    alive_all = len(group) == len(opps)
+    alive_all = len(group) == len(opps) and not away
     parts = []
     for o in sorted(group, key=lambda o: o.life):
         parts.append(f"All attack at {o.name} ({o.life}, needs {counts[o.name]})" if o.name == sweep
                      else f"{counts[o.name]} at {o.name} ({o.life})")
     tail = "kills every living opponent" if alive_all else \
-        f"kills {len(group)} of {len(opps)} ({', '.join(o.name for o in opps if o.name not in killed)} survives)"
+        f"kills {len(group)} of {len(opps) + len(away)} ({', '.join([o.name for o in opps if o.name not in killed] + away)} survives)"
     return {"order": order, "assign": assign, "sweep": sweep, "kills": killed, "all": alive_all, "cost": chosen["cost"],
             "text": f"lethal split: {', '.join(parts)}; {tail} after blocks; {chosen['cost']} individual declarations{note}"}
 
@@ -343,6 +352,16 @@ def empty_library(spec, ctx) -> list[Recommendation]:
 
 
 def evaluate(spec, ctx) -> list[Recommendation]:
+    out = _evaluate(spec, ctx)
+    away = shielded(ctx)                # asked at every decision, so that the protection's end is seen
+    if ctx.kind == "attack_target" and ctx.view.my_turn and any(c.get("name") not in away for c in ctx.choices):
+        out = list(out) + [spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} has protection from everything: no damage",
+                                    csi_level=2) for c in ctx.choices
+                           if c.get("name") in away and c.get("target_type", "player") == "player"]
+    return out
+
+
+def _evaluate(spec, ctx) -> list[Recommendation]:
     st = _state(ctx)
     view = ctx.view
     if ctx.kind == "priority" and st.get("turn") == view.turn and st.get("all") and view.my_turn and \
