@@ -14,6 +14,7 @@ the win search says so; the engine is still turned here on the opponents it reac
 
 from __future__ import annotations
 
+import random
 import re
 from dataclasses import replace
 from typing import Any
@@ -24,6 +25,7 @@ from . import win_chain, win_loops
 MEM = "sis_ahead"
 TURNS = 3                       # how many turns after this one are looked at
 MAX_STATES = 1000               # positions a search may look at (a count, so replays repeat exactly)
+DEALS = 6                       # sampled draws a blind tutor's targets are compared on
 EACH = 250                      # each card Chrome Mox may exile
 SCORE = 62.0                    # just above sisay_dev's own steps
 
@@ -39,6 +41,8 @@ def position(ctx: Context) -> Any:
     where, items = ctx.memory.__dict__.get("csi_pool_items") or (None, None)
     p.items = win_loops.track(items if where == (ctx.view.turn, ctx.view.step, ctx.view.me.name) else None, p.pool)
     p.partial = True
+    cast = ctx.memory.__dict__.get("csi_casts") or (None, 0)
+    p.casts_now = cast[1] if cast[0] == ctx.view.turn else 0        # our second spell makes a Treasure (Lotho)
     p.precombat = bool(ctx.view.my_turn and ctx.view.is_main_phase and ctx.view.precombat)
     return p
 
@@ -86,22 +90,45 @@ def _begin(ctx: Context, pos: Any) -> tuple[dict, tuple]:
     return mem, sig
 
 
-def plan(ctx: Context, pos: Any) -> tuple[win_chain.Chain, list | None]:
-    """The line from here (moves, a ``turn`` between two turns), or None."""
+def plan(ctx: Context, pos: Any, turns: int | None = None) -> tuple[win_chain.Chain, list | None]:
+    """The line from here (moves, a ``turn`` between two turns), or None. ``turns``: what sisay_dev's own plan needs."""
     mem, sig = _begin(ctx, pos)
     ch = win_chain.Chain(pos, mem["banned"])
+    ch.hope = bool(mem.get("hope"))
     line = _follow(mem, ch)
     if line is None or mem.pop("new", False) and turns_of(line):
         if mem["none"] != sig:                  # a card drawn may be sooner than the line begun
             best = win_chain.Chain(pos, mem["banned"]).ahead(TURNS if line is None else turns_of(line) - 1, MAX_STATES)
             if best is not None:
-                line = best
+                line, ch.hope = best, False
+            lucky = _lucky(pos, mem["banned"], line, turns)
+            if lucky is not None:
+                line, ch.hope = lucky, True
             elif line is None:
                 mem["none"] = sig
     if line is not None:
         line = _early_land(ctx, ch, _sooner(ch, _land_first(ch, line)))
-    mem["line"], mem["sig"] = line, sig
+    mem["line"], mem["sig"], mem["hope"] = line, sig, ch.hope and line is not None
     return ch, line
+
+
+def _lucky(pos: Any, banned: set, line: list | None, turns: int | None = None) -> list | None:
+    """A line that wins sooner when the opponents' next plays bring the Treasure they usually do (Lotho: a second spell in a
+    round), and that is no slower than ``line`` when they do not (tr-r11d fresh-06); None when there is none."""
+    n = turns_of(line) if line is not None else min(TURNS + 1, turns if turns is not None else 99)
+    ch = win_chain.Chain(pos, banned)
+    if n < 1 or not ch.start.info.hoped and not any(ch.hoped(x) for x in pos.hand):
+        return None
+    ch.hope = True
+    got = ch.ahead(n - 1, MAX_STATES)
+    k = next((i for i, m in enumerate(got) if m.kind == "turn"), None) if got is not None else None
+    if k is None:
+        return None
+    sure = win_chain.Chain(pos, banned)
+    if sure.holds(got):
+        return got                              # it needs no luck
+    after = sure.at(got[:k + 1])
+    return got if after is not None and after.ahead(n - 1, MAX_STATES) is not None else None
 
 
 def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
@@ -114,7 +141,7 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
         got = win_loops.solve(pos, _begin(ctx, pos)[0]["banned"])     # its prompts are this turn's to answer (tr-r10c seen-05)
         if got is not None:
             return _send(spec, ctx, pos, got.acts, got.why), True
-    ch, line = plan(ctx, pos)
+    ch, line = plan(ctx, pos, turns)
     if line is None or turns is not None and turns < turns_of(line):
         memory(ctx)["line"] = None
         return [], False
@@ -368,9 +395,49 @@ def _imprints(ch: win_chain.Chain, card: str) -> list:
     return [x for x in sorted(set(ch.start.hand)) if x != card and ch.fact(x)[6] and not ch.fact(x)[2] & {"Land", "Artifact"}]
 
 
+def sampled(pos: Any, names: list, top: bool) -> dict:
+    """name -> how many turns to the win when a tutor finds it, over sampled draws (from the cards our library may hold; its
+    order is not known, and every name meets the same draws). ``top``: it is our next draw, else it comes to hand now.
+    The better half of a first look is looked at again."""
+    lib = sorted(pos.lib)
+    rnd = random.Random(f"{pos.lib_size} {sorted(pos.hand)}")
+    deals = [rnd.sample(lib, min(TURNS + 2, len(lib))) for _ in range(DEALS)]
+
+    def turns(n: str, deal: list) -> int:
+        draws = [x for x in deal if x != n][:TURNS]
+        q = pos.copy()
+        q.lib = frozenset(pos.lib) - {n} - set(draws)
+        if not top:
+            q.hand = tuple(pos.hand) + (n,)
+        ch = win_chain.Chain(q)
+        ch.draws = ((n,) if top else ()) + tuple(draws)
+        line = ch.ahead(TURNS + 1, EACH)
+        return turns_of(line) if line is not None else TURNS + 3
+    got = {n: [turns(n, d) for d in deals[:2]] for n in names}
+    for n in sorted(names, key=lambda n: (sum(got[n]), n))[:max(4, len(names) // 3)]:
+        got[n] += [turns(n, d) for d in deals[2:]]
+    return {n: sum(t) / len(t) for n, t in got.items() if len(t) == DEALS}
+
+
+def _worth_finding(ch: win_chain.Chain, offered: Any) -> list:
+    """What a tutor may be for: a part of a win, a source of mana, and of the lands one that makes any colour (else the first of
+    each kind) and those that make several."""
+    want, out, lands = ch.wants(ch.start), [], {}
+    for n in sorted(offered):
+        f = ch.fact(n)
+        if "Land" in f[2]:
+            if f[5]:
+                lands.setdefault(tuple(sorted(set(re.findall(r"add ([^.]*)", ch.text(n))))), n)
+        elif n in want or f[5]:
+            out.append(n)
+    free = [n for k, n in lands.items() if any("any color" in x for x in k) and "pay" not in ch.text(n) and "damage" not in ch.text(n)]
+    return out + (sorted(free)[:1] + sorted(n for k, n in lands.items() if any("for each" in x for x in k)) if free else sorted(lands.values()))
+
+
 def tutor_pick(spec: Any, ctx: Context) -> list:
     """What a tutor of ours finds when no line named it: the card that wins soonest; with no win in sight, a source of a colour
-    our hand waits for before any other mana (tr-r11 seen-04: Mana Vault for a hand of green cards and no green land)."""
+    our hand waits for before any other mana (tr-r11 seen-04: Mana Vault for a hand of green cards and no green land). In goldfish
+    the card that wins soonest over sampled draws comes before that (tr-r11e fresh-01: Derevi, not castable from two lands)."""
     from ..generalist.specialists import pending_source
     from .sisay_dev import SISAY
     name = pending_source(ctx) or ""
@@ -396,6 +463,11 @@ def tutor_pick(spec: Any, ctx: Context) -> list:
     line = free.ahead(TURNS, MAX_STATES) or []
     best = next((m.pick for m in line if m.name == name and m.pick in offered), None)
     why = describe([m for m in line if m.name != name]) if best is not None else ""
+    if not why and not onto and pos.goldfish:
+        worth = sampled(pos, _worth_finding(ch, offered), top is not None)
+        n = min(worth, key=lambda n: (worth[n], n), default=None)
+        if n is not None and worth[n] < TURNS + 2:
+            best, why = n, f"wins in {worth[n]:.1f} turns over {DEALS} sampled draws"
     if not why:
         base = _reach(pos, "Sol Ring") if pos.card("Sol Ring") else 0
         reach = {n: _reach(pos, n) for n in mana}

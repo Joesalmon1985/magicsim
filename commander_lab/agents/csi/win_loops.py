@@ -124,7 +124,7 @@ class Piece:
 
 @dataclass
 class LoopAct:
-    kind: str                       # tap crew grave blink outlet search twiddle loyalty cast land crack
+    kind: str                       # tap crew food grave blink outlet search twiddle loyalty cast land crack
     pid: str
     name: str = ""
     words: list = field(default_factory=list)   # the pool's mana that pays it, by name
@@ -144,7 +144,7 @@ class LoopAct:
         return ("loop", self.kind, self.name, self.target if self.kind == "crew" else "", self.picks[:1])
 
     def label(self) -> str:
-        if self.kind in ("tap", "crew", "grave"):
+        if self.kind in ("tap", "crew", "food", "grave"):
             made = "".join(c * n for c, n in self.split.items()) or self.colour
             return f"{'float' if self.kind == 'tap' else self.kind} {self.name} for {made}"
         more = f" -> {self.picks[0]}" if self.picks else ""
@@ -1303,7 +1303,7 @@ def track(items: list | None, pool: Counter) -> list:
 def action(ctx: Any, act: LoopAct) -> dict | None:
     """The action in the engine's terms, or None when it is not offered. A tap for mana is never listed: it is named."""
     from ..generalist.core import choice_key
-    if act.kind in ("tap", "crew"):
+    if act.kind in ("tap", "crew", "food"):
         out = {"choice": MANA_TAP + act.pid}
     else:
         c = next((c for c in ctx.choices if (str(c.get("id")) == act.pid if act.pid else _norm(c.get("name")) == _norm(act.name))),
@@ -1388,6 +1388,8 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
         return pick(lambda c: COLOUR.get(w, "?") in text(c) or "{" + w.lower() + "}" in text(c), "colour " + w) if w else None
     if kind not in ("target", "choose_choice"):
         return None
+    if act.kind == "food":
+        return each(ident, act.targets, "a Food:")
     if act.kind == "crew" or (act.kind == "blink" and "creature" in low):
         return pick(lambda c: ident(c) == act.target, act.kind)
     if act.kind in ("twiddle", "loyalty"):

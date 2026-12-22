@@ -24,6 +24,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Iterable
 
+from ..generalist.view import Perm
 from . import modules as M
 from . import resources as R
 
@@ -101,6 +102,18 @@ def top_tutor(card: dict | None) -> tuple | None:
 
 
 _HIT = re.compile(r"a creature you control deals combat damage to a player, you may tap or untap target permanent", re.I)
+# what makes Treasures and Food: on our own second spell (Lotho), when our Dwarf is tapped (Magda), when it connects (Ragavan)
+_SECOND = re.compile(r"whenever a player casts their second spell each turn, you lose 1 life and create a treasure token", re.I)
+_DWARF = re.compile(r"whenever a dwarf you control becomes tapped, create a treasure token", re.I)
+_RAID = re.compile(r"^whenever \{this\} deals combat damage to a player, create a treasure token", re.I)
+_FOODS = re.compile(r"tap two untapped foods you control: add one mana of any color", re.I)
+_GUIDE = re.compile(r"^exile \{this\} from your hand: add \{([wubrgc])\}\.?$", re.I)
+# ... and what the opponents' usual plays bring, one each time round the table: hoped for, never counted in a proof
+_HOPED = ((_SECOND, "Treasure Token"), (re.compile(r"whenever an opponent draws a card, that player may pay \{\d\}\. if the player doesn't, you create a treasure", re.I),
+          "Treasure Token"), (re.compile(r"whenever an opponent casts a noncreature spell, create a food token", re.I), "Food Token"))
+_GIFT = re.compile(r"when \{this\} enters, you draw a card and target opponent may draw a card", re.I)        # with _OFFTURN: a Treasure, tapped
+_OFFTURN = re.compile(r"whenever an opponent draws a card, if it isn't that player's turn, create a tapped treasure token", re.I)
+TOKENS = {"Treasure Token": ["{T}, Sacrifice {this}: Add one mana of any color."], "Food Token": []}
 LATER = ("turn", "attack")      # moves of a line that end what can be done now
 
 
@@ -174,6 +187,35 @@ class Info:
         self.bigs = sorted((s for s in self.order if s.big is not None and not s.units[0] & RES), key=lambda s: (-s.net, _SIZE[_or(s.units)], s.gid))
         self.singles = [s for s in self.order if s.big is None]
 
+        texts = {i: [re.sub(r"<[^>]+>", "", str(x)).strip() for x in b.rules[i]] for i in b.rules}
+
+        def having(rx: Any) -> list:
+            return [i for i, rs in texts.items() if any(rx.search(x) for x in rs)]
+        self.second = len(having(_SECOND))
+        self.dwarves = frozenset(str(p.id) for p in pos.bf if p.is_creature and "dwarf" in {str(x).lower() for x in (p.subtypes or (p.card or {}).get("subtypes") or ())}) \
+            if having(_DWARF) else frozenset()
+        self.raiders = frozenset(having(_RAID))
+        self.cook = next(iter(having(_FOODS)), "")
+        self.foods = tuple(sorted(str(p.id) for p in pos.bf if p.name.startswith("Food"))) if self.cook else ()
+        self.hoped = [kind for rx, kind in _HOPED for _ in having(rx)]
+
+    def coin(self, kind: str) -> tuple["Info", str]:
+        """(the board with one more such token of ours, its id)."""
+        key = ("token", kind)
+        if key not in self.next:
+            q = self.pos.copy()
+            new = "~" + kind
+            while any(str(x.id) == new for x in q.bf):
+                new += "'"
+            card = {"name": kind, "types": ["Artifact"], "supertypes": [], "rules": TOKENS[kind]}
+            q.bf = list(q.bf) + [Perm(id=new, name=kind, controller=q.name, rules=list(TOKENS[kind]), is_token=True, card=card)]
+            q._src = None
+            same = (frozenset(str(x.id) for x in q.bf), "")
+            if same not in self.met:
+                self.met[same] = Info(q, self.met)
+            self.next[key] = (self.met[same], new)
+        return self.next[key]
+
     def enter(self, name: str, imprint: str = "") -> tuple["Info", str, bool] | None:
         """(the board with this card of ours in play, the permanent's id, whether it entered tapped)."""
         key = (name, imprint)
@@ -230,7 +272,8 @@ class State:
         return s
 
     def key(self) -> tuple:
-        return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command), self.turn, self.top, self.hit, self.new)
+        return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command), self.turn, self.top, self.hit, self.new,
+                self.casts[0] if self.info.second else 0)
 
     def ready(self, s: Src) -> bool:
         return s.gid not in self.tapped and not (s.creature and s.gid in self.sick) and self.life - s.life > 3
@@ -257,7 +300,7 @@ class Move:
 
     def key(self) -> tuple:
         """The key of the ``win_loops.LoopAct`` it becomes."""
-        k = {"use": "twiddle", "loyal": "loyalty"}.get(self.kind, self.kind)
+        k = {"use": "twiddle", "loyal": "loyalty", "guide": "tap"}.get(self.kind, self.kind)
         return ("loop", k, self.name, "", (self.name,) if self.kind == "search" else (self.pick,) if self.pick and self.kind in ("cast", "crack") else ())
 
 
@@ -480,9 +523,10 @@ class Chain:
         s = self.start = State.__new__(State)
         s.info = Info(pos)
         s.tapped = frozenset(str(p.id) for p in pos.bf if p.tapped)
-        s.sick = frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste")) if not s.info.b.haste else frozenset()
+        s.sick = frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not _hasty(p)) if not s.info.b.haste else frozenset()
         # creatures that cannot attack: haste for abilities only (Tyvar) is no help there
-        s.new = frozenset() if _all_haste(s.info) else frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste"))
+        s.new = frozenset() if _all_haste(s.info) else frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not _hasty(p))
+        s.new |= frozenset(str(p.id) for p in pos.bf if p.tapped and p.name.startswith("Treasure"))      # they untap: Tataru Taru's
         s.used = frozenset()
         held = getattr(pos.items, "held", None) or Counter()
         s.pool = _sort([BIT[c] for c, n in (pos.pool - held).items() for _ in range(n) if c in BIT]
@@ -494,6 +538,9 @@ class Chain:
         s.life, s.casts, s.main, s.steps, s.turn, s.top, s.up, s.log = pos.life, (0, 0), bool(pos.main), 0, 0, "", None, None
         s.hit = True                            # no attack to plan (ahead looks at this turn's)
         self.nodes = self.proofs = 0
+        self.draws: tuple = ()                  # what our next turns draw, in a search that tries a deal (sis_ahead.sampled)
+        self.hope = False                       # what the opponents' plays usually bring is counted (ahead, never in a proof)
+        self.cast0 = getattr(pos, "casts_now", None)        # our spells cast this turn before now, when the seat knows
         self.turns = 0                          # how many turns ahead this search may look
 
     # -- cards
@@ -547,6 +594,8 @@ class Chain:
             roles, ups, types, _mv, legend, mana, _cols, tut = self.fact(n)
             if "Land" in types:
                 continue
+            if self.guide(n) and n in st.hand and getattr(self.pos, "ids", {}).get(n):
+                out.append(Move("guide", n))
             if tut and not hate.no_search:
                 out += self.tutors(st, n, tut, wants, have)
             if self.price_of(n) > have or not self.castable(st, n):
@@ -557,7 +606,7 @@ class Chain:
                     out += [Move("cast", n, pick=x) for x in wants if not kinds or set(kinds) & self.fact(x)[2]]
             if types & {"Instant", "Sorcery"}:
                 out += [Move("cast", n, untap=t) for u in ups for t in self.targets(st, u, "")]
-            elif roles - {"outlet", "tribute"} or ups or mana or legend or "Creature" in types:
+            elif roles - {"outlet", "tribute"} or ups or mana or legend or "Creature" in types or self.hope and self.hoped(n):
                 out += self.entering(st, "cast", n, ups)
         if b.search is not None and not hate.no_search and st.have(True) >= b.search[1].total:
             p = b.power()
@@ -568,6 +617,8 @@ class Chain:
             if u.how == "tap" and (i in st.tapped or i in st.sick) or u.how == "loyalty" and (i in st.used or not st.main):
                 continue
             out += [Move("use" if u.how == "tap" else "loyal", b.names[i], untap=t, pid=i, text=u.text) for t in self.targets(st, u, i)]
+        if info.cook and len([i for i in info.foods if i not in st.tapped]) > 1:
+            out.append(Move("food", b.names[info.cook], pid=info.cook))
         if not st.hit and st.main:
             out += self.attack(st)
         return [m for m in out if m.key() not in self.banned] if self.banned else out
@@ -589,6 +640,9 @@ class Chain:
 
     def attack(self, st: State) -> list:
         """The attack whose sure connections each untap a permanent (Derevi), once the mana before combat is spent."""
+        coins = (st.info.dwarves | st.info.raiders) & set(self.hitters(st))
+        if coins and not any(_HIT.search(" ".join(rs)) for rs in st.info.b.rules.values()):
+            return [Move("attack", "")]
         if not any(_HIT.search(" ".join(st.info.b.rules[str(p.id)])) for p in st.info.pos.bf if str(p.id) in st.info.b.rules):
             return []
         n = len(self.hitters(st))
@@ -705,7 +759,42 @@ class Chain:
         return out
 
     # -- what a move does
+    def guide(self, n: str) -> str:
+        """The mana this card makes when exiled from hand (Elvish Spirit Guide), or ''."""
+        k = ("guide", n)
+        if k not in self.memo:
+            self.memo[k] = next((g.group(1).upper() for g in (_GUIDE.match(re.sub(r"<[^>]+>", "", str(r)).strip()) for r in self.card(n).get("rules") or []) if g), "")
+        return self.memo[k]
+
+    def hoped(self, n: str) -> bool:
+        """The opponents' own plays make this card of ours a Treasure or a Food."""
+        t = self.text(n)
+        return any(rx.search(t) for rx, _kind in _HOPED) or bool(_OFFTURN.search(t))
+
     def play(self, st: State, m: Move, log: list | None = None) -> State | None:
+        """The state after a move, the tokens it makes for sure among it (and those hoped for, when this search counts them)."""
+        q = self._play(st, m, log)
+        if q is None:
+            return None
+        info, n, kinds = st.info, 0, []
+        if m.kind == "turn" and self.hope:
+            kinds = list(info.hoped)
+            q.life -= info.second
+        if m.kind == "cast" and info.second and (st.turn or self.cast0 is not None) and q.casts[0] + (0 if st.turn else self.cast0) == 2:
+            n += info.second
+            q.life -= info.second
+        if info.dwarves and m.kind != "turn":
+            n += len((q.tapped - st.tapped) & info.dwarves)
+        if info.raiders and m.kind == "attack":
+            n += len(info.raiders & set(self.hitters(st)))
+        for kind in kinds + ["Treasure Token"] * n:
+            q.info, _new = q.info.coin(kind)
+        if self.hope and m.kind in ("cast", "search") and _OFFTURN.search(self.text(m.name)) and _GIFT.search(self.text(m.name)):
+            q.info, new = q.info.coin("Treasure Token")
+            q.tapped, q.new = q.tapped | {new}, q.new | {new}
+        return q
+
+    def _play(self, st: State, m: Move, log: list | None = None) -> State | None:
         q = st.copy()
         q.steps += 1
         info = st.info
@@ -713,15 +802,35 @@ class Chain:
             return None                         # a line begun earlier: what it planned to untap is gone
         if m.kind == "turn":
             # our next turn: everything of ours untaps, nothing is sick; no draw is counted
-            q.pool, q.tapped, q.sick, q.new, q.used = [], q.tapped & info.stays, frozenset(), frozenset(), frozenset()
+            # (a Treasure that came tapped untaps too; one tapped since has been sacrificed)
+            q.pool, q.tapped, q.sick, q.new, q.used = [], q.tapped & (info.stays - q.new), frozenset(), frozenset(), frozenset()
             q.hit = True                        # who may block then is not known
             if q.top:
                 q.hand, q.top = tuple(sorted(q.hand + (q.top,))), ""
+            elif q.turn < len(self.draws):
+                q.hand = tuple(sorted(q.hand + (self.draws[q.turn],)))
             q.drop, q.casts, q.main, q.turn, q.steps = True, (0, 0), True, q.turn + 1, 0
             return q
         if m.kind == "attack":
             q.pool, q.hit, q.steps = [], True, st.steps
             q.tapped = (q.tapped | set(self.hitters(st))) - set(m.untap)
+            return q
+        if m.kind in ("guide", "food"):
+            if m.kind == "guide":
+                if m.name not in q.hand or not self.guide(m.name):
+                    return None
+                q.hand, u = _less(q.hand, m.name), BIT[self.guide(m.name)]
+            else:
+                two = [i for i in info.foods if i not in q.tapped][:2]
+                if len(two) < 2 or m.pid not in info.kind:
+                    return None
+                q.tapped, u = q.tapped | set(two), ANY
+            if log is not None:
+                x = U(u)
+                x.made = [_COLS[u][0] if _SIZE[u] == 1 else ""]
+                log.append([x])
+                u = x
+            q.pool = _sort(list(q.pool) + [u])
             return q
         if m.kind in ("land", "crack"):
             if log is not None:
@@ -803,7 +912,7 @@ class Chain:
             q.sick = q.sick | {new}
         if _all_haste(q.info):
             q.new = frozenset()
-        elif "creature" in q.info.kind[new] and not next(p for p in q.info.pos.bf if str(p.id) == new).has("haste"):
+        elif "creature" in q.info.kind[new] and not _hasty(next(p for p in q.info.pos.bf if str(p.id) == new)):
             q.new = q.new | {new}
         if m.untap:
             q.tapped = q.tapped - set(m.untap)
@@ -958,9 +1067,12 @@ class Chain:
         p.bf = [replace(x, tapped=str(x.id) in st.tapped, summoning_sick=str(x.id) in st.sick | st.new) for x in p.bf]
         p._src = None
         p.pool, p.items, p.hand, p.lib = Counter(), [], st.hand, self.lib - st.gone
+        p.casts_now = st.casts[0] if st.turn else None if self.cast0 is None else self.cast0 + st.casts[0]
         p.lib_size, p.life, p.land_drop, p.main = self.pos.lib_size - len(st.gone), st.life, st.drop, True
         p.command = {n: c for n, c in self.pos.command.items() if n in st.command}
-        return Chain(p)
+        ch = Chain(p)
+        ch.draws = self.draws[st.turn:]
+        return ch
 
     # -- the proof
     def write(self, line: list) -> tuple[list, list] | None:
@@ -1015,6 +1127,14 @@ class Chain:
     def _act(self, sim: Any, m: Move, log: list, a: State, z: State) -> bool:
         """One move on the Sim: each tap an action of its own, then the play paid from the pool."""
         L = self.L
+        if m.kind in ("guide", "food"):
+            sig, c = sim.sig(), log[0][0].made[0]
+            two = tuple(sorted(z.tapped - a.tapped)) if m.kind == "food" else ()
+            sim.add(Counter({c: 1}))
+            sim.hand, sim.tapped = z.hand, set(z.tapped)
+            sim.record(L.LoopAct("food", m.pid, m.name, text="tap two untapped foods", colour=c, targets=two) if two else
+                       L.LoopAct("tap", self.pos.ids[m.name], m.name, colour=c, split={c: 1}), sig)
+            return True
         if not all(_tap(L, sim, t) for t in log[:-1]):
             return False
         words = _spend(sim, [u.made[0] for u in log[-1]], m.kind == "search")
@@ -1046,6 +1166,11 @@ class Chain:
 def _all_haste(info: Info) -> bool:
     """Our creatures have haste itself, not only for their abilities."""
     return any(re.match(r"creatures you control have haste", re.sub(r"<[^>]+>", "", str(r)).strip().lower()) for rs in info.b.rules.values() for r in rs)
+
+
+def _hasty(p: Any) -> bool:
+    """It has haste; the word in its dash cost (Ragavan) gives none to one cast for its mana cost."""
+    return p.has("haste") and not any(re.match(r"dash ", str(r).strip().lower()) for r in p.rules or [])
 
 
 def _less(hand: tuple, name: str) -> tuple:

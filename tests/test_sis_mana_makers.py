@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from commander_lab.agents.csi import sis_ahead as A
 from commander_lab.agents.csi import win_chain as C
 from commander_lab.agents.csi import win_loops as L
 from tests.test_sisay_r11_chains import ROWS, ask, pilot, position
@@ -137,3 +138,164 @@ def test_the_pool_remembers_what_is_held(base):
     ctx.memory.csi_pool_items = ("now", items)
     L.note(ctx, L.LoopAct("cast", "", "Birds of Paradise", words=["G"]))    # an old note does not bring it back
     assert not L.track(ctx.memory.csi_pool_items[1], Counter("GG")).held
+
+
+# ---- Treasures and Food ---------------------------------------------------------------------------------------------
+
+LOTHO, MAGDA, RAGAVAN = "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Ragavan, Nimble Pilferer"
+
+
+def treasures(st):
+    return [i for i, n in st.info.b.names.items() if n == "Treasure Token"]
+
+
+def test_our_second_spell_makes_a_treasure_under_lotho():
+    """tr-r11e fresh-06, round 2: Ioreth first, then Lotho and Sisay (the second spell) in one turn, wins a round sooner
+    than Sisay now."""
+    d = ask(E11["r11e-fresh-06-37"])
+    assert "cast Ioreth" in d.rationale and "wins in 2 turn(s)" in d.rationale, d.rationale
+
+
+def test_lotho_counts_our_spells(base):
+    p = board(base, LOTHO, hand=("Sol Ring", "Mox Amber", "Lotus Petal"), lands=("Tundra",))
+    p.casts_now = 0
+    ch = C.Chain(p)
+    a = ch.play(ch.start, C.Move("cast", "Sol Ring"))
+    assert not treasures(a)
+    b = ch.play(a, C.Move("cast", "Mox Amber"))
+    assert len(treasures(b)) == 1 and b.life == a.life - 1
+    assert len(treasures(ch.play(b, C.Move("cast", "Lotus Petal")))) == 1        # the third makes none
+    q = ch.play(b, C.Move("turn", ""))
+    assert len(treasures(q)) == 1                                   # and the opponents' spells are not counted on
+    t = treasures(b)[0]
+    assert b.ready(b.info.src[t]) and b.info.src[t].sac
+    del p.casts_now                                                 # how many were cast before now is not known: no Treasure
+    ch = C.Chain(p)
+    assert not treasures(ch.play(ch.play(ch.start, C.Move("cast", "Sol Ring")), C.Move("cast", "Mox Amber")))
+    p.casts_now = 2
+    ch = C.Chain(p)
+    assert not treasures(ch.play(ch.start, C.Move("cast", "Sol Ring")))
+    p = board(base, hand=(LOTHO,), lands=("Tundra", "Badlands"))
+    p.casts_now = 1
+    ch = C.Chain(p)
+    assert not treasures(ch.play(ch.start, C.Move("cast", LOTHO)))  # not there yet when he is the second spell
+
+
+def test_magda_tapped_makes_a_treasure(base):
+    p = board(base, "Cryptolith Rite", MAGDA, hand=("Sol Ring",))
+    ch = C.Chain(p)
+    st = ch.start
+    for i in (pid(p, MAGDA), pid(p, SISAY)):
+        q = ch.start.copy()
+        q.tapped = st.tapped | {i}
+    q = ch.play(st, C.Move("cast", "Sol Ring"))
+    dwarf = pid(p, MAGDA) in q.tapped
+    assert len(treasures(q)) == int(dwarf)
+    p = board(base, "Cryptolith Rite", MAGDA, hand=("Sol Ring",))
+    p.bf = [x for x in p.bf if x.name != SISAY]
+    p._src = None
+    ch = C.Chain(p)
+    assert len(treasures(ch.play(ch.start, C.Move("cast", "Sol Ring")))) == 1
+
+
+@pytest.mark.parametrize("name", [MAGDA, RAGAVAN])
+def test_a_sure_attack_makes_a_treasure(base, name):
+    p = board(base, name)
+    p.precombat = True
+    for o in p.opps:
+        assert o.life > 0
+    q = p.copy()
+    q.opps = [replace(o, battlefield=[]) for o in p.opps]
+    ch = C.Chain(q)
+    ch.start.hit = False
+    z = ch.play(ch.start, C.Move("attack", ""))
+    assert len(treasures(z)) == 1
+    assert C.Move("attack", "") in ch.moves(ch.start)
+    sick = board(base, name, sick=(name,))                          # cannot attack yet
+    sick.opps = q.opps
+    ch = C.Chain(sick)
+    ch.start.hit = False
+    assert not treasures(ch.play(ch.start, C.Move("attack", "")))
+
+
+def test_elvish_spirit_guide_is_one_green_mana(base):
+    p = board(base, hand=("Elvish Spirit Guide", "Birds of Paradise"))
+    p.ids = {"Elvish Spirit Guide": "p900", "Birds of Paradise": "p901"}
+    ch = C.Chain(p)
+    m = C.Move("guide", "Elvish Spirit Guide")
+    assert m in ch.moves(ch.start)
+    acts = ch.acts([m, C.Move("cast", "Birds of Paradise")])
+    assert [(a.kind, a.pid, a.words) for a in acts] == [("tap", "p900", []), ("cast", "", ["G"])]
+    q = ch.play(ch.start, m)
+    assert "Elvish Spirit Guide" not in q.hand and ch.play(q, m) is None
+    assert ch.acts([m, C.Move("cast", "Ragavan, Nimble Pilferer")]) == []
+
+
+def test_two_foods_are_one_mana_with_the_cabbage_merchant(base):
+    p = board(base, "The Cabbage Merchant", hand=("Birds of Paradise",))
+    m = C.Move("food", "The Cabbage Merchant", pid=pid(p, "The Cabbage Merchant"))
+    i = C.Info(p)
+    for _ in range(2):
+        assert m not in C.Chain(i.pos).moves(C.Chain(i.pos).start)
+        i = i.coin("Food Token")[0]
+    ch = C.Chain(i.pos)
+    assert m in ch.moves(ch.start)
+    acts = ch.acts([m, C.Move("cast", "Birds of Paradise")])
+    assert acts[0].kind == "food" and len(acts[0].targets) == 2 and acts[0].colour == "G" and acts[1].words == ["G"]
+    q = ch.play(ch.start, m)
+    assert ch.play(q, m) is None                                    # both are tapped
+    assert ch.play(ch.play(q, C.Move("turn", "")), m) is not None   # and untap
+
+
+def test_an_opponents_likely_treasure_is_hoped_for_only_when_it_costs_nothing(monkeypatch):
+    """r11e fresh-06, round 3: Lotho now wins next turn if one opponent casts two spells in a turn, and in two turns, as
+    Sisay's own plan, if none does."""
+    p = position(E11["r11e-fresh-06-51"], monkeypatch)
+    p.casts_now = 0
+    sure = C.Chain(p).ahead(A.TURNS, A.MAX_STATES)
+    got = A._lucky(p, set(), sure)
+    assert A.turns_of(sure) == 2 and A.turns_of(got) == 1
+    assert not C.Chain(p).holds(got)                                # never a proved win
+    k = next(i for i, m in enumerate(got) if m.kind == "turn")
+    assert A.turns_of(C.Chain(p).at(got[:k + 1]).ahead(1, A.MAX_STATES)) == 1
+    q = p.copy()
+    q.casts_now, q.hand = 0, tuple(x for x in p.hand if x != LOTHO)
+    assert A._lucky(q, set(), sure) is None
+
+
+@pytest.mark.parametrize("name, kind", [("Smothering Tithe", "Treasure Token"), (LOTHO, "Treasure Token"), ("The Cabbage Merchant", "Food Token")])
+def test_hoped_tokens_are_not_in_a_proof(base, name, kind):
+    ch = C.Chain(board(base, name))
+    assert kind not in ch.play(ch.start, C.Move("turn", "")).info.b.names.values()
+    ch.hope = True
+    assert kind in ch.play(ch.start, C.Move("turn", "")).info.b.names.values()
+
+
+def test_tataru_tarus_treasure_is_tapped_and_hoped_for(base):
+    ch = C.Chain(board(base, hand=("Tataru Taru",), lands=("Tundra", "Tundra")))
+    assert not treasures(ch.play(ch.start, C.Move("cast", "Tataru Taru")))
+    ch.hope = True
+    q = ch.play(ch.start, C.Move("cast", "Tataru Taru"))
+    assert treasures(q) and set(treasures(q)) <= q.tapped
+    assert not set(treasures(q)) & ch.play(q, C.Move("turn", "")).tapped
+
+
+# ---- a tutor with no win in sight -----------------------------------------------------------------------------------
+
+def test_a_blind_tutor_finds_what_the_mana_can_use():
+    """tr-r11e fresh-01, round 4: two lands, none in hand, and Vampiric Tutor took Derevi for three mana."""
+    row = E11["r11e-fresh-01-42"]
+    d = ask(row)
+    name = next(c["name"] for c in row["legal"]["choices"] if str(c["id"]) == d.params["choice"])
+    assert "sampled draws" in d.rationale and name != "Derevi, Empyrial Tactician", d.rationale
+
+
+def test_sampled_draws_are_the_same_for_every_name_and_every_time(base):
+    p = board(base, hand=("Tundra",), lands=("Savannah", "Badlands"))
+    p.casts_now = 0
+    names = ["Derevi, Empyrial Tactician", "Mana Vault", "Command Tower"]
+    a = A.sampled(p, names, True)
+    assert a == A.sampled(p, names, True) and set(a) == set(names)
+    q = p.copy()
+    q.lib = frozenset(names)                                        # nothing to win with
+    assert all(v > A.TURNS + 1 for v in A.sampled(q, names, True).values())
