@@ -422,7 +422,7 @@ def main() -> None:
     run = Path(a.runs[0])
     losses = []
     for r in a.runs:
-        for d in sorted(Path(r).glob("2026*")):
+        for d in sorted(Path(r).glob("20[0-9][0-9]*")):
             if (d / "game.json").exists() and json.loads((d / "game.json").read_text(encoding="utf-8")).get("finished_at"):
                 losses.extend(classify(d))
     by = defaultdict(Counter)

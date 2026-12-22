@@ -82,7 +82,7 @@ def main() -> int:
     ap.add_argument("pilot")
     ap.add_argument("--md")
     a = ap.parse_args()
-    games = sorted(glob.glob(str(ROOT / "runs" / a.run / "2026*")))
+    games = sorted(glob.glob(str(ROOT / "runs" / a.run / "20[0-9][0-9]*")))
     lines = ["| Game | Mull | Kept | Won | Own turns | Ready rounds | Commanders | Tutors (target) | Life |",
              "|---|---|---|---|---|---|---|---|---|"]
     for gd in games:

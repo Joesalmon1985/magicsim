@@ -239,7 +239,7 @@ def main():
     deck = decklist()
     seats = []
     for run in sorted(glob.glob(str(ROOT / args.pattern) if not Path(args.pattern).is_absolute() else args.pattern)):
-        for gdir in sorted(Path(run).glob("2026*")):
+        for gdir in sorted(Path(run).glob("20[0-9][0-9]*")):
             if not (gdir / "game.json").exists():
                 continue
             winner, wturn = game_result(gdir)

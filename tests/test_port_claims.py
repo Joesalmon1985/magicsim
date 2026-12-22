@@ -1,0 +1,30 @@
+"""Labs run by separate processes never hand out the same port, even before a JVM has bound it."""
+import subprocess
+import sys
+
+from commander_lab.engine import REPO_ROOT, free_port
+
+ASK = "import sys; from commander_lab.engine import free_port; print(free_port(int(sys.argv[1]), span=int(sys.argv[2])))"
+
+
+def _other_process(start: int, span: int) -> int:
+    out = subprocess.run([sys.executable, "-c", ASK, str(start), str(span)], cwd=REPO_ROOT, capture_output=True,
+                         text=True, timeout=60, check=True)
+    return int(out.stdout)
+
+
+def test_another_process_skips_a_claimed_port():
+    mine = free_port(28400)
+    assert _other_process(mine, 1) > mine
+
+
+def test_a_claimed_port_inside_a_block_moves_the_block_and_leaves_no_claims_behind():
+    first = free_port(28600)
+    blocker = free_port(first + 4)
+    assert _other_process(first + 1, 9) > blocker
+    assert free_port(first + 1) == first + 1        # the ports before the blocker were given back
+
+
+def test_claims_end_with_their_process():
+    port = _other_process(28800, 1)
+    assert free_port(port) == port

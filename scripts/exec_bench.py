@@ -125,7 +125,7 @@ def main() -> None:
     cat = Catalogue.load(ROOT / "data/catalogue/lab-decks-v1.json")
     positions = []
     for run in a.runs:
-        for d in sorted(Path(run).glob("2026*")):
+        for d in sorted(Path(run).glob("20[0-9][0-9]*")):
             g = json.loads((d / "game.json").read_text(encoding="utf-8"))
             for s in g["seats"]:
                 f = d / "decisions" / f"seat{s['seat']}.jsonl"

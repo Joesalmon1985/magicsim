@@ -24,7 +24,7 @@ def _t(s: str) -> datetime:
 
 def load(run: Path) -> list[dict]:
     games = []
-    for d in sorted(run.glob("2026*")):
+    for d in sorted(run.glob("20[0-9][0-9]*")):
         g = d / "game.json"
         if not g.exists():
             continue

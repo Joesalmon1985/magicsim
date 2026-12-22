@@ -866,10 +866,25 @@ def finisher_in_library(b: Board) -> list[str]:
         out.append(GIRL)                    # Samut drawn (tr-r07 846b row 209): Squirrel Girl is the other half
     if CHATTERSTORM in lib and (FINALE in b.hand or samut_ready(b)):
         out.append(CHATTERSTORM)            # tokens with haste from Finale or Samut (the Witness loop's storm)
-    if lib & {CHORD, RHYTHM} and (SAMUT in lib or FINALE in lib or b.has(GIRL)):
+    if lib & {CHORD, RHYTHM} and (SAMUT in lib or FINALE in lib):
         out += sorted(lib & {CHORD, RHYTHM})
+    if SAMUT in b.hand and b.has(GIRL) and not b.haste_all and FINALE not in b.hand:
+        out += red_sources(b, lib)          # Samut waits for her {R}
     if GSZ in lib and GIRL in lib and samut_ready(b):
         out.append(GSZ)
+    return out
+
+
+def red_sources(b: Board, names) -> list[str]:
+    """Cards among ``names`` that would make {R} this turn: a cheap artifact, or a creature-mana grant."""
+    out = []
+    for n in sorted(names):
+        e = (b.catalogue.get(n) if b.catalogue is not None else None) or {}
+        text = " ".join(str(r) for r in e.get("rules") or [])
+        makes = "Add" in text and ("{R}" in text or "any color" in text or "any one color" in text)
+        if makes and ("Artifact" in (e.get("types") or []) and _mv(b, n) <= 1 or n in (RITE, VITALITY) and
+                      (b.ability_haste or SHANGCHI in b.hand)):
+            out.append(n)
     return out
 
 
@@ -957,12 +972,13 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
         extra = 0 if lethal_now(b, True) else max(1, sum(b.lives) - attack_power(b, True))
         # creatures that tap for mana (Enduring Vitality, Cryptolith Rite) do not attack: count every mana spent
         # as one attacker lost; in the Squirrel engine 4 of each batch pay the next activation
-        grant = b.has(VITALITY) or b.has(RITE)
+        # (Earthcraft taps its attackers for mana too)
+        grant = b.has(VITALITY) or b.has(RITE) or (earth_mana(b) > 0 and squirrel_payable(b))
         d = doublings_for(b.squirrels, extra)
         for _ in range(3):
             d = doublings_for(b.squirrels, extra + ((4 * d + route_cost) if grant else 0))
         mana = 4 * d + route_cost
-        have = b.mana_total(creature_ability=True) + untap_bonus(b)
+        have = b.mana_total(creature_ability=True) + untap_bonus(b) + earth_mana(b)
         pay_why = "" if grant else army_unpayable(b, d)
         if pay_why and untap_bonus(b):
             # Candelabra / Magus untapping Gaea's Cradle between activations: N - 1 more green each (primer gap 4.3)
@@ -2100,6 +2116,14 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         else:
             mem["log"].append(f"T{view.turn} latched kill dropped: {plan.summary()}")
             mem["latch"] = None
+    setup = None
+    if plan.kind in ("none", "dig") and not plan.then and b.has(GIRL) and not b.haste_all and ctx.p("rog_setup", 1) and \
+            not tokens_enter_tapped(b) and any(e.id == "squirrel_vitality_shangchi" and e.ready for e in engines(b)):
+        from . import rog_setup
+        from .specialist import _commander_cost as cost_of
+        setup = rog_setup.haste(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+        if setup is not None:
+            plan = Plan("setup", "squirrel_vitality_shangchi", "", "the Squirrels need haste, not more cards")
     mem["plan"] = plan.summary()
     try:
         # M2: the live engine (or the best assembled one) as an untap_loop offer with its outlets and finishers
@@ -2119,7 +2143,6 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         if mem.get("active"):
             coordinator.end_loop(ctx, "rogthras", mem, plan.reason)
             mem["log"].append(f"T{view.turn} abandoned: {plan.reason}")
-        setup = None
         if not plan.line and ctx.p("rog_setup", 1):
             from . import rog_setup
             from .specialist import _commander_cost as cost_of

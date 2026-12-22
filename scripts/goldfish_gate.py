@@ -179,7 +179,7 @@ def summarise(label: str, decks: list[str], own_limit: int) -> dict[str, list[di
         pilot = PILOT[deck]
         rows = []
         run_dir = ROOT / "runs" / f"gate-{label}-{deck}"
-        for gdir in sorted(p for p in run_dir.glob("2026*") if p.is_dir()) if run_dir.exists() else []:
+        for gdir in sorted(p for p in run_dir.glob("20[0-9][0-9]*") if p.is_dir()) if run_dir.exists() else []:
             gj = gdir / "game.json"
             if not gj.exists():
                 rows.append({"game": gdir.name, "result": "FAIL", "why": "no game record"})

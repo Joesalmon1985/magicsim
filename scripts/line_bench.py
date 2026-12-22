@@ -300,7 +300,7 @@ def summarise(deck: str, label: str) -> list[dict]:
     pilot = PILOT[deck]
     run_dir = ROOT / "runs" / f"bench-{label}"
     games = {}
-    for g in run_dir.glob("2026*") if run_dir.exists() else []:
+    for g in run_dir.glob("20[0-9]*") if run_dir.exists() else []:
         m = re.search(r"-g(\d+)-", g.name)
         if m:
             games[int(m.group(1)) - 1] = g
@@ -335,6 +335,10 @@ def summarise(deck: str, label: str) -> list[dict]:
             why = "did not lose" if ok else f"lost ({_loss(g, pilot)})"
         else:
             ok, why = check_setup(sc, rows, winner == pilot, row)
+        if not rows:                        # nobody played: "did not lose" would be true of a game that never ran
+            row.update(result="ERROR", why=f"not played ({meta.get('termination_reason')})")
+            res.append(row)
+            continue
         broke = pilot_errors(g, seat)
         if broke:                           # the pilot plays on without the layer that broke: never a clean result
             ok, why = False, f"{why}; PILOT ERROR {broke}"

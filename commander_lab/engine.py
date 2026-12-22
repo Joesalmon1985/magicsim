@@ -180,8 +180,23 @@ def port_open(port: int, host: str = "127.0.0.1") -> bool:
         return s.connect_ex((host, port)) == 0
 
 
-_CLAIMED_PORTS: set[int] = set()
+_CLAIMED_PORTS: dict[int, socket.socket] = {}
 _PORT_LOCK = threading.Lock()
+
+
+def _claim(port: int) -> socket.socket | None:
+    """Claim a TCP port number across processes, before its JVM binds it seconds later: hold the UDP port of the same
+    number until this process ends (the system frees it then, also after a crash). None: another lab holds it (boards
+    r10f: four runs on 41000, 42000, ... shared their bridge ports, and joins failed or games hung for an hour)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        s.bind(("127.0.0.1", port))
+    except OSError:
+        s.close()
+        return None
+    return s
 
 
 def bridge_port_base(server_port: int) -> int:
@@ -197,7 +212,7 @@ def health_port_base(server_port: int) -> int:
 
 
 def free_port(start: int, span: int = 1) -> int:
-    """A port (and the `span - 1` after it) that is free now and not handed out before in this process."""
+    """A port (and the `span - 1` after it) that is free now and not handed out before, by this process or another."""
     with _PORT_LOCK:
         for p in range(start, start + 500):
             block = range(p, p + span)
@@ -211,9 +226,18 @@ def free_port(start: int, span: int = 1) -> int:
                     except OSError:
                         ok = False
                         break
+            held: dict[int, socket.socket] = {}
+            for q in block if ok else ():
+                claim = _claim(q)
+                if claim is None:
+                    ok = False
+                    break
+                held[q] = claim
             if ok:
-                _CLAIMED_PORTS.update(block)
+                _CLAIMED_PORTS.update(held)
                 return p
+            for claim in held.values():
+                claim.close()
     raise EngineError(f"no free port from {start}")
 
 

@@ -410,6 +410,71 @@ def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) 
     return None
 
 
+HASTE_NODES, HASTE_STEPS = 80, 4
+
+
+def haste(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
+    """With Squirrel Girl's engine running, the shortest way to Samut, Hazoret's Champion on the battlefield: her {R} from
+    a rock, a land or a creature-mana grant in hand first, or a creature tutor for her; Earthcraft's green pays the rest
+    (bench rp15: Samut and Mox Amber were in hand with 72 idle Squirrels, and the dig drew 28 more cards). A
+    rogthras.Step, or None."""
+    held = b.hand.keys() & {rog.SAMUT, rog.CHORD, rog.RHYTHM, rog.GSZ, rog.FINALE}
+    if not held or not (rog.SAMUT in b.hand or rog.SAMUT in b.library):
+        return None
+    st = mem.setdefault("haste", {"plan": (), "none": set(), "n": 0})
+    k = (frozenset(b.hand), b.land_drop, frozenset(b.bf))
+    if k in st["none"] or st["n"] >= 8 * MAX_PLAYS:
+        return None
+    pos = W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0)))
+    _grant(pos)
+    pos.pool = Counter(pos.pool) + Counter({"G": rog.earth_mana(b)})
+
+    def options(q):
+        out = [(m, s) for m, s in _lands(q) + _casts(q) if m.name != "Chrome Mox"]       # its imprint is another layer's
+        return out + [(m, s) for m, s in _tutors(q) if m.picks[:1] == (rog.SAMUT,)]
+    layer, seen, plan, nodes = [Node(pos)], set(), [], 0
+    for _depth in range(HASTE_STEPS):
+        following = []
+        for n in layer:
+            if plan or nodes >= HASTE_NODES:
+                break
+            nodes += 1
+            for m, q in options(n.pos):
+                if any(p.name == rog.SAMUT for p in q.bf):
+                    plan = n.moves + [m]
+                    break
+                key = (tuple(sorted(q.hand)), tuple(sorted(p.name for p in q.bf)))
+                if key not in seen:
+                    seen.add(key)
+                    following.append(Node(q, n.moves + [m]))
+        if plan:
+            break
+        layer = following
+    step = _haste_step(b, plan[0], pos) if plan else None
+    if step is None:
+        st["none"].add(k)
+        return None
+    st["n"] += 1
+    step.text += " [haste for the Squirrels: " + "; ".join(m.label() for m in plan) + "]"
+    return step
+
+
+def _haste_step(b: Any, m: Move, pos: Any) -> Any:
+    """The move paid from what is really there; while its mana is not, one more {G} from Earthcraft."""
+    if m.pay is None:
+        return _as_step(b, m, pos)
+    legend = "Legendary" in (pos.card(m.name).get("supertypes") or [])
+    keep = {sid for sid, p in b.perms.items() if p.is_creature}
+    pay = rog.pay(b, m.cost, x=m.x, legendary=legend, avoid=keep) or rog.pay(b, m.cost, x=m.x, legendary=legend)
+    if pay is None:
+        return rog.earth_step(b)
+    c = b.castable(m.name)
+    if c is None:
+        return None
+    return rog.Step("setup" if m.kind == "cast" else m.kind, c, pay, m.label(), names=[n for n in m.picks if n], x=m.x,
+                    ability=m.give)
+
+
 def _as_step(b: Any, m: Move, pos: Any) -> Any:
     pay = rog.Payment(list(m.pay.words), [e for e in m.pay.entries if e], Counter(m.pay.left), set(m.pay.used),
                       list(m.pay.colours)) if m.pay is not None else None

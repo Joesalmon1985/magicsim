@@ -14,7 +14,8 @@ from tests.test_competitive import _replay, deck_lines
 
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/running-loops.json").read_text(encoding="utf-8"))
-CFG = {"RogThras": ("rogthras", "csi-001-basic-goldfish"), "BlueFarm": ("bluefarm", "csi-001-goldfish")}
+CFG = {"RogThras": ("rogthras", "csi-001-basic-goldfish"), "BlueFarm": ("bluefarm", "csi-001-goldfish"),
+       "Kinnan": ("kinnan", "csi-001-goldfish")}
 
 
 @pytest.mark.parametrize("key,want", [
@@ -25,6 +26,17 @@ CFG = {"RogThras": ("rogthras", "csi-001-basic-goldfish"), "BlueFarm": ("bluefar
     ("rp15", "Earthcraft"),
     ("bp02", "Lotus Petal"),              # five cards left: the Diamond among them still pays the Oracle
     ("bp03", "Lotus Petal"),              # Demonic Tutor and Breach are storm already
+    # the boards' second run (bench-r10e)
+    ("kp16-rock", "Basalt Monolith"),     # the rock was returned to hand: cast again, it starts the engine again
+    ("kp16-pips", "mana:p11"),            # {G} floats first: a two-ability source on the way loses the trigger's answer
+    ("bp01-imprint", "no"),               # the Station loop's Mox exiled Thassa's Oracle
+    ("bp02-last", "Grinding Station"),    # two cards left, no artifact: Station mills with itself
+    ("rp07-attack", "no"),                # a lethal attack is declared: nothing is cast before its damage
+    ("rp08-cradle", "mana:p8"),           # Talon's {C} pays Oboro: Cradle is tapped before it is untapped
+    ("rp09-stuck", "Snap"),               # the activation would leave only mana that pays no spell
+    ("rp13-army", "The Unbeatable Squirrel Girl"),      # more Squirrels before a draw taps them all
+    ("rp15-haste", "Mox Amber"),          # Samut is in hand: her red mana, not 28 more cards
+    ("rp15-double", "Earthcraft"),        # haste is there and 88 attackers are not lethal: Earthcraft pays another doubling
 ])
 def test_the_loop_goes_on(key, want):
     rows = ROWS[key]
@@ -37,8 +49,9 @@ def test_the_loop_goes_on(key, want):
         q = _replay(r)
         q.player_name, q.seq = seat, k
         d = ag.decide(q)
-    names = {str(c.get("id")): c.get("name") for c in rows[-1]["legal"]["choices"]}
-    assert names.get(str(d.params.get("choice"))) == want, d.rationale
+    names = {str(c.get("id")): c.get("name") for c in rows[-1]["legal"].get("choices") or []}
+    got = str(d.params.get("choice"))
+    assert names.get(got, got) == want, d.rationale
     if key == "bp03":
         assert "Petal loop" in d.rationale
 

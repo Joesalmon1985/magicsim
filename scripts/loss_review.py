@@ -133,7 +133,7 @@ def write_digests(run: Path, deck: str | None = None, mode: str | None = None) -
     outdir = run / "reviews"
     outdir.mkdir(exist_ok=True)
     done = []
-    for d in sorted(run.glob("2026*")):
+    for d in sorted(run.glob("20[0-9][0-9]*")):
         gj = d / "game.json"
         if not gj.exists() or not json.loads(gj.read_text(encoding="utf-8")).get("finished_at"):
             continue

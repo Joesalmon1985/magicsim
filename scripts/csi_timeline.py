@@ -143,7 +143,7 @@ def main() -> int:
     ap.add_argument("--out")
     a = ap.parse_args()
     run = ROOT / "runs" / f"gate-{a.label}-bluefarm"
-    gdir = next(p for p in sorted(run.glob("2026*")) if p.name.endswith(a.game) or f"-{a.game}-" in p.name)
+    gdir = next(p for p in sorted(run.glob("20[0-9][0-9]*")) if p.name.endswith(a.game) or f"-{a.game}-" in p.name)
     text = render(gdir)
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
