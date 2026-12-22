@@ -60,7 +60,10 @@ def set_aside(out: GameOutcome) -> None:
             pass          # a file still open (Windows): the gate then reads it as a failed game
 
 
-def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine | None = None) -> dict[str, Any]:
+def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine | None = None, sessions: Any = None,
+            game_seeds: list[int] | None = None) -> dict[str, Any]:
+    """``sessions`` (pool.SessionStore): take the worker's session from it and give it back, instead of starting and
+    stopping one for this run. ``game_seeds``: the game seeds themselves (COMMANDER_LAB_GAME_SEEDS as an argument)."""
     run_id = run_id or time.strftime("sim-%Y%m%d-%H%M%S")
     run_dir = Path(cfg.sim.output_dir) / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -77,6 +80,8 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
     # COMMANDER_LAB_GAME_SEEDS="s1,s2,...": the game seeds themselves (one per game), replacing those derived from the
     # run seed; lets a round replay or play chosen deals (scripts/train_round.py --layout gf24 / --replay-of)
     forced = os.environ.get("COMMANDER_LAB_GAME_SEEDS")
+    if game_seeds:
+        forced = ",".join(str(int(x)) for x in game_seeds)
     if forced:
         seeds = [int(x) for x in forced.split(",") if x.strip()]
         assert len(seeds) == cfg.sim.games, "COMMANDER_LAB_GAME_SEEDS needs one seed per game"
@@ -166,7 +171,7 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
         """P4+P5: one persistent server, spectator and set of bridges per worker (see session.py)."""
         from .session import WorkerSession
 
-        session: WorkerSession | None = None
+        session: WorkerSession | None = sessions.take(cfg) if sessions is not None else None
         names = [s.name for s in cfg.seats]
         try:
             while not stop.is_set():
@@ -185,7 +190,8 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                         session.stop()
                     session = None
                     try:
-                        session = WorkerSession(cfg, engine, run_dir, wid, log=log).start(names)
+                        session = WorkerSession(cfg, engine, sessions.dir if sessions is not None else run_dir, wid,
+                                                log=log).start(names)
                     except Exception as exc:  # noqa: BLE001 - count the game as failed, try again next game
                         log(f"worker {wid}: session start failed: {type(exc).__name__}: {exc}")
                         if session:
@@ -235,7 +241,9 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                     results.append(out)
                 log(f"game {game_id}: {out.status} ({out.termination_reason}) winner={out.winner} turns={out.turns}")
         finally:
-            if session:
+            if session and sessions is not None and not stop.is_set():
+                sessions.give_back(cfg, session)
+            elif session:
                 session.stop()
 
     try:

@@ -69,7 +69,6 @@ class WorkerSession:
         perf = self.cfg.perf
         self.server = make_server(self.cfg, self.engine, self.run_dir).start()
         self.dir.mkdir(parents=True, exist_ok=True)
-        self._start_spectator()
         threads = []
         errors: list[BaseException] = []
         ports: dict[str, int] = {}
@@ -89,6 +88,7 @@ class WorkerSession:
                                heap_mb=perf.shared_bridge_heap_mb,
                                max_interactions_per_turn=self.cfg.game.bridge_max_interactions_per_turn,
                                host=self.server.host, extra_jvm=perf_jvm_flags(perf))
+        self._start_spectator()          # waits until it is ready; the bridges load their card data meanwhile
 
         def ready(client: BridgeClient) -> None:
             try:

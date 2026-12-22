@@ -54,6 +54,9 @@ LAYOUT gf24 (methodology v5, docs/briefs/goldfish-architecture-v5.md section 8; 
 Files: runs/<round>/cfg/<cell>.toml, runs/<round>/manifest.json (written before anything is launched),
 runs/<round>/logs/<cell>.log; the sims' run folders are runs/<round>-<cell>/ (glob runs/<round>-*).
 
+The cells are played by --max-games long-lived workers (commander_lab/pool.py), longest known deal first; each keeps its
+server, spectator and bridges from cell to cell. --fresh-engines starts new ones for every cell, as rounds did before.
+
 Resuming: a cell whose run folder already holds all its games with a finished game.json is skipped, so a re-run (or
 --only) continues a round. A cell with fewer finished games is moved to runs/<round>/partial/ and played again.
 --force plays the named cells again even if finished (the old folder is moved to runs/<round>/partial/ too).
@@ -69,10 +72,12 @@ import argparse
 from collections import Counter
 import json
 import os
+import queue
 import random
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -99,6 +104,8 @@ EVAL_EVERY = 5
 SEEN_PER_GROUP = 3     # v4: games per group of the 24-game layout
 MAX_SIMS = 6          # concurrent sims: port bases 200 apart keep the bridge (20000 + port % 1000 * 5) and the
                       # health (26000 + port % 1000 * 2) ranges of different sims apart (checked in commander_lab/engine.py)
+MAX_WORKERS = 10       # pool workers: 100 ports apart (bridges 500 apart, health ports 200 apart)
+POOL_PORT_STEP = 100
 MODE_LINE = {"gf": "MODE: active goldfish (no disruption expected)", "ia": "MODE: interactive"}
 
 
@@ -494,6 +501,133 @@ def run_cells(round_id: str, cells: list[dict], max_games: int, port_base: int, 
         raise
 
 
+def sim_env(port_base: int) -> dict[str, str]:
+    """The environment of a sim: its own ports, and exact replays (see run_cells for the reasons)."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("COMMANDER_LAB_SHARD", "COMMANDER_LAB_GAMES", "COMMANDER_LAB_GAME_SEEDS")}
+    env["COMMANDER_LAB_PORT_BASE"] = str(port_base)
+    env.setdefault("PYTHONHASHSEED", "0")
+    env.setdefault("COMMANDER_LAB_DETERMINISTIC", "1")
+    return env
+
+
+def expected_s(cell: dict) -> float | None:
+    """How long this deal took in the round it comes from (None for a new deal)."""
+    o = cell.get("origin") or {}
+    if "round" not in o:
+        return None
+    for d in sorted((RUNS / f"{o['round']}-{o['cell']}").glob(f"20*-g{o['game_index'] + 1:02d}-*")):
+        try:
+            return float(json.loads((d / "game.json").read_text(encoding="utf-8"))["perf"]["active_s"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+def longest_first(cells: list[dict]) -> list[dict]:
+    """Launch order: the deals that took longest first, so a round does not end waiting for one long game alone. A deal
+    without a record counts as the median of the known ones. The order changes nothing in the games."""
+    est = {c["id"]: expected_s(c) for c in cells}
+    known = sorted(v for v in est.values() if v is not None)
+    mid = known[len(known) // 2] if known else 0.0
+    return sorted(cells, key=lambda c: -(c["games"] * (est[c["id"]] if est[c["id"]] is not None else mid)))
+
+
+class PoolWorker:
+    """One commander_lab.pool process and the job it is playing."""
+
+    def __init__(self, idx: int, port_base: int, round_dir: Path, answers: "queue.Queue"):
+        self.idx = idx
+        self.job: dict | None = None
+        self.t0 = 0.0
+        self.err = open(round_dir / "logs" / f"worker-{idx}.log", "a", encoding="utf-8")
+        self.proc = subprocess.Popen(
+            [sys.executable, "-m", "commander_lab.pool", "--dir", str(round_dir / "workers" / f"w{idx}")], cwd=ROOT,
+            env=sim_env(port_base + POOL_PORT_STEP * idx), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err,
+            text=True, encoding="utf-8")
+        threading.Thread(target=self._read, args=(answers,), daemon=True).start()
+
+    def _read(self, answers: "queue.Queue") -> None:
+        for line in self.proc.stdout:
+            answers.put((self, json.loads(line)))
+        answers.put((self, None))                          # the process ended
+
+    def give(self, cell: dict, job: dict) -> None:
+        self.job, self.t0 = cell, time.time()
+        self.proc.stdin.write(json.dumps(job) + "\n")
+        self.proc.stdin.flush()
+
+    def finish(self) -> None:
+        """No more jobs: the worker stops its engine processes and exits."""
+        try:
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.proc.wait(60)
+        except subprocess.TimeoutExpired:
+            kill_tree(self.proc.pid)
+        self.err.close()
+
+
+def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, round_dir: Path) -> None:
+    """The round's cells on `max_games` long-lived workers (commander_lab/pool.py), each reusing its engine processes."""
+    (round_dir / "logs").mkdir(exist_ok=True)
+    pending = longest_first(cells)
+    tries: dict[str, int] = {}
+    answers: queue.Queue = queue.Queue()
+    workers: list[PoolWorker] = []
+
+    def next_job(w: PoolWorker) -> bool:
+        if not pending:
+            return False
+        c = dict(pending.pop(0), concurrency=1)
+        set_aside(round_dir, RUNS / f"{round_id}-{c['id']}")
+        cfg = round_dir / "cfg" / f"{c['id']}.toml"
+        cfg.write_text(config_text(c), encoding="utf-8")
+        w.give(c, {"config": str(cfg), "games": c["games"], "seed": c["run_seed"], "run_id": f"{round_id}-{c['id']}",
+                   "log": str(round_dir / "logs" / f"{c['id']}.log"),
+                   **({"game_seeds": [c["game_seed"]]} if "game_seed" in c else {})})
+        stamp(f"START {c['id']}: {c['games']} game(s), seed {c['run_seed']}, worker {w.idx}")
+        return True
+
+    try:
+        for i in range(min(max_games, MAX_WORKERS, len(pending))):
+            workers.append(PoolWorker(i, port_base, round_dir, answers))
+            next_job(workers[-1])
+        while any(w.job for w in workers):
+            w, res = answers.get()
+            if w not in workers:
+                continue                                   # a retired worker's process has ended, as it should
+            c, w.job = w.job, None
+            if res is not None and c is not None:
+                done = len(finished_games(RUNS / f"{round_id}-{c['id']}"))
+                stamp(f"END   {c['id']}: {done}/{c['games']} games finished, {(time.time() - w.t0) / 60:.1f} min"
+                      + ("" if res["ok"] else f" ({res['error']})"))
+            if c is not None and (res is None or not res["ok"]):
+                tries[c["id"]] = tries.get(c["id"], 0) + 1
+                stamp(f"LOST  {c['id']}: worker {w.idx} {'ended' if res is None else 'could not play it'}"
+                      + ("; playing it again" if tries[c["id"]] < 2 else "; given up"))
+                if tries[c["id"]] < 2:
+                    pending.insert(0, c)
+            if res is None or (res is not None and not res["ok"]):
+                w.finish()
+                workers.remove(w)
+                if pending:
+                    w = PoolWorker(w.idx, port_base, round_dir, answers)
+                    workers.append(w)
+                else:
+                    continue
+            if not next_job(w):
+                threading.Thread(target=w.finish).start()  # frees its memory and cores for the games still running
+                workers.remove(w)
+    except KeyboardInterrupt:
+        for w in workers:
+            stamp(f"interrupted: stopping worker {w.idx} (pid {w.proc.pid}, started by this script)")
+            kill_tree(w.proc.pid)
+        raise
+
+
 def summary_line(round_id: str, games: list[dict]) -> str:
     ok = bad = 0
     for g in games:
@@ -522,6 +656,8 @@ def main() -> None:
     ap.add_argument("--max-games", type=int, default=4, help="games in progress at once (a single cell uses min(this, 4))")
     ap.add_argument("--only", help="comma-separated cell ids (or group names such as gf-seen-dup) to run")
     ap.add_argument("--manifest-only", action="store_true", help="write the configs and manifest, launch nothing")
+    ap.add_argument("--fresh-engines", action="store_true",
+                    help="start a new process, server, spectator and bridges for every cell (the way before the pool)")
     ap.add_argument("--port-base", type=int, default=23000, help="first COMMANDER_LAB_PORT_BASE; sims use +200 each")
     ap.add_argument("--force", action="store_true", help="play the selected cells again even if finished")
     ap.add_argument("--size", type=int, choices=(24, 48), default=24,
@@ -621,6 +757,7 @@ def main() -> None:
         unknown = {x for x in sel if not any(x in (c["id"], c["group"]) for c in cells)}
         if unknown:
             raise SystemExit(f"unknown cell(s) {sorted(unknown)}")
+    pooled = (ROOT / "commander_lab" / "pool.py").exists()      # an older checkout (--build-root) has no pool
     todo = []
     for c in cells:
         if sel is not None and c["id"] not in sel and c["group"] not in sel:
@@ -630,7 +767,7 @@ def main() -> None:
             continue
         todo.append(c)
     try:
-        run_cells(a.round, todo, a.max_games, a.port_base, round_dir)
+        (run_cells if a.fresh_engines or not pooled else run_pool)(a.round, todo, a.max_games, a.port_base, round_dir)
     except KeyboardInterrupt:
         stamp("interrupted")
     print(summary_line(a.round, games), flush=True)
