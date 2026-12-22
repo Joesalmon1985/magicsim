@@ -222,9 +222,12 @@ def test_bluefarm_tutor_takes_the_target_its_cast_was_committed_to():
     assert "Grinding Station" in a.memory.__dict__["csi_line"]["cards"]
 
 
-def test_bluefarm_lock_moves_to_the_line_a_tutor_pick_verifies():
+def test_bluefarm_lock_moves_to_the_line_a_tutor_pick_verifies(monkeypatch):
     """The same rows with the cast's planned target forgotten: the pick verifies the Ad Nauseam line, the lock moves
     to it (it no longer vetoes Ad Nauseam as 'outside the line under way'), and row 150 casts Ad Nauseam."""
+    # the Station line pays its Oracle here with a Petal or a Diamond it mills (bench bp02), so it needs no other line
+    from commander_lab.agents.csi import model
+    monkeypatch.setattr(model, "milled_blue", lambda *_a: 0.0)
     a = _bluefarm()
     d = None
     for i in (143, 147, 148, 150):

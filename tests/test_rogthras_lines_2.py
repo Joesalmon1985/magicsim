@@ -109,11 +109,12 @@ def test_r4_deafening_silence_stops_the_witness_loop_from_being_planned():
 
 # ---- R5, R6: Gamble ----------------------------------------------------------------------------------------------------------
 
-def test_r6_gamble_waits_for_the_line_pieces_it_could_discard():
+def test_r6_gamble_waits_for_the_line_pieces_it_could_discard(monkeypatch):
     """b5cf RogThras1 row 257: Gamble for Eternal Witness with Samut, Hazoret's Champion in hand; Samut was
     discarded. Now Samut is cast first (Gamble's {R} and Witness stay payable). 0a8b seat 2 row 19 (T1, land drop
     used): Gamble for Oboro with Talon Gates in hand; Talon was discarded. Now Gamble waits for the land drop.
     R5: the plan no longer says 'no finisher' with Finale in hand; Squirrel Girl is a dig target for Finale."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone: rog_setup wins from here
     row, d = _decide("b5cf-257")
     assert row["decision"]["choice"] == _legal(row, "Gamble")
     # tp-b8 development order: free Rograkh first (the record shows it castable from the command zone), then Samut

@@ -1,0 +1,15 @@
+line = "audit_rogthras"
+level = 1
+expect = "lose_not"
+own_turns = 1
+note = "rp13 with no basic land: Earthcraft untaps nothing"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Earthcraft", "Tropical Island", "Taiga", "Volcanic Island", "Breeding Pool"]
+hand = ["The Unbeatable Squirrel Girl"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

@@ -642,6 +642,9 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
     if fx == "reclamation":
         # a targeted sorcery: no target, no cast
         return [Act("cast", name, t) for t in RECLAIM_TARGETS if t in s.graveyard]
+    if name == PACT and ORACLE in s.library and ORACLE not in s.hand and not s.oracle_trigger:
+        # it stops where we say: at Thassa's Oracle, our deck having no two cards of one name (specialist._pact_take)
+        return [Act("cast", name, ORACLE), Act("cast", name)]
     return [Act("cast", name)]
 
 
@@ -956,6 +959,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
             # Thassa's Oracle known on top (Imperial Seal, Vampiric Tutor): the Pact's first card, taken to hand
             # (csi-dev40f g07: valued as the library gone with the Oracle still counted on top; it exiled it all)
             return replace(s, hand=s.hand + (ORACLE,), top=s.top[1:])
+        if a.card == PACT and a.target == ORACLE:
+            # what lies above the Oracle is exiled with it: only our hand counts on from here
+            return replace(s, hand=s.hand + (ORACLE,), library=frozenset(), library_size=max(1, s.library_size // 2), top=())
         # the unprotected order (library first, Oracle after) loses to a counter on Oracle: a small risk
         # Under Teferi, Time Raveler it is the only order there is, so the 3% is not a gamble the plan can avoid:
         # the counter risk is weighed by the win mode (strategy.win_mode), as for any Oracle cast
@@ -1259,6 +1265,51 @@ def _piece_rank(card: str, s: AState) -> int:
     return 100 - order.index(card) if card in order else 1
 
 
+def petal_escapes(s: AState, cost: str) -> int | None:
+    """How many times Lotus Petal must come in and be cracked for ``cost``, or None when two are not enough."""
+    for n in range(3):
+        c = s.pool_counter()
+        c["U"] += n
+        if pay(s.with_pool(c), parse(cost)) is not None:
+            return n
+    return None
+
+
+def petal_loop(s: AState) -> bool:
+    """Underworld Breach + Lotus Petal + Brain Freeze on ourselves, with no Lion's Eye Diamond at hand (tr-r09 seen-12:
+    four lands, Demonic Tutor and Brain Freeze, the Petal and five more cards in the graveyard): each Petal is one blue
+    for three exiled cards and one more storm, so the mills outgrow the nine cards a cycle costs. Counted cycle by cycle
+    from the storm there is; the hand is not discarded and pays nothing."""
+    petal = "Lotus Petal"
+    where = "bf" if petal in s.battlefield else "hand" if petal in s.hand else "gy" if petal in s.graveyard else ""
+    if not where or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or not s.library_size \
+            or not (FREEZE in s.hand or FREEZE in s.graveyard) or ORACLE in s.exile | s.battlefield:
+        return False
+    fuel = len(s.graveyard - {petal, FREEZE, ORACLE, LED})
+    lib, storm, first, cost = s.library_size, s.storm, FREEZE in s.hand, "{1}{U}"
+    n = petal_escapes(s, cost)                      # our own mana helps the first cycle only
+    if where == "bf" and n is not None:
+        n += 1                                      # it is among the sources already: counted again below as free
+    for cycle in range(12):
+        if n is None:
+            return False
+        free = 1 if where != "gy" else 0
+        fuel -= 3 * max(0, n - free) + (0 if first else 3)
+        if fuel < 0:
+            return False
+        storm += n - (1 if where == "bf" else 0) + 1
+        mill = min(lib, 3 * storm)
+        lib -= mill
+        fuel += mill
+        where, first = "gy", False
+        if cycle == 0:
+            fuel -= (LED in s.library) + (ORACLE in s.library)      # milled, and never exiled
+        if lib == 0:
+            return fuel >= 9                                        # two Petals and the Oracle's own escape
+        n = 2
+    return False
+
+
 def _breach_loop(s: AState) -> AState:
     """Underworld Breach + Lion's Eye Diamond + Brain Freeze: escape LED, crack it for blue, escape Brain Freeze,
     repeat; the copies mill our library to 0, then Thassa's Oracle (cast or escaped) wins. Needs the three pieces
@@ -1275,7 +1326,7 @@ def _breach_loop(s: AState) -> AState:
     kept = set(s.hand) & {LED} if NECRO in s.battlefield else set(s.hand)
     reach = kept | s.graveyard | s.battlefield
     if not {LED, FREEZE} <= reach:
-        return s
+        return replace(s, won="breach_petal_brainfreeze") if petal_loop(s) else s
     fuel = len(s.graveyard | kept) - len({LED, FREEZE, ORACLE} & (s.graveyard | kept))
     if ORACLE in s.exile or ORACLE in s.battlefield:
         # no Oracle to finish: the copies mill the three opponents instead, enough of them milling us to keep
@@ -1325,10 +1376,13 @@ def station_loop_ready(s: AState) -> str | None:
         return card in s.battlefield or card in s.hand or card in s.graveyard
     # Lotus Petal ends the loop on the battlefield and adds one blue (bench station-l1: Breach took three of four
     # lands, the last land and the Petal pay the Oracle)
-    if not reach(LED) and pay(s, parse("{U}{U}")) is None and not (
-            reach("Lotus Petal") and pay(s, parse("{U}")) is not None):
-        return None
+    own = reach(LED) or pay(s, parse("{U}{U}")) is not None or (
+        reach("Lotus Petal") and pay(s, parse("{U}")) is not None)
     for art in LOOP_ARTIFACTS:
+        if not own and not milled_blue(s, art):
+            continue
+        if s.noncreature_left < 40 or art in FREE_LOOP and s.noncreature_mv_cap < 99:
+            continue                        # Deafening Silence; an opposing Lavinia counters every {0} escape
         if art in PAID_LOOP and pay(s, _finish_cost(s, art)) is None:
             continue
         # the escape exiles any 3 other cards, the other loop artifacts too (held-out 60221 g04: with Chrome Mox and
@@ -1339,11 +1393,33 @@ def station_loop_ready(s: AState) -> str | None:
     return None
 
 
+def milled_blue(s: AState, art: str, start: str = "") -> float:
+    """The chance that a card still in our library pays Thassa's Oracle once the Station loop has milled it: Lion's Eye
+    Diamond ({U}{U}{U}), or Lotus Petal beside {U} of our own. It takes the loop artifact's place, Grinding Station
+    sacrifices itself for the last mill and it is left in play to be cracked (specialist._station_step). Every escape
+    before that exiles what a mill brought, so what is left for the Oracle's own escape is the graveyard we start with,
+    the last mill, Station and the first loop artifact, less the two pieces. The exception is a card that comes with the
+    last mill itself: that is the chance left out."""
+    keys = [k for k in (LED, "Lotus Petal") if k in s.library
+            and (k == LED or pay(s, parse(start + "{U}")) is not None)]
+    if not keys or s.library_size < 6:
+        return 0.0
+    last = (s.library_size - 1) % 3 + 1
+    fuel = len(s.graveyard - {ORACLE, art}) + last + 1 - (ORACLE in s.library or ORACLE in s.top) \
+        - (3 if art in s.graveyard else 0)
+    if fuel < 3:
+        return 0.0
+    return 1 - (last / s.library_size) ** len(keys)
+
+
 def _finish_cost(s: AState, art: str) -> Cost:
     """What the Station loop on ``art`` needs from here: the Oracle's {U}{U}, and {1} for a paid artifact that is not in
     play untapped (its first tap pays the first escape, every later one pays for itself)."""
     up = art in s.battlefield and any(x.name == art for x in s.sources)
-    return parse("{U}{U}" if art in FREE_LOOP or up else "{1}{U}{U}")
+    start = "" if art in FREE_LOOP or up else "{1}"
+    if pay(s, parse(start + "{U}{U}")) is None and milled_blue(s, art, start):
+        return parse(start)
+    return parse(start + "{U}{U}")
 
 
 def _station_loop(s: AState) -> AState:
@@ -1361,7 +1437,9 @@ def _station_loop(s: AState) -> AState:
         paid = s
     if paid is None:
         return s
-    return replace(paid, won="breach_grinding_station", library=frozenset(), library_size=0, top=())
+    risk = s.risk if art == LED or LED in s.battlefield | s.graveyard | set(s.hand) or pay(s, parse("{U}{U}")) is not None \
+        else 1 - (1 - s.risk) * (milled_blue(s, art) or 1.0)
+    return replace(paid, won="breach_grinding_station", library=frozenset(), library_size=0, top=(), risk=risk)
 
 
 HAND_MANA = {"Lotus Petal": 1, "Chrome Mox": 1, "Mox Diamond": 1, "Mox Opal": 1, "Simian Spirit Guide": 1,
@@ -1422,7 +1500,7 @@ def may_win(s: AState, catalogue: Any) -> bool:
     o = reach(ORACLE) if not s.oracle_trigger else 0
     if s.oracle_trigger or ORACLE in s.battlefield:
         o = 0
-    if s.library_gone or s.library_size <= s.devotion:
+    if s.library_gone or s.library_size <= s.devotion + (0 if ORACLE in s.battlefield else 2):
         return o == 0 and mm >= 2 or o == 1 and mm >= 2 + tutor_cost
     best = None
     for partner in PARTNERS:
@@ -1446,7 +1524,12 @@ def may_win(s: AState, catalogue: Any) -> bool:
     if (STATION in s.battlefield or STATION in hand) and reach(BREACH) == 0 and mm >= 2 and ORACLE not in s.exile \
             and any(reach(x) == 0 for x in LOOP_ARTIFACTS):
         return True
-    return False
+    in_reach = set(hand) | s.battlefield | s.graveyard          # with Breach in play the graveyard counts, a tutored one too
+    if "Lotus Petal" in in_reach and FREEZE in in_reach and reach(BREACH) <= (1 if tutors else 0) and ORACLE not in s.exile \
+            and mm >= 2:
+        return True
+    # Tainted Pact stops at Thassa's Oracle, Demonic Consultation answers its trigger
+    return PACT in hand and reach(CONSULT) == 0 and ORACLE in s.library and mm >= 5
 
 
 TYMNA = "Tymna the Weaver"

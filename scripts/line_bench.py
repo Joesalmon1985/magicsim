@@ -142,11 +142,39 @@ def seat_decks(scenarios: list[dict], pilot: str, out_dir: Path) -> dict[str, st
     return out
 
 
+def _names(deck: str) -> list[str]:
+    lines = (ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt").read_text(encoding="utf-8").splitlines()
+    return [re.sub(r"^\d+ ", "", ln).split(" (")[0].strip() for ln in lines if ln[:1].isdigit()]
+
+
+def playable(scenarios: list[dict], deck: str) -> list[dict]:
+    """The scenarios whose pilot position holds only cards of the pilot's deck: the engine places nothing else (no
+    tokens) and starts no game, which the bench would wait out for an hour. The others are named, never dropped silently."""
+    own, out = set(_names(deck)), []
+    for sc in scenarios:
+        pos = sc["position"].get(PILOT[deck]) or {}
+        off = sorted({n for z in ("battlefield", "hand", "graveyard", "exile", "library_top") for n in pos.get(z) or []} - own)
+        if off:
+            print(f"NOT RUN: {sc['id']}: {', '.join(off)} not in {PILOT[deck]}'s deck", flush=True)
+        else:
+            out.append(sc)
+    return out
+
+
+def _small_library(pos: dict, deck: str) -> dict:
+    """A library of ten cards or fewer: the deck's other cards go to exile, in the decklist's order."""
+    size = pos.get("library_size")
+    if not size or size > 10:
+        return pos
+    used = {n for z in ("battlefield", "hand", "graveyard", "exile", "library_top") for n in pos.get(z) or []}
+    free = [n for n in _names(deck)[2:] if n not in used]       # the two commanders stay in the command zone
+    return dict(pos, exile=(pos.get("exile") or []) + free[:max(0, len(free) - (size - len(pos.get("library_top") or [])))])
+
+
 def position_text(sc: dict, pilot: str) -> str:
     lines = [f"# {sc['id']}: {sc.get('note', '')}"]
     for seat, pos in sc["position"].items():
-        if seat != pilot:
-            pos = _bodies(pos, seat)
+        pos = _bodies(pos, seat) if seat != pilot else _small_library(pos, next(d for d, n in PILOT.items() if n == seat))
         lines.append(f"[{seat}]")
         if seat == sc.get("first", pilot):
             lines.append("start = yes")
@@ -375,6 +403,7 @@ def main() -> None:
     globals()["PORT_BASE"] = args.port_base
     if not args.summary_only:
         scenarios = load_scenarios(args.deck, args.only, args.dir)
+        scenarios = playable(scenarios, args.deck)
         assert scenarios, "no scenarios selected"
         run(args.deck, args.label, scenarios, args.shards, args.agent_config or AGENT.get(args.deck,
             "configs/agents/cca-001.toml"), args.recording, args.port_base, args.interactions, args.max_decisions, args.seed)

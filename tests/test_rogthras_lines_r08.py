@@ -34,11 +34,12 @@ def _recorded_name(row):
 
 # ---- F-119: each tutor serves the slot the estimate counted it against ---------------------------------------------------
 
-def test_c11b_each_tutor_goes_to_the_slot_it_was_assigned():
+def test_c11b_each_tutor_goes_to_the_slot_it_was_assigned(monkeypatch):
     """c11b seat 0 row 259 (T7): Squirrel Girl on the battlefield, Enduring Vitality and Shang-Chi missing; Pia finds
     Vitality, Nature's Rhythm finds either. The recorded pilot cast Nature's Rhythm for Vitality (first by name), so
     Shang-Chi had no tutor left. The estimate (1.5) assigned Pia to Vitality and Nature's Rhythm to Shang-Chi: the
     step now follows it."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone: rog_setup wins from here
     row, d, _ = _decide("c11b-259")
     assert row["decision"]["choice"] == _legal(row, "Nature's Rhythm")
     assert "Enduring Vitality" in json.dumps(json.loads(row["plan"])["rog_lines"]["develop"]["next"])

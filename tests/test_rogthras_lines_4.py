@@ -45,10 +45,11 @@ def test_the_target_line_is_kept_across_turns():
     assert dev["commit"].startswith("held"), dev
 
 
-def test_the_commitment_is_left_for_a_line_clearly_nearer():
+def test_the_commitment_is_left_for_a_line_clearly_nearer(monkeypatch):
     """dff9 seat 0 row 247 (T7): with the Oboro line committed (missing Talon Gates, which no tutor in hand finds),
     the Squirrel line has every piece within reach (Squirrel Girl in hand and castable, Nature's Rhythm for
     Shang-Chi, Pia for Enduring Vitality). The commitment moves by the margin rule and the record says why."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone: rog_setup wins from here
     row = ROWS["dff9-247"]
     a = _agent(row, GOLDFISH)
     a.memory.__dict__[rog.MEM] = {"key": [row["turn"] - 1, row["active_player"]], "target": "oboro_talon_cradle"}
@@ -60,10 +61,11 @@ def test_the_commitment_is_left_for_a_line_clearly_nearer():
 
 # ---- ranking by reach, not by count ---------------------------------------------------------------------------------------------
 
-def test_reachable_line_over_a_line_whose_piece_no_tutor_finds():
+def test_reachable_line_over_a_line_whose_piece_no_tutor_finds(monkeypatch):
     """dff9 seat 0 row 247: the recorded pilot cast Nature's Rhythm X=3 for Eternal Witness 'towards
     witness_snap_cradle (missing Eternal Witness, Snap)' with Snap in no tutor's reach, and left Squirrel Girl
     (castable) in hand. Now the Squirrel line is the target and Squirrel Girl is cast."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone: rog_setup wins from here
     assert _recorded("dff9-247")["next"] == "tutor Nature's Rhythm -> Eternal Witness"
     row, d, _ = _decide("dff9-247")
     assert _name(row, d) == "The Unbeatable Squirrel Girl", d.rationale
@@ -156,6 +158,9 @@ def test_a_tie_on_the_same_draw_goes_to_the_table_priority():
     no tutor in hand reaches. The hold kept oboro, Speaker fetched Oboro, Cradle never came and Sisay2 won on its turn
     10. Now, both lines waiting on the same draw, the table's priority (witness 3 over oboro 2) decides."""
     row, a = _primed("c548-103", "oboro_talon_cradle")
+    row = json.loads(json.dumps(row))           # without Badgermole Cub's mana (counted since tr-r10) the two lines tie
+    for p in next(p for p in row["observation"]["board"] if p.get("is_you"))["battlefield"]:
+        p["rules"] = [r for r in p.get("rules") or [] if "tap a creature for mana" not in r]
     dev = _plan(a.decide(_req(row, seq=103)))["develop"]
     assert dev["line"] == "witness_snap_cradle", dev
     assert dev["commit"].startswith("switched from oboro_talon_cradle"), dev
@@ -194,13 +199,14 @@ def test_no_first_commitment_to_a_draw_blocked_line_beside_a_reachable_one(monke
     assert rog.target_line(None, "").line == "oboro_talon_cradle"
 
 
-def test_a_line_assembled_this_turn_beats_the_margin():
+def test_a_line_assembled_this_turn_beats_the_margin(monkeypatch):
     """69d3 seat 1 row 162 (gf-seen-single g06, T5; the recorded tp-b8 game cast Samut, Hazoret's Champion here,
     then Formidable Speaker for Squirrel Girl, and won on its turn 6). Enduring Vitality is in play, Samut in hand
     fills Shang-Chi's slot and Speaker finds Squirrel Girl: the Squirrel line is assembled this turn (estimate 1.5).
     The c848047 replay held witness_snap_cradle (missing Snap, a draw; estimate 2.0, inside the margin), cast Speaker
     as a side tutor, discarded Samut to it and lost. A line that every missing piece can reach now, within this
     turn's mana, beats the hysteresis."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone: rog_setup wins from here
     row, a = _primed("69d3-162", "witness_snap_cradle")
     d = a.decide(_req(row, seq=162))
     dev = _plan(d)["develop"]

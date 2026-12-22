@@ -1,0 +1,15 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "rp01 without tokens on the board (the engine places cards only): Squirrel Girl cast from hand"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Earthcraft", "Forest", "Tropical Island", "Taiga", "Volcanic Island", "Birds of Paradise", "Delighted Halfling", "Spellseeker", "Marwyn, the Preserver", "Eternal Witness", "Ragavan, Nimble Pilferer"]
+hand = ["The Unbeatable Squirrel Girl"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

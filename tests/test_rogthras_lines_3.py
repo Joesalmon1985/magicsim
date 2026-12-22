@@ -69,13 +69,13 @@ def test_t2_green_suns_zenith_is_paid_and_announced_at_squirrel_girls_mana_value
     battlefield, so Squirrel Girl (mana value 4) was out of range and Enduring Vitality was taken (row 112).
     Since the I-001 estimate the Witness line is the nearer one on this board (Witness by Green Sun's Zenith, Snap by
     Spellseeker, Cradle a draw; the Squirrel line has two pieces only a draw finds): Green Sun's Zenith is cast for
-    Eternal Witness, paid with Mox Amber, and X = 3 is announced for it. With Eternal Witness gone (a copy of the row
-    with Witness in our graveyard: the Witness line is impossible) it is cast for Squirrel Girl with a five-source
+    Eternal Witness, paid with Mox Amber (two mana with Kinnan, counted since tr-r10), and X = 3 is announced for it. With Eternal Witness gone (a copy of the row
+    with Witness in our graveyard: the Witness line is impossible) it is cast for Squirrel Girl with a four-source
     payment that includes Mox Amber, and X = 4 is announced (the tp-b8 fix)."""
     row, d, a = _decide("c30d-107")
     assert _name(row, d) == "Green Sun's Zenith"
     assert _mine(row)["Mox Amber"] in d.params["mana_plan"].split(",")
-    assert len(d.params["mana_plan"].split(",")) == 4 and "for Eternal Witness (X=3)" in d.rationale, d.rationale
+    assert len(d.params["mana_plan"].split(",")) == 3 and "for Eternal Witness (X=3)" in d.rationale, d.rationale
     row2, d2, _ = _decide("c30d-108", agent=a, seq=2)
     assert row2["decision"] == {"amount": 3}
     assert d2.params == {"amount": 3}, d2.rationale
@@ -88,7 +88,7 @@ def test_t2_green_suns_zenith_is_paid_and_announced_at_squirrel_girls_mana_value
     d = a.decide(_req(gone))
     assert _name(gone, d) == "Green Sun's Zenith"
     assert _mine(gone)["Mox Amber"] in d.params["mana_plan"].split(",")
-    assert len(d.params["mana_plan"].split(",")) == 5 and "(X=4)" in d.rationale, d.rationale
+    assert len(d.params["mana_plan"].split(",")) == 4 and "(X=4)" in d.rationale, d.rationale
     assert "Green Sun's Zenith for The Unbeatable Squirrel Girl" in d.rationale, d.rationale
     x_row = copy.deepcopy(ROWS["c30d-108"])
     me = next(s for s in x_row["observation"]["board"] if s.get("is_you"))

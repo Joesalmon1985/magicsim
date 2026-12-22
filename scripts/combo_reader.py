@@ -121,10 +121,10 @@ def blue(s, n):
     return any("U" in m["out"] or "*" in m["out"] for m in s.cards.get(n, {}).get("mana", []) if not m.get("cost") and not m.get("restrict"))
 
 
-def sg_runs(s, y):
-    """Squirrel Girl's activations pay for themselves for ever: m >= cost, m += S*y - cost, S doubles."""
+def sg_runs(s, y, extra=0):
+    """Squirrel Girl's activations pay for themselves for ever: m >= cost, m += S*y - cost, S doubles. extra: mana beyond pay_units."""
     cost = 3 if s.num("reducer") else 4
-    m, k = len(s.pay_units), s.num("squirrels")
+    m, k = len(s.pay_units) + extra, s.num("squirrels")
     if any(p["name"] == SG and p.get("new") for p in s.bf):        # just cast: she and her first Squirrel are fresh
         k = max(k, 2); m += 2 * y
     for _ in range(12):
@@ -367,7 +367,9 @@ class S:
         if name == "witness_cradle": return s.num("cradle") + 1
         if name == "sg_runs_basic":
             basics = [n for n in ("Forest", "Island") if has(n)]; wg = has("Wild Growth")
-            return sg_runs(s, 1 + wg) if "Forest" in basics or (basics and wg) else 0
+            # Earthcraft taps any untapped creature, sick or not: those that make no mana themselves add the basic's
+            idle = sum(not p["tapped"] and not p.get("new") and "Squirrel" not in p["name"] and not s.out(p) for p in s.creatures())
+            return sg_runs(s, 1 + wg, idle * (1 + wg)) if "Forest" in basics or (basics and wg) else 0
         if name == "sg_runs_any": return sg_runs(s, 1 + has("Kinnan, Bonder Prodigy") + cub)
         if name == "arbor_yield":
             a = 1 + cub if "HASTE_ABIL" in s.facts else 0

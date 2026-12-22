@@ -264,7 +264,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
                 ("station", "station_prompt", spec._station_prompt, True),
                 ("freeze", "freeze_draw_guard", spec._freeze_draw_guard, True),
                 ("freeze", "freeze_target", spec._freeze_target, True),
-                ("mill", "mill_prompt", spec._mill_prompt, True)]
+                ("mill", "mill_prompt", spec._mill_prompt, True),
+                ("petal", "petal_prompt", spec._petal_prompt, True)]
     return out
 
 

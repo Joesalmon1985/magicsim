@@ -1,0 +1,15 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r10 fresh-04's turn: Earthcraft, then Finale of Devastation for Squirrel Girl"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Forest", "Tropical Island", "Taiga", "Volcanic Island", "Breeding Pool", "Birds of Paradise", "Island", "Delighted Halfling", "Spellseeker", "Marwyn, the Preserver", "Eternal Witness", "Ragavan, Nimble Pilferer", "Sol Ring"]
+hand = ["Earthcraft", "Finale of Devastation"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

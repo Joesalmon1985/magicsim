@@ -289,7 +289,7 @@ class CsiSpecialist(Specialist):
             station = self._station_step(ctx, csi.state)
             if station:
                 return station
-            mill = self._mill_step(ctx, csi.state)
+            mill = self._mill_step(ctx, csi.state) or self._petal_step(ctx, csi.state)
             if mill:
                 return mill
             held = self._breach_loop_running(ctx, csi.state)
@@ -2417,7 +2417,9 @@ class CsiSpecialist(Specialist):
             return next((c for c in ctx.choices if _name(c) == LED and (
                 (how == "activate" and c.get("action") == "activate" and not _escape(c))
                 or (how == "cast" and c.get("action") == "cast") or (how == "escape" and _escape(c)))), None)
-        if s.library_size <= 3 and not oracle_ok and LED in s.battlefield and led("activate") is not None:
+        up = any(p.name == STATION and not p.tapped for p in ctx.view.me.battlefield)
+        if (s.library_size <= 2 or s.library_size == 3 and not up) and not oracle_ok and LED in s.battlefield \
+                and led("activate") is not None:
             mem["colour"] = "blue"
             return rec(led("activate"), "crack Lion's Eye Diamond for blue: the Oracle's {U}{U} at the end")
         if 0 < s.library_size <= s.devotion + 2 and oracle_ok:
@@ -2435,8 +2437,15 @@ class CsiSpecialist(Specialist):
                 c = led(how)
                 if c is not None and not oracle_ok:
                     return rec(c, f"{how} Lion's Eye Diamond for the Oracle's blue")
+            c = next((c for c in ctx.choices if _name(c) == "Lotus Petal" and _escape(c)), None)
+            if c is not None and not oracle_ok:
+                return rec(c, "escape Lotus Petal for the Oracle's blue")
             return []
         station = next((c for c in ctx.choices if _name(c) == STATION and c.get("action") == "activate"), None)
+        if station is not None and s.library_size <= 3 and (not oracle_ok or "Lotus Petal" in s.battlefield):
+            # the last mill: Station itself is sacrificed, and the artifact that pays the Oracle stays (bench bp02)
+            mem["sacrifice"] = STATION
+            return rec(station, "Grinding Station sacrifices itself for the last mill")
         arts_in_play = [x for x in LOOP_ARTIFACTS if x in s.battlefield]
         if art in PAID_LOOP and art in arts_in_play:
             arts_in_play = [art]
@@ -2457,6 +2466,8 @@ class CsiSpecialist(Specialist):
         # two spells in the graveyard, the Diamond was exiled and the milled-out Oracle never had its blue)
         escapes = [(x, c) for x in LOOP_ARTIFACTS
                    for c in [next((c for c in ctx.choices if _name(c) == x and _escape(c)), None)] if c is not None]
+        if not oracle_ok and s.library_size <= 3:       # the last artifact in is the one that pays the Oracle
+            escapes.sort(key=lambda e: (e[0] != LED, e[0] != "Lotus Petal"))
         for x, c in escapes:
             spare = s.graveyard - {ORACLE, x} - ({LED} if not oracle_ok else set())
             if len(spare) >= 3:
@@ -2526,6 +2537,67 @@ class CsiSpecialist(Specialist):
             c = find(LED, "escape")
             if c is not None:
                 return rec(c, "escape Lion's Eye Diamond")
+        return []
+
+    def _petal_step(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """The Breach + Lotus Petal + Brain Freeze loop (model.petal_loop): the Petal cast or escaped and cracked for blue
+        until {1}{U} is there, Brain Freeze on ourselves, and Thassa's Oracle with the library gone. Once Lion's Eye
+        Diamond is milled the reference's loop executor takes over."""
+        v = ctx.view
+        if not (v.my_turn and v.is_main_phase) or not s.breach:
+            return []
+        mem = ctx.memory.__dict__.setdefault("csi_petal", {})
+        if mem.get("turn") != v.turn:
+            if v.stack or {LED} & (set(s.hand) | s.graveyard | s.battlefield) or not petal_loop(s):
+                return []
+            mem.clear()
+            mem.update(turn=v.turn)
+        if v.stack:
+            return [self.rec({"choice": "no"}, 1000.0, "Petal loop: let our step resolve", csi_level=1)] \
+                if all(_ours_item(ctx, it) for it in v.stack) else []
+        from ..competitive.combo import intent
+        from .win_loops import MANA_TAP
+        petal, lib = "Lotus Petal", s.library_size
+        fuel = len(s.graveyard - {petal, FREEZE_CARD, ORACLE, LED})
+
+        def find(name):
+            c = next((c for c in ctx.choices if _name(c) == name and c.get("action") == "cast"), None)
+            return c or next((c for c in ctx.choices if _name(c) == name and _escape(c) and fuel >= 3), None)
+
+        def rec(act, why, **kw):
+            return [self.rec(act, 1000.0, f"Petal loop: {why} ({lib} cards left, fuel {fuel})", csi_level=1, **kw)]
+        done = lib <= s.devotion + 2
+        want, cost = (ORACLE, "{U}{U}") if done else (FREEZE_CARD, "{1}{U}")
+        c = find(want)
+        if c is not None and pay(s, parse(cost)) is not None:
+            if done:
+                return rec({"choice": choice_key(c)}, "Thassa's Oracle wins")
+            it = intent(FREEZE_CARD, targets=[v.me.name], answers={"change this": "no", "choose the order": "no",
+                                                                   "already selected": "no"}, decisions=80)
+            return rec({"choice": choice_key(c)}, "Brain Freeze on ourselves", combo_intent=it)
+        up = next((p for p in v.me.battlefield if p.name == petal and not p.tapped), None)
+        if up is not None:
+            mem["colour"] = "blue"
+            return rec({"choice": MANA_TAP + str(up.id), "auto_tap": True}, "crack Lotus Petal for blue")
+        c = find(LED) if LED in s.graveyard else None
+        c = c or find(petal)
+        return rec({"choice": choice_key(c)}, _name(c)) if c is not None else []
+
+    def _petal_prompt(self, ctx: Context) -> list[Recommendation]:
+        """The Petal loop's prompts: blue, and escapes that exile neither the loop nor its finish."""
+        mem = ctx.memory.__dict__.get("csi_petal") or {}
+        if mem.get("turn") != ctx.view.turn or not ctx.choices:
+            return []
+        low = (ctx.req.message or "").lower()
+        if low.startswith("select a color of mana"):
+            c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == "blue"), None)
+            return [self.rec({"choice": choice_key(c)}, 1000.0, "Petal loop: blue", csi_level=1)] if c is not None else []
+        if "exile" in low:
+            loop = ("Lotus Petal", FREEZE_CARD, ORACLE, LED)
+            ok = sorted((c for c in ctx.choices if _name(c) not in loop), key=lambda c: (_name(c) in STATION_KEEP, _name(c)))
+            return [self.rec({"choice": choice_key(c)}, -1000.0, f"Petal loop: {_name(c)} is the loop", csi_level=1)
+                    for c in ctx.choices if _name(c) in loop] + \
+                [self.rec({"choice": choice_key(c)}, 500.0, f"Petal loop: exile {_name(c)}", csi_level=1) for c in ok[:1]]
         return []
 
     def _mill_prompt(self, ctx: Context) -> list[Recommendation]:

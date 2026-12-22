@@ -61,3 +61,16 @@ def test_scenarios_parse():
     for deck in ("bluefarm",):
         for sc in line_bench.load_scenarios(deck):
             line_bench.position_text(sc, line_bench.PILOT[deck])
+
+
+def test_a_position_with_cards_outside_the_deck_is_named_and_not_run(capsys):
+    ok = {"id": "a", "position": {"RogThras": {"battlefield": ["Forest"]}}}
+    token = {"id": "b", "position": {"RogThras": {"battlefield": ["Forest", "Squirrel Token"]}}}
+    assert line_bench.playable([ok, token], "rogthras") == [ok]
+    assert "NOT RUN: b: Squirrel Token" in capsys.readouterr().out
+
+
+def test_a_small_library_exiles_the_rest_of_the_deck():
+    pos = line_bench._small_library({"hand": ["Thassa's Oracle"], "library_size": 3}, "bluefarm")
+    assert len(pos["exile"]) == 98 - 1 - 3 and "Thassa's Oracle" not in pos["exile"]
+    assert "exile" not in line_bench._small_library({"library_size": 80}, "bluefarm")

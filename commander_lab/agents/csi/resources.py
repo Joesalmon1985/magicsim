@@ -372,6 +372,9 @@ def _spend(eff: str) -> str:
     return "other"
 
 
+CUB_RE = re.compile(r"whenever you tap a creature for mana, add an additional \{g\}")
+
+
 def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool | None = None,
                  ouphe: bool | None = None, check_tap: bool = True) -> list[Source]:
     """Every mana ability of our permanent ``p`` as a Source (tapped or not; empty when it makes no usable mana)."""
@@ -395,6 +398,8 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
         kinnan = any(q.name == KINNAN and not restricted(q) for q in view.me.battlefield)
     land = bool(getattr(p, "is_land", False) or "Land" in types)
     lines = mana_lines(rules)
+    creature = bool(getattr(p, "is_creature", False))
+    cubs = sum(CUB_RE.search(" ".join(_rules(q)).lower()) is not None for q in view.me.battlefield) if creature else 0
     out: list[Source] = []
     for i, line in enumerate(lines):
         cost_part, eff = line.split(":", 1)
@@ -405,6 +410,8 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
             continue
         units, prompt = got
         cl = cost_part.lower()
+        if creature and "{t}" in cl:
+            units = tuple(units) + (frozenset("G"),) * cubs      # Badgermole Cub: an additional {G} for each creature tapped
         if "tap an untapped creature you control" in cl and not any(
                 q.is_creature and not q.tapped and q is not p for q in view.me.battlefield):
             continue                # Springleaf Drum: a creature to tap (summoning sickness does not matter)

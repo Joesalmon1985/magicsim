@@ -1,0 +1,15 @@
+line = "audit_rogthras"
+level = 1
+expect = "win"
+own_turns = 1
+note = "rp06 without tokens on the board: Kinnan's extra mana, Squirrel Girl cast from hand"
+[position.RogThras]
+life = 30
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Shang-Chi, Master of Kung Fu", "Kinnan, Bonder Prodigy", "Enduring Vitality", "Tropical Island", "Forest", "Birds of Paradise"]
+hand = ["The Unbeatable Squirrel Girl"]
+[position.Kinnan]
+life = 40
+[position.Sisay]
+life = 40
+[position.BlueFarm]
+life = 40

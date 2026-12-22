@@ -166,7 +166,8 @@ def test_a_top_tutor_finds_the_piece_most_routes_share_not_a_tie_break():
         req = _replay(r)
         req.player_name = "BlueFarm"
         d = csi_agent().decide(req)
-        assert _pick(r, d) == "Thassa's Oracle", (g, d.rationale)
+        # g05 holds Brain Freeze: Gamble finds the last of Breach and Lotus Petal, a win next turn (model.petal_loop)
+        assert _pick(r, d) == ("Gamble" if g == "g05" else "Thassa's Oracle"), (g, d.rationale)
 
 
 def _g01(key: str):
