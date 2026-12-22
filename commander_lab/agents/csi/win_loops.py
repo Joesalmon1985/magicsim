@@ -27,6 +27,7 @@ import heapq
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from types import SimpleNamespace
 from typing import Any, Iterable
 
@@ -41,7 +42,7 @@ MANA_TAP = "mana:"              # the bridge's name for floating a permanent's m
 
 # ---- roles ----------------------------------------------------------------------------------------------------------
 
-_ROLES: dict = {}
+_ROLES: dict = {}               # and, under ("chain", seat), the untap chain a seat is playing (win_chain.find): emptied with it for each game
 
 
 def roles(card: dict | None) -> frozenset:
@@ -123,7 +124,7 @@ class Piece:
 
 @dataclass
 class LoopAct:
-    kind: str                       # tap crew grave blink outlet search twiddle cast land
+    kind: str                       # tap crew grave blink outlet search twiddle loyalty cast land crack
     pid: str
     name: str = ""
     words: list = field(default_factory=list)   # the pool's mana that pays it, by name
@@ -160,6 +161,15 @@ def _damage(card: dict) -> bool:
     return o is not None and o.damage > 0
 
 
+@lru_cache(maxsize=8192)
+def _does(rules: tuple) -> SimpleNamespace:
+    """What a permanent's rules make it, asked once for each text."""
+    return SimpleNamespace(haste=M.ability_haste(rules), wild=M.creature_ability_wild(rules), bonus=M.tap_bonus(rules), tribute=M.draw_tribute(rules),
+                           orb=M.no_enter_triggers(rules), untapper=M.enter_untapper(rules), blinker=M.blinker(rules), outlet=M.outlet(rules),
+                           search=M.legend_search(rules), twiddler=M.legend_twiddler(rules), crew=M.legend_crew(rules), grave=M.grave_mana(rules),
+                           lines=R.mana_lines(rules))
+
+
 class Board:
     """What stays the same while the engine turns: who does what."""
 
@@ -170,10 +180,11 @@ class Board:
         self.names = {str(p.id): p.name for p in bf}
         self.creatures = {str(p.id) for p in bf if p.is_creature}
         self.rules = {str(p.id): self._rules(pos, p) for p in bf}
-        self.haste = any(M.ability_haste(r) for r in self.rules.values())
-        self.wild = any(M.creature_ability_wild(r) for r in self.rules.values())
-        self.bonus = any(M.tap_bonus(r) for r in self.rules.values())
-        self.tribute = next((n for r in self.rules.values() for n in (M.draw_tribute(r),) if n), 0)
+        does = {i: _does(tuple(r)) for i, r in self.rules.items()}
+        self.haste = any(d.haste for d in does.values())
+        self.wild = any(d.wild for d in does.values())
+        self.bonus = any(d.bonus for d in does.values())
+        self.tribute = next((d.tribute for d in does.values() if d.tribute), 0)
         self.blinkers: list = []
         self.untappers: list = []
         self.tappers: list[Tapper] = []
@@ -188,33 +199,34 @@ class Board:
         lands = sum(1 for n in pos.graves if "Land" in (pos.card(n).get("types") or []))
         view = SimpleNamespace(me=SimpleNamespace(battlefield=bf, name=pos.name), opponents=pos.opps)
         ctx = SimpleNamespace(view=view, catalogue=pos.cat, cedh=None)
-        orb = any(M.no_enter_triggers(r) for r in self.rules.values()) or \
-            any(M.no_enter_triggers(p.rules or (p.card or {}).get("rules")) for o in pos.opps for p in o.battlefield)
+        orb = any(d.orb for d in does.values()) or \
+            any(_does(tuple(str(x) for x in p.rules or (p.card or {}).get("rules") or ())).orb for o in pos.opps for p in o.battlefield)
         for p in bf:
             i, r = str(p.id), self.rules[str(p.id)]
+            d = does[i]
             legend = _legend(p.card) and p.is_creature
             if legend:
                 self.legends.append(i)
-            if p.is_creature and M.enter_untapper(r) and not orb and not p.is_token:
+            if p.is_creature and d.untapper and not orb and not p.is_token:
                 self.untappers.append(i)
             if pos.off(p):
                 continue
-            c = M.blinker(r)
+            c = d.blinker
             if c and not pos.hate.cage:
                 self.blinkers.append((i, R.parse(c)))
-            o = M.outlet(r)
+            o = d.outlet
             if o is not None and (o.damage or not pos.hate.no_draw):
                 self.outlets.append((i, o))
-            c = M.legend_search(r)
+            c = d.search
             if c and not pos.hate.no_search and (self.search is None or int(p.power or 0) > self.search[2]):
                 self.search = (i, R.parse(c), int(p.power or 0))
-            if M.legend_twiddler(r):
+            if d.twiddler:
                 self.twiddlers.append(i)
-            if M.legend_crew(r):
+            if d.crew:
                 self.crew = i
-            if M.grave_mana(r) and lands > len(self.grave):
+            if d.grave and lands > len(self.grave):
                 self.grave.append(i)
-            lines = R.mana_lines(r)
+            lines = d.lines
             got = [s for s in R.perm_sources(ctx, replace(p, rules=r), check_tap=False, kinnan=self.bonus)
                    if not s.spend and s.rank != (1,)]
             for s in got:
@@ -284,7 +296,7 @@ class Board:
         if "boost" not in self.memo:
             best = (0, "")
             if self.search and self.engines:
-                have = _legend_colours(self.pos)
+                have = other_colours(self.pos, self.search[0])
                 cands = [(-len(M.card_colours(c) - have), int(c.get("mana_value") or 0), n) for n in lib
                          for c in (self.pos.card(n),) if _legend(c) and (M.card_colours(c) - have or "Creature" in (c.get("types") or []))
                          and int(c.get("mana_value") or 0) < self.power()
@@ -303,32 +315,48 @@ def enter(pos: Any, name: str) -> Any:
     """``pos`` with a card of ours put onto the battlefield, powers and counts that follow from it brought up to date."""
     from . import win_search as W
     q = pos.copy()
-    old = _legend_colours(q)
+    was = {str(p.id): len(other_colours(q, str(p.id))) for p in q.bf if _by_colours(p)}
     if "Land" in (q.card(name).get("types") or []):
         W._enter_land(q, name)
     elif W._entered(q, name) is None:
         return None
-    refresh(q, old)
+    refresh(q, was)
     return q
 
 
-def _legend_colours(pos: Any) -> set:
-    return {c for p in pos.bf if _legend(p.card) for c in M.card_colours(p.card)}
+def other_colours(pos: Any, but: str) -> set:
+    """The colours among our legendary permanents other than ``but``."""
+    return {c for p in pos.bf if str(p.id) != but and _legendary(p) for c in M.card_colours(p.card)}
+
+
+def _legendary(p: Any) -> bool:
+    return "Legendary" in ((p.card or {}).get("supertypes") or [])
+
+
+def _by_colours(p: Any) -> bool:
+    return any("gets +1/+1 for each color among other legendary permanents you control" in str(x).lower() for x in p.rules or [])
 
 
 HINT = re.compile(r"greatest power among creatures you control:|colors among permanents you control:", re.I)
+GRANT = "{T}: Add one mana of any color."
 
 
-def refresh(q: Any, old: set) -> None:
-    """The engine's counts on our cards are of the board before: powers that count colours grow, the hints are dropped."""
-    new = len(_legend_colours(q) - old)
+def refresh(q: Any, was: dict) -> None:
+    """The engine's counts on our cards are of the board before: powers that count colours grow (``was``: how many each
+    counted), the hints are dropped, and creatures have the mana ability a permanent of ours gives them (Cryptolith Rite)."""
+    grant = any(f'creatures you control have "{GRANT.lower()}' in str(x).lower() for p in q.bf for x in p.rules or [])
     bf = []
     for p in q.bf:
         r = [str(x) for x in p.rules or []]
-        if new and any("gets +1/+1 for each color among other legendary permanents you control" in x.lower() for x in r):
-            p = replace(p, power=int(p.power or 0) + new, toughness=int(p.toughness or 0) + new)
+        if _by_colours(p):
+            new = len(other_colours(q, str(p.id))) - was.get(str(p.id), 0)
+            if new:
+                p = replace(p, power=int(p.power or 0) + new, toughness=int(p.toughness or 0) + new)
         if any(HINT.search(x) for x in r):
-            p = replace(p, rules=[x for x in r if not HINT.search(x)])
+            r = [x for x in r if not HINT.search(x)]
+            p = replace(p, rules=r)
+        if grant and p.is_creature and GRANT not in r:
+            p = replace(p, rules=r + [GRANT])
         bf.append(p)
     q.bf, q._src = bf, None
 
@@ -728,7 +756,7 @@ class Sim:
 
     def grower(self) -> Piece | None:
         """The legend within reach whose colours make the searcher's power grow most."""
-        have, best = _legend_colours(self.b.pos), None
+        have, best = other_colours(self.b.pos, self.b.search[0]) if self.b.search else set(), None
         for n in sorted(self.lib) if self.b.search else ():
             c = self.b.pos.card(n)
             new = len(M.card_colours(c) - have)
@@ -1107,6 +1135,14 @@ def solve(pos: Any, banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES) ->
     if pos.hate.unknown or pos.shield:
         return None
     banned = set(banned)
+    plan = _solve(pos, banned, max_nodes)
+    if plan is None:
+        from . import win_chain
+        plan = win_chain.find(pos, banned, last=_ROLES)
+    return plan
+
+
+def _solve(pos: Any, banned: set, max_nodes: int) -> LoopPlan | None:
     for damage in (True, False):
         start = Sim(pos, damage)
         if start.won() or not start.possible():
@@ -1240,7 +1276,7 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
     if kind == "amount":
         return ({"amount": act.x}, f"X={act.x}") if act.x or "{x}" in low or "value of x" in low else None
     if kind == "ask":
-        if act.kind in ("cast", "search", "transmute") and re.search(r"copy|imprint|exile a nonartifact|discard a? ?land|search", low):
+        if act.kind in ("cast", "search", "transmute", "crack") and re.search(r"copy|imprint|exile a nonartifact|discard a? ?land|search", low):
             return {"choice": "yes" if "copy" not in low else "no"}, "its own choice"
         if "2 life" in low:
             return {"choice": "yes" if pos.life > 6 else "no"}, "2 life"
@@ -1274,6 +1310,8 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
     if low.startswith("pick triggered ability"):
         return {"choice": choice_key(ctx.choices[0])}, "trigger order"
     if kind == "choose_ability" or low.startswith("choose spell or ability"):
+        if act.kind in ("land", "cast") and not act.text:       # a channel land or creature: its card, not its other abilities
+            return pick(lambda c: text(c).startswith({"land": "play ", "cast": "cast "}[act.kind]), act.kind)
         return pick(lambda c: act.text in text(c), "ability") if act.text else None
     if re.search(r"mana color|color of mana|type of mana|which mana to produce|choose a? ?color", low):
         w = act.colour
@@ -1282,15 +1320,19 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
         return None
     if act.kind == "crew" or (act.kind == "blink" and "creature" in low):
         return pick(lambda c: ident(c) == act.target, act.kind)
-    if act.kind == "twiddle":
-        return each(ident, act.targets, "untap")
+    if act.kind in ("twiddle", "loyalty"):
+        here = {ident(c) for c in ctx.choices}
+        nxt = next((t for t in act.targets if t in here and t not in act.done), "")      # in the plan's order: Teferi's artifact first
+        got = each(ident, (nxt,), "untap") if nxt else None
+        # a type of target the plan has no use for (Teferi: up to one artifact, creature and land)
+        return got if got is not None or act.kind == "twiddle" or "up to one" not in low else ({"choice": "no"}, "no more to untap")
     if act.kind == "outlet" and act.targets:
         return each(name, {_norm(t) for t in act.targets}, "draws:")
     if act.kind == "grave":
         return pick(lambda c: "Land" in (pos.card(str(c.get("name"))).get("types") or []), "exile")
     if act.kind == "cast" and ("imprint" in low or ("exile" in low and "from your hand" in low)):
         from .win_search import imprint
-        return pick(lambda c: name(c) == _norm(imprint(pos)), "imprint")
+        return pick(lambda c: name(c) == _norm(act.picks[0] if act.picks else imprint(pos)), "imprint")
     if act.kind == "cast" and "discard" in low and "land" in low:
         return {"choice": choice_key(ctx.choices[0])}, "a land for its cost"
     if act.picks:

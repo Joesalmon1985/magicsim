@@ -1,0 +1,884 @@
+"""Untap and haste chains that put a blink engine together (``win_loops`` turns the engine and pays for the kill).
+
+``find(pos)`` looks for the plays of one main phase after which an engine of ``win_loops`` is in play and paid for: cards cast
+(the commander among them), the legend search, tutors, a land and its fetch, and above all what untaps a source that has
+already been used: an entering untapper (Derevi), a {T} ability (Ioreth, or Marvin with hers), a planeswalker's loyalty
+ability (Tyvar, Teferi), an instant. All of it is read from rules text (``untaps``).
+
+The search is best first over small states: the permanents (``Info``, one for each set met), what is tapped and sick, the
+pool, the hand. A unit of mana in the pool is the set of colours it may still be, so Selvala's X or a dual land's one is given
+its colour only by what it pays later. A source that is about to be untapped is tapped first and its mana floats. Mana is
+never lost inside the main phase. The bound is a count of states, so replays repeat exactly.
+
+Nothing here claims a win: the plays found are played out again on ``win_loops.Sim``, action by action, and only the kill
+proved from there (``win_loops._run``) makes a plan. Draws, triggers that give Treasures and mana that may only be spent on
+abilities are not counted.
+"""
+
+from __future__ import annotations
+
+import heapq
+import re
+from collections import Counter
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
+from typing import Any, Iterable
+
+from . import modules as M
+from . import resources as R
+
+MAX_STATES = 420                # states expanded in our main phase
+MAX_STATES_AWAY = 60            # in another step, where only abilities can be used
+MAX_PROOFS = 14                 # boards with an engine handed to win_loops for the proof
+MAX_STEPS = 13
+BIT = {"W": 1, "U": 2, "B": 4, "R": 8, "G": 16, "C": 32}
+ANY = 31
+_COLS = [tuple(c for c in "GWUBRC" if BIT[c] & m) for m in range(64)]
+_SIZE = [bin(m).count("1") for m in range(64)]
+
+
+# ---- rules text ------------------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Untap:
+    """One way a card of ours untaps permanents. ``how``: 'enter', 'tap', 'loyalty' or 'spell'. ``what``: a filter for each
+    target ('permanent', 'creature', 'artifact', 'land', 'legend'). ``haste``: the target may use {T} at once."""
+    how: str
+    what: tuple
+    text: str
+    haste: bool = False
+
+
+@lru_cache(maxsize=4096)
+def _untaps(rules: tuple, spell: bool) -> tuple:
+    out = []
+    if M.enter_untapper(rules):
+        out.append(Untap("enter", ("permanent",), "untap target permanent"))
+    for r in rules:
+        low = re.sub(r"<[^>]+>", "", str(r)).strip().lower()
+        if re.match(r"when \{this\} enters, gain control of target creature until end of turn\. untap that creature\..*gains haste", low):
+            out.append(Untap("enter", ("creature",), "gain control of target creature", haste=True))
+        if spell and re.match(r"untap target creature\.", low):
+            out.append(Untap("spell", ("creature",), "untap target creature"))
+    for a in M.abilities(rules):
+        low = a.effect.lower()
+        if a.mana or a.sac:
+            continue
+        if a.tap and not a.extra:
+            if low.startswith("untap another target permanent"):
+                out.append(Untap("tap", ("permanent",), "untap another target permanent"))
+            elif low.startswith("untap two other target legendary creatures"):
+                out.append(Untap("tap", ("legend", "legend"), "untap two other target legendary"))
+        elif not a.tap and re.fullmatch(r"\+\d+|0", a.extra):
+            if low.startswith("untap up to one target creature"):
+                out.append(Untap("loyalty", ("creature",), "untap up to one target creature"))
+            elif re.match(r"choose up to one target artifact, up to one target creature, and up to one target land\. untap the chosen", low):
+                out.append(Untap("loyalty", ("artifact", "creature", "land"), "choose up to one target artifact"))
+    return tuple(out)
+
+
+def untaps(card: dict | None) -> tuple:
+    c = card or {}
+    return _untaps(tuple(str(r) for r in c.get("rules") or ()), bool({"Instant", "Sorcery"} & set(c.get("types") or [])))
+
+
+# ---- a board ---------------------------------------------------------------------------------------------------------
+
+@dataclass
+class Src:
+    """One permanent as a source: its best tap."""
+    gid: str
+    units: tuple                    # masks
+    pips: tuple = ()                # masks its own cost needs
+    generic: int = 0
+    life: int = 0
+    sac: bool = False
+    creature: bool = False          # a sick creature cannot
+    big: Any = None                 # win_loops.Tapper
+    ones: tuple = ()                # win_loops' one-mana sources behind it
+    net: int = 1
+    first: int = 0                  # the order among equals
+
+
+class Info:
+    """What a set of permanents can do; made once for each set."""
+
+    def __init__(self, pos: Any) -> None:
+        from . import win_loops as L
+        self.pos = pos
+        b = self.b = L.Board(pos)
+        self.next: dict = {}
+        self.kind: dict = {}
+        self.uses: list = []                    # (permanent, Untap) of the {T} and loyalty kind
+        for p in pos.bf:
+            i = str(p.id)
+            types = pos.types(p)
+            self.kind[i] = {"permanent"} | ({"creature"} if p.is_creature else set()) | ({"artifact"} if "Artifact" in types else set()) \
+                | ({"land"} if p.is_land or "Land" in types else set()) | ({"legend"} if i in b.legends else set())
+            if not pos.off(p):
+                self.uses += [(i, u) for u in _untaps(tuple(b.rules[i]), False) if u.how in ("tap", "loyalty")]
+        self.src: dict = {}
+        by: dict = {}
+        for s in b.ones:
+            by.setdefault(s.group, []).append(s)
+        for g, ss in by.items():
+            m = 0
+            for s in ss:
+                for u in s.units:
+                    m |= _mask(u)
+            units = (m,) if len(ss[0].units) == 1 else tuple(_mask(u) for u in ss[0].units)
+            self.src[g] = Src(g, units + ((m,) if ss[0].extra else ()), life=max(s.life for s in ss), sac=ss[0].sac,
+                              creature=any(s.creature for s in ss), ones=tuple(ss), net=ss[0].amount,
+                              first=(4 if ss[0].entry == "crew" else 3 if ss[0].rank == (5,) else 2 if ss[0].sac else 1 if ss[0].creature else 0))
+        for t in b.tappers:
+            u = tuple(_mask(x) for x in t.src.units)
+            if t.src.extra:
+                u += (_or(u),)
+            self.src[t.id] = Src(t.id, u, tuple(_mask(p) for p in t.src.cost.pips), t.src.cost.generic, t.src.life, t.src.sac,
+                                 t.creature, big=t, net=t.net)
+        self.order = sorted(self.src.values(), key=lambda s: (s.first, s.life, _SIZE[s.units[0]], s.gid))
+        self.bigs = sorted((s for s in self.order if s.big is not None), key=lambda s: (-s.net, s.gid))
+        self.singles = [s for s in self.order if s.big is None]
+
+    def enter(self, name: str, imprint: str = "") -> tuple["Info", str, bool] | None:
+        """(the board with this card of ours in play, the permanent's id, whether it entered tapped)."""
+        key = (name, imprint)
+        if key not in self.next:
+            from . import win_loops as L
+            base = self.pos.copy()
+            base.hand = (imprint,) if imprint else ()
+            q = L.enter(base, name)
+            if q is None:
+                self.next[key] = None
+            else:
+                p = q.bf[-1]
+                new = "~" + name
+                while any(str(x.id) == new for x in q.bf):
+                    new += "'"
+                q.bf = q.bf[:-1] + [replace(p, id=new)]
+                q._src = None
+                self.next[key] = (Info(q), new, bool(p.tapped))
+        return self.next[key]
+
+
+def _mask(u: Iterable[str]) -> int:
+    m = 0
+    for c in u:
+        m |= BIT.get(c, 0)
+    return m
+
+
+def _or(us: Iterable[int]) -> int:
+    m = 0
+    for u in us:
+        m |= u
+    return m
+
+
+# ---- states ----------------------------------------------------------------------------------------------------------
+
+class State:
+    __slots__ = ("info", "tapped", "sick", "used", "pool", "hand", "gone", "command", "drop", "life", "casts", "main", "steps", "up", "log")
+
+    def copy(self) -> "State":
+        s = State.__new__(State)
+        for k in State.__slots__:
+            setattr(s, k, getattr(self, k))
+        s.up, s.log = self, None
+        return s
+
+    def key(self) -> tuple:
+        return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command))
+
+    def ready(self, s: Src) -> bool:
+        return s.gid not in self.tapped and not (s.creature and s.gid in self.sick) and self.life - s.life > 3
+
+    def have(self) -> int:
+        """The mana there may be: the pool and every source still to be tapped."""
+        return len(self.pool) + sum(s.net for s in self.info.order if s.net > 0 and self.ready(s))
+
+
+@dataclass(frozen=True)
+class Move:
+    """One play. ``untap``: the permanents it untaps (tapped for their mana first). ``big``: the big sources pay first."""
+    kind: str                       # land crack cast search use loyal
+    name: str
+    pick: str = ""                  # a tutor's or a fetch land's card; Chrome Mox's imprint
+    untap: tuple = ()
+    big: bool = False
+    x: int = 0
+    pid: str = ""
+    text: str = ""
+
+    def key(self) -> tuple:
+        """The key of the ``win_loops.LoopAct`` it becomes."""
+        k = {"use": "twiddle", "loyal": "loyalty"}.get(self.kind, self.kind)
+        return ("loop", k, self.name, "", (self.name,) if self.kind == "search" else (self.pick,) if self.pick and self.kind in ("cast", "crack") else ())
+
+
+class U(int):
+    """A unit of mana that remembers its colour (only while a found line is written down)."""
+    made: Any = None                # [colour or ''], shared with the tap that made it
+
+
+@dataclass
+class Tap:
+    src: Src
+    units: list
+    paid: list = field(default_factory=list)
+
+
+def _match(units: list, pips: tuple) -> list | None:
+    """The unit that pays each pip (indices), earlier units first; None when they cannot."""
+    owner: dict = {}
+    mine = [-1] * len(pips)
+
+    def seat(k: int, seen: set) -> bool:
+        for i, u in enumerate(units):
+            if u & pips[k] and i not in seen:
+                seen.add(i)
+                if i not in owner or seat(owner[i], seen):
+                    owner[i] = k
+                    mine[k] = i
+                    return True
+        return False
+    for k in range(len(pips)):
+        if not seat(k, set()):
+            return None
+    return mine
+
+
+def _sort(pool: Iterable) -> list:
+    return sorted(pool, key=lambda u: (u != 32, _SIZE[u], u))
+
+
+class Payer:
+    """Pays one cost in a state (changed). ``log`` (when a line is written down) takes the taps, then what paid."""
+
+    def __init__(self, st: State, busy: Iterable[str], log: list | None) -> None:
+        self.st, self.busy, self.log = st, set(busy), log
+        st.pool = list(st.pool)
+
+    def put(self, s: Src, paid: list) -> list:
+        """Tap a source: its units, now in the pool."""
+        st = self.st
+        st.tapped = st.tapped | {s.gid}
+        st.life -= s.life
+        us: list = list(s.units)
+        if self.log is not None:
+            us = []
+            for u in s.units:
+                x = U(u)
+                x.made = [""]
+                us.append(x)
+            self.log.append(Tap(s, us, paid))
+        st.pool = _sort(st.pool + us)
+        return us
+
+    def tap(self, s: Src, hold: tuple = ()) -> bool:
+        paid: list = []
+        if s.pips or s.generic:
+            singles = [x for x in self.st.info.singles if self.st.ready(x) and x.gid not in self.busy and x.gid != s.gid and x.gid not in hold]
+            if not self.pay(s.pips, s.generic, singles, paid):
+                return False
+        self.put(s, paid)
+        return True
+
+    def pay(self, pips: tuple, generic: int, singles: list, paid: list) -> bool:
+        """From the pool, then from ``singles`` for what the pool lacks."""
+        pool = list(self.st.pool)
+        n = len(pool)
+        if n + len(singles) < len(pips) + generic:
+            return False
+        units = pool + [s.units[0] for s in singles]
+        got = _match(units, pips) if pips else []
+        if got is None:
+            return False
+        used = set(got)
+        rest = [i for i in range(len(units)) if i not in used]
+        if len(rest) < generic:
+            return False
+        for i, p in [(i, pips[k]) for k, i in enumerate(got)] + [(i, 0) for i in rest[:generic]]:
+            x = pool[i] if i < n else self.put(singles[i - n], [])[0]
+            k = next(j for j, y in enumerate(self.st.pool) if (y is x if self.log is not None else y == x))
+            self.st.pool.pop(k)
+            if self.log is not None and p and not x.made[0]:
+                x.made[0] = _COLS[int(x) & p][0]
+            paid.append(x)
+        return True
+
+
+def fund(st: State, pips: tuple, generic: int, big: bool, must: tuple = (), busy: Iterable[str] = (), log: list | None = None) -> bool:
+    """Pay a cost in ``st``: ``must`` is tapped whatever is needed, then the pool pays, then what it lacks is tapped: single
+    sources before the big ones, or the big ones first."""
+    info = st.info
+    if st.have() < len(pips) + generic:
+        return False
+    if not pips and not generic and not must:
+        if log is not None:
+            log.append([])
+        return True
+    pay = Payer(st, busy, log)
+    for g in must:
+        s = info.src.get(g)
+        if s is not None and st.ready(s) and g not in pay.busy:
+            pay.tap(s, must)                    # one that cannot be started is untapped for nothing
+    bigs = [s for s in info.bigs if s.gid not in pay.busy]
+    paid: list = []
+    while True:
+        more = [s for s in bigs if st.ready(s)]
+        if pay.pay(pips, generic, [] if big and more else [s for s in info.singles if st.ready(s) and s.gid not in pay.busy], paid):
+            break
+        s = next((s for s in more if pay.tap(s)), None)
+        if s is None:
+            if not (big and more):
+                return False
+            big = False
+    if log is not None:
+        log.append(paid)
+    return True
+
+
+# ---- the search ------------------------------------------------------------------------------------------------------
+
+class Chain:
+    def __init__(self, pos: Any, banned: Iterable[tuple] = ()) -> None:
+        from . import win_loops as L
+        self.L = L
+        self.pos = pos
+        self.banned = set(banned)
+        self.lib = frozenset(pos.lib)
+        self.memo: dict = {}
+        s = self.start = State.__new__(State)
+        s.info = Info(pos)
+        s.tapped = frozenset(str(p.id) for p in pos.bf if p.tapped)
+        s.sick = frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste")) if not s.info.b.haste else frozenset()
+        s.used = frozenset()
+        s.pool = _sort([BIT[c] for c, n in pos.pool.items() for _ in range(n) if c in BIT])
+        s.hand = tuple(sorted(pos.hand))
+        s.gone = frozenset()
+        s.command = tuple(sorted(pos.command))
+        s.drop = bool(pos.land_drop and pos.main)
+        s.life, s.casts, s.main, s.steps, s.up, s.log = pos.life, (0, 0), bool(pos.main), 0, None, None
+        self.nodes = self.proofs = 0
+
+    # -- cards
+    def card(self, n: str) -> dict:
+        return self.pos.card(n)
+
+    def fact(self, n: str) -> tuple:
+        """(roles, untaps, types, mana value, legendary, makes mana, colours, tutors) of a card."""
+        got = self.memo.get(n)
+        if got is None:
+            c = self.card(n)
+            mana = any(a.tap and a.effect.lower().startswith(("add ", "for each color")) for a in M.abilities(c.get("rules")))
+            got = self.memo[n] = (self.L.roles(c), untaps(c), set(c.get("types") or []), int(c.get("mana_value") or 0),
+                                  "Legendary" in (c.get("supertypes") or []), mana, M.card_colours(c), M.tutors(c))
+        return got
+
+    def cost(self, n: str, x: int = 0) -> tuple:
+        from . import win_search as W
+        k = ("cost", n, x)
+        if k not in self.memo:
+            c = R.parse(W.cost_of(self.pos, n), x)
+            self.memo[k] = (tuple(sorted((_mask(p) for p in c.pips), key=lambda m: _SIZE[m])), c.generic)
+        return self.memo[k]
+
+    def price_of(self, n: str) -> int:
+        c = self.cost(n)
+        return len(c[0]) + c[1]
+
+    def castable(self, st: State, n: str, x: int = 0) -> bool:
+        types, h = self.fact(n)[2], self.pos.hate
+        if not st.main and "Instant" not in types:
+            return False
+        if h.spells_left - st.casts[0] < 1 or (n in st.command and h.hand_only):
+            return False
+        return "Creature" in types or not (h.noncreature_left - st.casts[1] < 1 or self.fact(n)[3] + x > h.mv_cap)
+
+    # -- moves
+    def moves(self, st: State) -> list:
+        info, b = st.info, st.info.b
+        out: list = []
+        hate = self.pos.hate
+        wants = self.wants(st)
+        have = st.have()
+        if st.drop:
+            out += [Move("land", n) for n in sorted(set(st.hand)) if "Land" in self.fact(n)[2]]
+        if not hate.no_search and st.life > 4:
+            for i, name in b.names.items():
+                if i not in st.tapped and i not in info.src and "land" in info.kind[i]:
+                    out += [Move("crack", name, pick=t, pid=i) for t in self.fetches(st, name)]
+        for n in sorted(set(st.hand) | set(st.command)):
+            roles, ups, types, _mv, legend, mana, _cols, tut = self.fact(n)
+            if "Land" in types:
+                continue
+            if tut and not hate.no_search:
+                out += self.tutors(st, n, tut, wants, have)
+            if self.price_of(n) > have or not self.castable(st, n):
+                continue
+            if types & {"Instant", "Sorcery"}:
+                out += [Move("cast", n, untap=t) for u in ups for t in self.targets(st, u, "")]
+            elif roles - {"outlet", "tribute"} or ups or mana or legend or "Creature" in types:
+                out += self.entering(st, "cast", n, ups)
+        if b.search is not None and not hate.no_search and have >= b.search[1].total:
+            p = b.power()
+            for n in wants:
+                if self.fact(n)[4] and self.fact(n)[3] < p:
+                    out += self.entering(st, "search", n, self.fact(n)[1])
+        for i, u in info.uses:
+            if u.how == "tap" and (i in st.tapped or i in st.sick) or u.how == "loyalty" and (i in st.used or not st.main):
+                continue
+            out += [Move("use" if u.how == "tap" else "loyal", b.names[i], untap=t, pid=i, text=u.text) for t in self.targets(st, u, i)]
+        return [m for m in out if m.key() not in self.banned] if self.banned else out
+
+    def entering(self, st: State, kind: str, n: str, ups: tuple) -> list:
+        u = next((u for u in ups if u.how == "enter"), None)
+        picks = [""]
+        if kind == "cast" and "exile a nonartifact, nonland card from your hand" in self.text(n):
+            picks = [x for x in set(st.hand) if x != n and self.fact(x)[6] and not self.fact(x)[2] & {"Land", "Artifact"}]
+            picks = sorted(picks, key=lambda x: (bool(self.fact(x)[0] or self.fact(x)[1] or self.fact(x)[7]), "G" not in self.fact(x)[6], x))[:2]
+        elif kind == "cast" and "discard a land card instead" in self.text(n):
+            picks = [x for x in sorted(set(st.hand)) if "Land" in self.fact(x)[2]][:1]
+        return [m for p in picks for t in (self.targets(st, u, "") or [()]) for m in self.paid_ways(st, Move(kind, n, pick=p, untap=t))]
+
+    def paid_ways(self, st: State, m: Move) -> list:
+        """The big sources last, or first."""
+        return [m, replace(m, big=True)] if any(st.ready(s) for s in st.info.bigs) else [m]
+
+    def text(self, n: str) -> str:
+        k = ("text", n)
+        if k not in self.memo:
+            self.memo[k] = " ".join(str(r) for r in self.card(n).get("rules") or []).lower()
+        return self.memo[k]
+
+    def fetches(self, st: State, name: str) -> list:
+        """The lands a fetch land finds, one for each set of colours."""
+        k = ("fetch", name)
+        if k not in self.memo:
+            m = R.FETCH_RE.search(self.text(name))
+            got: dict = {}
+            if m and "sacrifice" in self.text(name):
+                want = {m.group(1).capitalize(), m.group(2).capitalize()}
+                for n in sorted(self.lib):
+                    c = self.card(n)
+                    if "Land" in (c.get("types") or []) and want & set(c.get("subtypes") or []):
+                        got.setdefault(frozenset(re.findall(r"\{([WUBRG])\}", " ".join(str(r) for r in c.get("rules") or []))), n)
+            self.memo[k] = sorted(got.values())
+        return [n for n in self.memo[k] if n not in st.gone]
+
+    def tutors(self, st: State, n: str, tut: tuple, wants: dict, have: int) -> list:
+        out = []
+        for t in tut:
+            if t.mode != "spell" or t.give or t.difference or t.dest not in ("hand", "battlefield"):
+                continue
+            for x in wants:
+                if not t.finds(self.card(x)):
+                    continue
+                k = self.fact(x)[3] if t.mv == "X" else 0
+                c = self.cost(n, k)
+                if len(c[0]) + c[1] > have or not self.castable(st, n, k):
+                    continue
+                u = next((u for u in self.fact(x)[1] if u.how == "enter"), None) if t.dest == "battlefield" else None
+                for tg in self.targets(st, u, "") or [()]:
+                    out += self.paid_ways(st, Move("cast", n, pick=x, untap=tg, x=k))
+        return out
+
+    def targets(self, st: State, u: Untap | None, me: str) -> list:
+        """What an untap is worth using on: the sources that make the most, and an untapper already used."""
+        if u is None:
+            return []
+        info = st.info
+        worth: dict = {}
+        for s in info.order:
+            if s.gid != me and not s.sac and not (s.creature and s.gid in st.sick and not u.haste):
+                worth[s.gid] = s.net
+        for i, v in info.uses:
+            if v.how == "tap" and i != me and i in st.tapped and i not in st.sick:
+                worth[i] = max(worth.get(i, 0), 1.5)
+        by = sorted(worth, key=lambda i: (-worth[i], i))
+        if len(u.what) == 1:
+            ok = [i for i in by if u.what[0] in info.kind.get(i, ())]
+            return [(i,) for i in ok[:3] if worth[i] > 1 or i == ok[0]]
+        if u.what == ("legend", "legend"):
+            ok = [i for i in by if "legend" in info.kind.get(i, ())][:3]
+            if not ok:
+                return []
+            ok += [i for i in info.b.legends if i != me and i not in ok][:max(0, 2 - len(ok))]
+            return [(a, c) for k, a in enumerate(ok) for c in ok[k + 1:]]
+        got: list = []
+        for w in u.what:
+            i = next((i for i in by if w in info.kind.get(i, ()) and i not in got), None)
+            if i is not None:
+                got.append(i)
+        return [tuple(got)] if got else []
+
+    def wants(self, st: State) -> dict:
+        """The library's cards worth finding from here: name -> why."""
+        k = ("wants", id(st.info), st.gone)
+        if k in self.memo:
+            return self.memo[k]
+        info, b = st.info, st.info.b
+        out: dict = {}
+        cage = self.pos.hate.cage
+        have = self.L.other_colours(info.pos, b.search[0] if b.search else "")
+        grow: dict = {}
+        for n in sorted(self.lib - st.gone):
+            roles, ups, types, mv, legend, _mana, cols, _t = self.fact(n)
+            if cage and "Creature" in types:
+                continue
+            if any(u.how != "spell" for u in ups) or "blinker" in roles and not b.blinkers or "several" in roles or "haste" in roles and not b.haste \
+                    or roles & {"borrower", "wild"} or "bonus" in roles and not b.bonus:
+                out[n] = "part"
+            elif legend and cols - have and "Creature" in types:
+                key = frozenset(cols - have)
+                if key not in grow or mv < self.fact(grow[key])[3]:
+                    grow[key] = n
+        for key in sorted(grow, key=lambda k: (-len(k), sorted(k)))[:3]:
+            out[grow[key]] = "power"
+        self.memo[k] = out
+        return out
+
+    # -- what a move does
+    def play(self, st: State, m: Move, log: list | None = None) -> State | None:
+        q = st.copy()
+        q.steps += 1
+        info = st.info
+        if any(i not in info.kind for i in m.untap):
+            return None                         # a line begun earlier: what it planned to untap is gone
+        if m.kind in ("land", "crack"):
+            if log is not None:
+                log.append([])
+            if m.kind == "crack":
+                if m.pid in q.tapped or m.pick not in self.lib - q.gone:
+                    return None
+                q.tapped, q.gone, q.life = q.tapped | {m.pid}, q.gone | {m.pick}, q.life - 1
+                return self._enter(q, m, m.pick, "")
+            if m.name not in q.hand or not q.drop:
+                return None
+            q.hand, q.drop = _less(q.hand, m.name), False
+            return self._enter(q, m, m.name, "")
+        if m.kind in ("use", "loyal"):
+            if m.pid not in info.kind or m.kind == "use" and (m.pid in q.tapped or m.pid in q.sick) or m.kind == "loyal" and m.pid in q.used:
+                return None
+            if not fund(q, (), 0, m.big, must=m.untap, busy=(m.pid,), log=log):
+                return None
+            if m.kind == "use":
+                q.tapped = q.tapped | {m.pid}
+            else:
+                q.used = q.used | {m.pid}
+            q.tapped = q.tapped - set(m.untap)
+            return q
+        if m.kind == "search":
+            if info.b.search is None or m.name not in self.lib - q.gone or self.fact(m.name)[3] >= info.b.power():
+                return None
+            cost = info.b.search[1]
+            pips, g = tuple(_mask(p) for p in cost.pips), cost.generic
+            if info.b.wild:
+                pips, g = (), g + len(pips)
+        else:
+            if m.name in q.hand:
+                q.hand = _less(q.hand, m.name)
+            elif m.name in q.command:
+                q.command = tuple(c for c in q.command if c != m.name)
+            else:
+                return None
+            pips, g = self.cost(m.name, m.x)
+            q.casts = (q.casts[0] + 1, q.casts[1] + ("Creature" not in self.fact(m.name)[2]))
+        if not fund(q, pips, g, m.big, must=m.untap, log=log):
+            return None
+        if m.kind == "search":
+            q.gone = q.gone | {m.name}
+            return self._enter(q, m, m.name, "")
+        if self.fact(m.name)[7] and m.pick:
+            t = next((t for t in self.fact(m.name)[7] if t.mode == "spell" and t.finds(self.card(m.pick))), None)
+            if t is None or m.pick not in self.lib - q.gone:
+                return None
+            q.gone = q.gone | {m.pick}
+            if t.dest == "battlefield":
+                return self._enter(q, m, m.pick, "")
+            q.hand = tuple(sorted(q.hand + (m.pick,)))
+            return q
+        if self.fact(m.name)[2] & {"Instant", "Sorcery"}:
+            q.tapped = q.tapped - set(m.untap)
+            return q
+        if m.pick:
+            if m.pick not in q.hand:
+                return None
+            q.hand = _less(q.hand, m.pick)
+        return self._enter(q, m, m.name, m.pick)
+
+    def _enter(self, q: State, m: Move, name: str, imprint: str) -> State | None:
+        got = q.info.enter(name, imprint)
+        if got is None:
+            return None
+        q.info, new, tapped = got
+        if tapped:
+            q.tapped = q.tapped | {new}
+        if q.info.b.haste:
+            q.sick = frozenset()
+        elif "creature" in q.info.kind[new]:
+            q.sick = q.sick | {new}
+        if m.untap:
+            q.tapped = q.tapped - set(m.untap)
+            if any(u.haste for u in self.fact(name)[1]):
+                q.sick = q.sick - set(m.untap)
+        return q
+
+    # -- how far a state is from an engine
+    def price(self, st: State, role: str) -> float:
+        """Mana a card of this role costs us from here (9 when nothing finds it)."""
+        p = st.info.b.power()
+        k = ("price", role, st.hand, st.gone, p, st.command)
+        if k not in self.memo:
+            best, tutor = 9.0, False
+            for n in set(st.hand) | set(st.command):
+                f = self.fact(n)
+                if role in f[0]:
+                    best = min(best, self.price_of(n))
+                tutor = tutor or any(t.mode == "spell" for t in f[7])
+            for n in self.lib - st.gone:
+                f = self.fact(n)
+                if role in f[0]:
+                    if f[4] and p:
+                        best = min(best, 5.0 if p > f[3] else 7.0)
+                    if tutor:
+                        best = min(best, f[3] + 2.0)
+            self.memo[k] = best
+        return self.memo[k]
+
+    def far(self, st: State) -> float:
+        info, b = st.info, st.info.b
+        have = st.have()
+        more = 0.0 if b.search is not None else \
+            min([self.price_of(n) for n in st.command + st.hand if "search" in self.fact(n)[0]] or [9])
+        usable = [s for s in info.bigs if not (s.creature and s.gid in st.sick)]
+        parts, mana = 0, 3.0
+        if not b.blinkers:
+            parts, mana = parts + 1, mana + self.price(st, "blinker")
+        if not b.untappers and not (b.haste and any(s.creature and s.net > 3 for s in info.bigs)):
+            parts, mana = parts + 1, mana + min(self.price(st, "untapper"), self.price(st, "haste") if any(s.creature for s in info.bigs) else 9)
+        if not any(s.net > 3 for s in usable):
+            parts, mana = parts + 1, mana + self.price(st, "several")
+        blink = 2.0 * parts + 0.4 * max(0.0, mana + more - have)
+        parts, mana = 0, 0.0
+        for _ in range(max(0, 2 - len([i for i in b.twiddlers if i not in st.sick]))):
+            parts, mana = parts + 1, mana + self.price(st, "borrower" if b.twiddlers else "twiddler")
+        if not b.crew and not any(s.creature and s.net > 0 and "legend" in info.kind[s.gid] for s in usable):
+            parts, mana = parts + 1, mana + self.price(st, "several")
+        pair = 2.0 * parts + 0.4 * max(0.0, mana + more - have)
+        return min(blink, pair) + (0.8 if more else 0.0) - 0.04 * min(have, 20)
+
+    def engine_ready(self, st: State) -> bool:
+        """An engine is in play and the mana to start it may be there."""
+        for _n, kind, t, who, _x in st.info.b.engines:
+            if t is not None and t.id in st.sick:
+                continue
+            if kind == "twiddle":
+                if not any(i in st.sick for i in who):
+                    return True
+            elif st.have() >= who[1].total:
+                return True
+        return False
+
+    def run(self, max_states: int) -> tuple[Any, list] | None:
+        heap: list = [(self.far(self.start), 0, self.start)]
+        seen: set = set()
+        pushed = 0
+        while heap and self.nodes < max_states:
+            _f, _i, st = heapq.heappop(heap)
+            k = st.key()
+            if k in seen:
+                continue
+            seen.add(k)
+            self.nodes += 1
+            if self.proofs < MAX_PROOFS and self.engine_ready(st):
+                self.proofs += 1
+                line = _line(st)
+                got = self.prove(line)
+                if got is not None:
+                    return got, line
+            if st.steps >= MAX_STEPS:
+                continue
+            for m in self.moves(st):
+                q = self.play(st, m)
+                if q is None or q.life < 4 or q.key() in seen:
+                    continue
+                q.log = m
+                pushed += 1
+                heapq.heappush(heap, (self.far(q) + 0.3 * q.steps, pushed, q))
+        return None
+
+    # -- the proof
+    def write(self, line: list) -> tuple[list, list] | None:
+        """The line's payments with every unit's colour settled by what it pays, or None when a play is not possible."""
+        st = self.start.copy()
+        st.steps, st.pool = 0, [_old(u) for u in st.pool]
+        logs, states = [], [st]
+        for m in line:
+            log: list = []
+            st = self.play(st, m, log)
+            if st is None:
+                return None
+            logs.append(log)
+            states.append(st)
+        return logs, states
+
+    def prove(self, line: list) -> Any:
+        L = self.L
+        for damage in (True, False):
+            got = self.write(line)
+            if got is None:
+                return None
+            logs, states = got
+            sim = L.Sim(self.pos, damage)
+            sim.b = self.start.info.b
+            end = sim.copy()
+            end.b, end.hand, end.lib = states[-1].info.b, states[-1].hand, self.lib - states[-1].gone
+            self._colours(logs, states, end.reserve(end.outlet()[1]))
+            if not all(self._act(sim, m, log, a, z) for m, log, a, z in zip(line, logs, states, states[1:])):
+                continue
+            plan = L._run(sim)
+            if plan is not None and not any(a.key in self.banned for a in plan.acts):
+                return plan
+        return None
+
+    @staticmethod
+    def _colours(logs: list, states: list, res: Counter) -> None:
+        """What no payment asked a colour of: the mana left over takes what the kill wants first."""
+        have = Counter(u.made[0] for u in states[-1].pool if u.made[0])
+        for u in states[-1].pool:
+            if not u.made[0]:
+                u.made[0] = max(_COLS[int(u)], key=lambda c: (res[c] - have[c], c == "G"))
+                have[u.made[0]] += 1
+        for log in logs:
+            for t in log:
+                for u in (t.units if isinstance(t, Tap) else t):
+                    u.made[0] = u.made[0] or _COLS[int(u)][0]
+
+    def _act(self, sim: Any, m: Move, log: list, a: State, z: State) -> bool:
+        """One move on the Sim: each tap an action of its own, then the play paid from the pool."""
+        L = self.L
+        if not all(_tap(L, sim, t) for t in log[:-1]):
+            return False
+        words = _spend(sim, [u.made[0] for u in log[-1]], m.kind == "search")
+        if words is None:
+            return False
+        sig = sim.sig(words)
+        names = a.info.b.names
+        up = m.untap[0] if len(m.untap) == 1 else ""
+        if m.kind in ("use", "loyal"):
+            act = L.LoopAct("twiddle" if m.kind == "use" else "loyalty", m.pid, m.name, text=m.text, targets=m.untap,
+                            untap_name=" and ".join(names[i] for i in m.untap))
+        elif m.kind == "search":
+            act = L.LoopAct("search", a.info.b.search[0], names[a.info.b.search[0]], words=words, text="search your library for a legendary",
+                            picks=(m.name,), untap=up, untap_name=names.get(up, ""))
+        elif m.kind == "crack":
+            act = L.LoopAct("crack", m.pid, m.name, picks=(m.pick,))
+        else:
+            act = L.LoopAct(m.kind, "", m.name, words=words, picks=(m.pick,) if m.pick else (), x=m.x, untap=up, untap_name=names.get(up, ""))
+        sim.b, sim.hand, sim.lib = z.info.b, z.hand, self.lib - z.gone
+        sim.lib_size = self.pos.lib_size - len(z.gone)
+        sim.command = {n: c for n, c in sim.command.items() if n in z.command}
+        sim.tapped, sim.sick, sim.land_drop, sim.life = set(z.tapped), set(z.sick), z.drop, z.life
+        if len(sim.items) > 1 and not sim.b.wild:
+            sim.items = [sim.tot]
+        sim.record(act, sig)
+        return True
+
+
+def _less(hand: tuple, name: str) -> tuple:
+    k = hand.index(name)
+    return hand[:k] + hand[k + 1:]
+
+
+def _old(u: int) -> U:
+    x = U(u)
+    x.made = [_COLS[int(u)][0]]
+    return x
+
+
+def _line(st: State) -> list:
+    out = []
+    while st.up is not None:
+        out.append(st.log)
+        st = st.up
+    return out[::-1]
+
+
+def _tap(L: Any, sim: Any, t: Tap) -> bool:
+    s = t.src
+    if s.big is None:
+        c = t.units[0].made[0]
+        one = next((o for o in sorted(s.ones, key=lambda o: (o.life, len(o.colours))) if c in o.colours), None)
+        if one is None:
+            return False
+        sim.one(one, c)
+        return True
+    made = Counter(u.made[0] for u in t.units)
+    if s.big.src.prompt and len(made) > 1:
+        return False                            # one colour for all of it
+    words = _spend(sim, [u.made[0] for u in t.paid], s.creature)
+    if words is None:
+        return False
+    sig = sim.sig(words)
+    sim.tapped.add(s.gid)
+    sim.life -= s.life
+    sim.add(made)
+    sim.record(L.LoopAct("tap", s.big.id, s.big.name, words=words, text=L._wanted(s.big.line), split=dict(made),
+                         colour=max(sorted(made), key=lambda c: made[c]) if made else ""), sig)
+    return True
+
+
+def _spend(sim: Any, words: list, creature: bool) -> list | None:
+    """These colours leave the pool; under Agatha's Soul Cauldron a creature's ability takes the oldest mana instead."""
+    if not words:
+        return []
+    if sim.b.wild and creature:
+        return sim.pay(R.Cost((), len(words)), True)
+    if Counter(words) - sim.tot:
+        return None
+    for c in words:
+        sim._drop(c)
+    return list(words)
+
+
+# ---- the plan ----------------------------------------------------------------------------------------------------------
+
+def find(pos: Any, banned: Iterable[tuple] = (), max_states: int | None = None, last: dict | None = None) -> Any:
+    """A ``win_loops.LoopPlan`` through an untap chain, or None. ``last``: where the seat's last line is kept; what is left
+    of it is tried first, so a line begun is not lost to the search's bound."""
+    if not pos.main and not any(M.legend_search(pos.rules(p)) for p in pos.bf):
+        return None
+    ch = Chain(pos, banned)
+    key = ("chain", pos.name)
+    line = (last or {}).get(key)
+    for k in range(len(line) + 1 if line else 0):
+        rest = [_there(ch, m) for m in line[k:]]
+        if any(m.key() in ch.banned for m in rest):
+            continue
+        got = ch.prove(rest)
+        if got is not None:
+            last[key] = rest
+            return got
+    if line:
+        del last[key]
+    got = ch.run(max_states if max_states is not None else MAX_STATES if pos.main else MAX_STATES_AWAY)
+    if got is None:
+        return None
+    plan, line = got
+    plan.nodes = ch.nodes
+    if last is not None:
+        last[key] = line
+    return plan
+
+
+def _there(ch: Chain, m: Move) -> Move:
+    """A move of a line begun earlier, the permanents it planned (~name) now the real ones."""
+    ids: dict = {}
+    for i, n in ch.start.info.b.names.items():
+        ids.setdefault("~" + n, i)
+    return replace(m, untap=tuple(ids.get(i, i) for i in m.untap), pid=ids.get(m.pid, m.pid))
+
+
+__all__ = ["find", "untaps", "Untap", "Chain"]
