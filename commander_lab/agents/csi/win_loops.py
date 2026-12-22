@@ -377,7 +377,8 @@ class Sim:
         self.sick = {str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste")} \
             if not self.b.haste else set()
         self.life = pos.life
-        opps = [o for o in pos.opps if getattr(o, "alive", True) and o.life > 0]
+        # an opponent with protection from everything is not reached by damage and cannot be a target: its kill waits
+        opps = [o for o in pos.opps if getattr(o, "alive", True) and o.life > 0 and o.name not in pos.shield]
         self.lives = max((int(o.life) for o in opps), default=0)
         self.libs = {o.name: int(o.library_size) + 1 for o in opps}
         self.lib_size = pos.lib_size
@@ -1131,14 +1132,17 @@ ENGINE_ROLES = ("blinker", "untapper", "haste", "several", "search", "twiddler",
 
 def solve(pos: Any, banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES) -> LoopPlan | None:
     """The actions that win from this position, or None: an engine in play is turned until the kill is paid for; without
-    one, the openings that put one together are tried, shortest first. ``banned``: actions the engine refused."""
-    if pos.hate.unknown or pos.shield:
+    one, the openings that put one together are tried, shortest first. ``banned``: actions the engine refused. An opponent out
+    of reach (The One Ring) makes it no win: None, unless ``pos.partial`` asks for the kill of the others (sis_ahead)."""
+    if pos.hate.unknown or pos.shield and not getattr(pos, "partial", False):
         return None
     banned = set(banned)
     plan = _solve(pos, banned, max_nodes)
     if plan is None:
         from . import win_chain
         plan = win_chain.find(pos, banned, last=_ROLES)
+    if plan is not None and pos.shield:
+        plan.why = f"not yet a win, {' and '.join(sorted(pos.shield))} cannot be reached this turn: the others die; {plan.why}"
     return plan
 
 

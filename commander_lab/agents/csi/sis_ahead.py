@@ -1,0 +1,399 @@
+"""Sisay's turns to the win, planned with the win search's own cards and mana (win_chain.Chain.ahead).
+
+``sisay_dev.search`` counts units of mana and knows five plan cards. Rounds tr-r10b and tr-r11 lost turns to what it leaves
+out: Kinnan's extra mana, Selvala, Chrome Mox and Mox Amber, mana creatures, planeswalkers that untap, a tutor as a plan step
+(Green Sun's Zenith never cast, Demonic Tutor for the wrong piece), Gaea's Cradle played with no creature. Here the plays of
+this turn and the next ones are searched on the exact board, with no draw counted, and the kill of the last turn is proved
+by the win search. The line is taken when it wins no later than sisay_dev's own plan. Every play is sent as the win search
+sends it (taps named one by one, then paid from the pool), so the colours are the ones the line was proved with.
+
+What the line leaves over may be spent on anything that keeps it: a cast after which the line no longer holds is vetoed, so
+a value enchantment never costs a turn. An opponent with protection from everything (The One Ring) makes a kill no win and
+the win search says so; the engine is still turned here on the opponents it reaches.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from ..generalist.core import Context, choice_key
+from . import win_chain, win_loops
+
+MEM = "sis_ahead"
+TURNS = 3                       # how many turns after this one are looked at
+MAX_STATES = 1000               # positions a search may look at (a count, so replays repeat exactly)
+EACH = 250                      # each card Chrome Mox may exile
+SCORE = 62.0                    # just above sisay_dev's own steps
+
+
+def position(ctx: Context) -> Any:
+    """The win search's reading of the board, the pool in the order it was made."""
+    from . import win_search
+    from .specialist import _commander_cost
+    deck = getattr(ctx, "csi_deck", None)
+    if not deck or ctx.catalogue is None:
+        return None
+    p = win_search.position(ctx, deck[0], deck[1], commander_cost=_commander_cost, goldfish=bool(ctx.p("csi_goldfish", 0)))
+    p.items = win_loops.track((ctx.memory.__dict__.get("csi_pool_items") or (None, None))[1], p.pool)
+    p.partial = True
+    p.precombat = bool(ctx.view.my_turn and ctx.view.is_main_phase and ctx.view.precombat)
+    return p
+
+
+def memory(ctx: Context) -> dict:
+    return ctx.memory.__dict__.setdefault(MEM, {"turn": None, "line": None, "act": None, "sig": None, "banned": set(), "none": None})
+
+
+def _sig(p: Any) -> tuple:
+    return (tuple(sorted((str(x.id), bool(x.tapped)) for x in p.bf)), tuple(sorted(p.hand)), tuple(sorted(p.pool.items())), p.lib_size,
+            bool(p.land_drop), tuple(sorted(p.command)))
+
+
+def turns_of(line: list) -> int:
+    return sum(m.kind == "turn" for m in line)
+
+
+def _follow(mem: dict, ch: win_chain.Chain) -> list | None:
+    """What is left of the line begun, if it still holds: the plays already made fall off its front."""
+    line = mem["line"] or []
+    end = next((i for i, m in enumerate(line) if m.kind in win_chain.LATER), None)
+    if end is not None and line[end].kind == "attack" and not getattr(ch.pos, "precombat", False):
+        line = line[end + 1:]                   # the attack is over
+        end = next((i for i, m in enumerate(line) if m.kind in win_chain.LATER), None)
+    for k in range((end if end is not None else len(line)) + 1):
+        rest = [win_chain._there(ch, m) for m in line[k:]]
+        if rest and not any(m.key() in ch.banned for m in rest) and ch.holds(rest):
+            return rest
+    return None
+
+
+def plan(ctx: Context, pos: Any) -> tuple[win_chain.Chain, list | None]:
+    """The line from here (moves, a ``turn`` between two turns), or None."""
+    mem = memory(ctx)
+    if mem["turn"] != ctx.view.turn:
+        line = mem["line"] or []
+        cut = next((i for i, m in enumerate(line) if m.kind == "turn"), None)
+        mem.update(turn=ctx.view.turn, act=None, sig=None, banned=set(), none=None, new=True,
+                   line=line[cut + 1:] if cut is not None else None)
+    sig = _sig(pos)
+    if mem["act"] is not None and mem["sig"] == sig:
+        mem["banned"].add(mem["act"].key)       # sent, and nothing changed: the engine undid it; not again this turn
+        mem["none"] = None
+    mem["act"] = None
+    ch = win_chain.Chain(pos, mem["banned"])
+    line = _follow(mem, ch)
+    if line is None or mem.pop("new", False) and turns_of(line):
+        if mem["none"] != sig:                  # a card drawn may be sooner than the line begun
+            best = win_chain.Chain(pos, mem["banned"]).ahead(TURNS if line is None else turns_of(line) - 1, MAX_STATES)
+            if best is not None:
+                line = best
+            elif line is None:
+                mem["none"] = sig
+    if line is not None:
+        line = _sooner(ch, _land_first(ch, line))
+    mem["line"], mem["sig"] = line, sig
+    return ch, line
+
+
+def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
+    """(recommendations, whether they are the plan for this decision). ``turns``: how many turns sisay_dev's own plan needs
+    (None: it has none)."""
+    pos = position(ctx)
+    if pos is None or not pos.main or pos.hate.unknown:
+        return [], False
+    if pos.shield:
+        got = win_loops.solve(pos, memory(ctx)["banned"])
+        if got is not None:
+            return _send(spec, ctx, pos, got.acts, got.why), True
+    ch, line = plan(ctx, pos)
+    if line is None or turns is not None and turns < turns_of(line):
+        memory(ctx)["line"] = None
+        return [], False
+    why = describe(line)
+    if line[0].kind not in win_chain.LATER:
+        acts = ch.acts(line)
+        out = _send(spec, ctx, pos, acts, why) if acts else []
+        if out:
+            return out, True
+        memory(ctx)["banned"].add(line[0].key())
+        memory(ctx)["line"] = None
+        return [], False
+    return _spare(spec, ctx, ch, line, why), False
+
+
+def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:
+    """The first play: with an exact payment naming the line's own sources when they are all it needs, else its first tap."""
+    from .sisay_dev import MEM as DEV, SISAY, intent
+    n = next((i for i, a in enumerate(acts) if a.kind != "tap"), None)
+    act, action, colours = None, None, []
+    if n:
+        got = _direct(ctx, pos, acts[n], [a.pid for a in acts[:n]])
+        if got is not None:
+            act, (action, colours) = acts[n], got
+    if action is None:
+        act = acts[0]
+        action = win_loops.action(ctx, act)
+    if action is None:
+        return []
+    act.done.clear()
+    memory(ctx).update(act=act, sig=_sig(pos))
+    ctx.memory.__dict__["csi_pool_items"] = ((ctx.view.turn, ctx.view.step, ctx.view.me.name), pos.items)
+    kw = {}
+    dev = ctx.memory.__dict__.setdefault(DEV, {})
+    dev["colours"] = colours
+    if colours or act.kind == "search":
+        dev["pay_step"] = dev.get("pay_step", 0) + 1
+        kw["combo_intent"] = dict(intent(act.name, "search your library" if act.kind == "search" else "", targets=list(act.picks)), by=DEV,
+                                  step=dev["pay_step"])
+    rec = dict(record(memory(ctx).get("line") or []), ahead=why, act=act.label(), mana_plan=action.get("mana_plan"))
+    memory(ctx)["record"] = ctx.sisay_dev = rec  # type: ignore[attr-defined]   (the decision's plan JSON, player.py)
+    label = "land drop first: " + act.name if act.kind == "land" else act.label()
+    return [spec.rec(action, SCORE, f"sisay dev: {label} ({why})", csi_level=5, **kw)]
+
+
+def _direct(ctx: Context, pos: Any, act: Any, taps: list) -> tuple[dict, list] | None:
+    """(the action with a mana_plan of exactly these permanents, the colours their prompts are answered with), or None: a tap
+    is made for its untap, X is announced, or the shared payer does not need every one of them."""
+    from . import resources, win_search
+    if act.kind not in ("cast", "search") or act.x or act.untap or len(set(taps)) < len(taps):
+        return None
+    wild = act.kind == "search" and any(p.name == "Agatha's Soul Cauldron" for p in pos.bf)
+    cost = "{W}{U}{B}{R}{G}" if act.kind == "search" else win_search.cost_of(pos, act.name)
+    others = [str(p.id) for p in pos.bf if str(p.id) not in taps]
+    p = resources.pay(cost, resources.read(ctx, exclude=others), resources.floating(ctx), ability=act.kind == "search",
+                      legendary="Legendary" in (pos.card(act.name).get("supertypes") or []), any_colour=wild)
+    plan = resources.plan_of(p) if p is not None else None
+    if not plan or {str(t.id) for t, _c in p.taps} != set(taps):
+        return None
+    bad = (ctx.memory.__dict__.get("sisay_dev") or {}).get("bad_plans") or []
+    action = win_loops.action(ctx, act)
+    if action is None or plan in bad:
+        return None
+    return {"choice": action["choice"], "mana_plan": plan}, list(p.colours)
+
+
+def _land_first(ch: win_chain.Chain, line: list) -> list:
+    """The line with this turn's land played first when it holds that way too: nothing later in the turn is lost by it."""
+    end = next((i for i, m in enumerate(line) if m.kind in win_chain.LATER), len(line))
+    k = next((i for i, m in enumerate(line[:end]) if m.kind == "land"), 0)
+    if k:
+        first = [line[k]] + line[:k] + line[k + 1:]
+        if ch.holds(first):
+            return first
+    return line
+
+
+def _sooner(ch: win_chain.Chain, line: list) -> list:
+    """Mana left at the end of a turn buys a later play of the line now, when the line holds that way: before any value play."""
+    if line[0].kind != "turn":
+        return line
+    seen = set()
+    for k, m in enumerate(line):
+        if m.kind not in ("cast", "search", "land") or (m.kind, m.name) in seen or m.kind == "land" and not ch.start.drop:
+            continue
+        seen.add((m.kind, m.name))
+        now = replace(m, untap=()) if m.untap else m
+        q = ch.play(ch.start, now)
+        if q is not None and ch.holds([now] + line[:k] + line[k + 1:]):
+            return [now] + line[:k] + line[k + 1:]
+    b = ch.start.info.b
+    if b.search is not None and not ch.pos.hate.no_search and ch.start.have() >= b.search[1].total:
+        for n in ch.wants(ch.start):            # a search left over: another part, when the line does not need it later
+            now = win_chain.Move("search", n)
+            if ch.fact(n)[4] and now.key() not in ch.banned and ch.play(ch.start, now) is not None and ch.holds([now] + line):
+                return [now] + line
+    return line
+
+
+def _spare(spec: Any, ctx: Context, ch: win_chain.Chain, line: list, why: str) -> list:
+    """The line has nothing more for this turn: a cast it does not survive is not made."""
+    from .sisay_dev import SISAY
+    out = []
+    for c in ctx.choices:
+        name = str(c.get("name") or "")
+        if c.get("action") == "activate" and (line[0].kind == "attack" or name == SISAY):
+            out.append(spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: {name} waits ({why})", csi_level=4))
+        if c.get("action") not in ("cast", "land"):
+            continue
+        kind = c["action"]
+        used = any(m.name == name or m.pick == name and m.kind == "cast" for m in line)
+        if kind == "cast" and not used and ch.castable(ch.start, name) and "Land" not in ch.fact(name)[2]:
+            used = not ch.holds([win_chain.Move("cast", name)] + line)
+        if used:
+            out.append(spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: {name} would cost the line ({why})", csi_level=4))
+    return out
+
+
+def record(line: list) -> dict:
+    """The line in the shape of sisay_dev.Plan.record."""
+    t, steps = 0, []
+    for m in line:
+        if m.kind == "turn":
+            t += 1
+        elif m.kind not in ("land", "crack"):
+            steps.append((t, "fetch" if m.kind == "search" else m.kind, m.name))
+    first = steps[0] if steps else None
+    return {"goal": bool(line), "next": (f"{first[1]} {first[2]}".strip() + ("" if first[0] == 0 else f" (turn +{first[0]})")) if first else None,
+            "steps": [f"+{t} {k} {n}".strip() for t, k, n in steps], "turns_to_loop": turns_of(line)}
+
+
+def describe(line: list) -> str:
+    n = turns_of(line)
+    words = []
+    for m in line[:9]:
+        words.append("next turn" if m.kind == "turn" else "attack" if m.kind == "attack" else f"{m.kind} {m.name}" + (f" for {m.pick}" if m.pick else ""))
+    return (f"wins in {n} turn(s): " if n else "wins this turn: ") + "; ".join(words) + (" ..." if len(line) > 9 else "")
+
+
+def answer(spec: Any, ctx: Context) -> list:
+    """A prompt our last play raised."""
+    mem = ctx.memory.__dict__.get(MEM) or {}
+    act = mem.get("act")
+    if act is None or mem.get("turn") != ctx.view.turn or act.kind == "tap" and ctx.view.stack:
+        return []                               # a tap of ours is made with an empty stack: this one pays for something else
+    got = win_loops.answer(ctx, act, position(ctx))
+    if got is not None and mem.get("record"):
+        ctx.sisay_dev = mem["record"]  # type: ignore[attr-defined]
+    return [spec.rec(got[0], 460.0, f"sisay dev: {got[1]} ({act.label()})", csi_level=3)] if got is not None else []
+
+
+# ---- a card to find, or to give up ------------------------------------------------------------------------------------------
+
+def _values(ctx: Context, pos: Any, names: list, made: Any) -> dict:
+    """name -> the turns to the win from the board ``made(name)`` gives (99: none in sight), a bounded look each."""
+    out = {}
+    for n in names:
+        q = made(n)
+        line = win_chain.Chain(q).ahead(TURNS, EACH) if q is not None else None
+        out[n] = 99 if line is None else turns_of(line)
+    return out
+
+
+def _reach(pos: Any, extra: str) -> int:
+    """How many spells in hand (the commander too) find all their colours with ``extra`` and our lands in play."""
+    best = 0
+    q = pos.copy()
+    for n in [n for n in q.hand if "Land" in (pos.card(n).get("types") or [])]:
+        q = win_loops.enter(q, n) or q
+    ch = win_chain.Chain(q)
+    pay = _imprints(ch, extra) or [""]
+    for x in pay:
+        got = ch.start.info.enter(extra, x)
+        if got is None:
+            continue
+        cols = win_chain._or(u for s in got[0].src.values() if not s.sac for u in s.units)      # once is not a colour
+        rest = [n for n in list(q.hand) + list(q.command) if n not in (x, extra) and "Land" not in ch.fact(n)[2]]
+        best = max(best, sum(all(m & cols for m in ch.cost(n)[0]) for n in rest))
+    return best
+
+
+def _imprints(ch: win_chain.Chain, card: str) -> list:
+    if "exile a nonartifact, nonland card from your hand" not in ch.text(card):
+        return []
+    return [x for x in sorted(set(ch.start.hand)) if x != card and ch.fact(x)[6] and not ch.fact(x)[2] & {"Land", "Artifact"}]
+
+
+def tutor_pick(spec: Any, ctx: Context) -> list:
+    """What a tutor of ours finds when no line named it: the card that wins soonest; with no win in sight, a source of a colour
+    our hand waits for before any other mana (tr-r11 seen-04: Mana Vault for a hand of green cards and no green land)."""
+    from ..generalist.specialists import pending_source
+    from .sisay_dev import SISAY
+    name = pending_source(ctx) or ""
+    pos = position(ctx) if name and name != SISAY else None
+    if pos is None:
+        return []
+    top = win_chain.top_tutor(pos.card(name))
+    found = [t for t in win_chain.M.tutors(pos.card(name)) if t.mode == "spell"]
+    if top is None and not found:
+        return []
+    offered = {str(c.get("name")): c for c in ctx.choices if str(c.get("name")) in pos.lib}
+    ch = win_chain.Chain(pos)
+    if len(offered) < 2 or not found and not top and top != ():
+        return []
+    onto = bool(found) and found[0].dest == "battlefield"
+    mana = [n for n in sorted(offered) if ch.fact(n)[5] and "Land" not in ch.fact(n)[2] and ch.price_of(n) <= 3]
+    # the tutor as if still in hand and free: the search says what it is for
+    q = pos.copy()
+    q.hand, q.main = tuple(pos.hand) + (name,), pos.main or not {"Instant"} & ch.fact(name)[2]
+    free = win_chain.Chain(q)
+    for x in range(12):
+        free.memo[("cost", name, x)] = ((), 0)
+    line = free.ahead(TURNS, MAX_STATES) or []
+    best = next((m.pick for m in line if m.name == name and m.pick in offered), None)
+    why = describe([m for m in line if m.name != name]) if best is not None else ""
+    if not why:
+        base = _reach(pos, "Sol Ring") if pos.card("Sol Ring") else 0
+        reach = {n: _reach(pos, n) for n in mana}
+        best = max(mana, key=lambda n: (reach[n] > base, -ch.price_of(n), reach[n], n), default=None)
+        if best is None or onto or reach[best] <= base:
+            return []
+        why = "the colour our hand waits for"
+    return [spec.rec({"choice": choice_key(offered[best])}, 455.0, f"sisay dev: {name} finds {best}: {why}", csi_level=3)]
+
+
+def _keep_rank(ch: win_chain.Chain, n: str) -> tuple:
+    """How much we want to keep a card of our hand, least first: nothing for our win, a legend, a part, a tutor, the loop's."""
+    from . import sisay_dev as sd
+    roles, ups, types, mv, legend, mana, _c, tut = ch.fact(n)
+    tutor = bool(tut) or win_chain.top_tutor(ch.card(n)) is not None
+    return (4 if n in sd.LOOP + (sd.SELVALA, sd.BLOOM) else 3 if tutor else 2 if ups or roles else 1 if legend or mana else 0, -mv, n)
+
+
+def imprint(spec: Any, ctx: Context) -> list:
+    """Chrome Mox's prompt also lists cards that are not in our hand (tr-r10b seen-07 and seen-08 exiled one of those and the
+    Mox stayed dead): only a card of our hand, the one that wins soonest, else the one we miss least."""
+    from ..generalist.specialists import pending_source
+    low = (ctx.req.message or "").lower()
+    if "nonartifact, nonland card" not in low or pending_source(ctx) != "Chrome Mox":
+        return []
+    hand = {str(h.id): h.name for h in ctx.view.hand}
+    ours = {str(c.get("name")): c for c in ctx.choices if str(c.get("id")) in hand}
+    pos = position(ctx)
+    if pos is None or not ours:
+        return []
+    if not pos.goldfish:                        # an answer in hand has its worth here: the usual ranking, of our hand only
+        return [spec.rec({"choice": choice_key(c)}, -1000.0, "sisay dev: not a card of our hand", csi_level=3)
+                for c in ctx.choices if str(c.get("id")) not in hand]
+    ch = win_chain.Chain(pos)
+    mox = next((p for p in pos.bf if p.name == "Chrome Mox" and "[imprinted card" not in " ".join(pos.rules(p)).lower()), None)
+
+    def made(n: str) -> Any:
+        q = pos.copy()
+        if mox is not None:
+            q.bf = [p for p in q.bf if p is not mox]
+        q.hand = (n,)
+        q = win_loops.enter(q, "Chrome Mox")
+        if q is not None:
+            q.hand = win_chain._less(tuple(pos.hand), n)
+        return q
+    worth = _values(ctx, pos, sorted(ours), made) if len(ours) > 1 else {}
+    best = min(ours, key=lambda n: (worth.get(n, 99), _keep_rank(ch, n)))
+    return [spec.rec({"choice": choice_key(c)}, 455.0 if n == best else -1000.0, f"sisay dev: Chrome Mox imprints {best}, a card of our hand", csi_level=3)
+            for n, c in ours.items()]
+
+
+def hold_mox(spec: Any, ctx: Context) -> list:
+    """Chrome Mox is kept while the only cards it could imprint are the loop's own."""
+    c = next((c for c in ctx.choices if c.get("name") == "Chrome Mox" and c.get("action") == "cast"), None)
+    pos = position(ctx) if c is not None else None
+    if pos is None:
+        return []
+    ch = win_chain.Chain(pos)
+    can = _imprints(ch, "Chrome Mox")
+    if can and any(_keep_rank(ch, n)[0] < 4 for n in can):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -100.0, "sisay dev: Chrome Mox waits: nothing in hand should be exiled for it", csi_level=4)]
+
+
+def own_stack(spec: Any, ctx: Context) -> list:
+    """Our main phase with only our own spells and abilities on the stack: they resolve first. tr-r11 fresh-02 cast a tutor with
+    the mana Sisay waited for while the fetch land's search was still on the stack; tr-r10b seen-02 activated Sisay there."""
+    from .specialist import _ours_item
+    if not ctx.view.stack or not ctx.view.is_main_phase or not all(_ours_item(ctx, it) for it in ctx.view.stack):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: {c.get('name')} waits: our own {ctx.view.stack[-1].get('name') or 'ability'} "
+                     "resolves first", csi_level=4) for c in ctx.choices if c.get("action") in ("cast", "activate", "commander")]
+
+
+__all__ = ["tutor_pick", "imprint", "hold_mox", "own_stack", "recommend", "answer", "plan", "position", "describe", "turns_of"]

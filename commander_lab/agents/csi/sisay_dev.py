@@ -81,6 +81,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
+from . import sis_ahead
 
 SISAY, DEREVI, EMIEL, DOOM = ("Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed",
                               "Mount Doom")
@@ -981,6 +982,7 @@ def check_failed_search(ctx: Context) -> bool:
         return False
     sent["judged"] = True
     mem["failed_searches"] = int(mem.get("failed_searches", 0)) + 1
+    mem["failed_turn"] = ctx.view.turn
     if sent["plan"]:
         mem.setdefault("bad_plans", []).append(sent["plan"])
     return True
@@ -1084,6 +1086,10 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     view = ctx.view
     if ctx.kind == "target" and "discard" in (ctx.req.message or "").lower():
         return _discard_guard(spec, ctx)            # any turn: loots, cleanup, opposing discard effects
+    if ctx.kind == "target" and SEARCH_PROMPT not in (ctx.req.message or "").lower():
+        out = (sis_ahead.answer(spec, ctx) if view.my_turn else []) or sis_ahead.imprint(spec, ctx) or sis_ahead.tutor_pick(spec, ctx)
+        if out:
+            return out
     if not view.my_turn:
         return []
     if ctx.kind == "target" and SEARCH_PROMPT in (ctx.req.message or "").lower():
@@ -1091,6 +1097,10 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     elif ctx.kind == "priority":
         check_failed_search(ctx)
     names = {p.name for p in view.me.battlefield}
+    if ctx.kind in ("target", "choose_choice", "multi_amount"):
+        out = sis_ahead.answer(spec, ctx)
+        if out:
+            return out
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
     if ctx.kind == "multi_amount":
@@ -1110,13 +1120,19 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if view.step in ("UPKEEP", "DRAW"):
         return veto + _upkeep_veto(spec, ctx, b)       # also in response to our own tutor (0db7 row 67)
     if not view.is_main_phase or view.stack:
-        return veto
-    out = list(veto) + search_guard(spec, ctx, b) + ping_guard(spec, ctx)
+        return veto + (sis_ahead.own_stack(spec, ctx) if not set(LOOP) <= names else [])
+    out = list(veto) + failed_guard(spec, ctx) + sis_ahead.hold_mox(spec, ctx) + search_guard(spec, ctx, b) + ping_guard(spec, ctx)
     extra = {"convert": b.conv_why} if b.conv_why else {}
     rec = _recover_doom(spec, ctx, b)
     if rec:
         _note(ctx, search(b), dict(extra, recover=DOOM))
         return out + rec
+    # the turns to the win with the win search's cards and mana (sis_ahead); this module's own plan when it is sooner
+    own = search(b)
+    rec, led = sis_ahead.recommend(spec, ctx, own.turns if own.goal else None)
+    out += rec
+    if led:
+        return out
     # (S2) the land drop first, chosen for the plan, then the plan's step (training round 4: six goldfish seats
     # cast a spell or a tutor before the land and the commander slipped a turn)
     rec, lplan = _land_rec(spec, ctx, b)
@@ -1276,8 +1292,10 @@ def _land_rec(spec: Any, ctx: Context, b: Board) -> tuple[list[Recommendation], 
     if not b.land_drop:
         return [], None
     best = None
+    # Gaea's Cradle makes nothing without a creature: another land first, Cradle a later drop (tr-r11 fresh-03, seen-08)
+    later = not b.creatures and any(c.get("action") == "land" and c.get("name") != CRADLE for c in ctx.choices)
     for i, c in enumerate(ctx.choices):
-        if c.get("action") != "land":
+        if c.get("action") != "land" or later and c.get("name") == CRADLE:
             continue
         name = str(c.get("name") or "")
         h = next((h for h in ctx.view.hand if h.name == name), None)
@@ -1292,6 +1310,8 @@ def _land_rec(spec: Any, ctx: Context, b: Board) -> tuple[list[Recommendation], 
             rest = list(b.lands)
             if u in rest:
                 rest.remove(u)
+            if CRADLE in b.hand and not b.cradle_out:
+                rest.insert(0, [Unit("G")])             # a drop of a later turn: at least one creature by then
             b2 = Board(**{**b.__dict__, "lands": [u] + rest, "hand": {k: v for k, v in b.hand.items() if k != CRADLE},
                           "doom_out": b.doom_out or name == DOOM, "drop_doom": name == DOOM})
         plan = search(b2)       # the full cap (M1: Gemstone Caverns' {C} counted, 9b12 row 210 needs 3497 nodes)
@@ -1421,6 +1441,15 @@ def search_guard(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
     if c is None or search_payment(ctx, b) is not None:
         return []
     return _no_plan_veto(spec, c, "any target")
+
+
+def failed_guard(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Sisay's search was undone this turn (no target prompt came): not again before the next turn. tr-r10b seen-02 rows
+    201-218 activated it four times in one turn without the mana for it."""
+    c = _choice(ctx, SISAY, cast=False)
+    if c is None or (ctx.memory.__dict__.get(MEM) or {}).get("failed_turn") != ctx.view.turn:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -200.0, "sisay dev: Sisay's search was undone this turn: not tried again", csi_level=3)]
 
 
 def ping_guard(spec: Any, ctx: Context) -> list[Recommendation]:
