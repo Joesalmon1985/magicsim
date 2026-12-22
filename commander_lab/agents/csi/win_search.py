@@ -274,7 +274,7 @@ class Pos:
                          exclude=[self.rock] if self.rock else (), skip=self.off)
             m = self.multiplier
             if m > 1:
-                got = [s if s.cost.total else replace(s, units=s.units * m) for s in got]
+                got = [s if s.cost.total else replace(s, units=s.units[:len(s.units) - s.plus] * m + s.units[len(s.units) - s.plus:]) for s in got]
             for n, c in R.HAND_GUIDES.items():
                 if n in self.hand and n in self.ids:
                     got.append(R.Source(id=self.ids[n], name=n, entry=self.ids[n], units=(frozenset(c),),
@@ -310,7 +310,18 @@ class Pos:
         self.bf = [p for p in self.bf if str(p.id) != str(pid)]
         self._src = None
 
+    def crew(self, spared: Iterable[str]) -> list:
+        """Our untapped creatures not in ``spared``, the one a Springleaf Drum taps first: no mana of its own, then one that
+        cannot attack, then the weakest."""
+        makes = {s.key for s in self.sources()}
+        return sorted((p for p in self.bf if p.is_creature and not p.tapped and str(p.id) not in spared),
+                      key=lambda p: (str(p.id) in makes, not p.summoning_sick, _num(p.power), p.name, str(p.id)))
+
     def paid(self, pay: Any) -> None:
+        drums = sum(s.crew is not None for s in {s.key: s for s, _c in pay.taps}.values())
+        if drums and type(self).paid is Pos.paid:           # a deck's own position taps its own (rog_setup)
+            for p in self.crew(pay.used)[:drums]:
+                self.tap(str(p.id))
         for k, s in {s.key: s for s, _c in pay.taps}.items():
             if s.name in R.HAND_GUIDES and s.name in self.hand:
                 self.drop(s.name)

@@ -168,6 +168,10 @@ class Source:
     artifact: bool = False
     index: int = 0
     rank: tuple = ()                # a consumer's own preference among equals (lower first)
+    one: bool = False               # its any-colour units are all the one colour named as it is tapped ("of any one color",
+    #                                 Birds of Paradise under Nyxbloom Ancient)
+    plus: int = 0                   # units at the end that a trigger adds (Badgermole Cub): no multiplier of the tap counts them
+    crew: frozenset | None = None   # its cost taps one of these untapped creatures besides (Springleaf Drum)
 
     @property
     def key(self) -> str:
@@ -422,16 +426,19 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
         cl = cost_part.lower()
         if creature and "{t}" in cl:
             units = tuple(units) + (frozenset("G"),) * cubs      # Badgermole Cub: an additional {G} for each creature tapped
-        if "tap an untapped creature you control" in cl and not any(
-                q.is_creature and not q.tapped and q is not p for q in view.me.battlefield):
-            continue                # Springleaf Drum: a creature to tap (summoning sickness does not matter)
+        crew = None
+        if "tap an untapped creature you control" in cl:
+            crew = frozenset(str(q.id) for q in view.me.battlefield if q.is_creature and not q.tapped and q is not p)
+            if not crew:
+                continue            # Springleaf Drum: a creature to tap (summoning sickness does not matter)
         pips = [s for s in re.findall(r"\{([^}]+)\}", cost_part) if s.upper() != "T"]
         cost = parse("".join("{" + s + "}" for s in pips))
         out.append(Source(id=str(p.id), name=p.name, entry=f"{p.id}:{i}" if len(lines) > 1 else str(p.id),
                           units=units, group=str(p.id), cost=cost, life=_life(cl, eff.lower(), rules),
                           sac="sacrifice" in cl, spend=_spend(eff), prompt=prompt, extra=kinnan and not land,
                           land=land, creature=bool(getattr(p, "is_creature", False)), artifact=artifact,
-                          index=i, rank=(1,) if "tap an untapped creature" in cl else ()))  # Drum: its crew last
+                          index=i, rank=(1,) if crew else (), crew=crew, one=prompt,        # Drum: its crew last
+                          plus=cubs if creature and "{t}" in cl else 0))
     return out
 
 
@@ -586,7 +593,26 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         unbounded: Iterable[str] = (), life: int | None = None, floor: int | None = None,
         prefer: Iterable[str] = (), x: int = 0, pool_first: bool = True,
         generic_order: Callable[[Counter, set], list[str]] | None = None,
-        fresh: Counter | dict | None = None) -> Payment | None:
+        fresh: Counter | dict | None = None, gone: Iterable[str] = ()) -> Payment | None:
+    """``_pay``; a source that taps a creature besides (Springleaf Drum) may stand in the way of the creatures' own mana, so
+    without a payment it is tried without those."""
+    srcs = list(sources)
+    kw: dict = dict(keep=keep, exclude=exclude, ability=ability, legendary=legendary, creature_ability=creature_ability,
+                    any_colour=any_colour, unbounded=unbounded, life=life, floor=floor, prefer=prefer, x=x, pool_first=pool_first,
+                    generic_order=generic_order, fresh=fresh, gone=gone)
+    got = _pay(cost, srcs, pool, **kw)
+    if got is None and any(s.crew is not None for s in srcs):
+        got = _pay(cost, [s for s in srcs if s.crew is None], pool, **kw)
+    return got
+
+
+def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None = None, *,
+         keep: Iterable[str | Cost] = (), exclude: Iterable[str] = (), ability: bool = False,
+         legendary: bool = False, creature_ability: bool = False, any_colour: bool = False,
+         unbounded: Iterable[str] = (), life: int | None = None, floor: int | None = None,
+         prefer: Iterable[str] = (), x: int = 0, pool_first: bool = True,
+         generic_order: Callable[[Counter, set], list[str]] | None = None,
+         fresh: Counter | dict | None = None, gone: Iterable[str] = ()) -> Payment | None:
     """An exact payment of ``cost`` (see the module docstring), or None.
 
     Order of spending: mana already floating (when ``pool_first``) and a tap's surplus before a new tap; pips with
@@ -595,7 +621,8 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
     first; ``generic_order`` overrides), then sources that make colourless, painless, largest first. ``life`` and
     ``floor``: a painful source only while life stays above the floor. Every cost in ``keep`` must still be payable,
     in order, from what is left; otherwise the next assignment is tried (None when none keeps them). ``fresh``: mana
-    in the pool from taps already in the plan (spent like floating mana, but paid by those taps' entries: no words)."""
+    in the pool from taps already in the plan (spent like floating mana, but paid by those taps' entries: no words).
+    ``gone``: permanents an earlier payment tapped, a crewed source's own among them."""
     c = parse(cost, x)
     ex = {str(e) for e in exclude}
     pref = {str(p) for p in prefer}
@@ -614,6 +641,16 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         if sum(most.values()) + sum(pool0.values()) < c.total + sum(k.total for k in keeps):
             return None
     nodes = [0]
+    gone = frozenset(gone)
+    crewed = {s.key: s.crew for s in srcs if s.crew is not None}
+
+    def manned(st: _St, s: Source) -> bool:
+        """The creatures left untapped still crew every Springleaf Drum tapped, ``s`` tapped too."""
+        if not crewed:
+            return True
+        used = st.used | gone | {s.key}
+        drums = [k for k in crewed if k in used]
+        return len(frozenset().union(*crewed.values()) - used) >= len(drums)
 
     def ok(u: Unit, pip: frozenset) -> bool:
         return fits(u, pip, any_colour)
@@ -633,7 +670,13 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         st2 = _St(Counter(st.pool), Counter(st.words), set(st.used) | {s.key}, list(st.taps), list(st.extras),
                   st.life + s.life, Counter(st.unb))
         st2.taps.append([s, ""])
-        st2.extras += list(s.units)
+        same = sum(u == s.units[0] for u in s.units[:len(s.units) - s.plus]) if s.one and s.units and len(s.units[0]) > 1 else 0
+        if same > 1:                    # one colour is named for all of them
+            st2.extras = list(s.units[same:]) + st2.extras + [("one", len(st2.taps) - 1)] * same    # what is fixed pays its pip first
+        elif s.plus:
+            st2.extras = list(s.units[len(s.units) - s.plus:]) + st2.extras + list(s.units[:len(s.units) - s.plus])
+        else:
+            st2.extras += list(s.units)
         if s.extra and s.units:
             st2.extras.append(("extra", len(st2.taps) - 1))     # Kinnan: a copy of the type the first unit made
         return st2
@@ -664,7 +707,7 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
             if not isinstance(u, tuple) and pip is not None:
                 # the tap that made this unit is answered with the pip's colour when it prompts
                 for t in reversed(st2.taps):
-                    if u in t[0].units and t[0].prompt and not t[1]:
+                    if u in t[0].units and t[0].prompt and not t[1] and not (t[0].plus and len(u) == 1):
                         t[1] = next(iter(sorted(u & pip))) if (u & pip) and pip != COLOURLESS else ""
                         break
             return st2
@@ -692,7 +735,7 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         return None
 
     def candidates(st: _St, pip: frozenset) -> list[Source]:
-        out = [s for s in srcs if s.key not in st.used and any(ok(u, pip) for u in s.units) and life_ok(st, s)]
+        out = [s for s in srcs if s.key not in st.used and any(ok(u, pip) for u in s.units) and life_ok(st, s) and manned(st, s)]
         return sorted(out, key=lambda s: src_key(s, pip))
 
     def pay_pips(st: _St, pips: list[frozenset], gen: int) -> _St | None:
@@ -759,7 +802,8 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         while need > 0:
             # a tap's surplus first (it floats otherwise), colourless and narrow units first
             if st.extras:
-                st.extras.sort(key=lambda u: (0, 0) if isinstance(u, tuple) else _unit_key(u))
+                st.extras.sort(key=lambda u: _unit_key(u) if not isinstance(u, tuple) else (0, "") if u[0] == "extra" else
+                               _unit_key(frozenset(st.taps[u[1]][1]) or st.taps[u[1]][0].units[0]))
                 got = take_extra(st, None)
                 if got is not None:
                     st, need = got, need - 1
@@ -774,7 +818,7 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
                 if q is not None:
                     st, need = q, need - 1
                     continue
-            cands = [s for s in srcs if s.key not in st.used and s.units and life_ok(st, s)
+            cands = [s for s in srcs if s.key not in st.used and s.units and life_ok(st, s) and manned(st, s)
                      and len(s.units) + (1 if s.extra else 0) > s.cost.total]
             if not cands:
                 col = next((k for k in gen_order(st) if st.pool[k] > 0), None)
@@ -809,30 +853,32 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         for u in st.extras:
             if isinstance(u, tuple):
                 src, col = st.taps[u[1]]
-                u = frozenset(col) if col else src.units[0]
+                u = frozenset(col) if col else src.units[0] if u[0] == "extra" else frozenset("G" if "G" in src.units[0] else min(src.units[0]))
             if len(u) == 1:
                 left_pool[next(iter(u))] += 1
             else:
                 left_pool["*" + "".join(sorted(u))] += 1
+        used = st.used | gone
         for k in keeps:
-            got = _pay_rest(k, left_srcs, left_pool)
+            got = _pay_rest(k, left_srcs, left_pool, used)
             if got is None:
                 return False
-            left_srcs, left_pool = got
+            left_srcs, left_pool, used = got
         return True
 
-    def _pay_rest(k: Cost, left_srcs: list[Source], left_pool: Counter):
+    def _pay_rest(k: Cost, left_srcs: list[Source], left_pool: Counter, used: set):
         # surplus multi-colour units ('*GU') count as one unit of either colour
         plain = Counter({kk: v for kk, v in left_pool.items() if kk in POOL_WORDS})
         multi = [frozenset(kk[1:]) for kk, v in left_pool.items() if kk.startswith("*") for _ in range(v)]
         srcs2 = left_srcs + [Source(id=f"~{i}", name="surplus", entry="", units=(u,), group=f"~{i}")
                              for i, u in enumerate(multi)]
         p = pay(k, srcs2, plain, ability=ability, legendary=legendary, creature_ability=creature_ability,
-                any_colour=any_colour, unbounded=unb, life=(life - 0) if life is not None else None, floor=floor)
+                any_colour=any_colour, unbounded=unb, life=(life - 0) if life is not None else None, floor=floor,
+                gone=used)
         if p is None:
             return None
         rest_srcs = [s for s in left_srcs if s.key not in p.used]
-        return rest_srcs, Counter({kk: v for kk, v in p.left.items() if v})
+        return rest_srcs, Counter({kk: v for kk, v in p.left.items() if v}), used | p.used
 
     final = pay_pips(_St(Counter(pool0), Counter(pool0), set(), [], [], 0, Counter()), list(c.pips), c.generic)
     if final is None:
@@ -898,10 +944,15 @@ def plan_units(plan: str, sources: Iterable[Source]) -> list[Unit] | None:
 
 def plan_pays(plan: str, sources: Iterable[Source], cost: str | Cost) -> bool | None:
     """Whether the taps a mana_plan names pay ``cost`` (None when an entry cannot be judged)."""
+    sources = list(sources)
     units = plan_units(plan, sources)
     if units is None:
         return None
     c = parse(cost)
+    named = {e.partition(":")[0] for e in plan.split(",") if e and not e.isupper()}
+    crews = {s.key: s.crew for s in sources if s.crew is not None and s.key in named}
+    if crews and len(frozenset().union(*crews.values()) - named) < len(crews):
+        return False                # Springleaf Drum and the only creature it could tap (tr-r10e seen-09: Kinnan was undone)
     return pay_units(units, c.pips, c.generic) is not None
 
 

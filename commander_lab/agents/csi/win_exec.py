@@ -42,6 +42,7 @@ class Act:
     colours: list = field(default_factory=list)     # what each colour prompt of this payment is answered with
     ability: str = ""                               # text of the ability to pick when the permanent offers several
     need: int = 0                                   # colourless mana the step waits for (the engine runs until then)
+    spared: frozenset = frozenset()                 # permanents the payment taps for their own mana: Springleaf Drum taps another
 
 
 def _norm(s: Any) -> str:
@@ -355,7 +356,7 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     if c is None:                           # not listed for Kinnan's extra mana alone (tr-r11b fresh-07: Reshape's {U}{U} from Mox Opal)
         tap = float_next(q, step)
         a = win_loops.action(ctx, tap.act) if tap is not None else None
-        return (Act(a, f"{tap.label()} (for {step.label()})", tap), "") if a is not None else (
+        return (Act(a, f"{tap.label()} (for {step.label()})", tap, spared=_used(step)), "") if a is not None else (
             None, f"{step.label()}: the engine does not offer it")
     action = _send(c, None if _own_mana(q, step) else pay.plan or None)
     if kind == "transmute":
@@ -363,6 +364,10 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     if step.clear == NOTHING:
         action["text"] = "done"                 # the mode the bridge picks for the spell-bounce trigger: none
     return Act(action, step.label(), step, pay.colours, text), ""
+
+
+def _used(step: W.Step) -> frozenset:
+    return frozenset(step.pay.used) if step.pay is not None else frozenset()
 
 
 def _next_cast(pos: W.Pos) -> int:
@@ -449,7 +454,7 @@ def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None,
     if step.kind == "transmute" or c is None:
         tap = float_next(pos, step)
         if tap is not None:
-            return Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {step.label()})", tap), ""
+            return Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {step.label()})", tap, spared=_used(step)), ""
     if c is None:
         return None, f"{step.label()}: the engine does not offer it"
     text = {"transmute": "transmute", "cast": "cast"}.get(step.kind, step.text)
@@ -497,6 +502,13 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     """The answer to a prompt the last issued action raised, or None (not ours, or not understood). ``colours`` is
     consumed as colour prompts are answered."""
     step = act.step if act is not None else None
+    if act is not None and "untapped creature you control" in (ctx.req.message or "").lower():
+        spared = act.spared or frozenset(step.pay.used if step is not None and step.pay is not None else ())
+        offered = {str(c.get("id")): c for c in ctx.choices or []}
+        if spared:
+            p = next((p for p in pos.crew(spared) if str(p.id) in offered), None)
+            if p is not None:
+                return {"choice": choice_key(offered[str(p.id)])}, f"taps {p.name}, whose mana the payment does not need"
     if step is not None and step.act is not None:
         return win_loops.answer(ctx, step.act, pos)
     msg = (ctx.req.message or "")

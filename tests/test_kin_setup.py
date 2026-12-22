@@ -64,6 +64,9 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("the-next-rock-is-paid", "Mana Vault"),        # the dig may miss: it does not take the mana that keeps the rocks turning
     ("battle-finds-the-horror", "Invasion of Ikoria"),      # Hullbreaker Horror, then Sink into Stupor starts the rocks
     ("tutor-is-no-body", "no"),                     # Drift of Phantasms is not cast with Grim Monolith's only mana
+    ("drum-or-its-creature", KINNAN),               # a land and Delighted Halfling pay; Springleaf Drum would tap the Halfling
+    ("drum-and-its-only-creature", "no"),           # the two cannot both pay: no cast that is undone
+    ("drum-taps-an-idle-creature", PROPHET),       # it makes no mana and cannot attack yet
     ("transmute-takes-all-mana", "Forest"),         # a set-up: the six mana are spent, Treasure Vault's too
 ])
 def test_the_recorded_decision(key, want):
@@ -410,3 +413,70 @@ def test_coloured_rocks_pay_from_the_pool_beside_a_colour_maker():
     finally:
         del ROWS["paid"]
     assert got == "Faerie Mastermind" and sorted(d.params["mana_plan"].split(",")) == ["BLUE", "GREEN", "GREEN", "GREEN"], d.rationale
+
+
+DRUM, BIRDS, CUB = "Springleaf Drum", "Birds of Paradise", "Badgermole Cub"
+
+
+def _units(p, name):
+    return next(s for s in p.sources() if s.name == name)
+
+
+@pytest.mark.parametrize("key,plan", [("one-colour-a-tap", 2), ("one-colour-a-tap-2", 3)])
+def test_a_multiplied_tap_makes_one_colour(key, plan):
+    """Birds of Paradise under Nyxbloom Ancient, Kinnan and Badgermole Cub: four blue and the Cub's one green, not seven of any."""
+    got, d, perm = decided(key)
+    assert got == KINNAN and len(d.params["mana_plan"].split(",")) == plan, d.rationale
+    assert BIRDS in [perm.get(e) for e in d.params["mana_plan"].split(",")]
+
+
+def test_what_a_trigger_adds_is_not_multiplied():
+    p = board([KINNAN, NYX, CUB, BIRDS], [], land_drop=False)
+    assert _units(p, BIRDS).amount == 3 + 1 + 1
+    assert _units(board([NYX, BIRDS], [], land_drop=False), BIRDS).amount == 3
+
+
+def test_three_mana_of_one_colour_pay_no_two_colours():
+    p = board([KINNAN, NYX, BIRDS], [], land_drop=False)
+    assert R.pay("{G}{U}", p.sources()) is None
+    assert R.pay("{U}{U}{U}{U}", p.sources()).colours == ["U"] and R.pay("{3}{G}", p.sources()) is not None
+    two = board([KINNAN, NYX, BIRDS, "Arcane Signet"], [], land_drop=False)
+    assert sorted(R.pay("{5}{G}{U}", two.sources()).colours) == ["G", "U"]
+    cub = board([CUB, BIRDS], [], land_drop=False)      # and the Cub's green leaves the Birds free for blue
+    assert R.pay("{G}{U}", cub.sources()).colours == ["U"] and R.pay("{U}{U}", cub.sources()) is None
+
+
+def test_the_drum_and_a_creature_it_needs_are_not_both_mana():
+    one = board([DRUM, BIRDS], [], land_drop=False)
+    assert R.pay("{G}{U}", one.sources()) is None and len(R.pay("{G}", one.sources()).entries) == 1
+    assert K._output(one) == 1
+    two = board([DRUM, BIRDS, PROPHET], [], land_drop=False)
+    got = R.pay("{G}{U}", two.sources())
+    assert got is not None and K._output(two) == 2
+    q = two.copy()
+    q.paid(got)
+    assert all(p.tapped for p in q.bf)                  # the Prophet too: the Drum tapped it
+    q = two.copy()
+    q.paid(R.pay("{G}", [s for s in two.sources() if s.name == DRUM]))
+    assert [p.name for p in q.bf if not p.tapped] == [BIRDS]
+
+
+def test_two_drums_need_two_creatures_and_a_later_cost_counts_them():
+    p = board([DRUM, DRUM, PROPHET], [], land_drop=False)
+    assert R.pay("{1}{U}", p.sources()) is None
+    p = board([DRUM, BIRDS, "Island"], [], land_drop=False)
+    assert R.pay("{U}", p.sources(), keep=["{G}"]) is not None and R.pay("{U}", p.sources(), keep=["{G}{G}"]) is None
+
+
+def test_creatures_that_make_more_pay_without_the_drum():
+    p = board([KINNAN, DRUM, BIRDS, "Elvish Mystic"], [], land_drop=False)
+    for q in p.bf:
+        q.tapped = q.name == KINNAN
+    got = R.pay("{3}{G}", p.sources(), prefer=[_units(p, DRUM).key])
+    assert got is not None and len(got.used) == 2
+
+
+def test_a_plan_with_the_drum_and_its_only_creature_does_not_pay():
+    p = board([DRUM, BIRDS], [], land_drop=False)
+    drum, birds = _units(p, DRUM).entry, _units(p, BIRDS).entry
+    assert R.plan_pays(f"{drum},{birds}", p.sources(), "{G}{U}") is False and R.plan_pays(drum, p.sources(), "{G}") is True

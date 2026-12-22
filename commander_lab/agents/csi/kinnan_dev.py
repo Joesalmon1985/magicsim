@@ -381,10 +381,12 @@ def _no_payment(spec: Any, ctx: Context) -> list[Recommendation]:
     for c in ctx.choices or []:
         n = _name(c)
         cost = str(c.get("mana_cost") or "")
-        if c.get("action") == "activate":
+        if c.get("action") == "activate" and n in pos.command and [str(a) for a in c.get("playable_abilities") or []] == [f"Cast {n}"]:
+            cost = pos.command[n]           # the commander is listed so, without its cost (tr-r10e seen-09: cast with nothing to pay it)
+        elif c.get("action") == "activate":
             out += _no_activation(spec, c, pos, srcs)
             continue
-        if c.get("action") != "cast" or not cost or _PAID_OTHERWISE.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])):
+        if not cost or c.get("action") != "cast" and n not in pos.command or _PAID_OTHERWISE.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])):
             continue
         cost = re.sub(r"\{[WUBRG]/P\}", "", cost)              # life pays those
         if R.pay(cost, srcs, pos.pool, legendary="Legendary" in (pos.card(n).get("supertypes") or [])) is None:
@@ -749,6 +751,15 @@ def _output(pos: Any) -> float:
     for x in pos.sources():
         if x.spend != "legendary" and x.rank != (9,):
             best[x.key] = max(best.get(x.key, 0), (x.amount - x.cost.total) * (0.5 if x.key in once or x.sac else 1))
+    drums = {x.key for x in pos.sources() if x.crew is not None} & set(best)
+    if drums:                       # each taps a creature: one that makes no mana, else the weakest maker's own mana is lost
+        for p in pos.crew(())[:len(drums)]:
+            own = best.pop(str(p.id), 0)
+            k = min(drums, key=lambda k: (best[k], k))
+            drums.remove(k)
+            best[k] = max(best[k], own)
+        for k in drums:
+            best.pop(k)
     return sum(best.values())
 
 
