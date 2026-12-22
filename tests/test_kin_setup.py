@@ -67,11 +67,16 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("drum-or-its-creature", KINNAN),               # a land and Delighted Halfling pay; Springleaf Drum would tap the Halfling
     ("drum-and-its-only-creature", "no"),           # the two cannot both pay: no cast that is undone
     ("drum-taps-an-idle-creature", PROPHET),       # it makes no mana and cannot attack yet
+    ("both-blue-lands-kept", "Gemstone Caverns"),   # a win: Basalt from it and Delighted Halfling, both blue lands left for Reshape
     ("transmute-takes-all-mana", "Forest"),         # a set-up: the six mana are spent, Treasure Vault's too
 ])
 def test_the_recorded_decision(key, want):
     got, d, _perm = decided(key)
     assert got == want, d.rationale
+
+
+def test_the_kept_lands_win_this_turn():
+    assert decided("both-blue-lands-kept")[1].rationale.startswith("[win] committed")
 
 
 def test_a_rock_loop_goes_on_when_one_rock_makes_nothing():
