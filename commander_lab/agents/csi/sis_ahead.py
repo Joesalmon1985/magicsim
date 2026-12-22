@@ -36,7 +36,8 @@ def position(ctx: Context) -> Any:
     if not deck or ctx.catalogue is None:
         return None
     p = win_search.position(ctx, deck[0], deck[1], commander_cost=_commander_cost, goldfish=bool(ctx.p("csi_goldfish", 0)))
-    p.items = win_loops.track((ctx.memory.__dict__.get("csi_pool_items") or (None, None))[1], p.pool)
+    where, items = ctx.memory.__dict__.get("csi_pool_items") or (None, None)
+    p.items = win_loops.track(items if where == (ctx.view.turn, ctx.view.step, ctx.view.me.name) else None, p.pool)
     p.partial = True
     p.precombat = bool(ctx.view.my_turn and ctx.view.is_main_phase and ctx.view.precombat)
     return p
@@ -134,6 +135,7 @@ def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:
     from .sisay_dev import MEM as DEV, SISAY, intent
     n = next((i for i, a in enumerate(acts) if a.kind != "tap"), None)
     act, action, colours = None, None, []
+    ctx.memory.__dict__["csi_pool_items"] = ((ctx.view.turn, ctx.view.step, ctx.view.me.name), pos.items)
     if n:
         got = _direct(ctx, pos, acts[n], [a.pid for a in acts[:n]])
         if got is not None:
@@ -147,7 +149,6 @@ def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:
         action.pop("auto_tap", None)
     act.done.clear()
     memory(ctx).update(act=act, sig=_sig(pos))
-    ctx.memory.__dict__["csi_pool_items"] = ((ctx.view.turn, ctx.view.step, ctx.view.me.name), pos.items)
     kw = {}
     dev = ctx.memory.__dict__.setdefault(DEV, {})
     dev["colours"] = colours
@@ -165,14 +166,14 @@ def _direct(ctx: Context, pos: Any, act: Any, taps: list) -> tuple[dict, list] |
     """(the action with a mana_plan of exactly these permanents, the colours their prompts are answered with), or None: a tap
     is made for its untap, X is announced, or the shared payer does not need every one of them."""
     from . import resources, win_search
-    if act.kind not in ("cast", "search") or act.x or act.untap or len(set(taps)) < len(taps):
+    if act.kind not in ("cast", "search") or act.x or act.untap or len(set(taps)) < len(taps) or getattr(pos.items, "held", None):
         return None
     wild = act.kind == "search" and any(p.name == "Agatha's Soul Cauldron" for p in pos.bf)
     cost = "{W}{U}{B}{R}{G}" if act.kind == "search" else win_search.cost_of(pos, act.name)
     others = [str(p.id) for p in pos.bf if str(p.id) not in taps]
     p = resources.pay(cost, resources.read(ctx, exclude=others), resources.floating(ctx), ability=act.kind == "search",
                       legendary="Legendary" in (pos.card(act.name).get("supertypes") or []), any_colour=wild)
-    if p is None or {str(t.id) for t, _c in p.taps} != set(taps):
+    if p is None or {str(t.id) for t, _c in p.taps} != set(taps) or any(t.spend for t, _c in p.taps):
         return None
     # mana split among colours is asked for apart, and a tap with a cost of its own takes from the pool: a tap of its own for a
     # spell (Sisay's search needs one of each colour, and its split is answered so)
@@ -285,7 +286,8 @@ def record(line: list) -> dict:
             steps.append((t, "fetch" if m.kind == "search" else m.kind, m.name))
     first = steps[0] if steps else None
     return {"goal": bool(line), "next": (f"{first[1]} {first[2]}".strip() + ("" if first[0] == 0 else f" (turn +{first[0]})")) if first else None,
-            "steps": [f"+{t} {k} {n}".strip() for t, k, n in steps], "turns_to_loop": turns_of(line)}
+            "steps": [f"+{t} {k} {n}".strip() for t, k, n in steps], "turns_to_loop": turns_of(line),
+            **({"crack": line[0].name} if line and line[0].kind == "crack" else {})}
 
 
 def describe(line: list) -> str:

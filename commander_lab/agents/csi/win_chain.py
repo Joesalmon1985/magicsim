@@ -36,8 +36,9 @@ TURN = 2.0                      # what a turn later weighs against parts still m
 BIT = {"W": 1, "U": 2, "B": 4, "R": 8, "G": 16, "C": 32}
 ANY = 31
 ECHO = 64                       # Kinnan's extra mana: only a type the same tap made, so never a colour of its own
-_COLS = [tuple(c for c in "GWUBRC" if BIT[c] & m) for m in range(128)]
-_SIZE = [bin(m & 63).count("1") for m in range(128)]
+RES = 128                       # mana that pays for abilities of creatures alone (Shang-Chi)
+_COLS = [tuple(c for c in "GWUBRC" if BIT[c] & m) for m in range(256)]
+_SIZE = [bin(m & 63).count("1") for m in range(256)]
 
 
 # ---- rules text ------------------------------------------------------------------------------------------------------
@@ -163,10 +164,14 @@ class Info:
                 u += (_echo(u),)
             self.src[t.id] = Src(t.id, u, tuple(_mask(p) for p in t.src.cost.pips), t.src.cost.generic, t.src.life, t.src.sac,
                                  t.creature, big=t, net=t.net)
+        for t in b.limited:                     # two of one colour: the second is what the first was
+            self.src[t.id] = Src(t.id, (ANY | RES,) + (ANY | ECHO | RES,) * (len(t.src.units) - 1) + ((ANY | ECHO,) if t.src.extra else ()),
+                                 creature=t.creature, big=t, net=t.net)
+        self.limited = [self.src[t.id] for t in b.limited]
         own = str(b.search[0]) if b.search else ""          # it pays its own search last: the bridge taps the others for it
         self.order = sorted(self.src.values(), key=lambda s: (s.first + (1.5 if s.life else 0) + (0.5 if s.gid == own else 0), s.life, _SIZE[s.units[0]], s.gid))   # life after a creature's tap
         # of two that make as much, the one of fewer colours pays first: what is left over is worth more
-        self.bigs = sorted((s for s in self.order if s.big is not None), key=lambda s: (-s.net, _SIZE[_or(s.units)], s.gid))
+        self.bigs = sorted((s for s in self.order if s.big is not None and not s.units[0] & RES), key=lambda s: (-s.net, _SIZE[_or(s.units)], s.gid))
         self.singles = [s for s in self.order if s.big is None]
 
     def enter(self, name: str, imprint: str = "") -> tuple["Info", str, bool] | None:
@@ -230,9 +235,12 @@ class State:
     def ready(self, s: Src) -> bool:
         return s.gid not in self.tapped and not (s.creature and s.gid in self.sick) and self.life - s.life > 3
 
-    def have(self) -> int:
-        """The mana there may be: the pool and every source still to be tapped."""
-        return len(self.pool) + sum(s.net for s in self.info.order if s.net > 0 and self.ready(s))
+    def have(self, creature: bool = False) -> int:
+        """The mana there may be: the pool and every source still to be tapped. ``creature``: for a creature's ability."""
+        n = len(self.pool) + sum(s.net for s in self.info.order if s.net > 0 and self.ready(s))
+        if not creature and (self.info.limited or any(u & RES for u in self.pool)):
+            n -= sum(1 for u in self.pool if u & RES) + sum(sum(1 for u in s.units if u & RES) for s in self.info.limited if self.ready(s))
+        return n
 
 
 @dataclass(frozen=True)
@@ -257,6 +265,7 @@ class U(int):
     """A unit of mana that remembers its colour (only while a found line is written down)."""
     made: Any = None                # [colour or ''], shared with the tap that made it
     kin: Any = ()                   # an echo's: the other units of its tap
+    gone: Any = False               # it has paid
 
 
 def _open(u: int) -> int:
@@ -265,7 +274,10 @@ def _open(u: int) -> int:
     if made is None:
         return int(u)
     if made[0]:
-        return BIT[made[0]] | int(u) & ECHO
+        return BIT[made[0]] | int(u) & (ECHO | RES)
+    if u.kin and int(u) & RES:
+        k = u.kin[0]
+        return BIT[k.made[0]] | RES if k.made[0] else ANY | RES | (0 if k.gone else ECHO)
     return _or(_open(k) for k in u.kin) | ECHO if u.kin else int(u)
 
 
@@ -357,18 +369,31 @@ class Payer:
         st.pool = _sort(st.pool + us)
         return us
 
+    def limited(self, hold: tuple = ()) -> None:
+        """A creature's ability is to be paid: the mana that pays for nothing else is made first."""
+        st = self.st
+        for s in st.info.limited:
+            if st.ready(s) and s.gid not in self.busy and s.gid not in hold and not any(u & RES for u in st.pool):
+                self.put(s, [])
+
     def tap(self, s: Src, hold: tuple = ()) -> bool:
         paid: list = []
+        if s.creature and (s.pips or s.generic):
+            self.limited(hold)
         if s.pips or s.generic:
             singles = [x for x in self.st.info.singles if self.st.ready(x) and x.gid not in self.busy and x.gid != s.gid and x.gid not in hold]
-            if not self.pay(s.pips, s.generic, singles, paid):
+            if not self.pay(s.pips, s.generic, singles, paid, s.creature):
                 return False
         self.put(s, paid)
         return True
 
-    def pay(self, pips: tuple, generic: int, singles: list, paid: list) -> bool:
-        """From the pool, then from ``singles`` for what the pool lacks."""
+    def pay(self, pips: tuple, generic: int, singles: list, paid: list, creature: bool = False) -> bool:
+        """From the pool, then from ``singles`` for what the pool lacks. ``creature``: the cost is of a creature's ability."""
         pool = list(self.st.pool)
+        if any(u & RES for u in pool):
+            pool = sorted(pool, key=lambda u: not u & RES) if creature else [u for u in pool if not u & RES]    # the engine's order
+            if creature:
+                pips = tuple(sorted(pips, key=lambda p: not p & BIT["G"]))      # its other half pays Selvala
         n = len(pool)
         if n + len(singles) < len(pips) + generic:
             return False
@@ -383,21 +408,37 @@ class Payer:
         if len(rest) < generic:
             return False
         order = sorted(range(len(got)), key=lambda k: units[got[k]] & ECHO)       # an echo's colour after the others'
+        done = set()
         for i, p in [(got[k], pips[k]) for k in order] + [(i, 0) for i in rest[:generic]]:
+            done.add(i)
             x = pool[i] if i < n else self.put(singles[i - n], [])[0]
             k = next(j for j, y in enumerate(self.st.pool) if (y is x if self.log is not None else y == x))
             self.st.pool.pop(k)
+            if x & RES and self.log is None and not x & ECHO:
+                j = next((j for j, y in enumerate(self.st.pool) if y & RES and y & ECHO), None)
+                if j is not None:               # the other half is of the same colour
+                    y, self.st.pool[j] = self.st.pool[j], (_low(x & p) if p else x & 63) | RES
+                    j = next((j for j in range(n) if pool[j] == y and j not in done), None)
+                    if j is not None:
+                        pool[j] = (_low(x & p) if p else x & 63) | RES
+            elif x & RES and self.log is not None:
+                x.gone = True
             if self.log is not None and p and not any(_settle(x, c) for c in _COLS[_open(x) & p]):
                 return False
             paid.append(x)
         return True
 
 
-def fund(st: State, pips: tuple, generic: int, big: bool, must: tuple = (), busy: Iterable[str] = (), log: list | None = None) -> bool:
+def _low(m: int) -> int:
+    return BIT[_COLS[m & 63][0]]
+
+
+def fund(st: State, pips: tuple, generic: int, big: bool, must: tuple = (), busy: Iterable[str] = (), log: list | None = None,
+         creature: bool = False) -> bool:
     """Pay a cost in ``st``: ``must`` is tapped whatever is needed, then the pool pays, then what it lacks is tapped: single
     sources before the big ones, or the big ones first."""
     info = st.info
-    if st.have() < len(pips) + generic:
+    if st.have(creature) < len(pips) + generic:
         return False
     if not pips and not generic and not must:
         if log is not None:
@@ -408,11 +449,13 @@ def fund(st: State, pips: tuple, generic: int, big: bool, must: tuple = (), busy
         s = info.src.get(g)
         if s is not None and st.ready(s) and g not in pay.busy:
             pay.tap(s, must)                    # one that cannot be started is untapped for nothing
+    if creature:
+        pay.limited()
     bigs = [s for s in info.bigs if s.gid not in pay.busy]
     paid: list = []
     while True:
         more = [s for s in bigs if st.ready(s)]
-        if pay.pay(pips, generic, [] if big and more else [s for s in info.singles if st.ready(s) and s.gid not in pay.busy], paid):
+        if pay.pay(pips, generic, [] if big and more else [s for s in info.singles if st.ready(s) and s.gid not in pay.busy], paid, creature):
             break
         s = next((s for s in more if pay.tap(s)), None)
         if s is None:
@@ -441,7 +484,9 @@ class Chain:
         # creatures that cannot attack: haste for abilities only (Tyvar) is no help there
         s.new = frozenset() if _all_haste(s.info) else frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste"))
         s.used = frozenset()
-        s.pool = _sort([BIT[c] for c, n in pos.pool.items() for _ in range(n) if c in BIT])
+        held = getattr(pos.items, "held", None) or Counter()
+        s.pool = _sort([BIT[c] for c, n in (pos.pool - held).items() for _ in range(n) if c in BIT]
+                       + [BIT[c] | RES for c, n in held.items() for _ in range(n)])
         s.hand = tuple(sorted(pos.hand))
         s.gone = frozenset()
         s.command = tuple(sorted(pos.command))
@@ -514,7 +559,7 @@ class Chain:
                 out += [Move("cast", n, untap=t) for u in ups for t in self.targets(st, u, "")]
             elif roles - {"outlet", "tribute"} or ups or mana or legend or "Creature" in types:
                 out += self.entering(st, "cast", n, ups)
-        if b.search is not None and not hate.no_search and have >= b.search[1].total:
+        if b.search is not None and not hate.no_search and st.have(True) >= b.search[1].total:
             p = b.power()
             for n in wants:
                 if self.fact(n)[4] and self.fact(n)[3] < p:
@@ -717,7 +762,7 @@ class Chain:
                 return None
             pips, g = self.cost(m.name, m.x)
             q.casts = (q.casts[0] + 1, q.casts[1] + ("Creature" not in self.fact(m.name)[2]))
-        if not fund(q, pips, g, m.big, must=m.untap, log=log):
+        if not fund(q, pips, g, m.big, must=m.untap, log=log, creature=m.kind == "search"):
             return None
         if m.kind == "search":
             q.gone = q.gone | {m.name}
@@ -790,7 +835,7 @@ class Chain:
 
     def far(self, st: State) -> float:
         info, b = st.info, st.info.b
-        have = st.have()
+        have = st.have(True)
         more = 0.0 if b.search is not None else \
             min([self.price_of(n) for n in st.command + st.hand if "search" in self.fact(n)[0]] or [9])
         usable = [s for s in info.bigs if not (s.creature and s.gid in st.sick)]
@@ -1040,7 +1085,9 @@ def _tap(L: Any, sim: Any, t: Tap) -> bool:
     sig = sim.sig(words)
     sim.tapped.add(s.gid)
     sim.life -= s.life
-    sim.add(made)
+    held = Counter(u.made[0] for u in t.units if u & RES)
+    sim.held = sim.held + held
+    sim.add(made - held)
     sim.record(L.LoopAct("tap", s.big.id, s.big.name, words=words, text=L._wanted(s.big.line), split=dict(made),
                          colour=max(sorted(made), key=lambda c: made[c]) if made else ""), sig)
     return True
@@ -1052,10 +1099,10 @@ def _spend(sim: Any, words: list, creature: bool) -> list | None:
         return []
     if sim.b.wild and creature:
         return sim.pay(R.Cost((), len(words)), True)
-    if Counter(words) - sim.tot:
+    if Counter(words) - (sim.tot + sim.held if creature else sim.tot):
         return None
     for c in words:
-        sim._drop(c)
+        sim._drop(c, creature)
     return list(words)
 
 

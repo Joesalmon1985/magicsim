@@ -189,6 +189,7 @@ class Board:
         self.untappers: list = []
         self.tappers: list[Tapper] = []
         self.ones: list[R.Source] = []
+        self.limited: list[Tapper] = []     # mana for abilities of creatures alone (Shang-Chi): win_chain's plans use it
         self.lines: dict = {}               # (permanent, index) -> its mana ability's text
         self.outlets: list = []
         self.search: tuple | None = None    # (id, cost, power)
@@ -227,8 +228,11 @@ class Board:
             if d.grave and lands > len(self.grave):
                 self.grave.append(i)
             lines = d.lines
-            got = [s for s in R.perm_sources(ctx, replace(p, rules=r), check_tap=False, kinnan=self.bonus)
-                   if not s.spend and s.rank != (1,)]
+            every = R.perm_sources(ctx, replace(p, rules=r), check_tap=False, kinnan=self.bonus)
+            got = [s for s in every if not s.spend and s.rank != (1,)]
+            only = next((s for s in every if s.spend == "creature_ability" and s.prompt and not s.cost.total and not s.sac), None)
+            if only is not None and not got:
+                self.limited.append(Tapper(i, p.name, only, False, p.is_creature, legend, lines[only.index]))
             for s in got:
                 self.lines[(i, s.index)] = lines[s.index]
             big = max((s for s in got if not s.sac), key=lambda s: s.amount - s.cost.total, default=None)
@@ -370,6 +374,13 @@ class Sim:
         self.b = Board(pos)
         self.damage = damage                # the kind of outlet the kill uses
         items = [Counter({c: n for c, n in it.items() if n > 0}) for it in (pos.items or [pos.pool])]
+        self.held = Counter(getattr(pos.items, "held", None) or {})     # of the pool, what pays for creatures' abilities alone
+        for c, n in self.held.items():
+            for it in items:
+                k = min(n, it[c])
+                it[c] -= k
+                n -= k
+        items = [+it for it in items]
         if not self.b.wild:
             items = [sum(items, Counter())]
         self.items = [it for it in items if it] or [Counter()]
@@ -398,7 +409,7 @@ class Sim:
     def copy(self) -> "Sim":
         s = Sim.__new__(Sim)
         s.__dict__.update(self.__dict__)
-        s.items = [Counter(i) for i in self.items]
+        s.items, s.held = [Counter(i) for i in self.items], Counter(self.held)
         s.tapped, s.sick, s.libs = set(self.tapped), set(self.sick), dict(self.libs)
         s.extra, s.acts, s.sigs = list(self.extra), list(self.acts), list(self.sigs)
         return s
@@ -414,7 +425,7 @@ class Sim:
 
     def sig(self, paid: Iterable[str] = ()) -> tuple:
         """The pool (with what has just been paid) and the tapped permanents: what the seat sees when it acts."""
-        t = Counter(self.tot)
+        t = self.tot + self.held
         t.update(paid)
         return tuple(sorted((c, n) for c, n in t.items() if n > 0)), frozenset(i for i in self.tapped if i[0] != "~")
 
@@ -423,12 +434,18 @@ class Sim:
         self.sigs.append(sig)
 
     def add(self, mana: Counter) -> None:
+        if not +mana:
+            return
         if self.b.wild and self.items[0]:
             self.items.append(+mana)
         else:
             self.items[0].update(+mana)
 
-    def _drop(self, colour: str) -> None:
+    def _drop(self, colour: str, creature: bool = False) -> None:
+        """``creature``: for a creature's ability, which the engine pays with the mana held for those first."""
+        if creature and self.held[colour] > 0:
+            self.held[colour] -= 1
+            return
         for i, it in enumerate(self.items):
             if it.get(colour, 0) > 0:
                 it[colour] -= 1
@@ -459,16 +476,17 @@ class Sim:
 
     def pay(self, cost: R.Cost, creature: bool, res: Counter | None = None) -> list | None:
         """``cost`` from the pool: the colours spent, or None (nothing changed)."""
-        if self.mana < cost.total:
+        held = +self.held if creature else Counter()
+        if self.mana + sum(held.values()) < cost.total:
             return None
         out = []
         if self.b.wild and creature:
             for _ in range(cost.total):
-                c = next(c for c in ORDER if self.items[0].get(c, 0) > 0)
-                self._drop(c)
+                c = next(c for c in ORDER if (+self.held or self.items[0]).get(c, 0) > 0)
+                self._drop(c, True)
                 out.append(c)
             return out
-        tot = Counter(self.tot)
+        tot = self.tot + held
         for p in sorted(cost.pips, key=len):
             c = max((c for c in sorted(p) if tot[c] > 0), key=lambda c: tot[c], default=None)
             if c is None:
@@ -478,12 +496,12 @@ class Sim:
         res = res if res is not None else Counter()
         next_tap = "G" if any(p == frozenset("G") for t in self.b.tappers for p in t.src.cost.pips) else ""
         for _ in range(cost.generic):
-            c = max((c for c in tot if tot[c] > 0), key=lambda c: (c != next_tap or tot[c] > 1, tot[c] - res[c] > 0, c == "C",
+            c = max((c for c in tot if tot[c] > 0), key=lambda c: (held[c] > out.count(c), c != next_tap or tot[c] > 1, tot[c] - res[c] > 0, c == "C",
                                                                    tot[c] - res[c], c))
             tot[c] -= 1
             out.append(c)
         for c in out:
-            self._drop(c)
+            self._drop(c, creature)
         return out
 
     # -- one-shot mana
@@ -497,12 +515,13 @@ class Sim:
             return got
         c = R.Cost((), cost.total) if self.b.wild and creature else cost
         srcs = [s for s in self.ones() if s.group != avoid]
-        if not srcs or sum(s.amount for s in srcs) + self.mana < c.total:
+        pool = self.tot + self.held if creature else self.tot
+        if not srcs or sum(s.amount for s in srcs) + sum(pool.values()) < c.total:
             return None
         k = [R.Cost((), keep.total) if self.b.wild else keep] if keep is not None and keep.total else []
         p = None
         for kk in ([k, []] if k else [[]]):
-            p = R.pay(c, srcs, self.tot, keep=kk, ability=True, creature_ability=creature, life=self.life, floor=LIFE_FLOOR)
+            p = R.pay(c, srcs, pool, keep=kk, ability=True, creature_ability=creature, life=self.life, floor=LIFE_FLOOR)
             if p is not None:
                 break
         if p is None:
@@ -819,7 +838,7 @@ class Sim:
     # -- putting an engine together
     def key(self) -> tuple:
         return (tuple(sorted(self.b.names.values())), frozenset(self.b.names[i] for i in self.tapped if i in self.b.names),
-                tuple(sorted(self.tot.items())), self.hand, self.land_drop, frozenset(self.sick))
+                tuple(sorted((self.tot + self.held).items())), self.hand, self.land_drop, frozenset(self.sick))
 
     def possible(self) -> bool:
         """A cheap necessary condition: an outlet, and every part of some engine, in play or in a zone we can reach."""
@@ -1220,9 +1239,47 @@ def _play(s: Sim) -> LoopPlan | None:
 
 # ---- pool order -----------------------------------------------------------------------------------------------------
 
+class Pool(list):
+    """The pool in the order it was made. ``held``: the part of it that pays for abilities of creatures alone (Shang-Chi's mana):
+    the engine shows one pool, so what our plays made and spent of it is kept here. ``note``: the play sent last."""
+    held: Any = None
+    note: Any = None
+
+
+def _held(items: Any, pool: Counter) -> Counter:
+    """What is held of the pool we see: the last play spent its mana and made its own, or changed nothing yet."""
+    n = getattr(items, "note", None)
+    held = Counter((n.held if n is not None else getattr(items, "held", None)) or {})
+    if n is not None and +Counter(pool) != n.pool:
+        held = held - Counter(n.words) + n.made
+    return +Counter({c: min(k, int(pool.get(c, 0))) for c, k in held.items()})
+
+
+def note(ctx: Any, act: LoopAct) -> None:
+    """``act`` is sent: what it takes from the held mana and what it adds is known when the pool is seen again."""
+    mem = getattr(getattr(ctx, "memory", None), "__dict__", {})
+    where, items = mem.get("csi_pool_items") or (None, None)
+    if where is None:
+        return
+    p = next((p for p in ctx.view.me.battlefield if act.pid and str(p.id) == act.pid), None)
+    made: Counter = Counter()
+    if p is not None and act.kind == "tap":
+        s = next((s for s in R.perm_sources(ctx, p, check_tap=False) if s.spend == "creature_ability"), None)
+        if s is not None and act.text and act.text in _wanted(R.mana_lines(R._rules(p))[s.index]):
+            made[act.colour] = len(s.units)
+    out = Pool(items or [])
+    out.held = Counter(getattr(items, "held", None) or {})
+    if not out.held and not made and getattr(items, "note", None) is None:
+        return
+    out.note = SimpleNamespace(pool=sum((Counter(i) for i in out), Counter()), held=Counter(out.held), made=made,
+                               words=tuple(act.words) if p is not None and p.is_creature else ())
+    mem["csi_pool_items"] = (where, out)
+
+
 def track(items: list | None, pool: Counter) -> list:
     """The pool in the order it was made, brought up to date with what we see: mana gone left from the oldest, mana new
     is the newest."""
+    was = items
     items = [Counter(i) for i in items or []]
     have = sum(items, Counter())
     new = Counter()
@@ -1236,7 +1293,9 @@ def track(items: list | None, pool: Counter) -> list:
             k = min(it[c], -d)
             it[c] -= k
             d += k
-    return [+it for it in items if +it] + ([new] if new else [])
+    out = Pool([+it for it in items if +it] + ([new] if new else []))
+    out.held, out.note = _held(was, pool), getattr(was, "note", None)
+    return out
 
 
 # ---- the engine's action and its prompts ----------------------------------------------------------------------------
@@ -1258,6 +1317,7 @@ def action(ctx: Any, act: LoopAct) -> dict | None:
         out["mana_plan"] = ",".join(R.POOL_WORDS[c] for c in act.words)
     else:
         out["auto_tap"] = True
+    note(ctx, act)
     return out
 
 
@@ -1344,7 +1404,8 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
         from .win_search import imprint
         return pick(lambda c: name(c) == _norm(act.picks[0] if act.picks else imprint(pos)), "imprint")
     if act.kind == "cast" and "discard" in low and "land" in low:
-        return {"choice": choice_key(ctx.choices[0])}, "a land for its cost"
+        got = pick(lambda c: name(c) in {_norm(p) for p in act.picks}, "discard")      # the land the line does without
+        return got or ({"choice": choice_key(ctx.choices[0])}, "a land for its cost")
     # the enter trigger's target: our board is asked about, not the library (tr-r11d fresh-03: Derevi, just found, untapped herself)
     if act.untap and any(ident(c) == act.untap for c in ctx.choices):
         return pick(lambda c: ident(c) == act.untap, "untap")
@@ -1356,4 +1417,4 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
     return None
 
 
-__all__ = ["solve", "roles", "deck_can", "action", "answer", "track", "LoopPlan", "LoopAct", "Sim", "enter", "refresh"]
+__all__ = ["solve", "roles", "deck_can", "action", "answer", "track", "Pool", "LoopPlan", "LoopAct", "Sim", "enter", "refresh"]
