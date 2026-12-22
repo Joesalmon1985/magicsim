@@ -3109,9 +3109,13 @@ class CsiSpecialist(Specialist):
         out.extend(self._deploy_rock(ctx, base, base_v, scored, margin, own_stack))
         if not base.win_now.won and not own_stack and not any(v - base_v >= margin for v, *_ in scored):
             out.extend(bf_board.tutor_land(self, ctx, s, scored))
-        if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6 and \
-                not any(v - base_v >= margin for v, *_ in scored):
-            out.extend(bf_board.offering(self, ctx, s, V) or bf_board.bodies(self, ctx, s, _commander_cost(ctx, bf_board.TYMNA)))
+        if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6:
+            better = [t for t in scored if t[0] - base_v >= margin]
+            if not better:
+                out.extend(bf_board.offering(self, ctx, s, V) or bf_board.bodies(self, ctx, s, _commander_cost(ctx, bf_board.TYMNA)))
+            elif not s.deck and all(t[0] - base_v < SMALL_GAIN and t[3].p_next < base.p_next + 0.1 and t[2].target != "pile"
+                                    for t in better):
+                out.extend(bf_board.offering(self, ctx, s, V, [x for t in better if (x := apply(s, t[2], cat)) is not None]))
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
         endorsed = {id(c) for v, c, _a, _val in scored if v >= win_v or v - base_v >= margin}
         early = ctx.view.my_turn and (ctx.view.step or "") in ("UPKEEP", "DRAW") and not base.win_now.won
@@ -3843,6 +3847,7 @@ def _wheel_loop(s: AState) -> bool:
 
 
 FOLLOWS = frozenset({"tutor", "necro", "ad_nauseam", "wheel"})
+SMALL_GAIN = 10.0               # a play worth less than this brings no win nearer: a card drawn, a colour
 FOLLOW_GAIN = 0.2               # a smaller gain in next turn's win is no reason to choose a land by one spell
 
 
@@ -3857,6 +3862,20 @@ def _spell_follow_up(V, s: AState, a: Act, nxt: AState, cat: Any, relevant: set[
     new = {h for h in nxt.hand if (kh := knowledge(h)) is not None and kh.fx in FOLLOWS and pay(nxt, card_cost(h, cat)) is not None
            and pay(s, card_cost(h, cat)) is None}
     best = None
+    for via in actions(nxt, cat, relevant):
+        # through a ritual in hand: the fetch that pays for Culling the Weak pays for Necropotence (tr-r10f seen-06: Misty
+        # Rainforest was never cracked, with Orcish Bowmasters in play and both cards in hand)
+        r = knowledge(via.card)
+        if via.kind != "cast" or r is None or not r.fx.startswith("ritual") or pay(s, card_cost(via.card, cat)) is not None:
+            continue
+        mid = apply(nxt, via, cat)
+        for b in actions(mid, cat, relevant) if mid is not None and not mid.won else ():
+            kb = knowledge(b.card)
+            if b.kind == "cast" and kb is not None and kb.fx in ("necro", "ad_nauseam") and pay(nxt, card_cost(b.card, cat)) is None \
+                    and (end := apply(mid, b, cat)) is not None and not end.won:
+                val = V.value(end)
+                if val.value > floor and val.p_next >= sure + FOLLOW_GAIN / 2:
+                    best, floor = (val, end), val.value
     for b in actions(nxt, cat, relevant) if new else ():
         if b.kind != "cast" or b.card not in new:
             continue

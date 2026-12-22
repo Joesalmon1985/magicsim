@@ -79,10 +79,13 @@ def _culling(name: str) -> bool:
     return k is not None and k.fx == "ritual_culling"
 
 
-def offering(spec: Any, ctx: Context, s: AState, V: Any) -> list[Recommendation]:
+def offering(spec: Any, ctx: Context, s: AState, V: Any, rivals: list[AState] = ()) -> list[Recommendation]:
     """A creature now, for the ritual next turn that pays for a draw engine we hold (tr-r11e fresh-10: Culling the Weak and
     Necropotence with Faerie Mastermind in hand), or for a win next turn (tr-r11's necro-no-w row: Orcish Bowmasters, then
-    Culling the Weak and Gifts Ungiven). Only when next turn does not have it without the creature."""
+    Culling the Weak and Gifts Ungiven). Only when next turn does not have it without the creature.
+    `rivals`: what the plays worth more by the plan leave (tr-r10f seen-06: Borne Upon a Wind drew a card with the mana of
+    Orcish Bowmasters, and Necropotence was never cast). The creature goes before them when none of them leaves the mana for
+    it as well, or has the engine next turn itself."""
     v = ctx.view
     if not (v.my_turn and v.is_main_phase) or v.stack or s.deck:
         return []
@@ -107,11 +110,13 @@ def offering(spec: Any, ctx: Context, s: AState, V: Any) -> list[Recommendation]
         engines = ["a win"]
     elif not engines or casts(s) or not casts(after[0]):
         return []
+    if any(fodder(x, cat) or (casts(x) if engines != ["a win"] else wins(x) >= wins(after[0]) - 0.1) for x in rivals):
+        return []
     body = next(h for h in s.hand if s.hand.count(h) > after[0].hand.count(h))
     c = next((c for c in ctx.choices if c.get("action") == "cast" and str(c.get("name")) == body), None)
     if c is None:
         return []
-    return [spec.rec({"choice": choice_key(c)}, 24.0, f"{BODY} {body} is the sacrifice that pays for {engines[0]} next turn", csi_level=5)]
+    return [spec.rec({"choice": choice_key(c)}, 85.0 if rivals else 24.0, f"{BODY} {body} is the sacrifice that pays for {engines[0]} next turn", csi_level=5)]
 
 
 def imprint(spec: Any, ctx: Context, s: AState, names: list[str], meant: str | None = None) -> list[Recommendation]:
