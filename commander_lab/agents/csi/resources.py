@@ -597,6 +597,12 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
     pool0 = Counter({k: int(v) for k, v in (pool or {}).items() if v and k in POOL_WORDS})
     fresh0 = Counter({k: int(v) for k, v in (fresh or {}).items() if v and k in POOL_WORDS})
     pool0.update(fresh0)
+    if not unb:                         # more than every permanent tapped once can make: no assignment needs trying
+        most: dict[str, int] = {}
+        for s in srcs:
+            most[s.key] = max(most.get(s.key, 0), s.amount)
+        if sum(most.values()) + sum(pool0.values()) < c.total + sum(k.total for k in keeps):
+            return None
     nodes = [0]
 
     def ok(u: Unit, pip: frozenset) -> bool:
