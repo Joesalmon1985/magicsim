@@ -24,7 +24,7 @@ from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
 from . import kinnan_dev
-from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
+from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, station_loop_ready, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, actions, apply, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, resolve_stack, rock_source,
                     fetch_targets, land_source)
 
@@ -2401,8 +2401,12 @@ class CsiSpecialist(Specialist):
         mem.update(turn=ctx.view.turn, art=art)
 
         def rec(c, why):
-            return [self.rec({"choice": choice_key(c)}, 1000.0, f"Station loop: {why} ({s.library_size} cards left)",
-                             csi_level=1)]
+            act = {"choice": choice_key(c)}
+            if _name(c) in PAID_LOOP and floating.get("C", 0) and (_escape(c) or c.get("action") == "cast"):
+                act["mana_plan"] = "COLORLESS"          # the loop's own mana, never the Oracle's {U}{U}
+            return [self.rec(act, 1000.0, f"Station loop: {why} ({s.library_size} cards left)", csi_level=1)]
+        from .resources import floating as _float
+        floating = _float(ctx)
         # Thassa's Oracle's {U}{U} at the end: when the sources cannot make it, the last Lion's Eye Diamond is
         # cracked for blue rather than sacrificed (held-out 70711 g31: milled to 0 with one blue source, the Oracle
         # never escaped and the pilot decked the next turn)
@@ -2434,6 +2438,13 @@ class CsiSpecialist(Specialist):
             return []
         station = next((c for c in ctx.choices if _name(c) == STATION and c.get("action") == "activate"), None)
         arts_in_play = [x for x in LOOP_ARTIFACTS if x in s.battlefield]
+        if art in PAID_LOOP and art in arts_in_play:
+            arts_in_play = [art]
+            up = next((p for p in ctx.view.me.battlefield if p.name == art and not p.tapped), None)
+            if up is not None:                  # its mana first: it pays the next escape
+                from .win_loops import MANA_TAP
+                return [self.rec({"choice": MANA_TAP + str(up.id), "auto_tap": True}, 1000.0, f"Station loop: float {art}'s "
+                                 f"mana before it is sacrificed ({s.library_size} cards left)", csi_level=1)]
         if station is not None and arts_in_play:
             mem["sacrifice"] = arts_in_play[0]
             return rec(station, f"Grinding Station sacrifices {arts_in_play[0]}, mill ourselves 3")

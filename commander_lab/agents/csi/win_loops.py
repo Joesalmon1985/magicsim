@@ -853,6 +853,11 @@ class Sim:
         for t in self.b.tappers:
             if self.ready(t):
                 try_(lambda q, t=t: q.tap(t, res, 0))
+                if t.free and not self.b.engines and not self.b.wild:
+                    # her colours for what is cast next, not for the whole rest of the kill (tr-r10 fresh-07: Selvala's
+                    # seven gave one white of Emiel's two)
+                    for want in self.next_costs():
+                        try_(lambda q, t=t, want=want: q.tap(t, want, 0))
         if len(self.b.twiddlers) >= 2 and (self.b.tappers or self.b.crew):
             # one of the two gives a mana before the other untaps it
             for s in self.b.ones:
@@ -880,6 +885,12 @@ class Sim:
                     try_(lambda q, n=n: q.get(Piece("mana", "cast", n, R.parse(W.cost_of(self.b.pos, n))), res))
         lacks = self.lacks()
         done: set = set()
+        if self.b.search is not None and not self.b.engines and self.b.tappers:
+            # one more permanent that taps for several, untapped as it comes: more than its search costs
+            m = self.find("several")
+            if m is not None and m.how == "search":
+                done.add(m.name)
+                try_(lambda q, m=m: q.get(m, res))
         for role in lacks:
             m = self.find(role)
             if m is not None and m.how == "later":
@@ -895,6 +906,17 @@ class Sim:
                                          and t.finds(self.b.pos.card(x), own_mv=own))[:8]:
                         try_(lambda q, n=n, t=t, target=target: q.tutor(n, t, target, res))
         return out
+
+    def next_costs(self) -> list:
+        """The coloured pips of the pieces an engine still lacks, cheapest first: each alone, and with a search."""
+        search = Counter(min(p) for p in self.b.search[1].pips) if self.b.search is not None else Counter()
+        out: list = []
+        for role in self.lacks():
+            m = self.find(role)
+            if m is not None and m.how == "cast" and m.cost.pips:
+                pips = Counter(min(p) for p in m.cost.pips)
+                out += [w for w in (pips, pips + search) if w not in out]
+        return out[:4]
 
     # -- the kill
     def kill(self) -> "Sim | None":

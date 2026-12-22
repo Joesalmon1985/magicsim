@@ -1302,7 +1302,11 @@ def _breach_loop(s: AState) -> AState:
 SACRIFICE = " (sacrifice)"        # a land's Rain of Filth sacrifice ability, as a one-shot {B} source
 STATION = "Grinding Station"
 # artifacts that enter for {0} by escape and need nothing more (Mox Diamond needs a land each time)
-LOOP_ARTIFACTS = ("Lotus Petal", LED, "Mox Opal", "Chrome Mox")
+FREE_LOOP = ("Lotus Petal", LED, "Mox Opal", "Chrome Mox")
+# artifacts whose escape costs {1} and that make more than that when they are tapped before each sacrifice (tr-r10
+# seen-04: Breach, Station and Sol Ring on turn 2 and no win seen; an Arcane Signet costs more than it makes)
+PAID_LOOP = {"Sol Ring": 2, "Mana Vault": 3}
+LOOP_ARTIFACTS = FREE_LOOP + tuple(PAID_LOOP)
 
 
 def station_loop_ready(s: AState) -> str | None:
@@ -1325,12 +1329,21 @@ def station_loop_ready(s: AState) -> str | None:
             reach("Lotus Petal") and pay(s, parse("{U}")) is not None):
         return None
     for art in LOOP_ARTIFACTS:
+        if art in PAID_LOOP and pay(s, _finish_cost(s, art)) is None:
+            continue
         # the escape exiles any 3 other cards, the other loop artifacts too (held-out 60221 g04: with Chrome Mox and
         # Lion's Eye Diamond not counted the loop stopped at 33 cards with the Oracle still in the library)
         others = len(s.graveyard - {ORACLE, art})
         if art in s.battlefield or art in s.hand or (art in s.graveyard and others >= 3):
             return art
     return None
+
+
+def _finish_cost(s: AState, art: str) -> Cost:
+    """What the Station loop on ``art`` needs from here: the Oracle's {U}{U}, and {1} for a paid artifact that is not in
+    play untapped (its first tap pays the first escape, every later one pays for itself)."""
+    up = art in s.battlefield and any(x.name == art for x in s.sources)
+    return parse("{U}{U}" if art in FREE_LOOP or up else "{1}{U}{U}")
 
 
 def _station_loop(s: AState) -> AState:
@@ -1342,7 +1355,7 @@ def _station_loop(s: AState) -> AState:
     # Thassa's Oracle in hand, graveyard or library (milled, then escaped); on the battlefield its trigger is spent
     if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in s.library or ORACLE in s.top):
         return s
-    paid = pay(s, parse("{U}{U}"))
+    paid = pay(s, _finish_cost(s, art))
     if paid is None and art == LED:
         # the last Lion's Eye Diamond is cracked for {U}{U}{U} instead of sacrificed (held-out 70711 g31)
         paid = s

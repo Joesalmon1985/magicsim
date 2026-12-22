@@ -439,6 +439,11 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         p.instant = away
         return p
 
+    def look(p: Any) -> Any:
+        """Without a win, the engine still pays for looks at the library (win_search.look)."""
+        r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
+        return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None
+
     def record() -> dict:
         return {"route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
                 "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
@@ -503,7 +508,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig):
             return None, event, None
         pos = position()
-        route = win_search.prove(pos)
+        route = win_search.prove(pos) or look(pos)
         if route is None:
             if loops and view.my_turn and view.step in ("UPKEEP", "DRAW"):
                 # a win that needs our main phase is already on the board: nothing is cast before it (I-049, the draw step's
@@ -520,7 +525,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
         st["committed"] += 1
         steps = route.labels()
-        event = "committed: " + (f"({route.why}) " if route.sigs and route.why else "") + "; ".join(steps[:12] + ["..."] * (len(steps) > 12))
+        event = "committed: " + (f"({route.why}) " if route.why and (route.sigs or steps[-1].startswith("dig ")) else "") + "; ".join(steps[:12] + ["..."] * (len(steps) > 12))
     else:
         pos = position()
         done = plan.act.step if plan.act is not None else None
@@ -550,7 +555,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             plan.route.steps, plan.route.sigs = plan.route.steps[1:], plan.route.sigs[1:]
         elif not running:
             hint = [s.key for s in plan.route.steps]
-            route = win_search.prove(pos, hint=hint, banned=plan.banned)
+            route = win_search.prove(pos, hint=hint, banned=plan.banned) or look(pos)
             plan.replans += 1
             if route is None:
                 return None, _end_win(ctx, plan, f"no route is left after {plan.act.why if plan.act else 'the start'}"), None

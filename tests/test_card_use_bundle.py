@@ -170,7 +170,10 @@ def test_b2_goldfish_never_casts_mnemonic_betrayal():
 def test_b2_unchanged_goldfish_still_hard_casts_endurance_and_subtlety():
     # M3: Subtlety's hard cast in hard-ede0-302 was the stack specialist's counter of Shang-Chi (danger 7.5), an
     # interaction cast. With the stack specialist not loaded it is no longer made; Endurance's hard cast is development
-    c, d = _decide(_row("hard-7e00-918"), goldfish=True)
+    # since tr-r10 a live engine (Grim Monolith here) pays Kinnan's dig first; without those looks it is the cast
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("COMMANDER_LAB_PARAMS", "csi_engine_looks=0")
+        c, d = _decide(_row("hard-7e00-918"), goldfish=True)
     assert _label(c) == "Endurance", d.rationale
     c, d = _decide(_row("hard-7e00-919"), goldfish=True)
     assert str(c["description"]).startswith("Cast with no alternative cost"), d.rationale

@@ -1095,6 +1095,10 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return _colour_answer(spec, ctx)
     if ctx.kind == "multi_amount":
         return _split_answer(spec, ctx)
+    if ctx.kind == "target" and DEREVI in names:
+        out = _derevi_target(spec, ctx)
+        if out:
+            return out
     if set(LOOP) <= names and _convert_active(ctx):
         return []                               # the loop board is the executor's
     if ctx.kind == "target" and SEARCH_PROMPT in (ctx.req.message or "").lower():
@@ -1176,13 +1180,22 @@ def _split_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     from .sisay_convert import SPLIT_PROMPT
     mem = ctx.memory.__dict__.setdefault(MEM, {})
     it = current_intent(ctx) or {}
-    if SPLIT_PROMPT not in (ctx.req.message or "").lower() or it.get("by") != MEM \
-            or it.get("step") != mem.get("pay_step"):
+    if SPLIT_PROMPT not in (ctx.req.message or "").lower():
+        return []
+    top = (ctx.view.stack or [{}])[-1]             # the spell being paid is on the stack already
+    spell = str(top.get("name") or "")
+    cost = str(((ctx.catalogue.get(spell) if ctx.catalogue is not None else None) or {}).get("mana_cost") or "")
+    cast = bool(cost) and bool(top.get("name")) and not top.get("ability_text") and top.get("owner") in (None, ctx.view.me.name)
+    if not cast and (it.get("by") != MEM or it.get("step") != mem.get("pay_step")):
         return []
     legal = ctx.req.legal
     items = list(legal.items or [])
     total = int(legal.total_min or legal.total_max or 0)
     order = []
+    if cast:
+        # she pays a spell from our hand (tr-r10 fresh-07: the split of an earlier search, one of each colour, paid
+        # Emiel's {W}{W} with one white; the cast was undone and the turn's win with it): its colours first
+        return _spell_split(spec, ctx, spell, cost, items, total)
     for c in list(mem.get("colours") or []) + list(WUBRG):
         if c in WUBRG and c not in order:
             order.append(c)
@@ -1195,6 +1208,64 @@ def _split_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     split = " ".join(f"{n}{str(i.get('description'))}" for n, i in zip(amounts, items) if n)
     return [spec.rec({"amounts": amounts}, 450.0, f"sisay dev: Selvala's {total} as {split} for Sisay's search",
                      csi_level=3)]
+
+
+def _derevi_target(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Derevi's 'tap or untap target permanent' untaps our tapped source that makes the most now. The general targeting
+    reads the trigger as harmful and values an opposing commander above the reference's own answer (20): 14 triggers of
+    five tr-r10 seats went to tapped Kraum and Tymna, and untapped them. The engines' own intents (90) still lead."""
+    from dataclasses import replace as _replace
+    from types import SimpleNamespace
+
+    from ..generalist.specialists import pending_source
+    from . import resources as R
+    if pending_source(ctx) != DEREVI or "permanent" not in (ctx.req.message or "").lower():
+        return []
+    me = ctx.view.me
+    up = SimpleNamespace(battlefield=[_replace(p, tapped=False) for p in me.battlefield], name=me.name)
+    makes: dict[str, float] = {}
+    for s in R.read(SimpleNamespace(view=SimpleNamespace(me=up, opponents=ctx.view.opponents), catalogue=ctx.catalogue,
+                                    cedh=None)):
+        if s.key and not s.sac:
+            worth = s.amount - s.cost.total + 0.1 * len(s.colours - {"C"})
+            makes[s.key] = max(makes.get(s.key, 0.0), worth)
+    mem = ctx.memory.__dict__.setdefault("csi_derevi", {})
+    stamp = (ctx.view.turn, ctx.req.step)
+    if mem.get("stamp") != stamp:                   # several triggers at once: a source each
+        mem.update(stamp=stamp, used=[])
+    offered = {choice_key(c) for c in ctx.choices}
+    best = max((p for p in me.battlefield if p.tapped and p.id in offered and p.id not in mem["used"]
+                and makes.get(p.id, 0) > 0), key=lambda p: (makes[p.id], p.name), default=None)
+    if best is None:
+        return []
+    mem["used"].append(best.id)
+    return [spec.rec({"choice": best.id}, 80.0, f"Derevi: untap our tapped mana source {best.name} "
+                     f"({makes[best.id]:g})", csi_level=4)]
+
+
+def _spell_split(spec: Any, ctx: Context, spell: str, cost: str, items: list, total: int) -> list[Recommendation]:
+    """Selvala's mana for a spell: the pips the pool lacks, then one of each other colour (Sisay's search), the rest
+    green."""
+    from collections import Counter
+    from .resources import floating
+    pool = floating(ctx)
+    want: Counter = Counter()
+    for c in re.findall(r"\{([WUBRG])\}", cost):
+        if pool.get(c, 0) > 0:
+            pool[c] -= 1
+        else:
+            want[c] += 1
+    if sum(want.values()) > total:
+        return []
+    for c in WUBRG:
+        if not want[c] and sum(want.values()) < total:
+            want[c] += 1
+    want["G"] += total - sum(want.values())
+    amounts = [int(want.get(str(i.get("description") or "").strip().upper(), 0)) for i in items]
+    if not items or sum(amounts) != total:
+        return []
+    split = " ".join(f"{n}{str(i.get('description'))}" for n, i in zip(amounts, items) if n)
+    return [spec.rec({"amounts": amounts}, 460.0, f"sisay dev: Selvala's {total} as {split} for {spell}", csi_level=3)]
 
 
 def _land_rec(spec: Any, ctx: Context, b: Board) -> tuple[list[Recommendation], Plan | None]:

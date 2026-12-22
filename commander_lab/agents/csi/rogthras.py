@@ -2979,6 +2979,25 @@ def land_colours(b: Board, name: str) -> set[str]:
     return out - {"C"} if out - {"C"} else out
 
 
+def new_colours(b: Board, name: str) -> int:
+    """What land ``name`` adds to our mana: one for each colour the deck uses that our lands (in play and in hand) do
+    not make, and one for each card in hand whose cost asks for it."""
+    have: set[str] = set()
+    for land in [p.name for ps in b.bf.values() for p in ps if p.is_land] + [
+            h for h in b.hand if "Land" in (((b.catalogue.get(h) if b.catalogue is not None else None) or {})
+                                            .get("types") or [])]:
+        have |= set(land_colours(b, land))
+    deck = set(re.findall(r"\{([WUBRG])\}", " ".join(_cost_of(b, c) for c in (*b.hand, *b.library))))
+    asked = Counter(col for h in b.hand for col in set(re.findall(r"\{([WUBRG])\}", _cost_of(b, h))))
+    return sum(1 + asked[col] for col in (set(land_colours(b, name)) & deck) - have)
+
+
+def by_colours(b: Board, lands) -> list[str]:
+    """Lands that fill the same slot, the one that adds most to our colours first, then the cheapest to enter."""
+    from .model import land_cost_rank
+    return sorted(lands, key=lambda c: (-new_colours(b, c), land_cost_rank(c, b.catalogue)))
+
+
 def land_choice(b: Board, want_blue: bool = False) -> tuple[dict[str, Any], str] | None:
     """The land drop: a land that enters untapped and adds a colour the hand's spells need that our untapped
     sources lack; never Talon Gates while Oboro's loop can use it from the hand. (choice, why) or None."""
@@ -3348,6 +3367,15 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                     # cost; an explicit full-cost plan took the mana of one dig and the win moved from T5 to T7)
                     return done(act_of(x, None), f"cast {n} (development before the digs; not {stray[0].get('name')})",
                                 f"cast {n}")
+    if c is not None and others:
+        # a card held for its own moment does not hold the draws back: Finale (the finisher), Snap (the loop's),
+        # Chatterstorm (the storm count) and, in goldfish, interaction that is never cast (round 10 fresh-04 T4-T6:
+        # Finale in hand, nine mana and Thrasios at {2} a draw, and three turns passed without one)
+        held = {SNAP, CHATTERSTORM} | ({FINALE} if ctx.p("rog_finale_veto", 1) else set())
+        if ctx.p("csi_goldfish", 0):
+            from .goldfish import interaction_cards
+            held |= set(interaction_cards())
+        others = [x for x in others if str(x.get("name")) not in held or x.get("action") == "land"]
     if c is not None and not others:
         u = untap_step(b) if best is not None and best.missing and b.creatures >= 3 and \
             ctx.p("rog_dig_first", 1) else None
@@ -3432,6 +3460,11 @@ def _search_pick_slots(b: Board, names: dict[str, Any], mem: dict[str, Any]):
     from .model import land_cost_rank
     direct.sort(key=lambda c: land_cost_rank(c, b.catalogue) if "Land" in ((b.catalogue or {}).get(c) or {})
                 .get("types", []) else 0)
+    # any land of the role fills a colour slot, so it is chosen for the colours the hand still lacks (five round 10
+    # seats fetched a basic Island for the 'blue land' over Tropical Island and Breeding Pool, and three then held
+    # green cards for turns)
+    ranked = iter(by_colours(b, [c for c in direct if slot[c] == "blue land"]))
+    direct = [next(ranked) if slot[c] == "blue land" else c for c in direct]
     tut = [t for t in names if t in tutors and t in b.library and finds(t)
            and (t != FINALE or len(d.missing) == 1)]
     tut.sort(key=lambda t: (t == GAMBLE, t == FINALE, t))
@@ -3539,7 +3572,8 @@ def piece_target(spec: Any, ctx: Context, mem: dict[str, Any], left: int) -> lis
     for d in distances(b):
         line = table()[0][d.line]
         for pc in d.missing:
-            for card in line.slot_cards(pc):
+            cards = line.slot_cards(pc)
+            for card in by_colours(b, cards) if pc == "blue land" else cards:
                 if card in names and card in b.library:
                     _record(ctx, {"develop": {"line": d.line, "missing": d.missing, "find": card}})
                     return [spec.rec({"choice": choice_key(names[card])}, SCORE,

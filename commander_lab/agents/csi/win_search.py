@@ -203,6 +203,7 @@ class Pos:
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
         self._src: list | None = None
+        self._loop: tuple | None = None         # rock_loop's answer for this hand and board
 
     def copy(self) -> "Pos":
         p = Pos.__new__(Pos)
@@ -245,7 +246,7 @@ class Pos:
         """Coloured mana is as free as the engine's generic."""
         if not self.inf:
             return False
-        if self.converter() is not None:
+        if self.converter() is not None or colour_pair(self) is not None:
             return True
         return sum(p.name.startswith("Treasure") and not p.is_land and not p.tapped and not self.off(p)
                    for p in self.bf) >= TREASURES_ANY
@@ -414,6 +415,69 @@ def bounce_pair(pos: Pos) -> tuple[str, str] | None:
     return (best[1], best[2]) if best else None
 
 
+def _rock_mana(pos: Pos, name: str) -> tuple[int, frozenset]:
+    """What one free tap of a noncreature rock makes for us on this board, any colour counted (Mox Amber by our legends,
+    Arcane Signet by our commanders, a mana maker's extra), and the colours it can be."""
+    c = pos.card(name)
+    types = c.get("types") or []
+    text = " ".join(str(r) for r in c.get("rules") or []).lower()
+    if "Artifact" not in types or "Creature" in types or "Land" in types or pos.hate.artifacts_off or \
+            "you may exile a nonartifact" in text or "you may discard a land" in text or "enters tapped" in text or "tap an untapped" in text:
+        return 0, frozenset()
+    q = pos.copy()
+    q.rock = ""
+    pid = str(q.add(name).id)
+    got = [s for s in q.sources() if s.key == pid and not s.cost.total and not s.sac and not s.life and not s.spend]
+    if not got:
+        return 0, frozenset()
+    n = max(s.amount for s in got)
+    return n, frozenset().union(*(s.colours for s in got if s.amount == n))
+
+
+def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
+    """Two rocks a spell-bounce creature returns to each other, any colour of mana counted: (one, the other, the colours the
+    loop makes). Each tap pays the other's cast, and the two taps make more than the two casts cost."""
+    if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf) or pos.hate.noncreature_left < 90 or \
+            pos.hate.spells_left < 90 or pos.hate.artifacts_off:
+        return None
+    key = (pos.hand, tuple((p.name, p.is_creature) for p in pos.bf))
+    if pos._loop is not None and pos._loop[0] == key:
+        return pos._loop[1]
+    made = {}
+    for n in sorted(set(pos.hand) | {p.name for p in pos.bf}):
+        y, cols = _rock_mana(pos, n)
+        if y:
+            made[n] = (y, int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax, cols)
+    best = None
+    for a in made:
+        for b in made:
+            (ya, pa, ca), (yb, pb, cb) = made[a], made[b]
+            if a < b and ya >= pb and yb >= pa and ya + yb > pa + pb:
+                t = (len((ca | cb) & set("GU")), ya + yb - pa - pb, a, b, ca | cb)
+                best = max(best, t, key=lambda t: t[:4]) if best else t
+    pos._loop = (key, (best[2], best[3], best[4]) if best else None)
+    return pos._loop[1]
+
+
+def colour_pair(pos: Pos) -> tuple[str, str, frozenset] | None:
+    """The rock loop when it is running (one rock in hand, the other in play) and makes every colour our costs ask for."""
+    got = rock_loop(pos)
+    if got is None or not _pips(pos) <= got[2]:
+        return None
+    inplay = {p.name for p in pos.bf}
+    a, b = got[:2]
+    return got if (a in pos.hand and b in inplay) or (b in pos.hand and a in inplay) else None
+
+
+def _pips(pos: Pos) -> frozenset:
+    """The colours of our commanders (in play or not) and of what we hold: what a cost of ours can ask for."""
+    out: set = set()
+    for c in [p.card for p in pos.bf if not p.is_land] + [pos.card(n) for n in set(pos.hand) | set(pos.command)]:
+        for pip in re.findall(r"\{([WUBRG])\}", str((c or {}).get("mana_cost") or "")):
+            out.add(pip)
+    return frozenset(out)
+
+
 # ---- payments ------------------------------------------------------------------------------------------------------
 
 def castable_now(pos: Pos, name: str, x: int = 0) -> bool:
@@ -442,7 +506,7 @@ _KEEPS = ("", "{G}{G}", "{U}{U}", "{G}{U}", "{U}", "{G}", "{G}{G}{G}")
 
 
 def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps: Iterable[str] | None = None,
-         ability: bool = False, legendary: bool = False, prefer: Iterable[str] = ()) -> list:
+         ability: bool = False, legendary: bool = False, prefer: Iterable[str] = (), maker: bool = False) -> list:
     """Distinct payments of ``cost`` now: with an engine live generic mana is free and only the pips are paid from
     sources (none at all under a colour maker). Phyrexian pips may be paid with life."""
     out, seen = [], set()
@@ -451,17 +515,28 @@ def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps:
     if ph and pos.life > 2 * len(ph) + 3:
         alts.append((re.sub(r"\{[WUBRG]/P\}", "", cost), 2 * len(ph)))
     any_ = pos.any
-    # creatures attack at the end: other sources pay first
-    bodies = {str(p.id) for p in pos.bf if p.is_creature}
-    prefer = list(prefer) or [s.key for s in pos.sources() if s.key not in bodies]
+    # creatures attack at the end: other sources pay first. A permanent that turns the engine's mana into colours
+    # (Treasure Vault) pays only what nothing else can
+    late = {str(p.id) for p in pos.bf if p.is_creature}
+    vaults = [str(p.id) for p in pos.bf if not p.tapped and "treasures" in roles(p.card)]
+    lands = {str(p.id) for p in pos.bf if p.is_land}
+    asked = list(prefer)
+    prefer = asked or [s.key for s in pos.sources() if s.key not in late]
+    # a mana maker (Kinnan) doubles what is still untapped, so one payment spends what it does not double: lands, and mana
+    # that only casts legends
+    first = [s.key for s in pos.sources() if s.key not in late and s.id in lands or legendary and s.spend == "legendary"] \
+        if maker and not asked and not pos.inf else []
     for c, life in alts:
         k = R.parse(c, x)
         if pos.inf:
             k = R.Cost(() if any_ else tuple(p for p in k.pips if p != R.COLOURLESS), 0)
-        for keep in (("",) if any_ or not k.total else (keeps if keeps is not None else _KEEPS)):
-            p = R.pay(k, pos.sources(), pos.pool, keep=[keep] if keep else (), exclude=exclude, ability=ability,
-                      legendary=legendary, life=pos.life, floor=LIFE_FLOOR, prefer=prefer,
-                      unbounded=("C",) if pos.inf else ())
+        for keep in (("",) if any_ or not k.total else (keeps if keeps is not None else _KEEPS)) + (
+                (None,) if first and k.total else ()):
+            p = None
+            for spare in ([vaults] if vaults else []) + [[]]:
+                p = p or R.pay(k, pos.sources(), pos.pool, keep=[keep] if keep else (), exclude=[*exclude, *spare], ability=ability,
+                               legendary=legendary, life=pos.life, floor=LIFE_FLOOR, prefer=first if keep is None else prefer,
+                               unbounded=("C",) if pos.inf else ())
             if p is None or not p.explicit:
                 continue
             sig = (frozenset(p.used), tuple(sorted(p.left.items())), life)
@@ -773,6 +848,11 @@ def deck_can(cards: Iterable[str], cat: Any) -> bool:
     return "rock" in got and "maker" in got and "finisher" in got
 
 
+def _rocks(pos: Pos) -> int:
+    """Mana rocks in play or in hand: two of them and a spell-bounce creature may be a loop."""
+    return sum(1 for n in {p.name for p in pos.bf} | set(pos.hand) if "mana" in roles(pos.card(n)))
+
+
 def worth_searching(pos: Pos) -> bool:
     """A cheap necessary condition: both halves of an engine, in play or reachable with what we hold."""
     if pos.hate.unknown or pos.hate.no_attack:
@@ -784,7 +864,7 @@ def worth_searching(pos: Pos) -> bool:
         have |= roles(pos.card(n))
     if "finisher" not in have and not any("finisher" in roles(pos.card(n)) for n in pos.lib):
         return False
-    if "bounce" in have and bounce_pair(pos):
+    if "bounce" in have and (bounce_pair(pos) or _rocks(pos) >= 2):
         return True
     find = ("tutor" in have and not pos.hate.no_search) or "clone" in have
     return ("maker" in have or find) and ("rock" in have or find)
@@ -847,7 +927,8 @@ def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
         return []
     cost = cost_of(pos, name)
     out = []
-    for p in pays(pos, cost, x=x, legendary="Legendary" in (pos.card(name).get("supertypes") or [])):
+    for p in pays(pos, cost, x=x, legendary="Legendary" in (pos.card(name).get("supertypes") or []),
+                  maker="maker" in roles(pos.card(name))):
         q = pos.copy()
         q.paid(p)
         q.drop(name)
@@ -880,13 +961,48 @@ def _live(pos: Pos) -> list[tuple[Step, Pos]]:
             q = pos.copy()
             q.inf, q.rock, q.net, q._src = True, "bounce", 1, None
             out.append((Step("bounce", pair[0], cost=cost, picks=(pair[1],), pay=pay), q))
+    loop = colour_pair(pos)
+    if loop and not out:
+        a, b = loop[:2] if loop[0] in pos.hand else (loop[1], loop[0])
+        up = next((p for p in pos.bf if p.name == b), None)
+        q0 = pos.copy()
+        if not up.tapped:                       # the rock in play makes its mana before it is returned
+            q0.tap(str(up.id))
+            q0.pool = q0.pool + Counter({"G" if "G" in loop[2] else min(loop[2]): _rock_mana(pos, b)[0]})
+        for pay in pays(q0, cost_of(pos, a), keeps=("",))[:1]:
+            q = pos.copy()
+            q.inf, q.rock, q.net, q._src = True, "bounce", 1, None
+            out.append((Step("bounce", a, cost=cost_of(pos, a), picks=(b,), pay=pay), q))
+    return out
+
+
+def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
+    """Both rocks of a loop in play: any spell of ours returns one of them to hand, and the loop runs from there."""
+    got = rock_loop(pos)
+    inplay = {p.name: p for p in pos.bf}
+    if got is None or not (got[0] in inplay and got[1] in inplay) or not _pips(pos) <= got[2]:
+        return []
+    out = []
+    for n in sorted(set(pos.hand), key=lambda n: (int(pos.card(n).get("mana_value") or 0), n)):
+        types = pos.card(n).get("types") or []
+        if "Land" in types or not {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types) or M.clone(pos.card(n).get("rules")):
+            continue
+        for st, q in _permanent(pos, n)[:2]:
+            back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (not next(b.tapped for b in q.bf if b.id == p.id), p.mana_value, p.name))
+            st.clear = str(back.id)
+            q.leave(str(back.id))
+            q.hand = q.hand + (back.name,)
+            out.append((st, q))
+        if len(out) >= 3:
+            break
     return out
 
 
 def _targets(pos: Pos, t: M.Tutor, own: str, wanted: set) -> list[str]:
-    """Library cards this search may take that play one of the ``wanted`` roles."""
+    """Library cards this search may take that play one of the ``wanted`` roles (or are wanted by name)."""
     mv = int(pos.card(own).get("mana_value") or 0)
-    return [n for n in sorted(pos.lib) if n != own and roles(pos.card(n)) & wanted and t.finds(pos.card(n), own_mv=mv)]
+    return [n for n in sorted(pos.lib) if n != own and (n in wanted or roles(pos.card(n)) & wanted)
+            and t.finds(pos.card(n), own_mv=mv)]
 
 
 def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
@@ -914,14 +1030,24 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                 x = tmv if t.mv == "X" else 0
                 if t.mode != "transmute" and not castable_now(pos, n, x):
                     continue
-                for g in (_sacrifices(pos, t.give)[:2] if t.give else [""]):
+                for g in (_sacrifices(pos, t.give)[:4 if t.difference else 2] if t.give else [""]):
                     given = next((p for p in pos.bf if str(p.id) == g), None) if g else None
                     need = t.cost if t.mode == "transmute" else cost_of(pos, n)
+                    base, more = need, max(0, tmv - given.mana_value) if t.difference else 0
                     if t.difference:
-                        need += "{%d}" % max(0, tmv - given.mana_value)
-                    for p in pays(pos, need, x=x):
+                        need += "{%d}" % more
+                    # the difference is paid after the sacrifice, so what is given up makes its mana for the spell first
+                    # or not at all (tr-r10: an untapped Arcane Signet and Lotus Petal were sacrificed, and Basalt
+                    # Monolith went to the graveyard with nothing left for X)
+                    for p in pays(pos, base, x=x) + (pays(pos, base, x=x, prefer=[g]) if more else []):
                         q = pos.copy()
                         q.paid(p)
+                        if more:
+                            q.leave(g)
+                            rest = pays(q, "{%d}" % more, keeps=("", "{G}", "{U}"))
+                            if not rest:
+                                continue
+                            q.paid(rest[0])
                         if g:
                             q.leave(g)
                         q.drop(n)
@@ -957,6 +1083,15 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                     if found(q, t, target):
                         out.append((Step("loyalty", p.name, pid=str(p.id), x=x, picks=(target,), text="Search your library"), q))
     return out
+
+
+def tutor_ways(pos: Pos, name: str, target: str = "") -> list[Step]:
+    """The ways the tutor ``name`` in hand reaches ``target`` (without one: any card with a part in a win) with the mana
+    there is now, all of its cost counted: X, a sacrifice, the mana value difference."""
+    q = pos.copy()
+    q.hand = (name,)
+    want = {target} if target else {"rock", "maker", "outlet", "xoutlet", "converter", "bounce", "finisher", "treasures"}
+    return [st for st, _q in _tutor_moves(q, want) if st.name == name]
 
 
 def _sacrifices(pos: Pos, what: str) -> list[str]:
@@ -1097,6 +1232,7 @@ def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
         if "mana" in r and "rock" not in r and int(pos.card(n).get("mana_value") or 0) > 2:
             continue
         out += _permanent(pos, n)
+    out += _start_loop(pos)
     out += _tutor_moves(pos, wanted)
     # a searcher that must be cast before it is activated (Moonsilver Key), or a clone of an engine half
     if wanted and not pos.hate.no_search:
@@ -1162,6 +1298,15 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
         q.lib, q.lib_size = frozenset(), 0
         return q
     out: list[tuple[Step, Pos]] = []
+    if not any_:
+        # a spell-bounce creature and two rocks make the colours the engine does not
+        start = _start_loop(pos)
+        if start:
+            return start[:1]
+        if _rocks(pos) >= 2 and not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
+            for n in sorted(names):
+                if "bounce" in roles(pos.card(n)):
+                    out += _permanent(pos, n)[:2]
     if draws:
         for n in sorted(names):
             d = M.draw_outlet(pos.card(n).get("rules"))
@@ -1276,4 +1421,33 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
             on = h < len(hint) and st.key == hint[h]
             cost = len(steps) + 1 - (4 if on else 0) - (3 if q.inf else 0) - (2 if q.any else 0) - (6 if not q.lib_size else 0)
             heapq.heappush(heap, (float(cost), pushed, q, steps + [st], h + 1 if on else h))
+    return None
+
+
+def look(pos: Pos) -> Route | None:
+    """No win is proved, but an engine in play pays the generic part of a digger's cost: one more look at the library for the
+    coloured pips alone. Not a win and never counted as one; what it finds is proved afresh. The pips a finisher in hand
+    needs stay."""
+    if pos.instant or not pos.main or pos.hate.unknown or pos.hate.cage or not pos.lib:
+        return None
+    fin = next((n for n in sorted(pos.hand) if "finisher" in roles(pos.card(n))), "")
+    keep = "".join(re.findall(r"\{[WUBRG]\}", cost_of(pos, fin))) if fin else ""
+    for st, q in _live(pos)[:1]:
+        if st.kind != "engine":
+            continue
+        for p in q.bf:
+            d = M.digger(q.rules(p))
+            if d is None or q.off(p):
+                continue
+            got = pays(q, d.cost, ability=True, keeps=(keep,))
+            take = dig_takes(q, d)
+            if not got or not take:
+                continue
+            best = {"outlet": 0, "converter": 1, "bounce": 2, "treasures": 3, "maker": 4}
+            # a digger all players draw from is the last choice of an outlet (Faerie Mastermind before Thrasios)
+            shared = lambda n: any("each player draws" in str(r).lower() for r in pos.card(n).get("rules") or [])
+            picks = sorted((n for n in take if not _no_body(pos.card(n)) and not _enters_as_copy(pos.card(n))),
+                           key=lambda n: (min((best[r] for r in roles(pos.card(n)) if r in best), default=9), shared(n),
+                                          -int(pos.card(n).get("mana_value") or 0), n))
+            return Route([st, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=tuple(picks), pay=got[0], text=d.text)], why="a look, not a win")
     return None

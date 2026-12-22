@@ -70,6 +70,8 @@ class LivePay:
     plan: str
     need: int                       # colourless the pool must hold
     colours: list
+    short: str = ""                 # a colour the pool still lacks (a rock loop makes it)
+    mixed: bool = False             # paid from the pool alone, any colour for the generic part
 
 
 def live_pay(pos: W.Pos, cost: str, x: int = 0, step: W.Step | None = None, reserve: int = 0) -> LivePay | None:
@@ -82,6 +84,9 @@ def live_pay(pos: W.Pos, cost: str, x: int = 0, step: W.Step | None = None, rese
     colourless = len(k.pips) - len(pips)
     words = Counter({c: n for c, n in pos.pool.items() if n > 0})
     conv = pos.converter()
+    loop = W.colour_pair(pos) if conv is None else None
+    if loop is not None and (pips or pos.rock == "bounce"):
+        return _pool_pay(pos, generic + colourless, pips, loop, reserve)
     plan: list[str] = []
     colours: list[str] = []
     tail: list[str] = []
@@ -115,13 +120,67 @@ def live_pay(pos: W.Pos, cost: str, x: int = 0, step: W.Step | None = None, rese
     return LivePay(",".join(plan), need + reserve, colours)
 
 
+def _pool_pay(pos: W.Pos, generic: int, pips: list, loop: tuple, reserve: int) -> LivePay:
+    """A cost paid from the pool alone while two rocks return each other: each pip by its colour, the rest by what is left.
+    ``reserve`` stays colourless (the next untap of a tapped engine)."""
+    left = Counter({c: n for c, n in pos.pool.items() if n > 0})
+    words, short = [], ""
+    for p in sorted(pips, key=len):
+        have = max((s for s in sorted(p) if left[s] > 0), key=lambda s: left[s], default=None)
+        if have is None:
+            short = short or next((s for s in sorted(p) if s in loop[2]), "")
+            continue
+        left[have] -= 1
+        words.append(R.POOL_WORDS[have])
+    spare = Counter(left)
+    spare["C"] = max(0, spare["C"] - reserve)
+    for c in ("C", *sorted("WUBRG", key=lambda c: -spare[c])):
+        k = min(generic, spare[c])
+        words += [R.POOL_WORDS[c]] * k
+        generic -= k
+    need = max(1, pos.pool.get("C", 0) + generic) if generic or short else 0
+    return LivePay(",".join(words), need, [], short, True)
+
+
+def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
+    """One action of the coloured rock loop: float the mana of the rock in play, else cast the one in hand (its trigger
+    returns the other)."""
+    loop = W.colour_pair(pos)
+    if loop is None:
+        return None
+    a, b = loop[:2] if loop[0] in pos.hand else (loop[1], loop[0])
+    up = next((p for p in pos.bf if p.name == b), None)
+    if up is not None and not up.tapped:
+        got = [s for s in pos.sources() if s.key == str(up.id) and not s.cost.total and not s.sac and not s.life and not s.spend]
+        got.sort(key=lambda s: (colour not in s.colours, -s.amount, s.index))
+        if not got:
+            return None
+        src = got[0]
+        c = colour if colour in src.colours else min(src.colours & set(R.POOL_WORDS), default="C")
+        lines = R.mana_lines(pos.rules(up))
+        act = win_loops.LoopAct("tap", str(up.id), b, colour=c, split={c: src.amount},
+                                text=win_loops._wanted(lines[src.index]) if src.index < len(lines) else "")
+        return Act(win_loops.action(ctx, act), f"engine: float {b} for {c}", W.Step("loop", b, act=act))
+    ch = _choice(ctx, name=a, actions=("cast",))
+    if ch is None:
+        return None
+    k = R.parse(W.cost_of(pos, a))
+    pay = _pool_pay(pos, k.generic + len(k.pips), [], loop, 0)
+    if pay.need:
+        got = R.pay(k, pos.sources(), pos.pool, life=pos.life, floor=1)
+        if got is None or not R.plan_of(got):
+            return None
+        return Act(_send(ch, R.plan_of(got)), f"engine: cast {a}, return {b}", step=W.Step("bounce", a, picks=(b,)), colours=list(got.colours))
+    return Act(_send(ch, pay.plan or None), f"engine: cast {a}, return {b}", step=W.Step("bounce", a, picks=(b,)))
+
+
 # ---- the engine -----------------------------------------------------------------------------------------------------
 
 def tick(ctx: Any, pos: W.Pos, need: int, first: W.Step | None = None) -> Act | None:
     """One action of the live engine towards ``need`` colourless."""
     c_pool = pos.pool.get("C", 0)
     if pos.rock == "bounce":
-        return _bounce_tick(ctx, pos, need)
+        return _bounce_tick(ctx, pos, need) if W.bounce_pair(pos) is not None else _pair_tick(ctx, pos, "G")
     perm = next((p for p in pos.bf if str(p.id) == pos.rock), None)
     rock = M.untap_rock(pos.rules(perm)) if perm is not None else None
     if rock is None:
@@ -267,6 +326,9 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         return None, f"{step.label()}: its coloured cost cannot be paid"
     if step.kind == "draw" and not q.goldfish:
         pay.need += 2 * q.hate.draw_tax         # Smothering Tithe's tax is paid, so the table gets no mana to answer with
+    if pay.mixed and pay.need and (pay.short or q.rock == "bounce"):
+        a = _pair_tick(ctx, q, pay.short or "G")
+        return (a, "") if a is not None else (None, "the rock loop cannot be turned over")
     if q.pool.get("C", 0) < pay.need:
         a = tick(ctx, q, pay.need, first)
         return (a, "") if a is not None else (None, "the engine cannot be turned over")

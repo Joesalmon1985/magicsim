@@ -1,0 +1,16 @@
+line = "audit_sisay"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Selvala's seven pay a search for Gaea's Cradle and keep Emiel's two white; Samut gives haste"
+[position.Sisay]
+life = 40
+hand = ["Emiel the Blessed"]
+battlefield = ["Sisay, Weatherlight Captain", "Selvala, Heart of the Wilds", "Derevi, Empyrial Tactician", "Samut, Hazoret's Champion", "Lotho, Corrupt Shirriff", "Noble Hierarch", "Tropical Island", "Bayou", "Underground Sea"]
+tapped = ["Noble Hierarch", "Bayou", "Underground Sea"]
+[position.Kinnan]
+life = 40
+[position.BlueFarm]
+life = 40
+[position.RogThras]
+life = 40

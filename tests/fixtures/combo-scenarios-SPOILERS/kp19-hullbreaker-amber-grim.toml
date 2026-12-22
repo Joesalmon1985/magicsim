@@ -1,0 +1,18 @@
+line = "audit_kinnan"
+level = 1
+expect = "win"
+own_turns = 1
+note = "No untap engine: Hullbreaker returns Mox Amber and Grim Monolith to each other, both in play, started by Stonework Packbeast"
+[position.Kinnan]
+life = 40
+hand = ["Stonework Packbeast"]
+battlefield = ["Kinnan, Bonder Prodigy", "Hullbreaker Horror", "Grim Monolith", "Mox Amber", "Thrasios, Triton Hero", "Island", "Tropical Island"]
+[position.Sisay]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]
+[position.RogThras]
+life = 40
+battlefield = ["Memnite", "Memnite", "Memnite"]

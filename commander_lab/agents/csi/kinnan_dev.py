@@ -132,6 +132,42 @@ def affordable(ctx: Context, s, name: str, extra: int = 0) -> bool:
     return False
 
 
+def _pos(ctx: Context) -> Any:
+    """The win search's reading of the board (exact payments), or None without a catalogue."""
+    from . import win_search
+    from .specialist import _commander_cost
+    if getattr(ctx, "catalogue", None) is None:
+        return None
+    hit = getattr(ctx, "_kinnan_pos", None)
+    if hit is None:
+        deck = {h.name for h in ctx.view.hand} | set(_library(ctx, _state(ctx)))
+        hit = ctx._kinnan_pos = win_search.position(ctx, deck, (kn.KINNAN,), commander_cost=_commander_cost,  # type: ignore[attr-defined]
+                                                    goldfish=bool(ctx.p("csi_goldfish", 0)))
+        hit.main = True
+    return hit
+
+
+def tutor_way(ctx: Context, s, tutor: str, target: str) -> Any:
+    """How ``tutor`` reaches ``target`` now with its whole cost paid (win_search.Step), True when only the land drop
+    still to come decides it, or None. tr-r10: five Kinnan seats cast Transmute Artifact, Nature's Rhythm or Invasion
+    of Ikoria with nothing left for the difference or X, and the tutor (once Basalt Monolith too) was gone."""
+    from . import win_search
+    pos = _pos(ctx)
+    if pos is None:
+        return affordable(ctx, s, tutor, MV.get(target, 0) if tutor in ("Green Sun's Zenith", "Reshape") else 0) or None
+    ways = win_search.tutor_ways(pos, tutor, target)
+    if ways:
+        return ways[0]
+    if any(c.get("action") == "land" for c in ctx.choices or []):
+        for n in sorted({_name(c) for c in ctx.choices if c.get("action") == "land"}):
+            q = pos.copy()
+            q.drop(n)
+            win_search._enter_land(q, n)
+            if win_search.tutor_ways(q, tutor, target):
+                return True
+    return None
+
+
 def kinnan_dig_choice(ctx: Context) -> dict | None:
     return _offered(ctx, kn.KINNAN, "activate", "{5}{G}{U}")
 
@@ -185,7 +221,7 @@ def plan(ctx: Context, s) -> dict[str, Any]:
         tz = tezzeret_step(ctx, s)
         cast = _offered(ctx, rock, "cast") if affordable(ctx, s, rock) else None
         tut = next((t for t in ARTIFACT_TUTORS if _offered(ctx, t, "cast") and rock in lib
-                    and affordable(ctx, s, t, MV[rock] if t == "Reshape" else 0)
+                    and (tutor_way(ctx, s, t, rock) if t != TEZZERET else affordable(ctx, s, t))
                     and (t not in SAC_TUTORS or _sac_ok(bf)) and not (t == "Trophy Mage" and MV[rock] != 3)), None)
         step = None
         if tz is not None:
@@ -202,7 +238,7 @@ def plan(ctx: Context, s) -> dict[str, Any]:
     if not outlet:
         cast = _offered(ctx, kn.THRASIOS, "cast") if affordable(ctx, s, kn.THRASIOS) else None
         tut = next((t for t in CREATURE_TUTORS if _offered(ctx, t, "cast") and kn.THRASIOS in lib
-                    and affordable(ctx, s, t, MV[kn.THRASIOS] if t == "Green Sun's Zenith" else 0)), None)
+                    and tutor_way(ctx, s, t, kn.THRASIOS)), None)
         step = None
         if cast is not None:
             step = (f"cast {kn.THRASIOS}", cast, "the outlet from hand")
@@ -224,10 +260,21 @@ def plan(ctx: Context, s) -> dict[str, Any]:
             "_choice": nxt[1]}
 
 
+def _dig_payment(ctx: Context) -> Any:
+    """Kinnan's dig as an ability: mana that only casts spells (Delighted Halfling's colour) is no part of it. tr-r10:
+    three digs of two seats were paid with it and rolled back."""
+    from . import win_search
+    pos = _pos(ctx)
+    ways = win_search.pays(pos, "{5}{G}{U}", ability=True) if pos is not None else []
+    return ways[0] if ways else None
+
+
 def dig_affordable(ctx: Context, s) -> bool:
     """Kinnan's dig ({5}{G}{U}) payable now: the model's sources plus an untapped Basalt Monolith's {C}{C}{C} and
     Kinnan's extra {C} (the model leaves the monolith out of its sources)."""
     from .model import pay, parse, Cost
+    if _pos(ctx) is not None:
+        return _dig_payment(ctx) is not None
     if s is None:
         return True
     cost = parse("{5}{G}{U}")
@@ -269,6 +316,22 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     out: list[Recommendation] = []
     out += _silence(spec, ctx, s)
     out += _green_untap(spec, ctx, s)
+    out += _short_tutors(spec, ctx, s)
+    return out
+
+
+def _short_tutors(spec: Any, ctx: Context, s) -> list[Recommendation]:
+    """A tutor whose whole cost reaches no part of a win now is held, whoever proposes it (another adviser cast
+    Transmute Artifact with no artifact to sacrifice, tr-r10 fresh-04)."""
+    if not ctx.p("kinnan_hold_tutors", 1) or not ctx.view.my_turn or _pos(ctx) is None or engine_live(ctx):
+        return []
+    out = []
+    for c in ctx.choices or []:
+        n = _name(c)
+        if c.get("action") == "cast" and n in SAC_TUTORS + CREATURE_TUTORS and n != kn.FINALE \
+                and tutor_way(ctx, s, n, "") is None:
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} is held: its whole cost reaches "
+                                "no part of the win yet", csi_level=2))
     return out
 
 
@@ -356,11 +419,25 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         m.update(tezz=tz[1], x=tz[2])
         out.append(spec.rec({"choice": choice_key(c)}, 500.0, f"kinnan dev: {p['next']} ({p['why']})", csi_level=3))
     else:
-        out.append(spec.rec({"choice": choice_key(c)}, STEP, f"kinnan dev: {p['next']} ({p['why']}; missing "
-                            f"{', '.join(p['missing']) or 'nothing'})", csi_level=5))
+        act = {"choice": choice_key(c)}
         tut = next((t for t in ARTIFACT_TUTORS + CREATURE_TUTORS if p["next"].startswith(f"cast {t} -> ")), None)
+        pay = None
         if tut:
-            _mem(ctx)["target"] = p["next"].split(" -> ", 1)[1]
+            m = _mem(ctx)
+            m["target"] = p["next"].split(" -> ", 1)[1]
+            m.pop("way", None)
+            way = tutor_way(ctx, s, tut, m["target"]) if tut != TEZZERET else None
+            if way is not None and way is not True:
+                pay = way.pay
+                m["way"] = {"turn": ctx.view.turn, "card": tut, "x": way.x, "give": way.give}
+        elif p["next"].startswith("activate Kinnan's dig"):
+            pay = _dig_payment(ctx)
+        if pay is not None:
+            from .resources import plan_of
+            if plan_of(pay):
+                act["mana_plan"] = plan_of(pay)
+        out.append(spec.rec(act, STEP, f"kinnan dev: {p['next']} ({p['why']}; missing "
+                            f"{', '.join(p['missing']) or 'nothing'})", csi_level=5))
     if not p["next"].startswith("activate Kinnan's dig"):
         engine = engine_live(ctx) or (s is not None and bool(kn.engine(s)))
         for d in ctx.choices or []:
@@ -394,6 +471,17 @@ def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
         if ctx.kind == "amount" and "tezzeret" in low:
             return [spec.rec({"amount": int(m["x"])}, 1000.0, f"kinnan dev: Tezzeret -X={m['x']} for {m['tezz']}",
                              csi_level=1)]
+    way = m.get("way") or {}
+    if way.get("turn") == ctx.view.turn and any(str(it.get("name")) == way["card"] for it in ctx.view.stack or []) or \
+            way.get("turn") == ctx.view.turn and way.get("card", "?").lower() in low:
+        if ctx.kind == "amount" and way["x"]:
+            return [spec.rec({"amount": int(way["x"])}, 900.0, f"kinnan dev: X={way['x']} for {m.get('target')}",
+                             csi_level=2)]
+        if way["give"] and "sacrifice" in low and ctx.choices:
+            g = next((c for c in ctx.choices if _name(c) == way["give"]), None)
+            if g is not None:
+                return [spec.rec({"choice": choice_key(g)}, 900.0, f"kinnan dev: sacrifice {way['give']} (its mana is "
+                                 "spent, the rest pays the difference)", csi_level=2)]
     if not ctx.choices or not _SEARCH.match(msg):
         return []
     names = {_name(c): c for c in ctx.choices}
