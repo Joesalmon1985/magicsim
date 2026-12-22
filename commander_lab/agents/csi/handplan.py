@@ -124,6 +124,7 @@ ZERO_ARTIFACTS = ("Chrome Mox", "Mox Diamond", "Mox Opal", "Mox Amber", LED, "Lo
 RITUALS = {"Dark Ritual": ("{B}", "BBB"), "Cabal Ritual": ("{1}{B}", "BBB"), "Rite of Flame": ("{R}", "RR")}
 DRAW_ENGINES = {"Rhystic Study": 99, "Mystic Remora": 3}   # a draw a turn in the pod (Remora: while its upkeep is low)
 SAMPLES = 20
+FREE_SAMPLES = 200      # the free seven: 11 of 192 opening sevens (rounds 10 and 11) were judged the other way with 20
 MAX_ACTIONS = 14
 
 
@@ -916,7 +917,7 @@ def decide(plan: DeckPlan, hand: list[str], free: bool, *, floor: int = 4, margi
         # the table's V(floor) keeps every random four-card hand and CARD_COST is linear: a four-card hand's real
         # handicap is larger, so a five-card hand with land goes to four only by the no-land floor above
         return KeepVerdict(False, f"keep: {n} cards with land (a mulligan to {floor} only for no land)", "floor")
-    est = hand_turns(plan, hand, on_play)
+    est = hand_turns(plan, hand, on_play, samples=FREE_SAMPLES if free and n == 7 else SAMPLES)
     cost = card_cost(plan.deck) * (7 - n)
     if cost:
         # the goal is a first engine: the cards the win still needs after it are worth something (the table counts
