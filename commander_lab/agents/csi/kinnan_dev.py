@@ -249,6 +249,10 @@ def plan(ctx: Context, s) -> dict[str, Any]:
             reach.add("outlet")
             if nxt[1] is None:
                 nxt = step
+    if nxt[1] is None and missing:
+        free = _free_draw(ctx)
+        if free is not None:
+            nxt = (f"activate {_name(free)}", free, "a card that costs no mana comes before a look that does")
     if nxt[1] is None and missing and kn.KINNAN in bf:
         dig = kinnan_dig_choice(ctx)
         if dig is not None and dig_affordable(ctx, s):
@@ -258,6 +262,15 @@ def plan(ctx: Context, s) -> dict[str, Any]:
     turns = 0 if not missing else (0 if not unreachable else 1 + max(0, len(unreachable) - 1))
     return {"line": line, "missing": missing, "next": nxt[0], "why": nxt[2], "turns_to_engine": turns,
             "_choice": nxt[1]}
+
+
+def _free_draw(ctx: Context) -> dict | None:
+    """An offered permanent of ours that draws for a tap alone (The One Ring)."""
+    pos = _pos(ctx)
+    if pos is None or pos.hate.no_draw or pos.hate.draw_pain:
+        return None
+    ids = {str(p.id) for p in pos.bf if not p.tapped and not pos.off(p) and _drawer(pos, p.card) is not None}
+    return next((c for c in ctx.choices or [] if c.get("action") == "activate" and str(c.get("id")) in ids), None)
 
 
 def _dig_payment(ctx: Context) -> Any:
@@ -317,6 +330,104 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     out += _silence(spec, ctx, s)
     out += _green_untap(spec, ctx, s)
     out += _short_tutors(spec, ctx, s)
+    out += _over_our_own(spec, ctx)
+    out += _no_payment(spec, ctx)
+    out += _once_only(spec, ctx)
+    out += _kept_for_the_win(spec, ctx)
+    return out
+
+
+def _over_our_own(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Goldfish: our own spell resolves before the next is cast; what it finds decides where the mana goes (tr-r11 fresh-03,
+    fresh-07: Valley Floodcaller and Faerie Mastermind were flashed in over our own tutor)."""
+    from .specialist import _ours_item
+    if not ctx.p("csi_goldfish", 0) or not ctx.view.my_turn or not ctx.view.stack or not all(_ours_item(ctx, it) for it in ctx.view.stack):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {_name(c)} waits: our own spell resolves first", csi_level=4)
+            for c in ctx.choices or [] if c.get("action") == "cast"]
+
+
+_PAID_OTHERWISE = re.compile(r"rather than pay|without paying|convoke|delve|improvise|affinity|less to cast|assist|evoke|surge|spectacle|prowl|overload|\bemerge\b", re.I)
+
+
+def _no_payment(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The engine offers a spell whenever the mana looks enough in number; one no exact payment covers would be undone (tr-r11
+    fresh-04: Mirrormade from {G}, Ancient Tomb and Stonework Packbeast). A spell with another way to pay is left alone."""
+    from . import resources as R
+    pos = _pos(ctx)
+    if pos is None or pos.inf:
+        return []
+    srcs = list(pos.sources())
+    # Kinnan's extra mana from a source that only casts legends (Delighted Halfling) is free of that limit
+    srcs += [R.Source(id=s.id, name=s.name, entry=s.entry, units=s.units[:1], group=s.key) for s in srcs if s.spend == "legendary" and s.extra]
+    for p in pos.bf:                        # a filter without {T} (Stonework Packbeast) is no source there: it may be paid again and again
+        m = next((m for r in pos.rules(p) if (m := re.match(r"((?:\{[0-9WUBRGC]+\})+): add one mana of any color", str(r), re.I))), None)
+        if m and not pos.off(p):
+            srcs += [R.Source(id=str(p.id), name=p.name, entry=str(p.id), units=(frozenset("WUBRG"),), group=f"{p.id}+{i}", cost=R.parse(m[1]))
+                     for i in range(4)]
+    out = []
+    for c in ctx.choices or []:
+        n = _name(c)
+        cost = str(c.get("mana_cost") or "")
+        if c.get("action") != "cast" or not cost or _PAID_OTHERWISE.search(" ".join(str(r) for r in pos.card(n).get("rules") or [])):
+            continue
+        cost = re.sub(r"\{[WUBRG]/P\}", "", cost)              # life pays those
+        if R.pay(cost, srcs, pos.pool, legendary="Legendary" in (pos.card(n).get("supertypes") or [])) is None:
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: no payment for {n} ({cost})", csi_level=4))
+    return out
+
+
+def _once_only(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A rock that does not untap is not tapped for nothing, for a draw, or for a cheap spell nothing else pays (tr-r10b
+    fresh-08, tr-r11 fresh-09 and fresh-11: Basalt Monolith and Mana Vault stood tapped on the turn that needed them)."""
+    from . import resources as R
+    from . import win_search as W
+    if not ctx.view.my_turn or not ctx.view.is_main_phase or ctx.view.stack or _pos(ctx) is None:
+        return []
+    pos = _pos(ctx)
+    rocks = {str(p.id): p for p in pos.bf if not p.tapped and stays(pos.rules(p)) and R.mana_lines(pos.rules(p))}
+    if not rocks:
+        return []
+    out = []
+    for c in ctx.choices or []:
+        n, pid = _name(c), str(c.get("id"))
+        if pid in rocks:
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} stays untapped: it does not untap by itself "
+                                "and nothing asks for its mana", csi_level=4))
+            continue
+        cost, cheap = "", False
+        if c.get("action") == "cast":
+            cost = W.cost_of(pos, n)
+            cheap = "{X}" not in cost and R.parse(cost).total <= 2
+        elif c.get("action") == "activate":
+            from . import modules as M
+            perm = next((p for p in pos.bf if str(p.id) == pid), None)
+            d = M.draw_outlet(pos.rules(perm)) if perm is not None else None
+            cost, cheap = (d.cost, True) if d is not None and not d.x_per_card and not W.M.digger(pos.rules(perm)) else ("", False)
+        if cheap and cost and not W.pays(pos, cost, exclude=rocks, ability=c.get("action") == "activate", keeps=("",)) and \
+                W.pays(pos, cost, ability=c.get("action") == "activate", keeps=("",)):
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} would take the mana of a rock that does not "
+                                "untap by itself", csi_level=4))
+    return out
+
+
+def _kept_for_the_win(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The next turn wins with what we hold: the spells that win needs are not spent now."""
+    if not ctx.view.my_turn or not ctx.view.is_main_phase or ctx.view.stack or _pos(ctx) is None:
+        return []
+    from . import win_search as W
+    if not {"maker", "digger"} <= W._commander_roles(_pos(ctx)):
+        return []
+    _w, _idle, steps, route = setup(_pos(ctx))
+    if steps or route is None:
+        return []
+    need = {st.name for st in route.steps if st.kind in ("cast", "copy", "transmute", "cycle", "drawx", "finish")}
+    out = []
+    for c in ctx.choices or []:
+        n = _name(c)
+        once = {"Instant", "Sorcery"} & set(_pos(ctx).card(n).get("types") or []) or W.roles(_pos(ctx).card(n)) & {"clone", "tutor", "xoutlet"}
+        if c.get("action") == "cast" and n in need and once:
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} is kept: the next turn wins with it", csi_level=4))
     return out
 
 
@@ -554,3 +665,309 @@ def evasive(ctx: Context, names: list[str]) -> list[str]:
             power = 0
         return (not fly, "defender" in rules, -power, n)
     return sorted(names, key=key)
+
+
+# ---- the set-up turn (runs/tr-r10b/verdicts/kinnan.md) ---------------------------------------------------------------
+# No win this turn: the orders of the plays we know are compared by the board they leave for our next turn. That board is
+# ours untapped (what does not untap stays tapped), with no card drawn: what it proves needs no luck. ``win_search.look``
+# hands the best one to the committed executor, which pays and answers it step by step and compares afresh after each.
+
+SETUP_NODES = 120               # positions of this turn looked at (counts, so a replay repeats exactly)
+SETUP_MOVES = 350               # and moves made from them: a full hand has many at every position
+SETUP_PROOFS = 40               # boards proved for the next turn, the most promising first
+SETUP_PROOF_NODES = 400         # positions of the next turn, all proofs together
+WIN_NEXT, ENGINE_UP, ENGINE_NEXT = 1000.0, 100.0, 60.0
+DIG, DRAW = 3.0, 1.2            # a look at the library this turn, in mana of the next one
+MAKER = 4.0                     # Kinnan in play, over what it already adds: rule 1
+BIG_GAIN = 3                    # mana a creature must add for a tutor to be spent on it
+STAYS = "doesn't untap during your untap step"
+_GRANT = re.compile(r'^creatures you control have "(\{t\}: add .*)"', re.I)
+
+
+def next_turn(pos: Any) -> Any:
+    """The board as our next untap step leaves it, nothing drawn and nothing changed by an opponent."""
+    from collections import Counter
+    from dataclasses import replace
+    q = pos.copy()
+    grants = [m[1] for p in q.bf for r in pos.rules(p) if (m := _GRANT.match(str(r)))]
+    bf = []
+    for p in q.bf:
+        rules = [str(r) for r in pos.rules(p)]
+        if p.is_creature:
+            rules += [g for g in grants if not any(g.lower() in r.lower() for r in rules)]
+        bf.append(replace(p, tapped=p.tapped and stays(rules), summoning_sick=False, rules=rules,
+                          keywords=set(p.keywords) - {"used loyalty"}))
+    q.bf, q.pool, q.items, q._src = bf, Counter(), [], None
+    q.land_drop, q.shared_draws, q.inf, q.rock = True, 0, False, ""
+    h = q.hate
+    q.hate = replace(h, spells_left=99 if h.spells_left > 90 else 1, noncreature_left=99 if h.noncreature_left > 90 else 1)
+    return q
+
+
+def stays(rules: Any) -> bool:
+    """It does not untap in our untap step (Basalt and Grim Monolith, Mana Vault)."""
+    return any(STAYS in str(r).lower() for r in rules)
+
+
+def _output(pos: Any) -> float:
+    """Mana the untapped permanents make at once, what an activation costs taken off; half of what makes it only once."""
+    once = {str(p.id) for p in pos.bf if stays(pos.rules(p))}
+    best: dict[str, float] = {}
+    for x in pos.sources():
+        if x.spend != "legendary" and x.rank != (9,):
+            best[x.key] = max(best.get(x.key, 0), (x.amount - x.cost.total) * (0.5 if x.key in once or x.sac else 1))
+    return sum(best.values())
+
+
+def _engine_looks(pos: Any) -> int:
+    """Digs the coloured mana pays while an engine makes the rest (at most three)."""
+    from . import modules as M
+    from . import win_search as W
+    q = pos
+    if not q.inf:
+        start = W._live(pos)
+        if not start or start[0][0].kind != "engine":
+            return 0
+        q = start[0][1]
+    d = next((d for p in q.bf if (d := M.digger(q.rules(p))) and not q.off(p)), None)
+    if d is None or q.hate.cage:
+        return 0
+    if q.any:
+        return 3
+    pips = "".join(re.findall(r"\{[WUBRG]\}", d.cost))
+    return next((k for k in (3, 2, 1) if W.pays(q, pips * k, ability=True, keeps=("",))), 0)
+
+
+def _worth(pos: Any, nxt: Any) -> float:
+    """How good a board is for the next turn, short of a proof: its mana, the pieces of the win on it, the cards kept."""
+    from . import win_search as W
+    m = _output(nxt) + (1 if any("Land" in (pos.card(n).get("types") or []) for n in pos.hand) else 0)
+    out = min(m, 12) + 0.2 * max(0, m - 12) + getattr(pos, "looked", 0.0)
+    out += 0.1 * any(p.is_land and p.tapped and str(p.id).startswith("~") for p in pos.bf)      # it enters tapped while its mana is not missed
+    roles = [W.roles(p.card) for p in pos.bf]
+    if not any("maker" in r for r in roles) and any("maker" in W.roles(pos.card(n)) for n in pos.command) and _commander_next(nxt):
+        out += MAKER / 2
+    out += MAKER * any("maker" in r for r in roles) + any("converter" in r for r in roles)
+    out += max((2.5 + 0.5 * any("scry" in str(r).lower() for r in pos.rules(p)) for p in pos.bf if "outlet" in W.roles(p.card)), default=0)
+    out += 2.5 * any(_drawer(pos, p.card) is not None for p in pos.bf)
+    if W.engines(nxt):
+        out += ENGINE_UP + DIG * _engine_looks(pos)
+    elif (loop := W.rock_loop(nxt)) is not None and {*loop[:2]} <= {p.name for p in nxt.bf}:
+        out += ENGINE_UP / 2                        # any spell drawn starts it
+    for n in pos.hand:
+        r = W.roles(pos.card(n))
+        out += 1.5 if r & {"tutor", "finisher", "rock", "outlet"} else 0.8 if r else 0.4
+    return out
+
+
+def _commander_next(nxt: Any) -> bool:
+    """The commander is payable next turn, with a land we hold if it takes one."""
+    from . import win_search as W
+    for q in [nxt] + [q for _st, q in W._land_moves(nxt)]:
+        if any(W.pays(q, c, legendary=True, keeps=("",)) for c in nxt.command.values()):
+            return True
+    return False
+
+
+def _promise(pos: Any) -> float:
+    """What a running engine without a proof has: digs, and the cards in hand that lead on to the win."""
+    from . import win_search as W
+    return DIG * _engine_looks(pos) + 1.5 * sum(bool(W.roles(pos.card(n)) & {"tutor", "finisher", "outlet", "xoutlet", "converter"}) for n in pos.hand)
+
+
+def _drawer(pos: Any, card: dict | None) -> Any:
+    """The ability of a permanent that draws for a tap alone (The One Ring)."""
+    from . import modules as M
+    return next((a for a in M.abilities((card or {}).get("rules") or []) if a.tap and not a.mana and not a.sac and not a.extra
+                 and re.search(r"\bdraw a card\b", a.effect.lower()) and "each player" not in a.effect.lower()), None)
+
+
+def _develops(pos: Any) -> tuple[set[str], set[str]]:
+    """Cards in hand that raise our next turn's mana once in play (rocks, dorks, Nyxbloom Ancient, Badgermole Cub ...) or draw
+    for a tap, and creatures of the library that raise it enough to spend a tutor on, the best two."""
+    from . import win_search as W
+    q = pos.copy()
+    for n in list(q.command):
+        q.drop(n)
+        W._entered(q, n)
+    base = _output(next_turn(q))
+
+    def gain(n: str) -> int:
+        t = q.copy()
+        t.drop(n)
+        return _output(next_turn(t)) - base if W._entered(t, n) is not None else 0
+    out = {n for n in sorted(set(pos.hand)) if not {"Land", "Instant", "Sorcery"} & set(pos.card(n).get("types") or ["Land"])
+           and (_drawer(pos, pos.card(n)) is not None or gain(n) > 0)}
+    find = []
+    if any("tutor" in W.roles(pos.card(n)) for n in pos.hand) and not pos.hate.no_search:
+        find = sorted((-g, n) for n in sorted(pos.lib) if "Creature" in (pos.card(n).get("types") or []) and (g := gain(n)) >= BIG_GAIN)
+    return out, {n for _g, n in find[:2]}
+
+
+def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
+    """What the mana of this turn sees of the library: a dig, a draw, a draw for a tap. The board stays as it is known."""
+    from . import modules as M
+    from . import win_search as W
+    out = []
+    if not pos.lib or pos.hate.unknown:
+        return out
+
+    def seen(st: Any, worth: float) -> None:
+        q = pos.copy()
+        if st.pay is not None:
+            q.paid(st.pay)
+        else:
+            q.tap(st.pid)
+        q.looked = getattr(q, "looked", 0.0) + worth
+        out.append((st, q))
+    for p in pos.bf:
+        rules = pos.rules(p)
+        if pos.off(p):
+            continue
+        d, o, t = M.digger(rules), M.draw_outlet(rules), _drawer(pos, p.card)
+        if d is not None and not pos.hate.cage and W.dig_takes(pos, d):
+            for pay in W.pays(pos, d.cost, ability=True)[:3]:
+                seen(W.Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=W.dig_picks(pos, d), pay=pay, text=d.text), DIG)
+        if pos.hate.no_draw or pos.hate.draw_pain:
+            continue
+        if o is not None and not o.x_per_card and not o.everyone:
+            for pay in W.pays(pos, o.cost, ability=True)[:3]:
+                seen(W.Step("draw", p.name, pid=str(p.id), cost=o.cost, pay=pay, text=o.text), DRAW)
+        if t is not None and not p.tapped and not (p.is_creature and p.summoning_sick):
+            seen(W.Step("draw", p.name, pid=str(p.id), text=t.effect), 2 * DRAW)
+    return out
+
+
+def _setup_moves(pos: Any, ramp: set[str], find: set[str]) -> list[tuple[Any, Any]]:
+    from . import modules as M
+    from . import win_search as W
+    inplay = {p.name for p in pos.bf}
+    out = []
+    half = W.missing_half(pos)
+    wanted = half | find
+    if not any("outlet" in W.roles(p.card) for p in pos.bf):
+        wanted.add("outlet")
+        if not any("finisher" in W.roles(pos.card(n)) for n in pos.hand):
+            wanted |= {"converter", "treasures"}
+    if W._rocks(pos) >= 2:
+        wanted.add("bounce")
+    for n in sorted(set(pos.hand) | set(pos.command)):
+        r = W.roles(pos.card(n))
+        types = pos.card(n).get("types") or []
+        if "Land" in types or n in inplay and "Legendary" in (pos.card(n).get("supertypes") or []):
+            continue
+        if "untap_all" in r:
+            out += W._untaps(pos, n)
+        elif n in ramp or r & {"rock", "maker", "mana", "bounce", "outlet", "converter"} or \
+                any(t.mode in ("ability", "loyalty") for t in M.tutors(pos.card(n))):
+            out += W._permanent(pos, n)
+    out += [m for m in W._tutor_moves(pos, wanted) if "finisher" not in W.roles(pos.card(m[0].name))]
+    if half:
+        out += W._copies(pos, half)
+    out += W._spell_mana(pos)
+    return out + _look_moves(pos) + W._land_moves(pos)
+
+
+_MEMO: list = [None, None]          # the last position compared and its answer (all that the comparison reads is in the key):
+                                    # one decision asks more than once
+
+
+def setup(pos: Any) -> tuple[float, float, list, Any]:
+    """(the best set-up's value, the value of doing nothing, its steps, the next turn's proof or None)."""
+    key = (pos.key(), pos.hand, tuple(sorted(pos.lib)), tuple(sorted(pos.command.items())), str(pos.hate), pos.goldfish,
+           tuple((str(p.id), p.name, p.tapped, p.summoning_sick, tuple(p.rules), tuple(sorted(p.counters.items()))) for p in pos.bf),
+           tuple((o.name, o.life, tuple((p.name, p.tapped, p.toughness) for p in o.battlefield)) for o in pos.opps))
+    if _MEMO[0] != key:
+        _MEMO[:] = [key, _setup(pos)]
+    return _MEMO[1]
+
+
+def _setup(pos: Any) -> tuple[float, float, list, Any]:
+    import heapq
+    from . import win_search as W
+    ramp, find = _develops(pos)
+    heap: list = [(0.0, 0, pos, [], 0.0)]
+    seen: set = set()
+    boards: dict = {}
+    n = pushed = 0
+    idle: Any = None
+    while heap and n < SETUP_NODES and pushed < SETUP_MOVES:
+        _f, _i, p, steps, early = heapq.heappop(heap)
+        k = (p.key(), getattr(p, "looked", 0.0))
+        if k in seen:
+            continue
+        seen.add(k)
+        n += 1
+        nxt = next_turn(p)
+        w = _worth(p, nxt)
+        if not steps:
+            idle = (w, nxt)
+        k = nxt.key()
+        if k not in boards or (w + early, -len(steps)) > (boards[k][0] + boards[k][3], -len(boards[k][1])):
+            boards[k] = (w, steps, nxt, early)
+        for st, q in _setup_moves(p, ramp, find):
+            if q.life < W.LIFE_FLOOR:
+                continue
+            pushed += 1
+            # a look as early as it can be paid without giving anything up: it may show a better use of the rest
+            e = early + (0.05 / (len(steps) + 1) if st.kind in ("dig", "draw") else 0)
+            heapq.heappush(heap, (-w + 0.01 * len(steps), pushed, q, steps + [st], e))
+    left = [SETUP_PROOF_NODES * 10 // max(10, len(pos.hand))]          # each position of a full hand costs more
+
+    def proved(w: float, nxt: Any) -> tuple[float, Any]:
+        note: dict = {}
+        route = W.prove(nxt, max_nodes=max(1, min(left[0], W.MAX_NODES // 5)), note=note) if left[0] > 0 else None
+        left[0] -= note.get("nodes", 0)
+        if route is not None:
+            return w + WIN_NEXT, route
+        live = note.get("engine") or []
+        return (w + ENGINE_NEXT + max(map(_promise, live)) if live and w < ENGINE_UP else w), None
+    order = sorted(boards.values(), key=lambda b: (-b[0] - b[3], len(b[1])))
+    base, route = proved(*idle)
+    best = (base, base, [], route)
+    for w, steps, nxt, _e in order[:SETUP_PROOFS]:
+        if not steps or best[3] is not None and w + WIN_NEXT <= best[0]:
+            continue
+        w, route = proved(w, nxt)
+        if w > best[0]:
+            best = (w, base, steps, route)
+        if route is not None:
+            break
+    have = {str(p.id) for p in pos.bf}
+    free = [st for st in best[2] if st.kind == "draw" and st.pay is None and st.pid in have]        # a free card before anything is spent
+    return best[0], best[1], free + [st for st in best[2] if st not in free], best[3]
+
+
+def setup_route(pos: Any) -> Any:
+    """The set-up worth a committed plan (win_search.Route), or None: a win of the next turn proved, an engine closer, or, where
+    no mana is held for answers, a better use of what would stay idle once the mana maker is out."""
+    from . import win_search as W
+    if W.outlets(pos) and any(st.kind == "engine" for st, _q in W._live(pos)):
+        return None                             # an engine and its outlet run now: the loop's executor plays on
+    w, idle, steps, route = setup(pos)
+    if not steps:
+        return None
+    if w < ENGINE_NEXT and not (pos.goldfish and w > idle + 0.3):
+        return None
+    if w <= idle + 0.05:
+        return None
+    first = next((i for i, st in enumerate(steps) if st.kind in ("dig", "draw")), len(steps))   # after a look, a new comparison
+    why = "a set-up: " + ("the next turn wins with the cards known now, " + "; ".join(route.labels()[:5]) if route is not None else
+                          "an engine is up" if w >= ENGINE_UP else "an engine nearly up" if w >= ENGINE_NEXT else "more mana and looks")
+    return W.Route(steps[:first + 1], why=why)
+
+
+
+def best_creature(pos: Any, names: list[str]) -> str | None:
+    """The creature a dig should put into play: a win this turn first, then the best set-up it leaves."""
+    from . import win_search as W
+    best = None
+    for n in names:
+        q = pos.copy()
+        q.lib, q.lib_size = q.lib - {n}, max(0, q.lib_size - 1)
+        if W._entered(q, n) is None:
+            continue
+        v = 2 * WIN_NEXT if W.prove(q, max_nodes=SETUP_PROOF_NODES) is not None else setup(q)[0]
+        if best is None or v > best[0]:
+            best = (v, n)
+    return best[1] if best else None

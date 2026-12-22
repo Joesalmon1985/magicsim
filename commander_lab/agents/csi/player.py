@@ -578,6 +578,8 @@ class CsiPlayer(CompetitivePlayer):
             return True
         if not self.win_exec_on:
             return False
+        if self.memory.__dict__.get(coordinator.WIN) is not None and req.active_player == req.player_name:
+            return True                     # a committed plan of any deck: its next step may float what the engine does not count
         from . import win_loops
         if not win_loops.deck_can(self.deck_cards, self.catalogue):
             return False

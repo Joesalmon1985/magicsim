@@ -133,6 +133,9 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
 
 # ---- the position --------------------------------------------------------------------------------------------------
 
+_SPELL_UNTAP = re.compile(r"whenever you cast a noncreature spell, ([\w, ]+?) you control get \+\d/\+\d until end of turn\. untap them", re.I)
+
+
 @dataclass
 class Step:
     kind: str                           # land crack engine bounce cast activate transmute loyalty copy treasure draw drawx dig finish
@@ -205,6 +208,7 @@ class Pos:
         self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
+        self._cards: dict = {}                  # the catalogue's entries asked for so far, shared by every copy
 
     def copy(self) -> "Pos":
         p = Pos.__new__(Pos)
@@ -217,7 +221,10 @@ class Pos:
 
     # -- queries
     def card(self, name: str) -> dict:
-        return (self.cat.get(name) if self.cat is not None else None) or {}
+        got = self._cards.get(name)
+        if got is None:
+            got = self._cards[name] = (self.cat.get(name) if self.cat is not None else None) or {}
+        return got
 
     def rules(self, p: Perm) -> list:
         return p.rules or (p.card or {}).get("rules") or []
@@ -327,6 +334,20 @@ class Pos:
         nc = "Creature" not in (self.card(name).get("types") or [])
         self.hate = replace(self.hate, spells_left=self.hate.spells_left - 1,
                             noncreature_left=self.hate.noncreature_left - (1 if nc else 0))
+        up = self.untapped_by_spells() if nc else set()
+        if up:
+            self.bf = [replace(p, tapped=False) if str(p.id) in up else p for p in self.bf]
+            self._src = None
+
+    def untapped_by_spells(self) -> set:
+        """Our creatures that untap whenever we cast a noncreature spell (Valley Floodcaller: Birds, Frogs, Otters and Rats)."""
+        kinds: set = set()
+        for p in self.bf:
+            for r in self.rules(p):
+                m = _SPELL_UNTAP.match(str(r))
+                if m:
+                    kinds |= {w.rstrip("s") for w in re.findall(r"[a-z]+", m[1].lower()) if w != "and"}
+        return {str(p.id) for p in self.bf if p.is_creature and kinds & {str(t).lower() for t in p.subtypes}} if kinds else set()
 
 
 def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, commander_cost=None, goldfish: bool = False) -> Pos:
@@ -529,6 +550,9 @@ def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps:
     # that only casts legends
     first = [s.key for s in pos.sources() if s.key not in late and s.id in lands or legendary and s.spend == "legendary"] \
         if maker and not asked and not pos.inf else []
+    # an untap-all in hand gives back what is no land: those pay first
+    if not first and not asked and not pos.inf and any("untap_all" in roles(pos.card(n)) for n in set(pos.hand)):
+        first = [s.key for s in pos.sources() if s.id not in lands and s.rank != (9,)]
     for c, life in alts:
         k = R.parse(c, x)
         if pos.inf:
@@ -536,10 +560,11 @@ def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps:
         for keep in (("",) if any_ or not k.total else (keeps if keeps is not None else _KEEPS)) + (
                 (None,) if first and k.total else ()):
             p = None
-            for spare in ([vaults] if vaults else []) + [[]]:
+            # the preferred sources may be the very ones ``keep`` needs (tr-r11: Basalt Monolith from an elf and a land, two blue
+            # lands kept for the next spell): a preference is no reason to refuse a payment
+            for spare, like in [(v, w) for w in ((first if keep is None else prefer), *([()] if keep else [])) for v in ([vaults] if vaults else []) + [[]]]:
                 p = p or R.pay(k, pos.sources(), pos.pool, keep=[keep] if keep else (), exclude=[*exclude, *spare], ability=ability,
-                               legendary=legendary, life=pos.life, floor=LIFE_FLOOR, prefer=first if keep is None else prefer,
-                               unbounded=("C",) if pos.inf else ())
+                               legendary=legendary, life=pos.life, floor=LIFE_FLOOR, prefer=like, unbounded=("C",) if pos.inf else ())
             if p is None or not p.explicit:
                 continue
             sig = (frozenset(p.used), tuple(sorted(p.left.items())), life)
@@ -909,7 +934,20 @@ def _entered(q: Pos, name: str) -> Perm | None:
             return None
         q.drop(land)
         q.gy = q.gy | {land}
-    return q.add(name, tapped=tapped, rules=rules)
+    p = q.add(name, tapped=tapped, rules=rules)
+    if "enters, earthbend" in text:
+        t = earthbent(q)
+        q.bf = [replace(b, is_creature=True, power=1, toughness=1, summoning_sick=False, keywords=set(b.keywords) | {"haste"})
+                if b is t else b for b in q.bf]
+        q._src = None
+    return p
+
+
+def earthbent(q: Pos) -> Perm | None:
+    """The land that becomes a creature: one whose mana counts creatures first, an untapped one before a tapped one."""
+    lands = [b for b in q.bf if b.is_land and not b.is_creature]
+    return min(lands, key=lambda b: (not any("for each creature you control" in str(r).lower() for r in q.rules(b)), b.tapped,
+                                     not R.mana_lines(q.rules(b)), b.name, str(b.id)), default=None)
 
 
 def imprint(q: Pos) -> str:
@@ -979,6 +1017,24 @@ def _live(pos: Pos) -> list[tuple[Step, Pos]]:
     return out
 
 
+def _plain_spell(pos: Pos, name: str) -> bool:
+    """An instant or sorcery that may be cast for its cast alone: no part of the win itself, nothing extra to pay, and what it
+    targets is there (an opponent's creature or permanent; never a spell, a player or a card of ours)."""
+    c = pos.card(name)
+    text = " ".join(str(r) for r in c.get("rules") or []).lower()
+    if roles(c) or "{X}" in str(c.get("mana_cost")) or "additional cost" in text or "you lose" in text or "your library" in text:
+        return False
+    aims = re.findall(r"target ([^.,]*)", text)
+    theirs = [p for o in pos.opps if getattr(o, "alive", True) for p in o.battlefield if not {"hexproof", "shroud"} & set(p.keywords or [])]
+
+    def there(a: str) -> bool:
+        if re.match(r"(attacking|blocking|tapped)", a) or "you control" in a and "you don't control" not in a or "spell" in a:
+            return False
+        return a.startswith("creature") and any(p.is_creature for p in theirs) or \
+            a.startswith(("nonland permanent", "permanent")) and any(not p.is_land for p in theirs)
+    return bool(aims) and there(aims[0])
+
+
 def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
     """Both rocks of a loop in play: any spell of ours returns one of them to hand, and the loop runs from there."""
     got = rock_loop(pos)
@@ -988,9 +1044,11 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
     out = []
     for n in sorted(set(pos.hand), key=lambda n: (int(pos.card(n).get("mana_value") or 0), n)):
         types = pos.card(n).get("types") or []
-        if "Land" in types or not {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types) or M.clone(pos.card(n).get("rules")):
+        spell = {"Instant", "Sorcery"} & set(types)
+        if "Land" in types or M.clone(pos.card(n).get("rules")) or not (
+                _plain_spell(pos, n) if spell else {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types)):
             continue
-        for st, q in _permanent(pos, n)[:2]:
+        for st, q in (_cast(pos, n) if spell else _permanent(pos, n))[:2]:
             back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (not next(b.tapped for b in q.bf if b.id == p.id), p.mana_value, p.name))
             st.clear = str(back.id)
             q.leave(str(back.id))
@@ -1082,7 +1140,8 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                     if x > left:
                         continue
                     q = pos.copy()
-                    q.bf = [replace(b, keywords=set(b.keywords) | {"used loyalty"}) if b is p else b for b in q.bf]
+                    q.bf = [replace(b, keywords=set(b.keywords) | {"used loyalty"}, counters=dict(b.counters, loyalty=left - x))
+                            if b is p else b for b in q.bf if b is not p or left > x]
                     if found(q, t, target):
                         out.append((Step("loyalty", p.name, pid=str(p.id), x=x, picks=(target,), text="Search your library"), q))
     return out
@@ -1190,8 +1249,13 @@ def _land_moves(pos: Pos) -> list[tuple[Step, Pos]]:
 
 def missing_half(pos: Pos) -> set:
     """The halves of an engine we still have to find: a rock counts as had only with the makers we have (Kinnan makes
-    nothing of Grim Monolith, so Basalt Monolith is still wanted)."""
-    cards = [p.card for p in pos.bf] + [pos.card(n) for n in set(pos.hand) | set(pos.command)]
+    nothing of Grim Monolith, so Basalt Monolith is still wanted), and a maker in hand only when our mana casts it."""
+    most = {}
+    for s in pos.sources():
+        most[s.key] = max(most.get(s.key, 0), s.amount - s.cost.total)
+    mana = sum(most.values()) + sum(pos.pool.values()) + 1
+    cards = [p.card for p in pos.bf] + [pos.card(n) for n in pos.command] + \
+        [c for n in set(pos.hand) if "maker" not in roles(c := pos.card(n)) or int(c.get("mana_value") or 0) <= mana]
     bonus = sum(M.tap_bonus((c or {}).get("rules") or []) for c in cards)
     mult = 1
     for c in cards:
@@ -1211,6 +1275,41 @@ def missing_half(pos: Pos) -> set:
     return out
 
 
+def _untaps(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
+    """A spell that untaps every nonland permanent of ours, while one is tapped."""
+    out = []
+    if any(p.tapped and not p.is_land for p in pos.bf):
+        for st, q in _cast(pos, name):
+            q.bf = [p if p.is_land else replace(p, tapped=False) for p in q.bf]
+            q.gy, q._src = q.gy | {name}, None
+            out.append((st, q))
+    return out
+
+
+def _spell_mana(pos: Pos) -> list[tuple[Step, Pos]]:
+    """A creature our next noncreature spell untaps makes its mana first; and the plain spells that untap it."""
+    up = pos.untapped_by_spells()
+    if not up:
+        return []
+    cheap = [n for n in sorted(set(pos.hand)) if not {"Creature", "Land"} & set(pos.card(n).get("types") or ["Land"]) and castable_now(pos, n)]
+    out = []
+    have = sum(s.amount for s in pos.sources()) + sum(pos.pool.values())
+    if any(R.parse(cost_of(pos, n)).total <= have for n in cheap):
+        for s in pos.sources():
+            if s.key in up and not (s.cost.total or s.sac or s.life or s.spend) and len({frozenset(u) for u in s.units}) == 1:
+                for c in sorted(s.colours & set("GU") or s.colours):
+                    q = pos.copy()
+                    q.tap(s.key)
+                    q.pool = q.pool + Counter({c: s.amount})
+                    out.append((win_deckout._tap(pos, s, c), q))
+    if any(p.tapped and str(p.id) in up for p in pos.bf):
+        for n in cheap:
+            if {"Artifact", "Enchantment"} & set(pos.card(n).get("types") or []) and M.clone(pos.card(n).get("rules")) is None \
+                    and not roles(pos.card(n)):
+                out += _permanent(pos, n)
+    return out
+
+
 def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
     live = _live(pos)
     if live:
@@ -1226,16 +1325,13 @@ def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
         if n in inplay and "Legendary" in (pos.card(n).get("supertypes") or []):
             continue
         if "untap_all" in r:
-            if any(p.tapped and not p.is_land for p in pos.bf):
-                for st, q in _cast(pos, n):
-                    q.bf = [p if p.is_land else replace(p, tapped=False) for p in q.bf]
-                    q.gy, q._src = q.gy | {n}, None
-                    out.append((st, q))
+            out += _untaps(pos, n)
             continue
         if "mana" in r and "rock" not in r and int(pos.card(n).get("mana_value") or 0) > 2:
             continue
         out += _permanent(pos, n)
     out += _start_loop(pos)
+    out += _spell_mana(pos)
     out += _tutor_moves(pos, wanted)
     # a searcher that must be cast before it is activated (Moonsilver Key), or a clone of an engine half
     if wanted and not pos.hate.no_search:
@@ -1277,6 +1373,17 @@ def can_draw_out(pos: Pos) -> bool:
 def dig_takes(pos: Pos, d: M.Digger) -> list[str]:
     return [n for n in sorted(pos.lib) if "Creature" in (pos.card(n).get("types") or [])
             and d.not_subtype not in (pos.card(n).get("subtypes") or [])]
+
+
+def dig_picks(pos: Pos, d: M.Digger) -> tuple:
+    """What a dig that is only a look takes, best first."""
+    best = {"outlet": 0, "converter": 1, "bounce": 2, "treasures": 3, "maker": 4}
+
+    def shared(n: str) -> bool:             # an outlet all players draw from is the last choice (Faerie Mastermind before Thrasios)
+        return any("each player draws" in str(r).lower() for r in pos.card(n).get("rules") or [])
+    return tuple(sorted((n for n in dig_takes(pos, d) if not _no_body(pos.card(n)) and not _enters_as_copy(pos.card(n))),
+                        key=lambda n: (min((best[r] for r in roles(pos.card(n)) if r in best), default=9), shared(n),
+                                       -int(pos.card(n).get("mana_value") or 0), n)))
 
 
 def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
@@ -1402,9 +1509,11 @@ def moves(pos: Pos) -> list[tuple[Step, Pos]]:
 
 # ---- the proof -----------------------------------------------------------------------------------------------------
 
-def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES) -> Route | None:
+def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES,
+          note: dict | None = None) -> Route | None:
     """A win this turn from ``pos``, or None. ``hint``: the keys of the steps a committed plan still holds, followed
-    first so a plan is not exchanged for another of the same worth. ``banned``: steps the engine refused."""
+    first so a plan is not exchanged for another of the same worth. ``banned``: steps the engine refused. ``note``: takes
+    the number of positions expanded (``nodes``) and the first ones with an engine running (``engine``), win or not."""
     if pos.loops:
         plan = win_loops.solve(pos, banned)
         if plan is not None:
@@ -1422,6 +1531,10 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
             continue
         seen.add(k)
         n += 1
+        if note is not None:
+            note["nodes"] = n
+            if p.inf and len(note.setdefault("engine", [])) < 4:
+                note["engine"].append(p)
         if p.inf:
             f = win_deckout.finish(p) if p.instant else finish(p)
             if f is not None and not any(s.key in banned for s in f[0]):
@@ -1439,8 +1552,27 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
 def look(pos: Pos) -> Route | None:
     """No win is proved, but an engine in play pays the generic part of a digger's cost: one more look at the library for the
     coloured pips alone. Not a win and never counted as one; what it finds is proved afresh. The pips a finisher in hand
-    needs stay."""
-    if pos.instant or not pos.main or pos.hate.unknown or pos.hate.cage or not pos.lib:
+    needs stay. Without an engine: the set-up turn that is worth most next turn (``kinnan_dev.setup_route``), for a deck whose
+    commander both makes mana and digs."""
+    if pos.instant or not pos.main or pos.hate.unknown:
+        return None
+    return _engine_look(pos) or (_setup(pos) if {"maker", "digger"} <= _commander_roles(pos) else None)
+
+
+def _commander_roles(pos: Pos) -> set:
+    out: set = set()
+    for c in [pos.card(n) for n in pos.command] + [p.card for p in pos.bf if p.is_commander]:
+        out |= roles(c)
+    return out
+
+
+def _setup(pos: Pos) -> Route | None:
+    from . import kinnan_dev
+    return kinnan_dev.setup_route(pos)
+
+
+def _engine_look(pos: Pos) -> Route | None:
+    if pos.hate.cage or not pos.lib:
         return None
     fin = next((n for n in sorted(pos.hand) if "finisher" in roles(pos.card(n))), "")
     keep = "".join(re.findall(r"\{[WUBRG]\}", cost_of(pos, fin))) if fin else ""
@@ -1455,11 +1587,5 @@ def look(pos: Pos) -> Route | None:
             take = dig_takes(q, d)
             if not got or not take:
                 continue
-            best = {"outlet": 0, "converter": 1, "bounce": 2, "treasures": 3, "maker": 4}
-            # a digger all players draw from is the last choice of an outlet (Faerie Mastermind before Thrasios)
-            shared = lambda n: any("each player draws" in str(r).lower() for r in pos.card(n).get("rules") or [])
-            picks = sorted((n for n in take if not _no_body(pos.card(n)) and not _enters_as_copy(pos.card(n))),
-                           key=lambda n: (min((best[r] for r in roles(pos.card(n)) if r in best), default=9), shared(n),
-                                          -int(pos.card(n).get("mana_value") or 0), n))
-            return Route([st, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=tuple(picks), pay=got[0], text=d.text)], why="a look, not a win")
+            return Route([st, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=dig_picks(q, d), pay=got[0], text=d.text)], why="a look, not a win")
     return None

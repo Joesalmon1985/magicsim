@@ -124,10 +124,32 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str) -> str | None:
     return resources.explicit_plan(ctx, cost, legendary="Legendary" in (card.get("supertypes") or []))
 
 
+def filter_plan(ctx: Any, action: dict[str, Any]) -> str | None:
+    """A payment for a spell the planner names none for, while a permanent whose mana costs mana stands untapped: the engine's
+    own payment feeds it and runs out (tr-r11 fresh-04: Ancient Tomb's mana went into Stonework Packbeast's {2} and the cast was
+    undone, twice). None when no exact payment exists."""
+    from ..generalist.core import choice_key
+    from . import resources
+    c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
+    if c is None or c.get("action") != "cast" or not c.get("mana_cost"):
+        return None
+    cost = str(c["mana_cost"])
+    p = parse_cost(cost)
+    if p.x or p.phyrexian or not p.total or not any(
+            re.match(r"(\{\w\})*\{[0-9WUBRG]\}[^:]*: add ", str(r), re.I) and not (q.tapped and "{t}" in str(r).lower())
+            for q in ctx.view.me.battlefield for r in q.rules or []):
+        return None
+    cat = getattr(ctx, "catalogue", None)
+    card = (cat.get(str(c.get("name") or "")) if cat else None) or {}
+    return resources.explicit_plan(ctx, cost, legendary="Legendary" in (card.get("supertypes") or []), with_pool=True)
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` for the chosen action, replaced when it taps the permanent being activated or spell-only mana for an
     ability (None when the ability cannot then be paid by a plan: the bridge's own payment goes ahead)."""
-    if not plan or not re.search(r"\d", plan):
+    if not plan:
+        return filter_plan(ctx, action)
+    if not re.search(r"\d", plan):
         return plan
     act = activated(ctx, action)
     if act is None:

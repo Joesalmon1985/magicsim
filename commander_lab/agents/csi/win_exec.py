@@ -437,6 +437,18 @@ def _by_name(ctx: Any, names: Any) -> dict | None:
     return None
 
 
+def _best_find(ctx: Any, pos: W.Pos) -> dict | None:
+    """What a dig without an engine takes: the creature whose board is worth most, this turn and the next. None: the step's own
+    order (an engine runs, or nothing here is a set-up)."""
+    if pos.inf or W.engines(pos) or not {"maker", "digger"} <= W._commander_roles(pos):
+        return None
+    from . import kinnan_dev
+    names = sorted({str(c.get("name")) for c in ctx.choices if "Creature" in (pos.card(str(c.get("name"))).get("types") or [])
+                    and not W._enters_as_copy(pos.card(str(c.get("name")))) and not W._no_body(pos.card(str(c.get("name"))))})
+    got = kinnan_dev.best_creature(pos, names)
+    return _by_name(ctx, [got]) if got else None
+
+
 def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, str] | None:
     """The answer to a prompt the last issued action raised, or None (not ours, or not understood). ``colours`` is
     consumed as colour prompts are answered."""
@@ -529,8 +541,12 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
                                                       str(c.get("name"))))
             c = ours[0] if ours else None
         return ({"choice": choice_key(c)}, f"returns {c.get('name')}") if c is not None else None
+    if "land you control" in low and any("earthbend" in str(r).lower() for r in pos.card(step.name).get("rules") or []):
+        land = W.earthbent(pos)
+        c = next((c for c in ctx.choices if land is not None and str(c.get("id")) == str(land.id)), None)
+        return ({"choice": choice_key(c)}, f"{land.name} becomes a creature") if c is not None else None
     if step.kind == "dig":
-        c = _by_name(ctx, step.picks)
+        c = _best_find(ctx, pos) or _by_name(ctx, step.picks)
         if c is not None:
             return {"choice": choice_key(c)}, f"dig takes {c.get('name')}"
         if any(c.get("target_type") == "permanent" for c in ctx.choices):
