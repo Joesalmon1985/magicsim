@@ -1548,7 +1548,70 @@ def assemble_step(b: Board, plan: Plan) -> Step | str:
     return step if isinstance(step, Step) else f"{plan.reason}: cannot be paid ({step})"
 
 
+def loop_survives(b: Board, line: str, p: Payment | None) -> bool:
+    """Whether the Cradle loop can still reach its next untap of Gaea's Cradle after payment ``p``: its remaining costs
+    up to that untap, one after the other, from the pool and the sources ``p`` leaves. ``engine_reserve`` counts one
+    step and the sources as they are now; a payment that taps Cradle itself, or a loop with two costs to go (Talon
+    Gates' {4} then Oboro; Eternal Witness then Snap), needs this. tr-r09/tr-r10 (three RogThras seats): Squirrel
+    Girl's activations spent the floating green down to 1 with Talon Gates in hand and Cradle tapped, and a running
+    unbounded loop ended there."""
+    if line not in CRADLE_LINES or p is None:
+        return True
+    if line == "oboro_talon_cradle":
+        k = 1 if any(b.has(r) for r in REDUCERS) else 2
+        if not b.has(OBORO):
+            return True
+        if b.has(TALON):
+            bills = [("{%d}" % k, True)]
+        elif TALON in b.hand:                # Talon Gates enters untapped: its {C} pays one of Oboro's cost
+            bills = [] if b.land_drop else [("{4}", False)]
+            if k > 1:
+                bills.append(("{%d}" % (k - 1), True))
+        else:
+            return True
+    else:
+        if b.has(WITNESS) and SNAP in b.hand:
+            bills = [("{1}{U}", False)]
+        elif WITNESS in b.hand and (SNAP in b.gy or SNAP in b.hand):
+            bills = [("{1}{G}{G}", False), ("{1}{U}", False)]
+        else:
+            return True
+    used, pool = set(p.used), Counter(p.pool)
+    blue = _blue_land(b) if line == "witness_snap_cradle" else None
+    for i, (cost, ability) in enumerate(bills):
+        keep = {str(blue.id)} if blue is not None and i < len(bills) - 1 else set()
+        q = pay(b, cost, creature_ability=ability, used=used, pool=pool, avoid=keep) or \
+            (pay(b, cost, creature_ability=ability, used=used, pool=pool) if keep else None)
+        if q is None:
+            return False
+        used, pool = set(q.used), Counter(q.pool)
+    return True
+
+
+OWN_STEPS = ("snap", "witness", "oboro", "talon", "finale", "attack", "unlock", "untap", "land", "protect")
+                                             # the loop's own steps, the kill itself, and steps with their own rules
+
+
 def next_step(b: Board, plan: Plan) -> Step | str:
+    """The plan's next action. A step that is not the loop's own waits while its payment would leave the Cradle loop
+    unable to run again and the loop can run now: the loop nets mana, so the same step comes back payable. Not when
+    the pool left already pays every Squirrel Girl activation the kill still needs."""
+    step = _next_step(b, plan)
+    line = plan.line
+    if not isinstance(step, Step) or step.payment is None or step.kind in OWN_STEPS or line not in CRADLE_LINES \
+            or loop_survives(b, line, step.payment):
+        return step
+    if plan.kind == "win" and step.kind == "squirrel" and plan.finisher == "samut_squirrel_army" \
+            and sum(step.payment.pool.values()) >= 4 * max(0, plan.doublings - 1):
+        return step
+    own = engine_step(b, line)
+    if isinstance(own, Step):
+        own.text += f" (before '{step.text[:40]}': that payment would end the loop)"
+        return own
+    return step
+
+
+def _next_step(b: Board, plan: Plan) -> Step | str:
     """The plan's next action (the simulation's first step), or the reason there is none."""
     line = plan.line
     if plan.finisher == "attack":
@@ -1716,7 +1779,7 @@ def next_step(b: Board, plan: Plan) -> Step | str:
         if (plan.then and line in CRADLE_LINES and engines_net(b, line) < 3) or plan.bodies:
             # a cheap creature from the drawn cards raises Gaea's Cradle's N, so every later draw costs fewer
             # iterations (bodies are the kill's next step anyway)
-            bs = body_step(b, line, lambda p: sum(p.pool.values()) >= keep,
+            bs = body_step(b, line, lambda p: sum(p.pool.values()) >= keep and loop_survives(b, line, p),
                            "during the dig: Gaea's Cradle makes one more an iteration")
             if bs is not None:
                 return bs
