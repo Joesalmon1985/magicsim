@@ -1,0 +1,337 @@
+"""The Underworld Breach + Grinding Station loop, played out before it is promised.
+
+Each turn of the loop an artifact enters (untapping Station), Station sacrifices one to mill us three, and Breach brings one
+back for three other cards of the graveyard. It pays for itself exactly: three milled, three exiled. So what it needs beyond
+that has to be counted, and the model never did: Thassa's Oracle is one milled card that is not fuel, a card kept for its {U}{U}
+is another, and an artifact that makes blue has to be kept, tapped and brought back while the loop runs. tr-r10c seen-04 milled
+itself to two cards with five colourless mana and no blue, Mox Opal and Arcane Signet exiled on the way; fresh-03 stood still
+at 35 cards the moment the Oracle was milled, one card short of the next escape.
+
+``step`` is the one policy: the proof (``chance``) plays it over sampled orders of the library, whose cards we know and whose
+order we do not, and the executor (specialist._station_step) plays the same steps in the game. The last three cards are known
+whatever their order, so from there ``_finish`` searches every sequence."""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import Any
+
+from .model import LED, ORACLE, STATION, AState, parse, pay, replace
+
+PETAL, OPAL, CHROME, RING, VAULT, SIGNET, STONE = ("Lotus Petal", "Mox Opal", "Chrome Mox", "Sol Ring", "Mana Vault",
+                                                 "Arcane Signet", "Fellwar Stone")
+# cost, colourless made, blue made when tapped (the Petal and the Diamond are cracked instead)
+ARTS: dict[str, tuple[int, int, int]] = {LED: (0, 0, 0), PETAL: (0, 0, 0), OPAL: (0, 0, 1), CHROME: (0, 0, 0), RING: (1, 2, 0),
+                                         VAULT: (1, 3, 0), SIGNET: (2, 0, 1), STONE: (2, 0, 0)}
+CRACK = {PETAL: 1, LED: 3}
+SUSTAIN = (LED, PETAL, OPAL, CHROME, RING, VAULT)            # free, or making more than its escape costs
+SAMPLES = 40
+LEAST = 0.5                 # the loop mills us: below an even chance it is not a win to start
+Step = tuple[str, str]
+
+
+@dataclass
+class Pos:
+    """The loop's position: ``fuel`` counts the graveyard's cards that are neither the Oracle nor one of ARTS."""
+    size: int
+    lib: frozenset[str]
+    grave: frozenset[str]
+    fuel: int
+    hand: frozenset[str]
+    spare: int                              # other cards in hand: the Diamond's discard is fuel
+    field: dict[str, bool] = field(default_factory=dict)       # artifact -> untapped
+    up: bool = True                         # Grinding Station untapped
+    station: bool = True
+    c: int = 0
+    u: int = 0
+    devotion: int = 0
+    others: int = 0                         # further artifacts of ours (Mox Opal's metalcraft)
+    stone_blue: bool = True                 # an opponent's land makes blue (Fellwar Stone)
+
+    def key(self) -> tuple:
+        return (self.size, self.lib, self.grave, min(self.fuel, 12), self.hand, min(self.spare, 7), tuple(sorted(self.field.items())),
+                self.up, self.station, min(self.c, 6), min(self.u, 2), self.devotion, self.others, self.stone_blue)
+
+    def copy(self) -> "Pos":
+        return Pos(self.size, self.lib, self.grave, self.fuel, self.hand, self.spare, dict(self.field), self.up, self.station,
+                   self.c, self.u, self.devotion, self.others, self.stone_blue)
+
+
+def from_state(s: AState, running: bool = False, up: bool = True) -> Pos | None:
+    """The loop's position, or None when Breach, Station, an artifact or the Oracle is out of its reach. A loop under way may
+    have sacrificed Station itself, and milled the last card."""
+    if not s.breach or not s.main or s.deck or not running and (STATION not in s.battlefield or s.library_size <= 0) \
+            or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or s.artifact_lock:
+        return None
+    lib = s.library | set(s.top)
+    if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in lib):
+        return None
+    if not running and not any(a in s.battlefield or a in s.hand or a in s.graveyard for a in ARTS):
+        return None
+    own = replace(s, sources=tuple(x for x in s.sources if x.name not in ARTS))
+    u = next((n for n in (2, 1) if pay(own, parse("{U}" * n)) is not None), 0)
+    c = next((n for n in range(8, 0, -1) if pay(own, parse("{%d}" % n + "{U}" * u)) is not None), 0)
+    ready = {x.name for x in s.sources}
+    known = frozenset(ARTS) | {ORACLE}
+    return Pos(size=s.library_size, lib=frozenset(lib & known), grave=frozenset(s.graveyard & known),
+               fuel=len(s.graveyard - known), hand=frozenset(set(s.hand) & known),
+               spare=sum(1 for h in s.hand if h not in known),
+               station=STATION in s.battlefield, up=up and STATION in s.battlefield,
+               field={a: a in CRACK or a in ready for a in ARTS if a in s.battlefield}, c=c, u=u, devotion=s.devotion,
+               others=max(0, s.artifacts - 1 - sum(1 for a in ARTS if a in s.battlefield)),
+               stone_blue="U" in s.opp_colours)
+
+
+# -- the steps ---------------------------------------------------------------------------------------------------------------
+def _blue_short(p: Pos) -> bool:
+    return p.u + sum(CRACK[a] for a in CRACK if a in p.field) < 2
+
+
+def _makes_blue(p: Pos, a: str) -> bool:
+    return a == SIGNET or a == STONE and p.stone_blue or a == OPAL and _metal(p, a)
+
+
+def _metal(p: Pos, a: str = "") -> bool:
+    return p.station + p.others + len(set(p.field) | ({a} if a else set())) >= 3
+
+
+def _worth(p: Pos, a: str) -> int:
+    """How much the loop still wants a card of the graveyard: the ones worth least are exiled first."""
+    if a == ORACLE:
+        return 99
+    if p.u < 2 and _blue_short(p):
+        return {LED: 9, OPAL: 6 if _metal(p, a) else 3, PETAL: 7, SIGNET: 6, STONE: 5 if p.stone_blue else 0,
+                RING: 5, VAULT: 4, CHROME: 2}[a]
+    return {PETAL: 4, CHROME: 5, OPAL: 5, LED: 3, RING: 4, VAULT: 3, SIGNET: 0, STONE: 0}[a]
+
+
+def exiled(p: Pos, a: str) -> tuple[int, list[str]] | None:
+    """What escaping `a` exiles: ordinary cards first, then the artifacts worth least; None when three are not there."""
+    rest = sorted((x for x in p.grave if x not in (ORACLE, a)), key=lambda x: (_worth(p, x), x))
+    n = min(3, p.fuel)
+    return (n, rest[:3 - n]) if n + len(rest) >= 3 else None
+
+
+def _mill(p: Pos, a: str, milled: frozenset[str] | set[str], n: int) -> Pos:
+    q = p.copy()
+    if a == STATION:
+        q.station, q.up = False, False
+        q.fuel += 1
+    else:
+        del q.field[a]
+        q.grave = q.grave | {a}
+        q.up = False
+    q.size -= n
+    q.lib = q.lib - milled
+    q.grave = q.grave | milled
+    q.fuel += n - len(milled)
+    return q
+
+
+def _enter(p: Pos, a: str) -> Pos:
+    q = p.copy()
+    q.c -= ARTS[a][0]
+    if a in q.hand:
+        q.hand = q.hand - {a}
+    else:
+        n, rest = exiled(p, a) or (0, [])
+        q.fuel -= n
+        q.grave = q.grave - {a} - set(rest)
+    q.field[a] = True
+    q.up = q.station
+    return q
+
+
+def _use(p: Pos, a: str) -> Pos:
+    """`a` tapped for its mana, or cracked."""
+    q = p.copy()
+    if a in CRACK:
+        del q.field[a]
+        q.grave = q.grave | {a}
+        q.u += CRACK[a]
+        if a == LED:
+            q.fuel += q.spare
+            q.grave, q.hand, q.spare = q.grave | q.hand, frozenset(), 0
+        return q
+    q.field[a] = False
+    q.c += ARTS[a][1]
+    q.u += 1 if _makes_blue(p, a) else 0
+    return q
+
+
+def _enters(p: Pos) -> list[tuple[str, str]]:
+    return [("cast", a) for a in ARTS if a in p.hand and ARTS[a][0] <= p.c] + \
+        [("escape", a) for a in ARTS if a in p.grave and ARTS[a][0] <= p.c and exiled(p, a) is not None]
+
+
+def _oracle_wins(p: Pos) -> bool:
+    return p.u >= 2 and p.size <= p.devotion + 2 and (
+        ORACLE in p.hand or ORACLE in p.grave and p.fuel + len(p.grave - {ORACLE}) >= 3)
+
+
+def _taps(p: Pos) -> list[str]:
+    return [a for a, up in p.field.items() if up and a not in CRACK and (ARTS[a][1] or _makes_blue(p, a))]
+
+
+def _finish(p: Pos, depth: int = 12, seen: dict | None = None) -> list[Step] | None:
+    """With three cards or fewer left every mill takes them all: the shortest search for a sequence that wins from here."""
+    if _oracle_wins(p):
+        return [("oracle", ORACLE)]
+    seen = {} if seen is None else seen
+    k = p.key()
+    if depth <= 0 or seen.get(k, -1) >= depth or len(seen) > 3000:
+        return None
+    seen[k] = depth
+    for a in _taps(p):
+        rest = _finish(_use(p, a), depth - 1, seen)
+        return None if rest is None else [("tap", a), *rest]
+    nxt: list[tuple[Step, Pos]] = [(("crack", a), _use(p, a)) for a in CRACK if a in p.field and p.u < 2]
+    if p.up and p.size:
+        nxt += [(("mill", a), _mill(p, a, p.lib, p.size)) for a in (STATION, *sorted(p.field, key=lambda a: (a in CRACK, a)))]
+    nxt += [((how, a), _enter(p, a)) for how, a in _enters(p)]
+    for st, q in nxt:
+        rest = _finish(q, depth - 1, seen)
+        if rest is not None:
+            return [st, *rest]
+    return None
+
+
+def keep_worth(p: Pos) -> dict[str, int]:
+    """What each card of the graveyard is worth to the loop: an escape's exile prompt takes the least first."""
+    return {a: _worth(p, a) for a in p.grave}
+
+
+def _goes_on(p: Pos) -> bool:
+    """After the worst mill (the Oracle in it) something can still be brought back."""
+    return any(a in p.hand and ARTS[a][0] <= p.c for a in ARTS) or \
+        any(a in p.grave and ARTS[a][0] <= p.c and exiled(p, a) is not None for a in ARTS)
+
+
+def step(p: Pos) -> Step | None:
+    """The loop's next step, or None when it cannot go on."""
+    return _step_at(p.key())
+
+
+def _pos(key: tuple) -> Pos:
+    size, lib, grave, fuel, hand, spare, fld, up, station, c, u, dev, others, blue = key
+    return Pos(size, lib, grave, fuel, hand, spare, dict(fld), up, station, c, u, dev, others, blue)
+
+
+@lru_cache(maxsize=65536)
+def _step_at(key: tuple) -> Step | None:
+    p = _pos(key)
+    if _oracle_wins(p):
+        return "oracle", ORACLE
+    if p.size <= 3:
+        line = _finished(p)
+        if line:
+            return line[0]
+        if p.size == 0:
+            return None
+    taps = _taps(p)
+    if taps:
+        return "tap", taps[0]
+    short = _blue_short(p)
+    if p.up and p.field:
+        # Petal and Diamond stay in play for their blue while another artifact can go instead and the loop still goes on
+        order = sorted(p.field, key=lambda a: CRACK[a] if a in CRACK and _blue_short(_without(p, a)) else 0)
+        worst = frozenset({ORACLE}) if ORACLE in p.lib else frozenset()
+        for a in order:
+            if _goes_on(_mill(p, a, worst, 3)):
+                return "mill", a
+        return "mill", order[0]
+
+    def value(how: str, a: str) -> tuple:
+        v = 5 if how == "cast" else 0
+        if p.u < 2:
+            banks = a in CRACK and short and (any(x not in CRACK for x in p.field))
+            v += 12 if _makes_blue(p, a) else 11 if banks else 8 if a in (RING, VAULT) and p.c < 6 else 6 if a in CRACK else 4
+        else:
+            v += {RING: 8 if p.c < 3 else 5, CHROME: 7, OPAL: 6, PETAL: 6, LED: 5, VAULT: 4}.get(a, 0)
+        if how == "escape":
+            lost = (exiled(p, a) or (0, []))[1]
+            v -= sum(max(0, _worth(p, x) - 3) for x in lost)
+        q = _enter(p, a)
+        for x in _taps(q):
+            q = _use(q, x)
+        if not any(ARTS[x][0] <= q.c for x in (*q.field, *q.grave, *q.hand) if x in SUSTAIN) \
+                and q.c // 2 < p.size // 3:
+            v -= 30                         # nothing that pays for itself is left, and the mana would run out on the way
+        return v, a
+    can = _enters(p)
+    return max(can, key=lambda t: value(*t)) if can else None
+
+
+def _without(p: Pos, a: str) -> Pos:
+    q = p.copy()
+    del q.field[a]
+    return q
+
+
+@lru_cache(maxsize=4096)
+def _finished_at(key: tuple) -> tuple[Step, ...] | None:
+    line = _finish(_pos(key))
+    return tuple(line) if line else None
+
+
+def _finished(p: Pos) -> tuple[Step, ...] | None:
+    return _finished_at(p.key())
+
+
+# -- the proof ---------------------------------------------------------------------------------------------------------------
+def play(p: Pos, order: dict[str, int]) -> bool:
+    """The policy played with the library's cards at the places `order` gives (0: the top)."""
+    top = 0
+    for _ in range(400):
+        st = step(p)
+        if st is None:
+            return False
+        how, a = st
+        if how == "oracle":
+            return True
+        if how == "mill":
+            n = min(3, p.size)
+            milled = {x for x in p.lib if top <= order[x] < top + n}
+            p = _mill(p, a, milled, n)
+            top += n
+        elif how in ("tap", "crack"):
+            p = _use(p, a)
+        else:
+            p = _enter(p, a)
+    return False
+
+
+@lru_cache(maxsize=2048)
+def _chance(key: tuple, first: tuple[str, ...]) -> float:
+    size, lib = key[0], key[1]
+    names = sorted(lib - set(first))
+    rng = random.Random(size * 1009 + len(names))
+    known = {x: i for i, x in enumerate(first)}
+    lo = len(first)
+    if size < len(names) + lo:
+        return 0.0
+    won = 0
+    for i in range(SAMPLES):
+        won += play(_pos(key), {**known, **dict(zip(names, rng.sample(range(lo, size), len(names))))})
+        if i == 19 and won < 6:
+            return won / 20
+    p = won / SAMPLES
+    # the orders a sample seldom shows: the Oracle on top or at the bottom, the rest at the other end
+    ends = [{**known, **{x: lo + i for i, x in enumerate(o)}} for o in ([ORACLE, *names], names)] if ORACLE in names else []
+    ends += [{x: size - 1 - i if x != ORACLE else lo for i, x in enumerate(names)} | known]
+    return p if p < 1 or all(play(_pos(key), {x: o[x] for x in {*names, *first}}) for o in ends) else 0.99
+
+
+def chance(s: AState) -> float:
+    """The chance that the loop, started now, wins this turn."""
+    p = from_state(s)
+    if p is None:
+        return 0.0
+    held = p.u + sum(CRACK[a] for a in CRACK if a in p.field or a in p.hand or a in p.grave)
+    first = tuple(t if t in p.lib else f"?{i}" for i, t in enumerate(s.top))
+    # without the Oracle's {U}{U} in reach already it has to be milled, and may lie at the very bottom: likely, never certain
+    return min(_chance(p.key(), first), 1.0 if held >= 2 else 0.995)
+
+
+__all__ = ["ARTS", "LEAST", "Pos", "chance", "exiled", "from_state", "keep_worth", "play", "step"]

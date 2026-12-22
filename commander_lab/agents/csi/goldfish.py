@@ -210,6 +210,12 @@ def make_staple_goldfish():
                 # CSI sizes the payment (specialist._necro: the owner's floor of 10 life); the staple's floor follows every
                 # creature in play, 25 with a few of them (tr-r10b seen-02: none paid for on two turns at 26 life)
                 return None
+            if hook == "cast" and res and res[0].score < 0:
+                csi = getattr(s.ctx, "csi", None)
+                if csi is not None and any(x.card == name and x.kind == "cast" for x in csi.base.win_now.acts):
+                    # a step of the line CSI is weighing is not held for a later one (tr-r10c seen-06: Culling the Weak for Ad
+                    # Nauseam on turn 3, 'needed by oracle_consultation'); whether to go now is CSI's to value
+                    return None
             if s.p("scs_remora_goldfish", 0) and name == "Mystic Remora" and hook == "ask" and res \
                     and (res[0].features or {}).get("upkeep") and res[0].action.get("choice") == "yes":
                 n = max(1, _total(_braces(args[0])))

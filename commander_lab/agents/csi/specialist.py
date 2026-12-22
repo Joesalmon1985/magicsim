@@ -24,13 +24,13 @@ from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
 from . import kinnan_dev
-from .model import (replace, COMMANDER_CREATURES, LOOP_ARTIFACTS, PAID_LOOP, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (replace, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source)
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_model
+from . import bf_board, bf_model, bf_station
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -1405,7 +1405,8 @@ class CsiSpecialist(Specialist):
                          csi_level=2)]
 
     def _breach_loop_running(self, ctx: Context, s: AState) -> list[Recommendation]:
-        """The reference's Breach loop executor is mid-loop (Breach in play, our Brain Freeze on the stack): only its
+        """The reference's Breach loop executor is mid-loop (Breach in play, our Brain Freeze on the stack, or the Lion's Eye
+        Diamond that will pay its escape: tr-r10c fresh-03 offered Vampiric Tutor the loop's fuel meanwhile): only its
         steps. Every other cast and escape is held (held-out 41421 g15: with the second Brain Freeze on the stack the
         planner saw no win, escaped Lion's Eye Diamond for 'progress', and the activated adviser escaped Beseech,
         Demonic Tutor, Diabolic Intent and Intuition with the loop's fuel; the game was cut off). The executor's
@@ -1413,7 +1414,8 @@ class CsiSpecialist(Specialist):
         if not s.breach or not (ctx.view.my_turn and ctx.view.is_main_phase):
             return []
         stack = ctx.view.stack or []
-        if not any(str(it.get("name")) == FREEZE_CARD and _ours_item(ctx, it) for it in stack):
+        ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
+        if FREEZE_CARD not in ours and not (LED in ours and FREEZE_CARD in s.graveyard | set(s.hand) and ORACLE not in s.exile):
             return []
         from . import cushion
         # opposing taxes (Rhystic Study on each cast, Tithe on a draw) are paid from the loop's pool beyond Thassa's
@@ -1422,9 +1424,9 @@ class CsiSpecialist(Specialist):
         out = []
         for c in ctx.choices:
             if c.get("action") == "cast" or _escape(c):
-                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"the Breach loop is under way (Brain Freeze "
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"the Breach loop is under way (its step is "
                                     f"on the stack): {_name(c)} is not its step", csi_level=4))
-        return out or [self.rec({"choice": "no"}, 5.0, "the Breach loop is under way: let Brain Freeze resolve",
+        return out or [self.rec({"choice": "no"}, 5.0, "the Breach loop is under way: let its step resolve",
                                 csi_level=6)]
 
     def _kinnan_step(self, ctx: Context, s: AState) -> list[Recommendation]:
@@ -2423,15 +2425,14 @@ class CsiSpecialist(Specialist):
         return castable(s) != castable(paid)
 
     def _station_step(self, ctx: Context, s: AState) -> list[Recommendation]:
-        """The Breach + Grinding Station loop's executor (model.station_loop_ready): with our stack empty in our main
-        phase, sacrifice the loop artifact to Station (milling us 3), else cast it from hand, else escape it; once the
-        library is gone, Thassa's Oracle (cast, or escaped)."""
+        """The Breach + Grinding Station loop's executor: with our stack empty in our main phase, the next step of the policy
+        that proved the loop (bf_station.step), until Thassa's Oracle wins. It starts only on that proof; once under way it
+        goes on to the end."""
         if not (ctx.view.my_turn and ctx.view.is_main_phase):
             return []
         mem = ctx.memory.__dict__.setdefault("csi_station", {})
-        running = mem.get("turn") == ctx.view.turn and s.breach and STATION in s.battlefield
-        art = bf_model.station_ready(s)
-        if art is None and not running:
+        running = mem.get("turn") == ctx.view.turn and s.breach
+        if not running and bf_model.station_ready(s) is None:
             return []
         if ctx.view.stack:
             # our loop step resolves first; nothing else is cast meanwhile (bench st2: with Station's ability on the
@@ -2447,94 +2448,37 @@ class CsiSpecialist(Specialist):
                 return [self.rec({"choice": "no"}, 1000.0, "Station loop: let our step resolve (an opponent's trigger "
                                  "above it)", csi_level=1)]
             return []
-        if art is None:
-            # no artifact is left to bring back: Station mills the last three cards with itself, when the Oracle can follow
-            last = next((c for c in ctx.choices if _name(c) == STATION and c.get("action") == "activate"), None)
-            cat = getattr(ctx, "catalogue", None)
-            if last is not None and 0 < s.library_size <= 3 and not any(x in s.battlefield for x in LOOP_ARTIFACTS) \
-                    and (ORACLE in s.hand or len(s.graveyard) + s.library_size >= 3 and (ORACLE in s.graveyard or ORACLE in s.library)) \
-                    and (cat is None or pay(s, card_cost(ORACLE, cat)) is not None):
-                mem["sacrifice"] = STATION
-                return [self.rec({"choice": choice_key(last)}, 1000.0, f"Station loop: Grinding Station sacrifices itself for the "
-                                 f"last mill ({s.library_size} cards left)", csi_level=1)]
-            return []
-        mem.update(turn=ctx.view.turn, art=art)
-
-        def rec(c, why):
-            act = {"choice": choice_key(c)}
-            if _name(c) in PAID_LOOP and floating.get("C", 0) and (_escape(c) or c.get("action") == "cast"):
-                act["mana_plan"] = "COLORLESS"          # the loop's own mana, never the Oracle's {U}{U}
-            return [self.rec(act, 1000.0, f"Station loop: {why} ({s.library_size} cards left)", csi_level=1)]
-        from .resources import floating as _float
-        floating = _float(ctx)
-        # Thassa's Oracle's {U}{U} at the end: when the sources cannot make it, the last Lion's Eye Diamond is
-        # cracked for blue rather than sacrificed (held-out 70711 g31: milled to 0 with one blue source, the Oracle
-        # never escaped and the pilot decked the next turn)
-        cat = getattr(ctx, "catalogue", None)
-        oracle_ok = cat is None or pay(s, card_cost(ORACLE, cat)) is not None
-
-        def led(how):
-            return next((c for c in ctx.choices if _name(c) == LED and (
-                (how == "activate" and c.get("action") == "activate" and not _escape(c))
-                or (how == "cast" and c.get("action") == "cast") or (how == "escape" and _escape(c)))), None)
         up = any(p.name == STATION and not p.tapped for p in ctx.view.me.battlefield)
-        if (s.library_size <= 2 or s.library_size == 3 and not up) and not oracle_ok and LED in s.battlefield \
-                and led("activate") is not None:
-            mem["colour"] = "blue"
-            return rec(led("activate"), "crack Lion's Eye Diamond for blue: the Oracle's {U}{U} at the end")
-        if 0 < s.library_size <= s.devotion + 2 and oracle_ok:
-            # Thassa's Oracle wins alone once the library is no bigger than our devotion with it (2 from the Oracle):
-            # milling on spends fuel and, if the Oracle then cannot be cast, decks us (human benchmark H02: Breach
-            # out, the Oracle escapable and a library of 2; the pilot milled to 0-1 and decked)
-            c = next((c for c in ctx.choices if _name(c) == ORACLE and (c.get("action") == "cast" or _escape(c))), None)
-            if c is not None:
-                return rec(c, f"Thassa's Oracle wins alone: library {s.library_size} <= devotion {s.devotion + 2}")
-        if s.library_size == 0:
-            c = next((c for c in ctx.choices if _name(c) == ORACLE and (c.get("action") == "cast" or _escape(c))), None)
-            if c is not None:
-                return rec(c, "Thassa's Oracle with the library gone")
-            for how in ("cast", "escape"):
-                c = led(how)
-                if c is not None and not oracle_ok:
-                    return rec(c, f"{how} Lion's Eye Diamond for the Oracle's blue")
-            c = next((c for c in ctx.choices if _name(c) == "Lotus Petal" and _escape(c)), None)
-            if c is not None and not oracle_ok:
-                return rec(c, "escape Lotus Petal for the Oracle's blue")
+        pos = bf_station.from_state(s, running=True, up=up)
+        nxt = bf_station.step(pos) if pos is not None else None
+        if nxt is None:
             return []
-        station = next((c for c in ctx.choices if _name(c) == STATION and c.get("action") == "activate"), None)
-        if station is not None and s.library_size <= 3 and (not oracle_ok or "Lotus Petal" in s.battlefield):
-            # the last mill: Station itself is sacrificed, and the artifact that pays the Oracle stays (bench bp02)
-            mem["sacrifice"] = STATION
-            return rec(station, "Grinding Station sacrifices itself for the last mill")
-        arts_in_play = [x for x in LOOP_ARTIFACTS if x in s.battlefield]
-        if art in PAID_LOOP and art in arts_in_play:
-            arts_in_play = [art]
-            up = next((p for p in ctx.view.me.battlefield if p.name == art and not p.tapped), None)
-            if up is not None:                  # its mana first: it pays the next escape
-                from .win_loops import MANA_TAP
-                return [self.rec({"choice": MANA_TAP + str(up.id), "auto_tap": True}, 1000.0, f"Station loop: float {art}'s "
-                                 f"mana before it is sacrificed ({s.library_size} cards left)", csi_level=1)]
-        if station is not None and arts_in_play:
-            mem["sacrifice"] = arts_in_play[0]
-            return rec(station, f"Grinding Station sacrifices {arts_in_play[0]}, mill ourselves 3")
-        for x in LOOP_ARTIFACTS:
-            c = next((c for c in ctx.choices if _name(c) == x and c.get("action") == "cast"), None)
-            if c is not None and x in s.hand:
-                return rec(c, f"cast {x}: it enters and untaps Station")
-        # the escape whose exile cost (3 other graveyard cards) leaves the Oracle and, while the Oracle's {U}{U} needs
-        # it, Lion's Eye Diamond (held-out 91138 g02: Lotus Petal escaped with only the Diamond and the Oracle besides
-        # two spells in the graveyard, the Diamond was exiled and the milled-out Oracle never had its blue)
-        escapes = [(x, c) for x in LOOP_ARTIFACTS
-                   for c in [next((c for c in ctx.choices if _name(c) == x and _escape(c)), None)] if c is not None]
-        if not oracle_ok and s.library_size <= 3:       # the last artifact in is the one that pays the Oracle
-            escapes.sort(key=lambda e: (e[0] != LED, e[0] != "Lotus Petal"))
-        for x, c in escapes:
-            spare = s.graveyard - {ORACLE, x} - ({LED} if not oracle_ok else set())
-            if len(spare) >= 3:
-                return rec(c, f"escape {x}: it enters and untaps Station")
-        for x, c in escapes:
-            return rec(c, f"escape {x}: it enters and untaps Station")
-        return []
+        how, card = nxt
+        from .resources import floating as _float
+        from .win_loops import MANA_TAP
+        say = {"tap": f"{card}'s mana before it is sacrificed", "crack": f"crack {card} for the Oracle's blue",
+               "mill": f"Grinding Station sacrifices {'itself' if card == STATION else card}, mill ourselves 3",
+               "cast": f"cast {card}: it enters and untaps Station", "escape": f"escape {card}: it enters and untaps Station",
+               "oracle": f"Thassa's Oracle wins: library {s.library_size} <= devotion {s.devotion + 2}"}[how]
+        act: dict[str, Any] | None = None
+        if how == "tap" or how == "crack" and card != LED:
+            perm = next((p for p in ctx.view.me.battlefield if p.name == card and not p.tapped), None)
+            if perm is not None:
+                act = {"choice": MANA_TAP + str(perm.id), "auto_tap": True}
+        else:
+            name = STATION if how == "mill" else card
+            c = next((c for c in ctx.choices if _name(c) == name and (
+                (how in ("mill", "crack") and c.get("action") == "activate" and not _escape(c))
+                or (how in ("cast", "oracle") and c.get("action") == "cast") or (how in ("escape", "oracle") and _escape(c)))), None)
+            if c is not None:
+                act = {"choice": choice_key(c)}
+                if how in ("cast", "escape") and bf_station.ARTS[card][0] and _float(ctx).get("C", 0) >= bf_station.ARTS[card][0]:
+                    act["mana_plan"] = "COLORLESS"          # the loop's own mana, never the Oracle's {U}{U}
+        if act is None:
+            return []
+        mem.update(turn=ctx.view.turn, art=card if how != "oracle" else mem.get("art"), sacrifice=card if how == "mill" else None,
+                   colour="blue", worth=bf_station.keep_worth(pos))
+        return [self.rec(act, 1000.0, f"Station loop: {say} ({s.library_size} cards left)", csi_level=1)]
 
     def _mill_step(self, ctx: Context, s: AState) -> list[Recommendation]:
         """The Breach + Lion's Eye Diamond + Brain Freeze loop with Thassa's Oracle exiled or in play (model: breach_mill_opponents;
@@ -2704,13 +2648,13 @@ class CsiSpecialist(Specialist):
         if "player" in low and any(_name(c) == me for c in ctx.choices):
             c = next(c for c in ctx.choices if _name(c) == me)
             return [self.rec({"choice": choice_key(c)}, 1000.0, "Station loop: mill ourselves", csi_level=1)]
-        if low.startswith("select a color of mana to add 3") and mem.get("colour") == "blue":
+        if low.startswith("select a color of mana") and mem.get("colour") == "blue":
             c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == "blue"),
                      None)
             if c is not None:
-                return [self.rec({"choice": choice_key(c)}, 1000.0, "Station loop: blue from Lion's Eye Diamond",
+                return [self.rec({"choice": choice_key(c)}, 1000.0, "Station loop: blue for Thassa's Oracle",
                                  csi_level=1)]
-        if "exile" in low and any(_name(c) == ORACLE for c in ctx.choices):
+        if "card to exile" in low or "exile" in low and any(_name(c) == ORACLE for c in ctx.choices):
             # an escape's exile cost never takes the Oracle the loop finishes with, and takes the turn plan's cards,
             # the combination pieces, the loop artifacts and Lion's Eye Diamond (the Oracle's blue) last (held-out
             # 91138: g02 exiled the only Lion's Eye Diamond as the first card listed, the Oracle's {U}{U} was gone
@@ -2720,16 +2664,12 @@ class CsiSpecialist(Specialist):
             reserved = getattr(ctx, "csi_reserved", set()) or set()
             cat = getattr(ctx, "catalogue", None)
 
+            worth = mem.get("worth") or {}
+
             def keep(n):
-                if n == LED:
-                    return 4
-                if n in reserved:
-                    return 3
-                if n in LOOP_ARTIFACTS:
-                    return 2
-                if n in STATION_KEEP:
-                    return 1
-                return 0
+                if n in worth or n in bf_station.ARTS:      # what the loop still wants back, worth least first
+                    return 10 + worth.get(n, 0)
+                return 3 if n in reserved else 1 if n in STATION_KEEP else 0
             ok = sorted((c for c in ctx.choices if _name(c) != ORACLE),
                         key=lambda c: (keep(_name(c)), role_worth(_name(c), cat), _name(c)))
             if ok:
@@ -2737,9 +2677,8 @@ class CsiSpecialist(Specialist):
                                     csi_level=1))
             return out
         if "sacrifice" in low:
-            want = mem.get("sacrifice") or mem.get("art")
-            c = next((c for c in ctx.choices if _name(c) == want), None) or next(
-                (c for c in ctx.choices if _name(c) in LOOP_ARTIFACTS), None)
+            c = next((c for c in ctx.choices if _name(c) == mem.get("sacrifice")), None) or next(
+                (c for c in ctx.choices if _name(c) in bf_station.ARTS), None)
             if c is not None:
                 return [self.rec({"choice": choice_key(c)}, 1000.0, f"Station loop: sacrifice {_name(c)}", csi_level=1)]
         return []
@@ -3538,6 +3477,10 @@ class CsiSpecialist(Specialist):
             # of Souls' colour for a noncreature spell; Ad Nauseam then tapped out and won nothing)
             best = planned
             ranked = [planned] + [n for n in ranked if n != planned]
+        if full[best].p_next >= self.p("csi_next_turn_execution", 0.6) and _is_tutor(best):
+            # another tutor and the card itself win next turn alike: the card, which leaves the tutor's mana over
+            best = next((n for n in ranked if not _is_tutor(n) and full[n].p_next >= full[best].p_next - 0.005), best)
+            ranked = [best] + [n for n in ranked if n != best]
         where, target = (ctx.memory.__dict__.get("csi_tutor_for") or {}).get(source or "", (None, None))
         if target in full and best != target and not full[best].win_now.won and where == _pick_position(ctx, source):
             # cast for this card, its cost and X paid for it, and nothing has changed since (tr-r11 fresh-07: Reshape was
@@ -3550,8 +3493,14 @@ class CsiSpecialist(Specialist):
             n = _name(c)
             if n != best:
                 continue
-            if bv.win_now.won:
-                lvl, score, why = 3, 320.0, f"verified win this turn ({bv.win_now.won}): " + " ; ".join(bv.win_now.sequence[:5])
+            if bv.win_now.won and bv.win_now.risk > LONG_SHOT:
+                # it fails more often than not: a hope, not a win, and it holds nothing else back (tr-r10c seen-06: a land
+                # fetched for a 'verified win' by Ad Nauseam that fails six times in seven)
+                lvl, score, why = 5, min(90.0, 45.0 + 4.0 * (bv.value - second)), \
+                    f"best route value {bv.value:.1f}; {bv.win_now.won} this turn fails {bv.win_now.risk:.0%}"
+            elif bv.win_now.won:
+                lvl, score, why = 3, 320.0, f"verified win this turn ({bv.win_now.won}" + (
+                    f", risk {bv.win_now.risk:.0%}" if bv.win_now.risk else "") + "): " + " ; ".join(bv.win_now.sequence[:5])
                 # the line under way becomes the one this pick verifies (tr-r07acc gf-seen-single g02 BlueFarm rows
                 # 143-150: Diabolic Intent was cast for breach_grinding_station, the search found the faster Ad
                 # Nauseam win, and the old line's lock then vetoed Ad Nauseam as 'outside the line under way'). The
@@ -3724,6 +3673,14 @@ BREACH_CARD = "Underworld Breach"
 CAVERNS = "Gemstone Caverns"
 CRADLE = "Gaea's Cradle"
 RAIN = "Rain of Filth"
+
+
+def _is_tutor(name: str) -> bool:
+    k = knowledge(name)
+    return k is not None and k.fx == "tutor"
+
+
+LONG_SHOT = 0.5               # a win this turn that fails more often than this is not promised
 NECRO_HAND_MAX = 20                     # the hand Necropotence may pay for (Joe, 16 Dec: 15 to 20, life not below 10)
 
 

@@ -41,12 +41,15 @@ def play(key, upto=None):
     return _play(ROWS[key][:upto])
 
 
+STATION = ("Grinding Station", "Demonic Tutor")             # the same turn-3 win, the tutor on turn 2 leaves the choice open
+
+
 @pytest.mark.parametrize("key,want", [
-    ("station-early", "Grinding Station"), ("station-early-r10", "Grinding Station"),       # Thassa's Oracle, twice
-    ("necro-early", "Necropotence"), ("necro-no-w", "Necropotence")])                       # Thassa's Oracle, twice
+    ("station-early", STATION), ("station-early-r10", STATION),                            # Thassa's Oracle, twice
+    ("necro-early", ("Necropotence",)), ("necro-no-w", ("Necropotence",))])                # Thassa's Oracle, twice
 def test_the_target_wins_soonest(key, want):
     name, d, ag = play(key)
-    assert name == want, d.rationale
+    assert name in want, d.rationale
 
 
 def test_the_tutor_counts_in_the_graveyard_at_its_own_search(monkeypatch):
@@ -93,12 +96,10 @@ def station(hand, library_size=88):
                    library=s.library - {"Grinding Station"})
 
 
-def test_the_hand_the_diamond_discards_pays_the_oracle():
-    # a last mill of one card leaves the escape short by one; the cards in hand make it up
-    assert B.station_ready(station(["Beseech the Mirror", "Red Elemental Blast"])) == "Chrome Mox"
-    assert B.station_ready(station([])) is None
-    no_led = station(["Beseech the Mirror", "Red Elemental Blast"])
-    assert B.station_ready(replace(no_led, library=no_led.library - {"Lion's Eye Diamond"})) is None
+def test_the_station_loop_needs_one_card_of_fuel_to_spare():
+    # the Oracle is milled and is no fuel: without a spare card the next escape is one short (bf_station)
+    assert B.station_ready(station([])) == "Chrome Mox"
+    assert B.station_ready(replace(station([]), graveyard=frozenset())) is None
 
 
 def test_a_look_that_runs_out_of_nodes_decides_nothing():

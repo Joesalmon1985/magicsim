@@ -16,9 +16,9 @@ from itertools import combinations, zip_longest
 from typing import Any, Iterator
 
 from .knowledge import knowledge
-from . import model
+from . import bf_station, model
 from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM,
-                    STATION, ANY, Act, AState, Src, max_mana, parse, pay, pile_splits, replace, station_loop_ready, tutor_can_find)
+                    STATION, ANY, Act, AState, Src, max_mana, parse, pay, pile_splits, replace, tutor_can_find)
 
 PETAL = "Lotus Petal"
 OPAL = "Mox Opal"
@@ -83,6 +83,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
     acts = model.actions(s, catalogue, relevant)
     if not s.deck and not s.won:
         acts += _named(s, relevant) + _escaped_tutors(s, catalogue, relevant, acts)
+        if s.breach and s.sorcery and STATION in s.graveyard and len(s.graveyard) >= 4:
+            acts.append(Act("escape", STATION))
     names = () if s.deck else dict.fromkeys(a.card for a in acts if a.target == "pile")
     if not names:
         return acts
@@ -174,34 +176,11 @@ def led_loop(s: AState) -> bool:
     return fuel >= 6
 
 
-def _hand_discarded(s: AState) -> AState | None:
-    """The Station loop that ends by cracking a milled Lion's Eye Diamond puts our hand in the graveyard first, and those
-    cards pay the Oracle's escape (model.milled_blue counts the graveyard alone; tr-r10b fresh-08 was one card short on
-    turn 3 with two spare cards in hand). `s` as that last escape sees it, or None when it does not apply. Lotus Petal is
-    left out: it discards nothing."""
-    if not s.breach or STATION not in s.battlefield or LED not in s.library or s.deck:
-        return None
-    held = [h for h in s.hand if h not in LOOP_ARTIFACTS]
-    arts = [a for a in LOOP_ARTIFACTS if a in s.battlefield or a in s.hand]
-    if not held or not arts:
-        return None                             # the loop's first escape is paid before anything is discarded
-    return replace(s, hand=tuple(h for h in s.hand if h in LOOP_ARTIFACTS), graveyard=s.graveyard | set(held),
-                   library=s.library - {"Lotus Petal"})
-
-
 def station_ready(s: AState) -> str | None:
-    """The artifact the Station loop runs on (model.station_loop_ready), our hand counted as the Diamond's discard."""
-    art = station_loop_ready(s)
-    if art is None:
-        d = _hand_discarded(s)
-        # once under way the artifact may lie in the graveyard between two mills
-        if d is None and s.breach and STATION in s.battlefield and LED in s.library and not s.deck and s.hand:
-            d = replace(s, graveyard=s.graveyard | {h for h in s.hand if h not in LOOP_ARTIFACTS},
-                        hand=tuple(h for h in s.hand if h in LOOP_ARTIFACTS))
-            if not any(a in s.graveyard and len(s.graveyard - {ORACLE, a}) >= 3 for a in LOOP_ARTIFACTS):
-                return None
-        art = station_loop_ready(d) if d is not None else None
-    return art
+    """The first artifact the Station loop runs on, when the loop started now wins more often than not (bf_station)."""
+    if not s.breach or STATION not in s.battlefield or bf_station.chance(s) < bf_station.LEAST:
+        return None
+    return next((a for z in (s.battlefield, s.hand, s.graveyard) for a in bf_station.ARTS if a in z), None)
 
 
 def _consulted(s: AState, a: Act, catalogue: Any) -> AState | None:
@@ -229,9 +208,33 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
     return s
 
 
+def _spared(s: AState, nxt: AState) -> AState:
+    """An escape exiles ordinary cards before the loop's artifacts (specialist's prompts do; the model goes by name)."""
+    arts = sorted((nxt.exile - s.exile) & set(bf_station.ARTS))
+    plain = sorted(n for n in nxt.graveyard & s.graveyard if n not in bf_station.ARTS and n not in LOOP_KEEPS and n != STATION)
+    swap = dict(zip(arts, plain))
+    if not swap:
+        return nxt
+    return _dc_replace(nxt, graveyard=nxt.graveyard - set(swap.values()) | set(swap),
+                       exile=nxt.exile - set(swap) | set(swap.values()))
+
+
+def _discarded(nxt: AState, a: Act) -> AState:
+    """Gamble with no other card in hand discards the card it found (tr-r10c fresh-03: Grinding Station, counted as cast from
+    hand, had to escape for three cards the loop then lacked)."""
+    k = knowledge(a.card)
+    if k is None or k.fx != "tutor" or k.params.get("kind") != "random" or a.kind not in ("cast", "escape") or nxt.hand != (a.target,):
+        return nxt
+    if NECRO in nxt.battlefield:
+        return _dc_replace(nxt, hand=(), exile=nxt.exile | {a.target})
+    return _dc_replace(nxt, hand=(), graveyard=nxt.graveyard | {a.target})
+
+
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won."""
     nxt = _consulted(s, a, catalogue) if a.card == CONSULT and a.target and a.kind == "cast" else model.apply(s, a, catalogue)
+    if nxt is not None and not s.deck and not nxt.won:
+        nxt = _discarded(_spared(s, nxt) if a.kind == "escape" else nxt, a)
     if nxt is not None and s.artifacts < 3 <= nxt.artifacts and OPAL in nxt.battlefield and not nxt.artifact_lock \
             and not s.deck and not any(x.name == OPAL for x in nxt.sources + nxt.tapped) and "crack" not in " ".join(s.trail):
         # the third artifact turns Mox Opal on (the model only ever turns it off)
@@ -242,10 +245,7 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     if nxt is not None and not nxt.won and nxt.breach and not s.breach and led_loop(nxt):
         return replace(nxt, won="breach_led_brainfreeze")
     if nxt is not None and not nxt.won and nxt.breach and STATION in nxt.battlefield:
-        d = _hand_discarded(nxt)
-        w = model._station_loop(d) if d is not None else None
-        if w is not None and w.won:
-            return replace(nxt, won=w.won, risk=w.risk, library=frozenset(), library_size=0, top=())
+        nxt = model._station_loop(nxt)          # an artifact, mana or fuel that came after Breach and Station
     return nxt
 
 

@@ -1423,23 +1423,15 @@ def _finish_cost(s: AState, art: str) -> Cost:
 
 
 def _station_loop(s: AState) -> AState:
-    """Breach + Grinding Station + a 0-cost artifact (lines.md B4; held-out g27 missed a turn-4 win with it): the
-    loop costs no mana, Thassa's Oracle {U}{U} finishes it (from hand, or escaped once milled)."""
-    art = station_loop_ready(s)
-    if s.won or art is None:
+    """Breach + Grinding Station + an artifact (lines.md B4): won when the loop, played out card by card over the orders the
+    library may have (bf_station), reaches Thassa's Oracle with its {U}{U} more often than not; the rest is the risk."""
+    if s.won or not s.breach or STATION not in s.battlefield:
         return s
-    # Thassa's Oracle in hand, graveyard or library (milled, then escaped); on the battlefield its trigger is spent
-    if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in s.library or ORACLE in s.top):
+    from .bf_station import LEAST, chance
+    p = chance(s)
+    if p < LEAST:
         return s
-    paid = pay(s, _finish_cost(s, art))
-    if paid is None and art == LED:
-        # the last Lion's Eye Diamond is cracked for {U}{U}{U} instead of sacrificed (held-out 70711 g31)
-        paid = s
-    if paid is None:
-        return s
-    risk = s.risk if art == LED or LED in s.battlefield | s.graveyard | set(s.hand) or pay(s, parse("{U}{U}")) is not None \
-        else 1 - (1 - s.risk) * (milled_blue(s, art) or 1.0)
-    return replace(paid, won="breach_grinding_station", library=frozenset(), library_size=0, top=(), risk=risk)
+    return replace(s, won="breach_grinding_station", library=frozenset(), library_size=0, top=(), risk=1 - (1 - s.risk) * p)
 
 
 HAND_MANA = {"Lotus Petal": 1, "Chrome Mox": 1, "Mox Diamond": 1, "Mox Opal": 1, "Simian Spirit Guide": 1,
