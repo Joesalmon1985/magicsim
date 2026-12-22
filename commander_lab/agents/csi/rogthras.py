@@ -200,6 +200,7 @@ class Board:
     kill_budget: int = -1                       # interactions a verified kill may plan with (-1: the ordinary budget;
                                                 # csi/killbudget.py)
     draw_pain: int = 0                          # life one extra draw of ours costs (Orcish Bowmasters: csi/drawpain.py)
+    host: str = ""                              # id of our creature that Springheart Nantuko enchants (nantuko_host)
 
     def has(self, name: str) -> bool:
         return name in self.bf
@@ -258,7 +259,7 @@ def _budget_left(ctx: Context) -> tuple[int, dict[str, Any]]:
     if mem.get("key") != key:
         # the committed target line survives the turn change (I-001 / F-119: it was cleared with the rest of the
         # turn's memory, so every turn chose afresh and ties went to the table's priority)
-        keep = {k: mem[k] for k in ("scan", "cmd_times", "target", "target_since") if k in mem}
+        keep = {k: mem[k] for k in ("scan", "cmd_times", "target", "target_since", "nantuko") if k in mem}
         mem.clear()
         import time as _time
         mem.update(keep, key=key, steps=0, log=[], dig={"t0": _time.monotonic(), "draws": 0})
@@ -438,6 +439,25 @@ def is_squirrel(p: Any) -> bool:
     return "Squirrel" in (p.subtypes or set()) or "Squirrel" in p.name
 
 
+def nantuko_host(perms: Any, cat: Any, chosen: str = "") -> str:
+    """The id of our creature that Springheart Nantuko enchants, or "". The view names no attachment: it is the one our own answer
+    chose, else (Nantuko has no power while it is an Aura) the one creature exactly +1/+1 above its printed size."""
+    if not any(p.name == NANTUKO and not p.is_creature for p in perms):
+        return ""
+    own = [p for p in perms if p.is_creature and not p.is_land]
+    if any(str(p.id) == chosen for p in own):
+        return chosen
+
+    def grown(p):
+        e = (cat.get(p.name) if cat is not None else None) or {}
+        try:
+            return int(p.power) - int(e.get("power")) == 1 and int(p.toughness) - int(e.get("toughness")) == 1
+        except (TypeError, ValueError):
+            return False
+    up = [str(p.id) for p in own if grown(p)]
+    return up[0] if len(up) == 1 else ""
+
+
 def read_board(ctx: Context, budget: int) -> Board:
     from .combat import blockers_of, life_to_kill
     view = ctx.view
@@ -469,6 +489,7 @@ def read_board(ctx: Context, budget: int) -> Board:
                  storm=int(casts[1]) if casts[0] == view.turn else 0,
                  tithes=sum(1 for o in opps for p in o.battlefield if p.name == "Smothering Tithe"),
                  life=int(me.life or 0), draw_pain=draw_damage(view),
+                 host=nantuko_host(me.battlefield, ctx.catalogue, (ctx.memory.__dict__.get(MEM) or {}).get("nantuko", "")),
                  kill_budget=budget + kill_extra(ctx, "rog_lines_budget"))
 
 
@@ -771,12 +792,15 @@ def engines(b: Board) -> list[Engine]:
     talon = b.has(TALON) or TALON in b.hand
     if b.has(OBORO) and talon and b.has(CRADLE):
         k = 4 if any(b.has(r) for r in REDUCERS) else 5
-        grows = b.has(NANTUKO) and b.perm(NANTUKO).is_creature
+        grows = b.has(NANTUKO)                  # landfall makes an Insect whether or not it is attached
         out.append(Engine("oboro_talon_cradle", n - k >= 1 or (grows and n - k >= 0), n - k, grows,
                           why="" if n - k >= 1 else f"{n} creatures: an iteration nets {n - k}"))
     else:
         miss = [x for x, ok in ((OBORO, b.has(OBORO)), (TALON, talon), (CRADLE, b.has(CRADLE))) if not ok]
         out.append(Engine("oboro_talon_cradle", False, 0, why="missing " + ", ".join(miss)))
+    run = copies(b) if b.host else []
+    if run:
+        out.append(Engine(COPIES, True, max(1, (run[-1] - run[0]) // (len(run) - 1)), True))
     # Squirrel Girl with a creature-mana grant and ability haste
     grant = b.has(VITALITY) or b.has(RITE)
     if b.has(GIRL) and token_yield(b):
@@ -787,6 +811,103 @@ def engines(b: Board) -> list[Engine]:
                                 ("Shang-Chi or Samut, Hazoret's Champion", b.ability_haste)) if not ok]
         out.append(Engine("squirrel_vitality_shangchi", False, 0, why="missing " + ", ".join(miss)))
     return out
+
+
+COPIES = "oboro_talon_copies"       # Oboro + Talon Gates + Springheart Nantuko on a Badgermole Cub, no Gaea's Cradle needed
+
+
+def _land_yield(b: Board, p: Any) -> int:
+    """Mana land ``p`` makes when it is tapped, tapped or not now."""
+    from types import SimpleNamespace
+    from . import resources
+    ctx = SimpleNamespace(view=SimpleNamespace(me=SimpleNamespace(battlefield=list(b.perms.values()), name=""), opponents=b.opps),
+                          catalogue=b.catalogue, cedh=None)
+    return max((s.amount - s.cost.total for s in resources.perm_sources(ctx, p, creatures=b.creatures, check_tap=False)
+                if not s.spend), default=0)
+
+
+def copy_land(b: Board) -> Any:
+    """The land Oboro untaps in the copies' loop: the earthbent one that makes most."""
+    lands = [p for p in b.perms.values() if p.is_land and p.is_creature and p.name != TALON]
+    return max(lands, key=lambda p: (_land_yield(b, p), str(p.id) in b.taps, str(p.id)), default=None)
+
+
+def _is_cub(p: Any) -> bool:
+    return not p.is_land and any(CUB_TAP.search(str(r).lower()) for r in p.rules or [])
+
+
+def copies(b: Board, pool: Counter | None = None, used: Any = frozenset()) -> list[int]:
+    """The mana after each of the loop's next four passes, or [] when it cannot be run or does not grow. A pass: Talon Gates enters
+    ({4} from the hand, or the land drop), landfall pays {1}{G} for another Badgermole Cub, whose earthbend makes Talon Gates a creature
+    that taps at once for one and one more a Cub; Oboro ({2}) returns Talon Gates and untaps the earthbent land, which makes one more
+    than the pass before. ``pool`` and ``used``: what a payment leaves (``loop_survives``)."""
+    host, talon = b.perms.get(b.host), b.perm(TALON)
+    if host is None or not _is_cub(host) or not b.has(OBORO) or (talon is None and TALON not in b.hand) or \
+            (b.locks or {}).get("enter_tapped"):
+        return []
+    land = copy_land(b)
+    if land is None:
+        return []
+    pool = b.pool if pool is None else pool
+    have = sum(pool.values()) + b.mana_total(exclude=set(used)) - sum(b.pool.values())       # its total counts the pool
+    k, y, cubs = 1 if reduced(b) else 2, _land_yield(b, land), sum(_is_cub(p) for p in b.perms.values())
+    if talon is not None:
+        have -= k
+        if have < 0:
+            return []
+        have += y
+    elif not pool.get("G") and not any("G" in u.colors for sid, ts in b.taps.items() if sid not in used for t in ts for u in t.units):
+        return []
+    out = [have]
+    for i in range(4):
+        have -= 2 if i == 0 and talon is None and b.land_drop else 6
+        if have < 0:
+            return []
+        cubs += 1
+        have += 1 + cubs - k
+        if have < 0:
+            return []
+        have += y + i + 1
+        out.append(have)
+    return out if out[-1] > out[-2] and out[-1] > out[0] else []
+
+
+def copies_step(b: Board) -> "Step | str":
+    """The next action of the copies' loop. The mana floats before the land is untapped or returned, and before Talon Gates enters:
+    landfall's {1}{G} is then paid from the pool, whatever the engine would have tapped for it."""
+    from .rog_setup import _float_step
+    land, talon = copy_land(b), b.perm(TALON)
+    lid = str(land.id) if land is not None else ""
+
+    def floats(p, why):
+        t = max(b.taps[str(p.id)], key=lambda t: (len(t.units), any("G" in u.colors for u in t.units), -t.index))
+        colours = t.units[0].colors
+        want = "U" if "U" in colours and not b.has(THRASIOS) and not b.pool.get("U") else "G" if "G" in colours else sorted(colours)[0]
+        return _float_step(b, str(p.id), f"{t.source_id}:{t.index}" if t.n_abilities > 1 else str(t.source_id), want, why)
+    if lid in b.taps:
+        return floats(land, "Oboro untaps it")
+    if talon is not None:
+        c = b.choice(OBORO, "activate")
+        p = pay_forced(b, "{1}" if reduced(b) else "{2}", [x for x in (str(talon.id),) if x in b.taps], creature_ability=True, by=OBORO)
+        if c is None or p is None:
+            return "Oboro's ability is not offered" if c is None else "Oboro's ability cannot be paid"
+        return Step("oboro", c, p, f"Oboro: return Talon Gates, untap {land.name}", targets=[lid, str(talon.id)], ability="untap target land")
+    if sum(b.pool.values()) < (2 if b.land_drop else 6) or not b.pool.get("G"):
+        free = [b.perms[sid] for sid, ts in b.taps.items() if sid in b.perms and any(t.units and not t.units[0].restricted for t in ts)]
+        if not free:
+            return "Talon Gates and the copy cannot be paid"
+        return floats(max(free, key=lambda p: (max(len(t.units) for t in b.taps[str(p.id)]), str(p.id))), "Talon Gates enters")
+    if b.land_drop:
+        c = b.choice(TALON, "land")
+        return "Talon Gates is not offered" if c is None else Step("talon", c, None, "play Talon Gates, copy Badgermole Cub",
+                                                                   ability="play talon gates", copy=True)
+    c, hold = b.choice(TALON, "activate") or b.choice(TALON), Counter({"G": 1})
+    other = next((x for x in "CWUBRG" if (b.pool - hold).get(x)), "G")
+    p = pay(b, "{4}", pool=b.pool - hold - Counter({other: 1}), avoid=set(b.taps))
+    if c is None or p is None:
+        return "Talon Gates is not offered from the hand" if c is None else "Talon Gates' {4} cannot be paid"
+    p.pool = p.pool + hold + Counter({other: 1})
+    return Step("talon", c, p, "Talon Gates' {4}: onto the battlefield from the hand, copy Badgermole Cub", ability="from your hand", copy=True)
 
 
 def witness_off_cradle(b: Board, blue=None) -> bool:
@@ -1352,7 +1473,7 @@ def simulate(b: Board) -> Plan:
     unbounded = eng is not None
     line = eng.id if eng else ""
     reasons = [f"{e.id}: {e.why}" for e in engs if not e.ready and e.why and not e.why.startswith("missing")]
-    per_iter = COST.get({"witness_snap_cradle": "snap", "oboro_talon_cradle": "oboro"}.get(line, "squirrel"), 5) * 2
+    per_iter = COST.get({"witness_snap_cradle": "snap", "oboro_talon_cradle": "oboro", COPIES: "oboro"}.get(line, "squirrel"), 5) * 2
     kill = _kill_plan(b, eng, line, per_iter, reasons)
     if kill is not None and kill.kind == "win":
         if unbounded:
@@ -1416,6 +1537,7 @@ class Step:
     x: int = 0
     ability: str = ""                                       # fragment of the ability text ('choose ability' prompt)
     give: str = ""                                          # the card a cost discards or sacrifices
+    copy: bool | None = None                                # Springheart Nantuko's landfall: pay for the copy (None: not planned)
 
     def action(self) -> dict[str, Any]:
         a: dict[str, Any] = {"choice": choice_key(self.choice)} if self.choice is not None else {"choice": "no"}
@@ -1423,6 +1545,8 @@ class Step:
             a["auto_tap"] = True            # a permanent's mana into the pool at priority (bridge patch 0017)
         if self.payment is not None and self.payment.plan:
             a["mana_plan"] = self.payment.plan
+        if self.kind == "bestow":
+            a["text"] = "bestow"            # which of the card's two casts: the bridge takes the ability named here
         return a
 
 
@@ -1502,6 +1626,12 @@ def engine_reserve(b: Board, line: str) -> int:
         if t is not None:                    # next: Oboro (Talon's {C} and an untapped Cradle pay first)
             return max(0, k - (1 if str(t.id) in b.taps else 0) - n)
         return 0 if b.land_drop else max(0, 4 - n)
+    if line == COPIES:
+        land, t = copy_land(b), b.perm(TALON)
+        n = _land_yield(b, land) if land is not None and str(land.id) in b.taps else 0
+        if t is not None:
+            return 0 if n or str(t.id) in b.taps else 1 if reduced(b) else 2
+        return max(0, (2 if b.land_drop else 6) - n)
     if line == "witness_snap_cradle":
         if SNAP in b.hand and b.has(WITNESS):
             return max(0, 1 - n)             # Snap's {1} (its {U} from the blue land)
@@ -1566,6 +1696,8 @@ def engine_step(b: Board, line: str) -> Step | str:
                 return "Talon Gates' {4} cannot be paid"
             return Step("talon", c, p, "Talon Gates' {4}: onto the battlefield from the hand", ability="from your hand")
         return "Oboro and Talon Gates are not in place"
+    if line == COPIES:
+        return copies_step(b)
     if line == "squirrel_vitality_shangchi":
         return squirrel_step(b, line) or "Squirrel Girl's {1}{G}{G}{G} cannot be paid"
     return "no engine"
@@ -1584,6 +1716,8 @@ def reserve(b: Board, line: str) -> list[set[str]]:
         t = b.perm(TALON)
         keep = {x for x in (cradle, str(t.id) if t is not None else "") if x}
         return [keep, set()]
+    if line == COPIES:
+        return [{str(p.id) for p in (copy_land(b), b.perm(TALON)) if p is not None}, set()]
     return [set()]
 
 
@@ -1685,7 +1819,7 @@ def land_step(b: Board, line: str = "") -> Step | None:
 
 # colours each unbounded loop makes for the cushion: Gaea's Cradle's green (the Witness loop's blue land only pays
 # Snap's {U}). The Squirrel engine is left out: its mana is creatures (Squirrels, Enduring Vitality), Finale's attackers
-CUSHION_LINES = {"witness_snap_cradle": "G", "oboro_talon_cradle": "G"}
+CUSHION_LINES = {"witness_snap_cradle": "G", "oboro_talon_cradle": "G", COPIES: "G"}
 
 
 def finale_cushion(b: Board, line: str) -> tuple[bool, str]:
@@ -1904,6 +2038,8 @@ def loop_survives(b: Board, line: str, p: Payment | None) -> bool:
     unbounded loop ended there."""
     if line not in CRADLE_LINES or p is None:
         return True
+    if line == COPIES:
+        return bool(copies(b, Counter(p.pool), p.used))
     if line == "oboro_talon_cradle":
         k = 1 if any(b.has(r) for r in REDUCERS) else 2
         if not b.has(OBORO):
@@ -2152,7 +2288,7 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
         keep = engine_reserve(b, line)
         # one mana an iteration is some twenty decisions a draw (bench r11rog rs05: 1000 decisions, five creatures and
         # Training Grounds held): there the first dig too
-        if line in CRADLE_LINES and engines_net(b, line) < (3 if plan.then else 2) or plan.bodies:
+        if line in CRADLE_LINES and line != COPIES and engines_net(b, line) < (3 if plan.then else 2) or plan.bodies:
             # a cheap creature from the drawn cards raises Gaea's Cradle's N, so every later draw costs fewer
             # iterations (bodies are the kill's next step anyway)
             bs = body_step(b, line, lambda p: sum(p.pool.values()) >= keep and loop_survives(b, line, p),
@@ -2570,6 +2706,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                    "card": str((step.choice or {}).get("name") or ""), "n": 0}
     if step.give:
         mem["step"]["give"] = step.give
+    if step.copy is not None:
+        mem["step"]["copy"] = step.copy
     if plan.kind == "setup":
         mem["step"]["paying"] = [str(e).split(":")[0] for e in (step.payment.entries if step.payment else [])]
     feats = {"csi_level": 3, "rog_lines": plan.summary()}
@@ -2881,6 +3019,11 @@ def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] |
         if lost:
             return [spec.rec({"choice": "no"}, SCORE, f"rog lines: Remora's upkeep would cost us {lost[0]} this turn",
                              csi_level=3)]
+    if kind == "ask" and name == NANTUKO and "make a copy of" in msg:
+        st = mem.get("step") or {}
+        yes = st.get("copy", True) or st.get("n", 0) > 3        # a step that spends this mana otherwise says so
+        return [spec.rec({"choice": "yes" if yes else "no"}, SCORE, "rog lines: a copy of what Springheart Nantuko is on" if yes else
+                         "rog lines: an Insect, the mana is planned for something else", csi_level=3)]
     if kind == "ask" and "tapped lands to untap" in msg:
         return [spec.rec({"choice": "yes" if any(p.is_land and p.tapped for p in mine.values()) else "no"}, SCORE,
                          "rog lines: untap our tapped lands", csi_level=3)]
@@ -2937,8 +3080,11 @@ def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] |
                 return "Basic" in super_, "add" in text and "sacrifice" not in text, not p.tapped, p.name
             # Springheart Nantuko copies what it is on at each landfall: a creature that searches or makes mana, no legend
             legend = "Legendary" in ((cat.get(p.name) or {}).get("supertypes") or [])
-            return not legend, "search your library" in text, "add" in text, p.name
-        best = max(own, key=fit)
+            return not legend, bool(CUB_TAP.search(text)), "search your library" in text, "add" in text, p.name
+        planned = (mem.get("step") or {}).get("targets") or [] if (mem.get("step") or {}).get("kind") == "bestow" else []
+        best = next((c for c in own if str(c.get("id")) in planned), None) or max(own, key=fit)
+        if name == NANTUKO:
+            mem["nantuko"] = str(best.get("id"))
         return _pick(ctx, spec, best, f"{name} goes on our {best.get('name')}: its gain is ours")
     return None
 
@@ -3347,7 +3493,7 @@ UNREACHABLE = 5.0          # a missing piece no tutor in hand reaches: found onl
 DRAW_BASE, DRAW_OUTS = 3.0, 4.0     # a draw's cost: DRAW_BASE + DRAW_OUTS / outs (the piece or a tutor for it in the library)
 SWITCH_MARGIN = 1.0        # the committed line is left only for one estimated at least this much nearer
 # Gaea's Cradle loops: creatures needed for an iteration to net at least one (rogthras.engines)
-CRADLE_LINES = ("witness_snap_cradle", "oboro_talon_cradle")
+CRADLE_LINES = ("witness_snap_cradle", "oboro_talon_cradle", COPIES)
 CREATURE_PIECES = (WITNESS, OBORO)
 
 
@@ -3375,7 +3521,7 @@ def body_need(b: Board, line_id: str) -> int:
         return 5
     if line_id == "oboro_talon_cradle":
         k = 4 if any(b.has(r) for r in REDUCERS) else 5
-        grows = b.has(NANTUKO) and b.perm(NANTUKO).is_creature
+        grows = b.has(NANTUKO)                  # landfall makes an Insect whether or not it is attached
         return k + (0 if grows else 1)
     return 0
 
@@ -3998,6 +4144,14 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         if kick.payment is not None and kick.payment.plan:
             act["mana_plan"] = kick.payment.plan
         return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
+    cub = next((p for p in b.perms.values() if _is_cub(p)), None)
+    c = b.castable(NANTUKO) if cub is not None and ctx.p("rog_copies", 1) else None
+    p = pay(b, "{1}{G}") if c is not None else None
+    if p is not None:
+        # before the land drop: from now on each land is another Badgermole Cub for {1}{G}, or an Insect
+        why = "rog lines: Springheart Nantuko bestowed on Badgermole Cub: each land copies it"
+        _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop={"line": COPIES, "next": "bestow Springheart Nantuko"}))
+        return [spec.rec({"choice": choice_key(c), "mana_plan": p.plan, "text": "bestow"}, 60.0, why, csi_level=5, rog_lines=why)]
     if not ctx.p("csi_goldfish", 0):
         # interactive: a castable interaction card (counter, removal, bounce, stax) stays the reference's call; the
         # planner biases development, not the choice to interact
@@ -4080,6 +4234,13 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             p = pay(b, _cost_of(b, h)) if c is not None else None
             if p is not None:
                 return done(act_of(c, p), f"cast {h} (mana now, nothing lost this turn)", f"cast {h}")
+    cub_card = next((h for h in sorted(b.hand) if CUB_TAP.search(" ".join(str(r) for r in ((b.catalogue.get(h) if b.catalogue is not None
+                     else None) or {}).get("rules") or []).lower())), None) if NANTUKO in b.hand and cub is None else None
+    c = b.castable(cub_card) if cub_card and ctx.p("rog_copies", 1) else None
+    p = pay_kindly(b, cub_card, _cost_of(b, cub_card)) if c is not None else None
+    if p is not None:
+        # with Springheart Nantuko in hand the Cub comes first, before Thrasios: next turn it is enchanted and each land copies it
+        return done(act_of(c, p), f"cast {cub_card}: Springheart Nantuko goes on it next", f"cast {cub_card}")
     # 3. the line's piece, then a tutor for a missing piece
     if acts:
         order = sorted(acts, key=act_key)

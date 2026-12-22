@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from ...decisions import Decision, DecisionRequest
@@ -82,6 +85,12 @@ def _pays_with_pain(plan: str, taps: dict) -> bool:
         if t is not None and t.pain and any(not o.pain for o in opts):
             return True
     return False
+
+
+# what adds to the mana a source makes: Kinnan, Badgermole Cub, Wild Growth; Nyxbloom Ancient
+ADDS_MANA = re.compile(r"whenever (?:you tap an? (?!\{this\})|enchanted \w+ is tapped)[^.]*for mana,[^.]*\badds? |if you tap a \w+ for mana, it produces", re.I)
+TRIPLES = re.compile(r"if you tap a permanent for mana, it produces three times", re.I)
+ABILITY_COST = re.compile(r"^((?:\{[^}]+\}(?:, )?)+): ")
 
 
 class CsiPlayer(CompetitivePlayer):
@@ -326,7 +335,9 @@ class CsiPlayer(CompetitivePlayer):
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
             return won
-        if kind == "priority" and self.wants_empty(req) and not self._petal_waits(req):
+        unlisted = bool(getattr(self, "_unlisted_at", None)) and self._unlisted_at == self._position(req)
+        self._unlisted_at = None
+        if kind == "priority" and self._empty_win(req) and not self._petal_waits(req) and not unlisted:
             return Decision(params={"choice": "no"}, source=SOURCE, latency_ms=(time.perf_counter() - t0) * 1000,
                             rationale="pass: engine lists no playable spells, lands or abilities, and no win is on the board")
         plan_rec, plan_event = self._plan_execute(ctx, kind)
@@ -571,6 +582,78 @@ class CsiPlayer(CompetitivePlayer):
         return self._win_exec
 
     def wants_empty(self, req: DecisionRequest) -> bool:
+        """Whether priority with nothing listed is ours all the same (seat.py passes it otherwise)."""
+        return self._empty_win(req) or self._unlisted(req)
+
+    @staticmethod
+    def _position(req: DecisionRequest) -> tuple:
+        me = next((p for p in (req.observation or {}).get("board") or [] if p.get("is_you")), None) or {}
+        return (req.turn, tuple(sorted((str(c.get("id")), bool(c.get("tapped"))) for c in me.get("battlefield") or [])),
+                tuple(sorted(str(c.get("id")) for c in me.get("hand") or [])), tuple(sorted((me.get("mana_pool") or {}).items())))
+
+    def _unlisted(self, req: DecisionRequest) -> bool:
+        """Our main phase, an empty stack and nothing listed, but something of ours is payable once a source is tapped beside a
+        permanent that adds to it: the engine lists a spell only when it finds the mana, and it does not count what Kinnan adds
+        (tr-r10f seen-10: Spellseeker's {U}{U} for Snap, and the turn was passed with the win in hand). A position is asked once."""
+        if req.action_type != "GAME_SELECT" or req.legal.choices or req.legal.combat_phase is not None or \
+                req.active_player != req.player_name or "MAIN" not in str(req.step or "").upper():
+            return False
+        me = next((p for p in (req.observation or {}).get("board") or [] if p.get("is_you")), None) or {}
+        text = [str(r) for c in me.get("battlefield") or [] for r in c.get("rules") or []]
+        if not any(ADDS_MANA.search(r) for r in text):
+            return False
+        key = self._position(req)
+        asked = self.memory.__dict__.setdefault("csi_unlisted", {})
+        if asked.get("turn") != req.turn:
+            asked.clear()
+            asked["turn"], asked["keys"] = req.turn, set()
+        if key in asked["keys"]:
+            return False
+        view = build_view(req, self.catalogue)
+        if not view.my_turn or not view.is_main_phase or view.stack:
+            return False
+        from . import resources
+        own_haste(view)
+        ctx = SimpleNamespace(view=view, catalogue=self.catalogue, req=req, cedh=None)
+        full = [s for s in resources.read(ctx) if s.units]
+        thrice = any(TRIPLES.search(r) for r in text)
+        plain = []
+        for s in full:
+            units = s.units[:len(s.units) - s.plus] if s.plus else s.units
+            plain.append(replace(s, extra=False, plus=0, units=units[:max(1, len(units) // 3)] if thrice else units))
+        have = resources.floating(ctx)
+        for cost, how in self._own_costs(me, view):
+            try:
+                if resources.pay(cost, full, have, **how) is not None and resources.pay(cost, plain, have, **how) is None:
+                    asked["keys"].add(key)
+                    self._unlisted_at = key
+                    return True
+            except (KeyError, ValueError):
+                continue                    # a cost the payer does not read
+        return False
+
+    def _own_costs(self, me: dict[str, Any], view: Any) -> list[tuple[str, dict[str, Any]]]:
+        """(mana cost, how the payer is asked) of the cards in hand, the commanders not in play and our permanents' abilities."""
+        out: list[tuple[str, dict[str, Any]]] = []
+        def spell(name, cost):
+            legend = "Legendary" in ((self.catalogue.get(name) or {}).get("supertypes") or [])
+            if cost:
+                out.append((cost, {"legendary": legend}))
+        for c in me.get("hand") or []:
+            spell(str(c.get("name")), str(c.get("mana_cost") or ""))
+        out_there = {p.name for p in view.me.battlefield} | {str(c.get("name")) for z in ("graveyard", "exile") for c in me.get(z) or []}
+        for name in sorted(set(self.commander_names or []) - out_there):
+            spell(name, str((self.catalogue.get(name) or {}).get("mana_cost") or ""))
+        for p in view.me.battlefield:
+            for r in p.rules or []:
+                m = ABILITY_COST.match(str(r))
+                if m and not (p.tapped and "{T}" in m.group(1)) and not str(r)[m.end():].strip().lower().startswith("add "):
+                    mana = m.group(1).replace("{T}", "").replace(",", "").replace(" ", "")
+                    if mana:
+                        out.append((mana, {"creature_ability": p.is_creature, "exclude": (str(p.id),)}))
+        return list({(c, str(sorted(h.items()))): (c, h) for c, h in out}.values())
+
+    def _empty_win(self, req: DecisionRequest) -> bool:
         """Priority with nothing listed is ours all the same when the board may win by floating mana first: the engine lists
         an ability only when it finds the mana for it, and misses what Kinnan or a further untap adds (Gleaming Splendor
         beside two Treasures). Asked of a deck with a blink engine, its outlet in play or its win under way."""

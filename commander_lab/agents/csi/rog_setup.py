@@ -48,14 +48,16 @@ class Move:
     give: str = ""                  # the land Crop Rotation sacrifices, the card discarded
     pay: Any = None
     first: tuple = ()               # (permanent id, plan entry, colour): what floats before it, one step at a time
+    copy: bool | None = None        # Springheart Nantuko's landfall for the land that enters: a copy, or an Insect
 
     @property
     def key(self) -> tuple:
-        return self.kind, self.name, self.x, self.picks[:1], self.give
+        return (self.kind, self.name, self.x, self.picks[:1], self.give) + ((True,) if self.copy else ())
 
     def label(self) -> str:
         t = f"{self.kind} {self.name}" + (f" X={self.x}" if self.x else "")
-        return t + (f" -> {self.picks[0]}" if self.picks else "") + (f" giving {self.give}" if self.give else "")
+        return t + (f" -> {self.picks[0]}" if self.picks else "") + (f" giving {self.give}" if self.give else "") + \
+            (" and a copy" if self.copy else "")
 
 
 class SetupPos(W.Pos):
@@ -66,6 +68,7 @@ class SetupPos(W.Pos):
     storm = 0                       # spells of ours cast this turn
     paid_for: dict | None = None    # payments worked out in this search (``_pays``)
     army = False                    # the second search's position (``army``)
+    host = ""                       # our creature that Springheart Nantuko enchants
 
     @classmethod
     def of(cls, pos: Any, pool: Any = None, apool: Any = None) -> "SetupPos":
@@ -103,7 +106,7 @@ class SetupPos(W.Pos):
         self.storm += 1
 
     def key(self) -> tuple:
-        return super().key() + (tuple(sorted((k, v) for k, v in self.apool.items() if v)),)
+        return super().key() + (tuple(sorted((k, v) for k, v in self.apool.items() if v)), self.host)
 
 
 def _drums(q, used: Any) -> list:
@@ -158,7 +161,7 @@ def board_of(pos: Any, b: Any) -> Any:
                    library=set(pos.lib), library_size=pos.lib_size, creatures=sum(p.is_creature for p in pos.bf),
                    squirrels=sum(p.is_creature and rog.is_squirrel(p) for p in pos.bf), pool=Counter(pos.pool),
                    taps=rog.taps_of([s for s in pos.sources() if not s.entry.startswith("earth:")]), perms={str(p.id): p for p in pos.bf}, land_drop=pos.land_drop,
-                   haste_all=rog.SAMUT in names, ability_haste=bool(names & {rog.SHANGCHI, rog.SAMUT}), choices=[], life=pos.life)
+                   haste_all=rog.SAMUT in names, ability_haste=bool(names & {rog.SHANGCHI, rog.SAMUT}), choices=[], life=pos.life, host=getattr(pos, "host", ""))
 
 
 def live(pos: Any, b: Any) -> str:
@@ -173,6 +176,8 @@ def live(pos: Any, b: Any) -> str:
     if rog.FINALE not in q.hand and not rog.finisher_in_library(q) and not (q.has(rog.GIRL) and rog.samut_ready(q)):
         return ""                                   # nothing left to win with
     for e in rog.engines(q):
+        if e.id == rog.COPIES and pos.hate.creatures_off:
+            continue
         if e.ready and rog.loop_survives(q, e.id, rog.Payment([], [], Counter(q.pool), set())) and \
                 (e.id != "squirrel_vitality_shangchi" or rog.squirrel_payable(q)):
             return e.id
@@ -249,12 +254,13 @@ def returns(q: Any, name: str) -> list[tuple[str, Any]]:
 
 def best_lands(q: Any) -> list[str]:
     """The two tapped lands worth most untapped."""
-    n = sum(p.is_creature for p in q.bf)
+    n, cubs = sum(p.is_creature for p in q.bf), sum(p.name == CUB for p in q.bf)
 
     def worth(p):
         text = " ".join(str(r) for r in p.rules or []).lower()
         blue = "{u}" in text or "any color" in text
-        return n if p.name == rog.CRADLE else 2 if "{c}{c}" in text else 1.5 if blue else 1 if "add" in text and "search" not in text else 0
+        made = n if p.name == rog.CRADLE else 2 if "{c}{c}" in text else 1.5 if blue else 1 if "add" in text and "search" not in text else 0
+        return made + cubs * (made > 0 and bool(p.is_creature))
     lands = sorted((p for p in q.bf if p.is_land and p.tapped and worth(p) > 0), key=lambda p: (-worth(p), p.name))
     return [str(p.id) for p in lands[:2]]
 
@@ -394,6 +400,8 @@ def wanted(q: Any) -> set:
         out |= set(sorted(BLUE_NOW & set(q.lib))[:1])           # the outlet's or Snap's blue, untapped (fresh-09: Command Tower)
     if not getattr(q, "army", False) and not (rog.SNAP in have and rog.CROP in have):
         out |= {rog.SPELLSEEKER} - have                         # put onto the battlefield, she finds Snap, which returns her
+    if getattr(q, "host", ""):
+        out |= {CLOUD} - have                                   # it untaps two lands that Badgermole Cub's copies made worth more
     return out & set(q.lib)
 
 
@@ -843,9 +851,62 @@ def _harmonizes(q: Any) -> list[tuple[Move, Any]]:
     return out
 
 
+def _entering(q: Any) -> list[tuple[Move, Any]]:
+    """The land drop, a fetch land, Talon Gates' own ability; with Springheart Nantuko, its landfall for each. The {1}{G} of a copy
+    floats before the land enters, so it is still in the pool when the trigger asks."""
+    if not any(p.name == rog.NANTUKO for p in q.bf):
+        return _lands(q) + _talon(q)
+    out = []
+    for m, s in _lands(q) + _talon(q):
+        s.add("Insect Token", card=dict(TOKEN, name="Insect Token", subtypes=["Insect"]), tapped=q.hate.enter_tapped)
+        s.bf[-1] = replace(s.bf[-1], is_creature=True, power=1, toughness=1, subtypes={"Insect"})
+        _grant(s)
+        s._src = None
+        out.append((replace(m, copy=False), s))
+    host = next((p for p in q.bf if str(p.id) == q.host), None)
+    if host is None or host.name != CUB:
+        return out
+    plain = [str(p.id) for p in q.bf if p.is_land and not p.is_creature]
+    seen = set()
+    for p in _pays(q, "{1}{G}", keeps=("",), exclude=plain)[:1] + _pays(q, "{1}{G}", keeps=("", "{U}"))[:2]:
+        if frozenset(p.used) in seen or any(s.cost.total or s.spend or s.life for s, _c in p.taps):
+            continue
+        seen.add(frozenset(p.used))
+        t, first = q, []
+        for src, _c in p.taps:
+            first.append((src.key, src.entry, "G" if "G" in src.colours else sorted(src.colours)[0]))
+            t = _floated(t, first[-1])
+        for m, s in _lands(t) + _talon(t):
+            paid = R.pay("{1}{G}", [], s.pool)
+            if paid is None:
+                continue
+            s.pool = Counter(paid.left)
+            s.add(CUB, card=dict(host.card or q.card(CUB)), tapped=q.hate.enter_tapped)
+            _effects(s, CUB)
+            out.append((replace(m, first=tuple(first) + m.first, copy=True), s))
+    return out
+
+
+def _bestow(q: Any) -> list[tuple[Move, Any]]:
+    """Springheart Nantuko as an Aura on our Badgermole Cub: from then on a land that enters copies it."""
+    cub = next((p for p in q.bf if p.name == CUB and p.is_creature), None)
+    if cub is None or rog.NANTUKO not in q.hand or q.hate.spells_left < 1 or q.hate.noncreature_left < 1:
+        return []
+    out = []
+    for p in _payments(q, "{1}{G}"):
+        s = _after(q, p)
+        s.drop(rog.NANTUKO)
+        s.spent(rog.NANTUKO)
+        s.add(rog.NANTUKO)
+        s.bf[-1] = replace(s.bf[-1], is_creature=False)
+        s.host, s._src = str(cub.id), None
+        out.append((Move("bestow", rog.NANTUKO, cost="{1}{G}", targets=(str(cub.id),), pay=p), s))
+    return out
+
+
 def moves(q: Any) -> list[tuple[Move, Any]]:
-    return _lands(q) + _casts(q) + _tutors(q) + _snaps(q) + _floats(q) + _girl(q) + _oboro(q) + _untaps(q) + _harmonizes(q) + \
-        _towns(q) + _storm(q) + _talon(q)
+    return _entering(q) + _bestow(q) + _casts(q) + _tutors(q) + _snaps(q) + _floats(q) + _girl(q) + _oboro(q) + _untaps(q) + _harmonizes(q) + \
+        _towns(q) + _storm(q)
 
 
 # ---- the search ---------------------------------------------------------------------------------------------------------
@@ -859,6 +920,8 @@ def missing(q: Any) -> int:
     oboro = (rog.OBORO not in bf) + (rog.TALON not in bf | hand) + (rog.CRADLE not in bf)
     snap = (rog.WITNESS not in bf | hand) + (rog.SNAP not in hand | set(q.gy)) + (rog.CRADLE not in bf)
     army = (rog.GIRL not in bf) + (rog.SAMUT not in bf) + (rog.CRADLE not in bf) + (not bf & ({rog.OBORO} | set(UNTAPS)))
+    if getattr(q, "host", ""):
+        return min(girl, oboro, snap, army, (rog.OBORO not in bf) + (rog.TALON not in bf | hand))
     return min(girl, oboro, snap, army)
 
 
@@ -1008,7 +1071,7 @@ def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) 
     """The next step of a set-up that ends in a running engine this turn (a rogthras.Step), or None."""
     pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
                       pool=b.pool, apool=mem.get("stuck"))
-    pos.storm = b.storm
+    pos.storm, pos.host = b.storm, b.host
     _grant(pos)
     st = mem.setdefault("setup", {"n": 0, "hint": (), "none": set(), "bad": set()})
     k = pos.key()
@@ -1139,7 +1202,7 @@ def later(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
     st = mem.setdefault("later", {"none": set(), "moves": ()})
     pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
                       pool=b.pool, apool=mem.get("stuck"))
-    pos.storm = b.storm
+    pos.storm, pos.host = b.storm, b.host
     _grant(pos)
     k = pos.key()
     if pos.hate.unknown or k in st["none"] or len(st["none"]) >= 3:
@@ -1173,7 +1236,7 @@ def ahead(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
     st = mem.setdefault("ahead", {"used": 0, "none": set(), "moves": None, "next": (), "line": "", "bad": set()})
     pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
                       pool=b.pool, apool=mem.get("stuck"))
-    pos.storm = b.storm
+    pos.storm, pos.host = b.storm, b.host
     _grant(pos)
     if pos.hate.unknown:
         return None
@@ -1338,11 +1401,19 @@ def _as_step(b: Any, m: Move, pos: Any) -> Any:
         ability = "harmonize"
     else:
         c = b.castable(m.name)
+    if c is None and m.kind in ("cast", "tutor", "snap", "bestow") and m.pay is not None:
+        # payable and not listed: the engine does not count what Kinnan adds to a tap (tr-r10f seen-10: Spellseeker's {U}{U} for Snap).
+        # Its mana floats first, and the spell is listed once the pool holds it
+        f = next(((src, colour, e) for (src, colour), e in zip(m.pay.taps, m.pay.entries)
+                  if not (src.cost.total or src.life or src.sac or src.spend) and src.extra), None)
+        if f is not None:
+            src, colour, entry = f
+            return _float_step(b, src.key, entry, colour if colour in src.colours else sorted(src.colours)[0], f"{m.name}, which is not listed")
     if c is None:
         return None
     kind = "witness" if m.name == rog.WITNESS and m.picks or m.name in rog.COPIERS and m.picks[:1] == (rog.WITNESS,) else {"cast": "setup", "girl": "squirrel"}.get(m.kind, m.kind)
     return rog.Step(kind, c, pay, m.label(), targets=list(m.targets), names=[n for n in m.picks if n], x=m.x, ability=ability,
-                    give=m.give)
+                    give=m.give, copy=m.copy)
 
 
 def _float_step(b: Any, pid: str, entry: str, colour: str, why: str) -> Any:

@@ -189,7 +189,7 @@ def test_priority_with_nothing_listed_is_asked_when_the_outlet_is_in_play():
     assert a.wants_empty(req)
     assert a.decide(req).params["choice"] == "no" or a.decide(req).params["choice"].startswith("mana:")
     for p in empty["observation"]["board"]:
-        p["battlefield"] = [c for c in p["battlefield"] if c.get("name") not in ("Mount Doom", "Gleaming Splendor")]
+        p["battlefield"] = [c for c in p["battlefield"] if c.get("name") not in ("Mount Doom", "Gleaming Splendor", "Kinnan, Bonder Prodigy")]
     assert not _player(row).wants_empty(req)
 
 
