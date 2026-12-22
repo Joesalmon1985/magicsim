@@ -10,6 +10,7 @@ import kept_promises as kp  # noqa: E402
 def test_what_counts_as_a_promise():
     assert kp.promised("sisay dev: float Bloom Tender (wins this turn: loyal Tyvar; attack)")
     assert kp.promised("[win] committed win: engine: tap Basalt Monolith")
+    assert not kp.promised("[set-up] set-up: (a set-up: more mana) cast Mox Opal; committed set-up: cast Mox Opal")
     assert not kp.promised("sisay dev: cast Relic (wins in 2 turn(s): cast Relic)")
     assert not kp.promised("rog lines: Oboro (digs (not a verified win): oboro_talon_cradle)")
     assert not kp.promised("")

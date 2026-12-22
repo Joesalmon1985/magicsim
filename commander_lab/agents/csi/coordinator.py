@@ -358,6 +358,12 @@ class WinPlan:
         self.decisions = 0
         self.replans = 0
         self.log: list[str] = []
+
+    @property
+    def word(self) -> str:
+        """"committed win", or "committed set-up" for a route that ends short of one (kinnan_dev.setup, win_search.look): the
+        record, the audit and scripts/kept_promises.py read a win only where one was proved."""
+        return "committed set-up" if str(self.route.why or "").startswith(("a set-up", "a look")) else "committed win"
         self.base = 0                           # on another player's turn: what was on the stack under our steps
 
 
@@ -397,7 +403,7 @@ def _end_win(ctx: Any, plan: WinPlan, reason: str, kind: str = "abandoned") -> s
     abandon(ctx, OBJECTIVE, reason, step=plan.act.why if plan.act is not None else "", kind=kind)
     st = ctx.memory.__dict__.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
     _bump(st["ended"], f"{kind}: {_reason(reason)}")
-    return f"committed win {kind}: {_reason(reason)}"
+    return f"{plan.word} {kind}: {_reason(reason)}"
 
 
 def _covered(ctx: Any) -> bool:
@@ -469,7 +475,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if got is None:
             _bump(mem.setdefault("csi_win_prompts", {}), f"{kind}: {_reason(ctx.req.message)[:80]}")
             return None, event, None
-        return got[0], f"committed win: {got[1]}", record()
+        return got[0], f"{plan.word}: {got[1]}", record()
 
     loops = win_loops.deck_can(player.deck_cards, player.catalogue)     # its wins are abilities: any step will do
     if not view.my_turn and not loops and not away:
@@ -485,7 +491,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         depth = len(view.stack)
         if plan is not None and depth > plan.base:
             if player.goldfish or ours[-1] or _passive(view.stack[-1]):
-                return {"choice": "no"}, "committed win: let our step resolve", record()
+                return {"choice": "no"}, f"{plan.word}: let our step resolve", record()
             return None, event, None
         if plan is not None:
             plan.base = depth                   # something under our steps resolved
@@ -504,7 +510,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             return None, event, None
         if player.goldfish or all(o or _passive(it) for o, it in zip(ours, view.stack)) or \
                 (ours[-1] and _covered(ctx)):
-            return {"choice": "no"}, "committed win: let our step resolve", record()
+            return {"choice": "no"}, f"{plan.word}: let our step resolve", record()
         return None, event, None                # an opponent acts: protection and answers are weighed as ever
     if plan is not None and plan.attacking:
         if view.precombat or "COMBAT" in (view.step or "") and "POST" not in (view.step or "") or view.step in (
@@ -538,7 +544,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
         st["committed"] += 1
         steps = route.labels()
-        event = "committed: " + (f"({route.why}) " if route.why and (route.sigs or steps[-1].startswith("dig ")) else "") + "; ".join(steps[:12] + ["..."] * (len(steps) > 12))
+        short = plan.word == "committed set-up"
+        event = ("set-up: " if short else "committed: ") + (f"({route.why}) " if route.why and (short or route.sigs or steps[-1].startswith("dig ")) else "") + "; ".join(steps[:12] + ["..."] * (len(steps) > 12))
     else:
         pos = position()
         done = plan.act.step if plan.act is not None else None
@@ -596,7 +603,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         sd = mem.get("csi_shared_draws") or (None, 0)
         mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)
     plan.live = plan.route if act.step is None else None
-    return act.action, (f"{event}; " if event else "") + f"committed win: {act.why}", record()
+    return act.action, (f"{event}; " if event else "") + f"{plan.word}: {act.why}", record()
 
 
 def _instant_deck(player: Any) -> bool:

@@ -640,7 +640,7 @@ class CsiPlayer(CompetitivePlayer):
                          library=ctx.view.me.library_size)
             if rec:
                 details["m0"] = rec
-        return Decision(params=action, source=SOURCE, rationale=("[win] " + why)[:600],
+        return Decision(params=action, source=SOURCE, rationale=(("[set-up] " if "committed set-up" in why else "[win] ") + why)[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
 

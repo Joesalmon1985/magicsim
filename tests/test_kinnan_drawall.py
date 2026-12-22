@@ -176,10 +176,11 @@ def test_c145_438_no_rhystic_study_on_the_kill_turn():
 
 
 @pytest.mark.fallback_loop
-def test_the_dig_and_the_x_100_build_stop_on_wall_time_before_the_stall_watchdog():
+def test_the_dig_and_the_x_100_build_stop_on_wall_time_before_the_stall_watchdog(monkeypatch):
     """Bench drawall-k3: 70 Thrasios draws took 618 s and the runner's stall watchdog (5 minutes in the goldfish and
     pod configs) cut the game off before the kill. The dig stops at kinnan_dig_seconds and, past
     kinnan_turn_seconds, Finale goes at the X the pool holds instead of building to 100."""
+    monkeypatch.delenv("COMMANDER_LAB_DETERMINISTIC", raising=False)      # the wall clock is what it tests
     row = ROWS["435"]
     a = _agent()
     a.decide(_req(row, seq=4))                        # starts this turn's clock
