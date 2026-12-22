@@ -36,6 +36,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
@@ -51,6 +52,7 @@ THRASIOS, ROGRAKH, FINALE = "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", 
 CHORD, GSZ, RHYTHM, INVASION = "Chord of Calling", "Green Sun's Zenith", "Nature's Rhythm", "Invasion of Ikoria"
 CROP, SCRYING, GAMBLE, SPELLSEEKER = "Crop Rotation", "Sylvan Scrying", "Gamble", "Spellseeker"
 SPEAKER, PIA, NANTUKO, CHATTERSTORM = "Formidable Speaker", "Pia, Aether Ascetic", "Springheart Nantuko", "Chatterstorm"
+VIBRANCE, MYCOSPAWN = "Vibrance", "Sowing Mycospawn"
 REDUCERS = ("Training Grounds", "Biomancer's Familiar")
 # Gaea's Cradle untappers (catalogue: '{X}, {T}: Untap X target lands.'): X = 1 aimed at Cradle, paid by tapping Cradle
 # itself (its N green, one pays X, the rest floats), then the untap: N - 1 more mana once a turn each (primer gap 4.3)
@@ -113,8 +115,18 @@ def table() -> tuple[dict[str, Line], dict[str, Tutor]]:
                               dict(d.get("alternatives", {})), d.get("net", ""), int(d.get("cost", 0)),
                               d.get("needs", ""), tuple(d.get("steps", [])), tuple(d.get("finishers", [])),
                               int(d.get("priority", 0)))
+    ec = lines.get("squirrel_earthcraft")
+    if ec is not None and not ec.steps:
+        # a line to develop towards like the others (round 10 seen-12: Earthcraft and Squirrel Girl held all game, and no fetch
+        # took the basic). Only the Forest: an Island's blue pays one generic of the {1}{G}{G}{G}
+        lines[ec.id] = replace(ec, steps=("tap a creature for Earthcraft: untap the basic Forest", "Squirrel Girl's ability"),
+                               alternatives={**ec.alternatives, "basic land": ["Forest"]})
     tutors = {n: Tutor(n, t["cost"], bool(t.get("x", 0)), t["kind"], t["finds"], t.get("extra", ""))
               for n, t in raw.get("tutors", {}).items()}
+    # searches the table did not list, from their rules text: Vibrance's enter trigger with {G}{G} spent (its evoke {R/G}{R/G}),
+    # Sowing Mycospawn's cast trigger
+    tutors.setdefault(VIBRANCE, Tutor(VIBRANCE, "{G}{G}", False, "hand", "land", "evoke"))
+    tutors.setdefault(MYCOSPAWN, Tutor(MYCOSPAWN, "{3}{G}", False, "battlefield", "land"))
     return lines, tutors
 
 
@@ -140,6 +152,12 @@ def tutor_finds(tutor: Tutor, card: str, catalogue: Any) -> bool:
     if f == "nonhuman_creature":
         return "Human" not in subtypes
     return True
+
+
+def chain_finds(tutor: Tutor, second: str, catalogue: Any) -> bool:
+    """``tutor`` finds ``second``, itself a search, and that search still works: Vibrance looks at the mana spent on it and Sowing
+    Mycospawn at its casting, so neither searches when it is put onto the battlefield."""
+    return tutor_finds(tutor, second, catalogue) and not (tutor.kind == "battlefield" and second in (VIBRANCE, MYCOSPAWN))
 
 
 # ---- reading the board ------------------------------------------------------------------------------------------------
@@ -458,7 +476,7 @@ def _set_stuck_aside(mem: dict[str, Any], b: Board) -> None:
 
 def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool = False, prefer: tuple[str, ...] = (),
         avoid: set[str] = frozenset(), pool: Counter | None = None, used: set[str] | None = None,
-        x: int = 0, fresh: Counter | None = None) -> Payment | None:
+        x: int = 0, fresh: Counter | None = None, keep: tuple[str, ...] = ()) -> Payment | None:
     """An explicit payment of ``cost`` from the pool, then untapped sources, by the shared payer (csi/resources.py,
     M1: exact pip matching; painless, narrow sources first; ``prefer`` first, e.g. Gaea's Cradle while Witness is on
     the battlefield). Restricted mana (Shang-Chi's two: creature abilities only; Delighted Halfling's colour:
@@ -467,7 +485,7 @@ def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool 
     from . import resources
     used_in = set(used or ())
     p = resources.pay(cost, _sources(b), pool if pool is not None else b.pool, exclude=used_in | set(avoid),
-                      creature_ability=creature_ability, legendary=legendary, prefer=prefer, x=x, fresh=fresh)
+                      creature_ability=creature_ability, legendary=legendary, prefer=prefer, x=x, fresh=fresh, keep=keep)
     if p is None:
         return None
     tapped = set(p.used)
@@ -481,7 +499,7 @@ def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool 
                           and sid2 not in tapped | used_in]
         if len(free_creatures) < len(crew):
             return pay(b, cost, creature_ability=creature_ability, legendary=legendary, prefer=prefer,
-                       avoid=set(avoid) | set(crew), pool=pool, used=used, x=x, fresh=fresh)
+                       avoid=set(avoid) | set(crew), pool=pool, used=used, x=x, fresh=fresh, keep=keep)
     left = +Counter(p.left)
     colour = {w: c for c, w in POOL_WORDS.items()}
     kept = Counter(pool if pool is not None else b.pool) + Counter(fresh or {}) - Counter(colour[w] for w in p.words if w in colour)
@@ -786,6 +804,8 @@ class Plan:
             head = f"digs the deck first, then wins this turn ({self.then} verified)"
         elif self.kind == "dig" and self.finisher == "assemble":
             head = "digs (not a verified win): assembles a finisher"
+        elif self.kind == "setup" and "next turn" in self.reason:
+            head = "prepares an engine for next turn"
         parts = [p for p in (self.line, self.finisher) if p and p != "attack"] or (["attack"] if self.finisher else [])
         return f"{head}: {' + '.join(parts) or '-'}; {self.reason}"
 
@@ -1236,6 +1256,7 @@ class Step:
     names: list[str] = field(default_factory=list)        # names, in prompt order (graveyard / library picks)
     x: int = 0
     ability: str = ""                                       # fragment of the ability text ('choose ability' prompt)
+    give: str = ""                                          # the card a cost discards or sacrifices
 
     def action(self) -> dict[str, Any]:
         a: dict[str, Any] = {"choice": choice_key(self.choice)} if self.choice is not None else {"choice": "no"}
@@ -2050,8 +2071,46 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         never = empty_library(spec, ctx)
         recs = never if ctx.kind == "ask" and never else list(recs) + never
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
-        recs = list(recs) + x_vetoes(spec, ctx)
+        recs = list(recs) + x_vetoes(spec, ctx) + early_vetoes(spec, ctx)
     return recs
+
+
+def early_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Our own upkeep and draw step: nothing is cast there that the main phase's mana could pay for. The mana is gone by then
+    (round 10 seen-02 and round 11 seen-08: Borne Upon a Wind; fresh-05: creatures through Valley Floodcaller, and Enduring Vitality
+    could not be cast). Answers to an opponent's object stay the reference's call."""
+    if not ctx.p("rog_early_veto", 1) or str(getattr(ctx.view, "step", "") or "").upper() not in ("UPKEEP", "DRAW") or \
+            ctx.view.is_main_phase:
+        return []
+    from .goldfish import interaction_cards
+    inter = interaction_cards() if not ctx.p("csi_goldfish", 0) else frozenset()
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"rog lines: {c.get('name')} waits for the main phase: its mana is that "
+                     "turn's", csi_level=2) for c in ctx.choices or []
+            if c.get("action") == "cast" and str(c.get("name")) not in inter]
+
+
+def step_text(step: Any) -> str:
+    return str(getattr(step, "text", "") or "")
+
+
+def _answers_held(ctx: Context) -> bool:
+    """Interactive: an answer that can be cast now stays the reference's call (as in ``develop``)."""
+    if ctx.p("csi_goldfish", 0):
+        return False
+    from .goldfish import interaction_cards
+    inter = interaction_cards()
+    return any(c.get("action") == "cast" and str(c.get("name")) in inter for c in ctx.choices)
+
+
+def _idle(spec: Any, ctx: Context, b: Board, why: str) -> list[Recommendation]:
+    """The turn's moves are played and next turn's are fixed: spare mana draws with Thrasios, or we pass."""
+    c = b.choice(THRASIOS, "activate")
+    p = pay(b, draw_ability(b), creature_ability=True) if c is not None else None
+    _record(ctx, {"plan": why, "line": None, "kind": "ahead"})
+    if p is not None:
+        return [spec.rec({"choice": choice_key(c), "mana_plan": p.plan} if p.plan else {"choice": choice_key(c)}, SCORE,
+                         f"rog lines: {why}: Thrasios draws with the spare mana", csi_level=3)]
+    return [spec.rec({"choice": "no"}, SCORE, f"rog lines: {why}: pass", csi_level=3)]
 
 
 def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
@@ -2150,10 +2209,15 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             from . import rog_setup
             from .specialist import _commander_cost as cost_of
             setup = rog_setup.step(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+            if setup is None and ctx.p("rog_ahead", 1) and not _answers_held(ctx):
+                setup = rog_setup.ahead(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+                if isinstance(setup, str):          # this turn's part is done: the draws keep the hand, nothing else is cast
+                    return _idle(spec, ctx, b, setup)
         if setup is None:
             _record(ctx, dict({"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind}, **dig_rec))
             return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan) or land_order(spec, ctx, b))
-        plan = Plan("setup", "", "", "every step of it is payable now")
+        plan = Plan("setup", "", "", "every step of it is payable now" if "[next turn:" not in step_text(setup) else
+                    "with the cards now in hand the engine runs next turn")
         mem["plan"] = plan.summary()
     if plan.finisher == "attack":
         # already lethal on board: the reference pilot's attack and csi/combat.py's split take it from here
@@ -2204,7 +2268,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                    "colours": list(step.payment.colours if step.payment else []), "ability": step.ability,
                    "card": str((step.choice or {}).get("name") or ""), "n": 0}
     if plan.kind == "setup":
-        mem["step"]["give"], mem["step"]["ability"] = step.ability, ""
+        mem["step"]["give"] = step.give
     feats = {"csi_level": 3, "rog_lines": plan.summary()}
     rec = {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line, "finisher": plan.finisher}
     if latched:
@@ -2214,7 +2278,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if step.kind == "attack":
         # the attack is lethal: go to combat (the declaration is csi/combat.py's lethal split)
         return [spec.rec({"choice": "no"}, SCORE, reason, **feats)]
-    if step.kind == "tutor":
+    if step.kind in ("tutor", "harmonize"):
         card = str((step.choice or {}).get("name") or "")
         mem["tutor"] = {"by": card, "want": list(step.names), "line": plan.finisher, "turn": view.turn}
         if card in X_TUTORS:
@@ -2484,7 +2548,105 @@ def _pick(ctx: Context, spec: Any, c: dict[str, Any] | None, why: str, level: in
     return [spec.rec({"choice": choice_key(c)}, SCORE, f"rog lines: {why}", csi_level=level)]
 
 
+COPIERS = ("Phantasmal Image", "Flesh Duplicate", "Mockingbird")
+OWN_AURAS = {NANTUKO: "creature", "Wild Growth": "land"}         # Auras of ours whose gain is their controller's
+
+
+def _top(ctx: Context) -> dict:
+    """The object that resolves next (the view keeps the stack's top last)."""
+    return next((it for it in reversed(ctx.view.stack or []) if isinstance(it, dict)), {})
+
+
+def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] | None:
+    """Prompts of our own cards that any cast of theirs brings, planned or not: untaps, copies, Auras, Vibrance's mana."""
+    msg, kind = (ctx.req.message or "").lower(), ctx.kind
+    mine = {str(p.id): p for p in ctx.view.me.battlefield}
+    top = _top(ctx)
+    name = str(top.get("source_card") or top.get("name") or "")
+    ours = str(top.get("controller") or top.get("owner") or ctx.view.me.name) == ctx.view.me.name
+    if kind == "ask" and name == REMORA and ours and re.match(r"pay (\{1\})+\?", msg) and ctx.p("csi_goldfish", 0):
+        # round 10 seen-02: the upkeep took the mana that Vibrance's land search needed on turn 2
+        b = read_board(ctx, 0)
+        due = msg.count("{1}")
+        have = b.mana_total() + any("Land" in ((ctx.catalogue or {}).get(h) or {}).get("types", []) for h in b.hand)
+        known = set(table()[1]) | {pc for ln in table()[0].values() for pc in ln.pieces} | set(REDUCERS)
+
+        def price(h):
+            t = table()[1].get(h)
+            return _sym_mv(t.cost, 2 if t.x else 0) if t is not None else _mv(b, h)
+        lost = [h for h in sorted(b.hand) if (h in known or mana_card(b, h)) and h not in (FINALE, SNAP)
+                and "Land" not in ((ctx.catalogue or {}).get(h) or {}).get("types", []) and have - due < price(h) <= have]
+        if lost:
+            return [spec.rec({"choice": "no"}, SCORE, f"rog lines: Remora's upkeep would cost us {lost[0]} this turn",
+                             csi_level=3)]
+    if kind == "ask" and "tapped lands to untap" in msg:
+        return [spec.rec({"choice": "yes" if any(p.is_land and p.tapped for p in mine.values()) else "no"}, SCORE,
+                         "rog lines: untap our tapped lands", csi_level=3)]
+    if kind == "target" and msg.startswith("select land(s) to untap"):
+        # our lands only (round 10 fresh-06: an opponent's Hedge Maze, seven times over)
+        from .rog_setup import best_lands
+        ids = {str(c.get("id")): c for c in ctx.choices or []}
+        pos = SimpleNamespace(bf=[p for p in mine.values() if str(p.id) in ids or not p.is_land])
+        for i in best_lands(pos) + sorted(i for i in ids if i in mine and mine[i].is_land and mine[i].tapped):
+            if i in ids:
+                return _pick(ctx, spec, ids[i], f"untap our {mine[i].name}")
+        return [spec.rec({"choice": "no"}, SCORE, "rog lines: no other land of ours to untap", csi_level=3)]
+    if name == VIBRANCE and ours and kind == "choose_choice" and ctx.choices:
+        if "alternative cost" in msg:
+            # three mana more for a 4/4 is a Thrasios draw less (tr-r08 8de6)
+            c = next((c for c in ctx.choices if "evoke" in str(c.get("description") or "").lower()), None)
+            return _pick(ctx, spec, c, "Vibrance evoked: the land search is what we want")
+        if "color of mana" in msg:
+            # its hybrid pips ask which colour was spent: {G}{G} searches for a land (round 11: {R}, and nothing happened)
+            c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == "green"), None)
+            return _pick(ctx, spec, c, "Vibrance searches only if {G}{G} was spent")
+    if kind != "target" or not ctx.choices or not ours or top.get("ability_text"):
+        return None
+    if name in COPIERS and "creature" in msg:
+        cat = ctx.catalogue or {}
+        held = {p.name for p in mine.values() if "Legendary" in ((cat.get(p.name) or {}).get("supertypes") or [])}
+        lines, tutors = table()
+        pieces = {c for ln in lines.values() if ln.kind == "engine" for pc in ln.pieces for c in ln.slot_cards(pc)} - \
+            {p.name for p in mine.values()}
+
+        def worth(c):
+            n = str(c.get("name") or "")
+            text = " ".join(str(r) for r in (cat.get(n) or {}).get("rules") or []).lower()
+            return (n in pieces, n in ("Badgermole Cub", "Kinnan, Bonder Prodigy"), n in tutors and "enters" in text,
+                    "add " in text)
+        ok = [c for c in ctx.choices if str(c.get("name") or "") not in held]
+        best = max(ok, key=lambda c: (worth(c), str(c.get("name"))), default=None)
+        if best is not None and any(worth(best)):
+            return _pick(ctx, spec, best, f"{name} copies {best.get('name')}")
+        bad = [c for c in ctx.choices if c not in ok]
+        return [spec.rec({"choice": choice_key(c)}, -1000.0, f"rog lines: we control {c.get('name')} already (legend rule)",
+                         csi_level=2) for c in bad] or None
+    if name in OWN_AURAS:
+        own = [c for c in ctx.choices if str(c.get("id")) in mine]
+        if not own:
+            return None
+        cat = ctx.catalogue or {}
+
+        def fit(c):
+            p = mine[str(c.get("id"))]
+            text = " ".join(str(r) for r in p.rules or []).lower()
+            if OWN_AURAS[name] == "land":           # a basic Earthcraft untaps, then a land that makes mana and stays
+                super_ = (cat.get(p.name) or {}).get("supertypes") or []
+                return "Basic" in super_, "add" in text and "sacrifice" not in text, not p.tapped, p.name
+            # Springheart Nantuko copies what it is on at each landfall: a creature that searches or makes mana, no legend
+            legend = "Legendary" in ((cat.get(p.name) or {}).get("supertypes") or [])
+            return not legend, "search your library" in text, "add" in text, p.name
+        best = max(own, key=fit)
+        return _pick(ctx, spec, best, f"{name} goes on our {best.get('name')}: its gain is ours")
+    return None
+
+
 def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] | None:
+    out = _step_prompt(spec, ctx, mem)
+    return out if out is not None else _aim(spec, ctx, mem)
+
+
+def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] | None:
     """Answers to the prompts that follow our own steps and planned tutors; None when the prompt is not ours."""
     msg = (ctx.req.message or "").lower()
     kind = ctx.kind
@@ -2494,7 +2656,7 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
     # (the dig's outlet), so the dig stalled. The Staple package is frozen (reference-v1): answered here.
     if kind == "target" and not getattr(ctx.req.legal, "required", True):
         stack = [it for it in (ctx.view.stack or []) if isinstance(it, dict)]
-        top = stack[0] if stack else {}
+        top = _top(ctx)
         if str(top.get("source_card") or top.get("name") or "") == TALON and "phases out" in str(
                 top.get("ability_text") or "").lower() and all(
                 str(it.get("controller") or it.get("owner") or "") == ctx.view.me.name for it in stack):
@@ -2508,7 +2670,7 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
         if kind == "amount" and "{x}" in msg and (not card or card in msg or "source:" not in msg):
             return [spec.rec({"amount": 1}, 1000.0, f"rog lines: {un.get('card')} X=1 (untap Gaea's Cradle)",
                              csi_level=2)]
-        if kind == "target" and "land" in msg and ctx.choices:
+        if kind == "target" and ("land" in msg or "permanent" in msg) and ctx.choices:
             c = next((c for c in ctx.choices if str(c.get("id") or "") == un.get("target")), None)
             if c is not None:
                 un["done"] = True
@@ -2531,7 +2693,7 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
         return None
     if kind == "target" and "land you control" in msg and ctx.choices:
         # Badgermole Cub's earthbend, whoever put it onto the battlefield: a land that taps for mana, one more now
-        top = next((it for it in (ctx.view.stack or []) if isinstance(it, dict)), {})
+        top = _top(ctx)
         if str(top.get("source_card") or top.get("name") or "") == "Badgermole Cub":
             from .rog_setup import earthbend
             ids = {str(c.get("id") or "") for c in ctx.choices}
@@ -2549,6 +2711,10 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
                 if c is not None:
                     mem["tutor"] = None
                     return _pick(ctx, spec, c, f"{tut['by']} finds {w} for {tut['line']}")
+    if tut and tut.get("give") and tut.get("turn") == ctx.view.turn and kind == "target" and "sacrifice" in msg:
+        c = next((c for c in ctx.choices or [] if str(c.get("id") or "") == tut["give"]), None)
+        if c is not None:
+            return _pick(ctx, spec, c, f"{tut['by']} gives up {c.get('name')}: the hand keeps its colours")
     if kind == "ask" and tut and tut.get("turn") == ctx.view.turn and "search your library" in msg:
         return [spec.rec({"choice": "yes"}, SCORE, "rog lines: search for the planned piece", csi_level=3)]
     st = mem.get("step") or {}
@@ -2563,6 +2729,23 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
             c = next((c for c in ctx.choices if str(c.get("name") or "") == st["give"]), None)
             if c is not None:
                 return _pick(ctx, spec, c, f"{st['give']} is given up as planned")
+    if k == "tutor" and st.get("card") == VIBRANCE and kind == "choose_choice" and "alternative cost" in msg:
+        c = next((c for c in ctx.choices or [] if "evoke" in str(c.get("description") or "").lower()), None)
+        return _pick(ctx, spec, c, "Vibrance evoked for {G}{G}, as paid")
+    if k == "harmonize" and "graveyard" not in msg:
+        crew = (st.get("targets") or [""])[0]
+        if kind == "ask" and "tap a creature" in msg:
+            return [spec.rec({"choice": "yes" if crew else "no"}, SCORE, "rog lines: harmonize, as planned", csi_level=3)]
+        if kind == "target" and "harmonize" in msg:
+            c = next((c for c in ctx.choices or [] if str(c.get("id") or "") == crew), None)
+            return _pick(ctx, spec, c, f"{(c or {}).get('name')} is tapped for harmonize")
+    if k == "town" and kind == "target" and ctx.choices:
+        for t in list(st["targets"]):
+            c = next((c for c in ctx.choices if str(c.get("id") or "") == t), None)
+            if c is not None:
+                st["targets"] = [x for x in st["targets"] if x != t]
+                return _pick(ctx, spec, c, f"{c.get('name')} back to hand, to be cast again")
+        return [spec.rec({"choice": "no"}, SCORE, "rog lines: no other permanent goes back", csi_level=3)]
     if k == "earth" and kind == "target" and ctx.choices:
         c = next((c for t in st["targets"] for c in ctx.choices if str(c.get("id") or "") == t), None)
         return _pick(ctx, spec, c, f"Earthcraft: {(c or {}).get('name')}")
@@ -2579,7 +2762,7 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
         return _pick(ctx, spec, c, f"the plan taps this for {want}")
     if kind == "ask":
         if "eternal witness" in msg and "return target card" in msg:
-            return [spec.rec({"choice": "yes"}, SCORE, "rog lines: Witness returns Snap", csi_level=3)]
+            return [spec.rec({"choice": "yes"}, SCORE, "rog lines: Witness returns a card", csi_level=3)]
         if "search your library" in msg and k == "finale":
             return [spec.rec({"choice": "yes"}, SCORE, "rog lines: Finale searches", csi_level=3)]
         if "command zone" in msg and k == "snap":
@@ -2593,16 +2776,16 @@ def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation
         ids = {str(c.get("id") or ""): c for c in ctx.choices}
         if k == "snap":
             if msg.startswith("select a creature") and st["targets"]:
-                return _pick(ctx, spec, ids.get(st["targets"][0]), "Snap targets our Eternal Witness")
+                return _pick(ctx, spec, ids.get(st["targets"][0]), f"Snap returns our {(ids.get(st['targets'][0]) or {}).get('name')}")
             if "untap" in msg and "land" in msg:
                 for t in st["targets"][1:]:
                     if t in ids:
                         st["targets"] = [st["targets"][0]] + [x for x in st["targets"][1:] if x != t]
                         return _pick(ctx, spec, ids[t], f"Snap untaps our {ids[t].get('name')}")
                 return [spec.rec({"choice": "no"}, SCORE, "rog lines: Snap's untaps are chosen", csi_level=3)]
-        if k == "witness" and "graveyard" in msg:
+        if k in ("witness", "tutor", "harmonize") and "graveyard" in msg:
             c = next((c for c in ctx.choices if str(c.get("name") or "") in st.get("names", [])), None)
-            return _pick(ctx, spec, c, "Witness returns Snap")
+            return _pick(ctx, spec, c, f"Witness returns {(c or {}).get('name')}")
         if k == "oboro":
             # the activation's target first (601.2c: the land to untap), then its cost (the land returned)
             want = st["targets"][1] if ("return" in msg or st.get("oboro_n", 0) >= 1) else st["targets"][0]
@@ -2963,6 +3146,8 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
             # Finale of Devastation is the finisher: a development tutor only when no other tutor in hand finds the
             # piece, and only for the line's last missing creature (tr-r04 5b36, 6ae9, 8a16, 45b7, 6076: spent at
             # X = 1 to 7)
+            if not tut_acts and not any(c in b.hand for c in line.slot_cards(pc)):
+                tut_acts = _hop_acts(b, line, pc, tutors, offer)
             others = [a for a in tut_acts if a[1] != FINALE]
             acts += others or (tut_acts if len(missing) == 1 else [])
         d = Distance(line.id, missing, have, acts)
@@ -2970,6 +3155,37 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
         d.score = (d.eta, -line.priority)
         out.append(d)
     return sorted(out, key=lambda d: d.score)
+
+
+def _hop_acts(b: Board, line: Line, pc: str, tutors: dict, offer) -> list[tuple]:
+    """No tutor in hand finds ``pc``: one that finds a tutor for it is a step too (round 11 fresh-02: Spellseeker for Crop Rotation
+    or Nature's Rhythm, held for two turns while the turn's mana went to creatures no line asks for)."""
+    out = []
+    for tname, t in tutors.items():
+        if tname not in b.hand or tname in (FINALE, GAMBLE):
+            continue
+        seconds = [t2 for t2 in tutors if t2 not in (FINALE, GAMBLE) and t2 in b.library and t2 not in b.hand
+                   and chain_finds(t, t2, b.catalogue)
+                   and any(c in b.library and tutor_finds(tutors[t2], c, b.catalogue) for c in line.slot_cards(pc))]
+        c = offer(tname) if seconds else None
+        if c is None:
+            continue
+        second = min(seconds, key=lambda n: (_mv(b, n), n))
+        x = _mv(b, second) if t.x else 0
+        p = None if noncreature_ok(b, tname, x) else pay(b, t.cost, x=x, avoid=x_suspects(b) if t.x else frozenset())
+        if p is not None:
+            out.append(("tutor", tname, pc, c, p, x, second))
+    return out
+
+
+FETCH_FOREST = re.compile(r"search your library for an? [^.]*(forest|basic land)", re.I)
+
+
+def _fetches(b: Board) -> list[str]:
+    """Lands we hold or have untapped that can find a basic Forest."""
+    return [n for n in sorted(set(b.hand) | {n for n, ps in b.bf.items() if any(p.is_land and not p.tapped for p in ps)})
+            if "Land" in (((b.catalogue.get(n) if b.catalogue is not None else None) or {}).get("types") or [])
+            and any(FETCH_FOREST.search(str(r)) for r in b.catalogue.get(n).get("rules") or [])]
 
 
 def _sym_mv(cost: str, x: int) -> int:
@@ -3088,12 +3304,17 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
                     if tname not in b.hand or tname == FINALE:
                         continue
                     for t2name, t2 in tutors.items():
-                        if t2name != FINALE and t2name in b.library and tutor_finds(t, t2name, b.catalogue) and \
+                        if t2name != FINALE and t2name in b.library and chain_finds(t, t2name, b.catalogue) and \
                                 any(tutor_finds(t2, c, b.catalogue) for c in lib):
                             o.append((2.0, tname, f"{tname} finds {t2name}, which finds it",
                                       _sym_mv(t.cost, _mv(b, t2name) if t.x else 0) + _sym_mv(t2.cost, 0) +
                                       min((_mv(b, c) for c in lib), default=0)))
                             break
+        if pc == "basic land" and lib:
+            o += [(0.5, f, f"{f} finds it", 0) for f in _fetches(b)]
+        if pc == TALON and CRADLE in d.missing and CRADLE not in b.hand:
+            # one land search and both lands missing: Gaea's Cradle, which makes mana meanwhile and serves two lines
+            o = [(c + 0.01, *rest) for c, *rest in o]
         opts[pc] = sorted(o)
     draw = {pc: _draw_cost(b, line, pc, tutors) for pc in opts}
     picks = _assign(opts, draw)
@@ -3344,6 +3565,42 @@ def target_line(b: Board, prev: str = "") -> Distance | None:
     return pick
 
 
+def crop_gives(b: Board, target: str) -> str | None:
+    """The land Crop Rotation should give up for ``target``, or None while it is better held: never the only source of a colour the
+    hand asks for (round 10 fresh-07 and round 11 fresh-09 gave up Tropical Island for Talon Gates and cast nothing for two turns),
+    and not for a Gaea's Cradle that makes less than the land did (a land already tapped costs nothing this turn)."""
+    lands = [p for ps in b.bf.values() for p in ps if p.is_land and p.name not in (CRADLE, TALON)]
+    asked = {col for h in b.hand if h != CROP for col in re.findall(r"\{([WUBRG])\}", _cost_of(b, h))} | \
+        {col for n, cost in ((THRASIOS, "GU"),) if not b.has(n) for col in cost}
+    gains = land_colours(b, target) if target != TALON else set()
+    best = None
+    for p in lands:
+        rest = set(gains)
+        for q in lands:
+            if q is not p:
+                rest |= set(land_colours(b, q.name))
+        lost = (set(land_colours(b, p.name)) & asked) - rest
+        if lost or (target == CRADLE and b.creatures < (1 if p.tapped else 2)):
+            continue
+        key = (not p.tapped, len(land_colours(b, p.name)), "add" not in " ".join(str(r) for r in p.rules or []).lower(), p.name)
+        if best is None or key < best[0]:
+            best = (key, str(p.id))
+    return best[1] if best else None
+
+
+def pay_kindly(b: Board, card: str, cost: str, **kw: Any) -> Payment | None:
+    """``pay``, choosing among equal payments the one that leaves another card in hand castable (round 10 fresh-05: Shang-Chi took
+    Birds of Paradise and Dryad Arbor, and Spellseeker lost its only blue)."""
+    known = set(table()[1]) | {pc for ln in table()[0].values() for pc in ln.pieces} | set(REDUCERS)
+    others = sorted((h for h in b.hand if h not in (card, FINALE, SNAP) and _cost_of(b, h) and "{X}" not in _cost_of(b, h)
+                     and (h in known or mana_card(b, h))), key=lambda h: (h not in known, -_mv(b, h), h))
+    for h in others[:4]:
+        p = pay(b, cost, keep=(_cost_of(b, h),), **kw)
+        if p is not None:
+            return p
+    return pay(b, cost, **kw)
+
+
 def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) -> list[Recommendation]:
     """The development direction every own main phase (planner, level 5; tr-r06 review: 'no line this turn' on
     nearly every turn): a target line (target_line) and the next step towards it, in this order: the land drop
@@ -3404,12 +3661,15 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         return a
 
     acts = best.actions if best is not None else []
+    gives = {a[6]: crop_gives(b, a[6]) for a in acts if a[0] == "tutor" and a[1] == CROP}
+    acts = [a for a in acts if not (a[0] == "tutor" and a[1] == CROP and gives[a[6]] is None)]
     # each tutor goes to the slot the estimate assigned it (tr-r08 c11b row 259: Nature's Rhythm, first by name, took
     # Enduring Vitality, which Pia also finds, and Shang-Chi, which only Nature's Rhythm found, stayed missing)
     assigned = assigned_tutors(best)
 
     def act_key(a):
-        return (KIND_ORDER[a[0]], a[0] == "tutor" and (a[1], a[2]) not in assigned, a[1] in (GAMBLE, FINALE),
+        second = a[0] == "tutor" and a[6] == TALON and any(o[0] == "tutor" and o[1] == a[1] and o[6] == CRADLE for o in acts)
+        return (KIND_ORDER[a[0]], second, a[0] == "tutor" and (a[1], a[2]) not in assigned, a[1] in (GAMBLE, FINALE),
                 acts.index(a) if a[0] == "body" else 0, a[1])
     # 1. the land drop: a line piece, else the land the hand needs
     other_land = any(c.get("action") == "land" and str(c.get("name")) not in (CRADLE, TALON) for c in b.choices)
@@ -3475,7 +3735,8 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             if kind == "tutor":
                 target = a[6]
                 mem["tutor"] = {"by": card, "want": [target] + [x for x in table()[0][best.line].slot_cards(piece)
-                                                                 if x != target], "line": best.line, "turn": ctx.view.turn}
+                                                                 if x != target], "line": best.line, "turn": ctx.view.turn,
+                                "give": gives.get(target) if card == CROP else None}
                 if card in X_TUTORS:
                     mem["xcast"] = {"card": card, "x": a[5], "target": target, "tries": 1, "turn": ctx.view.turn,
                                     "plan": p.plan if p else "", "min_x": a[5]}
@@ -3486,7 +3747,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             if kind == "body":
                 return done(act_of(c, p), f"cast {card} (a creature for Gaea's Cradle: {best.deficit} short of a "
                                           "net-positive iteration)", f"body {card}")
-            return done(act_of(c, p), f"cast {card}", f"cast {card}")
+            return done(act_of(c, pay_kindly(b, card, _cost_of(b, card)) or p), f"cast {card}", f"cast {card}")
     # 3b. nothing payable for the committed line, but Candelabra / Magus untapping Gaea's Cradle (N - 1 more) pays its
     # next piece or tutor: the untap first, the cast on the next decision (primer gap 4.3)
     if best is not None and not acts and untappers(b):
@@ -3503,7 +3764,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         for h in sorted(b.hand):
             if mana_card(b, h) == kind:
                 c = b.castable(h)
-                p = pay(b, _cost_of(b, h)) if c is not None else None
+                p = pay_kindly(b, h, _cost_of(b, h)) if c is not None else None
                 if p is not None:
                     return done(act_of(c, p), f"cast {h} (mana for the line)", f"cast {h}")
     # 4b. nothing to do for the committed line this turn: a tutor in hand for the next line's piece (it does not
@@ -3511,7 +3772,8 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     # off-line casts (tr-r07 e9ea RogThras1 R3-R4: Chord of Calling held for two turns). The commitment stays.
     if best is not None and not acts:
         for d2 in sorted((x for x in distances(b) if x.line != best.line and x.missing), key=lambda x: x.score):
-            side = [a for a in d2.actions if a[0] == "tutor" and a[1] not in (FINALE, GAMBLE)
+            side = [a for a in sorted(d2.actions, key=lambda a: a[0] == "tutor" and a[6] == TALON) if a[0] == "tutor" and a[1] not in (FINALE, GAMBLE)
+                    and not (a[1] == CROP and crop_gives(b, a[6]) is None)
                     and a[1] not in mem.get("xfailed", [])]
             if side:
                 a = side[0]
@@ -3677,6 +3939,8 @@ def _search_pick_slots(b: Board, names: dict[str, Any], mem: dict[str, Any]):
     tut = [t for t in names if t in tutors and t in b.library and finds(t)
            and (t != FINALE or len(d.missing) == 1)]
     tut.sort(key=lambda t: (t == GAMBLE, t == FINALE, t))
+    if CRADLE in direct and TALON in direct:            # either fits: the one that makes mana and serves two lines
+        direct.sort(key=lambda c: c == TALON)
     for c in direct:
         if slot[c] not in reach:
             return c, f"{d.line} is missing {slot[c]} and no tutor in hand finds it: find {c}", d

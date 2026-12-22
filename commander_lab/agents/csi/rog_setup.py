@@ -13,6 +13,7 @@ import heapq
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
+from types import SimpleNamespace
 from typing import Any
 
 from . import resources as R
@@ -23,7 +24,7 @@ CUB, KINNAN, CLOUD, HALFLING = "Badgermole Cub", "Kinnan, Bonder Prodigy", "Clou
 GRANT = "{T}: Add one mana of any color."
 TOKEN = {"name": "Squirrel Token", "types": ["Creature"], "subtypes": ["Squirrel"], "power": 1, "toughness": 1,
          "rules": [], "mana_value": 0}
-MAX_NODES = 260                 # positions expanded (a count, so replays repeat exactly)
+MAX_NODES = 600                 # positions expanded (a count, so replays repeat exactly)
 MAX_STEPS = 9                   # actions before the engine runs
 MAX_PLAYS = 24                  # set-up steps a turn: a plan that keeps moving without arriving is dropped
 PIECES = (rog.GIRL, rog.VITALITY, rog.RITE, rog.SHANGCHI, rog.SAMUT, rog.EARTHCRAFT, rog.OBORO, rog.TALON, rog.CRADLE,
@@ -33,7 +34,7 @@ HELP = (CUB, KINNAN) + rog.REDUCERS         # not pieces: they raise what each c
 
 @dataclass
 class Move:
-    kind: str                       # land crack cast tutor snap
+    kind: str                       # land crack cast tutor snap float girl oboro untap harmonize
     name: str
     pid: str = ""
     cost: str = ""
@@ -42,6 +43,7 @@ class Move:
     targets: tuple = ()             # ids: what Snap returns and untaps
     give: str = ""                  # the land Crop Rotation sacrifices, the card discarded
     pay: Any = None
+    first: tuple = ()               # (permanent id, plan entry, colour): what floats before it, one step at a time
 
     @property
     def key(self) -> tuple:
@@ -50,6 +52,87 @@ class Move:
     def label(self) -> str:
         t = f"{self.kind} {self.name}" + (f" X={self.x}" if self.x else "")
         return t + (f" -> {self.picks[0]}" if self.picks else "") + (f" giving {self.give}" if self.give else "")
+
+
+class SetupPos(W.Pos):
+    """The search position with two kinds of mana the shared one does not know: a creature Earthcraft taps to untap a
+    basic (``earth:`` sources, one {G} each), and floating mana only creatures' abilities may use (``apool``)."""
+
+    apool: Counter = Counter()
+    storm = 0                       # spells of ours cast this turn
+    paid_for: dict | None = None    # payments worked out in this search (``_pays``)
+
+    @classmethod
+    def of(cls, pos: Any, pool: Any = None, apool: Any = None) -> "SetupPos":
+        q = cls.__new__(cls)
+        q.__dict__.update(pos.__dict__)
+        q.bf, q.command, q._src = list(pos.bf), dict(pos.command), None
+        q.pool = Counter(pos.pool if pool is None else pool)
+        q.apool = Counter(apool if apool is not None else getattr(pos, "apool", None) or {})
+        return q
+
+    def copy(self) -> "SetupPos":
+        return SetupPos.of(self)
+
+    def sources(self) -> list:
+        if self._src is None:
+            ctx = _view(self)
+            n = sum(p.is_creature for p in self.bf)
+            kinnan = any(p.name == KINNAN and not R.restricted(p) for p in self.bf)
+            got = [s for p in self.bf if not p.tapped and (p.rules or not p.is_token) and not self.off(p)
+                   for s in R.perm_sources(ctx, p, creatures=n, kinnan=kinnan, ouphe=False)]     # (Ouphe: ``off``)
+            got += [R.Source(id=self.ids[h], name=h, entry=self.ids[h], units=(frozenset(c),), group=self.ids[h], sac=True,
+                             rank=(9,)) for h, c in R.HAND_GUIDES.items() if h in self.hand and h in self.ids]
+            self._src = got + earth_sources(self, got)
+        return self._src
+
+    def paid(self, pay: Any) -> None:
+        crew = _drums(self, set(pay.used))
+        super().paid(pay)
+        for p in crew:
+            if p is not None:
+                self.tap(str(p.id))
+
+    def spent(self, name: str) -> None:
+        super().spent(name)
+        self.storm += 1
+
+    def key(self) -> tuple:
+        return super().key() + (tuple(sorted((k, v) for k, v in self.apool.items() if v)),)
+
+
+def _drums(q, used: Any) -> list:
+    """The untapped creatures that Springleaf Drums among ``used`` tap for their cost (one each; fewer: not payable)."""
+    n = sum(1 for p in q.bf if str(p.id) in used and any("tap an untapped creature" in str(r).lower() for r in p.rules or []))
+    if not n:
+        return []
+    own = {s.key for s in q.sources()}
+    free = sorted((p for p in q.bf if p.is_creature and not p.tapped and str(p.id) not in used),
+                  key=lambda p: (str(p.id) in own, p.name))
+    return free[:n] if len(free) >= n else [None]
+
+
+def _view(q: Any) -> Any:
+    """What the shared mana reader asks of a context."""
+    return SimpleNamespace(view=SimpleNamespace(me=SimpleNamespace(battlefield=q.bf, name=q.name), opponents=q.opps),
+                           catalogue=q.cat, cedh=None)
+
+
+def earth_basic(q: Any) -> Any:
+    """The basic land Earthcraft untaps for {G}."""
+    if not any(p.name == rog.EARTHCRAFT for p in q.bf):
+        return None
+    return next((p for p in q.bf if p.is_land and "Basic" in ((p.card or {}).get("supertypes") or [])
+                 and any("{G}" in str(r) for r in p.rules or [])), None)
+
+
+def earth_sources(q: Any, others: list) -> list:
+    """An untapped creature that makes no mana itself, tapped for Earthcraft (no {T}: summoning sickness does not matter)."""
+    if earth_basic(q) is None:
+        return []
+    own = {s.key for s in others}
+    return [R.Source(id=str(p.id), name=p.name, entry=f"earth:{p.id}", units=(frozenset("G"),), group=str(p.id),
+                     creature=True, rank=(2,)) for p in q.bf if p.is_creature and not p.tapped and str(p.id) not in own]
 
 
 @dataclass
@@ -69,13 +152,16 @@ def board_of(pos: Any, b: Any) -> Any:
     return replace(b, bf=bf, hand={n: pos.ids.get(n, "~" + n) for n in pos.hand}, gy=set(pos.gy), command=set(pos.command),
                    library=set(pos.lib), library_size=pos.lib_size, creatures=sum(p.is_creature for p in pos.bf),
                    squirrels=sum(p.is_creature and rog.is_squirrel(p) for p in pos.bf), pool=Counter(pos.pool),
-                   taps=rog.taps_of(pos.sources()), perms={str(p.id): p for p in pos.bf}, land_drop=pos.land_drop,
+                   taps=rog.taps_of([s for s in pos.sources() if not s.entry.startswith("earth:")]), perms={str(p.id): p for p in pos.bf}, land_drop=pos.land_drop,
                    haste_all=rog.SAMUT in names, ability_haste=bool(names & {rog.SHANGCHI, rog.SAMUT}), choices=[], life=pos.life)
 
 
 def live(pos: Any, b: Any) -> str:
-    """The engine that runs from this position with something to spend its mana on, or ''."""
+    """The engine that runs from this position with something to spend its mana on, or ''; "attack" when the creatures that
+    can attack already kill every opponent past their blockers."""
     q = board_of(pos, b)
+    if b.lives and sum(p.is_creature for p in pos.bf) > 3 and rog.already_lethal(q):
+        return "attack"
     if not (q.has(rog.THRASIOS) or rog.THRASIOS in q.command or q.hand.keys() & {rog.FINALE, rog.THRASIOS}
             or q.has(rog.GIRL) and rog.samut_ready(q)):
         return ""
@@ -124,10 +210,22 @@ def enter(q: Any, name: str) -> bool:
             q.bf = [replace(p, is_creature=True, power=1, toughness=1, summoning_sick=False,
                             keywords=set(p.keywords) | {"haste"}) if p is land else p for p in q.bf]
     if name == CLOUD:
-        _untap(q, best_lands(q))
+        q.last_untapped = best_lands(q)
+        _untap(q, q.last_untapped)
     _grant(q)
     q._src = None
     return True
+
+
+def returns(q: Any, name: str) -> list[tuple[str, Any]]:
+    """(card taken back, position) after ``name`` entered: Eternal Witness's return, else the position as it is."""
+    backs = [g for g in sorted(q.gy) if g == rog.SNAP or g in rog.table()[1] or g in PIECES][:4] if name == rog.WITNESS else []
+    out = []
+    for g in backs:
+        t = q.copy()
+        t.gy, t.hand = t.gy - {g}, t.hand + (g,)
+        out.append((g, t))
+    return out or [("", q)]
 
 
 def best_lands(q: Any) -> list[str]:
@@ -149,13 +247,28 @@ def _untap(q: Any, ids: list[str]) -> None:
 
 # ---- moves --------------------------------------------------------------------------------------------------------------
 
+def _pays(q: Any, cost: str, **kw: Any) -> list:
+    """``win_search.pays``, each question answered once a search (``paid_for``, shared by the search's positions): most positions
+    differ only in what is in hand."""
+    memo = getattr(q, "paid_for", None)
+    memo = {} if memo is None else memo
+    k = (cost, tuple(sorted((a, tuple(v) if isinstance(v, (list, set)) else v) for a, v in kw.items())), q.life,
+         tuple((s.entry, s.units, s.life, s.extra) for s in q.sources()), tuple(sorted(q.pool.items())))
+    if k not in memo:
+        memo[k] = [p for p in W.pays(q, cost, **kw) if None not in _drums(q, set(p.used))]
+        drum = [str(p.id) for p in q.bf if p.name == "Springleaf Drum"] if not memo[k] else []
+        if drum:
+            memo[k] = W.pays(q, cost, **{**kw, "exclude": list(kw.get("exclude") or []) + drum})
+    return memo[k]
+
+
 def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False) -> list:
     """A few distinct payments: as the payer likes, Gaea's Cradle first (its green floats), and without it."""
     cid = next((str(p.id) for p in q.bf if p.name == rog.CRADLE and not p.tapped), "")
-    out = W.pays(q, cost, x=x, legendary=legendary, keeps=("", "{G}{G}", "{U}"))[:2]
+    out = _pays(q, cost, x=x, legendary=legendary, keeps=("", "{G}{G}", "{U}"))[:2]
     if cid:
-        out += W.pays(q, cost, x=x, legendary=legendary, exclude=[cid], keeps=("",))[:1]
-        out += W.pays(q, cost, x=x, legendary=legendary, prefer=[cid], keeps=("",))[:1]
+        out += _pays(q, cost, x=x, legendary=legendary, exclude=[cid], keeps=("",))[:1]
+        out += _pays(q, cost, x=x, legendary=legendary, prefer=[cid], keeps=("",))[:1]
     seen, kept = set(), []
     for p in out:
         k = (frozenset(p.used), tuple(sorted(p.left.items())))
@@ -163,6 +276,50 @@ def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False) -> list:
             seen.add(k)
             kept.append(p)
     return kept
+
+
+def _ability_pays(q: Any, cost: str) -> list[tuple[Any, Any]]:
+    """(payment, position after it) for a creature's ability: mana only such abilities may use goes first, and what is left
+    of it stays theirs."""
+    cid = next((str(p.id) for p in q.bf if p.name == rog.CRADLE and not p.tapped), "")
+    own = [s.key for s in q.sources() if s.spend == "creature_ability"]
+    out, seen = [], set()
+    for off in ([cid], []) if cid else ([],):
+        p = R.pay(cost, q.sources(), q.pool + q.apool, exclude=off, ability=True, creature_ability=True, prefer=own,
+                  life=q.life, floor=W.LIFE_FLOOR)
+        if p is None or not p.explicit or None in _drums(q, set(p.used)):
+            continue
+        k = (frozenset(p.used), tuple(sorted(p.left.items())))
+        if k in seen:
+            continue
+        seen.add(k)
+        made = sum(len(s.units) for s, _c in p.taps if s.spend == "creature_ability") + sum(q.apool.values())
+        s = q.copy()
+        s.paid(p)
+        kept: Counter = Counter()
+        for c, n in sorted(s.pool.items()):             # the most it can be: no spell may count on it
+            kept[c] = min(n, made)
+            made -= kept[c]
+        s.apool, s.pool = +kept, s.pool - kept
+        out.append((p, s))
+    return out
+
+
+def _float_first(q: Any, pid: str) -> tuple | None:
+    """(permanent, plan entry, colour) of an untapped land's mana, or None when it makes none for free."""
+    got = [s for s in q.sources() if s.key == pid and not s.cost.total and not s.life and s.units and not s.spend]
+    if not got:
+        return None
+    s = max(got, key=lambda s: (s.amount, "G" in s.colours, s.entry))
+    return pid, s.entry, "G" if "G" in s.colours else sorted(s.colours)[0]
+
+
+def _floated(q: Any, first: tuple) -> Any:
+    t = q.copy()
+    src = next(s for s in q.sources() if s.key == first[0] and s.entry == first[1])
+    t.tap(first[0])
+    t.pool[first[2]] += src.amount
+    return t
 
 
 def _mv(q: Any, name: str) -> int:
@@ -191,6 +348,9 @@ def _casts(q: Any) -> list[tuple[Move, Any]]:
         cost = W.cost_of(q, n)
         if "{X}" in cost or _mv(q, n) > 5:
             continue
+        if any("exchange control" in str(r).lower() for r in c.get("rules") or []) and not any(
+                p.is_creature for o in q.opps for p in o.battlefield):
+            continue                            # Gilded Drake: a creature of theirs for it, or it is sacrificed
         for p in _payments(q, cost, legendary="Legendary" in (c.get("supertypes") or [])):
             s = q.copy()
             s.paid(p)
@@ -198,15 +358,9 @@ def _casts(q: Any) -> list[tuple[Move, Any]]:
             s.spent(n)
             if not enter(s, n):
                 continue
-            backs = [""]
-            if n == rog.WITNESS:
-                useful = [g for g in sorted(s.gy) if g == rog.SNAP or g in rog.table()[1] or g in PIECES]
-                backs = useful[:4] or [""]
-            for g in backs:
-                t = s.copy() if g else s
-                if g:
-                    t.gy, t.hand = t.gy - {g}, t.hand + (g,)
-                out.append((Move("cast", n, cost=cost, picks=(g,) if g else (), pay=p), t))
+            up = tuple(s.last_untapped) if n == CLOUD else ()
+            for g, t in returns(s, n):
+                out.append((Move("cast", n, cost=cost, picks=(g,) if g else (), targets=up, pay=p), t))
     return out
 
 
@@ -214,11 +368,13 @@ def _tutors(q: Any) -> list[tuple[Move, Any]]:
     if q.hate.no_search or not q.lib:
         return []
     out, want = [], wanted(q)
+    tutors = set(rog.table()[1]) - {rog.GAMBLE}                 # a search that finds the next search
     for n, t in rog.table()[1].items():
         if n not in q.hand or n == rog.GAMBLE:                  # Gamble's random discard is no part of a plan
             continue
-        body = "Creature" in (q.card(n).get("types") or [])
-        finds = [w for w in sorted(want | ({rog.FINALE, rog.CROP} & set(q.lib) if n == rog.SPELLSEEKER else set()))
+        evoked = t.extra == "evoke"                             # it is sacrificed as it enters
+        body = "Creature" in (q.card(n).get("types") or []) and not evoked
+        finds = [w for w in sorted(want | (tutors & set(q.lib) if n == rog.SPELLSEEKER else set()))
                  if rog.tutor_finds(t, w, q.cat)]
         for w in finds:
             x = _mv(q, w) if t.x else 0
@@ -261,7 +417,53 @@ def _tutors(q: Any) -> list[tuple[Move, Any]]:
                         u.hand = u.hand + (w,)
                     elif not enter(u, w):
                         continue
-                    out.append((Move("tutor", n, cost=t.cost, x=x, picks=(w,), give=name, pay=p), u))
+                    for g2, v in returns(u, w) if t.kind != "hand" else [("", u)]:
+                        out.append((Move("tutor", n, cost=t.cost, x=x, picks=(w, g2) if g2 else (w,), give=name, pay=p), v))
+    return out
+
+
+ENTER_TUTORS = (rog.SPELLSEEKER, rog.SPEAKER, rog.PIA)         # creatures whose enter trigger searches: worth casting again
+TOWN = "This Town Ain't Big Enough"
+
+
+def _towns(q: Any) -> list[tuple[Move, Any]]:
+    """This Town Ain't Big Enough at two permanents of ours ({1}{U} then) that are worth casting again."""
+    if TOWN not in q.hand or not W.castable_now(q, TOWN):
+        return []
+    mine = sorted((p for p in q.bf if p.name in (rog.WITNESS, CLOUD, rog.MYCOSPAWN) + ENTER_TUTORS), key=lambda p: p.name)
+    out = []
+    for i, a in enumerate(mine):
+        for c in mine[i + 1:] or ([None] if len(mine) == 1 else []):
+            back = [x for x in (a, c) if x is not None]
+            for p in _payments(q, "{1}{U}")[:2]:
+                s = _after(q, p)
+                s.drop(TOWN)
+                s.spent(TOWN)
+                s.gy = s.gy | {TOWN}
+                for x in back:
+                    s.leave(str(x.id))
+                    s.hand = s.hand + (x.name,)
+                out.append((Move("town", TOWN, cost="{1}{U}", targets=tuple(str(x.id) for x in back),
+                                 give=" and ".join(x.name for x in back), pay=p), s))
+    return out
+
+
+def _storm(q: Any) -> list[tuple[Move, Any]]:
+    """Chatterstorm: a Squirrel, and one more for each spell cast before it this turn."""
+    n = rog.CHATTERSTORM
+    if n not in q.hand or not W.castable_now(q, n) or q.storm < 1 or not any(p.name == rog.GIRL for p in q.bf):
+        return []
+    out = []
+    for p in _payments(q, "{1}{G}")[:2]:
+        s = _after(q, p)
+        s.drop(n)
+        k = 1 + s.storm
+        s.spent(n)
+        s.gy = s.gy | {n}
+        s.bf += [enter_token(s) for _ in range(k)]
+        _grant(s)
+        s._src = None
+        out.append((Move("chatter", n, cost="{1}{G}", pay=p), s))
     return out
 
 
@@ -270,7 +472,7 @@ def _snaps(q: Any) -> list[tuple[Move, Any]]:
     if rog.SNAP not in q.hand or not W.castable_now(q, rog.SNAP):
         return []
     out = []
-    for c in (p for p in q.bf if p.name in (rog.ROGRAKH, rog.WITNESS, CLOUD) and not str(p.id).startswith("?")):
+    for c in (p for p in q.bf if p.name in (rog.ROGRAKH, rog.WITNESS, CLOUD) or p.name in ENTER_TUTORS):
         for p in _payments(q, "{1}{U}"):
             s = q.copy()
             s.paid(p)
@@ -313,8 +515,177 @@ def _floats(q: Any) -> list[tuple[Move, Any]]:
     return out
 
 
+def _reduced(q: Any) -> bool:
+    return any(p.name in rog.REDUCERS for p in q.bf)
+
+
+SQUIRRELS = 130                 # an army this large needs no more
+
+
+def _girl(q: Any) -> list[tuple[Move, Any]]:
+    """Squirrel Girl's ability once, and as often as it can be paid: more creatures before Gaea's Cradle is tapped, and an
+    army when creatures have haste."""
+    if not any(p.name == rog.GIRL for p in q.bf) or q.hate.creatures_off:
+        return []
+    cost = "{G}{G}{G}" if _reduced(q) else "{1}{G}{G}{G}"
+
+    def once(at):
+        for p, s in _ability_pays(at, cost):
+            n = sum(c.is_creature and rog.is_squirrel(c) for c in s.bf)
+            if n > SQUIRRELS:
+                continue
+            one = enter_token(s)
+            s.bf += [replace(one, id=f"{one.id}.{i}") for i in range(n)]
+            _grant(s)
+            s._src = None
+            yield p, s
+    names = {p.name for p in q.bf}
+    fresh = earth_basic(q) is not None or bool(names & {rog.VITALITY, rog.RITE} and names & {rog.SHANGCHI, rog.SAMUT})
+    out = []
+    for p, s in once(q):
+        k, last = 1, s
+        out.append((Move("girl", rog.GIRL, cost=cost, x=1, pay=p), s))
+        while not fresh and names & {rog.SAMUT, rog.CRADLE}:    # (Squirrels that make mana at once are the engine: ``live`` counts those)
+            nxt = next(once(last), None)
+            if nxt is None:
+                break
+            k, last = k + 1, nxt[1]
+        if k > 1:
+            out.append((Move("girl", rog.GIRL, cost=cost, x=k, pay=p), last))
+    return out
+
+
+def enter_token(q: Any) -> Any:
+    q.serial += 1
+    p = W.build_perm({"id": f"~{q.serial}", "name": "Squirrel Token", "tapped": q.hate.enter_tapped, "rules": [],
+                      "summoning_sick": True, "power": 1, "toughness": 1}, q.name, q.cat, [])
+    p.card = dict(TOKEN)
+    return replace(p, is_creature=True, power=1, toughness=1, subtypes={"Squirrel"})
+
+
+def _yield(q: Any, p: Any) -> int:
+    """Mana land ``p`` makes when it is tapped, tapped or not now."""
+    return max((s.amount - s.cost.total for s in R.perm_sources(_view(q), p, check_tap=False) if not s.spend), default=0)
+
+
+def _oboro(q: Any) -> list[tuple[Move, Any]]:
+    """Oboro Breezecaller: a land returned to hand (its mana made first), Gaea's Cradle untapped (its mana made first)."""
+    if q.hate.creatures_off or not any(p.name == rog.OBORO for p in q.bf):
+        return []
+    cradle = next((p for p in q.bf if p.name == rog.CRADLE), None)
+    if cradle is None or _yield(q, cradle) < 3:
+        return []
+    # the land that makes least; with the land drop free, one that can be played again untapped
+    lands = sorted((p for p in q.bf if p.is_land and p is not cradle),
+                   key=lambda p: (p.is_creature, not p.tapped and _yield(q, p) == 0, p.name in PIECES, _yield(q, p), p.name))
+    return [m for back in lands[:2] for m in _untapping(q, "oboro", rog.OBORO, "{1}" if _reduced(q) else "{2}", cradle, back=back)]
+
+
+# permanents that untap Gaea's Cradle once: cost, and whether they tap themselves
+UNTAPS = {rog.CANDELABRA: "{1}", rog.MAGUS: "{1}", "Deserted Temple": "{1}", "Minamo, School at Water's Edge": "{U}",
+          rog.SPEAKER: "{1}"}
+
+
+def _untapping(q: Any, kind: str, name: str, cost: str, target: Any, back: Any = None, by: Any = None) -> list[tuple[Move, Any]]:
+    """An ability that untaps ``target``, with that land's mana floating first; ``back`` is returned to hand for it."""
+    s, first = q, []
+    for land in (target, back):
+        if land is not None and not land.tapped:
+            f = _float_first(s, str(land.id))
+            if f is not None:
+                first.append(f)
+                s = _floated(s, f)
+            elif land is target:
+                return []                       # it is untapped and makes nothing: no use
+    if by is not None:                          # its own {T} is a cost
+        s = s.copy()
+        s.tap(str(by.id))
+    paid = _ability_pays(s, cost) if by is None or by.is_creature else \
+        [(p, _after(s, p)) for p in _pays(s, cost, keeps=("",), ability=True)]
+    out = []
+    for p, t in paid[:1]:
+        if back is not None:
+            t.leave(str(back.id))
+            t.hand = t.hand + (back.name,)
+        _untap(t, [str(target.id)])
+        out.append((Move(kind, name, pid=str(by.id) if by is not None else "", cost=cost, x=0 if back is not None else 1,
+                         targets=(str(target.id),) + ((str(back.id),) if back is not None else ()),
+                         give=back.name if back is not None else "", pay=p, first=tuple(first)), t))
+    return out
+
+
+def _after(q: Any, p: Any) -> Any:
+    s = q.copy()
+    s.paid(p)
+    return s
+
+
+def _untaps(q: Any) -> list[tuple[Move, Any]]:
+    cradle = next((p for p in q.bf if p.name == rog.CRADLE), None)
+    if cradle is None or _yield(q, cradle) < 3:
+        return []
+    ready = bool({p.name for p in q.bf} & {rog.SHANGCHI, rog.SAMUT})
+    out = []
+    for p in q.bf:
+        if p.name in UNTAPS and not p.tapped and not q.off(p) and not (p.is_creature and p.summoning_sick and not ready):
+            out += _untapping(q, "untap", p.name, UNTAPS[p.name], cradle, by=p)
+    return out
+
+
+def _talon(q: Any) -> list[tuple[Move, Any]]:
+    """Talon Gates of Madara's {4}: from hand onto the battlefield, the land drop not used."""
+    if rog.TALON not in q.hand or q.land_drop:
+        return []
+    out = []
+    for p in _pays(q, "{4}", keeps=("", "{U}"), ability=True)[:2]:
+        s = _after(q, p)
+        s.drop(rog.TALON)
+        W._enter_land(s, rog.TALON)
+        _grant(s)
+        out.append((Move("talon", rog.TALON, cost="{4}", pay=p), s))
+    return out
+
+
+HARMONIZE = re.compile(r"^harmonize ((?:\{[^}]+\})+)", re.I)
+
+
+def _harmonizes(q: Any) -> list[tuple[Move, Any]]:
+    """Nature's Rhythm from the graveyard: one creature tapped takes its power off the generic part, and it is exiled."""
+    if q.hate.no_search or not q.lib or q.hate.cage or q.hate.spells_left < 1 or q.hate.noncreature_left < 1:
+        return []
+    out = []
+    for n in sorted(q.gy & set(rog.table()[1])):
+        t = rog.table()[1][n]
+        cost = next((m.group(1) for r in q.card(n).get("rules") or [] for m in (HARMONIZE.match(str(r)),) if m), "")
+        if not cost or t.kind != "battlefield":
+            continue
+        for w in sorted(w for w in wanted(q) if rog.tutor_finds(t, w, q.cat)):
+            x = _mv(q, w)
+            if x + _mv(q, n) > q.hate.mv_cap:
+                continue
+            own = {s.key for s in q.sources()}
+            crew = sorted((p for p in q.bf if p.is_creature and not p.tapped and int(p.power or 0) > 0),
+                          key=lambda p: (str(p.id) in own, -min(x, int(p.power or 0)), p.name))
+            for c in crew[:1] + sorted(crew[1:], key=lambda p: (-min(x, int(p.power or 0)), p.name))[:1] or [None]:
+                s = q.copy()
+                if c is not None:
+                    s.tap(str(c.id))
+                for p in _pays(s, cost, x=x - min(x, int(c.power or 0)) if c is not None else x, keeps=("",))[:1]:
+                    u = _after(s, p)
+                    u.spent(n)
+                    u.gy = u.gy - {n}
+                    u.lib, u.lib_size = u.lib - {w}, u.lib_size - 1
+                    if not enter(u, w):
+                        continue
+                    for g, v in returns(u, w):
+                        out.append((Move("harmonize", n, cost=cost, x=x, picks=(w, g) if g else (w,),
+                                         targets=(str(c.id),) if c is not None else (), pay=p), v))
+    return out
+
+
 def moves(q: Any) -> list[tuple[Move, Any]]:
-    return _lands(q) + _casts(q) + _tutors(q) + _snaps(q) + _floats(q)
+    return _lands(q) + _casts(q) + _tutors(q) + _snaps(q) + _floats(q) + _girl(q) + _oboro(q) + _untaps(q) + _harmonizes(q) + \
+        _towns(q) + _storm(q) + _talon(q)
 
 
 # ---- the search ---------------------------------------------------------------------------------------------------------
@@ -327,12 +698,13 @@ def missing(q: Any) -> int:
     girl = (rog.GIRL not in bf) + mana
     oboro = (rog.OBORO not in bf) + (rog.TALON not in bf | hand) + (rog.CRADLE not in bf)
     snap = (rog.WITNESS not in bf | hand) + (rog.SNAP not in hand | set(q.gy)) + (rog.CRADLE not in bf)
-    return min(girl, oboro, snap)
+    army = (rog.GIRL not in bf) + (rog.SAMUT not in bf) + (rog.CRADLE not in bf) + (not bf & ({rog.OBORO} | set(UNTAPS)))
+    return min(girl, oboro, snap, army)
 
 
 def reachable(q: Any) -> bool:
     """A cheap necessary condition: no more pieces lacking than cards in hand can supply."""
-    supply = sum(1 for n in q.hand if n in PIECES or n in rog.table()[1])
+    supply = sum(1 for n in set(q.hand) | (q.gy & {rog.RHYTHM}) if n in PIECES or n in rog.table()[1])
     return missing(q) <= supply + 1 and (supply > 0 or bool(q.hand))
 
 
@@ -343,10 +715,14 @@ def _mana(q: Any) -> int:
     return sum(best.values()) + sum(q.pool.values())
 
 
-def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES) -> tuple[list, str, int]:
-    """(the moves that leave an engine running, the engine, positions expanded); no moves when none was found."""
+def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visited: list | None = None
+          ) -> tuple[list, str, int]:
+    """(the moves that leave an engine running, the engine, positions expanded); no moves when none was found. ``visited``
+    takes every position expanded."""
     if pos.hate.unknown or not reachable(pos):
         return [], "", 0
+    pos = SetupPos.of(pos)
+    pos.paid_for = {}
     if hint:                                        # the plan of the last decision, while it still works
         q, done = pos, []
         for key in hint:
@@ -368,6 +744,8 @@ def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES) -> tup
             continue
         seen.add(k)
         nodes += 1
+        if visited is not None:
+            visited.append(n)
         if n.moves:
             line = live(n.pos, b)
             if line:
@@ -388,26 +766,132 @@ def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES) -> tup
 
 def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
     """The next step of a set-up that ends in a running engine this turn (a rogthras.Step), or None."""
-    pos = W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0)))
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm = b.storm
     _grant(pos)
     st = mem.setdefault("setup", {"n": 0, "hint": (), "none": set(), "bad": set()})
     k = pos.key()
     if st["n"] >= MAX_PLAYS or k in st["none"]:
         return None
-    plan, line, nodes = solve(pos, b, st["hint"])
+    visited: list = []
+    plan, line, nodes = solve(pos, b, st["hint"], visited=visited)
+    ctx.rog_seen = visited              # what this decision's search saw, for ``ahead``
     while plan:
         m = plan[0]
         s = _as_step(b, m, pos)
         if s is not None and (m.key, k) not in st["bad"]:
             st["bad"].add((m.key, k))               # the same step from the same position again: the engine refused it
-            st["n"] += 1
-            st["hint"] = tuple(x.key for x in plan[1:])
+            part = s.kind in ("earth", "float")     # mana for this move: the move itself is still to come
+            st["n"] += not part
+            st["hint"] = tuple(x.key for x in (plan if part and m.kind != "float" else plan[1:]))
+            if m.kind == "girl" and m.x > 1 and not part:
+                st["hint"] = (("girl", m.name, m.x - 1) + m.key[3:],) + st["hint"]
             s.text += f" [set-up for {line}: " + "; ".join(x.label() for x in plan) + f"; {nodes} positions]"
             return s
         break
     st["none"].add(k)
     st["hint"] = ()
     return None
+
+
+# ---- next turn ----------------------------------------------------------------------------------------------------------
+
+AHEAD_ENDS, AHEAD_NODES, AHEAD_TURN = 12, 90, 2400        # end positions tried, positions for each, positions a turn
+
+
+def next_turn(q: Any, first: Any) -> Any:
+    """``q`` as our next turn starts: untapped, no summoning sickness, an empty pool, a land drop. No card is drawn, and the
+    opponents' boards stay as they are."""
+    s = SetupPos.of(q)
+    s.bf = [replace(p, tapped=False, summoning_sick=False) for p in s.bf]
+    s.pool, s.apool, s.storm, s.land_drop = Counter(), Counter(), 0, True
+    s.hate = replace(s.hate, spells_left=first.hate.spells_left, noncreature_left=first.hate.noncreature_left)
+    s.last_untapped = []
+    s._src = None
+    return s
+
+
+def _worth(q: Any) -> float:
+    return 3.0 * missing(q) - 0.45 * min(_mana(q), 14) - 0.3 * min(8, sum(p.is_creature for p in q.bf))
+
+
+def plan_ahead(pos: Any, b: Any, visited: list, budget: int) -> tuple[list, tuple, str, int]:
+    """(this turn's moves, next turn's move keys, the engine, positions expanded): the best end position among those this turn's
+    search saw from which the set-up search succeeds next turn with the cards then in hand."""
+    best: dict = {}
+    for n in visited:
+        if any(p.name.startswith("~") for p in n.pos.bf) or len(n.pos.hand) > 7:
+            continue
+        q = next_turn(n.pos, pos)
+        k = q.key()
+        if k not in best or len(n.moves) < len(best[k][1].moves):
+            best[k] = (_worth(q), n, q)
+    ends = sorted(best.values(), key=lambda e: (e[0], len(e[1].moves)))[:AHEAD_ENDS]
+    used = 0
+    for _w, n, q in ends:
+        if used >= budget:
+            break
+        plan, line, nodes = solve(q, b, (), min(AHEAD_NODES, budget - used))
+        used += nodes
+        if plan or live(q, b):
+            return n.moves, tuple(m.key for m in plan), line or live(q, b), used
+    return [], (), "", used
+
+
+def ahead(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
+    """Nothing starts this turn: the next move of the plan whose end position runs an engine next turn (a rogthras.Step), a
+    sentence once this turn's moves are played, or None when no such plan was found."""
+    st = mem.setdefault("ahead", {"used": 0, "none": set(), "moves": None, "next": (), "line": "", "bad": set()})
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm = b.storm
+    _grant(pos)
+    if pos.hate.unknown:
+        return None
+    plan = None
+    if st["moves"] is not None:                     # the plan stands while its moves can be made and next turn still runs
+        q, done = pos, []
+        for key in st["moves"]:
+            got = next(((m, s) for m, s in moves(q) if m.key == key), None)
+            if got is None:
+                break
+            done.append(got[0])
+            q = got[1]
+        else:
+            nxt = next_turn(q, pos)
+            again, line, nodes = solve(nxt, b, st["next"], AHEAD_NODES)
+            st["used"] += nodes
+            if again or live(nxt, b):
+                plan, st["next"] = done, tuple(m.key for m in again)
+    k = pos.key()
+    if plan is None:
+        if k in st["none"] or st["used"] >= AHEAD_TURN:
+            return None
+        visited = getattr(ctx, "rog_seen", None) or []
+        if not visited:
+            solve(pos, b, (), MAX_NODES // 2, visited)
+        plan, st["next"], st["line"], used = plan_ahead(pos, b, visited, min(AHEAD_ENDS * AHEAD_NODES, AHEAD_TURN - st["used"]))
+        st["used"] += used
+        if not st["line"]:
+            st["none"].add(k)
+            st["moves"] = None
+            return None
+    st["moves"] = [m.key for m in plan]
+    why = f"[next turn: {st['line']} by " + "; ".join(" ".join(str(x) for x in (*key[:2], *key[3])) for key in st["next"]) + "]"
+    if not plan:
+        return f"this turn is played {why}"
+    m = plan[0]
+    s = _as_step(b, m, pos)
+    if s is None or (m.key, k) in st["bad"]:
+        st["none"].add(k)
+        st["moves"] = None
+        return None
+    st["bad"].add((m.key, k))
+    if s.kind not in ("earth", "float") or m.kind == "float":
+        st["moves"] = st["moves"][1:]
+    s.text += " [towards next turn: " + "; ".join(x.label() for x in plan) + "] " + why
+    return s
 
 
 HASTE_NODES, HASTE_STEPS = 80, 4
@@ -472,23 +956,56 @@ def _haste_step(b: Any, m: Move, pos: Any) -> Any:
     if c is None:
         return None
     return rog.Step("setup" if m.kind == "cast" else m.kind, c, pay, m.label(), names=[n for n in m.picks if n], x=m.x,
-                    ability=m.give)
+                    give=m.give)
 
 
 def _as_step(b: Any, m: Move, pos: Any) -> Any:
+    """The move as the seat's next step. Mana that must float first is a step of its own: a land that is about to be untapped
+    or returned, and one {G} at a time from Earthcraft."""
+    if m.first:
+        pid, entry, colour = m.first[0]
+        return _float_step(b, pid, entry, colour, f"{m.name}'s ability")
+    if m.pay is not None and any(str(e).startswith("earth:") for e in m.pay.entries):
+        return rog.earth_step(b)
     pay = rog.Payment(list(m.pay.words), [e for e in m.pay.entries if e], Counter(m.pay.left), set(m.pay.used),
                       list(m.pay.colours)) if m.pay is not None else None
+    if m.pay is not None:
+        n = sum(len(s.units) for s, _c in m.pay.taps if s.spend == "creature_ability")
+        for c, k in sorted(pay.pool.items()):           # restricted mana left floating (rogthras._stuck)
+            pay.stuck[c] = min(k, n)
+            n -= pay.stuck[c]
+        pay.stuck = +pay.stuck
+        pay.pool = pay.pool - pay.stuck
+    ability = ""
     if m.kind == "land":
         c = b.choice(m.name, "land")
     elif m.kind == "crack":
         c = next((c for c in b.choices if str(c.get("id")) == m.pid), None)
     elif m.kind == "float":
-        c = {"id": "mana:" + m.pid.split(":")[0], "name": m.name}
-        return rog.Step("float", c, rog.Payment([], [], Counter(), set(), [m.picks[0]]), f"{m.name} for {m.picks[0]} before it is given up")
+        return _float_step(b, m.pid.split(":")[0], m.pid, m.picks[0], "it is given up")
+    elif m.kind == "talon":
+        c, ability = b.choice(m.name, "land") or b.choice(m.name, "activate"), "from your hand"
+    elif m.kind == "girl":
+        c, ability = b.choice(m.name, "activate"), "create x"
+    elif m.kind == "oboro":
+        c, ability = b.choice(m.name, "activate"), "untap target land"
+    elif m.kind == "untap":
+        c, ability = next((c for c in b.choices if str(c.get("id")) == m.pid and c.get("action") == "activate"), None), "untap"
+    elif m.kind == "harmonize":
+        c = next((c for c in b.choices if str(c.get("name")) == m.name and any(
+            str(a).lower().startswith("harmonize") for a in c.get("playable_abilities") or [])), None)
+        ability = "harmonize"
     else:
         c = b.castable(m.name)
     if c is None:
         return None
-    kind = "witness" if m.name == rog.WITNESS and m.picks else {"cast": "setup"}.get(m.kind, m.kind)
-    return rog.Step(kind, c, pay, m.label(), targets=list(m.targets),
-                    names=[n for n in m.picks if n], x=m.x, ability=m.give)
+    kind = "witness" if m.name == rog.WITNESS and m.picks else {"cast": "setup", "girl": "squirrel"}.get(m.kind, m.kind)
+    return rog.Step(kind, c, pay, m.label(), targets=list(m.targets), names=[n for n in m.picks if n], x=m.x, ability=ability,
+                    give=m.give)
+
+
+def _float_step(b: Any, pid: str, entry: str, colour: str, why: str) -> Any:
+    p = b.perms.get(str(pid))
+    name = p.name if p is not None else pid
+    return rog.Step("float", {"id": f"mana:{pid}", "name": name}, rog.Payment([], [], Counter(), set(), [colour]),
+                    f"{name}'s {colour} floats before {why}", ability="add {" + colour.lower() + "}" if ":" in str(entry) else "")

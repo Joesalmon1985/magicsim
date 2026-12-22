@@ -152,9 +152,10 @@ def test_7ee3_oboro_returns_talon_gates_and_untaps_cradle():
 
 # ---- negative tests ------------------------------------------------------------------------------------------------------
 
-def test_opponents_turn_and_an_incomplete_line_take_no_step():
+def test_opponents_turn_and_an_incomplete_line_take_no_step(monkeypatch):
     """0706 RogThras1 row 667 (an opponent's turn, the same pieces): nothing. Row 668 without Gaea's Cradle: the
     Witness line is incomplete, so no Snap from the executor (and no line record of a step)."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone
     row = ROWS["0706-opp"]
     assert row["active_player"] != row["player"]
     d = _agent(row).decide(_req(row))

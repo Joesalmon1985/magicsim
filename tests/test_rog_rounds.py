@@ -83,3 +83,49 @@ def test_the_empty_library_vetoes_draws_only():
     assert combat.empty_library(SPEC, _ctx(choices=offers, library=1)) == []
     ask = combat.empty_library(SPEC, _ctx(kind="ask", message="Draw a card?"))
     assert ask[0].params == {"choice": "no"}
+
+
+# ---- the turns the two reviews named -----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("key,name,says", [
+    # C and J: wins on the recorded turn that the set-up search did not know the moves for
+    ("r10-seen-06-32", "Sokenzan, Crucible of Defiance", "set-up for witness_snap_cradle"),
+    ("r10-fresh-04-66", "Earthcraft", "tutor Finale of Devastation X=4 -> The Unbeatable Squirrel Girl"),
+    ("r10-seen-07-53", "Badgermole Cub", "harmonize Nature's Rhythm X=4 -> The Unbeatable Squirrel Girl"),
+    ("r11-fresh-12-44", "Nature's Rhythm", "chatter Chatterstorm"),
+    ("r11-fresh-12-73", "Nature's Rhythm", "harmonize Nature's Rhythm X=3 -> Enduring Vitality"),
+    ("r11-fresh-01-108", "Sowing Mycospawn", "tutor Sowing Mycospawn -> Gaea's Cradle"),
+    ("r11-fresh-09-58", "Vibrance", "tutor Vibrance -> Gaea's Cradle"),
+    # A and I: nothing starts this turn, and the engine runs next turn with the cards then in hand
+    ("r10-seen-07-16", "Sylvan Scrying", "next turn: squirrel_vitality_shangchi"),
+    ("r10-fresh-05-19", "Thrasios, Triton Hero", "next turn: squirrel_vitality_shangchi"),
+    ("r10-seen-03-22", "Green Sun's Zenith", "next turn: squirrel_vitality_shangchi"),
+    ("r11-fresh-02-40", "Spellseeker", "next turn: witness_snap_cradle"),
+    # D: the fetch takes the basic that Earthcraft untaps
+    ("r10-seen-12-19", "Forest", "squirrel_earthcraft"),
+    # F, K, L
+    ("r10-seen-02-16", "no", "Remora's upkeep"),
+    ("r11-seen-06-31", "no", "no other land of ours"),
+    ("r11-fresh-05-86", "no", ""),
+    ("r11-seen-08-89", "no", ""),
+    ("r11-fresh-01-117", "Sowing Mycospawn", "Springheart Nantuko goes on our"),
+    ("r10-seen-09-32", "City of Brass", "Wild Growth goes on our"),
+    ("r11-fresh-04-73", "0", "evoke"),
+    ("r11-fresh-04-74", "4", "{G}{G} was spent"),
+])
+def test_the_reviewed_turn(key, name, says):
+    got, d = play(key)[0]
+    assert got == name and says in d.rationale, (got, d.rationale)
+
+
+@pytest.mark.parametrize("key", ["r10-fresh-07-8", "r10-fresh-06-8"])
+def test_crop_rotation_waits_while_it_would_cost_a_colour_or_mana(key):
+    """B: turn 1, Gaea's Cradle and Talon Gates both missing, one land in play that makes the hand's colours."""
+    assert ROWS[key][0]["decision"]["choice"] != "no"
+    name, d = play(key)[0]
+    assert name != "Crop Rotation", d.rationale
+
+
+def test_a_copy_is_not_a_legend_we_control():
+    name, d = play("r10-seen-10-86")[0]
+    assert name not in ("Kinnan, Bonder Prodigy", "Rograkh, Son of Rohgahh"), d.rationale

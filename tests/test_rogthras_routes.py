@@ -313,17 +313,17 @@ def test_chatterstorm_with_samut_on_the_battlefield_is_a_storm_army():
     assert _name(row, d) == "Snap", d.rationale
 
 
-# ---- Squirrel Girl + Earthcraft: blocked on the bridge (I-043) ----------------------------------------------------------------
+# ---- Squirrel Girl + Earthcraft --------------------------------------------------------------------------------------------
 
-def test_squirrel_earthcraft_stays_out_of_the_planner():
-    """The loop taps a basic Forest for mana at priority between Earthcraft untaps; the bridge lists no mana-only
-    permanent at priority and pays each cost with one tap per source (ROGTHRAS-LINES.md), so the line has no steps
-    and the planner never targets it."""
+def test_squirrel_earthcraft_is_a_line_that_wants_the_forest():
+    """The bridge taps the basic at priority since patch 0017 and the executor plays the line (earth_step), so it is developed
+    towards like the others (round 10 seen-12: Earthcraft and Squirrel Girl held all game). An Island makes no green."""
     lines, _ = rog.table()
-    assert lines["squirrel_earthcraft"].steps == ()
+    ec = lines["squirrel_earthcraft"]
+    assert ec.steps and ec.slot_cards("basic land") == ("Forest",)
     a = _agent(ROWS["846b-206"], INTERACTIVE)
     b, _ = _spy_board(a, ROWS["846b-206"])
-    assert all(d.line != "squirrel_earthcraft" for d in rog.distances(b))
+    assert any(d.line == "squirrel_earthcraft" for d in rog.distances(b))
 
 
 def _perm(i, name, power=None, sick=False, rules=None, tapped=False):

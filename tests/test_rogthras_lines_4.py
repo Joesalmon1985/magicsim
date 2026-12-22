@@ -75,11 +75,12 @@ def test_reachable_line_over_a_line_whose_piece_no_tutor_finds(monkeypatch):
 
 # ---- the assembled Cradle loop short of creatures -------------------------------------------------------------------------------
 
-def test_an_assembled_cradle_loop_short_of_creatures_stays_the_target():
+def test_an_assembled_cradle_loop_short_of_creatures_stays_the_target(monkeypatch):
     """a374 RogThras1 rows 56/58 (Oboro + Talon + Cradle with 2-3 creatures: 'an iteration nets -3'), e90e RogThras1
     row 216 (the same loop after Nature's Rhythm found Oboro, 4 creatures), c548 RogThras1 row 190 (Witness + Snap +
     Cradle with 4 creatures, 'nets 0'): the recorded planner switched to another line every time. Now the assembled
     line stays the target and the record says how many creatures it is short."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone
     for key, line in (("a374-56", "oboro_talon_cradle"), ("a374-58", "oboro_talon_cradle"),
                       ("e90e-216", "oboro_talon_cradle"), ("c548-190", "witness_snap_cradle")):
         assert _recorded(key)["line"] != line, key
@@ -98,9 +99,10 @@ def test_a_creature_is_the_step_for_a_loop_short_of_creatures():
     assert _plan(d)["develop"]["next"] == "body Shang-Chi, Master of Kung Fu"
 
 
-def test_body_actions_leave_out_creatures_that_do_not_stay_ours():
+def test_body_actions_leave_out_creatures_that_do_not_stay_ours(monkeypatch):
     """e90e RogThras1 row 216: Gilded Drake (exchanges control as it enters, an interaction card in goldfish) is
     the only creature in hand: no body step; the loop's line still holds."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone
     row = ROWS["e90e-216"]
     d = _agent(row, GOLDFISH).decide(_req(row))
     assert _plan(d)["develop"]["next"] != "body Gilded Drake"
@@ -108,17 +110,17 @@ def test_body_actions_leave_out_creatures_that_do_not_stay_ours():
 
 # ---- the turn's mana goes to a line -----------------------------------------------------------------------------------------------
 
-def test_a_tutor_in_hand_is_cast_for_the_next_line_when_the_committed_one_has_nothing():
+def test_a_tutor_that_finds_a_tutor_is_a_step_of_the_committed_line():
     """77b9 RogThras1 row 168 (T5): the Squirrel line misses only Shang-Chi (Human: Invasion of Ikoria cannot find
     it, no other tutor in hand); the recorded pilot cast Thrasios with Invasion of Ikoria castable and left it for
-    two more turns. Now Invasion of Ikoria is cast for the Oboro line's Oboro Breezecaller, and the commitment stays
-    on the Squirrel line."""
-    assert _recorded("77b9-168")["next"] != "tutor Invasion of Ikoria -> Oboro Breezecaller"
+    two more turns. Invasion of Ikoria finds Formidable Speaker, which finds Shang-Chi (round 11, cause I); before that
+    step existed it was cast for the Oboro line's Oboro Breezecaller."""
+    assert not _recorded("77b9-168")["next"].startswith("tutor Invasion of Ikoria")
     row, d, _ = _decide("77b9-168")
     assert _name(row, d) == "Invasion of Ikoria", d.rationale
     dev = _plan(d)["develop"]
-    assert dev["line"] == "squirrel_vitality_shangchi" and dev["side"] == "oboro_talon_cradle", dev
-    assert dev["next"] == "side tutor Invasion of Ikoria -> Oboro Breezecaller"
+    assert dev["line"] == "squirrel_vitality_shangchi" and "side" not in dev, dev
+    assert dev["next"] == "tutor Invasion of Ikoria -> Formidable Speaker"
 
 
 def test_the_dig_comes_before_casts_that_serve_no_line_when_every_missing_piece_is_a_draw():
@@ -151,12 +153,13 @@ def _primed(key, target):
     return row, a
 
 
-def test_a_tie_on_the_same_draw_goes_to_the_table_priority():
+def test_a_tie_on_the_same_draw_goes_to_the_table_priority(monkeypatch):
     """c548 seat 2 row 103 (T4; gf-seen-dup-RogThras+Sisay, the recorded game RogThras2 won on its turn 9 through the
     Witness line). At 4a38b11 the replay of this seed had held oboro_talon_cradle since T1. Witness and Oboro lines
     both estimated 6.0, each missing its creature (Formidable Speaker in hand finds either) and Gaea's Cradle, which
     no tutor in hand reaches. The hold kept oboro, Speaker fetched Oboro, Cradle never came and Sisay2 won on its turn
     10. Now, both lines waiting on the same draw, the table's priority (witness 3 over oboro 2) decides."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone
     row, a = _primed("c548-103", "oboro_talon_cradle")
     row = json.loads(json.dumps(row))           # without Badgermole Cub's mana (counted since tr-r10) the two lines tie
     for p in next(p for p in row["observation"]["board"] if p.get("is_you"))["battlefield"]:

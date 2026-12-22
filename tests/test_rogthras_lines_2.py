@@ -89,10 +89,12 @@ def test_r3_springleaf_drum_is_not_paid_with_every_creature_already_tapped_for_m
         mine = _mine(row)
         assert mine["Springleaf Drum"] in row["decision"]["mana_plan"].split(",")
         assert d.params["choice"] == _legal(row, "Nature's Rhythm"), d.rationale
-        assert mine["Springleaf Drum"] not in _entries(d), d.params
         creatures = {"Rograkh, Son of Rohgahh", "Eternal Witness", "Thrasios, Triton Hero"}
-        assert len(_entries(d)) == len(row["decision"]["mana_plan"].split(",")), d.params
-        assert sum(1 for n in creatures if mine.get(n) in _entries(d)) <= len(creatures)
+        tapped = sum(1 for n in creatures if mine.get(n) in _entries(d))
+        if mine["Springleaf Drum"] in _entries(d):          # Squirrel Girl at X=4 needs it (row 153): a creature stays free for it
+            assert tapped < sum(1 for n in creatures if n in mine), d.params
+        else:
+            assert len(_entries(d)) == len(row["decision"]["mana_plan"].split(",")), d.params
 
 
 # ---- R4: opposing lock pieces -------------------------------------------------------------------------------------------------

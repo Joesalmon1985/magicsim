@@ -26,13 +26,14 @@ def _name(row, d):
 
 # ---- T1: a development direction every turn ---------------------------------------------------------------------------------
 
-def test_t1_a_castable_land_tutor_is_cast_for_the_target_line_instead_of_held():
+def test_t1_a_castable_land_tutor_is_cast_for_the_target_line_instead_of_held(monkeypatch):
     """8680 seat 0 rows 29 (T2: a Thrasios activation) and 50 (T3: Elvish Spirit Guide cast as a body) with Sylvan
     Scrying castable in hand: 'no line this turn'. Now Sylvan Scrying is cast, and rog_lines names the target line,
     its missing pieces, the next step and the estimate. (tp-b8 aimed it at Gaea's Cradle for the Witness line; since
     the I-001 estimate the three lines are within a point of each other here (each has one piece only a draw finds):
     row 29 commits to the Squirrel line, which has nothing payable, and Sylvan Scrying is the side step for Talon
     Gates; row 50 commits to the Oboro line and Sylvan Scrying finds Talon Gates for it.)"""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone
     for key in ("8680-29", "8680-50"):
         row, d, _ = _decide(key)
         assert row["decision"]["choice"] != _legal(row, "Sylvan Scrying"), key
@@ -63,7 +64,7 @@ def test_t1_t5_the_land_drop_is_the_coloured_source_the_hand_needs():
 
 # ---- T2: Green Sun's Zenith's X --------------------------------------------------------------------------------------------
 
-def test_t2_green_suns_zenith_is_paid_and_announced_at_squirrel_girls_mana_value():
+def test_t2_green_suns_zenith_is_paid_and_announced_at_squirrel_girls_mana_value(monkeypatch):
     """c30d RogThras1 rows 107-108: Green Sun's Zenith cast for Squirrel Girl, X announced 3 ('no piece of a line'):
     the payment left Mox Amber out although Thrasios and Kinnan, Bonder Prodigy (coloured legends) were on the
     battlefield, so Squirrel Girl (mana value 4) was out of range and Enduring Vitality was taken (row 112).
@@ -72,6 +73,7 @@ def test_t2_green_suns_zenith_is_paid_and_announced_at_squirrel_girls_mana_value
     Eternal Witness, paid with Mox Amber (two mana with Kinnan, counted since tr-r10), and X = 3 is announced for it. With Eternal Witness gone (a copy of the row
     with Witness in our graveyard: the Witness line is impossible) it is cast for Squirrel Girl with a four-source
     payment that includes Mox Amber, and X = 4 is announced (the tp-b8 fix)."""
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "rog_setup=0")      # the development order alone
     row, d, a = _decide("c30d-107")
     assert _name(row, d) == "Green Sun's Zenith"
     assert _mine(row)["Mox Amber"] in d.params["mana_plan"].split(",")
