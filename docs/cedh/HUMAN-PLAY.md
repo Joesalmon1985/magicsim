@@ -76,3 +76,15 @@ record is the authority on Joe's result.
 Joe replays reviewed AI goldfish losses on the same deal: see `docs/cedh/HUMAN-GOLDFISH.md`
 (`scripts/human_goldfish.py`, play worktree `..\CommanderAILab-hgold` at tp-b8, `Play Sisay Goldfish Benchmark.exe`).
 Its key (`runs\human-goldfish\<deck>\key.json`) is private: do not show it to Joe.
+
+## Racing the three fastest pilots (22 Dec 2026)
+
+`race.cmd <deck>` in the play worktree `..\CommanderAILab-race` (detached at a tested commit; `upstream` -> `mage-bench-b16-up`, the engine the
+rounds use, so no setup.ps1): Joe against Kinnan, Blue Farm and Sisay on their goldfish settings (they race and stop nobody;
+`--interactive` gives them their answers), on a seed no recorded game used, in a random seat. `scripts/race.py`.
+
+- Records: `runs/human-race/play-*/<game>/`. Joe's own decisions, hands and boards are in `privileged/server_game_events.jsonl`.
+- A line typed into the console while the game runs is a note (`notes.jsonl`), placed at its move in `review.md`.
+- `race.cmd review` rewrites the newest game's review; every entry has a number (`12.3`) that a remark can name.
+- Do not show Joe hands or winners of games not played yet. `runs/human-race` is never pruned.
+- Move the folder to a newer commit only after a full suite and only when no `commander_lab play` / `race.py` process runs.
