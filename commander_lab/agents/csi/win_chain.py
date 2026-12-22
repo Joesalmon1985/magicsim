@@ -163,7 +163,8 @@ class Info:
                                  t.creature, big=t, net=t.net)
         own = str(b.search[0]) if b.search else ""          # it pays its own search last: the bridge taps the others for it
         self.order = sorted(self.src.values(), key=lambda s: (s.first + (1.5 if s.life else 0) + (0.5 if s.gid == own else 0), s.life, _SIZE[s.units[0]], s.gid))   # life after a creature's tap
-        self.bigs = sorted((s for s in self.order if s.big is not None), key=lambda s: (-s.net, s.gid))
+        # of two that make as much, the one of fewer colours pays first: what is left over is worth more
+        self.bigs = sorted((s for s in self.order if s.big is not None), key=lambda s: (-s.net, _SIZE[_or(s.units)], s.gid))
         self.singles = [s for s in self.order if s.big is None]
 
     def enter(self, name: str, imprint: str = "") -> tuple["Info", str, bool] | None:

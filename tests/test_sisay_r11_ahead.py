@@ -56,6 +56,15 @@ def test_an_attack_no_one_can_block_is_planned_before_the_last_mana(monkeypatch)
     assert line is None or not any(m.kind == "attack" for m in line)
 
 
+def test_what_makes_one_colour_pays_before_what_makes_many():
+    """r11 seen-06 row 37: Sisay was paid with Bloom Tender and Mana Confluence, and Gaea's Cradle's green was wasted."""
+    row = ROWS["r11-seen-06-37"]
+    d = ask(row)
+    ids = {p["id"]: p["name"] for p in me(row)["battlefield"]}
+    used = {ids[e.partition(":")[0]] for e in d.params["mana_plan"].split(",")}
+    assert name(row, d) == "Sisay, Weatherlight Captain" and "Gaea's Cradle" in used and "Bloom Tender" not in used, d.params
+
+
 def test_a_line_is_the_same_every_time_and_bounded(monkeypatch):
     p = position(ROWS["r11-fresh-02-40"], monkeypatch)
     a, b = C.Chain(p), C.Chain(p)
@@ -133,3 +142,33 @@ def test_a_search_that_was_undone_is_not_tried_again_this_turn():
     assert sd.failed_guard(spec, ctx) == [({"choice": "p10"}, -200.0)]
     ctx.view.turn = 8
     assert sd.failed_guard(spec, ctx) == []
+
+
+def test_the_source_that_asks_for_a_colour_is_tapped_last(monkeypatch):
+    """tr-r11b fresh-01 row 21: Starting Town, then Otawara, for {1}{R}: the Town's mana paid the {1}, blue did not pay the
+    {R} and the cast was undone. Our own payments name the one-colour source first."""
+    row, got = ROWS["r11b-fresh-01-21"], []
+    real = A.position
+    monkeypatch.setattr(A, "position", lambda ctx: got.append((ctx, real(ctx))) or got[-1][1])
+    ask(row)
+    ctx, pos = next((c, p) for c, p in got if p is not None)
+    act = L.LoopAct("cast", "", "Samut, Hazoret's Champion")
+    action, colours = A._direct(ctx, pos, act, ["p62", "p59"])
+    assert action["mana_plan"] == "p59,p62:1" and colours == ["R"]
+    assert A._direct(ctx, pos, act, ["p59"]) is None            # one land does not pay it
+
+
+def test_green_suns_zenith_is_for_a_card_the_mana_reaches(monkeypatch):
+    """tr-r11b fresh-10 row 38: cast for Emiel (X=4) counting Shang-Chi's mana, which pays abilities only; undone twice."""
+    from types import SimpleNamespace as NS
+    d = ask(ROWS["r11b-fresh-10-38"])
+    assert "cast Green Sun's Zenith for Kinnan" in d.rationale and "Emiel the Blessed;" not in d.rationale.split("next turn")[0]
+    act = L.LoopAct("cast", "", "Green Sun's Zenith", picks=("Kinnan, Bonder Prodigy",), x=2)
+    monkeypatch.setattr(A, "position", lambda ctx: NS(life=30))
+    spec = NS(rec=lambda action, score, why, **k: action)
+    ctx = NS(memory=NS(**{A.MEM: {"act": act, "turn": 4}}), kind="amount", choices=[],
+             view=NS(turn=4, stack=[{"name": "Green Sun's Zenith"}]),
+             req=NS(message="Announce the value for {X} (source: Green Sun's Zenith)", legal=NS()))
+    assert A.answer(spec, ctx) == [{"amount": 2}]
+    ctx.view.turn = 5
+    assert A.answer(spec, ctx) == []

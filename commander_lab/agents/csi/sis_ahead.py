@@ -136,6 +136,8 @@ def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:
         action = win_loops.action(ctx, act)
     if action is None:
         return []
+    if act.kind == "land":
+        action.pop("auto_tap", None)
     act.done.clear()
     memory(ctx).update(act=act, sig=_sig(pos))
     ctx.memory.__dict__["csi_pool_items"] = ((ctx.view.turn, ctx.view.step, ctx.view.me.name), pos.items)
@@ -163,14 +165,21 @@ def _direct(ctx: Context, pos: Any, act: Any, taps: list) -> tuple[dict, list] |
     others = [str(p.id) for p in pos.bf if str(p.id) not in taps]
     p = resources.pay(cost, resources.read(ctx, exclude=others), resources.floating(ctx), ability=act.kind == "search",
                       legendary="Legendary" in (pos.card(act.name).get("supertypes") or []), any_colour=wild)
-    plan = resources.plan_of(p) if p is not None else None
-    if not plan or {str(t.id) for t, _c in p.taps} != set(taps):
+    if p is None or {str(t.id) for t, _c in p.taps} != set(taps):
+        return None
+    # what makes one colour is tapped first and what asks for a colour last: the engine names that colour by what is still owed
+    # (tr-r11b fresh-01: Starting Town, then Otawara, for {1}{R}: the Town's mana paid the {1} and the {U} not the {R})
+    order = sorted(range(len(p.taps)), key=lambda i: (p.taps[i][0].sac, p.taps[i][0].prompt, len(p.taps[i][0].colours)))
+    colours = [p.taps[i][1] for i in order if p.taps[i][0].prompt and p.taps[i][1]]
+    p.taps = [p.taps[i] for i in order]
+    plan = resources.plan_of(p)
+    if not plan:
         return None
     bad = (ctx.memory.__dict__.get("sisay_dev") or {}).get("bad_plans") or []
     action = win_loops.action(ctx, act)
     if action is None or plan in bad:
         return None
-    return {"choice": action["choice"], "mana_plan": plan}, list(p.colours)
+    return {"choice": action["choice"], "mana_plan": plan}, colours
 
 
 def _land_first(ch: win_chain.Chain, line: list) -> list:
