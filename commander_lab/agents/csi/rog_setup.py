@@ -1424,10 +1424,11 @@ def _as_step(b: Any, m: Move, pos: Any) -> Any:
     else:
         c = b.castable(m.name)
     if c is None and m.kind in ("cast", "tutor", "snap", "bestow") and m.pay is not None:
-        # payable and not listed: the engine does not count what Kinnan adds to a tap (tr-r10f seen-10: Spellseeker's {U}{U} for Snap).
+        # payable and not listed: the engine does not count what Kinnan adds to a tap (tr-r10f seen-10: Spellseeker's {U}{U} for Snap), nor what
+        # Badgermole Cub adds (tr-tryrog-31 fresh-08: Flesh Duplicate off two earthbent lands, two Cubs).
         # Its mana floats first, and the spell is listed once the pool holds it
         f = next(((src, colour, e) for (src, colour), e in zip(m.pay.taps, m.pay.entries)
-                  if not (src.cost.total or src.life or src.sac or src.spend) and src.extra), None)
+                  if not (src.cost.total or src.life or src.sac or src.spend) and (src.extra or src.plus)), None)
         if f is not None:
             src, colour, entry = f
             return _float_step(b, src.key, entry, colour if colour in src.colours else sorted(src.colours)[0], f"{m.name}, which is not listed")

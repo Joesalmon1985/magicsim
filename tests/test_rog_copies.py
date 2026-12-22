@@ -142,3 +142,17 @@ def test_an_earthbent_land_is_still_a_land():
     view = SimpleNamespace(me=SimpleNamespace(battlefield=[tower, cub]))
     correct_view(SimpleNamespace(view=view))
     assert tower.is_land and tower.is_creature and not cub.is_land
+
+
+def test_a_spell_only_the_cubs_mana_pays_for_is_floated_first():
+    # tr-tryrog-31: two earthbent lands with two Cubs pay for Flesh Duplicate, the engine counts two mana and does not list it
+    name, d = play("r31-fresh-08-52")[0]
+    assert str(d.params["choice"]).startswith("mana:") and "Flesh Duplicate, which is not listed" in d.rationale
+    row = copy.deepcopy(ROWS["r31-fresh-08-52"][0])
+    me = next(p for p in row["observation"]["board"] if p.get("is_you"))
+    next(p for p in me["battlefield"] if p["name"] == "Command Tower")["tapped"] = True      # three mana, and no {G}{G} left for Invasion
+    ROWS["tmp"] = [row]
+    try:
+        assert "Flesh Duplicate, which is not listed" not in play("tmp")[0][1].rationale
+    finally:
+        del ROWS["tmp"]
