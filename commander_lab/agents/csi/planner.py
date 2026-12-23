@@ -582,6 +582,23 @@ class Valuer:
             acts = (*acts[:-1], Act("cast", LED), acts[-1])      # it has to be in play when Ad Nauseam is on the stack
         return replace(r, risk=round(1.0 - p[0] * (1.0 - s.risk), 3), acts=acts, sequence=tuple(a.label() for a in acts))
 
+    def dug_value(self, s: AState, a: Act, val: Valuation) -> Valuation:
+        """``val``, Ad Nauseam cast from `s`, at the odds its cards really have: the plays before it are worth what it wins by those
+        (`_dug`), so the cast has to be too. (tr-r15 ia-fresh-05 rows 148-160: a fetch, Borne Upon a Wind and Dark Ritual were
+        bought for an Ad Nauseam that won three times in four; cast, it read 7% by the formula, and was vetoed.) A win better
+        waited for (`_better_later`) stays at the formula's."""
+        x = bf_dig.on_the_stack(s, (a,), self.catalogue, apply) if LED not in s.hand else None      # the Diamond goes first
+        p = self.dig_chance(x) if x is not None else None
+        if p is None or p[0] <= 0.0:
+            return val
+        w = SearchResult(won="ad_nauseam", risk=round(1.0 - p[0] * (1.0 - s.risk), 3),
+                         fail_next=val.win_now.fail_next if val.win_now.won else val.p_next)
+        if w.risk > RISKY and self._better_later(s, w):
+            return val
+        fail = w.risk * w.fail_next
+        return Valuation(self.p.win_now * (1.0 - w.risk) + self.p.win_next * fail, w, round(1.0 - w.risk + fail, 3), 0.0,
+                         {"win": w.won, "sequence": [], "risk": w.risk})
+
     def dig_chance(self, x: AState) -> tuple[float, str] | None:
         """The chance that Ad Nauseam, on the stack in `x`, wins this turn, and the colour to crack Lion's Eye Diamond for
         ('' for none). Asked once for what decides it: the mana left, the life, the pieces held. None when this decision has

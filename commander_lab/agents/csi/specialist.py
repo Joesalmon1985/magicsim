@@ -2736,6 +2736,8 @@ class CsiSpecialist(Specialist):
                 val = _pile_worth(V, *piles[id(nxt)], cat, horizon)[0]
             else:
                 val = self._without_long_shot(V, nxt, V.value(nxt, horizon=horizon), a, horizon)
+                if _speculative_nauseam(a) and not s.deck and not stack and s.my_turn and s.sorcery:
+                    val = V.dug_value(s, a, val)
             valued.append((i, c, a, nxt, val, val.value))
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)
