@@ -27,7 +27,8 @@ COMMANDER_FREE = ("Fierce Guardianship", "Deflecting Swat")
 SHIELDS = frozenset({"Voice of Victory", "Grand Abolisher", "Myrel, Shield of Argive", "Dosan the Falling Leaf"})
 # answers to a creature (pod round 1: most losses were combat: an 18-creature Kinnan swing, RogThras's squirrels)
 COMBAT_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Pongify", "Dismember",
-                  "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization")
+                  "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization",
+                  "Snuff Out", "Deadly Rollick")
 # one-turn protection SPELLS (a shield for the turn it is cast, not a permanent like SHIELDS): cast before an all-in win
 # so no response comes (bf9e BlueFarm2 T6, 19 Dec: Underworld Breach cast with Silence in hand, Pact of Negation on it).
 # Silence: opponents can't cast spells this turn. Veil of Summer: our spells can't be countered by blue or black
@@ -36,7 +37,7 @@ PROTECT_SPELLS = frozenset({"Silence", "Veil of Summer"})
 ALL_IN_LINES = ("oracle", "consultation", "pact", "tainted")      # a failed attempt exiles the library: no retry
 # What stops a spell on the stack: the one table for our answers and for what an opponent answers us with
 # (tests/test_counter_table.py reads every card's own words against it). Which spells it can target, by card type; "any" = every
-# spell; "mv1" = mana value 1; "blue" = blue spell. A counter, an exile, a theft (Commandeer) and a return to the hand alike
+# spell; "mv1", "mv2" = that mana value; "blue" = blue spell. A counter, an exile, a theft (Commandeer) and a return to the hand alike
 COUNTERS: dict[str, tuple[str, ...]] = {
     "Force of Will": ("any",), "Pact of Negation": ("any",), "Mindbreak Trap": ("any",),
     "Force of Negation": ("noncreature",), "Fierce Guardianship": ("noncreature",),
@@ -44,7 +45,12 @@ COUNTERS: dict[str, tuple[str, ...]] = {
     "Dispel": ("Instant",), "Mental Misstep": ("mv1",), "Red Elemental Blast": ("blue",),
     "An Offer You Can't Refuse": ("noncreature",), "Mana Drain": ("any",), "Counterspell": ("any",),
     "Flare of Denial": ("any",), "Commandeer": ("noncreature",), "Louisoix's Sacrifice": ("noncreature",), "Sink into Stupor": ("any",),
+    "Daze": ("any",), "Pyroblast": ("blue",), "Spell Snare": ("mv2",), "Strix Serenade": ("Artifact", "Creature", "Planeswalker"),
 }
+# what stops an activated or triggered ability on the stack: no spell for a card that is not in COUNTERS as well
+ABILITY_COUNTERS = frozenset({"Trickbind", "Louisoix's Sacrifice"})
+# cast for a land of ours instead of its mana cost: (the type it returns)
+LAND_COST = {"Daze": "Island"}
 # creatures that do it as they enter: cast as a body too, so never read as interaction in a goldfish game
 COUNTER_BODIES: dict[str, tuple[str, ...]] = {"Ertai Resurrected": ("any",), "Subtlety": ("Creature", "Planeswalker")}
 # a new target for a spell that has one
@@ -84,7 +90,7 @@ def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
             return True
         if k == "noncreature" and "Creature" not in types:
             return True
-        if k == "mv1" and int((card or {}).get("mana_value") or 0) == 1:
+        if k.startswith("mv") and card and int(card.get("mana_value") or 0) == int(k[2:]):
             return True
         if k == "blue" and "U" in str((card or {}).get("mana_cost") or ""):      # its colour, not its identity: Sisay is white
             return True

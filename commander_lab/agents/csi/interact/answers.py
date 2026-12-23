@@ -6,25 +6,49 @@ import re
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import (COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LIBRARY_EXILERS, ORACLE, SHIELDS,
-                         can_counter, combo_lines, stops_spells)
+from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST,
+                         LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
 
 PRICE = 0.5                      # the pressure an answer of ours that hits nearly everything is worth
-NARROW = {"mv1": 0.15, "Instant": 0.3, "blue": 0.3}      # one that hits little finds few better targets later
+NARROW = {"mv1": 0.15, "mv2": 0.2, "Instant": 0.3, "blue": 0.3}      # one that hits little finds few better targets later
 PITCHED = 0.25                   # each further card it takes from our hand
+LAND = 0.25                      # a land it returns to our hand: its mana now and a land drop later
 GIFT = 0.25                      # two Treasures for the caster (An Offer You Can't Refuse)
 UPKEEP = 0.5                     # Pact of Negation: most of the next turn's mana
 # how an answer is paid, best first: free alternatives keep the mana a verified win still needs (Pact of Negation's
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
-_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "evoke": 4, "free": 4, "mana": 5}
+_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "land": 4, "pitch": 4, "evoke": 4, "free": 4, "mana": 5}
 
 
 def _text(cat: Any, item: dict) -> str:
     return " ".join(str(r) for r in ((cat or {}).get(str(item.get("name"))) or {}).get("rules") or []).lower().replace("\u2019", "'")
+
+
+def is_counter(name: str, catalogue: Any) -> bool:
+    """A cast that answers a spell or an ability on the stack: by our table, or by the frozen roles for a card it does not hold."""
+    from ...competitive.roles import role_of
+    return name in COUNTERS or name in COUNTER_BODIES or name in ABILITY_COUNTERS or role_of(name, catalogue).adviser == "counterspell"
+
+
+def applies(ctx: Any, name: str, item: dict) -> bool:
+    """The counter can be aimed at the stack item: the table's scopes, since the frozen roles take a card they do not list for one that
+    hits every spell (Spell Snare, Pyroblast)."""
+    from ...competitive.specialists import counter_applies
+    if item.get("ability_text"):
+        return name in ABILITY_COUNTERS
+    if name in COUNTERS or name in COUNTER_BODIES:
+        return can_counter(name, str(item.get("name")), getattr(ctx, "catalogue", None))
+    return name not in ABILITY_COUNTERS and counter_applies(ctx, name, item)
+
+
+def spare_land(view: Any, name: str) -> bool:
+    """A land of ours pays for the answer (Daze returns an Island)."""
+    kind = LAND_COST.get(name)
+    return kind is not None and any(kind in ((p.card or {}).get("subtypes") or []) for p in view.me.battlefield)
 
 
 def free_now(ctx: Any, name: str) -> bool:
@@ -35,6 +59,8 @@ def free_now(ctx: Any, name: str) -> bool:
         return any(p.is_commander for p in ctx.view.me.battlefield)
     if how == "phyrexian":
         return ctx.view.me.life > 10
+    if spare_land(ctx.view, name):
+        return True
     blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or []))
     return how == "pact" or how == "pitch" and blue >= 1 or how == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn \
         or how == "pitch2" and blue >= 2
@@ -49,7 +75,7 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
     win completes this turn or its upkeep is payable now (the competitive rule)."""
     from ...competitive.mana import parse_cost
     from ...competitive.roles import role_of
-    from ...competitive.specialists import counter_applies, counter_castable
+    from ...competitive.specialists import counter_castable
     st = getattr(ctx, "cedh", None)
     if st is None:
         return []
@@ -60,8 +86,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
             continue
         cn = str(c.get("name") or "")
         role = role_of(cn, cat)
-        if role.adviser == "counterspell":
-            if not counter_applies(ctx, cn, item) or "spell can't be countered" in _text(cat, item) \
+        if is_counter(cn, cat):
+            if not applies(ctx, cn, item) or not item.get("ability_text") and "spell can't be countered" in _text(cat, item) \
                     and not can_counter(cn, str(item.get("name")), cat):
                 continue
         elif role.adviser == "redirect":
@@ -70,6 +96,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         else:
             continue
         ok, how = counter_castable(ctx, st, cn)
+        if spare_land(ctx.view, cn):
+            ok, how = True, "land"          # payable with mana too: the prompt that follows takes the land
         if not ok and role.get("free") == "trap":
             ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
         if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and "U" in ((h.card or {}).get("color_identity") or []) and not h.is_land for h in ctx.view.hand):
@@ -90,8 +118,10 @@ def price(name: str, how: str, rules: str = "") -> float:
     """What spending this answer costs us, in the clock's pressure: what it could still stop, and what else is paid for it."""
     kinds = COUNTERS.get(name) or COUNTER_BODIES.get(name) or ()
     narrow = [NARROW[k] for k in kinds if k in NARROW]
+    if not kinds and name in ABILITY_COUNTERS:
+        narrow = [NARROW["Instant"]]
     cards = 2 if "exile two blue cards" in rules else 1 if "exile a blue card" in rules else 0
-    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke")) + UPKEEP * (how == "pact") \
+    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke")) + UPKEEP * (how == "pact") + LAND * (how == "land") \
         + GIFT * ("its controller creates two treasure" in rules)
 
 
@@ -114,7 +144,7 @@ def tax_share(ctx: Any, name: str, item: dict) -> float:
 
 
 def held_answers(view: Any) -> list[str]:
-    return sorted({h.name for h in view.hand if stops_spells(h.name) or h.name in ENGINE_ANSWERS
+    return sorted({h.name for h in view.hand if stops_spells(h.name) or h.name in ABILITY_COUNTERS or h.name in ENGINE_ANSWERS
                    or h.name in COMMANDER_FREE or h.name in COMBAT_ANSWERS})
 
 
@@ -129,6 +159,8 @@ def mana_answers(view: Any) -> list[str]:
         p.name in (view.me.commanders or []) for p in view.me.battlefield)
     out = []
     for n in held_answers(view):
+        if spare_land(view, n):
+            continue                  # it needs none itself, and only taxes: the others may still want theirs
         if n in FREE_ANSWERS and n != TRAP or (n in COMMANDER_FREE and commander_out):
             return []                 # a free answer is held: no mana needs keeping
         if sum(1 for x in names if x != n and _blue(x, view)) >= {"Force of Will": 1, "Commandeer": 2}.get(n, 99):
@@ -450,14 +482,13 @@ class Answers:
         (a 'target' feature: the stack specialist, the protect / stop-win experts), else the defended threat, else
         the topmost opposing spell the card can answer. Seat-visible stack only; kept for this turn."""
         from ...competitive.roles import role_of
-        from ...competitive.specialists import counter_applies
         mem = ctx.memory.__dict__
         ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
         if ch is None or ch.get("action") != "cast":
             return
         card = str(ch.get("name") or "")
         role = role_of(card, ctx.catalogue)
-        if role.adviser not in ("counterspell", "redirect"):
+        if role.adviser != "redirect" and not is_counter(card, ctx.catalogue):
             return
         stack = list(ctx.view.stack or [])          # top last
         theirs = [it for it in stack if not _ours_item(ctx, it)]
@@ -483,7 +514,7 @@ class Answers:
         if target is None and not named:
             redirect = role.adviser == "redirect"
             target = next((it for it in reversed(theirs) if (len(it.get("targets") or []) == 1 if redirect
-                                                             else counter_applies(ctx, card, it))), None)
+                                                             else applies(ctx, card, it))), None)
         if target is None:
             mem.pop("csi_answer_intent", None)
             return

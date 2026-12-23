@@ -26,7 +26,7 @@ HOLDS_US = 0.5              # a permanent whose rules stop us from playing
 PING_MORE = 0.5             # the chance a repeated trigger comes once more this turn; PING_RUN once it has already come again
 PING_RUN = 0.8
 
-KINDS = r"nonland permanents?|permanents?|artifacts?|creatures?|enchantments?|planeswalkers?|lands?|nonbasic lands?|blue permanents?"
+KINDS = r"nonland permanents?|permanents?|artifacts?|creatures?|nonblack creatures?|enchantments?|planeswalkers?|lands?|nonbasic lands?|blue permanents?"
 TARGET = re.compile(r"\b(destroy|exile|return|gain control of|exchange control of [^.]*? and) (?:up to (?:one|two) )?(?:another )?target (?:spell or )?"
                     rf"((?:{KINDS}|,|\bor\b|\s)+)")
 DAMAGE = re.compile(r"deals (\d+) damage to (?:any target|up to one target creature|target creature)")
@@ -93,6 +93,8 @@ def may_hit(e: Effect, p: Any) -> bool:
     if e.damage:
         return p.is_creature and int(p.toughness or 0) <= e.damage
     if "blue" in e.kinds and "U" not in str(card.get("mana_cost") or ""):
+        return False
+    if "nonblack" in e.kinds and "B" in str(card.get("mana_cost") or ""):
         return False
     if "nonland" in e.kinds:
         return not p.is_land

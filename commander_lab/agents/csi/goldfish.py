@@ -58,6 +58,7 @@ SUPPLEMENT = frozenset({
     "Gilded Drake", "Touch the Spirit Realm", "Legolas's Quick Reflexes", "Silence", "Deafening Silence", "Lavinia, Azorius Renegade",
     "Teferi, Time Raveler", "Spellskite", "Sink into Stupor", "Snap", "This Town Ain't Big Enough",
     "Redirect Lightning", "Flare of Denial", "Louisoix's Sacrifice", "Dispel",
+    "Extirpate",                  # takes a card out of a graveyard: an opponent's
     "Mnemonic Betrayal",          # casts opponents' graveyards (tr-r02 gf g06-a8d6 row 116)
 })
 # a rec from one of these on the same action means a line step (a verified win or loop), not interaction: 'stack'
@@ -70,9 +71,9 @@ ACTIONS = ("cast", "activate")
 @lru_cache(maxsize=1)
 def interaction_cards() -> frozenset[str]:
     from ..staple import build_registry
-    from .cardfacts import COMBAT_ANSWERS, COUNTERS, ENGINE_ANSWERS
+    from .cardfacts import ABILITY_COUNTERS, COMBAT_ANSWERS, COUNTERS, ENGINE_ANSWERS
     from .knowledge import table
-    names: set[str] = set(SUPPLEMENT) | set(COUNTERS) | set(COMBAT_ANSWERS) | set(ENGINE_ANSWERS)
+    names: set[str] = set(SUPPLEMENT) | set(COUNTERS) | set(ABILITY_COUNTERS) | set(COMBAT_ANSWERS) | set(ENGINE_ANSWERS)
     reg = build_registry()
     for n in reg.names():
         r = reg.registration(n)

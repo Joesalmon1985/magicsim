@@ -65,7 +65,9 @@ first; else the answers wait (`Protection.covered_vetoes`, level 4) and a commit
 theirs, else one whose loss costs nothing, such as the redirect itself.
 
 **What stops a spell.** One table (`cardfacts.COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`) for our answers and for what opponents answer
-us with, checked against every card's own words (`tests/test_counter_table.py`).
+us with, checked against every card's own words (`tests/test_counter_table.py`). The table decides what an answer can be aimed at;
+the frozen roles are asked only about cards it does not hold. `ABILITY_COUNTERS` (Trickbind, Louisoix's Sacrifice) stop an ability,
+`LAND_COST` names an answer paid with a land of ours (Daze: its price has the Island in it).
 
 **Which spell to answer.** The clock is read twice, with the spell resolved and with it countered; the difference in pressure is what
 an answer buys. A search brings the card of its caster's choice, cards drawn make the pieces likelier, mana alone counts half (a search may bring mana instead). A spell
