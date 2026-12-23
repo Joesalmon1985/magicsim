@@ -32,8 +32,9 @@ from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, 
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
 from . import coordinator
-from .arbiter import arbitrate_levels, decided_level
+from .arbiter import decided_level
 from .context import StrategicContext, build_context
+from .controller import Controller, add_record
 from .knowledge import knowledge
 from .planner import Params, Valuer
 from .resources import own_haste
@@ -141,6 +142,8 @@ class CsiPlayer(CompetitivePlayer):
         self.dev_planned: tuple | None = None
         from .metrics import M0
         self.m0 = M0()                            # M0 counters (metrics.py), csi_stats['m0'] at game end
+        self.controller = Controller()            # which part acts: winning, developing, interacting (controller.py)
+        self.csi_stats["controller"] = self.controller.stats
 
     def describe(self) -> dict[str, Any]:
         d = super().describe()
@@ -425,7 +428,7 @@ class CsiPlayer(CompetitivePlayer):
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
-        verdict = arbitrate_levels(recs, weights, req.legal)
+        verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
         if verdict.fallback or kind == "unknown":
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
         try:
@@ -568,9 +571,10 @@ class CsiPlayer(CompetitivePlayer):
                 extra = json.dumps(m0rec, separators=(",", ":"), default=str)
                 if len(plan_json) + len(extra) + 6 <= 24000:
                     plan_json = plan_json[:-1] + (',' if len(plan_json) > 2 else '') + '"m0":' + extra + "}"
+        plan_json = add_record(plan_json[:24000], choice)
         return Decision(params=verdict.action, source=source, rationale=f"{tag}{verdict.lead}: {verdict.reason}"[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
-                        plan=plan_json[:24000])
+                        plan=plan_json)
 
     # -- the committed win (coordinator.win_step, win_search.py, win_exec.py) --------------------------------------------
     @property
@@ -725,7 +729,8 @@ class CsiPlayer(CompetitivePlayer):
                 details["m0"] = rec
         return Decision(params=action, source=SOURCE, rationale=(("[set-up] " if "committed set-up" in why else "[win] ") + why)[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
-                        plan=json.dumps(details, separators=(",", ":"), default=str)[:24000])
+                        plan=add_record(json.dumps(details, separators=(",", ":"), default=str)[:24000],
+                                        self.controller.committed(action, why)))
 
     @staticmethod
     def _retry_payment(ctx: Context, action: dict[str, Any]) -> dict[str, Any] | None:
