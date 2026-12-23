@@ -57,7 +57,7 @@ def load_catalogue() -> Catalogue:
 
 def line_cards() -> dict[str, set[str]]:
     """deck -> every card of a winning or engine line in data/cedh/lines.toml (pieces, outlets, cards its steps cast)."""
-    with open(interaction._LINES, "rb") as f:
+    with open(HERE.parent / "data" / "cedh" / "lines.toml", "rb") as f:
         data = tomllib.load(f)
     out: dict[str, set[str]] = collections.defaultdict(set)
     for ln in data.get("lines", []):
