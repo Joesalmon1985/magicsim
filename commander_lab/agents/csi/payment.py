@@ -222,7 +222,7 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` for a spell, replaced when it cannot pay it: it taps mana that is not for this spell (Shang-Chi's, tr-r11 fresh-12;
     Cavern of Souls' for a sorcery, tr-r13 gf-fresh-04), or as many units as the cost has and not its colours (Mox Amber read as
     any colour, Starting Town's {C} ability for {U}: tr-r13 ia-fresh-05, one spell undone eight times). Without a plan, one is made while a
-    source stands untapped whose mana is not for this spell, or the cost names a colour: the engine's own payment takes the sources as
+    source stands untapped whose mana is not for this spell, or the cost names a colour and more: the engine's own payment takes the sources as
     they come (Starting Town for the {2} of {2}{W} beside Mana Vault). None when nothing pays it exactly."""
     from . import resources
     sent = spell_sent(ctx, action)
@@ -258,8 +258,8 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
             k = resources.parse(cost)
             if len(units) < k.total or resources.pay_units(units, k.pips, k.generic) is not None:
                 return plan                             # the bridge pays what a short plan leaves
-    elif not barred and not c.pips:
-        return None
+    elif not barred and (not c.pips or c.total < 2):
+        return None                                     # one mana: whatever the engine takes pays it
     p = _pay(ctx, cost, legal, pool)
     new = _written(ctx, p) if p is not None else None
     return new or (None if wrong else plan)
@@ -371,7 +371,7 @@ def ability_payment(ctx: Any, cost: str, payer: Any) -> str | None:
     whatever is owed first (tr-r13b ia-seen-04: Tundra tapped for {W} with 77 white floating, and the {R} was not there)."""
     from . import resources
     c = parse_cost(cost)
-    if c.x or c.phyrexian or not c.pips or any(p.name == CAULDRON for p in ctx.view.me.battlefield):
+    if c.x or c.phyrexian or not c.pips or c.total < 2 or any(p.name == CAULDRON for p in ctx.view.me.battlefield):
         return None
     return resources.explicit_plan(ctx, cost, exclude=[str(payer.id)], ability=True, creature_ability=bool(getattr(payer, "is_creature", False)),
                                    with_pool=True)

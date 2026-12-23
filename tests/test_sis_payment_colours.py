@@ -151,3 +151,8 @@ def test_sisays_tax_is_the_engines_count_and_a_countered_cast_adds_to_it():
     assert cost(["Commander 1 time played from the command zone."]) == "{2}{2}{W}" == cost()
     assert cost(stack=[dict(spell[0], ability_text="search")]) == "{2}{2}{W}"
     assert cost(stack=spell) == cost(stack=spell) == cost() == "{4}{2}{W}"          # countered
+
+
+def test_one_mana_is_left_to_the_engine(monkeypatch):
+    assert _asked(monkeypatch, "f5-89", {"choice": "p82"}, None) is None            # Deathrite Shaman, {B/G}
+    assert _asked(monkeypatch, "f5-89", {"choice": "p10"}, None) == "p36,p37:1"
