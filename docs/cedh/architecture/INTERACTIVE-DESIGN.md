@@ -24,6 +24,7 @@ master controller that balances which aspect is in charge at any point.
 | `aim.py` | where our removal, bounce, theft and damage go, and an instant answer kept while nothing it can hit matters |
 | `resolve.py` | what a spell on the stack brings its caster when it resolves, in the clock's pressure |
 | `counters.py` | which of those spells is worth an answer, and which answer |
+| `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `locks.py` | what a lock on the table costs a spell of ours |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
 | `answers.py` | which card stops a win, and its target |
@@ -65,6 +66,11 @@ a spell that wins as it resolves while an opponent could counter our first. An a
 **One spell a turn.** Deafening Silence taxes nothing: its price is the turn's one noncreature spell, which goes to the one that
 brings our win nearest. While a line of ours runs (`coordinator.live_step`) it is the line's own: an answer takes it only when a spell
 of ours or a piece is aimed at, or against a spell that wins as it resolves.
+
+**Fetching an answer.** When the clock has an opponent winning on their next turn and nothing in our hand moves that, a search that
+puts a card into the hand now takes the answer that does, if it can be paid from what is left. It must buy more turns, until anybody
+wins, than our own plan loses without the piece. Not when we win this turn: verified, or our own line in play or payable with the piece.
+A committed plan or set-up of ours is not interrupted.
 
 What it does not see: cards an opponent has shown and still holds, tax on commanders already recast, and a win from the hand
 (Thassa's Oracle with Demonic Consultation shows as a waiting time only). What wins at once still goes by `threats.py`.

@@ -8,6 +8,7 @@
   counters.py  which of those spells is worth an answer of ours, and which answer
   aim.py       our removal, bounce, theft and damage at what slows the nearest win the most, or kept for it
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
+  fetch.py     a search of ours that brings an answer instead of a piece
   locks.py     what a lock on the table costs a spell of ours
   hold.py      keeping an answer payable, and answers not worth what they cost
 
@@ -25,6 +26,7 @@ from . import clock
 from .aim import Aiming
 from .answers import Answers, answer_options
 from .counters import Countering
+from .fetch import Fetching
 from .hold import Holding
 from .locks import Locks
 from .protect import Protection
@@ -32,7 +34,7 @@ from .protect import Protection
 PART = "interact"
 
 
-class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, NoInteraction):
+class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, Fetching, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):
