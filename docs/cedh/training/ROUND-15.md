@@ -37,8 +37,8 @@ loss, open.
 
 | game | seat | what was there | state |
 |---|---|---|---|
-| gf-fresh-01 | Blue Farm | certain: round 12 instead of 15; Gifts Ungiven was paid with the wrong lands, leaving Underworld Breach uncastable | open |
-| gf-fresh-06 | Blue Farm | near certain: turn 13 instead of 19; Necropotence vetoed as if the skipped draw lost the tutored card (it takes it at the end step) | open |
+| gf-fresh-01 | Blue Farm | certain: round 12 instead of 15; Gifts Ungiven was paid with the wrong lands, leaving Underworld Breach uncastable | payment fixed in `e0c21b1`; replayed: Kinnan still wins on turn 15 (below) |
+| gf-fresh-06 | Blue Farm | near certain: turn 13 instead of 19; Necropotence vetoed as if the skipped draw lost the tutored card (it takes it at the end step) | `ed33dfa`; replayed: Blue Farm wins on turn 13 |
 | gf-fresh-06 | Kinnan | certain: turn 16 instead of 19; Hullbreaker Horror, a mana rock and Valley Floodcaller under Enduring Vitality loop | `ef2162d`; replayed: Kinnan wins on turn 16 (RogThras had won on 19) |
 
 gf-fresh-02 to -05: nothing found. The reviewers' search also missed RogThras's own winning line in gf-fresh-06: a "none" from the search alone is weak.
@@ -55,3 +55,27 @@ gf-fresh-02 to -05: nothing found. The reviewers' search also missed RogThras's 
 
 Fixes committed after this build (`f3f0684`, `ef2162d`, `2c7e097`, `5bfc3b3`, `dc49c94`, `e7ef1c9`, `d551cec`, `d45f6ce`, `0ed1aff`, `4a9a7e5`, `c0f96b9`)
 have not been played in a round; `ef2162d`, `dc49c94`, `5bfc3b3` and `2c7e097` have been checked by replaying the two games above.
+
+## Replays of this round (23 Dec, evening)
+
+**tr-r15b, all 24 deals on `1929ea5`:** 24 of 24 finished (23 in the round). Goldfish: mean winning round 3.50 (3.58); only gf-fresh-06 changed.
+Interactive: mean 5.58 over 12 games (4.82 over 11); wins Blue Farm 3, Kinnan 3, RogThras 4, Sisay 2 (before 3, 3, 2, 3); 11 of 12 deals went
+another way. Longer interactive games are partly better defence and partly new faults, so this is not a clear gain.
+
+**tr-r15c, the 12 goldfish deals on `6fba990`:** 11 end as in tr-r15b; gf-fresh-06 is Blue Farm's on turn 13. In gf-fresh-01 Blue Farm takes a
+better Intuition pile and is handed the one card that does not help; it could then have cast Cabal Ritual before Gifts Ungiven (open).
+
+Faults the reviews of tr-r15b found (verdicts in `runs/tr-r15b/verdicts/`, not in the repository):
+
+| fault | state |
+|---|---|
+| Sisay's search is not tried again after its payment was undone (ia-fresh-02; our own regression from `c0f96b9`) | `ba5e218`, recorded rows only |
+| Sisay misses Cradle, Emiel and Derevi into Mount Doom (ia-fresh-02) | `137ac7d`, recorded rows only |
+| Kinnan sees no win through Orcish Bowmasters (ia-seen-01) | won in the engine from that position; not committed |
+| Sisay leaves a committed win after Pact of Negation (ia-seen-01); an ability named by the plan is not the one picked (Treasure Vault) | written, not committed |
+| Spells that help their target used on an opponent (Quick Reflexes, Snap); own win attempts not protected (Flusterstorm, Flare of Duplication) | in progress |
+| Silence held and not cast (ia-seen-06); Fierce Guardianship spent on a turn-2 Grim Monolith (ia-fresh-05) | open |
+| Wheel of Fortune refills opponents (ia-seen-03) | written, not committed |
+| Payments that waste or miscolour sources; Deflecting Swat paid for when it is free (ia-fresh-02, -04) | in progress |
+
+Sisay's slowest choices took 8 to 24 s in tr-r15c against 7 to 14 s in tr-r15b on a busy machine; `86269e8` came after it. Being timed.
