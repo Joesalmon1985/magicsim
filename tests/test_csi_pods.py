@@ -70,7 +70,10 @@ def test_deafening_silence_allows_one_noncreature_spell_a_turn():
     a = kinnan_agent(seat=1)
     a.memory.__dict__["csi_noncreature"] = (r["turn"], 1)
     d = a.decide(req)
-    assert "Nature's Rhythm" not in d.rationale, d.rationale
+    # the plan may name it for the next turn, when one is allowed again; now nothing but a creature is cast
+    now = next((c for c in req.legal.choices if str(c.get("id")) == str(d.params.get("choice"))), None)
+    assert now is None or now.get("action") != "cast" or "Creature" in a.catalogue.get(now["name"])["types"], d.rationale
+    assert "Nature's Rhythm" not in d.rationale or "the next turn wins" in d.rationale, d.rationale
     c = a.csi_last
     assert c is None or c.state.noncreature_left == 0
 
