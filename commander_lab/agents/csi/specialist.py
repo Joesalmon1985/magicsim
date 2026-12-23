@@ -1024,6 +1024,40 @@ class CsiSpecialist(Specialist):
             return parse(win_search.cost_of(pos, n)).total if pos.card(n) else None
         return coordinator.reserve_vetoes(ctx, pos, self.rec, price)
 
+    def _last_life_guard(self, ctx: Context) -> list[Recommendation]:
+        """Our last life pays for nothing, in every deck: a spell only pain lands could pay for at that price, and what costs or
+        loses us as much life as we have (a fetch land, Vampiric Tutor). A mana ability's damage is there before anything it pays
+        for (tr-r13b ia-seen-04 row 193: at 1 life Kraum was cast with all five lands, Mana Confluence among them)."""
+        from . import payment, resources
+        life = int(ctx.view.me.life)
+        if life <= 0 or life > 10:
+            return []
+        out, pool, never = [], None, "takes our last life"
+        for c in ctx.choices:
+            if c.get("action") not in ("cast", "activate", "commander", "land", "escape"):
+                continue
+            name = _name(c)
+            rules = [str(r) for r in payment._card(ctx, name).get("rules") or c.get("rules") or []]
+            # what a permanent may ask later is no price of casting it
+            effect = rules if c.get("action") == "cast" and card_types(name, ctx.catalogue) & {"Instant", "Sorcery"} else []
+            what = " ".join(effect if c.get("action") == "cast" else [str(t) for t in c.get("playable_abilities") or []]).lower()
+            price = max((int(a or b) for a, b in re.findall(r"(?<!may )(?<!unless you )pay (\d+) life|you lose (\d+) life", what)), default=0)
+            why = f"{price} life of the {life} we have" if price >= life else ""
+            sent = payment.spell_sent(ctx, {"choice": choice_key(c)})
+            if not why and sent is not None and sent[1]:
+                k = payment.parse_cost(sent[1])
+                if k.total and not k.x and not k.phyrexian and not re.search(
+                        r"rather than pay|convoke|delve|improvise|affinity|without paying|costs? \{?\w+\}? less", " ".join(rules).lower()):
+                    if pool is None:
+                        pool, have = resources.floating(ctx), resources.read(ctx, hand=True)
+                        pains = sum(s.life for s in have)
+                    if pains >= life and resources.pay(sent[1], [s for s in have if s.name != name], pool, life=life, floor=0) is None \
+                            and resources.pay(sent[1], [s for s in have if s.name != name], pool) is not None:
+                        why = f"only lands that take the {life} life we have left could pay {sent[1]}"
+            if why:
+                out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} {never}: {why}", csi_level=2, any_payment=True))
+        return out
+
     def _cavern_guard(self, ctx: Context) -> list[Recommendation]:
         """A spell whose coloured cost only Cavern of Souls' restricted mana could pay (it pays only for a creature
         spell of the chosen type) is not cast: the payment fails and the engine rolls the cast back (tr-r05 g05-1f51
@@ -1100,7 +1134,7 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._loop_reserve(ctx)
+        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:

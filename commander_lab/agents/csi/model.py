@@ -226,6 +226,15 @@ _PAID: dict = {}
 PAID_MAX = 100_000
 
 
+def _hurts(src: Src, coloured: bool) -> int:
+    """The life one activation takes: Mana Confluence, City of Brass and Ancient Tomb whatever it pays, Starting Town and a pain
+    land only for a colour."""
+    if not src.pain or coloured:
+        return src.pain
+    k = knowledge(src.name)
+    return 0 if k is not None and k.params.get("free_c") else src.pain
+
+
 def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
               prefer: frozenset[str]) -> tuple[tuple[Src, ...], tuple[Src, ...], int, Counter] | None:
     """The payment itself: the sources left, those used, life and pool after it. Reads of `s` only what pay's key names."""
@@ -248,12 +257,13 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
         return False
 
     def activate_for(colours: str) -> bool:
+        nonlocal life
         best = None
         for i, src in enumerate(sources):
             cols = src_colours(src, opp)
             ok = any(can_make(src, c, opp) for c in colours) if colours != "C" else True
-            if not ok or not cols:
-                continue
+            if not ok or not cols or 0 < life <= _hurts(src, colours != "C"):
+                continue                # our last life pays for nothing (tr-r13b ia-seen-04 row 193: Mana Confluence at 1 life)
             # a Rain of Filth sacrifice last: it costs the land (bench rn2: Necropotence sacrificed Volcanic Island and
             # Tundra while Underground Sea and Watery Grave could tap for {B})
             sac = src.name.endswith(SACRIFICE)
@@ -267,11 +277,9 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
             return False
         src = sources.pop(best[1])
         used.append(src)
-        nonlocal life
         cols = src_colours(src, opp)
         colour = next(c for c in colours if c in cols or c == "C") if colours != "C" else ("C" if "C" in cols else cols[0])
-        if colour != "C" and src.pain:
-            life -= src.pain
+        life -= _hurts(src, colours != "C")
         pool[colour] += kn.amount(s, src) if s.deck else src.amount
         if trace is not None:
             trace.append((src.name, colour))
@@ -301,12 +309,16 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
         # generic: the source whose colours matter least (colourless first, then the most flexible amount, then the
         # colours least worth keeping: csi-dev40a g36 paid Diabolic Intent's {1} with Otawara, the only mono-blue
         # source, and Thassa's Oracle then took the last {B} Demonic Consultation needed)
-        i = min(range(len(sources)), key=lambda j: (sources[j].name not in prefer, sources[j].name.endswith(SACRIFICE),
+        left = [j for j in range(len(sources)) if not 0 < life <= _hurts(sources[j], False)]
+        if not left:
+            return None
+        i = min(left, key=lambda j: (sources[j].name not in prefer, sources[j].name.endswith(SACRIFICE),
                                                     src_colours(sources[j], opp) != "C", sources[j].one_shot,
                                                     -sources[j].amount, _keep_worth(src_colours(sources[j], opp)),
                                                     len(src_colours(sources[j], opp))))
         src = sources.pop(i)
         used.append(src)
+        life -= _hurts(src, False)
         made = "C" if "C" in src_colours(src, opp) else src_colours(src, opp)[0]
         pool[made] += kn.amount(s, src) if s.deck else src.amount
         if trace is not None:
@@ -810,6 +822,8 @@ def shuffled(s: AState) -> AState:
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
     nxt = turbo.apply(s, a, catalogue, _apply) if s.kit else _apply(s, a, catalogue)
+    if nxt is not None and nxt.life <= 0 < s.life:
+        return None                     # a fetch land, a tutor's life: it was our last, and no win comes before that
     if nxt is not None and nxt.deck == "kinnan" and not nxt.won:
         # Kinnan's engines: a win once an engine and an outlet are in place, whatever action completed them
         nxt = kn.check_win_cached(nxt, catalogue)
