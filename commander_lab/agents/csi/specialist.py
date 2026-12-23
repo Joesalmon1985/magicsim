@@ -23,7 +23,7 @@ from .cardfacts import LIBRARY_EXILERS
 from .stackread import still_comes
 from .port import NOBODY
 from .knowledge import knowledge
-from . import turbo
+from . import ability_named, turbo
 from . import kinnan as kn
 from . import coordinator
 from .decks import new_deck_of
@@ -168,7 +168,8 @@ def hand_ability_vetoes(ctx: Context, rec: Any) -> list:
 
 
 def note_cast_try(ctx: Context, action: dict) -> None:
-    """The cast sent at this priority decision with its payment, read at the next one (cast_rollback_guard)."""
+    """The cast sent at this priority decision with its payment, read at the next one (cast_rollback_guard); and the ability meant."""
+    ability_named.note(ctx, action)
     ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
     if ch is not None and (ch.get("action") == "cast" or _casts_commander(ch)):
         ctx.memory.__dict__["csi_cast_try"] = (str(ch.get("name")), cast_state(ctx), str(action.get("mana_plan") or ""), choice_key(ch))
@@ -233,6 +234,9 @@ class CsiSpecialist(Specialist):
         kit = turbo.prompt(self, ctx) if ctx.kind in ("choose_ability", "target", "ask") else []
         if kit:
             return kit
+        meant = ability_named.answer(ctx, self.rec)
+        if meant:
+            return meant
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
             from . import payment
             alt = payment.alternative_cost(self, ctx)
@@ -1134,7 +1138,7 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx)
+        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:
