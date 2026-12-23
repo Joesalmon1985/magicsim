@@ -117,5 +117,14 @@ Lim-Dûl's Vault (`csi/vault.py`, shared with RogSi): the pile with the missing 
 only if the life left finds a piece with at least 50%. The engine names the five cards from patch 0022 on; without the names nothing is paid.
 
 Opening hands: one that wins on its first turn stays; then the shared keep rule; then one within four mana of the win stays; a free
-seven with no part of a line, no tutor and no draw engine goes back. On random sevens about two in three go back: not yet measured
-against results.
+seven with no part of a line, no tutor and no draw engine goes back. On random sevens about two in three go back.
+
+Measured on 23 December 2026 (935253c, goldfish, 46 random sevens each played as dealt, no win in ten turns counted as turn 11):
+
+| Hands | Won | Mean turn |
+|---|---|---|
+| kept | 13 of 15 | 6.1 |
+| sent back while it is free | 19 of 31 | 8.1 |
+| any seven: what a free redraw gives | 32 of 46 | 7.4 |
+
+So the rule stays. The 14 hands it would keep if a mulligan cost a card are close (7.8). What a six-card hand is worth is not measured.
