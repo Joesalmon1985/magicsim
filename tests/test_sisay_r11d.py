@@ -172,4 +172,4 @@ def test_the_attack_that_wins_uses_the_creatures_that_can_attack():
     Tender, and Emiel turns the engine after combat. The old plan won a turn later."""
     from tests.test_sisay_development_r4 import _row
     d = ask(_row("0a8b-144"))
-    assert "wins this turn" in d.rationale and "search Emiel the Blessed; attack" in d.rationale
+    assert "kills all but Kinnan this turn" in d.rationale and "search Emiel the Blessed; attack" in d.rationale     # The One Ring is theirs

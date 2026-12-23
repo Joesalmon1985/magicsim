@@ -145,7 +145,7 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
     if line is None or turns is not None and turns < turns_of(line):
         memory(ctx)["line"] = None
         return [], False
-    why = describe(line)
+    why = describe(line, pos.shield)
     if line[0].kind not in win_chain.LATER:
         acts = ch.acts(line) or ch.acts(line[:1])       # an early land is read as tapped by the search: it alone is sent
         out = _send(spec, ctx, pos, acts, why) if acts else []
@@ -317,12 +317,13 @@ def record(line: list) -> dict:
             **({"crack": line[0].name} if line and line[0].kind == "crack" else {})}
 
 
-def describe(line: list) -> str:
+def describe(line: list, shield: Any = ()) -> str:
+    """The line in words. ``shield``: the opponents out of reach this turn (The One Ring): the others die, which is no win yet."""
     n = turns_of(line)
     words = []
     for m in line[:9]:
         words.append("next turn" if m.kind == "turn" else "attack" if m.kind == "attack" else f"{m.kind} {m.name}" + (f" for {m.pick}" if m.pick else ""))
-    return (f"wins in {n} turn(s): " if n else "wins this turn: ") + "; ".join(words) + (" ..." if len(line) > 9 else "")
+    return (f"wins in {n} turn(s): " if n else f"kills all but {' and '.join(sorted(shield))} this turn: " if shield else "wins this turn: ") + "; ".join(words) + (" ..." if len(line) > 9 else "")
 
 
 def upkeep_pay(spec: Any, ctx: Context) -> list:
@@ -344,7 +345,7 @@ def upkeep_pay(spec: Any, ctx: Context) -> list:
     end = next((i for i, m in enumerate(line) if m.kind in win_chain.LATER), len(line))
     if not any(m.kind in ("cast", "search") for m in line[:end]):
         return []
-    return [spec.rec({"choice": "no"}, 460.0, f"sisay dev: the mana is this turn's ({describe(line)})", csi_level=3)]
+    return [spec.rec({"choice": "no"}, 460.0, f"sisay dev: the mana is this turn's ({describe(line, pos.shield)})", csi_level=3)]
 
 
 def answer(spec: Any, ctx: Context) -> list:
@@ -473,7 +474,7 @@ def tutor_pick(spec: Any, ctx: Context) -> list:
         free.memo[("cost", name, x)] = ((), 0)
     line = free.ahead(TURNS, MAX_STATES) or []
     best = next((m.pick for m in line if m.name == name and m.pick in offered), None)
-    why = describe([m for m in line if m.name != name]) if best is not None else ""
+    why = describe([m for m in line if m.name != name], q.shield) if best is not None else ""
     if not why and not onto and pos.goldfish:
         worth = sampled(pos, _worth_finding(ch, offered), top is not None)
         n = min(worth, key=lambda n: (worth[n], ch.price_of(n), n), default=None)

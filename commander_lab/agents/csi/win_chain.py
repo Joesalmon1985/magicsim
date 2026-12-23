@@ -223,12 +223,12 @@ class Info:
             from . import win_loops as L
             base = self.pos.copy()
             base.hand = (imprint,) if imprint else ()
-            q = L.enter(base, name)
+            q = L.enter(base, name, imprint) if L.by_spent(base.card(name)) else L.enter(base, name)
             if q is None:
                 self.next[key] = None
             else:
                 p = q.bf[-1]
-                new = "~" + name
+                new = "~" + p.name                      # a clone is what it copied
                 while any(str(x.id) == new for x in q.bf):
                     new += "'"
                 q.bf = q.bf[:-1] + [replace(p, id=new)]
@@ -667,12 +667,28 @@ class Chain:
     def entering(self, st: State, kind: str, n: str, ups: tuple) -> list:
         u = next((u for u in ups if u.how == "enter"), None)
         picks = [""]
+        if kind == "cast" and self.L.by_spent(self.card(n)):
+            return [m for t, x in [("", 0)] + self.copies(st, n) for m in self.paid_ways(st, Move(kind, n, pick=t, x=x))]
         if kind == "cast" and "exile a nonartifact, nonland card from your hand" in self.text(n):
             picks = [x for x in set(st.hand) if x != n and self.fact(x)[6] and not self.fact(x)[2] & {"Land", "Artifact"}]
             picks = sorted(picks, key=lambda x: (bool(self.fact(x)[0] or self.fact(x)[1] or self.fact(x)[7]), "G" not in self.fact(x)[6], x))[:2]
         elif kind == "cast" and "discard a land card instead" in self.text(n):
             picks = [x for x in sorted(set(st.hand)) if "Land" in self.fact(x)[2]][:1]
         return [m for p in picks for t in (self.targets(st, u, "") or [()]) for m in self.paid_ways(st, Move(kind, n, pick=p, untap=t))]
+
+    def copies(self, st: State, n: str) -> list:
+        """What a clone is worth copying at the least it costs, and at the most we can spend, each with its X: the mana spent
+        must reach the mana value of what it copies."""
+        from . import win_search as W
+        pos, rules = st.info.pos, self.card(n).get("rules")
+        cl = M.clone(rules)
+        worth = {t.name: self.L.value_of(pos, t) for t in W.copy_targets(pos, cl)}
+        base, out = self.price_of(n), []
+        for most in dict.fromkeys((base, st.have())):
+            t = W.best_copy(pos, cl, rules, {k for k, v in worth.items() if v <= most})
+            if t is not None:
+                out.append((t.name, max(0, worth[t.name] - base)))
+        return list(dict.fromkeys(out))
 
     def paid_ways(self, st: State, m: Move) -> list:
         """The big sources last, or first."""
@@ -908,7 +924,7 @@ class Chain:
         if self.fact(m.name)[2] & {"Instant", "Sorcery"}:
             q.tapped = q.tapped - set(m.untap)
             return q
-        if m.pick:
+        if m.pick and not self.L.by_spent(self.card(m.name)):
             if m.pick not in q.hand:
                 return None
             q.hand = _less(q.hand, m.pick)

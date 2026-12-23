@@ -3747,7 +3747,12 @@ def _casts_commander(c: dict) -> bool:
 
 
 def _commander_cost(ctx: Context, name: str) -> str:
-    """The commander's mana cost plus {2} for each time it has left the battlefield this game (commander tax)."""
+    """The commander's mana cost plus {2} for each time it has left the battlefield this game (commander tax); Sisay's by the
+    engine's own count."""
+    from . import sisay_dev
+    if name == sisay_dev.SISAY:
+        n = sisay_dev._sisay_plays(ctx)
+        return ("{%d}" % (2 * n) if n else "") + str(((ctx.catalogue.get(name) if ctx.catalogue else None) or {}).get("mana_cost") or "")
     mem = ctx.memory.__dict__
     seen, tax = mem.setdefault("csi_cmd_seen", set()), mem.setdefault("csi_cmd_tax", {})
     now = {p.name for p in ctx.view.me.battlefield}

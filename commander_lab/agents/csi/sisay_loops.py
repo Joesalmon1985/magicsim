@@ -689,7 +689,7 @@ def _prompts(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendatio
             return None
         return [spec.rec({"amounts": amounts}, 450.0, f"sisay loops: X={total} split, first {''.join(need) or '-'}"
                          f", {eat} black for the generic", csi_level=3)]
-    if ctx.kind == "choose_choice" and mem.get("colours") and ("color of mana" in msg or "mana color" in msg) \
+    if ctx.kind == "choose_choice" and mem.get("colours") and ("color of mana" in msg or "mana color" in msg or msg == "choose color") \
             and _ours(ctx, mem):
         want = mem["colours"].pop(0)
         word = {v: k for k, v in sc.COLOUR_WORDS.items()}[want]

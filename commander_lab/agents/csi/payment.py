@@ -210,17 +210,32 @@ def _written(ctx: Any, p: Any) -> str | None:
     return ",".join(sorted(plan.split(","), key=rank))
 
 
+def _pay(ctx: Any, cost: Any, sources: list, pool: Any) -> Any:
+    """The exact payment, from what untaps next turn when that is enough (Mana Vault is not tapped for one mana)."""
+    from . import resources
+    once = {str(p.id) for p in ctx.view.me.battlefield if any("doesn't untap during your untap step" in str(r).lower() for r in p.rules or [])}
+    rest = [s for s in sources if s.id not in once]
+    return (resources.pay(cost, rest, pool) if len(rest) < len(sources) else None) or resources.pay(cost, sources, pool)
+
+
 def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` for a spell, replaced when it cannot pay it: it taps mana that is not for this spell (Shang-Chi's, tr-r11 fresh-12;
     Cavern of Souls' for a sorcery, tr-r13 gf-fresh-04), or as many units as the cost has and not its colours (Mox Amber read as
     any colour, Starting Town's {C} ability for {U}: tr-r13 ia-fresh-05, one spell undone eight times). Without a plan, one is made while a
-    source stands untapped whose mana is not for this spell: the engine's own payment taps it. None when nothing pays it exactly."""
+    source stands untapped whose mana is not for this spell, or the cost names a colour: the engine's own payment takes the sources as
+    they come (Starting Town for the {2} of {2}{W} beside Mana Vault). None when nothing pays it exactly."""
     from . import resources
     sent = spell_sent(ctx, action)
     if sent is None or not sent[1]:
         return plan
     name, cost = sent
     c = parse_cost(cost)
+    if c.x and copies_by_mana(ctx, name):
+        got = clone_payment(ctx, name, cost)
+        if got is not None:
+            ctx.memory.__dict__["csi_clone_x"] = (ctx.view.turn, name, got[0], got[2])
+            return got[1]
+        return plan
     if c.x or c.phyrexian or not c.total:
         return plan
     have = resources.read(ctx, exclude=[name], hand=True)
@@ -234,16 +249,18 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
         wrong = any(e in barred or all(s.entry in barred for s in have if s.id == e) and any(s.id == e for s in have) for e in entries)
         if not wrong:
             units = resources.plan_units(plan, legal)
-            if units is None or any(s.extra or s.cost.total or s.crew is not None for s in named):
+            if units is None or any(s.cost.total or s.crew is not None for s in named):
                 return plan
+            # what Kinnan adds to a tap is of a colour the tap made
+            units = units + [frozenset().union(*s.units) for s in {s.id: s for s in named if s.extra and s.units}.values()]
             if not any(e.isupper() for e in entries):
                 units = units + resources.pool_units(pool)
             k = resources.parse(cost)
             if len(units) < k.total or resources.pay_units(units, k.pips, k.generic) is not None:
                 return plan                             # the bridge pays what a short plan leaves
-    elif not barred:
+    elif not barred and not c.pips:
         return None
-    p = resources.pay(cost, legal, pool)
+    p = _pay(ctx, cost, legal, pool)
     new = _written(ctx, p) if p is not None else None
     return new or (None if wrong else plan)
 
@@ -309,6 +326,57 @@ def asks_last(ctx: Any, plan: str) -> str:
     return ",".join([e for e, a in zip(entries, asks) if not a] + [e for e, a in zip(entries, asks) if a])
 
 
+def copies_by_mana(ctx: Any, name: str) -> bool:
+    """Sisay's clone that copies what the mana spent on it reaches: its X, its payment and its copy are one choice. (RogThras's
+    pilot makes that choice itself: rogthras.guard_x_spell.)"""
+    from . import win_loops
+    return getattr(getattr(ctx, "cedh", None), "deck", None) == "sisay" and win_loops.by_spent(_card(ctx, name))
+
+
+COPY_WORTH = 5.0        # staple's Mockingbird is held below this
+
+
+def clone_payment(ctx: Any, name: str, cost: str) -> tuple[int, str, str] | None:
+    """(X, payment, what it copies): the creature worth most (as staple ranks them) that an exact payment reaches. The mana spent
+    counts, the coloured part too: {X}{U} reaches a mana value of X + 1."""
+    from . import resources
+    from ..staple.categories.combo import CopyEffect
+    from ..staple.state import StapleState
+    s = StapleState(ctx=ctx, registry=None, book=None)
+    legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx)
+    base, met = resources.parse(cost).total, {}
+    for t, worth in CopyEffect.candidates(None, s):
+        if worth < COPY_WORTH:
+            return None
+        x = max(0, int(t.mana_value or s.mv_of(t.name)) - base)
+        if x not in met:
+            p = _pay(ctx, resources.parse(cost, x), legal, pool)
+            met[x] = _written(ctx, p) if p is not None else None
+        if met[x]:
+            return x, met[x], t.name
+    return None
+
+
+def clone_answer(spec: Any, ctx: Any) -> list:
+    """The X its payment was made for."""
+    turn, name, x, what = ctx.memory.__dict__.get("csi_clone_x") or (None, "", 0, "")
+    msg = ctx.req.message or ""
+    if ctx.kind != "amount" or turn != ctx.view.turn or "{X}" not in msg or f"source: {name}" not in msg:
+        return []
+    return [spec.rec({"amount": x}, 450.0, f"{name}: X={x}, the mana spent reaches {what}", csi_level=3)]
+
+
+def ability_payment(ctx: Any, cost: str, payer: Any) -> str | None:
+    """A plan for a coloured cost no plan was made for, the floating mana counted: the engine's own payment asks each source for
+    whatever is owed first (tr-r13b ia-seen-04: Tundra tapped for {W} with 77 white floating, and the {R} was not there)."""
+    from . import resources
+    c = parse_cost(cost)
+    if c.x or c.phyrexian or not c.pips or any(p.name == CAULDRON for p in ctx.view.me.battlefield):
+        return None
+    return resources.explicit_plan(ctx, cost, exclude=[str(payer.id)], ability=True, creature_ability=bool(getattr(payer, "is_creature", False)),
+                                   with_pool=True)
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair`` with the colour-asking sources last."""
     plan = _repair(ctx, st, action, plan)
@@ -367,7 +435,8 @@ def _repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str 
     """``plan`` for the chosen action, replaced when it taps the permanent being activated or spell-only mana for an
     ability (None when the ability cannot then be paid by a plan: the bridge's own payment goes ahead)."""
     if not plan:
-        return filter_plan(ctx, action) or cast_plan(ctx, action, None)
+        act = activated(ctx, action)
+        return filter_plan(ctx, action) or (cast_plan(ctx, action, None) if act is None else ability_payment(ctx, act[1], act[2]))
     if not re.search(r"\d", plan):
         return plan
     act = activated(ctx, action)

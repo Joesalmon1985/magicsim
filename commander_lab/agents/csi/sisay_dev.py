@@ -407,8 +407,16 @@ class Board:
 
 
 def _sisay_plays(ctx: Context) -> int:
-    """Times Sisay has been cast from the command zone (the engine's 'Commander N time played' line, remembered)."""
+    """Times Sisay has been cast from the command zone (the engine's 'Commander N time played' line, remembered). One seen on the
+    stack with priority passing is paid for and counts, countered or not."""
     mem = ctx.memory.__dict__.setdefault(MEM, {})
+    if ctx.kind == "priority" and not any(h.name == SISAY for h in ctx.view.hand):
+        up = next((i for i in ctx.view.stack or [] if i.get("name") == SISAY and not i.get("ability_text")
+                   and i.get("owner") in (None, ctx.view.me.name)), None)
+        if up is None:
+            mem.pop("play_seen", None)
+        elif not mem.get("play_seen"):
+            mem["play_seen"], mem["plays"] = True, int(mem.get("plays", 0)) + 1
     for p in ctx.view.me.battlefield:
         if p.name == SISAY:
             for r in p.rules or []:
@@ -1055,6 +1063,14 @@ def _hate_veto(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
     return out
 
 
+def _clone_veto(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A clone whose X no payment covers for anything worth copying is held: the general count of mana does not see colours."""
+    from . import payment
+    return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: {c.get('name')}: no payment reaches a creature worth copying", csi_level=4)
+            for c in ctx.choices if c.get("action") == "cast" and payment.copies_by_mana(ctx, str(c.get("name") or ""))
+            and payment.clone_payment(ctx, str(c.get("name")), str(c.get("mana_cost") or "")) is None]
+
+
 def step_cost(b: Board, step: tuple) -> tuple[list, int, bool]:
     """(pips, generic, any colour) of a plan step: Sisay's search, Sisay's cast, a card from hand."""
     if step[1] == "fetch":
@@ -1091,6 +1107,7 @@ def _upkeep_veto(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
 
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     view = ctx.view
+    _sisay_plays(ctx)
     if ctx.kind == "target" and "discard" in (ctx.req.message or "").lower():
         return _discard_guard(spec, ctx)            # any turn: loots, cleanup, opposing discard effects
     if ctx.kind == "target" and SEARCH_PROMPT not in (ctx.req.message or "").lower():
@@ -1109,7 +1126,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         if out:
             return out
     if ctx.kind in ("amount", "ask", "choose_ability"):
-        return sis_ahead.upkeep_pay(spec, ctx) or sis_ahead.answer(spec, ctx)          # X of a tutor the plan cast (coordinator._chain must ask for these)
+        from . import payment
+        return sis_ahead.upkeep_pay(spec, ctx) or sis_ahead.answer(spec, ctx) or payment.clone_answer(spec, ctx)          # X of a tutor the plan cast (coordinator._chain must ask for these)
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
     if ctx.kind == "multi_amount":
@@ -1125,7 +1143,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.kind != "priority":
         return []
     b = read_board(ctx)
-    veto = _hate_veto(spec, ctx, b)
+    veto = _hate_veto(spec, ctx, b) + _clone_veto(spec, ctx)
     if view.step in ("UPKEEP", "DRAW"):
         return veto + _upkeep_veto(spec, ctx, b)       # also in response to our own tutor (0db7 row 67)
     if not view.is_main_phase or view.stack:
@@ -1183,7 +1201,7 @@ def _colour_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     msg = (ctx.req.message or "").lower()
     mem = ctx.memory.__dict__.setdefault(MEM, {})
     it = current_intent(ctx) or {}
-    if not mem.get("colours") or not ("color of mana" in msg or "mana color" in msg) or it.get("by") != MEM \
+    if not mem.get("colours") or not ("color of mana" in msg or "mana color" in msg or msg == "choose color") or it.get("by") != MEM \
             or it.get("step") != mem.get("pay_step"):
         return []
     want = mem["colours"].pop(0)

@@ -315,13 +315,35 @@ class Board:
         return self.memo["boost"]
 
 
-def enter(pos: Any, name: str) -> Any:
-    """``pos`` with a card of ours put onto the battlefield, powers and counts that follow from it brought up to date."""
+SPENT = re.compile(r"as a copy of [^.]*mana value less than or equal to the amount of mana spent to cast", re.I)
+
+
+def by_spent(card: dict | None) -> bool:
+    """A clone that copies only what the mana spent on it reaches (Mockingbird): its X is chosen for its copy."""
+    return any(SPENT.search(str(r)) for r in (card or {}).get("rules") or [])
+
+
+def value_of(pos: Any, p: Any) -> int:
+    return int((getattr(p, "card", None) or {}).get("mana_value") or pos.card(p.name).get("mana_value") or 0)
+
+
+def enter(pos: Any, name: str, copy: str = "") -> Any:
+    """``pos`` with a card of ours put onto the battlefield, powers and counts that follow from it brought up to date.
+    ``copy``: what a clone whose reach is the mana spent on it copies; without it, it stays itself."""
     from . import win_search as W
     q = pos.copy()
     was = {str(p.id): len(other_colours(q, str(p.id))) for p in q.bf if _by_colours(p)}
     if "Land" in (q.card(name).get("types") or []):
         W._enter_land(q, name)
+    elif by_spent(q.card(name)):
+        rules = q.card(name).get("rules")
+        t = next((t for t in W.copy_targets(q, M.clone(rules)) if t.name == copy), None) if copy else None
+        if copy and t is None:
+            return None
+        if t is not None:
+            W.add_copy(q, rules, t, tapped=q.hate.enter_tapped)
+        else:
+            q.add(name, tapped=q.hate.enter_tapped)
     elif W._entered(q, name) is None:
         return None
     refresh(q, was)
@@ -1345,7 +1367,10 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
         return ({"amounts": want}, "split " + act.label()) if sum(want) else None
     if kind == "amount":
         return ({"amount": act.x}, f"X={act.x}") if act.x or "{x}" in low or "value of x" in low else None
+    clone = act.kind == "cast" and by_spent(pos.card(act.name))
     if kind == "ask":
+        if clone and ("use effect" in low or "copy" in low):
+            return {"choice": "yes" if act.picks else "no"}, f"copies {act.picks[0]}" if act.picks else "stays itself"
         if act.kind in ("cast", "search", "transmute", "crack") and re.search(r"copy|imprint|exile a nonartifact|discard a? ?land|search", low):
             return {"choice": "yes" if "copy" not in low else "no"}, "its own choice"
         if "2 life" in low:
@@ -1388,6 +1413,8 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
         return pick(lambda c: COLOUR.get(w, "?") in text(c) or "{" + w.lower() + "}" in text(c), "colour " + w) if w else None
     if kind not in ("target", "choose_choice"):
         return None
+    if clone and act.picks and "amount of mana spent" in low:
+        return pick(lambda c: name(c) == _norm(act.picks[0]), "copies")
     if act.kind == "food":
         return each(ident, act.targets, "a Food:")
     if act.kind == "crew" or (act.kind == "blink" and "creature" in low):

@@ -923,7 +923,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     msg = (ctx.req.message or "").lower()
     if ctx.kind == "multi_amount" and SPLIT_PROMPT in msg and mem.get("split") is not None and _ours(ctx, mem):
         return _answer_split(spec, ctx, mem)
-    if ctx.kind == "choose_choice" and mem.get("colours") and ("color of mana" in msg or "mana color" in msg) \
+    if ctx.kind == "choose_choice" and mem.get("colours") and ("color of mana" in msg or "mana color" in msg or msg == "choose color") \
             and _ours(ctx, mem):
         # an any-colour source tapped by our mana plan: answer the colour the plan tapped it for. Training round 2
         # (g01-a8f1 rows 327-330, g03-7d53 rows 323-325): the generic payer answered by what the cost "still
