@@ -197,18 +197,25 @@ def _modes(spec: Any, ctx: Any) -> list:
     return []
 
 
+def _missed(ctx: Any, name: str) -> tuple:
+    """``junk`` before the win: lands count as mana while we have fewer than four, in play and in hand."""
+    out = enters_exec.junk(ctx.catalogue, name)
+    lands = sum(1 for p in ctx.view.me.battlefield if p.is_land) + sum(1 for h in ctx.view.hand if h.is_land)
+    return (*out[:2], True, *out[3:]) if not out[3] and lands <= 4 else out
+
+
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
     """The card a search takes: the one that leaves the win nearest."""
     low = (ctx.req.message or "").lower()
     names = {str(c.get("name")) for c in ctx.choices if c.get("name")}
     if "discard" in low:
-        c = min(ctx.choices, key=lambda c: enters_exec.junk(ctx.catalogue, str(c.get("name"))))
+        c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
     pos = _now(player, ctx)
     if not names <= pos.lib:
         if low.startswith("select a card") and names <= {h.name for h in ctx.view.hand} and not names & pos.lib:
             # a card from the hand as a cost (Gemstone Caverns, Chrome Mox): never the piece of a line
-            c = min(ctx.choices, key=lambda c: enters_exec.junk(ctx.catalogue, str(c.get("name"))))
+            c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
             return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]
         return []
     top = (ctx.view.stack or [None])[-1]

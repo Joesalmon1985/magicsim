@@ -169,6 +169,12 @@ def test_vault_pays_no_life_blind_and_leaves_the_best_card_on_top():
     assert left == [LED]
 
 
+def test_a_land_is_not_discarded_while_lands_are_short():
+    hand = [DACK, "Starting Town", "Verdant Catacombs", "Mental Misstep"]
+    legal = {"response_type": "index", "required": True, "choices": [{"name": n, "id": f"p{i}", "index": i, "target_type": "card"} for i, n in enumerate(hand)]}
+    assert prompted("GAME_TARGET", "Select card to discard (selected 0 of 2, min 2)", legal, hand).params == {"choice": "p3"}
+
+
 def test_gemstone_caverns_never_exiles_the_piece_of_a_line():
     hand = [DACK, LED, "Reanimate", "Rhystic Study"]
     legal = {"response_type": "index", "required": True, "choices": [{"name": n, "id": f"p{i}", "index": i, "target_type": "card"} for i, n in enumerate(hand)]}

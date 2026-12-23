@@ -47,7 +47,8 @@ Tezzeret (artifact of mana value 1 or less: Diamond, Cookbook), Intuition, Lim-D
 
 ## Lines, and what the pilot does today
 
-"Real win": the pilot won the game with it in XMage from the bench position. "Search": the search finds it, unit tests only.
+"Real win": the pilot won the game with it in XMage from the bench position (scenarios/hashaton, live engine, 23 December 2026: labels
+hashlive1 to 3, no opponent answers). "Search": the search finds it, unit tests only.
 
 | Line | Mana besides the pieces | Speed | State |
 |---|---|---|---|
@@ -56,18 +57,21 @@ Tezzeret (artifact of mana value 1 or less: Diamond, Cookbook), Intuition, Lim-D
 | Cookbook, Dack | {2}{U} | instant | real win, also on another player's turn |
 | Careful Study, Dack | {U} + {2}{U} | main | real win |
 | Entomb + Reanimate | {B}{B} | main | real win |
-| Entomb + Shallow Grave | {B} + {1}{B} | instant | real win on our turn |
+| Entomb + Shallow Grave | {B} + {1}{B} | instant | real win on another player's turn |
 | Shallow Grave, then Diamond | {1}{B} | instant | real win |
 | Cast Dack | {4}{W}{W} | main | real win |
 | Oracle + Demonic Consultation | {U}{U} + {B} | main | real win |
 | Oracle + Tainted Pact | {U}{U} + {1}{B} | main | real win |
-| Oracle token + Consultation over its trigger | {2}{U} + {B} | instant | real win on our turn |
+| Oracle token + Consultation over its trigger | {2}{U} + {B} | instant | real win on another player's turn |
 | Leveler token, then cast Oracle | {2}{U} + {U}{U} | main | real win |
 | Dack with Oracle in hand | {2}{U} + {U}{U} | main | real win |
 | Demonic Tutor for the Diamond | {1}{B} | main | real win |
 | Borne Upon a Wind, then a sorcery-speed line | +{1}{U} | instant | search, no test |
-| Wishclaw, Tolaria West, Tezzeret, top tutor with a draw | varies | main | search, no test |
-| Split second (Angel's Grace, Extirpate, Trickbind), Diamond in response | {W}, {B}, {1}{U} | instant | **not planned** |
+| Wishclaw Talisman for the missing piece | {1} | main | won with in whole goldfish games, no bench position |
+| Tolaria West, Tezzeret, top tutor with a draw | varies | main | search, no test |
+| Silence first, then the Cookbook | {W} + {2}{U} | main | real win (interactive pilot; nobody answered) |
+| Angel's Grace on the stack, Diamond under its split second | {W} | instant | real win (interactive pilot; nobody answered) |
+| Extirpate or Trickbind as the split second | {B}, {1}{U} | instant | **not planned** |
 | Intuition, Urza's Saga, Lim-Dûl's Vault, Praetor's Grasp, Twincast | | | **not planned** |
 
 ## What stops it
@@ -86,11 +90,19 @@ Tezzeret (artifact of mana value 1 or less: Diamond, Cookbook), Intuition, Lim-D
 
 ## Protection
 
-Grand Abolisher given to the player whose turn it is stops the other two for the rest of that turn (the pilot does this). Silence and
-Orim's Chant before the win, Angel's Grace, Trickbind and the free counters are the interaction part's; the win does not wait for them yet.
+Grand Abolisher given to the player whose turn it is stops the other two for the rest of that turn (the pilot does this). Where
+the mana reaches, the interactive pilot casts Silence and lets it resolve, or cracks the Diamond under Angel's Grace. Orim's Chant,
+Trickbind and the free counters are the interaction part's; the win does not wait for them.
 
 ## Development
 
 `hashaton_dev` asks the win search about our next turn: how much mana does the cheapest line still lack? A tutor is cast, and takes
 the card, that makes this smallest. Hashaton comes down first. Leveler, Oracle, Dack, Consultation, Pact, Reanimate, Shallow Grave and
-the Diamond's ability are not spent outside a line.
+the Diamond's ability are not spent outside a line. A discard, or a card given up as a cost (Gemstone Caverns, Chrome Mox), takes what
+the line misses least; lands count as needed up to four. Black Market Connections gives a card and a Treasure while life allows.
+Lim-Dûl's Vault pays no life: the engine's question does not name the five cards, and it is still asked at 1 life. The best of the first
+five goes on top.
+
+Opening hands: one that wins on its first turn stays; then the shared keep rule; then one within four mana of the win stays; a free
+seven with no part of a line, no tutor and no draw engine goes back. On random sevens about two in three go back: not yet measured
+against results.
