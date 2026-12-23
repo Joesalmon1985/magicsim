@@ -198,12 +198,13 @@ Notation: `N` = creatures we control; `S` = Squirrels; `X` = a chosen announced 
 
 Not resource modules, but the same idea for opponents' cards and our answers (`commander_lab/agents/csi/interact/`):
 
+* **`lines.draws(rules)`**: the cards a permanent still brings in a round of turns, for what its removal is worth.
 * **`lines.read(rules)`**: a permanent's jobs in a winning line (blinks for mana, untaps as it enters, multiplies mana, lets creatures use
   their abilities at once ...), its repeatable search (cost, colours, what it finds), its repeatable look at the library, its mana,
   what it untaps besides itself, and how much cheaper it makes creatures' abilities.
 * **`seen.Ledger`**: the opposing spells one seat saw in one game; `shown()` gives each opponent's searched cards still held and how
   often each spell was cast.
-* **`lines.lines(catalogue)`**: the lines of `data/cedh/lines.toml` and `data/csi/rogthras-lines.toml` as slots; a slot takes the named
+* **`lines.lines(catalogue)`**: the lines of `data/cedh/lines.toml`, `data/csi/rogthras-lines.toml` and, for RogSi and Hashaton, `data/csi/six-lines.toml` as slots; a slot takes the named
   card or one that does its job.
 * **`aim.effect_of(text)`**: what a line of rules text does to an opposing permanent (gone, back in hand, ours, damage) and what it may hit.
 * **`resolve.read_spell(rules)`**: the search a spell brings (its words, whether straight into play) and the cards it draws;

@@ -126,7 +126,8 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
         pieces.append(clock.Piece(f"stack:{name}", name, read(rules), power, int(card.get("mana_value") or 0), mine is not None,
                                   "Artifact" in types, "Creature" in types, "Land" in types))
         zone = [p for p in zone if p is not mine]
-    return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found)
+    return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found,
+                   done=seat.done if permanent else seat.done | {name})
 
 
 FINISH = 2.0                     # the pressure of a win on the turn under way

@@ -18,7 +18,7 @@ from typing import Any
 
 from ...competitive.plans import deck_of
 from ..decks import new_deck_of
-from .lines import Card, Line, fillers, lines, read
+from .lines import Card, Line, fillers, hand_mana, lines, read
 
 GONE, HAND, TAKEN = "gone", "hand", "taken"      # where a permanent goes; taken: we have it
 HAND_MISS = 0.85            # the chance one unknown card neither is a given piece nor finds it
@@ -80,6 +80,8 @@ class Seat:
     deck: str = ""                   # the known deck of these commanders, "" for others
     known: frozenset[str] = frozenset()      # cards we know to be in the hand (we have just returned them)
     debt: int = 0                    # mana they need first, to play a source again
+    life: int = 40
+    done: frozenset[str] = frozenset()       # a spell of theirs that has just resolved and is no permanent
     found: tuple[tuple[Any, bool], ...] = ()      # cards of their choice a search brings: (which, whether straight into play)
 
 
@@ -104,7 +106,7 @@ def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
 def _deck(commanders: set[str], catalogue: Any) -> str:
     """The deck these commanders are known for; "" while no line of that deck is known, so that none counts as foreign to it."""
     name = new_deck_of(commanders) or next((d for d in map(deck_of, sorted(commanders)) if d), "")
-    return name if any(ln.deck == name for ln in lines(catalogue)) else ""
+    return name if any(ln.of(name) for ln in lines(catalogue)) else ""
 
 
 def away(view: Any, player: Any) -> frozenset[str]:
@@ -134,7 +136,7 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
             zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c) + RECAST * (shown.casts.get(n, 0) if shown else 0), True, False, True))
     seat = Seat(opp.name, pieces, zone, frozenset(str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)),
                 int(opp.hand_size or 0), int(opp.library_size or 0), frozenset(colours),
-                _deck(names | {p.name for p in pieces if p.commander}, catalogue))
+                _deck(names | {p.name for p in pieces if p.commander}, catalogue), life=int(opp.life or 0))
     return replace(seat, found=tuple((replace(w, sure=False), False) for w in (shown.held if shown else ())) + from_graveyard(seat, catalogue))
 
 
@@ -200,11 +202,16 @@ def produced(seat: Seat) -> list[tuple[float, Piece]]:
 
 def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple[float, tuple[str, ...], str] | None:
     """(turns, missing pieces, how) of one line, or None when these colours cannot play it."""
+    if ln.only and (seat.deck != ln.deck or seat.life < ln.life) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
+        return None
+    m += hand_mana(catalogue, seat.deck) * seat.hand
     if not ln.colours <= seat.colours and not any(
             s.fits(p.name, p.card) for s in ln.slots for p in seat.pieces if not s.jobs or p.creature or p.artifact):
         return None
     left, used = [], set()
     for s in ln.slots:                                  # each permanent fills one slot
+        if ln.only and s.name in seat.done:
+            continue
         p = next((p for p in seat.pieces if p.id not in used and s.fits(p.name, p.card)), None)
         if p is not None:
             used.add(p.id)
@@ -220,7 +227,10 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
     cost, wait, how, unknown, fetched = 0.0, 0.0, [], 0, []
     fetcher = None
     searched = list(seat.found)
+    cost += ln.mana
     for s in left:
+        if s.yard:
+            continue
         cmd = next((p for p in seat.command if s.fits(p.name, p.card)), None)
         if cmd is not None:
             cost += cmd.mana_value
@@ -229,7 +239,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         held = next((n for n in sorted(seat.known) if s.fits(n, _card(n, catalogue))), None)
         if held is not None or ln.from_graveyard and s.name in seat.graveyard and "escape" not in _card(s.name, catalogue).jobs:
             if held is None or not seat.debt:           # (the debt is its price, already taken from the mana)
-                cost += _mv(catalogue.get(held or s.name) if catalogue is not None else None)
+                cost += 0 if s.free else _mv(catalogue.get(held or s.name) if catalogue is not None else None)
             continue
         best = None
         for f in fetchers:
@@ -245,15 +255,15 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
                                                                       *fillers(catalogue, s, seat.colours)] if w.finds(c)), None)
         if hit is not None:
             searched.remove(hit[:2])
-            if seat.deck and ln.deck != seat.deck:
+            if seat.deck and not ln.of(seat.deck):
                 wait += OTHER_DECK
-            cost += hit[0].cost + (0 if hit[1] else _mv(hit[2]))
+            cost += hit[0].cost + (0 if hit[1] or s.free else _mv(hit[2]))
             if not hit[0].sure:
                 wait += HELD * WAIT * HAND_MISS ** seat.hand
             how.append(f"{s.name} searched for")
             continue
         unknown += 1
-        cost += _mv(catalogue.get(s.name) if catalogue is not None else None) + FIND_COST
+        cost += (0 if s.free else _mv(catalogue.get(s.name) if catalogue is not None else None)) + FIND_COST
     if fetcher is not None:
         f = fetcher.card.fetch
         times = len(fetched)
@@ -273,14 +283,14 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             seen += k * int(max(0.0, spare) // n) * 0.5
         w = WAIT * HAND_MISS ** seen
         wait += w + (unknown - 1) * (w + 0.5)
-        if seat.deck and ln.deck != seat.deck:
+        if seat.deck and not ln.of(seat.deck):
             wait += OTHER_DECK
         how.append(f"{unknown} to find")
     if ln.outcome != "win" and not fetchers and not diggers:
         wait += OUTLET
     if locked and any("Artifact" in ((catalogue.get(s.name) or {}).get("types") or []) for s in ln.slots):
         wait += 2.0
-    return wait + max(0.0, cost / max(1.0, m) - 1.0), tuple(s.name for s in left), ", ".join(how)
+    return wait + max(0.0, cost / max(1.0, m) - 1.0), tuple(s.name for s in left if not s.free and not s.yard), ", ".join(how)
 
 
 def read_seat(seat: Seat, catalogue: Any, locked: bool = False) -> Clock:

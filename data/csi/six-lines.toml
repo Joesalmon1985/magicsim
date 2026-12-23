@@ -1,0 +1,77 @@
+# What the threat clock (commander_lab/agents/csi/interact/clock.py) knows of the decks that joined the four of cedh-pod-v1:
+# decks/benchmark/cedh-six-v1. The older tables are frozen or belong to a pilot; this one is read by the clock alone.
+# The pilots' own notes: docs/cedh/training/HASHATON.md, ROGSI.md. Card names are those of the lists; a line counts for its deck only.
+#
+# [decks.<key>]  also       lines of data/cedh/lines.toml that are this deck's as well
+#                hand_mana  what one unknown card of the hand nets in mana on the turn it is played: the mana its rules add less its
+#                           mana value, where that is above 0, summed over the list and divided by its 99 cards
+# [[lines]]      pieces     as in lines.toml; free: pieces that are not cast (discarded), so that their mana value costs nothing
+#                mana       what the line takes besides its pieces
+#                life       the life it needs at least
+#                yard       pieces that have to lie in the graveyard already
+
+[decks.hashaton]
+also = ["oracle_consultation", "oracle_pact"]
+hand_mana = 0.14
+
+[decks.rogsi]
+also = ["oracle_consultation", "oracle_pact", "breach_led_brainfreeze", "breach_petal_brainfreeze"]
+hand_mana = 0.22
+
+# Dack is discarded, Hashaton's trigger ({2}{U}) makes his token, he brings Leveler and Thassa's Oracle. The Diamond pays all of it.
+[[lines]]
+id = "hashaton_diamond"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Hashaton, Scarab's Fist", "Lion's Eye Diamond", "Dack Fayden, Helping Hand"]
+free = ["Dack Fayden, Helping Hand"]
+
+[[lines]]
+id = "hashaton_cookbook"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Dack Fayden, Helping Hand"]
+free = ["Dack Fayden, Helping Hand"]
+mana = 3
+
+[[lines]]
+id = "hashaton_study"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Hashaton, Scarab's Fist", "Careful Study", "Dack Fayden, Helping Hand"]
+free = ["Dack Fayden, Helping Hand"]
+mana = 3
+
+[[lines]]
+id = "dack_entomb_reanimate"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Entomb", "Reanimate"]
+
+[[lines]]
+id = "dack_entomb_grave"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Entomb", "Shallow Grave"]
+
+[[lines]]
+id = "dack_reanimate"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Dack Fayden, Helping Hand", "Reanimate"]
+yard = ["Dack Fayden, Helping Hand"]
+
+[[lines]]
+id = "dack_grave"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Dack Fayden, Helping Hand", "Shallow Grave"]
+yard = ["Dack Fayden, Helping Hand"]
+
+# Its life for cards, with the fast mana of the list. At 20 life it draws about 10 cards and hardly ever wins that turn (ROGSI.md).
+[[lines]]
+id = "ad_nauseam"
+deck = "rogsi"
+outcome = "win"
+pieces = ["Ad Nauseam"]
+life = 21

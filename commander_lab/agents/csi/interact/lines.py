@@ -188,6 +188,8 @@ def read(rules: tuple[str, ...]) -> Card:
 class Slot:
     name: str                        # the catalogue's card
     jobs: frozenset[str] = frozenset()
+    free: bool = False               # not cast (discarded): its mana value is no cost
+    yard: bool = False               # it has to lie in the graveyard
 
     def fits(self, name: str, card: Card) -> bool:
         return name == self.name or bool(self.jobs & card.jobs)
@@ -201,6 +203,13 @@ class Line:
     colours: frozenset[str]
     deck: str = ""                   # the deck the catalogue took it from
     from_graveyard: bool = False     # its cards may lie in the graveyard (one of them lets them be cast from there)
+    also: frozenset[str] = frozenset()       # other decks known for it
+    mana: int = 0                    # what it takes besides its pieces
+    life: int = 0                    # the life it needs at least
+    only: bool = False               # it counts for its deck alone
+
+    def of(self, deck: str) -> bool:
+        return deck == self.deck or deck in self.also
 
 
 # the jobs by which another card may take a piece's place; a card's other jobs (Kinnan digs as well) do not put it in a line
@@ -211,8 +220,14 @@ DECISIVE = frozenset({"triples mana", "untaps itself for 3", "untaps itself for 
 CLASS_PIECES = ("blue land", "basic land")      # rogthras-lines.toml: any land of the kind; every deck has one
 
 
+def _added() -> dict[str, Any]:
+    with (DATA / "csi/six-lines.toml").open("rb") as h:
+        return tomllib.load(h)
+
+
 def _build(cat: Any) -> tuple[Line, ...]:
     out, seen = [], set()
+    added = _added()
     for f, key, kinds in ((DATA / "cedh/lines.toml", "outcome", ("win", "engine")), (DATA / "csi/rogthras-lines.toml", "kind", ("engine",))):
         with f.open("rb") as h:
             rows = tomllib.load(h).get("lines", [])
@@ -237,7 +252,11 @@ def _build(cat: Any) -> tuple[Line, ...]:
             seen.add(sig)
             out.append(Line(str(row["id"]), "win" if row.get(key) == "win" else "engine", tuple(slots), frozenset(col), str(row.get("deck") or "rogthras"),
                             any("escape" in read(tuple(((cat.get(s.name) if cat is not None else None) or {}).get("rules") or ())).jobs
-                                for s in slots)))
+                                for s in slots), frozenset(d for d, v in added["decks"].items() if row["id"] in v["also"])))
+    for row in added["lines"]:
+        slots = tuple(Slot(n, frozenset(), n in row.get("free", ()), n in row.get("yard", ())) for n in row["pieces"])
+        col = {x for n in row["pieces"] for x in ((cat.get(n) if cat is not None else None) or {}).get("color_identity") or []}
+        out.append(Line(row["id"], row["outcome"], slots, frozenset(col), row["deck"], mana=row.get("mana", 0), life=row.get("life", 0), only=True))
     return tuple(out)
 
 
@@ -248,6 +267,7 @@ class Tables:
     def __init__(self, catalogue: Any):
         cards = getattr(catalogue, "cards", None) or (catalogue if isinstance(catalogue, dict) else {})
         self.lines = _build(catalogue)
+        self.hand_mana = {d: float(v["hand_mana"]) for d, v in _added()["decks"].items()}
         self.permanents = tuple((str(c.get("name") or n), c, read(tuple(c.get("rules") or ()))) for n, c in sorted(cards.items())
                                 if isinstance(c, dict) and not {"Instant", "Sorcery"} & set(c.get("types") or []))
         self.fillers: dict[tuple, tuple] = {}
@@ -264,6 +284,11 @@ def _tables(catalogue: Any) -> Tables:
 
 def lines(catalogue: Any) -> tuple[Line, ...]:
     return _tables(catalogue).lines
+
+
+def hand_mana(catalogue: Any, deck: str) -> float:
+    """What one unknown card of this deck's hand nets in mana on the turn it is played."""
+    return _tables(catalogue).hand_mana.get(deck, 0.0)
 
 
 def fillers(catalogue: Any, slot: Slot, colours: frozenset[str]) -> tuple[tuple[str, dict[str, Any]], ...]:

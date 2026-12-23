@@ -60,6 +60,12 @@ Announcement and aim agree: where an adviser names one target and our aim would 
 one it gets (`aim.ELSEWHERE`). A permanent that draws counts for the cards it still brings, in its danger only: in `turns` they made
 the warnings of round 14 worse (16 wrong of 27 instead of 14 of 25; round 15 did not change).
 
+**The two new decks.** `data/csi/six-lines.toml` holds the lines of RogSi and Hashaton for the clock alone, each for its own deck, and
+which of the older lines are theirs as well. Hashaton's Dack is discarded, so he costs nothing and no counterspell waits for him; once
+the Diamond, the Cookbook or Dack in the graveyard is there, the win is one card away, at instant speed. Spells count in their order:
+Reanimate before Entomb is spent. RogSi wins from one card, Ad
+Nauseam, and an unknown card of its hand counts for the fast mana the list holds on average. Not measured on games yet.
+
 On round 13 (12 interactive games) and one older game the clock said "about to win" before the winning turn in 10 of 13 and was wrong
 12 of the 29 times it said so; the score in `threats.py` (0.5 and over): 6 of 13, wrong 41 of 51. The numbers in it were set on
 these same games. On round 14, the first games it had not seen: 5 of 12, wrong 12 of 21 times; the score 8 of 12, wrong 38 of 52.

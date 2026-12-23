@@ -176,9 +176,63 @@ def test_the_holder_of_a_stolen_commander_stays_the_deck_it_is():
 
 
 def test_a_new_deck_is_not_read_as_the_old_one_with_its_commander():
-    """Rograkh with Silas Renn is RogSi, not RogThras; with no line of its own known, no line is foreign to it."""
+    """Rograkh with Silas Renn is RogSi, not RogThras."""
     from commander_lab.agents.csi.interact import clock
     from tests.test_aim import CAT
     rog = "Rograkh, Son of Rohgahh"
     assert clock._deck({rog, "Thrasios, Triton Hero"}, CAT) == "rogthras"
-    assert clock._deck({rog, "Silas Renn, Seeker Adept"}, CAT) == clock._deck({"Hashaton, Scarab's Fist"}, CAT) == ""
+    assert clock._deck({rog, "Silas Renn, Seeker Adept"}, CAT) == "rogsi" and clock._deck({HASHATON}, CAT) == "hashaton"
+
+
+# ---- the lines of RogSi and Hashaton (data/csi/six-lines.toml) ----------------------------------------------------------------
+HASHATON, DACK = "Hashaton, Scarab's Fist", "Dack Fayden, Helping Hand"
+ROGSI = ("Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept")
+
+
+def six(seat, board, yard=(), hand=7, monkeypatch=None):
+    from commander_lab.agents.csi.interact import clock
+    from tests import test_aim
+    monkeypatch.setitem(test_aim.OPP, "RogSi", " + ".join(ROGSI))
+    monkeypatch.setitem(test_aim.OPP, "Hashaton", HASHATON)
+    _p, ctx = test_aim.position({seat: board}, kind="priority")
+    o = ctx.view.opponents[0]
+    o.graveyard, o.hand_size = [{"name": n} for n in yard], hand
+    return o, clock.clocks(ctx.view, test_aim.CAT, {seat: tuple(test_aim.OPP[seat].split(" + "))})[0]
+
+
+def test_hashaton_is_near_once_the_outlet_or_dack_is_there(monkeypatch):
+    lands = ["Underground Sea", "Watery Grave"]
+
+    def turns(*more, yard=()):
+        return six("Hashaton", [*lands, *more], yard, monkeypatch=monkeypatch)[1].turns
+    plain = turns(HASHATON)
+    assert turns(HASHATON, "Lion's Eye Diamond") < 1.0 < plain and turns(HASHATON, "The Underworld Cookbook", "Command Tower") < 1.0
+    assert turns(yard=(DACK,)) < 1.0 and turns(yard=("Grand Abolisher",)) == turns()       # only Dack in the graveyard counts
+
+
+def test_a_discarded_piece_is_nothing_a_counterspell_waits_for(monkeypatch):
+    _o, c = six("Hashaton", [HASHATON, "Lion's Eye Diamond", "Underground Sea"], monkeypatch=monkeypatch)
+    assert c.line == "hashaton_diamond" and c.missing == ()
+
+
+def test_rogsi_wins_from_one_card_and_the_spell_itself_is_the_win(monkeypatch):
+    from commander_lab.agents.csi.interact import clock
+    from commander_lab.agents.csi.interact.resolve import worth
+    from tests.test_aim import CAT
+    o, c = six("RogSi", ["Underground Sea", "Watery Grave", "Command Tower", "Mana Vault"], monkeypatch=monkeypatch)
+    assert c.line == "ad_nauseam" and c.turns < 1.0
+    o.life = 18                                              # too little life for enough cards
+    assert clock.read_seat(clock.seat_of(o, CAT, ROGSI), CAT).line != "ad_nauseam"
+    o.life = 40
+    assert worth(o, "Ad Nauseam", CAT, ROGSI).turns < 0 < worth(o, "Night's Whisper", CAT, ROGSI).turns
+
+
+def test_the_new_lines_belong_to_their_decks_alone(monkeypatch):
+    """Blue Farm has every colour of them and none of the cards."""
+    from commander_lab.agents.csi.interact import clock, lines
+    from tests.test_aim import CAT, OPP, position
+    _p, ctx = position({"BlueFarm": ["Underground Sea", "Command Tower"]}, kind="priority")
+    seat = clock.seat_of(ctx.view.opponents[0], CAT, tuple(OPP["BlueFarm"].split(" + ")))
+    new = [ln for ln in lines.lines(CAT) if ln.only]
+    assert len(new) >= 8 and all(clock._line(seat, ln, 5.0, CAT, False) is None for ln in new)
+    assert lines.hand_mana(CAT, "bluefarm") == 0.0 < lines.hand_mana(CAT, "rogsi")
