@@ -774,6 +774,14 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     if source and source == _promised(ctx):
         return [spec.rec({"choice": choice_key(normal)}, 1000.0, f"committed win: {source} for the cost the plan counted", csi_level=2)]
 
+    free = next((c for c in ctx.choices if str(c.get("description", "")).lower().startswith("cast without paying its mana cost")), None)
+    if free is not None and "{X}" not in str(normal.get("description", "")):
+        # it asks for nothing else, a commander in play is enough (Deflecting Swat, Fierce Guardianship): tr-r15b ia-fresh-02 row 423 paid
+        # {2}{R} with the untapped Gaea's Cradle of its own loop. Lavinia's counter is for a spell no mana was spent on
+        traps = any("no mana was spent to cast it, counter that spell" in str(r).lower() for o in ctx.view.opponents for p in o.battlefield for r in p.rules or [])
+        if not traps:
+            return [spec.rec({"choice": choice_key(free)}, 460.0, f"alternative cost: {source} is free", csi_level=3)]
+
     def mana(c: dict) -> resources.Cost | None:
         text = str(c.get("description", "")).split(":", 1)[-1]
         sym = re.findall(r"\{[^}]+\}", text.split("(")[0])

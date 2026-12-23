@@ -31,4 +31,4 @@ def test_without_a_promised_win_a_payable_dash_is_the_advisers_call():
 
 
 def test_another_spell_during_the_promised_win_keeps_its_free_cost():
-    assert _asked(RAGAVAN, "Fierce Guardianship", "Cast without paying its mana cost", "{2}{U}") == []
+    assert _asked(RAGAVAN, "Fierce Guardianship", "Cast without paying its mana cost", "{2}{U}") == ["0"]
