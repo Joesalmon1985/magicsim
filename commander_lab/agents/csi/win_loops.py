@@ -315,6 +315,9 @@ class Board:
         return self.memo["boost"]
 
 
+MAY_FAIL = ("cast", "search", "transmute", "crack")
+
+
 SPENT = re.compile(r"as a copy of [^.]*mana value less than or equal to the amount of mana spent to cast", re.I)
 
 
@@ -452,6 +455,11 @@ class Sim:
         return tuple(sorted((c, n) for c, n in t.items() if n > 0)), frozenset(i for i in self.tapped if i[0] != "~")
 
     def record(self, act: LoopAct, sig: tuple) -> None:
+        """``sig``: what the seat should see when it takes ``act``. The pool and the taps do not show whether a spell or a search
+        before it did anything: with opponents about it may have been countered (tr-r14 ia-fresh-05: Green Sun's Zenith was, and
+        the mana for what Selvala was to pay went on), so after one the seat sees nothing it was promised and looks again."""
+        if self.acts and self.acts[-1].kind in MAY_FAIL and not getattr(self.b.pos, "goldfish", False):
+            sig = (*sig, "after " + self.acts[-1].name)
         self.acts.append(act)
         self.sigs.append(sig)
 
