@@ -334,8 +334,10 @@ def primary_intent(entry: dict[str, Any]) -> str | None:
 
 # ---- building ----------------------------------------------------------------------------
 
-def dump_cards(names: list[str], engine_root: Path | None = None) -> dict[str, dict[str, Any]]:
-    """Run the CardDump Java tool for these names; returns {fold(name): record}."""
+def dump_cards(names: list[str], engine_root: Path | None = None,
+               workdir: Path | None = None) -> dict[str, dict[str, Any]]:
+    """Run the CardDump Java tool for these names; returns {fold(name): record}. ``workdir``: a folder whose db/ holds a
+    copy of the card database, used instead of the engine's own."""
     from .decks import DEFAULT_ENGINE_ROOT, TOOL_CLASSES, _db_workdirs, _java_exe
 
     root = Path(engine_root or DEFAULT_ENGINE_ROOT)
@@ -351,7 +353,7 @@ def dump_cards(names: list[str], engine_root: Path | None = None) -> dict[str, d
         qf = Path(td) / "names.txt"
         qf.write_text("\n".join(queries), encoding="utf-8")
         last = ""
-        for work in _db_workdirs(root):
+        for work in ([Path(workdir)] if workdir else _db_workdirs(root)):
             proc = subprocess.run([_java_exe(), "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", classpath,
                                    "commanderlab.CardDump", str(qf)], cwd=work, capture_output=True, timeout=900)
             out = proc.stdout.decode("utf-8", "replace")
@@ -369,6 +371,77 @@ def dump_cards(names: list[str], engine_root: Path | None = None) -> dict[str, d
         if rec.get("found"):
             found[fold(rec["query"])] = rec
     return found
+
+
+def _entry(original: str, rec: dict[str, Any], override: dict[str, Any] | None) -> dict[str, Any]:
+    entry = {
+        "name": original,
+        "engine_name": rec["name"],
+        "mana_cost": rec.get("mana_cost", ""),
+        "mana_value": rec.get("mana_value", 0),
+        "types": rec.get("types", []),
+        "subtypes": rec.get("subtypes", []),
+        "supertypes": rec.get("supertypes", []),
+        "power": rec.get("power"),
+        "toughness": rec.get("toughness"),
+        "loyalty": rec.get("loyalty") or None,
+        "rules": rec.get("rules", []),
+        "color_identity": color_identity(rec),
+        "pips": mana_symbols(rec.get("mana_cost", "")),
+    }
+    entry.update(classify(rec))
+    entry["target_intent"] = primary_intent(entry)
+    if override:
+        apply_override(entry, override)
+    return entry
+
+
+def _front_cost(rec: dict[str, Any]) -> dict[str, Any]:
+    """A modal double-faced card is dumped with both faces' costs joined (Birgi: {2}{R}{4}{R}, mana value 3): keep the
+    front face's, the leading symbols that make up the mana value."""
+    cost = str(rec.get("mana_cost") or "")
+    value = rec.get("mana_value", 0)
+    if "{X}" in cost or mana_value_of(cost) <= value:
+        return rec
+    front = ""
+    for symbol in re.findall(r"\{[^}]*\}", cost):
+        front += symbol
+        if mana_value_of(front) == value:
+            return dict(rec, mana_cost=front)
+    return rec
+
+
+def extend(path: Path, deck_files: list[Path], skip: tuple[str, ...] = (), engine_root: Path | None = None,
+           workdir: Path | None = None) -> list[str]:
+    """Add the cards of these decks that the catalogue at ``path`` does not have; no entry it has is touched. Returns the
+    names added. ``skip``: cards left for later (not yet in the engine)."""
+    from .decks import parse_deck_file
+
+    path = Path(path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    have = Catalogue.load(path)
+    names: dict[str, str] = {}
+    listed = {d["name"] for d in doc["decks"]}
+    for f in deck_files:
+        d = parse_deck_file(f)
+        if d.name not in listed:
+            doc["decks"].append({"file": Path(f).as_posix(), "name": d.name, "commanders": d.commanders,
+                                 "cards": [[q, n] for q, n in d.cards]})
+        for n in d.commanders + [n for _, n in d.cards]:
+            if n not in skip and have.get(n) is None:
+                names.setdefault(fold(n), n)
+    if not names:
+        return []
+    dumped = dump_cards(sorted(names.values()), engine_root, workdir)
+    missing = sorted(n for k, n in names.items() if k not in dumped)
+    if missing:
+        raise RuntimeError(f"not in the card database: {missing}")
+    overrides = load_overrides()
+    for key, original in names.items():
+        doc["cards"][key] = _entry(original, _front_cost(dumped[key]), overrides.get(key))
+    doc["cards"] = dict(sorted(doc["cards"].items()))
+    path.write_bytes((json.dumps(doc, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+    return sorted(names.values())
 
 
 def build(name: str, deck_files: list[Path], out_dir: Path | None = None, engine_root: Path | None = None) -> Path:
@@ -391,25 +464,7 @@ def build(name: str, deck_files: list[Path], out_dir: Path | None = None, engine
         if rec is None:
             unsupported.append(original)
             continue
-        entry = {
-            "name": original,
-            "engine_name": rec["name"],
-            "mana_cost": rec.get("mana_cost", ""),
-            "mana_value": rec.get("mana_value", 0),
-            "types": rec.get("types", []),
-            "subtypes": rec.get("subtypes", []),
-            "supertypes": rec.get("supertypes", []),
-            "power": rec.get("power"),
-            "toughness": rec.get("toughness"),
-            "loyalty": rec.get("loyalty") or None,
-            "rules": rec.get("rules", []),
-            "color_identity": color_identity(rec),
-            "pips": mana_symbols(rec.get("mana_cost", "")),
-        }
-        entry.update(classify(rec))
-        entry["target_intent"] = primary_intent(entry)
-        if key in overrides:
-            apply_override(entry, overrides[key])
+        entry = _entry(original, rec, overrides.get(key))
         cards[key] = entry
     out_dir = out_dir or DATA_DIR
     out_dir.mkdir(parents=True, exist_ok=True)

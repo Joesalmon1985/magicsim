@@ -2914,6 +2914,813 @@
      "Wild Growth"
     ]
    ]
+  },
+  {
+   "file": "decks/benchmark/cedh-six-v1/rogsi.txt",
+   "name": "rogsi",
+   "commanders": [
+    "Rograkh, Son of Rohgahh",
+    "Silas Renn, Seeker Adept"
+   ],
+   "cards": [
+    [
+     1,
+     "Birgi, God of Storytelling"
+    ],
+    [
+     1,
+     "Hexing Squelcher"
+    ],
+    [
+     1,
+     "Orcish Bowmasters"
+    ],
+    [
+     1,
+     "Ragavan, Nimble Pilferer"
+    ],
+    [
+     1,
+     "Simian Spirit Guide"
+    ],
+    [
+     1,
+     "Thassa's Oracle"
+    ],
+    [
+     1,
+     "Valley Floodcaller"
+    ],
+    [
+     1,
+     "Ad Nauseam"
+    ],
+    [
+     1,
+     "An Offer You Can't Refuse"
+    ],
+    [
+     1,
+     "Borne Upon a Wind"
+    ],
+    [
+     1,
+     "Brain Freeze"
+    ],
+    [
+     1,
+     "Cabal Ritual"
+    ],
+    [
+     1,
+     "Chain of Vapor"
+    ],
+    [
+     1,
+     "Commandeer"
+    ],
+    [
+     1,
+     "Culling the Weak"
+    ],
+    [
+     1,
+     "Dark Ritual"
+    ],
+    [
+     1,
+     "Daze"
+    ],
+    [
+     1,
+     "Deadly Rollick"
+    ],
+    [
+     1,
+     "Deflecting Swat"
+    ],
+    [
+     1,
+     "Demonic Consultation"
+    ],
+    [
+     1,
+     "Dramatic Reversal"
+    ],
+    [
+     1,
+     "Fierce Guardianship"
+    ],
+    [
+     1,
+     "Final Fortune"
+    ],
+    [
+     1,
+     "Flare of Duplication"
+    ],
+    [
+     1,
+     "Flashback"
+    ],
+    [
+     1,
+     "Flusterstorm"
+    ],
+    [
+     1,
+     "Force of Will"
+    ],
+    [
+     1,
+     "Lim-Dûl's Vault"
+    ],
+    [
+     1,
+     "Mental Misstep"
+    ],
+    [
+     1,
+     "Mindbreak Trap"
+    ],
+    [
+     1,
+     "Misdirection"
+    ],
+    [
+     1,
+     "Mystical Tutor"
+    ],
+    [
+     1,
+     "Pact of Negation"
+    ],
+    [
+     1,
+     "Pyroblast"
+    ],
+    [
+     1,
+     "Rain of Filth"
+    ],
+    [
+     1,
+     "Red Elemental Blast"
+    ],
+    [
+     1,
+     "Snap"
+    ],
+    [
+     1,
+     "Tainted Pact"
+    ],
+    [
+     1,
+     "Vampiric Tutor"
+    ],
+    [
+     1,
+     "Beseech the Mirror"
+    ],
+    [
+     1,
+     "Demonic Counsel"
+    ],
+    [
+     1,
+     "Demonic Tutor"
+    ],
+    [
+     1,
+     "Diabolic Intent"
+    ],
+    [
+     1,
+     "Gamble"
+    ],
+    [
+     1,
+     "Gitaxian Probe"
+    ],
+    [
+     1,
+     "Imperial Seal"
+    ],
+    [
+     1,
+     "Infernal Plunge"
+    ],
+    [
+     1,
+     "Jeska's Will"
+    ],
+    [
+     1,
+     "Mnemonic Betrayal"
+    ],
+    [
+     1,
+     "Rite of Flame"
+    ],
+    [
+     1,
+     "Strike It Rich"
+    ],
+    [
+     1,
+     "Timetwister"
+    ],
+    [
+     1,
+     "Wheel of Fortune"
+    ],
+    [
+     1,
+     "Will of the Jeskai"
+    ],
+    [
+     1,
+     "Windfall"
+    ],
+    [
+     1,
+     "Arcane Signet"
+    ],
+    [
+     1,
+     "Chrome Mox"
+    ],
+    [
+     1,
+     "Defense Grid"
+    ],
+    [
+     1,
+     "Grim Monolith"
+    ],
+    [
+     1,
+     "Lion's Eye Diamond"
+    ],
+    [
+     1,
+     "Lotus Petal"
+    ],
+    [
+     1,
+     "Mana Vault"
+    ],
+    [
+     1,
+     "Mox Amber"
+    ],
+    [
+     1,
+     "Mox Diamond"
+    ],
+    [
+     1,
+     "Mox Opal"
+    ],
+    [
+     1,
+     "Paradise Mantle"
+    ],
+    [
+     1,
+     "Sol Ring"
+    ],
+    [
+     1,
+     "Springleaf Drum"
+    ],
+    [
+     1,
+     "The One Ring"
+    ],
+    [
+     1,
+     "Vexing Bauble"
+    ],
+    [
+     1,
+     "Wishclaw Talisman"
+    ],
+    [
+     1,
+     "Mystic Remora"
+    ],
+    [
+     1,
+     "Necropotence"
+    ],
+    [
+     1,
+     "Rhystic Study"
+    ],
+    [
+     1,
+     "Underworld Breach"
+    ],
+    [
+     1,
+     "Ancient Tomb"
+    ],
+    [
+     1,
+     "Arid Mesa"
+    ],
+    [
+     1,
+     "Badlands"
+    ],
+    [
+     1,
+     "Blood Crypt"
+    ],
+    [
+     1,
+     "Bloodstained Mire"
+    ],
+    [
+     1,
+     "City of Brass"
+    ],
+    [
+     1,
+     "City of Traitors"
+    ],
+    [
+     1,
+     "Command Tower"
+    ],
+    [
+     1,
+     "Gemstone Caverns"
+    ],
+    [
+     1,
+     "Mana Confluence"
+    ],
+    [
+     1,
+     "Marsh Flats"
+    ],
+    [
+     1,
+     "Misty Rainforest"
+    ],
+    [
+     1,
+     "Otawara, Soaring City"
+    ],
+    [
+     1,
+     "Phyrexian Tower"
+    ],
+    [
+     1,
+     "Polluted Delta"
+    ],
+    [
+     1,
+     "Scalding Tarn"
+    ],
+    [
+     1,
+     "Starting Town"
+    ],
+    [
+     1,
+     "Steam Vents"
+    ],
+    [
+     1,
+     "Underground Sea"
+    ],
+    [
+     1,
+     "Verdant Catacombs"
+    ],
+    [
+     1,
+     "Volcanic Island"
+    ],
+    [
+     1,
+     "Watery Grave"
+    ],
+    [
+     1,
+     "Wooded Foothills"
+    ]
+   ]
+  },
+  {
+   "file": "decks/benchmark/cedh-six-v1/hashaton.txt",
+   "name": "hashaton",
+   "commanders": [
+    "Hashaton, Scarab's Fist"
+   ],
+   "cards": [
+    [
+     1,
+     "Ancient Tomb"
+    ],
+    [
+     1,
+     "Arid Mesa"
+    ],
+    [
+     1,
+     "Bloodstained Mire"
+    ],
+    [
+     1,
+     "Cavern of Souls"
+    ],
+    [
+     1,
+     "City of Brass"
+    ],
+    [
+     1,
+     "Command Tower"
+    ],
+    [
+     1,
+     "Flooded Strand"
+    ],
+    [
+     1,
+     "Gemstone Caverns"
+    ],
+    [
+     1,
+     "Godless Shrine"
+    ],
+    [
+     1,
+     "Hallowed Fountain"
+    ],
+    [
+     1,
+     "Mana Confluence"
+    ],
+    [
+     1,
+     "Marsh Flats"
+    ],
+    [
+     1,
+     "Misty Rainforest"
+    ],
+    [
+     1,
+     "Morphic Pool"
+    ],
+    [
+     1,
+     "Otawara, Soaring City"
+    ],
+    [
+     1,
+     "Polluted Delta"
+    ],
+    [
+     1,
+     "Scalding Tarn"
+    ],
+    [
+     1,
+     "Scrubland"
+    ],
+    [
+     1,
+     "Sea of Clouds"
+    ],
+    [
+     1,
+     "Starting Town"
+    ],
+    [
+     1,
+     "Tolaria West"
+    ],
+    [
+     1,
+     "Tundra"
+    ],
+    [
+     1,
+     "Underground Sea"
+    ],
+    [
+     1,
+     "Urza's Saga"
+    ],
+    [
+     1,
+     "Vault of Champions"
+    ],
+    [
+     1,
+     "Verdant Catacombs"
+    ],
+    [
+     1,
+     "Watery Grave"
+    ],
+    [
+     1,
+     "Dack Fayden, Helping Hand"
+    ],
+    [
+     1,
+     "Grand Abolisher"
+    ],
+    [
+     1,
+     "Leveler"
+    ],
+    [
+     1,
+     "Thassa's Oracle"
+    ],
+    [
+     1,
+     "An Offer You Can't Refuse"
+    ],
+    [
+     1,
+     "Angel's Grace"
+    ],
+    [
+     1,
+     "Borne Upon a Wind"
+    ],
+    [
+     1,
+     "Brainstorm"
+    ],
+    [
+     1,
+     "Cabal Ritual"
+    ],
+    [
+     1,
+     "Careful Study"
+    ],
+    [
+     1,
+     "Chain of Vapor"
+    ],
+    [
+     1,
+     "Commandeer"
+    ],
+    [
+     1,
+     "Dark Ritual"
+    ],
+    [
+     1,
+     "Deadly Rollick"
+    ],
+    [
+     1,
+     "Demonic Consultation"
+    ],
+    [
+     1,
+     "Demonic Tutor"
+    ],
+    [
+     1,
+     "Dispel"
+    ],
+    [
+     1,
+     "Enlightened Tutor"
+    ],
+    [
+     1,
+     "Entomb"
+    ],
+    [
+     1,
+     "Extirpate"
+    ],
+    [
+     1,
+     "Fierce Guardianship"
+    ],
+    [
+     1,
+     "Flusterstorm"
+    ],
+    [
+     1,
+     "Force of Negation"
+    ],
+    [
+     1,
+     "Force of Will"
+    ],
+    [
+     1,
+     "Grim Tutor"
+    ],
+    [
+     1,
+     "Imperial Seal"
+    ],
+    [
+     1,
+     "Into the Flood Maw"
+    ],
+    [
+     1,
+     "Intuition"
+    ],
+    [
+     1,
+     "Lim-Dûl's Vault"
+    ],
+    [
+     1,
+     "Mental Misstep"
+    ],
+    [
+     1,
+     "Mindbreak Trap"
+    ],
+    [
+     1,
+     "Misdirection"
+    ],
+    [
+     1,
+     "Mystical Tutor"
+    ],
+    [
+     1,
+     "Orim's Chant"
+    ],
+    [
+     1,
+     "Pact of Negation"
+    ],
+    [
+     1,
+     "Praetor's Grasp"
+    ],
+    [
+     1,
+     "Reanimate"
+    ],
+    [
+     1,
+     "Scheming Symmetry"
+    ],
+    [
+     1,
+     "Shallow Grave"
+    ],
+    [
+     1,
+     "Silence"
+    ],
+    [
+     1,
+     "Snapback"
+    ],
+    [
+     1,
+     "Snuff Out"
+    ],
+    [
+     1,
+     "Spell Snare"
+    ],
+    [
+     1,
+     "Strix Serenade"
+    ],
+    [
+     1,
+     "Swan Song"
+    ],
+    [
+     1,
+     "Swords to Plowshares"
+    ],
+    [
+     1,
+     "Tainted Pact"
+    ],
+    [
+     1,
+     "Toxic Deluge"
+    ],
+    [
+     1,
+     "Trickbind"
+    ],
+    [
+     1,
+     "Twincast"
+    ],
+    [
+     1,
+     "Vampiric Tutor"
+    ],
+    [
+     1,
+     "Arcane Signet"
+    ],
+    [
+     1,
+     "Black Market Connections"
+    ],
+    [
+     1,
+     "Chrome Mox"
+    ],
+    [
+     1,
+     "Copy Enchantment"
+    ],
+    [
+     1,
+     "Cursed Totem"
+    ],
+    [
+     1,
+     "Damping Sphere"
+    ],
+    [
+     1,
+     "Fellwar Stone"
+    ],
+    [
+     1,
+     "Lion's Eye Diamond"
+    ],
+    [
+     1,
+     "Lotus Petal"
+    ],
+    [
+     1,
+     "Mana Vault"
+    ],
+    [
+     1,
+     "Mox Amber"
+    ],
+    [
+     1,
+     "Mox Diamond"
+    ],
+    [
+     1,
+     "Mox Opal"
+    ],
+    [
+     1,
+     "Mystic Remora"
+    ],
+    [
+     1,
+     "Necropotence"
+    ],
+    [
+     1,
+     "Rhystic Study"
+    ],
+    [
+     1,
+     "Smothering Tithe"
+    ],
+    [
+     1,
+     "Sol Ring"
+    ],
+    [
+     1,
+     "Tezzeret, Cruel Captain"
+    ],
+    [
+     1,
+     "The Underworld Cookbook"
+    ],
+    [
+     1,
+     "Wishclaw Talisman"
+    ]
+   ]
   }
  ],
  "unsupported": [],
@@ -3425,6 +4232,61 @@
      "kind": "activated",
      "classes": [
       "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "angel's grace": {
+   "name": "Angel's Grace",
+   "engine_name": "Angel's Grace",
+   "mana_cost": "{W}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Split second <i>(As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)</i>",
+    "You can't lose the game this turn and your opponents can't win the game this turn. Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead."
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "pips": {
+    "W": 1,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "cost_reduction"
+   ],
+   "abilities": [
+    {
+     "text": "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "You can't lose the game this turn and your opponents can't win the game this turn. Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead.",
+     "kind": "static",
+     "classes": [
+      "cost_reduction"
      ],
      "target_intents": [],
      "tribes": []
@@ -4923,6 +5785,195 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "birgi, god of storytelling": {
+   "name": "Birgi, God of Storytelling",
+   "engine_name": "Birgi, God of Storytelling",
+   "mana_cost": "{2}{R}",
+   "mana_value": 3,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "God"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "3",
+   "toughness": "3",
+   "loyalty": null,
+   "rules": [
+    "Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana as steps and phases end.",
+    "Creatures you control can boast twice during each of your turns rather than once."
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [
+    "creature",
+    "creature_development",
+    "mana_production",
+    "ramp"
+   ],
+   "abilities": [
+    {
+     "text": "Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana as steps and phases end.",
+     "kind": "triggered",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Creatures you control can boast twice during each of your turns rather than once.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "R"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "black market connections": {
+   "name": "Black Market Connections",
+   "engine_name": "Black Market Connections",
+   "mana_cost": "{2}{B}",
+   "mana_value": 3,
+   "types": [
+    "Enchantment"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "At the beginning of your first main phase, choose one or more &mdash;<br>&bull <i>Sell Contraband</i> &mdash; Create a Treasure token. You lose 1 life.<br>&bull <i>Buy Information</i> &mdash; Draw a card. You lose 2 life.<br>&bull <i>Hire a Mercenary</i> &mdash; Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life.<br>"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [
+    "card_draw",
+    "modal",
+    "token_generation"
+   ],
+   "abilities": [
+    {
+     "text": "At the beginning of your first main phase, choose one or more —&bull Sell Contraband — Create a Treasure token. You lose 1 life.&bull Buy Information — Draw a card. You lose 2 life.&bull Hire a Mercenary — Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life.",
+     "kind": "triggered",
+     "classes": [
+      "card_draw",
+      "modal",
+      "token_generation"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "blood crypt": {
+   "name": "Blood Crypt",
+   "engine_name": "Blood Crypt",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [
+    "Swamp",
+    "Mountain"
+   ],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+    "{T}: Add {B}.",
+    "{T}: Add {R}."
+   ],
+   "color_identity": [
+    "B",
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "land",
+    "mana_production"
+   ],
+   "abilities": [
+    {
+     "text": "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {B}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {R}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "B",
+    "R"
+   ],
+   "enters_tapped": true,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "bloodstained mire": {
    "name": "Bloodstained Mire",
    "engine_name": "Bloodstained Mire",
@@ -5385,6 +6436,53 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "context_dependent"
+  },
+  "brainstorm": {
+   "name": "Brainstorm",
+   "engine_name": "Brainstorm",
+   "mana_cost": "{U}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Draw three cards, then put two cards from your hand on top of your library in any order."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "card_draw"
+   ],
+   "abilities": [
+    {
+     "text": "Draw three cards, then put two cards from your hand on top of your library in any order.",
+     "kind": "static",
+     "classes": [
+      "card_draw"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
   },
   "breeding pool": {
    "name": "Breeding Pool",
@@ -5891,6 +6989,53 @@
    ],
    "enters_tapped": false,
    "enters_tapped_conditional": true,
+   "target_intent": null
+  },
+  "careful study": {
+   "name": "Careful Study",
+   "engine_name": "Careful Study",
+   "mana_cost": "{U}",
+   "mana_value": 1,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Draw two cards, then discard two cards."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "card_draw"
+   ],
+   "abilities": [
+    {
+     "text": "Draw two cards, then discard two cards.",
+     "kind": "static",
+     "classes": [
+      "card_draw"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
    "target_intent": null
   },
   "casualties of war": {
@@ -8341,6 +9486,47 @@
    "target_intent": "harmful_opponent",
    "override": true
   },
+  "cursed totem": {
+   "name": "Cursed Totem",
+   "engine_name": "Cursed Totem",
+   "mana_cost": "{2}",
+   "mana_value": 2,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Activated abilities of creatures can't be activated."
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Activated abilities of creatures can't be activated.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "cyclonic rift": {
    "name": "Cyclonic Rift",
    "engine_name": "Cyclonic Rift",
@@ -8399,6 +9585,55 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
+  },
+  "damping sphere": {
+   "name": "Damping Sphere",
+   "engine_name": "Damping Sphere",
+   "mana_cost": "{2}",
+   "mana_value": 2,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+    "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
   },
   "dark ritual": {
    "name": "Dark Ritual",
@@ -8559,6 +9794,120 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "daze": {
+   "name": "Daze",
+   "engine_name": "Daze",
+   "mana_cost": "{1}{U}",
+   "mana_value": 2,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "You may return an Island you control to its owner's hand rather than pay this spell's mana cost.",
+    "Counter target spell unless its controller pays {1}."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "counterspell"
+   ],
+   "abilities": [
+    {
+     "text": "You may return an Island you control to its owner's hand rather than pay this spell's mana cost.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Counter target spell unless its controller pays {1}.",
+     "kind": "static",
+     "classes": [
+      "counterspell"
+     ],
+     "target_intents": [
+      "stack_interaction"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "stack_interaction"
+  },
+  "deadly rollick": {
+   "name": "Deadly Rollick",
+   "engine_name": "Deadly Rollick",
+   "mana_cost": "{3}{B}",
+   "mana_value": 4,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "If you control a commander, you may cast this spell without paying its mana cost.",
+    "Exile target creature."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 3
+   },
+   "classes": [
+    "targeted_removal"
+   ],
+   "abilities": [
+    {
+     "text": "If you control a commander, you may cast this spell without paying its mana cost.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Exile target creature.",
+     "kind": "static",
+     "classes": [
+      "targeted_removal"
+     ],
+     "target_intents": [
+      "harmful_opposing_permanent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "harmful_opposing_permanent"
   },
   "deadpool, trading card": {
    "name": "Deadpool, Trading Card",
@@ -8962,6 +10311,47 @@
    "enters_tapped_conditional": false,
    "target_intent": "graveyard_recursion"
   },
+  "defense grid": {
+   "name": "Defense Grid",
+   "engine_name": "Defense Grid",
+   "mana_cost": "{2}",
+   "mana_value": 2,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Each spell costs {3} more to cast except during its controller's turn."
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Each spell costs {3} more to cast except during its controller's turn.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "deflecting swat": {
    "name": "Deflecting Swat",
    "engine_name": "Deflecting Swat",
@@ -9182,6 +10572,53 @@
      "kind": "static",
      "classes": [
       "mass_removal"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "demonic counsel": {
+   "name": "Demonic Counsel",
+   "engine_name": "Demonic Counsel",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Search your library for a Demon card, reveal it, put it into your hand, then shuffle.<br><i>Delirium</i> &mdash; If there are four or more card types among cards in your graveyard, instead search your library for any card, put it into your hand, then shuffle."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "Search your library for a Demon card, reveal it, put it into your hand, then shuffle.Delirium — If there are four or more card types among cards in your graveyard, instead search your library for any card, put it into your hand, then shuffle.",
+     "kind": "static",
+     "classes": [
+      "tutor"
      ],
      "target_intents": [],
      "tribes": []
@@ -11969,6 +13406,53 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "entomb": {
+   "name": "Entomb",
+   "engine_name": "Entomb",
+   "mana_cost": "{B}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Search your library for a card, put that card into your graveyard, then shuffle."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "Search your library for a card, put that card into your graveyard, then shuffle.",
+     "kind": "static",
+     "classes": [
+      "tutor"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "eomer, king of rohan": {
    "name": "Éomer, King of Rohan",
    "engine_name": "Eomer, King of Rohan",
@@ -12619,6 +14103,59 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "extirpate": {
+   "name": "Extirpate",
+   "engine_name": "Extirpate",
+   "mana_cost": "{B}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Split second <i>(As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)</i>",
+    "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for all cards with the same name as that card and exile them. Then that player shuffles."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for all cards with the same name as that card and exile them. Then that player shuffles.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "graveyard_recursion"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "graveyard_recursion"
   },
   "eyeblight cullers": {
    "name": "Eyeblight Cullers",
@@ -13813,6 +15350,51 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "context_dependent"
+  },
+  "flashback": {
+   "name": "Flashback",
+   "engine_name": "Flashback",
+   "mana_cost": "{R}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost."
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "graveyard_recursion"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "graveyard_recursion"
   },
   "flesh duplicate": {
    "name": "Flesh Duplicate",
@@ -15564,6 +17146,55 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "gitaxian probe": {
+   "name": "Gitaxian Probe",
+   "engine_name": "Gitaxian Probe",
+   "mana_cost": "{U/P}",
+   "mana_value": 1,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Look at target player's hand. <br>Draw a card."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "card_draw"
+   ],
+   "abilities": [
+    {
+     "text": "Look at target player's hand. Draw a card.",
+     "kind": "static",
+     "classes": [
+      "card_draw"
+     ],
+     "target_intents": [
+      "context_dependent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "context_dependent"
+  },
   "glacial fortress": {
    "name": "Glacial Fortress",
    "engine_name": "Glacial Fortress",
@@ -15825,6 +17456,80 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
+  },
+  "godless shrine": {
+   "name": "Godless Shrine",
+   "engine_name": "Godless Shrine",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [
+    "Plains",
+    "Swamp"
+   ],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+    "{T}: Add {W}.",
+    "{T}: Add {B}."
+   ],
+   "color_identity": [
+    "W",
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "land",
+    "mana_production"
+   ],
+   "abilities": [
+    {
+     "text": "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {W}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {B}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "B",
+    "W"
+   ],
+   "enters_tapped": true,
+   "enters_tapped_conditional": false,
+   "target_intent": null
   },
   "golgari findbroker": {
    "name": "Golgari Findbroker",
@@ -16472,6 +18177,53 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "grim tutor": {
+   "name": "Grim Tutor",
+   "engine_name": "Grim Tutor",
+   "mana_cost": "{1}{B}{B}",
+   "mana_value": 3,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 2,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life.",
+     "kind": "static",
+     "classes": [
+      "tutor"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "grinding station": {
    "name": "Grinding Station",
    "engine_name": "Grinding Station",
@@ -16531,6 +18283,80 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "sacrifice"
+  },
+  "hallowed fountain": {
+   "name": "Hallowed Fountain",
+   "engine_name": "Hallowed Fountain",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [
+    "Plains",
+    "Island"
+   ],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+    "{T}: Add {W}.",
+    "{T}: Add {U}."
+   ],
+   "color_identity": [
+    "W",
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "land",
+    "mana_production"
+   ],
+   "abilities": [
+    {
+     "text": "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {W}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {U}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "U",
+    "W"
+   ],
+   "enters_tapped": true,
+   "enters_tapped_conditional": false,
+   "target_intent": null
   },
   "harald, king of skemfar": {
    "name": "Harald, King of Skemfar",
@@ -16706,6 +18532,66 @@
    "enters_tapped_conditional": false,
    "target_intent": null,
    "override": true
+  },
+  "hashaton, scarab's fist": {
+   "name": "Hashaton, Scarab's Fist",
+   "engine_name": "Hashaton, Scarab's Fist",
+   "mana_cost": "{W}{B}",
+   "mana_value": 2,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Zombie",
+    "Wizard"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "1",
+   "toughness": "3",
+   "loyalty": null,
+   "rules": [
+    "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+   ],
+   "color_identity": [
+    "W",
+    "U",
+    "B"
+   ],
+   "pips": {
+    "W": 1,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "creature",
+    "creature_development",
+    "token_generation",
+    "tribal_payoff"
+   ],
+   "abilities": [
+    {
+     "text": "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie.",
+     "kind": "triggered",
+     "classes": [
+      "token_generation",
+      "tribal_payoff"
+     ],
+     "target_intents": [],
+     "tribes": [
+      "Zombie"
+     ]
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
   },
   "havengul runebinder": {
    "name": "Havengul Runebinder",
@@ -16984,6 +18870,84 @@
     }
    ],
    "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "hexing squelcher": {
+   "name": "Hexing Squelcher",
+   "engine_name": "Hexing Squelcher",
+   "mana_cost": "{1}{R}",
+   "mana_value": 2,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Goblin",
+    "Sorcerer"
+   ],
+   "supertypes": [],
+   "power": "2",
+   "toughness": "2",
+   "loyalty": null,
+   "rules": [
+    "This spell can't be countered.",
+    "Ward&mdash;Pay 2 life.",
+    "Spells you control can't be countered.",
+    "Other creatures you control have \"Ward&mdash;Pay 2 life.\""
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "combat_enhancement",
+    "creature",
+    "creature_development"
+   ],
+   "abilities": [
+    {
+     "text": "This spell can't be countered.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Ward—Pay 2 life.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Spells you control can't be countered.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Other creatures you control have \"Ward—Pay 2 life.\"",
+     "kind": "static",
+     "classes": [
+      "combat_enhancement"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [
+    "ward"
+   ],
    "produces": [],
    "enters_tapped": false,
    "enters_tapped_conditional": false,
@@ -17586,6 +19550,66 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "infernal plunge": {
+   "name": "Infernal Plunge",
+   "engine_name": "Infernal Plunge",
+   "mana_cost": "{R}",
+   "mana_value": 1,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "As an additional cost to cast this spell, sacrifice a creature.<br>",
+    "Add {R}{R}{R}."
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "mana_production",
+    "ramp"
+   ],
+   "abilities": [
+    {
+     "text": "As an additional cost to cast this spell, sacrifice a creature.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "sacrifice"
+     ],
+     "tribes": []
+    },
+    {
+     "text": "Add {R}{R}{R}.",
+     "kind": "static",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "R"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "sacrifice"
+  },
   "into the flood maw": {
    "name": "Into the Flood Maw",
    "engine_name": "Into the Flood Maw",
@@ -18146,6 +20170,60 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "jeska's will": {
+   "name": "Jeska's Will",
+   "engine_name": "Jeska's Will",
+   "mana_cost": "{2}{R}",
+   "mana_value": 3,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Choose one. If you control a commander as you cast this spell, you may choose both instead.<br>&bull Add {R} for each card in target opponent's hand.<br>&bull Exile the top three cards of your library. You may play them this turn.<br>"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [
+    "mana_production",
+    "modal",
+    "ramp"
+   ],
+   "abilities": [
+    {
+     "text": "Choose one. If you control a commander as you cast this spell, you may choose both instead.&bull Add {R} for each card in target opponent's hand.&bull Exile the top three cards of your library. You may play them this turn.",
+     "kind": "static",
+     "classes": [
+      "mana_production",
+      "modal"
+     ],
+     "target_intents": [
+      "harmful_opponent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "R"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "harmful_opponent"
   },
   "jungle hollow": {
    "name": "Jungle Hollow",
@@ -18824,6 +20902,59 @@
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
   },
+  "leveler": {
+   "name": "Leveler",
+   "engine_name": "Leveler",
+   "mana_cost": "{5}",
+   "mana_value": 5,
+   "types": [
+    "Artifact",
+    "Creature"
+   ],
+   "subtypes": [
+    "Juggernaut"
+   ],
+   "supertypes": [],
+   "power": "10",
+   "toughness": "10",
+   "loyalty": null,
+   "rules": [
+    "When {this} enters, exile all cards from your library."
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 5
+   },
+   "classes": [
+    "creature",
+    "creature_development",
+    "etb_trigger",
+    "finisher",
+    "mass_removal"
+   ],
+   "abilities": [
+    {
+     "text": "When {this} enters, exile all cards from your library.",
+     "kind": "triggered",
+     "classes": [
+      "etb_trigger",
+      "mass_removal"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "lifecrafter's bestiary": {
    "name": "Lifecrafter's Bestiary",
    "engine_name": "Lifecrafter's Bestiary",
@@ -19100,6 +21231,54 @@
    "one_sided_wipe": true,
    "wipe_spares": "Zombie",
    "override": true
+  },
+  "lim-dul's vault": {
+   "name": "Lim-Dûl's Vault",
+   "engine_name": "Lim-Dul's Vault",
+   "mana_cost": "{U}{B}",
+   "mana_value": 2,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order."
+   ],
+   "color_identity": [
+    "U",
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "card_selection"
+   ],
+   "abilities": [
+    {
+     "text": "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order.",
+     "kind": "static",
+     "classes": [
+      "card_selection"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
   },
   "lion's eye diamond": {
    "name": "Lion's Eye Diamond",
@@ -21469,6 +23648,77 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "morphic pool": {
+   "name": "Morphic Pool",
+   "engine_name": "Morphic Pool",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "{this} enters tapped unless you have two or more opponents.",
+    "{T}: Add {U}.",
+    "{T}: Add {B}."
+   ],
+   "color_identity": [
+    "U",
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "land",
+    "mana_production"
+   ],
+   "abilities": [
+    {
+     "text": "{this} enters tapped unless you have two or more opponents.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {U}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {B}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "B",
+    "U"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": true,
+   "target_intent": null
+  },
   "mortuary mire": {
    "name": "Mortuary Mire",
    "engine_name": "Mortuary Mire",
@@ -22039,6 +24289,53 @@
      "kind": "triggered",
      "classes": [
       "card_draw"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "mystical tutor": {
+   "name": "Mystical Tutor",
+   "engine_name": "Mystical Tutor",
+   "mana_cost": "{U}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.",
+     "kind": "static",
+     "classes": [
+      "tutor"
      ],
      "target_intents": [],
      "tribes": []
@@ -22801,6 +25098,59 @@
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
   },
+  "orim's chant": {
+   "name": "Orim's Chant",
+   "engine_name": "Orim's Chant",
+   "mana_cost": "{W}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Kicker {W} <i>(You may pay an additional {W} as you cast this spell.)</i>",
+    "Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn."
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "pips": {
+    "W": 1,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Kicker {W} (You may pay an additional {W} as you cast this spell.)",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "context_dependent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "context_dependent"
+  },
   "otawara, soaring city": {
    "name": "Otawara, Soaring City",
    "engine_name": "Otawara, Soaring City",
@@ -23261,6 +25611,70 @@
    "value_bonus": 3,
    "override": true
   },
+  "paradise mantle": {
+   "name": "Paradise Mantle",
+   "engine_name": "Paradise Mantle",
+   "mana_cost": "{0}",
+   "mana_value": 0,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [
+    "Equipment"
+   ],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Equipped creature has \"{T}: Add one mana of any color.\"",
+    "Equip {1}"
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "equipment",
+    "mana_production",
+    "ramp"
+   ],
+   "abilities": [
+    {
+     "text": "Equipped creature has \"{T}: Add one mana of any color.\"",
+     "kind": "static",
+     "classes": [
+      "color_fixing",
+      "equipment",
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Equip {1}",
+     "kind": "static",
+     "classes": [
+      "equipment"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "any"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "path of ancestry": {
    "name": "Path of Ancestry",
    "engine_name": "Path of Ancestry",
@@ -23469,6 +25883,72 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "phyrexian tower": {
+   "name": "Phyrexian Tower",
+   "engine_name": "Phyrexian Tower",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "{T}: Add {C}.",
+    "{T}, Sacrifice a creature: Add {B}{B}."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "land",
+    "mana_production",
+    "sacrifice_outlet"
+   ],
+   "abilities": [
+    {
+     "text": "{T}: Add {C}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}, Sacrifice a creature: Add {B}{B}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production",
+      "sacrifice_outlet"
+     ],
+     "target_intents": [
+      "sacrifice"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "B"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "sacrifice"
   },
   "pia, aether ascetic": {
    "name": "Pia, Aether Ascetic",
@@ -23950,6 +26430,51 @@
    "enters_tapped": true,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "praetor's grasp": {
+   "name": "Praetor's Grasp",
+   "engine_name": "Praetor's Grasp",
+   "mana_cost": "{1}{B}{B}",
+   "mana_value": 3,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may look at and play that card for as long as it remains exiled."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 2,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may look at and play that card for as long as it remains exiled.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "harmful_opponent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "harmful_opponent"
   },
   "prairie stream": {
    "name": "Prairie Stream",
@@ -24513,6 +27038,57 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
+  },
+  "pyroblast": {
+   "name": "Pyroblast",
+   "engine_name": "Pyroblast",
+   "mana_cost": "{R}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Choose one &mdash;<br>&bull Counter target spell if it's blue.<br>&bull Destroy target permanent if it's blue.<br>"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "counterspell",
+    "modal"
+   ],
+   "abilities": [
+    {
+     "text": "Choose one —&bull Counter target spell if it's blue.&bull Destroy target permanent if it's blue.",
+     "kind": "static",
+     "classes": [
+      "counterspell",
+      "modal"
+     ],
+     "target_intents": [
+      "stack_interaction"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "stack_interaction"
   },
   "quartzwood crasher": {
    "name": "Quartzwood Crasher",
@@ -25124,6 +27700,51 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "reanimate": {
+   "name": "Reanimate",
+   "engine_name": "Reanimate",
+   "mana_cost": "{B}",
+   "mana_value": 1,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "graveyard_recursion"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "graveyard_recursion"
   },
   "reclamation sage": {
    "name": "Reclamation Sage",
@@ -26866,6 +29487,55 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "scheming symmetry": {
+   "name": "Scheming Symmetry",
+   "engine_name": "Scheming Symmetry",
+   "mana_cost": "{B}",
+   "mana_value": 1,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "modal"
+   ],
+   "abilities": [
+    {
+     "text": "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top.",
+     "kind": "static",
+     "classes": [
+      "modal"
+     ],
+     "target_intents": [
+      "context_dependent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "context_dependent"
+  },
   "scion of calamity": {
    "name": "Scion of Calamity",
    "engine_name": "Scion of Calamity",
@@ -26998,6 +29668,77 @@
    ],
    "enters_tapped": false,
    "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "sea of clouds": {
+   "name": "Sea of Clouds",
+   "engine_name": "Sea of Clouds",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "{this} enters tapped unless you have two or more opponents.",
+    "{T}: Add {U}.",
+    "{T}: Add {W}."
+   ],
+   "color_identity": [
+    "W",
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "land",
+    "mana_production"
+   ],
+   "abilities": [
+    {
+     "text": "{this} enters tapped unless you have two or more opponents.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {U}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {W}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "U",
+    "W"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": true,
    "target_intent": null
   },
   "secluded courtyard": {
@@ -27447,6 +30188,55 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "shallow grave": {
+   "name": "Shallow Grave",
+   "engine_name": "Shallow Grave",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "haste_enabler"
+   ],
+   "abilities": [
+    {
+     "text": "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
+     "kind": "static",
+     "classes": [
+      "haste_enabler"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [
+    "haste"
+   ],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "shaman of the pack": {
    "name": "Shaman of the Pack",
    "engine_name": "Shaman of the Pack",
@@ -27765,6 +30555,81 @@
    ],
    "enters_tapped": false,
    "enters_tapped_conditional": true,
+   "target_intent": "graveyard_recursion"
+  },
+  "silas renn, seeker adept": {
+   "name": "Silas Renn, Seeker Adept",
+   "engine_name": "Silas Renn, Seeker Adept",
+   "mana_cost": "{1}{U}{B}",
+   "mana_value": 3,
+   "types": [
+    "Artifact",
+    "Creature"
+   ],
+   "subtypes": [
+    "Human"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "2",
+   "toughness": "2",
+   "loyalty": null,
+   "rules": [
+    "Deathtouch",
+    "Whenever {this} deals combat damage to a player, choose target artifact card in your graveyard. You may cast that card this turn.",
+    "Partner <i>(You can have two commanders if both have partner.)</i>"
+   ],
+   "color_identity": [
+    "U",
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "combat_damage_trigger",
+    "creature",
+    "creature_development"
+   ],
+   "abilities": [
+    {
+     "text": "Deathtouch",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Whenever {this} deals combat damage to a player, choose target artifact card in your graveyard. You may cast that card this turn.",
+     "kind": "triggered",
+     "classes": [
+      "combat_damage_trigger"
+     ],
+     "target_intents": [
+      "graveyard_recursion"
+     ],
+     "tribes": []
+    },
+    {
+     "text": "Partner (You can have two commanders if both have partner.)",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [
+    "deathtouch"
+   ],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
    "target_intent": "graveyard_recursion"
   },
   "silence": {
@@ -28387,6 +31252,65 @@
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
   },
+  "snuff out": {
+   "name": "Snuff Out",
+   "engine_name": "Snuff Out",
+   "mana_cost": "{3}{B}",
+   "mana_value": 4,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.",
+    "Destroy target nonblack creature. It can't be regenerated."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 3
+   },
+   "classes": [
+    "protection",
+    "targeted_removal"
+   ],
+   "abilities": [
+    {
+     "text": "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Destroy target nonblack creature. It can't be regenerated.",
+     "kind": "static",
+     "classes": [
+      "protection",
+      "targeted_removal"
+     ],
+     "target_intents": [
+      "harmful_opposing_permanent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "harmful_opposing_permanent"
+  },
   "sokenzan, crucible of defiance": {
    "name": "Sokenzan, Crucible of Defiance",
    "engine_name": "Sokenzan, Crucible of Defiance",
@@ -28653,6 +31577,55 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "sacrifice"
+  },
+  "spell snare": {
+   "name": "Spell Snare",
+   "engine_name": "Spell Snare",
+   "mana_cost": "{U}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Counter target spell with mana value 2."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "counterspell"
+   ],
+   "abilities": [
+    {
+     "text": "Counter target spell with mana value 2.",
+     "kind": "static",
+     "classes": [
+      "counterspell"
+     ],
+     "target_intents": [
+      "stack_interaction"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "stack_interaction"
   },
   "spellseeker": {
    "name": "Spellseeker",
@@ -29088,6 +32061,80 @@
    "enters_tapped_conditional": true,
    "target_intent": null
   },
+  "steam vents": {
+   "name": "Steam Vents",
+   "engine_name": "Steam Vents",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [
+    "Island",
+    "Mountain"
+   ],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+    "{T}: Add {U}.",
+    "{T}: Add {R}."
+   ],
+   "color_identity": [
+    "U",
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "land",
+    "mana_production"
+   ],
+   "abilities": [
+    {
+     "text": "As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {U}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {R}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "R",
+    "U"
+   ],
+   "enters_tapped": true,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "stitcher geralf": {
    "name": "Stitcher Geralf",
    "engine_name": "Stitcher Geralf",
@@ -29213,6 +32260,117 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "strike it rich": {
+   "name": "Strike It Rich",
+   "engine_name": "Strike It Rich",
+   "mana_cost": "{R}",
+   "mana_value": 1,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Create a Treasure token.",
+    "Flashback {2}{R} <i>(You may cast this card from your graveyard for its flashback cost. Then exile it.)</i>"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "recursion",
+    "token_generation"
+   ],
+   "abilities": [
+    {
+     "text": "Create a Treasure token.",
+     "kind": "static",
+     "classes": [
+      "token_generation"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Flashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+     "kind": "static",
+     "classes": [
+      "recursion"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "strix serenade": {
+   "name": "Strix Serenade",
+   "engine_name": "Strix Serenade",
+   "mana_cost": "{U}",
+   "mana_value": 1,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Counter target artifact, creature, or planeswalker spell. Its controller creates a 2/2 blue Bird creature token with flying."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "evasion",
+    "token_generation"
+   ],
+   "abilities": [
+    {
+     "text": "Counter target artifact, creature, or planeswalker spell. Its controller creates a 2/2 blue Bird creature token with flying.",
+     "kind": "static",
+     "classes": [
+      "evasion",
+      "token_generation"
+     ],
+     "target_intents": [
+      "context_dependent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [
+    "flying"
+   ],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "context_dependent"
   },
   "subtlety": {
    "name": "Subtlety",
@@ -31195,6 +34353,94 @@
    "enters_tapped_conditional": false,
    "target_intent": "context_dependent"
   },
+  "tezzeret, cruel captain": {
+   "name": "Tezzeret, Cruel Captain",
+   "engine_name": "Tezzeret, Cruel Captain",
+   "mana_cost": "{3}",
+   "mana_value": 3,
+   "types": [
+    "Planeswalker"
+   ],
+   "subtypes": [
+    "Tezzeret"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": "4",
+   "rules": [
+    "Whenever an artifact you control enters, put a loyalty counter on {this}.",
+    "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+    "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+    "-7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\""
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 3
+   },
+   "classes": [
+    "etb_trigger",
+    "permanent_enhancement",
+    "planeswalker",
+    "tutor",
+    "untapper"
+   ],
+   "abilities": [
+    {
+     "text": "Whenever an artifact you control enters, put a loyalty counter on {this}.",
+     "kind": "triggered",
+     "classes": [
+      "etb_trigger"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+     "kind": "static",
+     "classes": [
+      "permanent_enhancement",
+      "untapper"
+     ],
+     "target_intents": [
+      "beneficial_friendly_permanent"
+     ],
+     "tribes": []
+    },
+    {
+     "text": "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+     "kind": "static",
+     "classes": [
+      "tutor"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "-7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\"",
+     "kind": "static",
+     "classes": [
+      "permanent_enhancement"
+     ],
+     "target_intents": [
+      "beneficial_friendly_permanent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "beneficial_friendly_permanent"
+  },
   "thassa's oracle": {
    "name": "Thassa's Oracle",
    "engine_name": "Thassa's Oracle",
@@ -31533,6 +34779,69 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "the underworld cookbook": {
+   "name": "The Underworld Cookbook",
+   "engine_name": "The Underworld Cookbook",
+   "mana_cost": "{1}",
+   "mana_value": 1,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [
+    "Book"
+   ],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "{T}, Discard a card: Create a Food token.",
+    "{4}, {T}, Sacrifice {this}: Return target creature card from your graveyard to your hand."
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "activated_ability",
+    "recursion",
+    "token_generation"
+   ],
+   "abilities": [
+    {
+     "text": "{T}, Discard a card: Create a Food token.",
+     "kind": "activated",
+     "classes": [
+      "activated_ability",
+      "token_generation"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{4}, {T}, Sacrifice {this}: Return target creature card from your graveyard to your hand.",
+     "kind": "activated",
+     "classes": [
+      "activated_ability",
+      "recursion"
+     ],
+     "target_intents": [
+      "graveyard_recursion"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "graveyard_recursion"
   },
   "theoden, king of rohan": {
    "name": "Théoden, King of Rohan",
@@ -32290,6 +35599,124 @@
    "enters_tapped_conditional": false,
    "target_intent": "beneficial_friendly_permanent"
   },
+  "timetwister": {
+   "name": "Timetwister",
+   "engine_name": "Timetwister",
+   "mana_cost": "{2}{U}",
+   "mana_value": 3,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Each player shuffles their hand and graveyard into their library, then draws seven cards."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [
+    "card_draw"
+   ],
+   "abilities": [
+    {
+     "text": "Each player shuffles their hand and graveyard into their library, then draws seven cards.",
+     "kind": "static",
+     "classes": [
+      "card_draw"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "tolaria west": {
+   "name": "Tolaria West",
+   "engine_name": "Tolaria West",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {U}.",
+    "Transmute {1}{U}{U} <i>({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle. Transmute only as a sorcery.)</i>"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "activated_ability",
+    "land",
+    "mana_production",
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "{this} enters tapped.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {U}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle. Transmute only as a sorcery.)",
+     "kind": "activated",
+     "classes": [
+      "activated_ability",
+      "tutor"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "U"
+   ],
+   "enters_tapped": true,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "tomb tyrant": {
    "name": "Tomb Tyrant",
    "engine_name": "Tomb Tyrant",
@@ -32505,6 +35932,61 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
+  },
+  "toxic deluge": {
+   "name": "Toxic Deluge",
+   "engine_name": "Toxic Deluge",
+   "mana_cost": "{2}{B}",
+   "mana_value": 3,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "As an additional cost to cast this spell, pay X life.<br>",
+    "All creatures get -X/-X until end of turn."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [
+    "mass_removal"
+   ],
+   "abilities": [
+    {
+     "text": "As an additional cost to cast this spell, pay X life.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "All creatures get -X/-X until end of turn.",
+     "kind": "static",
+     "classes": [
+      "mass_removal"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
   },
   "training grounds": {
    "name": "Training Grounds",
@@ -32746,6 +36228,63 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "trickbind": {
+   "name": "Trickbind",
+   "engine_name": "Trickbind",
+   "mana_cost": "{1}{U}",
+   "mana_value": 2,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Split second <i>(As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)</i>",
+    "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated abilities of that permanent can't be activated this turn."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "counterspell"
+   ],
+   "abilities": [
+    {
+     "text": "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated abilities of that permanent can't be activated this turn.",
+     "kind": "static",
+     "classes": [
+      "counterspell"
+     ],
+     "target_intents": [
+      "stack_interaction"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "stack_interaction"
+  },
   "trophy mage": {
    "name": "Trophy Mage",
    "engine_name": "Trophy Mage",
@@ -32984,6 +36523,52 @@
    "enters_tapped": false,
    "enters_tapped_conditional": false,
    "target_intent": null
+  },
+  "twincast": {
+   "name": "Twincast",
+   "engine_name": "Twincast",
+   "mana_cost": "{U}{U}",
+   "mana_value": 2,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Copy target instant or sorcery spell. You may choose new targets for the copy."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 2,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [],
+   "abilities": [
+    {
+     "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "stack_interaction",
+      "context_dependent"
+     ],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "stack_interaction"
   },
   "tymna the weaver": {
    "name": "Tymna the Weaver",
@@ -33503,6 +37088,90 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "urza's saga": {
+   "name": "Urza's Saga",
+   "engine_name": "Urza's Saga",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Enchantment",
+    "Land"
+   ],
+   "subtypes": [
+    "Urza's",
+    "Saga"
+   ],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "<i>(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</i> ",
+    "I - {this} gains \"{T}: Add {C}.\"",
+    "II - {this} gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This creature gets +1/+1 for each artifact you control.'\"",
+    "III - Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle."
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "land",
+    "mana_production",
+    "permanent_enhancement",
+    "token_generation",
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [
+      "context_dependent"
+     ],
+     "tribes": []
+    },
+    {
+     "text": "I - {this} gains \"{T}: Add {C}.\"",
+     "kind": "static",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "II - {this} gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This creature gets +1/+1 for each artifact you control.'\"",
+     "kind": "static",
+     "classes": [
+      "permanent_enhancement",
+      "token_generation"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "III - Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.",
+     "kind": "static",
+     "classes": [
+      "tutor"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": "context_dependent"
+  },
   "valley floodcaller": {
    "name": "Valley Floodcaller",
    "engine_name": "Valley Floodcaller",
@@ -33676,6 +37345,77 @@
    "produces": [],
    "enters_tapped": false,
    "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "vault of champions": {
+   "name": "Vault of Champions",
+   "engine_name": "Vault of Champions",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "{this} enters tapped unless you have two or more opponents.",
+    "{T}: Add {W}.",
+    "{T}: Add {B}."
+   ],
+   "color_identity": [
+    "W",
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 0
+   },
+   "classes": [
+    "color_fixing",
+    "land",
+    "mana_production"
+   ],
+   "abilities": [
+    {
+     "text": "{this} enters tapped unless you have two or more opponents.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {W}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{T}: Add {B}.",
+     "kind": "activated",
+     "classes": [
+      "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [
+    "B",
+    "W"
+   ],
+   "enters_tapped": false,
+   "enters_tapped_conditional": true,
    "target_intent": null
   },
   "veil of summer": {
@@ -33895,6 +37635,61 @@
    "keywords": [
     "first strike"
    ],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "vexing bauble": {
+   "name": "Vexing Bauble",
+   "engine_name": "Vexing Bauble",
+   "mana_cost": "{1}",
+   "mana_value": 1,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Whenever a player casts a spell, if no mana was spent to cast it, counter that spell.",
+    "{1}, {T}, Sacrifice {this}: Draw a card."
+   ],
+   "color_identity": [],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "activated_ability",
+    "card_draw"
+   ],
+   "abilities": [
+    {
+     "text": "Whenever a player casts a spell, if no mana was spent to cast it, counter that spell.",
+     "kind": "triggered",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{1}, {T}, Sacrifice {this}: Draw a card.",
+     "kind": "activated",
+     "classes": [
+      "activated_ability",
+      "card_draw"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
    "produces": [],
    "enters_tapped": false,
    "enters_tapped_conditional": false,
@@ -35095,6 +38890,55 @@
    },
    "override": true
   },
+  "will of the jeskai": {
+   "name": "Will of the Jeskai",
+   "engine_name": "Will of the Jeskai",
+   "mana_cost": "{3}{R}",
+   "mana_value": 4,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Choose one. If you control a commander as you cast this spell, you may choose both instead.<br>&bull Each player may discard their hand and draw five cards.<br>&bull Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.<br>"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 0,
+    "R": 1,
+    "G": 0,
+    "generic": 3
+   },
+   "classes": [
+    "card_draw",
+    "modal"
+   ],
+   "abilities": [
+    {
+     "text": "Choose one. If you control a commander as you cast this spell, you may choose both instead.&bull Each player may discard their hand and draw five cards.&bull Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.",
+     "kind": "static",
+     "classes": [
+      "card_draw",
+      "modal"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "wind-scarred crag": {
    "name": "Wind-Scarred Crag",
    "engine_name": "Wind-Scarred Crag",
@@ -35261,6 +39105,53 @@
    "enters_tapped_conditional": false,
    "target_intent": null
   },
+  "windfall": {
+   "name": "Windfall",
+   "engine_name": "Windfall",
+   "mana_cost": "{2}{U}",
+   "mana_value": 3,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 1,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 2
+   },
+   "classes": [
+    "card_draw"
+   ],
+   "abilities": [
+    {
+     "text": "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way.",
+     "kind": "static",
+     "classes": [
+      "card_draw"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "windswept heath": {
    "name": "Windswept Heath",
    "engine_name": "Windswept Heath",
@@ -35351,6 +39242,63 @@
      "kind": "activated",
      "classes": [
       "mana_production"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
+  "wishclaw talisman": {
+   "name": "Wishclaw Talisman",
+   "engine_name": "Wishclaw Talisman",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": "0",
+   "toughness": "0",
+   "loyalty": null,
+   "rules": [
+    "{this} enters with three wish counters on it.",
+    "{1}, {T}, Remove a wish counter from {this}: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of {this}. Activate only during your turn."
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "pips": {
+    "W": 0,
+    "U": 0,
+    "B": 1,
+    "R": 0,
+    "G": 0,
+    "generic": 1
+   },
+   "classes": [
+    "activated_ability",
+    "tutor"
+   ],
+   "abilities": [
+    {
+     "text": "{this} enters with three wish counters on it.",
+     "kind": "static",
+     "classes": [],
+     "target_intents": [],
+     "tribes": []
+    },
+    {
+     "text": "{1}, {T}, Remove a wish counter from {this}: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of {this}. Activate only during your turn.",
+     "kind": "activated",
+     "classes": [
+      "activated_ability",
+      "tutor"
      ],
      "target_intents": [],
      "tribes": []
