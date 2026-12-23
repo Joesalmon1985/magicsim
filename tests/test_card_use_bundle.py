@@ -92,8 +92,20 @@ def test_b1_also_in_the_interactive_config(key):
 
 @pytest.mark.parametrize("key", ["rainwin-c617-279"])
 def test_b1_unchanged_rain_of_filth_inside_a_verified_win_is_still_cast(key):
-    r = _row(key)
-    c, d = _decide(r, goldfish=(key == "rainwin-c617-279"))
+    import copy
+    r = copy.deepcopy(_row(key))
+    # as recorded Sisay's Force of Will is on our Thassa's Oracle: Demonic Consultation in response would lose, so nothing is paid for it
+    c, d = _decide(r, goldfish=True)
+    assert _label(c) != "Rain of Filth", d.rationale
+    # in response to the Oracle's trigger, and with Tainted Pact for Consultation, which Lotus Petal cannot pay alone, Rain wins
+    me = next(p for p in r["observation"]["board"] if p.get("is_you"))
+    for z in (me["hand"], r["legal"]["choices"]):
+        for h in z:
+            if isinstance(h, dict) and h.get("name") == "Demonic Consultation":
+                h.update(name="Tainted Pact", mana_cost="{1}{B}")
+    r["observation"]["stack"] = [{"owner": "BlueFarm", "name": "Thassa's Oracle", "source_card": "Thassa's Oracle",
+                                  "ability_text": "When {this} enters, look at the top X cards of your library"}]
+    c, d = _decide(r, goldfish=True)
     assert _label(c) == "Rain of Filth", d.rationale
     assert "verified win" in d.rationale
 

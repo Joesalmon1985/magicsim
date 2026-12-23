@@ -1413,6 +1413,30 @@ def petal_loop(s: AState) -> bool:
     return False
 
 
+def mills_them_out(theirs: tuple[int, ...], mine: int, fuel: int, storm: int, start: bool = True) -> bool:
+    """Lion's Eye Diamond and Brain Freeze, escaped again and again with no Thassa's Oracle to win by: the copies empty every
+    opponent's library and leave us a card to draw. A cycle exiles six cards and casts two spells; the copies that mill us put
+    the next cycle's cards into the graveyard. ``start``: the first Diamond is there and needs no escape."""
+    left, first = sorted(theirs), start
+    for _ in range(40):
+        left = [x for x in left if x > 0]
+        if not left:
+            return True
+        fuel -= 3 if first else 6
+        if fuel < 0:
+            return False
+        first, storm = False, storm + 2
+        for _ in range(storm):
+            if fuel < 6 and mine > 3 and any(x > 0 for x in left):
+                mine, fuel = mine - 3, fuel + 3
+            else:
+                i = next((i for i, x in enumerate(left) if x > 0), None)
+                if i is None:
+                    break
+                left[i] -= 3
+    return False
+
+
 def _breach_loop(s: AState) -> AState:
     """Underworld Breach + Lion's Eye Diamond + Brain Freeze: escape LED, crack it for blue, escape Brain Freeze,
     repeat; the copies mill our library to 0, then Thassa's Oracle (cast or escaped) wins. Needs the three pieces

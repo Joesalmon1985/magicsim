@@ -20,6 +20,7 @@ from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
 from .cardfacts import LIBRARY_EXILERS
+from .stackread import still_comes
 from .port import NOBODY
 from .knowledge import knowledge
 from . import turbo
@@ -27,7 +28,7 @@ from . import kinnan as kn
 from . import coordinator
 from .decks import new_deck_of
 from . import kinnan_dev
-from .model import (replace, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (replace, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source, pile_in)
 
@@ -980,6 +981,10 @@ class CsiSpecialist(Specialist):
         stack = list(ctx.view.stack or [])          # top last
         oracle = max((i for i, it in enumerate(stack) if _ours_item(ctx, it) and str(it.get("name")) == ORACLE
                       and (it.get("ability_text") or it.get("source_card"))), default=None)
+        names: tuple[str, ...] = LIBRARY_EXILERS
+        if any(_ours_item(ctx, it) and str(it.get("name")) == ORACLE for it in stack) and not still_comes(ORACLE, stack, ctx.view.me.name):
+            # what won with an empty library is being countered: Brain Freeze waits for what is left to win with (_mill_step)
+            names += (FREEZE_CARD,)
         if oracle is not None:
             above = [it for it in stack[oracle + 1:] if not _ours_item(ctx, it)]
             if not above:
@@ -989,9 +994,9 @@ class CsiSpecialist(Specialist):
             if not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in stack):
                 return []
             why = "an opposing spell is on the stack"
-        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would exile our library: {why}", csi_level=2)
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would {'empty' if _name(c) == FREEZE_CARD else 'exile'} our library: {why}", csi_level=2)
                 for c in ctx.choices if c.get("action") in ("cast", "escape", "flashback", "activate")
-                and _name(c) in LIBRARY_EXILERS]
+                and _name(c) in names]
 
     STEALS = frozenset({"Commandeer", "Misdirection", "Deflecting Swat", "Redirect Lightning", "Imp's Mischief"})
     SELF_EXILE = frozenset({"Demonic Consultation", "Tainted Pact"})
@@ -2258,9 +2263,11 @@ class CsiSpecialist(Specialist):
         v = ctx.view
         # the Oracle exiled or already on the battlefield, as the model's breach_mill_opponents (held-out 41421 g18 T7,
         # g74 T10: the Oracle was in play, the step never ran, LED was cracked for white without Brain Freeze)
-        if not (v.my_turn and v.is_main_phase) or not s.breach or not (ORACLE in s.exile or ORACLE in s.battlefield):
+        there = any(str(it.get("name")) == ORACLE for it in (v.stack or []))
+        lost = there and not still_comes(ORACLE, list(v.stack or []), v.me.name)       # it is being countered
+        if not (v.my_turn and v.is_main_phase) or not s.breach or not (ORACLE in s.exile or ORACLE in s.battlefield or lost):
             return []
-        if s.oracle_trigger or any(str(it.get("name")) == ORACLE for it in (v.stack or [])):
+        if s.oracle_trigger or there and not lost:
             # the Oracle or its trigger still to resolve: that line is not spent, and Demonic Consultation or Tainted
             # Pact goes in response (held-out 52817 g29: the mill step passed with the trigger on the stack and
             # Consultation in hand, and the trigger resolved for nothing)
@@ -2269,11 +2276,17 @@ class CsiSpecialist(Specialist):
         if mem.get("turn") != v.turn:
             if not {LED, FREEZE_CARD} <= (set(s.hand) | s.graveyard | s.battlefield):
                 return []
+            # the first crack discards the hand, which then pays for escapes as well (under Necropotence it is exiled)
+            cards = s.graveyard | (set() if "Necropotence" in s.battlefield else set(s.hand))
+            if not mills_them_out(tuple(o.library_size for o in v.opponents), s.library_size,
+                                  len(cards - {LED, FREEZE_CARD, ORACLE}), s.storm, LED not in s.graveyard):
+                return []              # the cards run out before their libraries do: ours would be the one that is gone
             mem.clear()
             mem.update(turn=v.turn)
         if v.stack:
-            if all(_ours_item(ctx, it) for it in v.stack):
-                return [self.rec({"choice": "no"}, 1000.0, "mill loop: let our step resolve", csi_level=1)]
+            if lost or all(_ours_item(ctx, it) for it in v.stack):
+                return [self.rec({"choice": "no"}, 1000.0, "mill loop: " + ("Thassa's Oracle is being countered, the opponents' "
+                                 "libraries are next" if lost else "let our step resolve"), csi_level=1)]
             return []
         left = {o.name: o.library_size for o in v.opponents}
         if left and all(x <= 0 for x in left.values()):
@@ -2492,11 +2505,13 @@ class CsiSpecialist(Specialist):
         if not (change or pick) or not (v.my_turn and v.is_main_phase):
             return []
         me = v.me
-        if not any(p.name == BREACH_CARD for p in me.battlefield):
-            return []
         hand = {h.name for h in v.hand}
         gy = [str(g.get("name")) for g in me.graveyard]
-        if ORACLE in hand or ORACLE in gy or not (_oracle_exiled(ctx) or any(p.name == ORACLE for p in me.battlefield)):
+        breach = any(p.name == BREACH_CARD for p in me.battlefield)
+        countered = any(str(it.get("name")) == ORACLE and _ours_item(ctx, it) for it in v.stack or []) \
+            and not still_comes(ORACLE, list(v.stack or []), me.name)
+        if ORACLE in hand or ORACLE in gy or not (countered or breach and (
+                _oracle_exiled(ctx) or any(p.name == ORACLE for p in me.battlefield))):
             return []
         opp = {o.name: o.library_size for o in v.opponents}
         if not opp:
@@ -2513,12 +2528,15 @@ class CsiSpecialist(Specialist):
                 unpaid = 3                            # XMage takes the target before the escape's exile cost
         assigned = mem["assigned"]
 
+        # our own library pays for the loop only while the loop runs: _mill_step starts it when it empties theirs
+        running = (ctx.memory.__dict__.get("csi_mill") or {}).get("turn") == v.turn
+
         def next_target() -> str:
             left = {n: lib - 3 * assigned.get(n, 0) for n, lib in opp.items()}
             fuel = sum(1 for g in gy if g not in (LED, FREEZE_CARD, ORACLE)) - unpaid + 3 * assigned.get(me.name, 0)
             mine = me.library_size - 3 * assigned.get(me.name, 0)
             alive = [n for n, x in left.items() if x > 0]
-            if alive and fuel < 6 and mine > 3:
+            if alive and fuel < 6 and mine > 3 and running:
                 return me.name
             if alive:
                 return min(alive, key=lambda n: (left[n], n))

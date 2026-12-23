@@ -41,6 +41,15 @@ def stands(j: int, stack: list[dict], mine: set[int]) -> bool:
     return all(answered(k, stack, mine) for k in range(j + 1, len(stack)) if k not in mine and names_target(stack[k], name))
 
 
+def still_comes(name: str, stack: list[dict], me: str) -> bool:
+    """A spell of ours called ``name``, or its trigger, is on the stack and nothing aimed at it stands: it is going to resolve.
+    What is aimed at the permanent ('Thassa's Oracle (1/3)') does not stop the trigger it left on the stack."""
+    mine = {i for i, it in enumerate(stack) if (it.get("controller") or it.get("owner")) in (None, me)}
+    return any(str(stack[i].get("name")) == name and all(
+        answered(k, stack, mine) for k in range(i + 1, len(stack)) if k not in mine
+        and any(str(tg.get("name") or "") == name for tg in stack[k].get("targets") or [])) for i in mine)
+
+
 def open_threats(stack: list[dict], me: str) -> list[dict]:
     """The opposing spells aimed at a spell of ours on the stack that nothing of ours answers yet, top last. A spell without a
     target of ours (an opponent's counter for another opponent, a Mindbreak Trap whose target was changed away) is none."""

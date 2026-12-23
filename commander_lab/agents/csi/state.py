@@ -14,6 +14,7 @@ from typing import Any
 from . import turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
+from .stackread import still_comes
 from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
 
 
@@ -123,10 +124,9 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     stack = list(view.stack or [])
     # the bridge's stack item for a triggered ability carries its ability_text, not a type (csi-dev40a g09: the
     # trigger went unseen and CSI valued Tainted Pact in response at -500)
-    oracle_trigger = any(str(it.get("name") or "") == "Thassa's Oracle" and _ours(ctx, it) and
-                         (it.get("ability_text") or "Thassa's Oracle" in bf or
-                          "trigger" in str(it.get("type") or it.get("kind") or it.get("rules") or "").lower())
-                         for it in stack) or "Thassa's Oracle" in on_stack
+    # an Oracle that is being countered brings no trigger (tr-r15 ia-fresh-01 row 253: with Mindbreak Trap on it, Brain Freeze
+    # emptied our own library for a win by Tainted Pact in response, and the next draw lost the game)
+    oracle_trigger = still_comes("Thassa's Oracle", stack, ctx.view.me.name)
     sorcery = view.my_turn and view.is_main_phase and not stack
     flash = 1 if "Valley Floodcaller" in bf else 0     # noncreature spells only
     pool_t = tuple(sorted((k, int(v)) for k, v in (pool or {}).items() if k in ANY + "C" and v))
