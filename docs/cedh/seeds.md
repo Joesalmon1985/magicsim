@@ -99,6 +99,13 @@ Rules:
 | 1724 | 24 | training round 7 fresh half (tr-r07, build tp-b8): cells 172401, 172402, 172411-172416, 172421-172426 (assigned 19 Dec before any use; not yet played) | held-out |
 | 1725 | 24 | training round 8 (tr-r08, build tp-b9, v4 24-game layout: 3 seen + 3 unseen seeds per half; exact-replay mode) (assigned 19 Dec before any use) | held-out |
 
+## Registering a seed for a six24 round (six decks, methodology v7)
+
+A `--layout six24` round needs one new seed R: its 12 unseen deals are draws 0-11 of `Random(R*100+70)` (0-5 goldfish,
+6-11 interactive). Add the row to "Four-pilot pods" before any game. The seen halves are the previous six24 round's
+unseen deals with their own pods; the first six-deck round takes earlier registered game seeds with new pods, marked
+"seen seed, new pod" in the manifest (a seed with another pod is another game).
+
 ## Registering a seed for a gf24 round (methodology v5)
 
 A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5") needs one new registered seed R for its

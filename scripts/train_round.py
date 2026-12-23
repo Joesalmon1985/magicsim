@@ -77,6 +77,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import itertools
 import json
 import os
 import queue
@@ -249,7 +250,7 @@ def cell_defs(seed: int, number: int, size: int = 24, eval_: bool = False) -> li
 
 
 def layout_of(size: int, eval_: bool, layout: str = "default") -> str:
-    if layout in ("gf24", "mix24", "replay"):
+    if layout in ("gf24", "mix24", "six24", "replay"):
         return layout
     return "v4-eval48" if eval_ else ("v3-48" if size == 48 else "v4-24")
 
@@ -400,6 +401,127 @@ def cell_defs_mix24(seed: int, number: int, pools: dict[str, list[dict]], used: 
     for c in out:
         check_names(c["seat_names"])
     return out
+
+
+# ---------------------------------------------------------------- six decks (docs/briefs/six-deck-training-v7.md)
+
+SIX_DECKS = ["BlueFarm", "Kinnan", "RogThras", "Sisay", "RogSi", "Hashaton"]
+SIX_FRESH_BASE = 70       # unseen deals of both modes: Random(R*100 + 70), 0-5 goldfish, 6-11 interactive
+SIX_GROUPS = (("gf", "seen"), ("gf", "fresh"), ("ia", "seen"), ("ia", "fresh"))
+SEEN_NEW_POD = "seen seed, new pod"
+
+
+def six_candidates() -> list[tuple]:
+    """Every way to lay out one group of six games: each deck four times, once in each seat. Game i seats
+    [p[(i + o) % 6] for o in seats] for a circular order p of the six decks and four of its six offsets."""
+    out, seen = [], set()
+    for rest in itertools.permutations(SIX_DECKS[1:]):
+        p = (SIX_DECKS[0], *rest)
+        for offsets in itertools.combinations(range(6), 4):
+            games = tuple(tuple(p[(i + o) % 6] for o in offsets) for i in range(6))
+            key = frozenset(games)
+            if key not in seen:
+                seen.add(key)
+                out.append(games)
+    return out
+
+
+def left_out(games) -> list[tuple]:
+    """The pair of decks each game does without (a pod is four of the six)."""
+    return [tuple(d for d in SIX_DECKS if d not in g) for g in games]
+
+
+def six_groups(number: int, fixed: list[tuple], history: Counter, free: int) -> list[tuple]:
+    """``free`` groups that even out how often two decks meet: in this round (with the ``fixed`` groups already chosen)
+    first, then over the earlier rounds (``history``: games each pair sat out). Deterministic: coordinate descent over
+    every candidate group in an order shuffled by the round number."""
+    cands = six_candidates()
+    random.Random(number).shuffle(cands)
+    omit = [Counter(left_out(c)) for c in cands]
+    pairs = list(itertools.combinations(SIX_DECKS, 2))
+    base = Counter(p for g in fixed for p in left_out(g))
+    was = [history[p] for p in pairs]
+    chosen: list[int] = []
+
+    def best(others: list[int]) -> int:
+        now = [base[p] + sum(omit[i][p] for i in others) for p in pairs]
+
+        def cost(i: int) -> tuple:
+            vals = [a + omit[i][p] for a, p in zip(now, pairs)]
+            return (sum(v * v for v in vals), sum((a + b) ** 2 for a, b in zip(was, vals)))
+        return min(range(len(cands)), key=cost)
+
+    for _ in range(free):
+        chosen.append(best(chosen))
+    for _ in range(3):
+        for k in range(free):
+            chosen[k] = best(chosen[:k] + chosen[k + 1:])
+    return [cands[i] for i in chosen]
+
+
+def cell_defs_six24(seed: int, number: int, previous: dict[str, list[dict]] | None, used: set[int],
+                    old_deals: dict[str, list[dict]] | None = None, history: Counter | None = None) -> list[dict]:
+    """24 one-game cells: goldfish/interactive x seen/unseen, six of each, every deck once in each seat of each group.
+
+    ``previous``: mode -> the six unseen deals of the previous six24 round, played again as they were (seed and pod).
+    Without one (the first six-deck round) ``old_deals``: mode -> earlier registered deals, whose game seeds are played
+    with new pods and marked so."""
+    rng = random.Random(seed * 100 + SIX_FRESH_BASE)
+    seeds = [rng.randrange(2**31) for _ in range(2 * MIX_GROUP)]
+    if len(set(seeds)) != len(seeds) or set(seeds) & used:
+        raise SystemExit(f"unseen deals already played: {sorted(set(seeds) & used)}; register another seed")
+    history = Counter(history or {})
+    seen: dict[str, list[dict]] = {}
+    if previous:
+        for m in MODES:
+            if len(previous[m]) != MIX_GROUP:
+                raise SystemExit(f"the previous round has {len(previous[m])} unseen {m} deals, not {MIX_GROUP}")
+            seen[m] = previous[m]
+        fixed = [tuple(tuple(d["seat_decks"]) for d in seen[m]) for m in MODES]
+        fresh_pods = dict(zip(MODES, six_groups(number, fixed, history, 2)))
+    else:
+        groups = six_groups(number, [], history, 4)
+        fresh_pods = {m: groups[2 * j + 1] for j, m in enumerate(MODES)}
+        taken: set[int] = set()
+        for j, m in enumerate(MODES):
+            deals = []
+            for d in (old_deals or {}).get(m, ()):
+                if len(deals) < MIX_GROUP and d["game_seed"] not in taken:
+                    taken.add(d["game_seed"])
+                    deals.append(d)
+            if len(deals) < MIX_GROUP:
+                raise SystemExit(f"only {len(deals)} earlier {m} game seeds; add earlier rounds with --seen-from")
+            seen[m] = [{"game_seed": d["game_seed"], "seat_decks": list(pod),
+                        "origin": dict(d["origin"], note=SEEN_NEW_POD)} for d, pod in zip(deals, groups[2 * j])]
+    fresh = {m: [{"game_seed": seeds[j * MIX_GROUP + i], "seat_decks": list(fresh_pods[m][i]),
+                  "origin": {"seed": seed * 100 + SIX_FRESH_BASE, "draw": j * MIX_GROUP + i}} for i in range(MIX_GROUP)]
+             for j, m in enumerate(MODES)}
+    out = []
+    for i in range(MIX_GROUP):
+        for m, kind in SIX_GROUPS:
+            d = (seen if kind == "seen" else fresh)[m][i]
+            out.append(_deal_cell(f"{m}-{kind}-{i + 1:02d}", f"{m}-{kind}", m, kind, list(d["seat_decks"]),
+                                  list(d["seat_decks"]), d["game_seed"], d["origin"]))
+    for c in out:
+        check_names(c["seat_names"])
+    return out
+
+
+def six_earlier(round_ids: list[str]) -> tuple[dict[str, list[dict]] | None, Counter]:
+    """(the unseen deals by mode of the newest six24 round among ``round_ids`` (newest first) or None, the games each
+    pair of decks has sat out in all of them)."""
+    previous, history = None, Counter()
+    for rid in round_ids:
+        mp = RUNS / rid / "manifest.json"
+        man = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+        if man.get("layout") != "six24":
+            continue
+        history.update(p for g in man["games"] for p in left_out([[deck_of(x) for x in g["seats"]]]))
+        if previous is None:
+            previous = {m: [{"game_seed": g["game_seed"], "seat_decks": [deck_of(x) for x in g["seats"]],
+                             "origin": {"round": rid, "cell": g["cell"], "game_index": g["game_index"]}}
+                            for g in man["games"] if g["mode"] == m and g["seeds"] == "fresh"] for m in MODES}
+    return previous, history
 
 
 def _deal_cell(cid: str, group: str, mode: str, seeds: str, decks: list[str], names: list[str], game_seed: int,
@@ -725,9 +847,9 @@ def main() -> None:
     ap.add_argument("--round", required=True, help="round id and run-id prefix, e.g. tr-r01")
     ap.add_argument("--seed", type=int, help="the round's registered seed R (required unless --replay-of)")
     ap.add_argument("--number", type=int, help="round number N, 1 for the first round (required unless --replay-of)")
-    ap.add_argument("--layout", choices=("default", "gf24", "mix24"), default="default",
+    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24"), default="default",
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
-                         "goldfish/interactive x seen/unseen (v6)")
+                         "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7)")
     ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
     ap.add_argument("--replay-of", help="replay this round's exact deals and seats under the new --round id")
     ap.add_argument("--max-games", type=int, default=4, help="games in progress at once (a single cell uses min(this, 4))")
@@ -769,9 +891,9 @@ def main() -> None:
     if a.seed is None or a.number is None:
         raise SystemExit("--seed and --number are required (except with --replay-of)")
     layout = layout_of(a.size, a.eval_, "replay" if a.replay_of else a.layout)
-    if layout in ("gf24", "mix24") and a.eval_:
-        raise SystemExit("--layout gf24/mix24 and --eval are separate layouts")
-    if layout in ("gf24", "mix24", "replay"):
+    if layout in ("gf24", "mix24", "six24") and a.eval_:
+        raise SystemExit("--layout gf24/mix24/six24 and --eval are separate layouts")
+    if layout in ("gf24", "mix24", "six24", "replay"):
         pass                                     # no evaluation-round nag: the v5 rounds are goldfish training rounds
     elif is_eval_round(a.number) and not a.eval_:
         print(f"WARNING: round {a.number} is an evaluation round (every {EVAL_EVERY}th): the 48-game unseen-only "
@@ -797,6 +919,18 @@ def main() -> None:
         seen_meta = {"seen_from": src_ids, "fresh_seed": a.seed * 100 + MIX_FRESH_BASE,
                      "seen_rule": "rounds newest first, that round's unseen deals first; interactive: earlier interactive deals, "
                                   "then goldfish ones; the seat rotations the unseen deals of that mode leave open"}
+    elif layout == "six24":
+        src_ids = [x.strip() for x in a.seen_from.split(",") if x.strip()] if a.seen_from else default_seen_from(a.round, a.number)
+        src_ids = [r for r in src_ids if a.seen_from or (RUNS / r / "manifest.json").exists()]
+        previous, history = six_earlier(src_ids)
+        old = None
+        if previous is None:        # the first six-deck round: earlier four-deck game seeds, new pods
+            gf = deal_pool(src_ids)
+            old = {"gf": gf, "ia": deal_pool(src_ids, ("ia",)) + gf}
+        cells = cell_defs_six24(a.seed, a.number, previous, used_game_seeds(RUNS, a.round), old, history)
+        seen_meta = {"seen_from": src_ids, "fresh_seed": a.seed * 100 + SIX_FRESH_BASE,
+                     "seen_rule": "the previous six24 round's unseen deals with their own pods" if previous
+                                  else f"earlier game seeds with new pods ({SEEN_NEW_POD})"}
     else:
         cells = cell_defs(a.seed, a.number, a.size, a.eval_)
     round_dir = RUNS / a.round
@@ -816,7 +950,7 @@ def main() -> None:
     extra = {}
     if layout != "v3-48":        # rounds 1-7 manifests keep their original keys
         extra = {"layout": layout, "size": len(games), "eval": a.eval_, "eval_round": is_eval_round(a.number)}
-        if layout in ("gf24", "mix24", "replay"):
+        if layout in ("gf24", "mix24", "six24", "replay"):
             extra["size"] = len(games)
             extra["eval_round"] = False
         if layout == "gf24":
@@ -826,6 +960,11 @@ def main() -> None:
             extra.update(seen_meta)
             extra["seat_balance"] = {m: {d: dict(Counter(g["seats"].index(d) for g in games if g["mode"] == m))
                                          for d in BASE_ORDER} for m in MODES}
+        if layout == "six24":
+            extra.update(seen_meta)
+            extra["seat_balance"] = {f"{m}-{k}": {d: dict(Counter(g["seats"].index(d) for g in games
+                                                  if (g["mode"], g["seeds"]) == (m, k) and d in g["seats"]))
+                                                  for d in SIX_DECKS} for m, k in SIX_GROUPS}
         if layout == "replay":
             extra["replay_of"] = a.replay_of
         if layout == "v4-24":
