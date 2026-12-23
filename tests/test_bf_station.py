@@ -98,7 +98,7 @@ def test_the_proved_breach_loop_is_the_one_played():
 
 def test_a_win_that_mostly_fails_is_not_called_one():
     name, d, _ag = _play(ROWS["nauseam-pick"][:4])
-    assert name == "Tundra" and "verified win" not in d.rationale and "fails 86%" in d.rationale, d.rationale
+    assert name == "Tundra" and "verified win" not in d.rationale and "fails 83%" in d.rationale, d.rationale
     name, d, _ag = _play(ROWS["nauseam-pick"])
     assert name == "Culling the Weak", d.rationale       # and its value, not another line's hold, decides
     assert S.LONG_SHOT <= 0.5

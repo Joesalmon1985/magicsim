@@ -582,6 +582,8 @@ def test_colourless_sources_pay_first_and_a_source_with_a_painless_colourless_tw
     # the cast is a dig with no win this turn, held by the tr-r05 B7 rule (csi_adn_dig_p); this test is about how the
     # cast is paid, so the rule is switched off here
     a.config.params["csi_adn_dig_p"] = 0.0
+    # Lion's Eye Diamond, free, now comes first (cracked with Ad Nauseam on the stack); here it is not offered
+    req.legal.choices = [c for c in req.legal.choices if c.get("name") != "Lion's Eye Diamond"]
     d = a.decide(req)
     plan = d.params.get("mana_plan", "").split(",")
     assert plan[0] == "p43" and plan[-1] == "p45:1", plan
@@ -1122,7 +1124,8 @@ def test_lands_under_rain_of_filth_are_black_sources_the_mana_plan_names():
     d = agent.decide(req)
     sac = [x.name for x in agent.csi_last.state.sources if x.name.endswith(" (sacrifice)")]
     assert "Badlands (sacrifice)" in sac and len(sac) == 8, sac
-    assert "verified win (ad_nauseam)" in d.rationale, d.rationale
+    # dealt out (bf_dig), that Ad Nauseam wins none of the hands: the count formula priced it as certain and hid Flash Photography
+    assert "verified win (flash_photography_oracle)" in d.rationale, d.rationale
 
 
 

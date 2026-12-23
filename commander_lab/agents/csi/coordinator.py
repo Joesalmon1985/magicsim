@@ -263,6 +263,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
         return []
     out: list[tuple[str, str, Callable[[Any], Any], bool]] = [
         ("remora", "remora_upkeep", spec._remora_upkeep, True), ("cavern", "cavern_colour", spec._cavern_colour, True)]
+    from . import bf_go
+    out.append(("dig", "bf_go", lambda c: bf_go.answers(spec, c, getattr(c, "csi", None)), False))
     if kind != "priority":
         out += [("kinnan_loop", "kinnan_prompt", spec._kinnan_prompt, False),
                 ("kinnan_loop", "kinnan_dev", lambda c: kinnan_dev.prompt(spec, c), False),

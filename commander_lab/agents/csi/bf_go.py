@@ -1,0 +1,101 @@
+"""Blue Farm's answers around a dig for the win: Ad Nauseam with Lion's Eye Diamond, Tainted Pact for a named card, and the pieces
+that are not spent when an opponent's permanent lets us cast too few spells for the line.
+
+``specialist.evaluate`` asks here first, before the general rules; an empty list leaves the prompt to them."""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ..generalist.core import choice_key
+from . import bf_dig
+from .knowledge import knowledge
+from .planner import RISKY
+from .model import BREACH, CONSULT, LED, ORACLE, PACT, replace
+
+COLOURS = {"U": "blue", "B": "black", "R": "red"}
+TAKE = ("tutor", "pile_tutor", "ad_nauseam", "necro", "wheel")
+PUT = re.compile(r"^Put (.+) into your hand\?$", re.I)
+
+
+def _name(c: dict) -> str:
+    return str(c.get("name") or "")
+
+
+def _ours(ctx: Any) -> list[str]:
+    return [str(it.get("name")) for it in ctx.view.stack or []
+            if not it.get("ability_text") and (it.get("controller") or it.get("owner")) in (None, ctx.view.me.name)]
+
+
+def diamond(spec: Any, ctx: Any, csi: Any) -> list:
+    """Ad Nauseam is on the stack and wins more often with Lion's Eye Diamond cracked now: our hand goes, and three mana wait for
+    the cards it draws. Then the colour the engine asks for."""
+    mem = ctx.memory.__dict__
+    said = mem.get("csi_dig_colour")
+    if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and said and said[0] == ctx.view.turn:
+        c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == COLOURS[said[1]]), None)
+        return [spec.rec({"choice": choice_key(c)}, 1000.0, f"Lion's Eye Diamond: {COLOURS[said[1]]} for what Ad Nauseam draws", csi_level=2)] \
+            if c is not None else []
+    stack = _ours(ctx)
+    if ctx.kind != "priority" or not stack or stack[0] != bf_dig.AD_NAUSEAM or len(ctx.view.stack) != 1 or not ctx.view.my_turn \
+            or not ctx.view.is_main_phase or LED not in csi.state.battlefield:
+        return []
+    c = next((c for c in ctx.choices if _name(c) == LED and c.get("action") == "activate"), None)
+    if c is None:
+        return []
+    got = ctx.csi_valuer.dig_chance(replace(csi.state, sorcery=True))
+    if not got or not got[1]:
+        return []
+    mem["csi_dig_colour"] = (ctx.view.turn, got[1])
+    return [spec.rec({"choice": choice_key(c)}, 900.0, f"Lion's Eye Diamond with Ad Nauseam on the stack: {COLOURS[got[1]]}, wins this turn "
+                     f"p={got[0]:.2f}", csi_level=2)]
+
+
+def pact(spec: Any, ctx: Any, csi: Any) -> list:
+    """Tainted Pact's 'Put <card> into your hand?' when it was cast for a named card: that one, and none before it. Once the
+    Oracle has been exiled the loop has no end: the first tutor or draw engine is taken, before the library is gone."""
+    m = PUT.match(ctx.req.message or "") if ctx.kind == "ask" else None
+    pend = ctx.memory.__dict__.get("csi_pending", {}).get(PACT)
+    if m is None or not pend or pend[0] != ctx.view.turn or pend[1] in ("", ORACLE) or PACT not in _ours(ctx):
+        return []
+    if m.group(1).strip() == pend[1]:
+        return [spec.rec({"choice": "yes"}, 900.0, f"Tainted Pact: {pend[1]}, the card it was cast for", csi_level=2)]
+    if ORACLE in csi.state.exile:
+        k = knowledge(m.group(1).strip())
+        found = k is not None and k.fx in TAKE
+        return [spec.rec({"choice": "yes" if found else "no"}, 900.0, "Tainted Pact: the Oracle is exiled, " +
+                         ("this card is the next best" if found else "on to a tutor or a draw engine"), csi_level=2)]
+    return [spec.rec({"choice": "no"}, 900.0, f"Tainted Pact: on to {pend[1]}", csi_level=2)]
+
+
+def too_few_spells(spec: Any, ctx: Any, csi: Any) -> list:
+    """Deafening Silence lets us cast one noncreature spell a turn, and an opposing Lavinia none above our land count and none for
+    free. The planner counts that (AState.noncreature_left, noncreature_mv_cap) and finds no win; the general win plan does not
+    count it and spent Underworld Breach and Thassa's Oracle on a line whose Consultation could not be cast (tr-r13 fresh-01).
+    So without a win of the planner's the pieces of a line stay where they are."""
+    s = csi.state
+    if s.noncreature_left > 90 and s.noncreature_mv_cap > 90 or csi.base.win_now.won or s.oracle_trigger or ctx.kind != "priority":
+        return []
+    why = "one noncreature spell a turn" if s.noncreature_left < 90 else f"no noncreature spell above mana value {s.noncreature_mv_cap}, none free"
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} is a piece of a win we cannot cast this turn ({why})", csi_level=2)
+            for c in ctx.choices if _name(c) in (BREACH, ORACLE, CONSULT, PACT) and c.get("action") in ("cast", "activate")
+            and knowledge(_name(c)) is not None]
+
+
+def next_step(now: Any, a: Any, then: Any) -> bool:
+    """`a` is the first act of a win this turn that likely fails and was found sooner than waiting (Valuer._better_later), and it
+    leaves the win as likely as it was. A win that seldom fails is a plan, executed as one."""
+    first = now.acts[0] if now.won and now.acts else None
+    if first is None or now.risk <= RISKY or (a.kind, a.card) != (first.kind, first.card):
+        return False
+    return len(now.acts) == 1 or bool(then.won) and then.risk <= now.risk + 0.12       # the last act: what follows is the chance itself
+
+
+def answers(spec: Any, ctx: Any, csi: Any) -> list:
+    """What this module has to say to a prompt that ends the matter; `too_few_spells` only takes choices away."""
+    if csi is None or csi.state.deck or getattr(ctx, "csi_valuer", None) is None:
+        return []
+    return diamond(spec, ctx, csi) or pact(spec, ctx, csi)
+
+
+__all__ = ["answers", "next_step", "too_few_spells"]

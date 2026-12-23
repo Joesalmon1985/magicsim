@@ -30,7 +30,7 @@ from .model import (replace, found_at_random, COMMANDER_CREATURES, SACRIFICE, ST
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_model, bf_station
+from . import bf_board, bf_go, bf_model, bf_station
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -359,7 +359,7 @@ class CsiSpecialist(Specialist):
             if held:
                 return held
             wheel = self._wheel_escape(ctx, csi.state)
-            return guard + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx)
+            return guard + bf_go.too_few_spells(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -2575,10 +2575,15 @@ class CsiSpecialist(Specialist):
         towards it is worth what it brings without it (tr-r10b fresh-06, tr-r11 seen-06: Diabolic Intent sacrificed Tymna for
         Ad Nauseam at risk 0.98, and Rain was then never cast)."""
         w = val.win_now
-        if not w.won or w.risk <= self.p("csi_rain_risk", 0.35) or a is not None and a.card == RAIN \
+        if not w.won or w.risk <= self._rain_limit() or a is not None and a.card == RAIN \
                 or not any(x.card == RAIN for x in w.acts):
             return val
         return V.value(replace(s, hand=tuple(h for h in s.hand if h != RAIN)), horizon=horizon)
+
+    def _rain_limit(self) -> float:
+        """In goldfish the planner itself weighs a win that likely fails against waiting, on odds that are played out
+        (Valuer._better_later, bf_dig): no fixed limit. Against opponents who can answer it the limit stays."""
+        return 1.0 if self.p("csi_goldfish", 0) else self.p("csi_rain_risk", 0.35)
 
     def _deploy_rock(self, ctx: Context, base, base_v: float, scored, margin: float,
                      own_stack: bool) -> list[Recommendation]:
@@ -2735,7 +2740,7 @@ class CsiSpecialist(Specialist):
                 # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint,
                 # Sevinne's Reclamation's graveyard target (_recursion_target)
                 pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
-            elif a.card == "Demonic Consultation":
+            elif a.card in ("Demonic Consultation", "Tainted Pact"):
                 pending.pop(a.card, None)
                 if a.target:                        # cast to find a card (bf_model._named): the name prompt reads it
                     pending[a.card] = (ctx.view.turn, a.target, ())
@@ -2787,7 +2792,13 @@ class CsiSpecialist(Specialist):
                     line.clear()
                     line.update(turn=ctx.view.turn, cards=set())
                 line["cards"] |= {a.card} | {x.card for x in val.win_now.acts}
-            elif _rain_long_shot(a, val, self.p("csi_rain_risk", 0.35)):
+            elif self.p("csi_goldfish", 0) and bf_go.next_step(csi.base.win_now, a, val.win_now):
+                # the position's own value has this win in it, so its next step never shows a gain
+                _note_payment(ctx, key["choice"], s, a)
+                out.append(self.rec(key, 250.0, f"{a.label()}: {csi.base.win_now.won} this turn fails {csi.base.win_now.risk:.0%}, and is still "
+                                    "sooner on average than waiting", csi_level=3, csi_value=round(v, 1),
+                                    sequence=list(val.win_now.sequence[:6])))
+            elif _rain_long_shot(a, val, self._rain_limit()):
                 # Rain of Filth's mana sacrifices our lands: never for a long shot (held-out 70711 g01: Rain for an
                 # Ad Nauseam 'win' with risk 0.76; the risk rose to 0.85, Necropotence took three lands instead and
                 # the game ended on one land)

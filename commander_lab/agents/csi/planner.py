@@ -34,7 +34,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from . import kinnan as kn
+from . import bf_dig, kinnan as kn
 from .model import (replace, discards, pending, random_discard, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
@@ -206,9 +206,18 @@ class _Chances:
         return apply(s, a, self.catalogue) if a in actions(s, self.catalogue, self.rel) else None
 
 
+RISKY = 0.35                 # a win this turn that fails more often is weighed against waiting (`Valuer._better_later`)
+LATER, GO_MARGIN = 2.0, 0.15 # turns a win takes when it comes neither now nor next turn; turns a long shot must gain
+NO_LANDS = 0.3               # further turns it takes when the failed win sacrificed our lands
+DIGS = 3                     # positions with Ad Nauseam on the stack each allowance may deal out (`Valuer.dig_chance`), some 4000 nodes each
 # nodes each allowance may spend on second searches (`search_win`), beside its own: for a win this turn (True), for the next
 # turn's, asked for every card we might draw (False)
 WIDE_NODES = {True: 5000, False: 1000}
+
+
+def _rain(w: "SearchResult") -> bool:
+    """The line's mana is our lands, sacrificed (Rain of Filth)."""
+    return any((k := knowledge(a.card)) is not None and k.fx == "rain_of_filth" for a in w.acts)
 
 
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, relevant: set[str] | None = None,
@@ -431,6 +440,7 @@ class Valuer:
         self.mark = 0                  # nodes at the start of the current allowance (evaluations, then actions)
         self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
         self.wide = dict(WIDE_NODES)   # nodes left for second searches, without the cheap gate
+        self.digs, self.dug_nodes = DIGS, 0        # Ad Nauseams still to be dealt out, and the nodes they took
         self.exhausted = 0             # searches cut short by the decision budget
         self.late_cuts = 0             # of those, cut by wall time alone (the node budget not yet spent)
         self.t0 = time.perf_counter()
@@ -442,6 +452,7 @@ class Valuer:
         self.mark = self.nodes
         self.strict = whole
         self.wide = dict(WIDE_NODES)
+        self.digs = DIGS
         if whole:
             self.t_mark = time.perf_counter()
 
@@ -488,7 +499,55 @@ class Valuer:
         r.partial = not r.won and self.wide[budget is None] <= 0 and in_reach(s, self.catalogue)
         self.nodes += r.nodes - r.wide
         self.wide[budget is None] -= r.wide
-        return r
+        if s.deck or not r.won or not r.acts:
+            return r
+        if budget is not None:
+            # next turn's plan holds nothing back for a dig that fails more often than it wins (bf_station.LEAST)
+            long = r.risk > 0.5 and any(a.card == PACT and a.target in (BREACH, STATION) for a in r.acts)
+            return SearchResult(nodes=r.nodes, wide=r.wide) if long else r
+        return self._surer(s, self._dug(s, r)) if r.won == "ad_nauseam" else r
+
+    def _surer(self, s: AState, r: SearchResult) -> SearchResult:
+        """`r`, Ad Nauseam at its real odds, or the win without it that the formula's price kept the search from looking for."""
+        if r.won and r.risk <= s.risk:
+            return r
+        no = replace(s, hand=tuple(h for h in s.hand if h != bf_dig.AD_NAUSEAM), library=s.library - {bf_dig.AD_NAUSEAM})
+        w = search_win(no, self.catalogue, self.p, None, memo=self.cache, wide=0)
+        self.nodes += w.nodes
+        return w if w.won and (not r.won or w.risk < r.risk) else r
+
+    def _dug(self, s: AState, r: SearchResult) -> SearchResult:
+        """A line that ends in Ad Nauseam with the chance its cards really have (bf_dig), not the formula's."""
+        x = bf_dig.on_the_stack(s, r.acts, self.catalogue, apply)
+        if x is None:
+            return r
+        p = self.dig_chance(x)
+        if p is None:
+            return r
+        if p[0] <= 0.0:
+            return SearchResult(nodes=r.nodes, wide=r.wide, exhausted=r.exhausted)
+        acts = r.acts
+        if p[1] and LED in s.hand and not any(a.card == LED for a in acts):
+            acts = (*acts[:-1], Act("cast", LED), acts[-1])      # it has to be in play when Ad Nauseam is on the stack
+        return replace(r, risk=round(1.0 - p[0] * (1.0 - s.risk), 3), acts=acts, sequence=tuple(a.label() for a in acts))
+
+    def dig_chance(self, x: AState) -> tuple[float, str] | None:
+        """The chance that Ad Nauseam, on the stack in `x`, wins this turn, and the colour to crack Lion's Eye Diamond for
+        ('' for none). Asked once for what decides it: the mana left, the life, the pieces held. None when this decision has
+        asked for DIGS already."""
+        k = ("dig", x.pool, tuple(sorted((y.amount, "".join(sorted(y.colours)), y.one_shot) for y in x.sources)), x.life, x.land_drop,
+             tuple(sorted(h for h in x.hand if (n := knowledge(h)) is not None and n.fx not in ("", "none"))),
+             frozenset({LED, BREACH, STATION}) & x.battlefield, x.creatures > 0)
+        if k not in self.cache:
+            if self.digs <= 0:
+                return None
+            self.digs -= 1
+
+            def spend(n: int) -> None:
+                self.dug_nodes += n
+            self.cache[k] = bf_dig.chance(x, self.catalogue, lambda y, b: search_win(y, self.catalogue, self.p, b, memo=self.cache),
+                                          spend)
+        return self.cache[k]
 
     def p_next(self, s: AState) -> tuple[float, dict[str, Any]]:
         """Probability of a verified win on our next turn from end-of-turn state `s` (no further actions now)."""
@@ -595,6 +654,10 @@ class Valuer:
         if not w.won and s.library_size == 0 and not s.top:
             # the library is gone and no win this turn: we lose at our next draw
             return Valuation(-self.p.win_now / 2, w, 0.0, 0.0, {"loses": "draw from an empty library"})
+        if w.won and w.risk > RISKY and horizon and not s.deck and self._better_later(s, w):
+            if _rain(w):                    # a line we do not take now is not one to prepare for next turn either
+                s = replace(s, hand=tuple(h for h in s.hand if (k := knowledge(h)) is None or k.fx != "rain_of_filth"))
+            w = SearchResult(nodes=w.nodes)
         if w.won:
             # a risky win (Gamble, Ad Nauseam, an unprotected Oracle) is worth its chance of winning now, plus, when it
             # fails, only the next-turn chance the failure leaves (csi-dev10c g09: a 7% Ad Nauseam was valued as a
@@ -618,6 +681,16 @@ class Valuer:
             # the Oracle on turn 5, and every route was blocked for the five turns left
             pr = sum(q * self.progress(x) for q, x in discards(s))
         return Valuation(self.p.win_next * pn + pr, w, pn, pr, det)
+
+    def _better_later(self, s: AState, w: SearchResult) -> bool:
+        """Whether holding a win that likely fails is the sooner win on average: the turns until we win when we go now (0, or
+        what the failure leaves next turn, or LATER more), against holding it for the next turn's chance."""
+        hold = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s))[0]
+        # Rain of Filth's mana is our lands: when that fails nothing is left for the next turn, and the turns after it are slower
+        # (80 shuffled libraries each: tr-r11 seen-06, 1 win at once, 4.45 turns against 3.50 for waiting; tr-r12 fresh-02,
+        # 17% at once, 3.68 against 4.35)
+        fails = 1 + LATER + NO_LANDS if _rain(w) else 1 + LATER * (1 - w.fail_next)
+        return w.risk * fails > 1 + LATER * (1 - hold) - GO_MARGIN
 
     def _end_of_turn(self, s: AState) -> AState:
         """Before the turn passes, play the land drop and deploy permanent mana the model knows is free to keep

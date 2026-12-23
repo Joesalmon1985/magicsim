@@ -84,7 +84,7 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
     """The model's actions, a pile tutor's piles replaced by the ones above, and the tutors it leaves out."""
     acts = model.actions(s, catalogue, relevant)
     if not s.deck and not s.won:
-        acts += _named(s, relevant) + _escaped_tutors(s, catalogue, relevant, acts)
+        acts += _named(s, relevant) + _dug_for(s) + _escaped_tutors(s, catalogue, relevant, acts)
         if s.breach and s.sorcery and STATION in s.graveyard and len(s.graveyard) >= 4:
             acts.append(Act("escape", STATION))
     names = () if s.deck else dict.fromkeys(a.card for a in acts if a.target == "pile")
@@ -110,6 +110,17 @@ def _named(s: AState, relevant: set[str] | None) -> list[Act]:
         return []
     want = [c for c in NAMED if c in s.library and (relevant is None or c in relevant)]
     return [Act("cast", CONSULT, c) for c in want]
+
+
+def _dug_for(s: AState) -> list[Act]:
+    """Tainted Pact stopping at the missing half of the Station loop with the Oracle still in the library (tr-r13 fresh-05: Station and Chrome Mox in hand, Pact, five mana). What it exiles on the way is unknown,
+    so the loop is priced over the depths the card may lie at (bf_station)."""
+    if not s.sorcery or s.oracle_trigger or ORACLE not in s.library or s.gone:
+        return []
+    here = {*s.hand, *s.battlefield}
+    breach, station = s.breach or BREACH in here, STATION in here or s.breach and STATION in s.graveyard
+    want = BREACH if station and not breach else STATION if breach and not station else ""
+    return [Act("cast", PACT, want)] if want in s.library and PACT in s.hand else []
 
 
 NAMED = (BREACH, LED, STATION, FREEZE)
@@ -189,7 +200,15 @@ def _consulted(s: AState, a: Act, catalogue: Any) -> AState | None:
     nxt = model.apply(s, _dc_replace(a, target=""), catalogue)
     if nxt is None or a.target not in s.library:
         return None
-    return _dc_replace(_found(s, nxt, a.target), trail=(*s.trail, a.label()))
+    got = _pacted(s, nxt, a.target) if a.card == PACT else _found(s, nxt, a.target)
+    return _dc_replace(got, trail=(*s.trail, a.label()))
+
+
+def _pacted(s: AState, nxt: AState, card: str) -> AState:
+    """`nxt`, our dig for `card` resolved with the Oracle still in the library: half of the rest is exiled on average."""
+    rest = max(1, s.library_size - 1)
+    return _dc_replace(nxt, hand=nxt.hand + (card,), library_gone=False, library=frozenset(), library_size=max(1, rest // 2),
+                       maybe=s.library - {card}, gone=rest - rest // 2, top=())
 
 
 def _found(s: AState, nxt: AState, card: str) -> AState:
@@ -206,7 +225,9 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
     for n in names:
         nxt = model.resolve_stack(s, [n], catalogue, targets, bargained)
         want = (targets or {}).get(n, "")
-        s = _found(s, nxt, want) if n == CONSULT and not s.deck and want in s.library else nxt
+        if not s.deck and want in s.library and (n == CONSULT or n == PACT and want != ORACLE):
+            nxt = _pacted(s, nxt, want) if n == PACT else _found(s, nxt, want)
+        s = nxt
     return s
 
 
@@ -235,7 +256,8 @@ def _discarded(nxt: AState, a: Act) -> AState:
 def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None:
     """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won. Without
     ``loop`` a Station loop already in place is not taken as the end: the state as it is, to search on for a shorter win."""
-    nxt = _consulted(s, a, catalogue) if a.card == CONSULT and a.target and a.kind == "cast" else model.apply(s, a, catalogue)
+    dig = a.kind == "cast" and a.target and (a.card == CONSULT or a.card == PACT and a.target != ORACLE)
+    nxt = _consulted(s, a, catalogue) if dig else model.apply(s, a, catalogue)
     if nxt is not None and not s.deck and not nxt.won:
         nxt = _discarded(_spared(s, nxt) if a.kind == "escape" else nxt, a)
     if nxt is not None and s.artifacts < 3 <= nxt.artifacts and OPAL in nxt.battlefield and not nxt.artifact_lock \
@@ -312,10 +334,10 @@ def tutors_at_hand(hand: tuple[str, ...], graveyard: frozenset[str], catalogue: 
 
 
 def _finds(tutor: str, card: str, library: frozenset[str], catalogue: Any) -> bool:
-    """What `actions` lets this tutor find: Tainted Pact stops at Thassa's Oracle, Demonic Consultation names a card once the
-    Oracle has left the library."""
+    """What `actions` lets this tutor find: Tainted Pact stops at Thassa's Oracle or a half of the Station loop, Demonic
+    Consultation names a card once the Oracle has left the library."""
     if tutor == PACT:
-        return card == ORACLE
+        return card in (ORACLE, BREACH, STATION)
     if tutor == CONSULT:
         return card in NAMED and ORACLE not in library
     return tutor_can_find(tutor, card, catalogue)

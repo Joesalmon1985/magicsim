@@ -26,6 +26,7 @@ ARTS: dict[str, tuple[int, int, int]] = {LED: (0, 0, 0), PETAL: (0, 0, 0), OPAL:
 CRACK = {PETAL: 1, LED: 3}
 SUSTAIN = (LED, PETAL, OPAL, CHROME, RING, VAULT)            # free, or making more than its escape costs
 SAMPLES = 40
+LEAST_DUG = 0.2             # ... after a dig to Breach or Station (AState.gone), whose loss leaves a hand and a library
 LEAST = 0.5                 # the loop mills us: below an even chance it is not a win to start
 Step = tuple[str, str]
 
@@ -47,14 +48,15 @@ class Pos:
     devotion: int = 0
     others: int = 0                         # further artifacts of ours (Mox Opal's metalcraft)
     stone_blue: bool = True                 # an opponent's land makes blue (Fellwar Stone)
+    gone: int = 0                           # cards a dig exiled from the library, on average: which ones is not known
 
     def key(self) -> tuple:
         return (self.size, self.lib, self.grave, min(self.fuel, 12), self.hand, min(self.spare, 7), tuple(sorted(self.field.items())),
-                self.up, self.station, min(self.c, 6), min(self.u, 2), self.devotion, self.others, self.stone_blue)
+                self.up, self.station, min(self.c, 6), min(self.u, 2), self.devotion, self.others, self.stone_blue, self.gone)
 
     def copy(self) -> "Pos":
         return Pos(self.size, self.lib, self.grave, self.fuel, self.hand, self.spare, dict(self.field), self.up, self.station,
-                   self.c, self.u, self.devotion, self.others, self.stone_blue)
+                   self.c, self.u, self.devotion, self.others, self.stone_blue, self.gone)
 
 
 def from_state(s: AState, running: bool = False, up: bool = True) -> Pos | None:
@@ -63,7 +65,7 @@ def from_state(s: AState, running: bool = False, up: bool = True) -> Pos | None:
     if not s.breach or not s.main or s.deck or not running and (STATION not in s.battlefield or s.library_size <= 0) \
             or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or s.artifact_lock:
         return None
-    lib = s.library | set(s.top)
+    lib = s.library | set(s.top) | s.maybe
     if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in lib):
         return None
     if not running and not any(a in s.battlefield or a in s.hand or a in s.graveyard for a in ARTS):
@@ -79,7 +81,7 @@ def from_state(s: AState, running: bool = False, up: bool = True) -> Pos | None:
                station=STATION in s.battlefield, up=up and STATION in s.battlefield,
                field={a: a in CRACK or a in ready for a in ARTS if a in s.battlefield}, c=c, u=u, devotion=s.devotion,
                others=max(0, s.artifacts - 1 - sum(1 for a in ARTS if a in s.battlefield)),
-               stone_blue="U" in s.opp_colours)
+               stone_blue="U" in s.opp_colours, gone=s.gone)
 
 
 # -- the steps ---------------------------------------------------------------------------------------------------------------
@@ -225,8 +227,8 @@ def step(p: Pos) -> Step | None:
 
 
 def _pos(key: tuple) -> Pos:
-    size, lib, grave, fuel, hand, spare, fld, up, station, c, u, dev, others, blue = key
-    return Pos(size, lib, grave, fuel, hand, spare, dict(fld), up, station, c, u, dev, others, blue)
+    size, lib, grave, fuel, hand, spare, fld, up, station, c, u, dev, others, blue, gone = key
+    return Pos(size, lib, grave, fuel, hand, spare, dict(fld), up, station, c, u, dev, others, blue, gone)
 
 
 @lru_cache(maxsize=65536)
@@ -331,6 +333,22 @@ def _order(names: list[str], lo: int, size: int, seed: int) -> tuple[int, dict[s
 
 
 @lru_cache(maxsize=2048)
+def _chance_dug(key: tuple) -> float:
+    """The same after a dig (Tainted Pact to Underworld Breach): the card it went to lay at any depth alike, and what lay above
+    it is exiled, the Oracle and the blue mana among it as likely as not."""
+    p = _pos(key)
+    names, total, won, seed = sorted(p.lib), p.size + p.gone, 0, p.size * 1009 + len(p.lib)
+    for i in range(SAMPLES):
+        cut = int((i + 0.5) / SAMPLES * total)
+        seed, order = _order(names, 0, total, seed)
+        left = {x: at - cut for x, at in order.items() if at >= cut}
+        q = p.copy()
+        q.size, q.lib, q.gone = total - cut, frozenset(left), 0
+        won += play(q, left)
+    return won / SAMPLES
+
+
+@lru_cache(maxsize=2048)
 def _chance(key: tuple, first: tuple[str, ...]) -> float:
     size, lib = key[0], key[1]
     names = sorted(lib - set(first))
@@ -357,6 +375,8 @@ def chance(s: AState) -> float:
     p = from_state(s)
     if p is None:
         return 0.0
+    if p.gone:
+        return _chance_dug(p.key())
     ours = {*p.field, *p.hand, *p.grave}
     held = p.u + sum(CRACK[a] for a in CRACK if a in ours) + 2 * (OPAL in ours) + \
         sum(1 for x in s.sources if x.name in ARTS and x.name not in CRACK and "U" in x.colours)
@@ -365,4 +385,4 @@ def chance(s: AState) -> float:
     return min(_chance(p.key(), first), 1.0 if held >= 2 else 0.995)
 
 
-__all__ = ["ARTS", "LEAST", "Pos", "chance", "exiled", "from_state", "keep_worth", "play", "step"]
+__all__ = ["ARTS", "LEAST", "LEAST_DUG", "Pos", "chance", "exiled", "from_state", "keep_worth", "play", "step"]

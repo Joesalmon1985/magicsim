@@ -164,6 +164,9 @@ class AState:
     deck: str = ""                    # "" Blue Farm (the default model), "kinnan": Kinnan's engines and outlets
     command: tuple = ()               # (commander, cost with tax) still in the command zone, castable by the search
     trail: tuple[str, ...] = ()       # actions taken, for explanations
+    maybe: frozenset = frozenset()    # cards that may still be in the library after our Tainted Pact dug
+                                      # to a named card: with it, `library` is empty and `gone` counts what was exiled on average
+    gone: int = 0
     teferi: bool = False              # a living opponent controls Teferi, Time Raveler: we cast spells only when we could
                                       # cast a sorcery (empty stack, our main phase); no response to our own spell or trigger
 
@@ -180,7 +183,7 @@ class AState:
     def key(self) -> tuple:
         return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=Src.order)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
-                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ())
+                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + ((self.maybe,) if self.gone else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -626,7 +629,7 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
                 if s.breach:
                     out += [Act("cast", name, "pile", tuple(p)) for p in piles(cands, 2)]
             return out
-        if k.params.get("kind") == "beseech" and can_bargain(s):
+        if k.params.get("kind") == "beseech" and can_bargain(s) and s.noncreature_mv_cap >= 99:      # (Lavinia counters a free spell)
             # bargained: cast the card free now, or decline and take it to hand
             return [Act("cast", name, c, ("free",)) for c in cands
                     if card_cost(c, catalogue).total <= 4] + [Act("cast", name, c) for c in cands]
@@ -875,6 +878,8 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return None
     if k is not None and k.params.get("sacrifice") == "artifact" and kn.sacrifice_artifact(s)[0] is None:
         return None
+    if s.noncreature_mv_cap < 99 and not s.deck and cost.total == 0:
+        return None                   # Lavinia counters a spell no mana was spent on
     s2 = pay(s, cost, prefer=cast_preference(s, a, catalogue))
     if s2 is None:
         return None
@@ -1410,7 +1415,7 @@ def station_loop_ready(s: AState) -> str | None:
     # the loop mills us out: it runs only with Thassa's Oracle still to cast (in hand, graveyard or library; held-out
     # 91138 g85: with the Oracle already in play, its trigger spent, the loop milled us to 0 and we decked) and its
     # {U}{U} payable, or a Lion's Eye Diamond to crack for it
-    if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in s.library or ORACLE in s.top):
+    if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in s.library or ORACLE in s.top or ORACLE in s.maybe):
         return None
     def reach(card):
         return card in s.battlefield or card in s.hand or card in s.graveyard
@@ -1467,9 +1472,10 @@ def _station_loop(s: AState) -> AState:
     library may have (bf_station), reaches Thassa's Oracle with its {U}{U} more often than not; the rest is the risk."""
     if s.won or not s.breach or STATION not in s.battlefield:
         return s
-    from .bf_station import LEAST, chance
+    from .bf_station import LEAST, LEAST_DUG, chance
     p = chance(s)
-    if p < LEAST:
+    # below an even chance it is not a win to start; behind a dig it is asked again once the dig has shown what is left
+    if p < (LEAST_DUG if s.gone else LEAST):
         return s
     return replace(s, won="breach_grinding_station", library=frozenset(), library_size=0, top=(), risk=1 - (1 - s.risk) * p)
 
