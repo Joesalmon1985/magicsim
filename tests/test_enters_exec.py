@@ -342,6 +342,10 @@ def test_a_card_given_up_as_a_cost_is_no_part_of_a_line():
     row.update(decision_type="GAME_TARGET", message="Select a nonartifact, nonland card", legal={"response_type": "index", "choices": [
         {"name": n, "target_type": "card", "index": i, "id": f"p{i}"} for i, n in enumerate(hand)]})
     assert ask(p, row).params["choice"] == "p2"
+    # tr-r16-gf-fresh-06: beside our hand the engine lists cards it does not name; Dack was exiled
+    me(row)["hand"][0]["name"] = row["legal"]["choices"][0]["name"] = DACK
+    row["legal"]["choices"] += [{"name": f"Unknown (0a4ea96{i})", "target_type": "card", "index": 3 + i, "id": f"p{20 + i}"} for i in range(3)]
+    assert ask(p, row).params["choice"] == "p2"
 
 
 def test_the_grasp_takes_nothing_we_cannot_cast():

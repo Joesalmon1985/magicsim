@@ -365,7 +365,10 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     both = enters_exec.two_players(ctx)
     if both is not None:
         return [spec.rec(both[0], 1000.0, both[1], csi_level=1)]
-    names = {str(c.get("name")) for c in ctx.choices if c.get("name")}
+    # the engine lists cards we cannot see among the choices of a cost from our hand (Chrome Mox: "Unknown (0a4ea961)")
+    names = {str(c.get("name")) for c in ctx.choices if c.get("name") and not str(c["name"]).startswith("Unknown (")}
+    if not names:
+        return []
     if isinstance(top, dict) and E.role(ctx.catalogue.get(str(top.get("name") or ""))).kind == "grasp" or "opponent's library" in low:
         who = next((n for n in _with_our_colours(ctx) if n in names), None)
         if who is not None:
@@ -377,7 +380,7 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
             return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == got[0][2])}, 1000.0, f"takes {got[0][2]}: {_say(got[0][0])}", csi_level=1)]
         return []
     if "discard" in low:
-        c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
+        c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: _missed(ctx, str(c.get("name"))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
     pos = _now(player, ctx)
     if len(names) >= 10 and len(names - pos.lib) <= 3:
@@ -385,7 +388,7 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     if not names <= pos.lib:
         if low.startswith("select a") and names <= {h.name for h in ctx.view.hand} and not names & pos.lib:
             # a card from the hand as a cost (Gemstone Caverns, Chrome Mox): never the piece of a line
-            c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
+            c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: _missed(ctx, str(c.get("name"))))
             return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]
         return []
     kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
