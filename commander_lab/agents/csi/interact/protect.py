@@ -7,8 +7,8 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ..cardfacts import (ALL_IN_LINES, COUNTERS, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines)
 from ..specialist import _name, _ours_item
-from ..stackread import win_spell_defence
-from .answers import answer_options
+from ..stackread import aimed_elsewhere, answered, open_threats, win_spell_defence
+from .answers import answer_options, free_now
 from .threats import answer_risk, board_threats, combat_threats, responders
 
 
@@ -35,8 +35,7 @@ def our_win_under_counter(view: Any, choices: list[dict[str, Any]], catalogue: A
     bf = {p.name for p in view.me.battlefield}
     ours = [it for it in stack if str(it.get("owner") or it.get("controller") or "") == me
             and not it.get("ability_text") and str(it.get("name")) in pieces and _wins_now(str(it.get("name")), bf)]
-    theirs = [it for it in stack if str(it.get("owner") or it.get("controller") or "") not in ("", me)
-              and not it.get("ability_text") and str(it.get("name")) in COUNTERS]
+    theirs = [it for it in open_threats(stack, me) if str(it.get("name")) in COUNTERS]
     if not ours:
         return None
     above = [it for it in theirs if stack.index(it) > stack.index(ours[-1])]
@@ -110,18 +109,37 @@ class Protection:
         stack = ctx.view.stack or []
         pieces = {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
         ours = [it for it in stack if _ours_item(ctx, it) and not it.get("ability_text") and str(it.get("name")) in pieces]
-        theirs = [it for it in stack if not _ours_item(ctx, it) and not it.get("ability_text")
-                  and str(it.get("name")) in COUNTERS]
+        # aimed at a spell of ours, and not answered yet: while an answer of ours stands, it is let resolve
+        theirs = [it for it in open_threats(list(stack), ctx.view.me.name) if str(it.get("name")) in COUNTERS]
         if not ours or not theirs:
             return []
         cat = getattr(ctx, "catalogue", None)
+        wc = ctx.memory.__dict__.get("csi_win_casts")
+        going = bool(wc and wc[0] == ctx.view.turn)     # a win under way still needs its mana: free answers first
         target = str(theirs[-1].get("name"))      # the topmost resolves first (stack top last)
         ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
                          and can_counter(_name(c), target, cat)),
-                        key=lambda c: (_name(c) == "Pact of Negation", _name(c) == "Force of Will", _name(c)))
+                        key=lambda c: (_name(c) == "Pact of Negation", going and not free_now(ctx, _name(c)),
+                                       _name(c) == "Force of Will", _name(c)))
         return [self.rec({"choice": choice_key(c)}, 450.0 - i, f"protect our win: counter {target} over our "
                          f"{ours[0].get('name')} with {_name(c)}", purpose=PROTECT, csi_level=2, target=target)
                 for i, c in enumerate(ranked)]
+
+    def covered_vetoes(self, ctx: Context) -> list[Recommendation]:
+        """Every opposing spell on the stack is answered by one of ours that stands, or is a counter aimed at nothing of
+        ours: another answer now is a card and the plan's mana for nothing. When ours is countered, the next is right."""
+        from ...competitive.roles import role_of
+        stack = list(ctx.view.stack or [])
+        if ctx.kind != "priority" or self.player.goldfish or not any(_ours_item(ctx, it) and not it.get("ability_text") for it in stack):
+            return []
+        mine = {i for i, it in enumerate(stack) if _ours_item(ctx, it)}
+        theirs = [(i, it) for i, it in enumerate(stack) if i not in mine and not it.get("ability_text")]
+        if not theirs or not all(answered(i, stack, mine) or aimed_elsewhere(it, stack, ctx.view.me.name) for i, it in theirs):
+            return []
+        cat = getattr(ctx, "catalogue", None)
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: {theirs[-1][1].get('name')} is answered or aimed at "
+                         "nothing of ours", purpose=PROTECT, csi_level=4)
+                for c in ctx.choices if c.get("action") == "cast" and role_of(_name(c), cat).adviser in ("counterspell", "redirect")]
 
     def loop_defence(self, ctx: Context) -> None:
         """A win step cast this turn outside a turn plan (the Kinnan loop executor's Finale of Devastation) with an

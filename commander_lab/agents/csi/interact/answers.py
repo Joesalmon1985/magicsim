@@ -13,7 +13,24 @@ from .threats import _power, opposing_combo_on_stack
 
 # how an answer is paid, best first: free alternatives keep the mana a verified win still needs (Pact of Negation's
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
-_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "mana": 5}
+_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "free": 4, "mana": 5}
+
+
+def _text(cat: Any, item: dict) -> str:
+    return " ".join(str(r) for r in ((cat or {}).get(str(item.get("name"))) or {}).get("rules") or []).lower().replace("\u2019", "'")
+
+
+def free_now(ctx: Any, name: str) -> bool:
+    """The answer can be cast without the mana a line of ours still needs, whether or not that mana is there."""
+    from ...competitive.roles import role_of
+    how = role_of(name, getattr(ctx, "catalogue", None)).get("free", "none")
+    if how == "commander":
+        return any(p.is_commander for p in ctx.view.me.battlefield)
+    if how == "phyrexian":
+        return ctx.view.me.life > 10
+    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or []))
+    return how == "pact" or how == "pitch" and blue >= 1 or how == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn \
+        or how == "pitch2" and blue >= 2
 
 
 def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict, str, str]]:
@@ -37,7 +54,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         cn = str(c.get("name") or "")
         role = role_of(cn, cat)
         if role.adviser == "counterspell":
-            if not counter_applies(ctx, cn, item):
+            if not counter_applies(ctx, cn, item) or cn in COUNTERS and "spell can't be countered" in _text(cat, item) \
+                    and not can_counter(cn, str(item.get("name")), cat):
                 continue
         elif role.adviser == "redirect":
             if role.get("body") or len(item.get("targets") or []) != 1:
@@ -50,6 +68,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         if how == "pact" and not win_this_turn and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))):
             continue
         cost = float(parse_cost(role.get("cost", "")).total) if how == "mana" else 0.0
+        if how == "mana" and free_now(ctx, cn):
+            how, cost = "free", 0.0         # payable either way: the prompt that follows takes the free one
         out.append((_HOW_ORDER.get(how, 9), cost, cn, c, how))
     out.sort(key=lambda t: (t[0], t[1], t[2]))
     return [(c, cn, how) for _o, _cost, cn, c, how in out]
@@ -209,7 +229,8 @@ class Answers:
         row 323: Sink into Stupor cast at Commandeer took Kinnan, Bonder Prodigy, a battlefield permanent, from the
         reference's danger ranking). Every pilot (csi-001 and csi-001-basic), counters, bounce-as-counter and theft
         alike. A redirect (Misdirection, Deflecting Swat) takes the spell first, then, at its resolution prompt, a new
-        target that is neither ours nor that spell's old one. A choice another answer of ours already covers is left
+        target that is neither ours nor that spell's old one, else one whose loss costs nothing: the redirect itself, which
+        leaves the stack as it resolves, or another answer of ours. A choice another answer of ours already covers is left
         to counter_target."""
         mem = ctx.memory.__dict__.get("csi_answer_intent")
         if not mem or mem.get("turn") != ctx.view.turn:
@@ -232,13 +253,19 @@ class Answers:
             mem["picked"] = True
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']} at {tname}: the stack object it was "
                              "cast for", purpose=AIM, csi_level=2)]
-        if mem.get("redirect") and mem.get("picked"):
+        if mem.get("redirect") and (mem.get("picked") or top.get("targets")) \
+                and not {str(choice_key(c)) for c in ctx.choices} & {str(h.id) for h in ctx.view.hand}:
             # the redirect's new target: never ours, never the old target (our spell), an opponent's object first
             ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
-            cands = [c for c in ctx.choices if str(choice_key(c)) not in mine and _name(c) not in ours
+            old = {str(tg.get("name")) for it in stack if str(it.get("name")) == tname for tg in it.get("targets") or []}
+            cands = [c for c in ctx.choices if str(choice_key(c)) not in mine and _name(c) not in ours | old
                      and _name(c) != tname and not str(_name(c)).endswith("(you)") and _name(c) != ctx.view.me.name]
             if not cands:
-                return []
+                spare = [mem["card"]] + sorted(n for n in ours if n in COUNTERS and n != mem["card"])
+                own = sorted((c for c in ctx.choices if _name(c) in spare and _name(c) not in old and str(choice_key(c)) not in mine),
+                             key=lambda c: spare.index(_name(c)))
+                return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (ours, nothing is lost)",
+                                 purpose=AIM, csi_level=2) for c in own[:1]]
             c = cands[0]
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (not ours)",
                              purpose=AIM, csi_level=2)]

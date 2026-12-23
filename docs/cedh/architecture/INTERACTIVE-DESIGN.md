@@ -33,12 +33,17 @@ record holds it (`plan["controller"]["clock"]`). `scripts/threat_clock.py` measu
 
 **Aim.** A win named by the strategy, an artifact lock or a shield names the target first. Otherwise the answer goes to the permanent
 with the greatest danger for what it does: a bounced artifact that makes mana only costs its price again, a stolen commander does not
-come back, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.
+come back, a Mana Vault back in hand is mana for them, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.
 An instant or a channelled land waits when nothing it can hit is worth it (`aim.WORTH`), unless a line of ours or the defence asks.
 
 On round 13 (12 interactive games) and one older game the clock said "about to win" before the winning turn in 10 of 13 and was wrong
 12 of the 29 times it said so; the score in `threats.py` (0.5 and over): 6 of 13, wrong 41 of 51. The numbers in it were set on
 these same games: they need new ones.
+
+**One answer to one threat.** `stackread.open_threats` names the opposing spells aimed at a spell of ours that no answer of ours
+stands against; an answer that is itself countered does not stand. Only those are answered, a win under way with free answers
+first; else the answers wait (`Protection.covered_vetoes`, level 4) and a committed win waits too. A redirect takes a target of
+theirs, else one whose loss costs nothing, such as the redirect itself.
 
 What it does not see: cards an opponent has shown and still holds, tax on commanders already recast, and a win from the hand
 (Thassa's Oracle with Demonic Consultation shows as a waiting time only). When to answer still goes by `threats.py`.

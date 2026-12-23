@@ -55,11 +55,17 @@ def combo_lines() -> tuple[tuple[str, tuple[str, ...], str], ...]:
     return tuple(out)
 
 
+def _text(card: Any) -> str:
+    return " ".join(str(r) for r in (card or {}).get("rules") or []).lower().replace("\u2019", "'")
+
+
 def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
     kinds = COUNTERS.get(counter)
     if not kinds:
         return False
     card = catalogue.get(spell) if catalogue is not None else None
+    if "spell can't be countered" in _text(card) and "counter target" in (_text(catalogue.get(counter)) or "counter target"):
+        return False                  # exile, bounce or a new target still stops it
     types = set((card or {}).get("types") or [])
     for k in kinds:
         if k == "any":

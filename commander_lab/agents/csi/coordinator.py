@@ -438,6 +438,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
     from . import win_exec, win_loops, win_search
     from .specialist import _commander_cost, _ours_item
+    from .stackread import aimed_elsewhere
     mem = ctx.memory.__dict__
     view = ctx.view
     plan: WinPlan | None = mem.get(WIN)
@@ -514,7 +515,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if plan is None:
             return None, event, None
         if player.goldfish or all(o or _passive(it) for o, it in zip(ours, view.stack)) or \
-                (ours[-1] and _covered(ctx)):
+                (ours[-1] and _covered(ctx)) or \
+                all(o or _passive(it) or aimed_elsewhere(it, view.stack, view.me.name) for o, it in zip(ours, view.stack)):
             return {"choice": "no"}, f"{plan.word}: let our step resolve", record()
         return None, event, None                # an opponent acts: protection and answers are weighed as ever
     if plan is not None and plan.attacking:

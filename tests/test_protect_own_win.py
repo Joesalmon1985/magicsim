@@ -150,7 +150,10 @@ def test_the_pacts_target_prompt_takes_flare_of_denial():
 def test_sink_into_stupor_cast_at_commandeer_targets_commandeer():
     a = _agent(1, "Kinnan1")
     for i in range(317, 323):
-        pick, d, ev = _decide(a, ROWS[f"3c87-{i}"], "Kinnan1")
+        # edited: without Misdirection, which is free and so goes first while a win under way needs its mana
+        row = copy.deepcopy(ROWS[f"3c87-{i}"])
+        row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if c["name"] != "Misdirection"]
+        pick, d, ev = _decide(a, row, "Kinnan1")
     assert pick == "Sink into Stupor", d.rationale                     # row 322, as recorded
     assert "abandoned" not in ev, ev
     row = ROWS["3c87-323"]

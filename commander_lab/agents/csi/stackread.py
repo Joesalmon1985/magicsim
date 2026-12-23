@@ -19,6 +19,39 @@ def names_target(item: dict, name: str) -> bool:
     return False
 
 
+def answered(i: int, stack: list[dict], mine: set[int]) -> bool:
+    """An answer of ours above the opposing item ``stack[i]`` is aimed at it and stands. Two opposing objects of one name take
+    two: the stack does not say which of them a target is, only how many are aimed at. ``mine``: the indices of our items."""
+    name = str(stack[i].get("name"))
+    same = [k for k, it in enumerate(stack) if k not in mine and not it.get("ability_text") and str(it.get("name")) == name]
+    hit = {str(tg.get("id") or name) for j in mine if j > i and names_target(stack[j], name) and stands(j, stack, mine)
+           for tg in stack[j].get("targets") or [] if str(tg.get("name") or "").startswith(name)}
+    return bool(hit) and len(hit) >= len(same)
+
+
+def stands(j: int, stack: list[dict], mine: set[int]) -> bool:
+    """No opposing item above our ``stack[j]`` is aimed at it, or each that is has a standing answer of its own."""
+    name = str(stack[j].get("name"))
+    return all(answered(k, stack, mine) for k in range(j + 1, len(stack)) if k not in mine and names_target(stack[k], name))
+
+
+def open_threats(stack: list[dict], me: str) -> list[dict]:
+    """The opposing spells aimed at a spell of ours on the stack that nothing of ours answers yet, top last. A spell without a
+    target of ours (an opponent's counter for another opponent, a Mindbreak Trap whose target was changed away) is none."""
+    mine = {i for i, it in enumerate(stack) if (it.get("controller") or it.get("owner")) in (None, me)}
+    ours = {str(stack[i].get("name")) for i in mine if not stack[i].get("ability_text")}
+    return [it for i, it in enumerate(stack) if i not in mine and not it.get("ability_text")
+            and any(names_target(it, n) for n in ours) and not answered(i, stack, mine)]
+
+
+def aimed_elsewhere(it: dict, stack: list[dict], me: str) -> bool:
+    """An opposing counterspell whose target is nothing of ours: it resolves, whatever we do (an engine lists the target of every
+    counterspell; one without any has lost it)."""
+    from .cardfacts import COUNTERS
+    ours = {str(o.get("name")) for o in stack if (o.get("controller") or o.get("owner")) in (None, me)}
+    return not it.get("ability_text") and str(it.get("name")) in COUNTERS and not any(names_target(it, n) for n in ours)
+
+
 def harmless_trigger(it: dict, opp_permanents: frozenset[str], players: frozenset[str] = frozenset()) -> bool:
     """An opponent's triggered or activated ability that cannot stop our line: a tax or draw trigger (Rhystic Study,
     Mystic Remora, Esper Sentinel ...). Abilities carry ability_text or source_card in the live engine (pod round 3:
@@ -59,13 +92,12 @@ def defence_of(issued: set[str], stack: list[dict], ours: list[dict], threats: l
     guarded = [str(it.get("name")) for i, it in enumerate(stack) if i >= min(pos) and id(it) in mine
                and not it.get("ability_text")]
     idx = {id(it): i for i, it in enumerate(stack)}
+    own = {i for i, it in enumerate(stack) if id(it) in mine}
     open_ = []
     for it in threats:
         if not any(names_target(it, n) for n in guarded):
             return None
-        i = idx.get(id(it), -1)
-        if not any(j > i and id(stack[j]) in mine and names_target(stack[j], str(it.get("name")))
-                   for j in range(len(stack))):
+        if id(it) not in idx or not answered(idx[id(it)], stack, own):
             open_.append(it)
     if not open_:
         return "covered", threats[-1], ""
