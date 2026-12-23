@@ -406,6 +406,8 @@ class CsiPlayer(CompetitivePlayer):
         silent = self.csi.interact.replaces()
         for sp in ([] if plan_rec is not None else [x for x in self.specialists if x.id not in silent]):
             if bulk and sp.id in ("sequencing", "csi") and kind not in ("attackers", "attack_target"):
+                if sp.id == "csi":  # a card name among 33,000: looked up, not ranked
+                    recs.extend(sp.name_card(ctx))
                 continue            # (a 500-token army is a bulk prompt, and the lethal split needs the csi specialist)
             try:
                 recs.extend(sp.recommend(ctx))
@@ -938,8 +940,9 @@ class CsiPlayer(CompetitivePlayer):
             key = choice_key(mv.choice)
             if a.kind in ("cast", "escape", "flashback"):
                 _note_payment(ctx, key, s, a)          # the step's own payment, from the model's allocation
+            pend = ctx.memory.__dict__.setdefault("csi_pending", {})
+            pend.pop(a.card, None)                     # this step's target, not one an earlier look at the turn wanted
             if a.target:
-                pend = ctx.memory.__dict__.setdefault("csi_pending", {})
                 pend[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
             plan.issued = a
             plan.issued_gy = len(s.graveyard)

@@ -287,10 +287,9 @@ class CsiSpecialist(Specialist):
             keep = self._keep_for_pact(ctx)
             if keep:
                 return keep
-        if ctx.kind in ("choose_choice", "text") and (ctx.req.message or "").lower().startswith("choose a card name"):
-            named = self._consultation_name(ctx)
-            if named:
-                return named
+        named = self.name_card(ctx)
+        if named:
+            return named
         if ctx.kind == "mulligan":
             # the opening-hand keep rule (keep.py): all four decks, with or without the card model; in goldfish the
             # deck's development plan on the shared resource model (MK, handplan.py)
@@ -885,6 +884,13 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": "no"}, 500.0, f"keep the mana for Pact of Negation's upkeep: {sources} untapped "
                          f"source(s) for this and {{3}}{{U}}{{U}}", csi_level=2)]
 
+    def name_card(self, ctx: Context) -> list[Recommendation]:
+        """The answer to 'Choose a card name', also asked alone when the engine lists every name (player.decide: 33,000 names are
+        too many for the rest of this specialist, and the plan's own card was never named: tr-r14 gf-fresh-04 row 85)."""
+        if ctx.kind not in ("choose_choice", "text") or not (ctx.req.message or "").lower().startswith("choose a card name"):
+            return []
+        return self._consultation_name(ctx)
+
     def _consultation_name(self, ctx: Context) -> list[Recommendation]:
         """Our Demonic Consultation with no Thassa's Oracle trigger of ours on the stack is a tutor: name a card that
         is still in the library, never one that exiles all of it (pod round 4 g22-3fda: RogThras's Ragavan cast
@@ -906,7 +912,10 @@ class CsiSpecialist(Specialist):
         if not won and mem and mem[0] == ctx.view.turn and "Demonic Consultation" in mem[2]:
             won = mem[1]                            # this prompt has no search: the last one's verified win
             ctx.memory.__dict__.pop("csi_stack_win", None)
-        if "library exiled" in won:
+        lib = set(getattr(getattr(getattr(ctx, "cedh", None), "zones", None), "library_assumed", ()) or ())
+        pend = (ctx.memory.__dict__.get("csi_pending") or {}).get("Demonic Consultation")
+        meant = pend[1] if pend and pend[0] == ctx.view.turn and pend[1] in lib else None
+        if "library exiled" in won and meant is None:       # with a card it was cast for, a later step exiles the library
             # the verified win needs the library gone, the Oracle coming later in the line (pod round 4 g19-9928:
             # Consultation, then Lion's Eye Diamond and Sevinne's Reclamation for the Oracle; the reference rule saw
             # no Oracle win before the next draw and named Underworld Breach, 53 cards stayed)
@@ -919,16 +928,13 @@ class CsiSpecialist(Specialist):
                 why = f"Demonic Consultation for the verified win ({won}): name {nm}, not in the library"
                 return [self.rec({"choice": choice_key(by[nm])} if nm in by else {"text": nm}, 950.0, why,
                                  csi_level=2)]
-        st = getattr(ctx, "cedh", None)
-        lib = set(getattr(getattr(st, "zones", None), "library_assumed", ()) or ())
         if not lib:
             return []
         want = ("Thassa's Oracle", "Underworld Breach", "Demonic Tutor", "Vampiric Tutor", "Imperial Seal",
                 "Tainted Pact", "Finale of Devastation", "Green Sun's Zenith", "Chord of Calling")
         order = [n for n in want if n in lib] + sorted(lib)
-        pend = (ctx.memory.__dict__.get("csi_pending") or {}).get("Demonic Consultation")
-        if pend and pend[0] == ctx.view.turn and pend[1] in lib:
-            order.insert(0, pend[1])                # the card its cast was planned for (bf_model._named)
+        if meant:
+            order.insert(0, meant)                  # the card its cast was planned for (bf_model._named)
         by = {str(c.get("description") or c.get("name") or ""): c for c in ctx.choices or []}
         nm = next((n for n in order if n in by), None)
         why = "Demonic Consultation as a tutor: name {}, still in the library (no Oracle trigger of ours waits)"
