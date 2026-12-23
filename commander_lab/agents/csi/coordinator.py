@@ -21,6 +21,7 @@ Behaviour: this layer changes no answer. The handlers keep their bodies in the e
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any, Callable
 
 MEM = "csi_coord"
@@ -364,6 +365,8 @@ class WinPlan:
         self.first = list(route.labels())       # as committed, for the record
         self.act: Any = None                    # the last action issued (win_exec.Act)
         self.act_sig: Any = None                # the position it was issued in
+        self.waiting: Any = None                # the act still on the stack under an answer of the ordinary pilot
+        self.hand: Counter = Counter()          # our hand as the last act was issued
         self.over: Any = None                   # the top of the stack it was issued over (stack_top); None: any other priority since
         self.live: Any = None                   # the route's live step while the engine runs towards it
         self.colours: list = []
@@ -390,7 +393,24 @@ def win_answer_sent(memory: Any, action: dict) -> None:
     card's, not the plan's, until the plan issues its next step."""
     plan = win_plan(memory)
     if plan is not None and str(action.get("choice")) != "no":
+        if plan.act is not None and plan.act.step is not None:
+            plan.waiting = plan.act
         plan.act = plan.live = None
+
+
+def _resume(ctx: Any, plan: WinPlan | None) -> None:
+    """What the plan's own spell or ability asks as it resolves is the plan's again after an answer of ours above it (tr-r15b ia-seen-01:
+    Pact of Negation saved Demonic Tutor, and the search took Abrupt Decay instead of the plan's Bloom Tender). Not when the answer
+    used up a card the rest of the plan plays: then the plan is proved again first, and this search is the ordinary pilot's."""
+    from .specialist import _ours_item
+    if plan is None or plan.act is not None or plan.waiting is None or not ctx.view.stack:
+        return
+    top, step = ctx.view.stack[-1], plan.waiting.step
+    if str(top.get("name")) != step.name or not _ours_item(ctx, top):
+        return
+    if plan.hand - Counter(h.name for h in ctx.view.hand) - Counter([step.name]) & Counter(s.name for s in plan.route.steps):
+        return
+    plan.act, plan.waiting = plan.waiting, None
 
 
 def win_plan(memory: Any) -> WinPlan | None:
@@ -476,6 +496,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     from . import enters_exec, trigger_order, win_exec, win_loops, win_search
     from .specialist import _commander_cost, _ours_item
     from .stackread import aimed_elsewhere
+    if kind != "priority":
+        _resume(ctx, win_plan(ctx.memory))
     if enters_deck(player):
         return enters_exec.step(player, ctx, kind)          # wins by entering creatures (win_enters), whoever's turn it is
     order = trigger_order.answer(ctx)                       # every deck: a win check goes under what empties the library
@@ -656,6 +678,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     if act is None:
         return None, _end_win(ctx, plan, why or "no route is left"), None
     plan.act, plan.act_sig, plan.colours = act, sig, list(act.colours)
+    plan.waiting, plan.hand = None, Counter(h.name for h in view.hand)
     plan.over = stack_top(view)
     if act.step is not None and act.step.kind == "draw" and "each player draws" in (act.step.text or "").lower():
         sd = mem.get("csi_shared_draws") or (None, 0)
