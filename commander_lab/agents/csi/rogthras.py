@@ -200,6 +200,7 @@ class Board:
     kill_budget: int = -1                       # interactions a verified kill may plan with (-1: the ordinary budget;
                                                 # csi/killbudget.py)
     draw_pain: int = 0                          # life one extra draw of ours costs (Orcish Bowmasters: csi/drawpain.py)
+    filters: list = field(default_factory=list)  # our untapped sources that cost mana themselves (Talon Gates' {1}: any colour)
     host: str = ""                              # id of our creature that Springheart Nantuko enchants (nantuko_host)
 
     def has(self, name: str) -> bool:
@@ -464,6 +465,14 @@ def nantuko_host(perms: Any, cat: Any, chosen: str = "") -> str:
     return up[0] if len(up) == 1 else ""
 
 
+HASTE_ALL = re.compile(r"creatures you control have haste\b", re.I)     # as a permanent's own ability; not "until end of turn"
+
+
+def _filters(ctx: Context) -> list:
+    from . import resources
+    return [x for x in resources.read(ctx) if x.cost.total and not (x.sac or x.life)]
+
+
 def read_board(ctx: Context, budget: int) -> Board:
     from .combat import blockers_of, life_to_kill
     view = ctx.view
@@ -489,7 +498,8 @@ def read_board(ctx: Context, budget: int) -> Board:
                  away=tuple(sorted(o.name for o in view.opponents if o.alive and o.life > 0 and o.name in away)),
                  taps=taps, perms={str(p.id): p for p in me.battlefield}, lives=[int(life_to_kill(o)) for o in opps],
                  blockers=[len(blockers_of(o)) for o in opps], land_drop=int(view.land_drops_used or 0) == 0,
-                 haste_all=SAMUT in names, ability_haste=bool(names & {SHANGCHI, SAMUT}), budget=budget,
+                 haste_all=SAMUT in names or any(HASTE_ALL.match(str(r)) for p in me.battlefield for r in p.rules or []),
+                 filters=[x for x in _filters(ctx) if x.units], ability_haste=bool(names & {SHANGCHI, SAMUT}), budget=budget,
                  choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps,
                  interactive=not ctx.p("csi_goldfish", 0),
                  storm=int(casts[1]) if casts[0] == view.turn else 0,
@@ -553,6 +563,10 @@ def fed(p: Any) -> tuple[list[str], list[str], list[str]]:
             if c is not None:
                 words.remove(c)
                 out.append((None, c, []))
+                due -= 1
+                continue
+            if not plain and words:             # nothing but the pool feeds it: its word stands after the filter as well
+                out.append((None, words.pop(), []))
                 due -= 1
                 continue
             if not plain:
@@ -655,6 +669,13 @@ def squirrel_runs(b: Board) -> tuple[bool, str]:
     154 started a Thrasios dig on '-2 mana an iteration' with one Squirrel, tapping Squirrel Girl's mana, and row 166
     then announced a Squirrel army win with nothing untapped."""
     return _squirrels_run(b, b.mana_total(creature_ability=True) + earth_mana(b), max(1, b.squirrels))
+
+
+def army_after(b: Board, p: "Payment", doublings: int) -> bool:
+    """Whether the pool and the untapped sources that ``p`` leaves still pay for the Squirrels' doublings."""
+    q = replace(b, pool=Counter(p.pool), taps={sid: t for sid, t in b.taps.items() if sid not in p.used})
+    m = q.mana_total(creature_ability=True) + earth_mana(q)
+    return m >= 4 * doublings or squirrel_payable(q) and _squirrels_run(q, m, max(1, q.squirrels))[0]
 
 
 def green_total(b: Board) -> int:
@@ -1133,7 +1154,9 @@ def finisher_in_library(b: Board) -> list[str]:
         out.append(GIRL)                    # Finale in hand: Squirrel Girl's army then Finale's haste (tr-r04 b5cf)
     if SAMUT in lib and (b.has(GIRL) or GIRL in b.hand or GIRL in lib):
         out.append(SAMUT)
-    if GIRL in lib and samut_ready(b) and GIRL not in out:
+    if SAMUT in lib and SAMUT not in out and any(p.name == NANTUKO for p in b.perms.values()):
+        out.append(SAMUT)                   # the loop's landfall makes the attackers (haste_attack)
+    if GIRL in lib and (samut_ready(b) or RHYTHM in b.gy and SAMUT in lib) and GIRL not in out:
         out.append(GIRL)                    # Samut drawn (tr-r07 846b row 209): Squirrel Girl is the other half
     if CHATTERSTORM in lib and (FINALE in b.hand or samut_ready(b)):
         out.append(CHATTERSTORM)            # tokens with haste from Finale or Samut (the Witness loop's storm)
@@ -1230,11 +1253,9 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
         if SAMUT in b.hand and b.castable(SAMUT) is not None and pay(b, "{1}{R}") is not None:
             route, route_cost = SAMUT, 2
         elif SAMUT in b.library:
-            for t in (CHORD, RHYTHM, FINALE):
-                tt = table()[1].get(t)
-                if t in b.hand and tt is not None and b.castable(t) is not None and pay(b, tt.cost, x=2) is not None:
-                    route, route_cost = t, 2 + len(re.findall(r"\{[WUBRGC]\}", tt.cost))
-                    break
+            w = next((w for w in ways(b, SAMUT) if way_choice(b, w) is not None and pay(b, w.cost, x=w.x) is not None), None)
+            if w is not None:
+                route, route_cost = w.name, w.x + _cost_mv(w.cost.replace("{X}", ""))
     if b.has(GIRL) and (b.haste_all or route) and tokens_enter_tapped(b) and not lethal_now(b, True):
         # the doublings add Squirrels that enter tapped (Spider-Woman, Stunning Savior): no hasty attackers come of them
         reasons.append(f"Squirrel army: new tokens enter tapped ({b.locks['enter_tapped']}) and the untapped "
@@ -1282,6 +1303,203 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
                             budget=need, storm=tokens - 1, route="" if b.haste_all else SAMUT)
             reasons.append(f"Chatterstorm army needs about {need} interactions, {b.budget} left")
     return None
+
+
+# ---- a card from where it lies, and the plain attack with haste ----------------------------------------------------------
+
+GY_CAST = re.compile(r"^(harmonize|flashback) ((?:\{[^}]+\})+)(?=[ (]|$)", re.I)     # a cost of mana alone
+HASTE_ATTACK = "haste_attack"
+
+
+@dataclass
+class Way:
+    """A cast that puts ``want`` where it is wanted: the card itself, or a creature tutor onto the battlefield (``x``)."""
+    name: str
+    zone: str                               # "hand", "graveyard", "command"
+    cost: str
+    want: str
+    x: int = 0
+    ability: str = ""                       # the graveyard cast's keyword
+
+
+def own_way(b: Board, name: str) -> Way | None:
+    """``name`` cast by its owner from the hand, the command zone, or the graveyard for its own rules text's cost."""
+    if name in b.hand:
+        return Way(name, "hand", _cost_of(b, name), name)
+    if name in b.command:
+        return Way(name, "command", _commander_cost(b, name), name)
+    if name in b.gy:
+        for r in ((b.catalogue.get(name) if b.catalogue is not None else None) or {}).get("rules") or []:
+            m = GY_CAST.match(str(r))
+            if m:
+                return Way(name, "graveyard", m.group(2), name, ability=m.group(1).lower())
+    return None
+
+
+def ways(b: Board, want: str) -> list[Way]:
+    """Every way to get creature ``want`` onto the battlefield from the cards we know we have, the cheapest first: itself, then
+    the creature tutors that find it, from the hand or the graveyard. Finale of Devastation last: it is a finisher too."""
+    own = own_way(b, want)
+    out = [own] if own is not None and own.zone != "graveyard" else []
+    if want in b.library and not (b.locks or {}).get("agent"):
+        x = _mv(b, want)
+        for t, tt in sorted(table()[1].items()):
+            w = own_way(b, t) if tt.kind == "battlefield" and tt.x else None
+            if w is None or not tutor_finds(tt, want, b.catalogue) or noncreature_ok(b, t, x):
+                continue
+            out.append(replace(w, want=want, x=x, cost=tt.cost if w.zone == "hand" else w.cost))
+    return sorted(out, key=lambda w: (w.name == FINALE, _cost_mv(w.cost.replace("{X}", "")) + w.x, w.name))
+
+
+def pay_any(b: Board, line: str, cost: str, **kw) -> Payment | None:
+    """``pay_outside``, or with the filters ``b.taps`` leaves out (Talon Gates' {1}: any colour), as long as the loop goes on."""
+    p = pay_outside(b, line, cost, **kw)
+    if p is not None or not b.filters:
+        return p
+    from . import resources
+    avoid = set(kw.get("avoid") or ())
+    q = resources.pay(cost, _sources(b) + b.filters, b.pool, exclude=avoid, legendary=kw.get("legendary", False), x=kw.get("x", 0))
+    if q is None:
+        return None
+    words, entries, colours = fed(q)
+    p = Payment(words, entries, +Counter(q.left), set(q.used), colours)
+    return p if loop_survives(b, line, p) else None
+
+
+def colours_missing(b: Board, line: str, cost: str) -> str:
+    """The colours of ``cost`` that neither the pool nor a source of ours makes, the loop's own lands counted tapped or not: each
+    pass untaps or replays them. A pool of any size in another colour pays none of them."""
+    need = {c for c in re.findall(r"\{([WUBRG])\}", cost)}
+    have = {c for c, n in b.pool.items() if n}
+    if line:
+        have.add("G")
+    for opts in b.taps.values():
+        have |= {c for t in opts for u in t.units for c in u.colors}
+    have |= {c for x in b.filters for u in x.units for c in u}
+    texts = []
+    blue = _blue_land(b) if line == "witness_snap_cradle" else None
+    if blue is not None:
+        texts += blue.rules or []
+    if line in ("oboro_talon_cradle", COPIES):
+        texts += ((b.catalogue.get(TALON) if b.catalogue is not None else None) or {}).get("rules") or []
+    for r in texts:
+        if "add" in str(r).lower():
+            have |= set("WUBRG") if "any color" in str(r).lower() else set(re.findall(r"\{([WUBRG])\}", str(r).split(":")[-1]))
+    return "".join(sorted(need - have))
+
+
+LANDFALL_BODY = re.compile(r"whenever a land you control enters.*create an? (\d+)/(\d+) [^.]*creature token", re.I | re.S)
+
+
+def pass_body(b: Board, line: str) -> int:
+    """The power of the creature one pass of the engine leaves behind (0: none). Both Oboro loops play a land each pass, so any
+    landfall that makes a creature counts; the copies' loop makes a Badgermole Cub."""
+    if tokens_enter_tapped(b) or line not in ("oboro_talon_cradle", COPIES):
+        return 0
+    if line == COPIES:
+        host = b.perms.get(b.host)
+        return max(0, int(((getattr(host, "card", None) or {}).get("power")) or 0))
+    return max((int(m.group(1)) for p in b.perms.values() for r in p.rules or [] for m in [LANDFALL_BODY.search(str(r))] if m),
+               default=0)
+
+
+def bodies_short(b: Board, power: int, gone: Any = frozenset(), most: int = 512) -> int | None:
+    """How many more creatures of ``power`` kill every living opponent with ours, all with haste (``gone``: tapped by the payment);
+    None when no number up to ``most`` does."""
+    from ..generalist.view import Perm
+    left = replace(b, bf={n: [p for p in ps if str(p.id) not in gone] for n, ps in b.bf.items()}, haste_all=True) if gone else b
+
+    def lethal(k: int) -> bool:
+        extra = [Perm(id=f"new{i}", name="its token", controller="", power=power, toughness=power, is_creature=True) for i in range(k)]
+        return lethal_now(replace(left, bf={**left.bf, "its token": extra}) if extra else left, True)
+    if lethal(0):
+        return 0
+    if power <= 0 or not lethal(most):
+        return None
+    lo, hi = 0, most
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (lo, mid) if lethal(mid) else (mid, hi)
+    return hi
+
+
+def haste_cards(b: Board) -> list[str]:
+    """Creatures of ours, not in play, whose own text gives our creatures haste."""
+    out = []
+    for n in sorted(set(b.hand) | set(b.library) | set(b.command)):
+        e = (b.catalogue.get(n) if b.catalogue is not None else None) or {}
+        if "Creature" in (e.get("types") or []) and any(HASTE_ALL.match(str(r)) for r in e.get("rules") or []):
+            out.append(n)
+    return out
+
+
+def haste_way(b: Board, line: str) -> Way | None:
+    """The way to haste for all our creatures that can be paid now, or that the running engine will pay."""
+    if (b.locks or {}).get("creatures_off"):
+        return None
+    all_ = [w for n in haste_cards(b) for w in ways(b, n)]
+    for w in all_:
+        if way_choice(b, w) is not None and pay_any(b, line, w.cost, x=w.x) is not None:
+            return w
+    return next((w for w in all_ if not colours_missing(b, line, w.cost)), None) if line else None
+
+
+def way_choice(b: Board, w: Way) -> dict[str, Any] | None:
+    if w.zone != "graveyard":
+        return b.castable(w.name)
+    return next((c for c in b.choices if str(c.get("name")) == w.name and any(
+        str(a).lower().startswith(w.ability) for a in c.get("playable_abilities") or [])), None)
+
+
+def way_step(b: Board, line: str, w: Way, why: str) -> Step | None:
+    c = way_choice(b, w)
+    p = pay_any(b, line, w.cost, x=w.x, avoid=x_suspects(b) if w.x else set()) if c is not None else None
+    if p is None:
+        return None
+    if w.name == w.want:
+        return Step("cast", c, p, f"cast {w.name} ({why})")
+    return Step("harmonize" if w.zone == "graveyard" else "tutor", c, p, f"{w.name} X={w.x} "
+                + (f"from the graveyard ({w.ability}) " if w.zone == "graveyard" else "") + f"for {w.want} ({why})",
+                names=[w.want], x=w.x, ability=w.ability)
+
+
+def haste_attack(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: list[str]) -> Plan | None:
+    """Haste for all our creatures and enough attackers, whichever engine made them (tr-r12 fresh-03: 236 Insects and 28,000
+    green, Nature's Rhythm in the graveyard, and the pilot looked for Squirrel Girl). The haste comes first; an engine that
+    leaves a creature each pass then runs until the attack kills every opponent, and no longer."""
+    way = None if b.haste_all else haste_way(b, line)
+    if not b.haste_all and way is None:
+        return None
+    paid = pay_any(b, line, way.cost, x=way.x) if way is not None else None
+    if way is not None and eng is None and (paid is None or way_choice(b, way) is None):
+        return None
+    body = pass_body(b, line) if eng is not None else 0
+    k = bodies_short(b, body, paid.used if paid is not None and eng is None else frozenset())
+    if k is None:
+        if eng is None or b.creatures > 12:
+            reasons.append("haste is in reach, the attackers are not lethal")
+        return None
+    iters = max(k, 0 if way is None or paid is not None else 1 + (_cost_mv(way.cost.replace("{X}", "")) + way.x) // max(1, eng.net))
+    need = iters * (per_iter + (2 if body else 0)) + COST["attack"] + (COST["finale"] if way is not None else 0)
+    if need > _kill_budget(b):
+        reasons.append(f"attack with haste: about {need} interactions, {_kill_budget(b)} left")
+        return None
+    how = "" if way is None else f"{way.name}" + (f" from the {way.zone}" if way.zone != "hand" else "") + \
+        (f" X={way.x} for {way.want}" if way.want != way.name else "") + ", then "
+    return Plan("win", line, HASTE_ATTACK, f"{how}the attack with haste for {sum(b.lives)} life"
+                + (f"; {k} passes make the other attackers" if k else ""), x=way.x if way is not None else 0, budget=need)
+
+
+def haste_attack_step(b: Board, line: str) -> Step | str:
+    if not b.haste_all:
+        w = haste_way(b, line)
+        s = way_step(b, line, w, "haste for the attack") if w is not None else None
+        if s is not None:
+            return s
+        return engine_step(b, line) if line and w is not None else "haste for the attack is out of reach"
+    if lethal_now(b, True):
+        return Step("attack", None, None, f"attack: {attack_power(b, True)} hasty power kills every opponent ({sum(b.lives)} life)")
+    return engine_step(b, line) if line and pass_body(b, line) else "the attackers are not lethal and no engine makes more"
 
 
 def _kill_budget(b: Board) -> int:
@@ -1376,8 +1594,11 @@ def outlet_missing(b: Board, eng: Engine, line: str, per_iter: int) -> str:
     if b.has(THRASIOS):
         return ""
     cost = _commander_cost(b, THRASIOS)
-    if b.castable(THRASIOS) is not None and pay_outside(b, line, cost, legendary=True) is not None:
+    if b.castable(THRASIOS) is not None and pay_any(b, line, cost, legendary=True) is not None:
         return ""
+    no = colours_missing(b, line, cost)
+    if no and not spare_blue(b, line):
+        return f"engine live, outlet not in place: nothing makes {{{no}}} for Thrasios ({cost}), whatever the pool holds"
     if spare_blue(b, line):
         if (max(0, _cost_mv(cost) + 1 - sum(b.pool.values())) + 1) * per_iter <= b.budget:
             return ""
@@ -1449,12 +1670,9 @@ def assemble(b: Board, line: str) -> Plan | None:
         return None
     if want in b.hand:
         return Plan("dig", line, "assemble", f"cast {want} (the other half of Samut + Squirrel Girl)", route=want)
-    for t in (GSZ, CHORD, RHYTHM, INVASION):
-        tt = table()[1].get(t)
-        if t in b.hand and tt is not None and want in b.library and tutor_finds(tt, want, b.catalogue) \
-                and not noncreature_ok(b, t, _mv(b, want)):
-            return Plan("dig", line, "assemble", f"{t} X={_mv(b, want)} for {want} (Samut + Squirrel Girl)",
-                        x=_mv(b, want), route=t)
+    w = next((w for w in ways(b, want) if w.name not in (want, FINALE)), None)
+    if w is not None:
+        return Plan("dig", line, "assemble", f"{w.name} X={w.x} for {want} (Samut + Squirrel Girl)", x=w.x, route=w.name)
     return None
 
 
@@ -1487,9 +1705,9 @@ def simulate(b: Board) -> Plan:
     line = eng.id if eng else ""
     reasons = [f"{e.id}: {e.why}" for e in engs if not e.ready and e.why and not e.why.startswith("missing")]
     per_iter = COST.get({"witness_snap_cradle": "snap", "oboro_talon_cradle": "oboro", COPIES: "oboro"}.get(line, "squirrel"), 5) * 2
-    kill = _kill_plan(b, eng, line, per_iter, reasons)
+    kill = _kill_plan(b, eng, line, per_iter, reasons) or haste_attack(b, eng, line, per_iter, reasons)
     if kill is not None and kill.kind == "win":
-        if unbounded:
+        if unbounded and kill.finisher != HASTE_ATTACK:     # its engine makes the attackers: no draws on the way
             dig = draw_deck(b, eng, line, per_iter, kill)
             if dig is not None:
                 return dig
@@ -2033,13 +2251,10 @@ def assemble_step(b: Board, plan: Plan) -> Step | str:
         if p is not None:
             return Step("cast", c, p, f"cast {plan.route} (Samut + Squirrel Girl)")
     else:
-        t = table()[1].get(plan.route)
-        target = GIRL if samut_ready(b) else SAMUT
-        c = b.castable(plan.route) if t is not None else None
-        p = pay_outside(b, line, t.cost, x=plan.x, avoid=x_suspects(b)) if c is not None else None
-        if p is not None:
-            return Step("tutor", c, p, f"{plan.route} X={plan.x} for {target} (Samut + Squirrel Girl)",
-                        names=[target], x=plan.x)
+        w = next((w for w in ways(b, GIRL if samut_ready(b) else SAMUT) if w.name == plan.route), None)
+        st = way_step(b, line, w, "Samut + Squirrel Girl") if w is not None else None
+        if st is not None:
+            return st
     u = untap_step(b, line)
     if u is not None:
         return u
@@ -2102,15 +2317,12 @@ def tax_reserve(b: Board, line: str, step: Step) -> int:
     p = step.payment
     if step.kind in OWN_STEPS or p is None or line not in CRADLE_LINES or not loop_survives(b, line, p):
         return 2
-    pool, have = Counter(p.pool), sum(p.pool.values())
-    spare = 0
-    while spare < have:
-        c = next((c for c in "CWUBRG" if pool[c] and c != "G"), "G")
-        pool[c] -= 1
-        if not loop_survives(b, line, replace(p, pool=+pool)):
-            break
-        spare += 1
-    return max(2, have - spare)
+    units = [c for c in "CWUBRG" for _ in range(p.pool.get(c, 0))]       # taken in this order, green last
+    lo, hi = 0, len(units)
+    while lo < hi:                      # the most the loop can do without (28,000 floated in tr-r12 fresh-03: not one at a time)
+        mid = (lo + hi + 1) // 2
+        lo, hi = (mid, hi) if loop_survives(b, line, replace(p, pool=Counter(units[mid:]))) else (lo, mid - 1)
+    return max(2, len(units) - lo)
 
 
 OWN_STEPS = ("snap", "witness", "oboro", "talon", "finale", "attack", "unlock", "untap", "land", "protect")
@@ -2158,6 +2370,8 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
         return prot
     if plan.finisher == "assemble":
         return assemble_step(b, plan)
+    if plan.finisher == HASTE_ATTACK:
+        return haste_attack_step(b, line or engine_line(b))
     if plan.kind == "win" and plan.finisher == "finale_haste":
         c = b.castable(FINALE)
         if line == "witness_snap_cradle" and WITNESS in b.hand and not b.has(WITNESS):
@@ -2219,12 +2433,14 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
     if plan.kind == "win" and plan.finisher == "samut_squirrel_army":
         if not b.haste_all:
             if plan.route and plan.route != SAMUT:
-                c = b.castable(plan.route)
-                tt = table()[1].get(plan.route)
-                p = pay_outside(b, line, tt.cost, x=2) if c is not None and tt is not None else None
-                if p is not None:
-                    return Step("tutor", c, p, f"{plan.route} X=2 for Samut, Hazoret's Champion (haste)",
-                                names=[SAMUT], x=2)
+                w = next((w for w in ways(b, SAMUT) if w.name == plan.route), None)
+                st = way_step(b, line, w, "haste") if w is not None else None
+                if st is not None and line == "squirrel_vitality_shangchi" and not lethal_now(b, True) and \
+                        not army_after(b, st.payment, plan.doublings):
+                    # her cost would take the mana the Squirrels double with: the Squirrels first (tr-r06 f2f4 row 154)
+                    return squirrel_step(b, line) or st
+                if st is not None:
+                    return st
                 return f"{plan.route} cannot be cast for Samut"
             c = b.castable(SAMUT)
             p = pay_outside(b, line, "{1}{R}") if c is not None else None
@@ -2285,7 +2501,7 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
                 return s
             c = b.castable(THRASIOS)
             if c is not None:
-                p = pay_outside(b, line, _commander_cost(b, THRASIOS), legendary=True)
+                p = pay_any(b, line, _commander_cost(b, THRASIOS), legendary=True)
                 if p is None and line == "witness_snap_cradle" and sum(b.pool.values()) >= dig_pool_target(b):
                     # the pool holds the whole dig: the loop's blue land may now pay Thrasios's {U}
                     p = pay(b, _commander_cost(b, THRASIOS), legendary=True)
@@ -3410,19 +3626,20 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
             return None
         card = str(ch.get("name"))
         own = ctx.memory.__dict__.setdefault(MEM, {}).get("xcast") or {}
-        if own.get("by") == "setup" and own.get("card") == card and own.get("turn") == ctx.view.turn and \
-                own.get("plan") == action.get("mana_plan"):
-            return None                       # the set-up's own cast: its X is set
+        if own.get("card") == card and own.get("turn") == ctx.view.turn and own.get("plan") and (
+                own.get("by") == "setup" or card in X_TUTORS):
+            # our own cast (set-up, planner or retry): its X is set. The payment may come back in another order (tr-r12 fresh-05
+            # row 79: Mockingbird's X=2 became 1 and copied Kinnan); it goes out in ours, which the colour answers follow
+            from .payment import in_order_of
+            mine = in_order_of(action.get("mana_plan"), own["plan"])
+            if mine is not None:
+                return None if mine == action.get("mana_plan") else (mine, f"{card} X={own.get('x')}: its own payment, in its own order")
         if card not in X_TUTORS:
             # any other X spell (F-075, tr-r08 6068 RogThras1 row 155: Wan Shi Tong cast with a one-source plan
             # computed for X = 0 and announced at X = 4 from 'available mana'; the engine undid the cast, no event,
             # on four turns): an explicit payment and the largest X it covers, announced at the X prompt
             return guard_x_spell(ctx, card)
         mem = ctx.memory.__dict__.setdefault(MEM, {})
-        xc = mem.get("xcast") or {}
-        if xc.get("card") == card and xc.get("turn") == ctx.view.turn and xc.get("plan") \
-                and xc.get("plan") == action.get("mana_plan"):
-            return None                       # our own cast (planner or retry): its X is already set
         b = read_board(ctx, 0)
         got = safe_x(b, card, 1)
         if got is None:

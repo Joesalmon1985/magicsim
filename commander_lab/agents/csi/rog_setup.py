@@ -161,7 +161,7 @@ def board_of(pos: Any, b: Any) -> Any:
                    library=set(pos.lib), library_size=pos.lib_size, creatures=sum(p.is_creature for p in pos.bf),
                    squirrels=sum(p.is_creature and rog.is_squirrel(p) for p in pos.bf), pool=Counter(pos.pool),
                    taps=rog.taps_of([s for s in pos.sources() if not s.entry.startswith("earth:")]), perms={str(p.id): p for p in pos.bf}, land_drop=pos.land_drop,
-                   haste_all=rog.SAMUT in names, ability_haste=bool(names & {rog.SHANGCHI, rog.SAMUT}), choices=[], life=pos.life, host=getattr(pos, "host", ""))
+                   haste_all=rog.SAMUT in names, ability_haste=bool(names & {rog.SHANGCHI, rog.SAMUT}), choices=[], filters=[], life=pos.life, host=getattr(pos, "host", ""))
 
 
 def live(pos: Any, b: Any) -> str:
@@ -1323,7 +1323,8 @@ def haste(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
     a rock, a land or a creature-mana grant in hand first, or a creature tutor for her; Earthcraft's green pays the rest
     (bench rp15: Samut and Mox Amber were in hand with 72 idle Squirrels, and the dig drew 28 more cards). A
     rogthras.Step, or None."""
-    held = b.hand.keys() & {rog.SAMUT, rog.CHORD, rog.RHYTHM, rog.GSZ, rog.FINALE}
+    held = b.hand.keys() & {rog.SAMUT, rog.CHORD, rog.RHYTHM, rog.GSZ, rog.FINALE} or any(
+        w.zone == "graveyard" for w in rog.ways(b, rog.SAMUT))
     if not held or not (rog.SAMUT in b.hand or rog.SAMUT in b.library):
         return None
     st = mem.setdefault("haste", {"plan": (), "none": set(), "n": 0})
@@ -1336,7 +1337,7 @@ def haste(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
 
     def options(q):
         out = [(m, s) for m, s in _lands(q) + _casts(q) if m.name != "Chrome Mox"]       # its imprint is another layer's
-        return out + [(m, s) for m, s in _tutors(q) if m.picks[:1] == (rog.SAMUT,)]
+        return out + [(m, s) for m, s in _tutors(q) + _harmonizes(q) if m.picks[:1] == (rog.SAMUT,)]
     layer, seen, plan, nodes = [Node(pos)], set(), [], 0
     for _depth in range(HASTE_STEPS):
         following = []
@@ -1366,7 +1367,7 @@ def haste(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
 
 def _haste_step(b: Any, m: Move, pos: Any) -> Any:
     """The move paid from what is really there; while its mana is not, one more {G} from Earthcraft."""
-    if m.pay is None:
+    if m.pay is None or m.kind == "harmonize":
         return _as_step(b, m, pos)
     legend = "Legendary" in (pos.card(m.name).get("supertypes") or [])
     keep = {sid for sid, p in b.perms.items() if p.is_creature}

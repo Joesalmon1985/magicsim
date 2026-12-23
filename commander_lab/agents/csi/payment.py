@@ -45,6 +45,30 @@ def name_filters(view: Any, plan: str | None) -> str | None:
     return ",".join(out)
 
 
+def in_order_of(plan: str | None, wanted: str | None) -> str | None:
+    """``plan`` with its entries in the order of ``wanted``, or None when it is another payment. A payment is its sources, each with
+    its ability, and its pool words by colour; the order they are written in is not part of it, but the colour answers held for
+    ``wanted`` follow its order. An entry without an ability index stands for any of that permanent's abilities."""
+    have = [e.strip() for e in str(plan or "").split(",") if e.strip()]
+    want = [e.strip() for e in str(wanted or "").split(",") if e.strip()]
+    if not want or len(have) != len(want):
+        return None
+    out: list[str] = []
+    for w in want:
+        e = w if w in have else next((h for h in have if h.partition(":")[0] == w.partition(":")[0]
+                                      and not (":" in h and ":" in w)), None)
+        if e is None:
+            return None
+        have.remove(e)
+        out.append(e)
+    return ",".join(out)
+
+
+def same_payment(a: str | None, b: str | None) -> bool:
+    """The same sources and pool colours, in whatever order; two empty plans are the same."""
+    return not (a or b) or in_order_of(a, b) is not None
+
+
 def _spell_only(line: str) -> bool:
     eff = line.split(":", 1)[1].lower()
     return "spend this mana only" in eff and "abilit" not in eff
