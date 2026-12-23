@@ -2,6 +2,8 @@
 loop with Springleaf Drum as its cheap spell; Mana Vault's upkeep offer."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from commander_lab.agents.csi import kinnan_dev as K
@@ -47,7 +49,9 @@ def test_a_vehicle_taps_at_once_and_a_creature_copy_does_not():
 
 def test_a_copy_pays_for_one_more_dig_only_when_it_makes_more_than_it_costs():
     dig = next(d for d in [M.digger(rules(KINNAN))])
-    big = board([KINNAN, BASALT, NYX, "Breeding Pool"], [MECH], theirs=[SELVALA])
+    short = board([KINNAN, BASALT, NYX, "Breeding Pool"], [MECH], theirs=[SELVALA])
+    assert W.more_digs(W._live(short)[0][1], dig) is None      # its own {G}: the only coloured source cast the Mech
+    big = board([KINNAN, BASALT, NYX, "Breeding Pool", "Forest"], [MECH], theirs=[SELVALA])
     q = W._live(big)[0][1]
     assert W.more_digs(q, dig).picks == (SELVALA,)
     small = board([KINNAN, BASALT, "Breeding Pool", "Island"], [MECH], theirs=["Llanowar Elves"])
@@ -110,3 +114,36 @@ def test_a_dig_leaves_the_rock_that_stays_tapped():
     assert any(grim not in st.pay.used for st in digs)
     poor = [st for st, _q in K._look_moves(board(bf[:5], land_drop=False)) if st.kind == "dig"]
     assert poor and all(grim in st.pay.used for st in poor)     # seven mana only with it
+
+
+@pytest.mark.parametrize("name,theirs,held", [
+    ("Copy Enchantment", [], True), ("Copy Enchantment", [RITE], False), ("Copy Enchantment", ["Rhystic Study"], False),
+    ("Phyrexian Metamorph", ["Rograkh, Son of Rohgahh"], True), ("Phyrexian Metamorph", ["Rograkh, Son of Rohgahh", "Sol Ring"], False),
+    ("Imposter Mech", ["Noble Hierarch"], False), ("Imposter Mech", ["Rograkh, Son of Rohgahh"], True),
+])
+def test_a_copy_card_waits_for_something_worth_copying(name, theirs, held, monkeypatch):
+    p = board(["Island"], [name], theirs=theirs)
+    monkeypatch.setattr(K, "_pos", lambda ctx: p)
+    spec = SimpleNamespace(rec=lambda action, value, why, **k: (action, value))
+    ctx = SimpleNamespace(choices=[{"id": "h1", "name": name, "action": "cast"}, {"id": "h2", "name": "Sol Ring", "action": "cast"}])
+    assert K._nothing_to_copy(spec, ctx) == ([({"choice": "h1"}, -1000.0)] if held else [])
+    p.goldfish = False                              # with opponents who fight back a body may be worth it
+    assert bool(K._nothing_to_copy(spec, ctx)) == (held and not theirs)
+
+
+def test_a_clone_found_by_no_plan_copies_the_best_there_is(monkeypatch):
+    p = board([KINNAN, "Island"], [], theirs=["Rograkh, Son of Rohgahh", "Sol Ring"])
+    monkeypatch.setattr(K, "_pos", lambda ctx: p)
+    memory: dict = {}
+    monkeypatch.setattr(K, "_mem", lambda ctx: memory)
+    spec = SimpleNamespace(rec=lambda action, value, why, **k: (action, value))
+    offered = [{"id": "t1", "name": "Rograkh, Son of Rohgahh"}, {"id": "t2", "name": "Sol Ring"}]
+    stack = [{"name": KINNAN, "ability_text": "{5}{G}{U}: Look at the top five cards of your library.", "owner": "Kinnan"}]
+
+    def asked(kind, message, turn=3):
+        return K._what_to_copy(spec, SimpleNamespace(kind=kind, req=SimpleNamespace(message=message), choices=offered, catalogue=CAT,
+                                                     view=SimpleNamespace(turn=turn, stack=stack, me=SimpleNamespace(name="Kinnan"))))
+    assert asked("target", "Select a nonland permanent") == []                  # nobody said a clone asks: another card's target
+    assert asked("ask", "Use effect of Clever Impersonator?") == []
+    assert asked("target", "Select a nonland permanent") == [({"choice": "t2"}, 900.0)]
+    assert asked("target", "Select a nonland permanent") == []                  # answered once

@@ -337,7 +337,81 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     out += _kept_for_the_win(spec, ctx)
     out += _tutor_as_a_body(spec, ctx)
     out += _rock_for_a_body(spec, ctx)
+    out += _nothing_to_copy(spec, ctx)
+    out += _kill_on_the_board(spec, ctx)
     return out
+
+
+def kill_on_the_board(ctx: Any) -> tuple[str, int, int] | None:
+    """(opponents, damage, their life) when our untapped attackers already kill every opponent after blocks: combat comes next, whatever loop runs and whoever cast the
+    finisher (tr-r13 fresh-06 row 629: Finale of Devastation was cast by a general rule, so the loop saw "no kill this turn" and
+    drew sixty cards at the cost of 28 life first)."""
+    from .combat import our_lethal_attack, shielded
+    if ctx.view.stack or not ctx.view.opponents:
+        return None
+    hit = our_lethal_attack(ctx.view)
+    return hit if hit is not None and not any(o.alive and o.name in shielded(ctx) for o in ctx.view.opponents) else None
+
+
+def _kill_on_the_board(spec: Any, ctx: Context) -> list[Recommendation]:
+    hit = kill_on_the_board(ctx)
+    return [] if hit is None else [spec.rec({"choice": "no"}, 2000.0, f"kinnan dev: the attack kills {hit[0]} ({hit[1]} damage after blocks): to combat", csi_level=1)]
+
+
+def _nothing_to_copy(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A copy card is held while no battlefield has anything for it to be: nothing of its types at all (tr-r12 fresh-09: Copy
+    Enchantment with no enchantment in play), or in goldfish only what makes no mana, draws, tutors or combines (Phyrexian
+    Metamorph as Rograkh). A plan that wants a plain body casts it by its own step."""
+    from . import modules as M
+    from . import win_search as W
+    cards = [c for c in ctx.choices or [] if c.get("action") == "cast"]
+    pos = _pos(ctx) if cards else None
+    if pos is None:
+        return []
+    out = []
+    for c in cards:
+        card = pos.card(_name(c))
+        cl = M.clone(card.get("rules")) if W._enters_as_copy(card) else None
+        if cl is None:
+            continue
+        t = W.best_copy(pos, cl, card.get("rules"))
+        if t is None or pos.goldfish and not W.roles(t.card) and not re.search(r"\bdraws?\b|\badds? ", " ".join(map(str, (t.card or {}).get("rules") or [])).lower()):
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {_name(c)} is held: "
+                                + ("nothing to copy" if t is None else f"{t.name} is the best it could be"), csi_level=4))
+    return out
+
+
+def _what_to_copy(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A copy card of ours asks what to be, whatever cast or found it: the card is on top of the stack, or the engine has just named
+    it ("Use effect of Clever Impersonator?") when an ability or a tutor put it into play."""
+    from . import modules as M
+    from . import win_search as W
+    m = _mem(ctx)
+    low = (ctx.req.message or "").lower()
+    if ctx.kind == "ask":
+        m.pop("copying", None)
+        named = re.match(r"use effect of (.+)\?$", (ctx.req.message or "").strip(), re.I)
+        if named and W._enters_as_copy((getattr(ctx, "catalogue", None) or {}).get(named.group(1)) or {}):
+            m["copying"] = [ctx.view.turn, named.group(1)]
+        return []
+    if ctx.kind not in ("target", "choose_choice") or not low.startswith("select a"):
+        return []
+    top = (ctx.view.stack or [None])[-1]
+    said = m.pop("copying", None)
+    if said and said[0] == ctx.view.turn:
+        name = said[1]
+    elif isinstance(top, dict) and not top.get("ability_text") and str(top.get("owner") or ctx.view.me.name) == ctx.view.me.name:
+        name = str(top.get("name"))
+    else:
+        return []
+    pos = _pos(ctx)
+    if pos is None:
+        return []
+    card = pos.card(name)
+    cl = M.clone(card.get("rules")) if W._enters_as_copy(card) else None
+    t = W.best_copy(pos, cl, card.get("rules"), {_name(c) for c in ctx.choices}) if cl is not None else None
+    c = next((c for c in ctx.choices if t is not None and _name(c) == t.name), None)
+    return [spec.rec({"choice": choice_key(c)}, 900.0, f"kinnan dev: {name} copies {t.name}", csi_level=2)] if c is not None else []
 
 
 def _rock_for_a_body(spec: Any, ctx: Context) -> list[Recommendation]:
@@ -673,9 +747,12 @@ def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
     """The prompts of the plan's steps: Tezzeret's -X (ability, X, target), a tutor's search (nearest missing
     piece), Finale's search during the Kinnan loop (an evasive creature)."""
     if ctx.kind == "ask" and is_kinnan(ctx):
-        return _vault_offer(spec, ctx)
+        return _what_to_copy(spec, ctx) or _vault_offer(spec, ctx)
     if not is_kinnan(ctx) or not ctx.choices and ctx.kind != "amount":
         return []
+    copied = _what_to_copy(spec, ctx)
+    if copied:
+        return copied
     m = _mem(ctx)
     msg = ctx.req.message or ""
     low = msg.lower()

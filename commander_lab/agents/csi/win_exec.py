@@ -287,6 +287,30 @@ def faster(pos: W.Pos, ahead: int) -> W.Step | None:
 
 def next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
     """The route's first step as an action now, or (None, why it is impossible)."""
+    act, why = _next_action(ctx, pos, route)
+    tap = _stray_index(ctx, pos, act) if act is not None else None
+    return (tap, "") if tap is not None else (act, why)
+
+
+def _stray_index(ctx: Any, pos: W.Pos, act: Act) -> Act | None:
+    """The last tap of a spell's payment, floated first, when the plan names it by an ability index and a bounce trigger of ours will
+    ask for its mode. The engine asks which ability only when several fit; otherwise the bridge still holds the index and answers
+    the next question with it: "Done", and nothing comes back (tr-r13 fresh-02: Hullbreaker Horror left Mox Opal in play)."""
+    last = str(act.action.get("mana_plan") or "").rpartition(",")[2]
+    c = next((c for c in ctx.choices if choice_key(c) == act.action.get("choice")), None)
+    if not re.search(r":[1-9]\d*$", last) or c is None or c.get("action") not in ("cast", "commander") or \
+            not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
+        return None
+    s = next((s for s in pos.sources() if s.entry == last), None)
+    if s is None or s.cost.total or s.spend or s.crew is not None or len({frozenset(u) for u in s.units}) != 1:
+        return None
+    colour = act.colours[-1] if s.prompt and act.colours and act.colours[-1] in s.colours else sorted(s.colours)[0]
+    tap = win_deckout._tap(pos, s, colour)
+    a = win_loops.action(ctx, tap.act)
+    return Act(a, f"{tap.label()} (for {act.why})", tap, spared=act.spared) if a is not None else None
+
+
+def _next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
     first = route.steps[0]
     if first.act is not None:
         a = win_loops.action(ctx, first.act)
@@ -517,6 +541,20 @@ def _split(ctx: Any, step: W.Step | None, pos: W.Pos) -> tuple[dict, str] | None
     return {"amounts": [out[c] for c in letters]}, "split " + "".join(c * n for c, n in sorted(out.items()))
 
 
+def _asks_return(ctx: Any, step: W.Step, pos: W.Pos) -> bool:
+    """Is "select a nonland permanent" about one to return to hand? The object that asks is on top of the stack (last in the view):
+    our spell-bounce trigger, over the spell that set it off, or a bounce spell of the step. A clone asks with the same words what
+    to copy, itself still on the stack or found by the ability that is (tr-r12 fresh-02: Clever Impersonator, cast to be Thrasios,
+    was answered as Hullbreaker Horror's trigger and became Enduring Vitality)."""
+    top = (getattr(ctx.view, "stack", None) or [None])[-1]
+    if not isinstance(top, dict):
+        return False
+    if top.get("ability_text"):
+        return M.spell_bounce([top["ability_text"]])
+    return _norm(top.get("name")) == _norm(step.name) and not W._enters_as_copy(pos.card(step.name)) \
+        and any(M.spell_bounce(pos.rules(p)) for p in pos.bf)
+
+
 def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, str] | None:
     """The answer to a prompt the last issued action raised, or None (not ours, or not understood). ``colours`` is
     consumed as colour prompts are answered."""
@@ -550,7 +588,7 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         if "pay {x}" in low and step is not None and step.give:
             n = re.search(r"\{(\d+)\}$", step.cost)          # the last part of its cost is the difference (_tutor_moves)
             return {"choice": "yes"}, f"X={n.group(1) if n else 0} for {step.picks[0] if step.picks else 'it'}"
-        if pos.instant and step is not None and step.kind == "dig" and "onto the battlefield" in low:
+        if step is not None and step.kind == "dig" and "onto the battlefield" in low:      # asked at every dig, however many
             return {"choice": "yes"}, "the dig may have found it"
         if "2 life" in low:
             ok = pos.life > 4 and not (step is not None and step.kind == "draw")    # the engine needs no land untapped
@@ -607,8 +645,7 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return ({"choice": choice_key(c)}, "imprint") if c else None
     if "discard" in low and "land" in low:
         return {"choice": choice_key(ctx.choices[0])}, "a land for Mox Diamond"
-    if step.kind != "bounce" and "nonland permanent" in low and any(M.spell_bounce(pos.rules(p)) for p in pos.bf) \
-            and any(_norm(it.get("name")) == _norm(step.name) for it in ctx.view.stack or []):      # not a clone's own choice
+    if step.kind != "bounce" and "nonland permanent" in low and _asks_return(ctx, step, pos):
         # Hullbreaker Horror's trigger on a step's spell: the blocker the kill needs gone, else an opponent's creature
         theirs = [c for c in ctx.choices if c.get("controller")]
         c = next((c for c in ctx.choices if step.clear and str(c.get("id")) == step.clear), None) or \

@@ -207,6 +207,7 @@ class Pos:
         self.graves: tuple = ()         # the cards in every graveyard
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
+        self.kill = False               # our untapped attackers kill every opponent now: combat, and nothing before it
         self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
@@ -414,6 +415,9 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     p.shared_draws = sd[1] if sd[0] == v.turn else 0
     p.casts_now = al[1] if al[0] == v.turn else 0
     p.hate = read_hate(v, nc[1] if nc[0] == v.turn else 0, p.casts_now)
+    if p.main and not p.loops and {"maker", "digger"} <= _commander_roles(p):
+        from .kinnan_dev import kill_on_the_board
+        p.kill = kill_on_the_board(ctx) is not None
     return p
 
 
@@ -1745,6 +1749,8 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
     """A win this turn from ``pos``, or None. ``hint``: the keys of the steps a committed plan still holds, followed
     first so a plan is not exchanged for another of the same worth. ``banned``: steps the engine refused. ``note``: takes
     the number of positions expanded (``nodes``) and the first ones with an engine running (``engine``), win or not."""
+    if pos.kill:
+        return None                     # no step is needed
     if pos.loops:
         plan = win_loops.solve(pos, banned)
         if plan is not None:
@@ -1787,7 +1793,7 @@ def look(pos: Pos) -> Route | None:
     coloured pips alone. Not a win and never counted as one; what it finds is proved afresh. The pips a finisher in hand
     needs stay. Without an engine: the set-up turn that is worth most next turn (``kinnan_dev.setup_route``), for a deck whose
     commander both makes mana and digs."""
-    if pos.instant or not pos.main or pos.hate.unknown:
+    if pos.instant or not pos.main or pos.hate.unknown or pos.kill:
         return None
     return _engine_look(pos) or (_setup(pos) if {"maker", "digger"} <= _commander_roles(pos) else None)
 

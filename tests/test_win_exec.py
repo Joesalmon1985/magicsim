@@ -416,10 +416,22 @@ def test_the_bounce_trigger_takes_the_blocker_and_a_clone_still_copies():
     pick = [{"id": "p2", "name": BASALT}, {"id": "p9", "name": NYX, "toughness": "5"}] + them
     act = win_exec.Act({}, "", W.Step("cast", "Clever Impersonator", picks=(NYX,), clear="p102"))
     ask = context(p, "Select a nonland permanent", "target", pick)
-    ask.view.stack = [{"name": "Clever Impersonator"}]
+    trigger = {"name": "Hullbreaker Horror", "ability_text": "Whenever you cast a spell, choose up to one &mdash;: &bull Return target "
+               "spell you don't control to its owner's hand.: &bull Return target nonland permanent to its owner's hand.: "}
+    ask.view.stack = [{"name": "Clever Impersonator"}, trigger]                 # the top is last
     assert win_exec.answer(ask, act, p, [])[0] == {"choice": "p102"}
-    ask.view.stack = []
-    assert win_exec.answer(ask, act, p, [])[0] == {"choice": "p9"}
+    for stack in ([{"name": "Clever Impersonator"}], []):                       # it resolves: what to copy
+        ask.view.stack = stack
+        assert win_exec.answer(ask, act, p, [])[0] == {"choice": "p9"}
+    # the same when a dig puts the clone into play: the ability that found it is on top, and names the step
+    dig = win_exec.Act({}, "", W.Step("dig", KINNAN, picks=("Clever Impersonator",)))
+    ask.view.stack = [{"name": KINNAN, "ability_text": "{5}{G}{U}: Look at the top five cards of your library."}]
+    assert win_exec.answer(ask, dig, p, [])[0] == {"choice": "p9"}
+    # a spell of ours that is no clone still asks for its own target
+    sink = win_exec.Act({}, "", W.Step("cast", "Sink into Stupor", clear="p101"))
+    ask = context(p, "Select a spell or nonland permanent an opponent controls", "target", them)
+    ask.view.stack = [{"name": "Sink into Stupor"}]
+    assert win_exec.answer(ask, sink, p, [])[0] == {"choice": "p101"}
 
 
 def test_attackers_left_out_never_leave_the_rest_unpaid():

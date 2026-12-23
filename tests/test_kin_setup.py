@@ -75,7 +75,13 @@ def decided(key: str, cfg: str = "csi-001-goldfish"):
     ("second-nyxbloom-2", "Phyrexian Metamorph"),
     ("vault-with-nyxbloom", "yes"),                 # {4} for ten mana
     ("vault-kept", "no"),                           # its mana is no price for a creature with no part in the win
+    ("clone-asks-what-to-copy", "Thrasios, Triton Hero"),          # a certain win: not Hullbreaker Horror's trigger, the same words
+    ("clone-cast-and-horror-asks", "Biomancer's Familiar"),        # the trigger over the same clone: a permanent of theirs goes
+    ("copy-with-only-a-body", "no"),                # Copy Enchantment with no enchantment on any battlefield
+    ("metamorph-uncommitted-copy", "Sol Ring"),     # cast by no plan: not an opponent's Rograkh
     ("elf-before-the-petal", "Boseiju, Who Endures"),      # Delighted Halfling now, Kinnan from lands next turn, Lotus Petal kept
+    ("finale-cast-by-another", "no"),               # every opponent dies to the attack: no draw before it
+    ("mech-not-our-own-legend", "Shang-Chi, Master of Kung Fu"),    # a second Thrasios would only bury one
     ("transmute-takes-all-mana", "Forest"),         # a set-up: the six mana are spent, Treasure Vault's too
 ])
 def test_the_recorded_decision(key, want):
