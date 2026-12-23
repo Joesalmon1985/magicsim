@@ -299,8 +299,51 @@ def faster(pos: W.Pos, ahead: int) -> W.Step | None:
 def next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
     """The route's first step as an action now, or (None, why it is impossible)."""
     act, why = _next_action(ctx, pos, route)
+    if act is not None and _going_nowhere(ctx, pos, route, act):
+        return None, f"{route.steps[1].label()}: {TURNS} actions of the engine have not brought its cost any nearer"
     tap = _stray_index(ctx, pos, act) if act is not None else None
     return (tap, "") if tap is not None else (act, why)
+
+
+TURNS = 24                      # engine actions in a row that leave the next step's cost as far away as it was
+
+
+def _missing(pos: W.Pos, act: Act, step: W.Step) -> int:
+    """How far the pool is from what the engine runs for: the colourless mana it counts to, else the symbols of the step's cost."""
+    if act.need:
+        return max(0, act.need - pos.pool.get("C", 0))
+    left = Counter({c: n for c, n in pos.pool.items() if n > 0})
+    c = R.parse(step.cost or "", step.x or 0)
+    short = 0
+    for p in sorted(c.pips, key=len):
+        have = max((s for s in sorted(p) if left[s] > 0), key=lambda s: left[s], default=None)
+        if have is None:
+            short += 1
+        else:
+            left[have] -= 1
+    return short + max(0, c.generic - sum(left.values()))
+
+
+def _going_nowhere(ctx: Any, pos: W.Pos, route: W.Route, act: Act) -> bool:
+    """The engine turns and the step it turns for comes no nearer: something in the game does not do what the plan counts on. The
+    pool grows at every turn, so no position repeats, and only this sees it (tr-r15 ia-fresh-01: Mox Amber gave green, the draw
+    asked for blue, 163 turns until the server gave up). Counted once a turn, so the same plan is not begun again either."""
+    mem = ctx.memory.__dict__.setdefault("csi_engine_turns", {})
+    if act.step is not None and act.step.kind not in ("engine", "bounce", "loop"):
+        mem.clear()                         # the step is made: a dig that misses leaves the library as large as it was
+        return False
+    if len(route.steps) < 2 or not (act.step is None or act.why.startswith("engine: ")):
+        return False
+    step = route.steps[1]
+    turn = getattr(ctx.view, "turn", None)
+    if mem.get("turn") != turn:
+        mem.clear()
+        mem["turn"] = turn
+    key = (step.key, step.x, pos.lib_size, len(pos.gy))
+    gap = _missing(pos, act, step)
+    best, n = mem.get(key, (gap + 1, 0))
+    mem[key] = (gap, 0) if gap < best else (best, n + 1)
+    return mem[key][1] > TURNS
 
 
 def _stray_index(ctx: Any, pos: W.Pos, act: Act) -> Act | None:
