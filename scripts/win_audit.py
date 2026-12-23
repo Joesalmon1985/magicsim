@@ -23,6 +23,10 @@ Unit of counting: one (seat, round), where a round is the log's `turn` number (a
 that seat wins the game in that round.
 
 Classification of a win that was available and not taken (evidence is always the seat's own rows of that round):
+  stopped     attempted and stopped: after the first winning row of the round an opponent countered, exiled or removed a card of
+              the line or of the pilot's plan, or cast Silence / Orim's Chant on the seat's turn. Not a missed win; the card that
+              stopped it is named. Read from the targets on the stack and from whether the card is there afterwards, so a sweeper
+              with no targets is not seen.
   engine      an action was accepted and nothing changed at the next priority decision; or the pilot or engine reports an action
               "not offered" or "rolled back"; or a row carries an engine_error; or the game errored.
   execution   not engine, and the pilot was running a plan: a row with a loop or execution rationale (L1-L3: Kinnan loop, Station
@@ -49,6 +53,9 @@ WIN_MARK = re.compile(r"(?<!not a )verified win|kills every opponent|the kill is
 LOOP_MARK = re.compile(r"Kinnan loop|Station loop|sisay convert|sisay engine|digs \(not a verified win\)|untap_loop|breach_loop|(?<!not a )verified win|lethal split|Finale X=", re.I)
 NOT_OFFERED = re.compile(r"not offered|rolled this cast back|rolled back|engine rejected|is not legal", re.I)
 TAG = re.compile(r"L(\d) (\w+):")
+# rows whose words name the pieces the pilot is working with
+PLAN_MARK = re.compile(LOOP_MARK.pattern + r"|committed|rog lines|set-up for", re.I)
+LOCK_SPELLS = ("Silence", "Orim's Chant")       # no target: they stop the turn they are cast in
 
 
 def deck_of(commander):
@@ -152,55 +159,121 @@ class Shields:
         return sorted(set(out))
 
 
+class Stops:
+    """What an opponent stopped, seen in one seat's rows: an opposing spell or ability that targets one of the seat's spells,
+    abilities or permanents, and the target gone (or never arrived) once it has left the stack."""
+    def __init__(s, me): s.me, s.open, s.found = me, {}, []
+
+    def see(s, row, i):
+        obs = row.get("observation") or {}
+        stack = obs.get("stack") or []
+        board = {p["name"] for b in obs.get("board") or [] if b.get("is_you") for p in b.get("battlefield") or []}
+        ours = {x.get("name"): "ability" if x.get("ability_text") else "spell" for x in stack if x.get("owner") == s.me}
+        theirs = {(x.get("owner"), x.get("name")) for x in stack if x.get("owner") and x.get("owner") != s.me}
+        for key in [k for k in s.open if k[:2] not in theirs]:
+            e = s.open.pop(key)
+            if e["kind"] == "lock" or e["card"] not in ours and (e["kind"] == "ability" or e["card"] not in board): s.found.append(e)
+        for x in stack:
+            who, card = x.get("owner"), x.get("name")
+            if not who or who == s.me: continue
+            hit = []
+            for t in x.get("targets") or []:
+                t = str(t.get("name") or "")
+                is_ = lambda n: t == n or t.startswith(f"{n} (")
+                hit += [(n, k) for n, k in ours.items() if is_(n)]
+                if t.endswith(f"({s.me}'s)"): hit += [(n, "permanent") for n in board if n not in ours and is_(n)]
+            if card in LOCK_SPELLS and not x.get("ability_text") and row.get("active_player") == s.me: hit.append((card, "lock"))
+            for victim, kind in hit:
+                s.open.setdefault((who, card, victim), dict(round=row.get("turn"), i=i, card=victim, kind=kind, by=who, stopper=card))
+
+    def all(s):
+        """Everything stopped, including what was still on the stack when the log ended (the seat lost there)."""
+        return s.found + list(s.open.values())
+
+
+def plan_text(rows, rnd):
+    """What the pilot said on the rows of round `rnd` on which it was working a line."""
+    text = (r["r"] + " " + " ".join(r["notes"]) for r in rows if r["turn"] == rnd)
+    return " ".join(t for t in text if PLAN_MARK.search(t))
+
+
+def stop_of(stops, rnd, first_row, named, running):
+    """The stop that ended an attempt of round `rnd` begun at row `first_row`: what was stopped is in `named` (the line, the
+    plan's words). A permanent taken away counts only while the pilot was working a plan."""
+    return next((e for e in stops if e["round"] == rnd and e["i"] >= first_row and (e["kind"] == "lock" or e["card"] in named)
+                 and (e["kind"] != "permanent" or running)), None)
+
+
+class SeatAudit:
+    """One seat's log, fed row by row: light summaries of every row, the evaluated rows and what opponents stopped."""
+    def __init__(s, cats, stats=None, order=(), me=""):
+        s.cats, s.stats, s.rows, s.evals, s.cache = cats, {} if stats is None else stats, [], [], {}
+        s.last_sig, s.counts, s.shields, s.stops = {}, {}, Shields(order), Stops(me)
+
+    def see(s, row):
+        summary = summarise(row)
+        s.stops.see(row, summary["i"])
+        s.rows.append(summary)
+        s.stats["rows"] = len(s.rows)
+        s.stats.setdefault("evaluated", 0)
+        s._evaluate(row, summary)
+
+    def _evaluate(a, row, s):
+        cats, cache, last_sig, counts, stats = a.cats, a.cache, a.last_sig, a.counts, a.stats
+        shielded = a.shields.see(row)
+        if row["decision_type"] != "GAME_SELECT" or s["stack"] or not row.get("step") or own_view(row) is None: return
+        mine = s["mine"]
+        if mine and row["step"] not in MAIN_STEPS: return
+        key = (row["turn"], mine)
+        sig = visible_signature(row)
+        if last_sig.get(key) == sig: return
+        if counts.get(key, 0) >= (CAP_OWN if mine else CAP_OTHER): return
+        last_sig[key] = sig; counts[key] = counts.get(key, 0) + 1
+        k = state_key(row)
+        if k in cache: res = cache[k]
+        else:
+            res = evaluate_row(row, cats)
+            if res is None: return
+            cache[k] = res
+        b = own_view(row)
+        ev = dict(i=s["i"], turn=row["turn"], mine=mine, step=row["step"], win=res["win_this_turn"], certain=res["certain"], near=res["near_miss"],
+                  capped=res["capped"], spent=res["spent"], margin=res["margin"], engine=res["unbounded_engine"], outlets=res["outlet_names"],
+                  line=res["line"] if res["win_this_turn"] else [], used=res["used"])
+        if ev["win"] and shielded and any(str(x).split(" ")[0] in DAMAGE for x in ev["line"]):
+            ev.update(win=False, certain=False, line=[], shielded=shielded)       # its damage does not reach them
+            stats["shielded"] = stats.get("shielded", 0) + 1
+        if res["win_this_turn"] or res["near_miss"]:
+            nm = lambda x: x if isinstance(x, str) else x["name"]
+            ev["pos"] = dict(hand=sorted(nm(x) for x in b.get("hand", [])), battlefield=sorted(p["name"] + (" (tapped)" if p.get("tapped") else "") for p in b.get("battlefield", [])),
+                             graveyard=sorted(nm(x) for x in b.get("graveyard", [])), library=b.get("library_size"), pool=b.get("mana_pool") or {},
+                             life=b.get("life"), opponents=[(o["name"], o["life"]) for o in row["observation"]["board"] if not o.get("is_you") and o["life"] > 0])
+        a.evals.append(ev)
+        a.stats["evaluated"] = len(a.evals)
+
+
 def audit_seat(path, seat, deck_name, cats, stats, order=()):
     """Stream one seat's log. Returns (rows, evals): light summaries of every row and the evaluated rows."""
-    rows, evals, cache = [], [], {}
-    last_sig, counts, shields = {}, {}, Shields(order)
+    a = SeatAudit(cats, stats, order, deck_name)
     with open(path, encoding="utf8") as f:
         for line in f:
-            row = json.loads(line)
-            s = summarise(row)
-            rows.append(s)
-            shielded = shields.see(row)
-            if row["decision_type"] != "GAME_SELECT" or s["stack"] or not row.get("step") or own_view(row) is None: continue
-            mine = s["mine"]
-            if mine and row["step"] not in MAIN_STEPS: continue
-            key = (row["turn"], mine)
-            sig = visible_signature(row)
-            if last_sig.get(key) == sig: continue
-            if counts.get(key, 0) >= (CAP_OWN if mine else CAP_OTHER): continue
-            last_sig[key] = sig; counts[key] = counts.get(key, 0) + 1
-            k = state_key(row)
-            if k in cache: res = cache[k]
-            else:
-                res = evaluate_row(row, cats)
-                if res is None: continue
-                cache[k] = res
-            b = own_view(row)
-            ev = dict(i=s["i"], turn=row["turn"], mine=mine, step=row["step"], win=res["win_this_turn"], certain=res["certain"], near=res["near_miss"],
-                      capped=res["capped"], spent=res["spent"], margin=res["margin"], engine=res["unbounded_engine"], outlets=res["outlet_names"],
-                      line=res["line"] if res["win_this_turn"] else [], used=res["used"])
-            if ev["win"] and shielded and any(str(x).split(" ")[0] in DAMAGE for x in ev["line"]):
-                ev.update(win=False, certain=False, line=[], shielded=shielded)       # its damage does not reach them
-                stats["shielded"] = stats.get("shielded", 0) + 1
-            if res["win_this_turn"] or res["near_miss"]:
-                nm = lambda x: x if isinstance(x, str) else x["name"]
-                ev["pos"] = dict(hand=sorted(nm(x) for x in b.get("hand", [])), battlefield=sorted(p["name"] + (" (tapped)" if p.get("tapped") else "") for p in b.get("battlefield", [])),
-                                 graveyard=sorted(nm(x) for x in b.get("graveyard", [])), library=b.get("library_size"), pool=b.get("mana_pool") or {},
-                                 life=b.get("life"), opponents=[(o["name"], o["life"]) for o in row["observation"]["board"] if not o.get("is_you") and o["life"] > 0])
-            evals.append(ev)
-    stats["rows"] = len(rows); stats["evaluated"] = len(evals)
-    return rows, evals
+            a.see(json.loads(line))
+    return a.rows, a.evals
 
 
 # ---------------------------------------------------------------- classification
 
-def classify(rows, rnd, first_win_row, game_error, line=()):
+def classify(rows, rnd, first_win_row, game_error, line=(), stops=()):
     """Why a win that was available in round `rnd` was not taken. Evidence is the seat's own rows of that round."""
     own = [r for r in rows if r["turn"] == rnd and r["mine"]]
     ev = {"rows": []}
     def quote(r, why):
         ev["rows"].append(dict(row=r["i"], why=why, rationale=r["r"][:300], chosen=r["chosen"], notes=r["notes"]))
+    named = " ".join(line) + " " + plan_text(rows, rnd)
+    hit = stop_of(stops, rnd, first_win_row["i"], named, bool(plan_text(rows, rnd)))
+    if hit:
+        for r in [q for q in rows if q["i"] == hit["i"]][:1]:
+            quote(r, "an opponent stopped it")
+        return "stopped", dict(ev, by=hit["by"], stopper=hit["stopper"], card=hit["card"])
     # engine evidence
     after = [r for r in own if r["i"] >= first_win_row["i"]]
     engine = []
@@ -240,8 +313,13 @@ def game_summary(g):
     return gj
 
 
-def audit_game(gdir, cats_loaded=None):
-    cats = {d: cr.load(d) for d in DECKS}
+def seat_order(gj):
+    return [q["name"] for q in sorted(gj["seats"], key=lambda q: q["seat"])]
+
+
+def audit_game(gdir, cats_loaded=None, fed=None):
+    """One game. `fed`: {seat: SeatAudit} already given every row of its log, for a caller that reads the logs itself."""
+    cats = cats_loaded or {d: cr.load(d) for d in DECKS}
     g = pathlib.Path(gdir)
     gj = game_summary(g)
     win_seat = gj.get("winner_seat")
@@ -251,12 +329,17 @@ def audit_game(gdir, cats_loaded=None):
     for s in gj["seats"]:
         deck = deck_of(s["commander"])
         if deck is None: continue
-        p = g / "decisions" / f"seat{s['seat']}.jsonl"
-        if not p.exists(): continue
-        t0 = time.time(); st = {}
-        rows, evals = audit_seat(p, s["seat"], s["name"], cats, st, [q["name"] for q in sorted(gj["seats"], key=lambda q: q["seat"])])
-        per_seat[s["seat"]] = (deck, rows, evals, st, time.time() - t0)
-    for seat, (deck, rows, evals, st, dt) in per_seat.items():
+        t0 = time.time()
+        a = (fed or {}).get(s["seat"])
+        if a is None:
+            p = g / "decisions" / f"seat{s['seat']}.jsonl"
+            if not p.exists(): continue
+            a = SeatAudit(cats, {}, seat_order(gj), s["name"])
+            with open(p, encoding="utf8") as f:
+                for line in f: a.see(json.loads(line))
+        if not a.rows: continue
+        per_seat[s["seat"]] = (deck, a.rows, a.evals, a.stats, time.time() - t0, a.stops.all())
+    for seat, (deck, rows, evals, st, dt, stops) in per_seat.items():
         mine_rounds = sorted({r["turn"] for r in rows if r["mine"]})
         won_round = max((r["turn"] for r in rows), default=None) if seat == win_seat else None
         recs = []
@@ -274,7 +357,7 @@ def audit_game(gdir, cats_loaded=None):
                 if not rec["taken"]:
                     rows_r = rows
                     first_row = next(r for r in rows if r["i"] == fw["i"])
-                    kind, detail = classify(rows_r, rnd, first_row, game_error, fw.get("line") or ())
+                    kind, detail = classify(rows_r, rnd, first_row, game_error, fw.get("line") or (), stops)
                     rec["failure"] = kind; rec["failure_detail"] = detail
                     rec["won_later"] = seat == win_seat
             recs.append(rec)
@@ -312,7 +395,7 @@ def resolve(args):
 def build_summary(results):
     S = {d: dict(seats=0, own_turns=0, engine_live=0, outlet_reachable=0, win_available=0, certain_available=0, certain_taken=0, certain_strong_available=0,
                  certain_strong_taken=0, likely_available=0, likely_taken=0, taken_unflagged=0, wins=0,
-                 failures={t: dict(certain=0, likely=0, certain_won_later=0) for t in ("recognition", "execution", "engine")},
+                 failures={t: dict(certain=0, likely=0, certain_won_later=0) for t in ("recognition", "execution", "engine", "stopped")},
                  execution_split=dict(planned_win=0, engine_only=0), instant_only_wins=0, near_miss_rounds=0, capped_rounds=0) for d in DECKS}
     for g in results:
         for s in g["seats"]:
@@ -356,10 +439,10 @@ def md_summary(S, n_games, secs, args):
         tot["a"] += d["certain_available"]; tot["t"] += d["certain_taken"]; tot["sa"] += d["certain_strong_available"]; tot["st"] += d["certain_strong_taken"]; tot["la"] += d["likely_available"]; tot["lt"] += d["likely_taken"]
     L.append(f"| all | {sum(d['seats'] for d in S.values())} | {sum(d['own_turns'] for d in S.values())} | {tot['a']} | {tot['t']} | {pc(tot['t']/tot['a'] if tot['a'] else None)} | {tot['sa']} | {tot['st']} | {pc(tot['st']/tot['sa'] if tot['sa'] else None)} | {tot['la']} | {tot['lt']} |")
     L += ["", "## Wins available and not taken, by failure type", "", "Recognition: the pilot never planned a win. Execution: it planned one (or ran the engine) and did not finish. Engine: an action was accepted and did nothing, was not offered, or the game errored.", "",
-          "| deck | recognition (certain / likely) | execution (certain / likely) | of which planned a verified win / engine only | engine (certain / likely) | certain misses where the seat won a later round |", "|---|---|---|---|---|---|"]
+          "| deck | recognition (certain / likely) | execution (certain / likely) | of which planned a verified win / engine only | engine (certain / likely) | certain misses where the seat won a later round | not missed: attempted and stopped (certain / likely) |", "|---|---|---|---|---|---|---|"]
     for k, d in S.items():
         f = d["failures"]
-        L.append(f"| {k} | {f['recognition']['certain']} / {f['recognition']['likely']} | {f['execution']['certain']} / {f['execution']['likely']} | {d['execution_split']['planned_win']} / {d['execution_split']['engine_only']} | {f['engine']['certain']} / {f['engine']['likely']} | {sum(x['certain_won_later'] for x in f.values())} |")
+        L.append(f"| {k} | {f['recognition']['certain']} / {f['recognition']['likely']} | {f['execution']['certain']} / {f['execution']['likely']} | {d['execution_split']['planned_win']} / {d['execution_split']['engine_only']} | {f['engine']['certain']} / {f['engine']['likely']} | {sum(x['certain_won_later'] for t, x in f.items() if t != 'stopped')} | {f['stopped']['certain']} / {f['stopped']['likely']} |")
     L += ["", "## Liveness of engines and outlets (own turns)", "", "| deck | own turns | unbounded engine live | outlet reachable | win available (any tier) | win only at instant speed on another turn |", "|---|---|---|---|---|---|"]
     for k, d in S.items(): L.append(f"| {k} | {d['own_turns']} | {d['engine_live']} | {d['outlet_reachable']} | {d['win_available']} | {d['instant_only_wins']} |")
     L += ["", "## How far to trust it", "",

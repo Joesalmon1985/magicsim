@@ -5,10 +5,10 @@
 Writes runs/<round>/stats/{summary.json, summary.md, cards.csv, cards.md}. Read-only on everything else. A game's mode (gf / ia)
 and deals (seen / fresh) come from the manifest; no number in the report mixes the two modes.
 
-Reused: round_table (winning round = the round in the winner's own last row), win_audit (wins available and not taken),
-kept_promises (promised wins), undone_casts (casts the engine undid). Casts, activations, tutor choices and hands come from the
+Reused: round_table (winning round = the round in the winner's own last row), win_audit (wins available and not taken, and what
+opponents stopped), kept_promises (promised wins), undone_casts (casts the engine undid), combo_reader (what a board can pay). Casts, activations, tutor choices and hands come from the
 server's event log (privileged/server_game_events.jsonl), not from what a pilot says it meant to do. Logs are read line by line,
-one process. It never opens a human game folder or a key.json.
+one process; each decision row is parsed once and handed to every check. It never opens a human game folder or a key.json.
 """
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ for p in (str(HERE), str(HERE.parent)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+import combo_reader                                                         # noqa: E402
 import kept_promises                                                        # noqa: E402
 import round_table                                                          # noqa: E402
 import undone_casts                                                         # noqa: E402
@@ -40,7 +41,7 @@ from commander_lab.catalogue import Catalogue                               # no
 MODES = {"gf": "goldfish", "ia": "interactive"}
 DECK_NAMES = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "rogthras": "RogThras", "sisay": "Sisay"}
 ANSWERS = tuple(dict.fromkeys([*interaction.COUNTERS, *roles.COUNTERS, *roles.REDIRECTS]))
-PROMISE = re.compile(rb"wins this turn|verified win|committed win", re.I)
+STAYS_TAPPED = ("Mana Vault", "Grim Monolith", "Basalt Monolith")           # do not untap in the untap step
 SEARCH = re.compile(r"^(.+?) searches their library \(source: (.+?)(?: \[[0-9a-f]+\])?\)")
 CAST = re.compile(r"^(.+?) casts (.+?) \[[0-9a-f]+\] from ")
 ACTIVATE = re.compile(r"^(.+?) activates: .* from (.+?) \[[0-9a-f]+\]")
@@ -53,6 +54,11 @@ def load_catalogue() -> Catalogue:
     for p in sorted((HERE.parent / "data" / "catalogue").glob("*.json")):
         cards.update(Catalogue.load(p).cards)
     return Catalogue(name="all", version="-", cards=cards)
+
+
+def load_cats() -> dict:
+    """The combo catalogues of the four decks, as win_audit and combo_reader use them."""
+    return {d: combo_reader.load(d) for d in win_audit.DECKS}
 
 
 def line_cards() -> dict[str, set[str]]:
@@ -68,6 +74,28 @@ def line_cards() -> dict[str, set[str]]:
         d.update(ln.get("outlets", []))
         d.update(x for step in ln.get("steps", []) for x in step.split(":")[1:])
     return out
+
+
+class Undone:
+    """undone_casts.undone, fed the lines of a log as they are read: the same notice and the same attribution, looked for only
+    in a line that holds its words."""
+    def __init__(self):
+        self.found, self.last = [], None
+
+    def see(self, raw: bytes, i: int) -> None:
+        if b'"decision_type":"GAME_SELECT"' not in raw[:4000].replace(b'": ', b'":'):
+            return
+        low = raw.lower()
+        if self.last is not None and (b"cance" in low or b"no mana source left" in low):
+            hit = undone_casts.NOTICE.search(undone_casts._own(raw))
+            if hit:
+                r = json.loads(self.last[1])
+                choice = r["decision"].get("choice")
+                c = next((c for c in (r.get("legal") or {}).get("choices") or []
+                          if choice is not None and str(c.get("id")) == str(choice)), None)
+                if c is not None and not r.get("is_pass"):
+                    self.found.append(dict(row=self.last[0], turn=r["turn"], card=c.get("name")))
+        self.last = (i, raw)
 
 
 # ---------------------------------------------------------------- missed disruption
@@ -109,46 +137,86 @@ def threats(row: dict, winner: str | None, win_round: int | None, lines: dict, d
     return out
 
 
-def scan_seat(path: Path, winner: str | None, win_round: int | None, lines: dict, decks: dict, catalogue) -> list[dict]:
+def pact_payable(row: dict, cats: dict) -> bool:
+    """Whether the seat's permanents, untapped next turn, can pay Pact of Negation's upkeep (a land drop comes too late)."""
+    cat = cats.get(win_audit.deck_of(row.get("commander")))
+    if cat is None:
+        return True
+    me, opp, _turn = combo_reader.from_row(row)
+    board = [dict(p, tapped=p["tapped"] and p["name"] in STAYS_TAPPED, sick=False) for p in me["battlefield"]]
+    upkeep = combo_reader.S(cat, dict(me, battlefield=board, hand=[], pool={}), opp,
+                            dict(mine=True, phase="upkeep", land_drop=False))
+    return combo_reader.spend(upkeep.pay_units, roles.COUNTERS["Pact of Negation"].get("upkeep")) is not None
+
+
+def unusable(answer: str, item: dict, row: dict, cats: dict) -> str | None:
+    """Why an offered answer is no answer: the engine offers it, but using it would not have helped."""
+    if answer in roles.REDIRECTS and item.get("ability_text"):
+        return "redirect against an ability"
+    if answer == "Pact of Negation" and not pact_payable(row, cats):
+        return "Pact whose upkeep could not be paid"
+    return None
+
+
+class Disruption:
     """One losing seat of one interactive game: for every threat, what it held, what the engine offered and what it did."""
-    seen: dict[tuple, dict] = {}
+    def __init__(self, winner: str | None, win_round: int | None, lines: dict, decks: dict, catalogue, cats: dict):
+        self.args, self.catalogue, self.cats, self.seen = (winner, win_round, lines, decks), catalogue, cats, {}
+
+    def see(self, row: dict, n: int) -> None:
+        if not (row.get("observation") or {}).get("stack"):
+            return
+        found = threats(row, *self.args)
+        if not found:
+            return
+        obs = row["observation"]
+        mine = next((b for b in obs.get("board") or [] if b.get("is_you")), {})
+        hand = [x if isinstance(x, str) else x.get("name") for x in (mine.get("hand") or obs.get("your_hand") or [])]
+        choices = (row.get("legal") or {}).get("choices") or []
+        picked = str((row.get("decision") or {}).get("choice"))
+        for key, item, kind in found:
+            fit = [a for a in ANSWERS if can_stop(a, item, self.catalogue)]
+            e = self.seen.setdefault(key, dict(turn=key[0], owner=key[1], card=key[2], ability=key[3], kind=kind,
+                                               seat=row.get("player"), held=set(), offered=set(), void=set(), used=set(),
+                                               passed_row=None))
+            if kind == "win":
+                e["kind"] = "win"
+            e["held"].update(c for c in hand if c in fit)
+            if row.get("decision_type") != "GAME_SELECT":
+                continue
+            usable = False
+            for c in choices:
+                if c.get("action") != "cast" or c.get("name") not in fit:
+                    continue
+                e["held"].add(c["name"])
+                if str(c.get("id")) == picked and not row.get("is_pass"):
+                    e["used"].add(c["name"])
+                elif why := unusable(c["name"], item, row, self.cats):
+                    e["void"].add(f"{c['name']}: {why}")
+                else:
+                    e["offered"].add(c["name"])
+                    usable = True
+            if usable and row.get("is_pass") and e["passed_row"] is None:
+                e["passed_row"] = n
+
+    def result(self) -> list[dict]:
+        out = []
+        for e in self.seen.values():
+            e["status"] = ("answered" if e["used"] else "passed" if e["offered"] and e["passed_row"] is not None
+                           else "offered, did something else" if e["offered"] else "not a usable answer" if e["void"]
+                           else "held, not offered" if e["held"] else "no answer held")
+            out.append(dict(e, **{k: sorted(e[k]) for k in ("held", "offered", "void", "used")}))
+        return out
+
+
+def scan_seat(path: Path, winner: str | None, win_round: int | None, lines: dict, decks: dict, catalogue,
+              cats: dict | None = None) -> list[dict]:
+    """Disruption over one log file."""
+    d = Disruption(winner, win_round, lines, decks, catalogue, cats or load_cats())
     with open(path, "rb") as fh:
         for n, raw in enumerate(fh):
-            if b'"stack":[{' not in raw.replace(b'"stack": [{', b'"stack":[{'):
-                continue
-            row = json.loads(raw)
-            found = threats(row, winner, win_round, lines, decks)
-            if not found:
-                continue
-            obs = row["observation"]
-            mine = next((b for b in obs.get("board") or [] if b.get("is_you")), {})
-            hand = [x if isinstance(x, str) else x.get("name") for x in (mine.get("hand") or obs.get("your_hand") or [])]
-            choices = (row.get("legal") or {}).get("choices") or []
-            picked = str((row.get("decision") or {}).get("choice"))
-            for key, item, kind in found:
-                fit = [a for a in ANSWERS if can_stop(a, item, catalogue)]
-                e = seen.setdefault(key, dict(turn=key[0], owner=key[1], card=key[2], ability=key[3], kind=kind,
-                                              seat=row.get("player"), held=set(), offered=set(), used=set(), passed_row=None))
-                if kind == "win":
-                    e["kind"] = "win"
-                e["held"].update(c for c in hand if c in fit)
-                if row.get("decision_type") != "GAME_SELECT":
-                    continue
-                for c in choices:
-                    if c.get("action") != "cast" or c.get("name") not in fit:
-                        continue
-                    e["held"].add(c["name"])
-                    e["offered"].add(c["name"])
-                    if str(c.get("id")) == picked and not row.get("is_pass"):
-                        e["used"].add(c["name"])
-                    elif row.get("is_pass") and e["passed_row"] is None:
-                        e["passed_row"] = n
-    out = []
-    for e in seen.values():
-        e["status"] = ("answered" if e["used"] else "passed" if e["offered"] and e["passed_row"] is not None
-                       else "offered, did something else" if e["offered"] else "held, not offered" if e["held"] else "no answer held")
-        out.append(dict(e, held=sorted(e["held"]), offered=sorted(e["offered"]), used=sorted(e["used"])))
-    return out
+            d.see(json.loads(raw), n)
+    return d.result()
 
 
 # ---------------------------------------------------------------- the server's events
@@ -211,10 +279,11 @@ def games_of(round_id: str, runs: Path) -> list[dict]:
     return out
 
 
-def analyse_game(g: dict, lines: dict, catalogue) -> dict:
+def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
     """Everything the report needs from one game."""
     r = dict(cell=g["cell"], mode=g["mode"], seeds=g["seeds"], game_seed=g["game_seed"], k=g["k"], finished=False, winner=None,
-             round=None, turns=None, position=None, missed=[], broken=[], kept=0, undone=[], disruption=[], cards={}, notes=[])
+             round=None, turns=None, position=None, missed=[], stopped=[], broken=[], stopped_promises=[], kept=0, undone=[],
+             disruption=[], cards={}, notes=[])
     d = g["dir"]
     if d is None:
         r["notes"].append("not played")
@@ -242,31 +311,50 @@ def analyse_game(g: dict, lines: dict, catalogue) -> dict:
     elif winner in ev["order"]:
         r["position"] = ev["order"].index(winner) + 1
 
-    undone = []
+    undone, fed = [], {}
     for n, log in logs.items():
         if not log.exists():
             r["notes"].append(f"seat {n}: decision log missing")
             continue
         name = seats[n]["name"]
-        for u in undone_casts.undone(log):
+        audit = fed[n] = win_audit.SeatAudit(cats, {}, win_audit.seat_order(game), name)
+        answers = Disruption(winner, r["round"], lines, decks, catalogue, cats) if g["mode"] == "ia" and name != winner else None
+        said, cancelled = [], Undone()                             # said: what kept_promises needs of each row
+        with open(log, "rb") as fh:
+            for i, raw in enumerate(fh):
+                cancelled.see(raw, i)
+                row = json.loads(raw)
+                audit.see(row)
+                said.append(dict(rationale=row.get("rationale"), turn=row.get("turn")))
+                if answers:
+                    answers.see(row, i)
+        for u in cancelled.found:
             undone.append((name, u["card"]))
-            r["undone"].append(dict(deck=decks[name], card=u["card"], turn=u["turn"], row=u["row"]))
-        with open(log, "rb") as fh:                                 # only the rows that can hold a promise are parsed
-            rows = [json.loads(x) if PROMISE.search(x) else {} for x in fh]
-        won = r["round"] if name == winner else None
-        bad = kept_promises.broken(rows, won)
-        r["kept"] += len(kept_promises.seat_turns(rows)) - len(bad)
-        r["broken"] += [dict(deck=decks[name], turn=t, first_row=a, last_row=b) for t, a, b, _why in bad]
-        if g["mode"] == "ia" and name != winner:
-            r["disruption"] += [dict(e, deck=decks[name], owner_deck=decks.get(e["owner"]))
-                                for e in scan_seat(log, winner, r["round"], lines, decks, catalogue)]
+            r["undone"].append(dict(deck=decks[name], **u))
+        bad = kept_promises.broken(said, r["round"] if name == winner else None)
+        r["kept"] += len(kept_promises.seat_turns(said)) - len(bad)
+        for t, a, b, why in bad:
+            entry = dict(deck=decks[name], turn=t, first_row=a, last_row=b)
+            named = win_audit.plan_text(audit.rows, t) + " " + why
+            if hit := win_audit.stop_of(audit.stops.all(), t, a, named, True):
+                r["stopped_promises"].append(dict(entry, by=hit["by"], stopper=hit["stopper"], card=hit["card"]))
+            else:
+                r["broken"].append(entry)
+        if answers:
+            r["disruption"] += [dict(e, deck=decks[name], owner_deck=decks.get(e["owner"])) for e in answers.result()]
 
-    if any(p.exists() for p in logs.values()):
-        for seat in win_audit.audit_game(str(d))["seats"]:
+    if fed:
+        for seat in win_audit.audit_game(str(d), cats, fed)["seats"]:
             for rec in seat["records"]:
-                if rec.get("failure"):
-                    r["missed"].append(dict(deck=DECK_NAMES[seat["deck"]], round=rec["round"], certain=rec["certain"],
-                                            failure=rec["failure"], weak=rec["weak"], won_later=rec.get("won_later", False)))
+                if not rec.get("failure"):
+                    continue
+                entry = dict(deck=DECK_NAMES[seat["deck"]], round=rec["round"], certain=rec["certain"], failure=rec["failure"],
+                             weak=rec["weak"], won_later=rec.get("won_later", False))
+                if rec["failure"] == "stopped":
+                    det = rec["failure_detail"]
+                    r["stopped"].append(dict(entry, by=det["by"], stopper=det["stopper"], card=det["card"]))
+                else:
+                    r["missed"].append(entry)
 
     if ev:
         cards: dict = collections.defaultdict(lambda: dict.fromkeys(CARD_COLS, 0) | {"tutored_by": collections.Counter()})
@@ -311,7 +399,13 @@ def tally(games: list[dict], interactive: bool) -> dict:
                          likely_by_deck=dict(collections.Counter(m["deck"] for m in missed if not m["certain"])),
                          certain_by_failure=dict(collections.Counter(m["failure"] for m in missed if m["certain"]))),
         promises=dict(kept=sum(g["kept"] for g in games), broken=sum(len(g["broken"]) for g in games),
-                      broken_by_deck=dict(collections.Counter(b["deck"] for g in games for b in g["broken"]))),
+                      broken_by_deck=dict(collections.Counter(b["deck"] for g in games for b in g["broken"])),
+                      stopped=sum(len(g["stopped_promises"]) for g in games),
+                      stopped_by=dict(collections.Counter(b["stopper"] for g in games for b in g["stopped_promises"]))),
+        attempted_and_stopped=dict(
+            total=sum(len(g["stopped"]) for g in games),
+            by_deck=dict(collections.Counter(m["deck"] for g in games for m in g["stopped"])),
+            by_card=dict(collections.Counter(m["stopper"] for g in games for m in g["stopped"]))),
         undone_casts=dict(total=sum(len(g["undone"]) for g in games),
                           by_card=dict(collections.Counter(f"{u['deck']}: {u['card']}" for g in games for u in g["undone"]))),
     )
@@ -324,6 +418,8 @@ def tally(games: list[dict], interactive: bool) -> dict:
             seat_turns_with_a_candidate=len({(g["cell"], g["k"], e["seat"], e["turn"]) for g in games for e in g["disruption"]
                                              if e["status"] == "passed"}),
             pact_only=sum(e["offered"] == ["Pact of Negation"] for e in passed),
+            not_usable_by_reason=dict(collections.Counter(v.split(": ", 1)[1] for e in es if e["status"] == "not a usable answer"
+                                                          for v in e["void"])),
             missed_by_deck=dict(collections.Counter(e["deck"] for e in passed)),
             missed_by_answer=dict(collections.Counter(a for e in passed for a in e["offered"])))
     return out
@@ -331,17 +427,17 @@ def tally(games: list[dict], interactive: bool) -> dict:
 
 def summarise(round_id: str, runs: Path, catalogue=None) -> tuple[dict, list[dict]]:
     catalogue = catalogue or load_catalogue()
-    lines = line_cards()
+    lines, cats = line_cards(), load_cats()
     games = []
     for g in games_of(round_id, runs):
-        games.append(analyse_game(g, lines, catalogue))
+        games.append(analyse_game(g, lines, catalogue, cats))
     modes = {}
     for mode in sorted({g["mode"] for g in games}):
         mine = [g for g in games if g["mode"] == mode]
         groups = {"all": mine} | {s: [g for g in mine if g["seeds"] == s] for s in sorted({g["seeds"] for g in mine})}
         modes[mode] = {k: tally(v, mode == "ia") for k, v in groups.items()}
     detail = [{k: g[k] for k in ("cell", "mode", "seeds", "game_seed", "finished", "winner", "round", "turns", "position",
-                                  "missed", "broken", "undone", "disruption", "notes")} for g in games]
+                                  "missed", "stopped", "broken", "stopped_promises", "undone", "disruption", "notes")} for g in games]
     return dict(round=round_id, modes=modes, games=detail), games
 
 
@@ -395,12 +491,14 @@ LIMITS = """## What this report cannot see
 - A missed win is what the combo catalogues find for a goldfish table (win_audit). In an interactive game the win might have been stopped.
 - A missed disruption is a **candidate**: the engine offered a fitting counter or redirect and the seat passed. It does not prove the answer
   would have worked (a counter in reply, an uncounterable spell, a second line), nor that using it was right.
-  One seat passing on several pieces of one line counts several (see seat-turns). A Pact of Negation is offered whether or not its
-  upkeep could be paid.
+  One seat passing on several pieces of one line counts several (see seat-turns). A redirect against an ability, and a Pact whose
+  upkeep the seat's permanents could not pay, are counted apart ("not usable"); the upkeep sum ignores a later land drop.
 - Only counters and redirects are counted. Removal, bounce, stax pieces, graveyard hate and fog effects are not.
 - Threats are stack objects that complete a line of data/cedh/lines.toml, or a card of one of the winner's lines in the winning round. A win
   through cards outside those lines, combat damage and triggers that never put a line card on the stack are missed. A seat that got no
   decision while the object was on the stack is not listed.
+- "Stopped" is read from an opposing spell or ability that targets a card of the attempt, which is then gone, or Silence / Orim's
+  Chant on the turn. A sweeper with no targets, or a restriction permanent, is not seen as a stop.
 - "Mana or an alternative cost" is the engine's own offer of the cast; a held card that was not offered is counted apart.
 - Broken promises rest on the pilot's words ("verified win", "wins this turn"); a failed combo that promised nothing is not counted.
 - Cards: "in hand" means seen in the hand at some decision, so a card that came and went between two is missed. "Opening hand" is the hand
@@ -430,7 +528,10 @@ def markdown(s: dict) -> str:
         row("wins by turn-order position", lambda t: kv(t["wins_per_position"]))
         row("missed wins, certain", lambda t: f"{t['missed_wins']['certain']} ({kv(t['missed_wins']['certain_by_deck'])})")
         row("missed wins, likely", lambda t: f"{t['missed_wins']['likely']} ({kv(t['missed_wins']['likely_by_deck'])})")
-        row("promised wins kept / broken", lambda t: f"{t['promises']['kept']} / {t['promises']['broken']}")
+        row("wins attempted and stopped (not missed)", lambda t: f"{t['attempted_and_stopped']['total']} "
+            f"({kv(t['attempted_and_stopped']['by_card'])})")
+        row("promised wins kept / broken by us / stopped", lambda t: f"{t['promises']['kept']} / {t['promises']['broken']} / "
+            f"{t['promises']['stopped']}")
         row("undone casts / activations", lambda t: t["undone_casts"]["total"])
         if mode == "ia":
             row("threats x losing seats", lambda t: kv(t["disruption"]["by_status"]))
@@ -438,6 +539,7 @@ def markdown(s: dict) -> str:
                 f"({t['disruption']['missed_against_a_win']} against the winning turn)")
             row("seat-turns with a candidate", lambda t: t["disruption"]["seat_turns_with_a_candidate"])
             row("candidates whose only answer was Pact of Negation", lambda t: t["disruption"]["pact_only"])
+            row("offered but not usable (not candidates)", lambda t: kv(t["disruption"]["not_usable_by_reason"]))
             row("candidates by deck", lambda t: kv(t["disruption"]["missed_by_deck"]))
             row("answers passed on", lambda t: kv(t["disruption"]["missed_by_answer"]))
         all_ = groups["all"]

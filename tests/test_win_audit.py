@@ -278,3 +278,106 @@ def test_the_turn_passes_to_the_seat_before():
 def test_every_damage_finisher_is_a_rule_of_the_catalogue():
     ids = {r["id"] for d in DECK.values() for r in cat(d)["rules"]}
     assert set(wa.DAMAGE) <= ids
+
+
+# ------------------------------------------------------------------ round 13: mana counted once
+
+def position(deck, hand, board, graveyard=(), opp=(), tapped=(), sick=(), active="me"):
+    perm = lambda n: dict(name=n, tapped=n in tapped, sick=n in sick)
+    me = dict(name="me", life=40, hand=list(hand), battlefield=[perm(n) for n in board], graveyard=list(graveyard), exile=[], pool={}, library=80)
+    other = dict(name="them", life=40, hand=[], battlefield=[dict(name=n, tapped=False, sick=False) for n in opp], graveyard=[], exile=[])
+    return cat(deck), me, [other], dict(mine=active == "me", active=active, phase="main1", land_drop=False, round=5)
+
+
+ENGINE = ["Gaea's Cradle", "Rograkh, Son of Rohgahh", "Shang-Chi, Master of Kung Fu", "Pia, Aether Ascetic", "Training Grounds"]
+ENGINE_HAND = ["Enduring Vitality", "The Unbeatable Squirrel Girl"]
+
+
+def test_a_tapped_cradle_gives_nothing_for_a_creature_that_arrives_later():
+    st = cr.S(*position("rogthras", ENGINE_HAND, ENGINE, sick=["Pia, Aether Ascetic"]))
+    assert len(st.pay_units) == 3 and st.cast("Enduring Vitality")
+    assert st.pay_units == ["*", "*"]                       # Rograkh and Pia; the fourth Cradle mana was never there
+
+
+def test_a_cradle_still_untapped_grows_with_the_new_creature():
+    st = cr.S(*position("rogthras", ENGINE_HAND, ENGINE + ["Forest", "Island", "Taiga"], sick=["Pia, Aether Ascetic"]))
+    assert len(st.pay_units) == 6 and st.cast("Enduring Vitality")
+    assert len(st.pay_units) == 3 + 2 + 1                   # left over, the two creatures, the Cradle's extra
+
+
+def test_squirrel_girls_own_mana_is_counted_once():
+    assert not cr.solve(*position("rogthras", ENGINE_HAND, ENGINE, sick=["Pia, Aether Ascetic"]))["win_this_turn"]
+
+
+def test_squirrel_girl_with_two_more_lands_does_win():
+    r = cr.solve(*position("rogthras", ENGINE_HAND, ENGINE + ["Forest", "Taiga"], sick=["Pia, Aether Ascetic"]))
+    assert r["win_this_turn"]
+
+
+# ------------------------------------------------------------------ round 13: opposing pieces that limit casting
+
+BREACH = dict(hand=["Brain Freeze", "Lion's Eye Diamond"], board=["City of Brass", "Scrubland", "Volcanic Island", "Underworld Breach"],
+              graveyard=["Thassa's Oracle", "Gifts Ungiven", "Diabolic Intent", "Enlightened Tutor", "Misty Rainforest", "Scalding Tarn",
+                         "Windswept Heath", "Sevinne's Reclamation"])
+
+
+def test_deafening_silence_stops_a_breach_loop():
+    assert not cr.solve(*position("bluefarm", **BREACH, opp=["Deafening Silence"]))["win_this_turn"]
+
+
+def test_the_same_breach_loop_wins_past_a_creature_that_limits_nothing():
+    assert cr.solve(*position("bluefarm", **BREACH, opp=["Esper Sentinel"]))["win_this_turn"]
+
+
+@pytest.mark.parametrize("piece,card,active,allowed", [
+    ("Grand Abolisher", "Demonic Consultation", "them", False), ("Grand Abolisher", "Demonic Consultation", "me", True),
+    ("Lavinia, Azorius Renegade", "Lion's Eye Diamond", "me", False), ("Lavinia, Azorius Renegade", "Thassa's Oracle", "me", True),
+    ("Teferi, Time Raveler", "Demonic Consultation", "them", False), ("Teferi, Time Raveler", "Demonic Consultation", "me", True)])
+def test_what_an_opposing_piece_lets_us_cast(piece, card, active, allowed):
+    assert cr.S(*position("bluefarm", [card], ["Underground Sea"], opp=[piece], active=active)).may_cast(card) == allowed
+
+
+# ------------------------------------------------------------------ round 13: attempted and stopped
+
+def logged(i, stack=(), board=()):
+    """A raw decision row: only what Stops reads."""
+    return dict(turn=3, active_player="me", observation=dict(stack=list(stack), board=[
+        dict(name="me", is_you=True, battlefield=[dict(name=n) for n in board])]))
+
+
+OURS = dict(owner="me", name="Basalt Monolith")
+
+
+def counter(target):
+    return dict(owner="them", name="Swan Song", targets=[dict(name=target)])
+
+
+def stops(*rows):
+    s = wa.Stops("me")
+    for i, r in enumerate(rows):
+        s.see(r, i)
+    return s.all()
+
+
+def test_a_countered_piece_is_a_stopped_win_not_a_missed_one():
+    found = stops(logged(0, [OURS]), logged(1, [counter("Basalt Monolith"), OURS]), logged(2))
+    assert [(e["card"], e["stopper"]) for e in found] == [("Basalt Monolith", "Swan Song")]
+    cast = dict(WIN, i=0, r="[win] committed: cast Basalt Monolith", level=None)
+    kind, d = wa.classify([cast, dict(cast, i=1, r="pass")], 3, cast, False, ["cast Basalt Monolith"], found)
+    assert (kind, d["stopper"]) == ("stopped", "Swan Song")
+
+
+def test_a_counter_that_was_itself_answered_stopped_nothing():
+    assert stops(logged(0, [counter("Basalt Monolith"), OURS]), logged(1, [OURS]), logged(2, board=["Basalt Monolith"])) == []
+
+
+def test_removal_of_a_card_outside_the_line_leaves_the_miss():
+    found = stops(logged(0, [counter("Birds of Paradise (0/1) (me's)")], ["Birds of Paradise"]), logged(1))
+    cast = dict(WIN, i=0, r="[win] committed: cast Basalt Monolith", level=None)
+    assert len(found) == 1 and wa.classify([cast], 3, cast, False, ["cast Basalt Monolith"], found)[0] != "stopped"
+
+
+def test_silence_stops_only_on_our_own_turn():
+    silence = dict(owner="them", name="Silence", targets=[])
+    assert [e["kind"] for e in stops(logged(0, [silence]), logged(1))] == ["lock"]
+    assert stops(dict(logged(0, [silence]), active_player="them"), logged(1)) == []

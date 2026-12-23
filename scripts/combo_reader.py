@@ -99,11 +99,14 @@ def from_row(d):
         if b.get("is_you"): me = s
         elif b["life"] > 0: seats.append(s)
     step = d.get("step") or ""
-    return me, seats, dict(mine=d["active_player"] == d["player"], phase={"PRECOMBAT_MAIN": "main1"}.get(step, step.lower()),
+    return me, seats, dict(mine=d["active_player"] == d["player"], active=d["active_player"], phase={"PRECOMBAT_MAIN": "main1"}.get(step, step.lower()),
                            land_drop=not d["observation"].get("land_drops_used"), round=d.get("turn", 0))
 
 
 SG = "The Unbeatable Squirrel Girl"
+
+
+LOCKS = {"Grand Abolisher": True, "Voice of Victory": False}      # no spells on the controller's turn (True: nor permanents' abilities)
 
 
 def cheap_first(req, s):
@@ -145,7 +148,8 @@ def sg_runs(s, y, extra=0):
     cost = 3 if s.num("reducer") else 4
     m, k = len(s.pay_units) + extra, s.num("squirrels")
     if any(p["name"] == SG and p.get("new") for p in s.bf):        # just cast: she and her first Squirrel are fresh
-        k = max(k, 2); m += 2 * y
+        counted = sum(bool(p.get("counted")) for p in s.bf if p.get("new") and p["name"] in (SG, "Squirrel Token"))
+        k = max(k, 2); m += max(2 - counted, 0) * y
     for _ in range(12):
         if k >= 64: return 1
         if m < cost: return 0
@@ -196,6 +200,8 @@ class S:
             for p in perms:
                 h = cat["hate"].get(p["name"])
                 if h and (owner == "opp" or p["name"] in ("Deafening Silence", "Collector Ouphe")): s.tags |= set(h["tags"])
+        # "the active player" of a position without one (a scenario file) is nobody: its turn restrictions do not apply
+        s.locks = [LOCKS[p["name"]] for o in opp if o.get("name") == turn.get("active") for p in o["battlefield"] if p["name"] in LOCKS]
         s.pay_units = s.sources() + ["*"] * bonus
         s.extra_gy = sum(p["name"] in FETCH and not p["tapped"] for p in s.bf) + (s.land_drop_pick()[0] in FETCH) + s.ritual_gy    # fetch lands and rituals used land in the graveyard
 
@@ -205,8 +211,27 @@ class S:
         c.facts = set(s.facts); c.line = list(s.line); c.used = set(s.used); c.lib = set(s.lib); c.pay_units = list(s.pay_units)
         return c
 
+    # ---- what opposing permanents let us cast
+    def sorcery_window(s): return bool(s.turn.get("mine")) and s.turn.get("phase", "").startswith(("main", "postcombat"))
+
+    def may_cast(s, n):
+        """False when a permanent that limits casting forbids this spell now (Grand Abolisher, Voice of Victory, Deafening
+        Silence, Lavinia, Teferi). Spells already cast earlier this turn are not known."""
+        c = s.cards.get(n, {})
+        types = c.get("types", [])
+        if "land" in types: return True
+        if s.locks: return False
+        if "creature" not in types:
+            if "one_noncreature_spell" in s.tags and s.spells >= 1: return False
+            if "noncreature_mv_cap" in s.tags and c.get("mv", 0) > sum("land" in s.types(p["name"]) for p in s.bf): return False
+        if "free_spells_countered" in s.tags and not re.search(r"[1-9WUBRGCX]", c.get("cost", "")): return False
+        return "sorcery_speed_only" not in s.tags or s.sorcery_window()
+
     # ---- board queries
-    def has(s, n): return any(p["name"] == n for p in s.bf)
+    def has(s, n):                # a plain loop: the search asks this millions of times
+        for p in s.bf:
+            if p["name"] == n: return True
+        return False
     def get(s, n): return next((p for p in s.bf if p["name"] == n), None)
     def types(s, n): return s.cards.get(n, {}).get("types", ["creature"] if n in VANILLA or "Token" in n else [])
     def is_creature(s, n): return "creature" in s.types(n) and n != "Treasure Token"
@@ -229,8 +254,10 @@ class S:
         return out
 
     # ---- mana
-    def out(s, p, ignore_tap=False, ignore_sick=False, cycle=False):
-        """Units one activation of p's own {T} mana ability gives, net of its cost. A unit is a string of colours ('*' any)."""
+    def out(s, p, ignore_tap=False, ignore_sick=False, cycle=False, free=False):
+        """Units one activation of p's own {T} mana ability gives, net of its cost. A unit is a string of colours ('*' any).
+        free: only mana that may be spent on anything (Shang-Chi under Enduring Vitality taps for one of any colour, not for
+        his own two, which pay abilities only)."""
         n = p["name"]; best = []
         granted = s.is_creature(n) and (s.has("Cryptolith Rite") or s.has("Enduring Vitality"))
         abil = list(s.cards.get(n, {}).get("mana", []))
@@ -240,7 +267,7 @@ class S:
         if granted: abil.append(dict(tap=True, out="*"))
         if s.is_creature(n) and p.get("sick") and "HASTE_ABIL" not in s.facts and not ignore_sick: abil = []
         for a in abil:
-            if not a.get("tap"): continue
+            if not a.get("tap") or free and a.get("restrict"): continue
             if "artifact" in s.types(n) and "no_artifact_abilities" in s.tags: continue
             if n == "Deathrite Shaman" and (cycle or not s.land_in_graveyard): continue      # exiles a land card; uses the stack
             if a.get("cost") == "{G}" and not cycle and not s.start_green(p): continue
@@ -277,7 +304,7 @@ class S:
         u = []
         for p in s.bf:
             if p["tapped"] or p["name"] in ("Simic Signet",): continue
-            u += [x for x in s.out(p) if not x.startswith("!")]
+            u += s.out(p, free=True)
             if p["name"] in FETCH: u.append(s.fetch_unit(p["name"]))
         lands = sum(not p["tapped"] and "land" in s.types(p["name"]) for p in s.bf)
         return u + ["G"] * min(lands, sum(p["name"] == "Wild Growth" for p in s.bf))      # its land is not named in the log
@@ -309,7 +336,7 @@ class S:
         return u
     def rituals(s, units):
         """Spend hand rituals greedily, most profitable first, each payable from the units so far. Returns (units, cards that went to the graveyard)."""
-        if {"one_noncreature_spell", "cant_cast"} & s.tags: return units, 0
+        if {"one_noncreature_spell", "cant_cast"} & s.tags or s.locks: return units, 0
         lands = sum("land" in s.types(p["name"]) for p in s.bf)
         used = 0
         opts = []
@@ -318,6 +345,7 @@ class S:
             if n == "Cabal Ritual" and len(s.gy) >= 7: out = "BBBBB"
             if n == "Rain of Filth": out = "BB" * lands
             if n == "Culling the Weak" and not s.creatures(): continue
+            if not s.may_cast(n): continue
             opts.append((len(out) - len(re.findall(r"\{", cost)), n, cost, out))
         for net, n, cost, out in sorted(opts, reverse=True):
             if net <= 0: continue
@@ -353,7 +381,7 @@ class S:
     def reserve(s, p):
         """p is tapped for its other ability, so its mana is not spent as well: that many units go (C first, then the least
         flexible: one spent in their place paid the same generic mana). False when too few are left."""
-        n = len(s.out(p))
+        n = len(s.out(p, free=True))
         if len(s.pay_units) < n: return False
         s.pay_units = sorted(s.pay_units, key=lambda u: (u != "C", u == "*", len(u)))[n:]
         return True
@@ -367,9 +395,9 @@ class S:
             if not s.turn["land_drop"]: return False
         else:
             on_stack_speed = "instant" in c.get("types", []) or n in FLASH or (s.has("Valley Floodcaller") and "creature" not in c.get("types", []))   # noncreature spells only
-            if not on_stack_speed and not (s.turn.get("mine") and s.turn.get("phase", "").startswith(("main", "postcombat"))): return False     # sorcery speed
+            if not on_stack_speed and not s.sorcery_window(): return False     # sorcery speed
             nc = "creature" not in c.get("types", [])
-            if nc and "one_noncreature_spell" in s.tags and s.spells >= 1: return False
+            if not s.may_cast(n): return False
             if not s.pay(c.get("cost", "")): return False
             s.spells += nc
         where.remove(n)
@@ -380,10 +408,31 @@ class S:
         return True
 
     def enter(s, n, tapped=False):
-        """n enters the battlefield (summoning sick). Mana it gives, or that it lets other permanents give (Enduring Vitality), joins the pool."""
+        """n enters the battlefield (summoning sick). Mana it gives, or that it lets other permanents give (Enduring Vitality), joins
+        the pool. A source that was already tapped to pay gives nothing more for growing (Gaea's Cradle with one creature more)."""
         before = collections.Counter(s.bf_units())
+        old = [(p, s.out(p, free=True)) for p in s.bf if not p["tapped"]]
         s.bf.append(dict(name=n, tapped=tapped, sick=True, new=True))
-        if "land" not in s.types(n): s.pay_units += list((collections.Counter(s.bf_units()) - before).elements())
+        if "land" in s.types(n): return
+        gained = collections.Counter(s.bf_units()) - before
+        for p, was in old:
+            now = s.out(p, free=True)
+            if was and len(now) > len(was) and len(s.pay_units) < len(was):      # fewer units left than it gave: it was tapped
+                gained -= collections.Counter(now) - collections.Counter(was)
+        s.gain(gained)
+
+    def gain(s, units):
+        s.pay_units += list(units.elements())
+        for p in s.bf:
+            if p.get("new") and s.out(p): p["counted"] = True      # its own mana is in the pool: not to be counted again (sg_runs)
+
+    def know(s, fact):
+        """Record a fact. Ability haste lets the summoning-sick creatures tap for mana from now on."""
+        if fact != "HASTE_ABIL" or fact in s.facts:
+            s.facts.add(fact); return
+        before = collections.Counter(s.bf_units())
+        s.facts.add(fact)
+        s.gain(collections.Counter(s.bf_units()) - before)
 
     def num(s, name):
         A = lambda n: s.has(n) or n in s.hand
@@ -521,8 +570,13 @@ class S:
     def try_rule(s, r):
         """States after applying r (possibly several, for tutors), and the first failing condition."""
         bad = set(r.get("broken_by", [])) & s.tags
-        if "one_noncreature_spell" in bad and r["kind"] not in ("engine", "clear") and r["id"] != "K-F3": bad.discard("one_noncreature_spell")
         if bad: return [], "stopped by " + ",".join(sorted(bad))
+        # cards a rule takes straight from the hand are spells it casts
+        spells = [v for q in r["req"] for a in (q if isinstance(q, list) else [q]) for k, _, v in [a.partition(":")] if k == "hand"
+                  and not {"land", "creature"} & set(s.cards.get(v, {}).get("types", []))]
+        if r["kind"] == "finisher" and spells:
+            if s.locks or "sorcery_speed_only" in s.tags and not s.sorcery_window(): return [], "cannot cast now"
+            if "one_noncreature_spell" in s.tags and s.spells + len(spells) > 1: return [], "stopped by one_noncreature_spell"
         if r["timing"] in ("main1",) and not (s.turn["mine"] and s.turn["phase"] == "main1"): return [], "needs own precombat main phase"
         if r["timing"] == "sorcery" and not (s.turn["mine"] and s.turn["phase"].startswith(("main", "postcombat"))): return [], "sorcery speed"
         t = s.clone()
@@ -535,8 +589,10 @@ class S:
         ca = r.get("pay_is") == "creature_ability"
         if r["kind"] == "tutor":
             f = r["finds"]; outs = []
-            want = set(re.findall(r":([A-Z][^:>]+)", json.dumps([x["req"] for x in s.cat["rules"]]).replace('"', ":").replace("],", ":")))
-            want = {w.strip() for w in want} | NUMBER_CARDS
+            want = s.cat.get("_want")
+            if want is None:        # the cards any rule names, once a catalogue
+                named = re.findall(r":([A-Z][^:>]+)", json.dumps([x["req"] for x in s.cat["rules"]]).replace('"', ":").replace("],", ":"))
+                want = s.cat["_want"] = {w.strip() for w in named} | NUMBER_CARDS
             pool = [n for n in sorted(t.lib) if n in want or r.get("unlimited")]
             if r.get("unlimited"):
                 if not t.pay(r["pay"], ca): return [], "cannot pay " + r["pay"]
@@ -560,6 +616,7 @@ class S:
                     cost += "{%d}" % max(0, mv - gone)
                 if not u.pay(cost, ca, x=mv if x == "X" else 0): continue
                 src = next((h for h in u.hand if h.split(" (")[0] in r["name"]), None)
+                if src and r["pay"] and not u.may_cast(src): continue
                 if src: u.hand.remove(src)
                 u.lib.discard(n)
                 if r["to"] == "hand": u.hand.append(n)
@@ -578,7 +635,7 @@ class S:
             if "INF_ANY" in t.facts: t.facts.add("INF_ABIL")
         for g in r["gives"]:
             k, _, v = g.partition(":")
-            if k == "fact": t.facts.add(v)
+            if k == "fact": t.know(v)
             elif g == "hand:*": t.hand += sorted(t.lib); t.lib = set()
             elif k == "hand": t.hand.append(v); t.gy = [x for x in t.gy if x != v]
             elif k == "bf": t.enter(v); t.hand = [h for h in t.hand if h != v]

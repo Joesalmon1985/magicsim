@@ -19,6 +19,7 @@ class Cards(dict):
 
 def jsonl(path: Path, rows: list) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    rows = [dict(r, decision_id=f"g:{i + 1}") if "player" in r and "type" not in r else r for i, r in enumerate(rows)]
     path.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows), encoding="utf-8")
 
 
@@ -57,7 +58,7 @@ def decision(player, query="SELECT", response=None, hands=None, step="PRECOMBAT_
 
 
 def build(tmp_path: Path, monkeypatch) -> tuple[dict, list]:
-    monkeypatch.setattr(rs.win_audit, "audit_game", lambda d: dict(seats=[dict(deck="kinnan", records=[
+    monkeypatch.setattr(rs.win_audit, "audit_game", lambda d, cats=None, fed=None: dict(seats=[dict(deck="kinnan", records=[
         dict(round=2, certain=True, failure="recognition", weak=False)])]))
     cast = dict(id="p1", name="Mana Vault", action="cast")
     kinnan = [row("Kinnan", ["Mana Vault"], choices=[cast], choice="p1"),
@@ -90,7 +91,7 @@ def test_modes_and_seeds_are_kept_apart(tmp_path, monkeypatch):
     assert ia["seen"]["games"] == 1 and ia["fresh"]["games"] == 2
     assert "disruption" not in gf["all"] and ia["all"]["winning_rounds"] == [4, 4]
     assert gf["all"]["missed_wins"]["certain"] == 1 and ia["all"]["missed_wins"]["certain"] == 2
-    assert gf["all"]["promises"] == dict(kept=1, broken=0, broken_by_deck={})
+    assert gf["all"]["promises"] == dict(kept=1, broken=0, broken_by_deck={}, stopped=0, stopped_by={})
 
 
 def test_undone_cast_is_counted_apart(tmp_path, monkeypatch):
@@ -134,3 +135,49 @@ def test_report_and_files(tmp_path, monkeypatch, capsys):
     md = (tmp_path / "t1" / "stats" / "summary.md").read_text(encoding="utf-8")
     assert "## Goldfish games" in md and "## Interactive games" in md and "missed disruption candidates" in md
     assert {p.name for p in (tmp_path / "t1" / "stats").iterdir()} == {"summary.json", "summary.md", "cards.csv", "cards.md"}
+
+
+CATS = rs.load_cats()
+PACT = dict(id="p7", name="Pact of Negation", action="cast")
+SWAT = dict(id="p8", name="Deflecting Swat", action="cast")
+
+
+def offered(tmp_path, stack, choice, board=()) -> tuple[str, list]:
+    r = row("BlueFarm", [choice["name"]], stack=[stack], choices=[choice])
+    r["observation"]["board"][1]["battlefield"] = [dict(name=n, id=n, tapped=True) for n in board]
+    jsonl(tmp_path / "s.jsonl", [r])
+    got = rs.scan_seat(tmp_path / "s.jsonl", "Kinnan", 3, rs.line_cards(), {"Kinnan": "Kinnan"}, Cards(), CATS)
+    return got[0]["status"], got[0]["void"]
+
+
+def test_a_pact_is_a_candidate_only_when_its_upkeep_can_be_paid(tmp_path):
+    lands = ["Underground Sea", "Tundra", "Volcanic Island", "Badlands", "Scrubland"]
+    assert offered(tmp_path, MONOLITH, PACT, lands)[0] == "passed"
+    status, void = offered(tmp_path, MONOLITH, PACT, lands[:2])
+    assert status == "not a usable answer" and void == ["Pact of Negation: Pact whose upkeep could not be paid"]
+
+
+def test_a_redirect_against_an_ability_is_no_missed_answer(tmp_path):
+    target = [dict(name="BlueFarm")]
+    ability = dict(owner="Kinnan", name="Basalt Monolith", source_card="Basalt Monolith", ability_text="{3}: Untap.", targets=target)
+    assert offered(tmp_path, ability, SWAT)[0] == "not a usable answer"
+    assert offered(tmp_path, dict(MONOLITH, targets=target), SWAT)[0] == "passed"
+
+
+def test_a_promise_an_opponent_broke_is_split_from_ours(tmp_path, monkeypatch):
+    monkeypatch.setattr(rs.win_audit, "audit_game", lambda d, cats=None, fed=None: dict(seats=[]))
+    monolith = dict(MONOLITH)
+    swan = dict(owner="BlueFarm", name="Swan Song", targets=[dict(name="Basalt Monolith")])
+    said = "[win] committed win: cast Basalt Monolith"
+    ended = [row("Kinnan", [], turn=4, rationale="pass")]
+    stopped = [row("Kinnan", [], stack=[monolith], rationale=said), row("Kinnan", [], stack=[swan, monolith], rationale=said),
+               row("Kinnan", [], rationale="pass")] + ended
+    ours = [row("Kinnan", [], stack=[monolith], rationale=said), row("Kinnan", [], rationale="pass")] + ended
+    (tmp_path / "t2").mkdir()
+    (tmp_path / "t2" / "manifest.json").write_text(json.dumps(dict(round="t2", cells=[
+        dict(id=c, mode="gf", seeds="seen", game_seed=i) for i, c in enumerate(("hit", "own"))])), encoding="utf-8")
+    game(tmp_path, "t2", "hit", [], stopped, [])
+    game(tmp_path, "t2", "own", [], ours, [])
+    s, _games = rs.summarise("t2", tmp_path, Cards())
+    p = s["modes"]["gf"]["all"]["promises"]
+    assert (p["broken"], p["stopped"], p["stopped_by"]) == (1, 1, {"Swan Song": 1})
