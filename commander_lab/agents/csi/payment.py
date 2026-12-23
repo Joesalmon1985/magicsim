@@ -605,9 +605,53 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     return _written(ctx, best) or plan
 
 
+def spare_life(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """``plan`` replaced by a payment that leaves us a life, when it (or, without a plan, whatever the engine takes) could cost our
+    last one: tr-r13b ia-seen-04, Blue Farm paid for Kraum with Mana Confluence at 1 life and was dead. The plan stays where no such
+    payment exists: whether to cast at all is the specialist's question."""
+    from . import resources
+    life = getattr(ctx.view.me, "life", None) if getattr(ctx, "view", None) is not None else None
+    if life is None or getattr(ctx, "memory", None) is None:
+        return plan
+    have = resources.read(ctx, hand=True)
+    pain: dict[str, int] = {}
+    for s in have:
+        pain[s.id] = max(pain.get(s.id, 0), s.life)
+    if sum(pain.values()) < life:
+        return plan
+    sent, act = spell_sent(ctx, action), activated(ctx, action)
+    if act is not None:
+        payer, creature = act[2], bool(getattr(act[2], "is_creature", False))
+        cost = symbols(str(act[0]["playable_abilities"][0]))
+        legal = [s for s in have if s.id != str(payer.id) and (not s.spend or s.spend == "creature_ability" and creature)]
+        pool, any_colour = resources.floating(ctx), creature and any(p.name == CAULDRON for p in ctx.view.me.battlefield)
+    elif sent is not None and sent[1]:
+        (name, cost), creature, any_colour = sent, False, False
+        have = [s for s in have if s.name != name]
+        legal, pool = legal_sources(ctx, _card(ctx, name), have), spell_pool(ctx)
+    else:
+        return plan
+    k = parse_cost(cost)
+    price = resources.parse(cost)
+    entries = [e for e in (plan or "").split(",") if e]
+    taps = [e for e in entries if e not in resources.WORD_COLOUR]
+    units = resources.plan_units(plan, legal) if plan else None
+    whole = units is not None and (k.x or len(units) >= price.total)
+    # by the ability named; by the dearest one where the engine picks it
+    lost = sum(max((s.life for s in have if s.entry == e or s.id == e), default=0) for e in taps)
+    if whole and lost < life or k.phyrexian or not plan and (k.x or not price.total):
+        return plan
+    if k.x:
+        price = next((c for x in range(len(units or ()) + 1) for c in (resources.parse(cost, x),) if c.total == len(units or ())), None)
+        if price is None:
+            return plan
+    p = resources.pay(price, legal, pool, life=life, floor=0, ability=act is not None, creature_ability=creature, any_colour=any_colour)
+    return (_written(ctx, p) if p is not None and p.explicit else None) or plan
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
-    """``_repair``, what the hand still needs left untapped, with the colour-asking sources last."""
-    plan = keep_hand(ctx, action, _repair(ctx, st, action, plan))
+    """``_repair``, what the hand still needs left untapped and our last life unspent, with the colour-asking sources last."""
+    plan = spare_life(ctx, action, keep_hand(ctx, action, _repair(ctx, st, action, plan)))
     return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
 
 

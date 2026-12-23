@@ -77,3 +77,24 @@ def test_the_mana_of_a_channel_and_of_x():
     assert payment.answer_cost(ctx, "Otawara, Soaring City") == "{2}{U}"        # {3}{U}, one legend
     assert payment.answer_cost(ctx, "Swan Song") == "{U}" and payment.answer_cost(ctx, "Island") == ""
     assert payment.symbols("{X}, {T}: Untap X target lands.") == "{X}"
+
+
+def _spared(monkeypatch, life, plan, land=False):
+    """What spare_life makes of ``plan`` for Kraum at the row, at ``life``; ``land``: with an Island more."""
+    row, got = copy.deepcopy(HELD["s4-kraum"]), []
+    _me(row)["life"] = life
+    if land:
+        _me(row)["battlefield"].append({"name": "Island", "id": "p997", "tapped": False, "rules": ["{T}: Add {U}."]})
+    monkeypatch.setattr(payment, "repair", lambda ctx, st, action, p: got.append(payment.spare_life(ctx, HELD["s4-kraum"]["decision"], plan)))
+    _decide(_agent(row), row)
+    return got[-1]
+
+
+def test_no_payment_takes_our_last_life(monkeypatch):
+    """Mana Confluence (p16) for Kraum at 1 life: Blue Farm was dead before he was cast."""
+    pain = HELD["s4-kraum"]["decision"]["mana_plan"]
+    assert "p16" not in _ids(_spared(monkeypatch, 1, pain, land=True)) and "p997" in _ids(_spared(monkeypatch, 1, pain, land=True))
+    assert "p16" not in _ids(_spared(monkeypatch, 1, None, land=True))           # the engine would take any land
+    # near misses: with a life to spare the plan stands, and where all five lands are needed no other payment exists
+    assert _spared(monkeypatch, 2, pain, land=True) == pain and _spared(monkeypatch, 2, None, land=True) is None
+    assert _spared(monkeypatch, 1, pain) == pain
