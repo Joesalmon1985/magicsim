@@ -224,6 +224,7 @@ class CsiSpecialist(Specialist):
         return out
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
+        count_plays(ctx)
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
             from . import payment
             alt = payment.alternative_cost(self, ctx)
@@ -3795,22 +3796,37 @@ def _casts_commander(c: dict) -> bool:
     return c.get("action") == "commander" or any(str(x).startswith("Cast ") for x in c.get("playable_abilities") or [])
 
 
+PLAYED = re.compile(r"Commander (\d+) times? played from the command zone")
+
+
+def count_plays(ctx: Context) -> None:
+    """Times each commander but Sisay (sisay_dev) was cast from the command zone (memory ``csi_cmd_tax``): the engine's own line
+    while it is in play, else one more each time priority finds the command zone without it, on the stack or countered included.
+    Asked at every decision: Kinnan came and went between two questions about his cost, and his second cast was planned for
+    {G}{U} (tr-r14 ia-seen-03 row 160). At other prompts he may be on the stack for a cast that is undone."""
+    if ctx.kind != "priority":
+        return
+    mem, me = ctx.memory.__dict__, ctx.view.me
+    zone, tax = mem.setdefault("csi_cmd_zone", set()), mem.setdefault("csi_cmd_tax", {})
+    now = set(me.commanders or [])
+    for n in zone - now:
+        tax[n] = tax.get(n, 0) + 1
+    mem["csi_cmd_zone"] = now
+    for p in me.battlefield:
+        for r in p.rules or []:
+            m = PLAYED.search(str(r))
+            if m:
+                tax[p.name] = int(m[1])
+
+
 def _commander_cost(ctx: Context, name: str) -> str:
-    """The commander's mana cost plus {2} for each time it has left the battlefield this game (commander tax); Sisay's by the
-    engine's own count."""
+    """The commander's mana cost plus {2} for each time it was cast from the command zone this game (commander tax)."""
     from . import sisay_dev
     if name == sisay_dev.SISAY:
         n = sisay_dev._sisay_plays(ctx)
         return ("{%d}" % (2 * n) if n else "") + str(((ctx.catalogue.get(name) if ctx.catalogue else None) or {}).get("mana_cost") or "")
-    mem = ctx.memory.__dict__
-    seen, tax = mem.setdefault("csi_cmd_seen", set()), mem.setdefault("csi_cmd_tax", {})
-    now = {p.name for p in ctx.view.me.battlefield}
-    for n in COMMANDER_CREATURES:
-        if n in seen and n not in now:
-            tax[n] = tax.get(n, 0) + 1
-            seen.discard(n)
-        elif n in now:
-            seen.add(n)
+    count_plays(ctx)
+    tax = ctx.memory.__dict__.get("csi_cmd_tax", {})
     e = ctx.catalogue.get(name) if ctx.catalogue else None
     base = (e or {}).get("mana_cost") or ""
     return ("{%d}" % (2 * tax[name]) if tax.get(name) else "") + base
