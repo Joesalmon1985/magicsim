@@ -211,6 +211,7 @@ class Pos:
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
         self.kill = False               # our untapped attackers kill every opponent now: combat, and nothing before it
+        self.again = False              # a used finisher is back (_again): what is in the library is drawn once more
         self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
@@ -1127,7 +1128,8 @@ def worth_searching(pos: Pos) -> bool:
         have |= roles(p.card)
     for n in set(pos.hand) | set(pos.command):
         have |= roles(pos.card(n))
-    if "finisher" not in have and not any("finisher" in roles(pos.card(n)) for n in pos.lib):
+    if "finisher" not in have and not any("finisher" in roles(pos.card(n)) for n in pos.lib) \
+            and not (_used_finishers(pos) and any(gives_back(pos.card(n)) for n in set(pos.hand) | pos.lib)):
         return False
     if "bounce" in have and (bounce_pair(pos) or _rocks(pos) >= 2):
         return True
@@ -1933,6 +1935,43 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
             out += _permanent(pos, n)[:1]
     if not any_:
         out += _land_moves(pos)
+    return _again(pos) + out
+
+
+_REFILLS = re.compile(r"when \{this\} enters, (?:(?:up to one )?target player puts all the cards from their graveyard on the bottom of their library"
+                      r"|(?:you may )?shuffle your graveyard into your library)", re.I)
+_RETURNS = re.compile(r"when \{this\} enters, (?:you may )?return target card from your graveyard to your hand", re.I)
+
+
+def gives_back(card: dict | None) -> str:
+    """How a permanent's own trigger gives us back a card we have used: "library" (our whole graveyard: Endurance), "hand" (one card:
+    Eternal Witness), or "" for not at all."""
+    text = " ".join(str(r) for r in (card or {}).get("rules") or [])
+    return "library" if _REFILLS.search(text) else "hand" if _RETURNS.search(text) else ""
+
+
+def _used_finishers(pos: Pos) -> list[str]:
+    return sorted(n for n in pos.gy if "finisher" in roles(pos.card(n)))
+
+
+def _again(pos: Pos) -> list[tuple[Step, Pos]]:
+    """The finisher has done its work as a tutor, or was discarded, and no other is left: what gives it back (tr-r14 gf-fresh-01:
+    Finale of Devastation found Thrasios, the library was drawn, and Endurance puts Finale back to be drawn once more)."""
+    gone = _used_finishers(pos)
+    if not gone or any("finisher" in roles(pos.card(n)) for n in set(pos.hand) | pos.lib):
+        return []
+    out = []
+    for n in sorted(set(pos.hand)):
+        how = gives_back(pos.card(n))
+        for st, q in _permanent(pos, n)[:2] if how else ():
+            if how == "hand":
+                st.picks, q.hand, q.gy = (gone[0],), q.hand + (gone[0],), q.gy - {gone[0]}
+            else:
+                st.picks, q.lib, q.lib_size, q.gy = (pos.name,), q.lib | q.gy, q.lib_size + len(q.gy), frozenset()
+                if not can_draw_out(q) or not outlets(q):
+                    continue
+            q.again = True
+            out.append((st, q))
     return out
 
 
@@ -1983,7 +2022,7 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
                 continue
             pushed += 1
             on = h < len(hint) and st.key == hint[h]
-            cost = len(steps) + 1 - (4 if on else 0) - (3 if q.inf else 0) - (2 if q.any else 0) - (6 if not q.lib_size else 0)
+            cost = len(steps) + 1 - (4 if on else 0) - (3 if q.inf else 0) - (2 if q.any else 0) - (6 if not q.lib_size or q.again else 0)
             heapq.heappush(heap, (float(cost), pushed, q, steps + [st], h + 1 if on else h))
     return None
 
