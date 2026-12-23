@@ -59,6 +59,10 @@ class NoInteraction:
         """Vetoes on what any part recommended."""
         return []
 
+    def read_clock(self, ctx: Any) -> list[dict]:
+        """How many turns each opponent is from winning, the closest first: for the record."""
+        return []
+
     def note_answer(self, ctx: Any, verdict: Any) -> None:
         """Remembers what the answer just cast was cast for."""
 

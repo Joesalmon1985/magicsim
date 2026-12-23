@@ -432,6 +432,10 @@ class CsiPlayer(CompetitivePlayer):
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
         verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
+        if choice is not None:
+            clock = self.csi.interact.read_clock(ctx)       # beside the decision: nothing reads it yet
+            if clock:
+                choice["clock"] = clock
         if verdict.fallback or kind == "unknown":
             self.memory.unsupported[f"{req.action_type}:{kind}:{_pattern(req.message)}"] += 1
         try:
