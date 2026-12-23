@@ -4987,6 +4987,8 @@ def land_search(b: Board, names: Any, ds: list):
     if d is None:
         return None
     if CRADLE in names:
+        if any("Land" not in _types(b, n) for n in names if n in b.library):
+            return None                     # any card at all (Gamble): the estimate decides
         if EARTHCRAFT in b.bf and "Forest" in names and earth_basic(b) is None:
             return None                     # Earthcraft waits for its basic: the estimate decides
         return CRADLE, f"{d.line}: find Gaea's Cradle (mana for each of our creatures)", d

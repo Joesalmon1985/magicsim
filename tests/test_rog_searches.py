@@ -70,3 +70,9 @@ def test_the_cub_only_for_a_creature_of_its_cost():
     assert rog.side_cub(b, rog.SHANGCHI)
     assert not rog.side_cub(b, rog.VITALITY)                                # another X
     assert not rog.side_cub(boards(["Forest", CUB], [rog.GSZ]), rog.SHANGCHI)
+
+
+def test_a_search_for_any_card_keeps_the_estimate():
+    lands = [rog.CRADLE, rog.TALON, "Forest"]
+    assert _pick(["Island", *THREE], lands) == rog.CRADLE
+    assert _pick(["Island", *THREE], [*lands, rog.EARTHCRAFT]) is None
