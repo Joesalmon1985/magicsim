@@ -138,7 +138,9 @@ def test_the_selector_follows_the_decks_weights():
 
 
 def test_our_win_under_their_counter_selects_protect():
-    v = view(stack=[{"name": "Thassa's Oracle", "owner": "BlueFarm"}, {"name": "Pact of Negation", "owner": "Kinnan"}],
+    # the engine lists what a counter is aimed at (100 of 103 in tr-r13b; the others were one Trap that had lost its target)
+    v = view(stack=[{"name": "Thassa's Oracle", "owner": "BlueFarm"},
+                    {"name": "Pact of Negation", "owner": "Kinnan", "targets": [{"name": "Thassa's Oracle"}]}],
              hand=[("Force of Will", "{3}{U}{U}")])
     s = strat.choose(v, "priority", None, [FOW])
     assert s.name == "protect" and s.expert == "protect" and "Pact of Negation" in s.reason, s.reason
