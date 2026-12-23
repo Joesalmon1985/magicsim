@@ -184,7 +184,8 @@ class AState:
     def key(self) -> tuple:
         return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=Src.order)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
-                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ())
+                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
+            + ((self.noncreature_left,) if self.noncreature_left < 40 else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -1406,6 +1407,8 @@ def _breach_loop(s: AState) -> AState:
         # the loop is run by the loop executor (breach_loop), in our main phase only (csi-fresh100 g56: Breach was
         # cast at our end step with Borne Upon a Wind's flash; the executor never ran and cleanup came)
         return s
+    if s.noncreature_left < LOCKED or s.noncreature_mv_cap < 99:
+        return s                        # Deafening Silence: each escape is a noncreature spell; an opposing Lavinia counters the free ones
     # the loop's first crack of Lion's Eye Diamond discards the hand; under Necropotence those cards are exiled, so
     # only Lion's Eye Diamond itself (cast first) is kept from the hand (csi-final100 g10, g76, g88)
     kept = set(s.hand) & {LED} if NECRO in s.battlefield else set(s.hand)
@@ -1649,6 +1652,9 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
     return kn.check_win_cached(out, None) if out.deck == "kinnan" else out
 
 
+LOCKED = 40                       # fewer noncreature spells left than this: a lock counts them (no lock: 99 at the start of a turn)
+
+
 def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -> AState:
     """Our next turn: everything untaps (one-shots stay spent), a new land drop, and one draw (the known top card,
     or `draw` when the planner enumerates library cards). ``extra_turn`` (Final Fortune): the turn follows this one
@@ -1670,7 +1676,10 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
     nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
-                   library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=(), later=True)
+                   library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=(), later=True,
+                   # Deafening Silence allows one noncreature spell in every turn (tr-r14 ia-seen-01 row 235: the spell of this
+                   # turn was cast, the next turn was read as allowing none, and every pile was worth nothing)
+                   noncreature_left=1 if s.noncreature_left < LOCKED else 99)
     # the opponents' three draw steps before our turn
     return nxt if extra_turn else _tithe_treasures(nxt, 3)
 
