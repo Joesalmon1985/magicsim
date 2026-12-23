@@ -54,11 +54,20 @@ def test_without_it_chord_is_still_to_be_cast(monkeypatch):
     assert "Chord of Calling" in d.rationale
 
 
-@pytest.mark.parametrize("name, noncreature", [("Nature's Rhythm", 1), (rog.WITNESS, 0)])
-def test_the_count_is_the_turns(name, noncreature):
-    ctx = SimpleNamespace(catalogue=CAT, view=SimpleNamespace(turn=4), memory=SimpleNamespace(csi_casts=(3, 5)))
-    rog.count_spell(ctx, name)
-    assert ctx.memory.csi_casts == (4, 1) and getattr(ctx.memory, "csi_noncreature", (4, 0)) == (4, noncreature)
+@pytest.mark.parametrize("ability, action, n", [("Harmonize {X}{G}{G}{G}{G}...", "activate", 1), ("Flashback {4}{W}...", "activate", 1),
+                                                ("{T}: Add {G}.", "activate", 0), ("Channel - {1}{G}", "activate", 0), ("", "cast", 1)])
+def test_a_cast_from_the_graveyard_is_a_cast(ability, action, n):
+    from commander_lab.agents.csi.player import _casts
+    assert _casts({"action": action, "playable_abilities": [ability] if ability else None}) == bool(n)
+
+
+def test_a_harmonized_spell_is_counted_once(monkeypatch):
+    from commander_lab.agents.csi.player import CsiPlayer
+    counted, count = [], CsiPlayer._count_cast
+    monkeypatch.setattr(CsiPlayer, "_count_cast", lambda self, ctx, name: (count(self, ctx, name), counted.append(
+        (name, self.memory.csi_casts[1], self.memory.csi_noncreature[1])))[0])
+    play("r15-seen-06-228-249", "csi-001-basic")
+    assert counted[0] == ("Nature's Rhythm", 1, 1) and [c[0] for c in counted].count("Nature's Rhythm") == 1
 
 
 TOWN = "This Town Ain't Big Enough"

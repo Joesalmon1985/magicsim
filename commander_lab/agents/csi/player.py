@@ -56,6 +56,13 @@ SIGNIFICANT = ("priority", "target", "choose_choice", "mulligan", "pile")
 
 
 
+def _casts(choice: dict) -> bool:
+    """The choice casts a spell. The engine lists harmonize and flashback, casts from the graveyard, as abilities (tr-r15 ia-seen-06:
+    Nature's Rhythm, harmonized, was Deafening Silence's one noncreature spell, and mana floated for a second one)."""
+    return choice.get("action") == "cast" or choice.get("action") == "activate" and any(
+        re.match(r"(harmonize|flashback)\b", str(t), re.I) for t in choice.get("playable_abilities") or [])
+
+
 def _draws(catalogue, name: str) -> bool:
     """Whether resolving the card makes us draw (its rules text says 'draw')."""
     entry = (catalogue.get(name) if catalogue else None) or {}
@@ -483,7 +490,7 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority" and verdict.action.get("choice") not in (None, "no"):
             # our noncreature casts this turn, for Deafening Silence (state.build_state)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
-            if ch is not None and ch.get("action") == "cast":
+            if ch is not None and _casts(ch):
                 # every spell of ours cast this turn: a floor for storm (rogthras.py: Chatterstorm's copies)
                 self._count_cast(ctx, str(ch.get("name")))
         self._record(ctx, verdict)
@@ -749,8 +756,9 @@ class CsiPlayer(CompetitivePlayer):
             if action.get("mana_plan") or action.get("auto_tap"):
                 self.memory.__dict__["csi_plan_held"] = bool(action.get("mana_plan"))
             ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
-            if ch is not None and ch.get("action") == "cast":
+            if ch is not None and _casts(ch):
                 self._count_cast(ctx, str(ch.get("name")))
+            if ch is not None and ch.get("action") == "cast":
                 wc = self.memory.__dict__.get("csi_win_casts")
                 if not wc or wc[0] != ctx.view.turn:
                     wc = self.memory.__dict__["csi_win_casts"] = (ctx.view.turn, set())
