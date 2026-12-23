@@ -1,6 +1,7 @@
 # The Cabbage Merchant: "Tap two untapped Foods you control: Add one mana of any color." is Sisay's only mana when Blue Farm goes for it.
 # Tokens cannot be placed, so Blue Farm makes them: the win needs Lotus Petal and Chrome Mox first, and each gives Sisay a Food.
-# Proved only if the window shows "used", Demonic Consultation is countered and two Foods are tapped in the record.
+# Read in the record, 23 Dec 2026 (one game): Demonic Consultation is countered, two Foods are tapped, Blue Farm does not win.
+# The bench's PASS alone also counts a card that was only offered.
 pilot = "BlueFarm"
 mode = "ia"
 expect = "window"

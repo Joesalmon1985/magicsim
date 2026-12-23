@@ -1,0 +1,22 @@
+# Endless mana (Kinnan and Basalt Monolith) with Thrasios as its outlet: Kinnan draws until it finds a card that wins, and has to cast it.
+# Read in the record: Silence is cast while Kinnan digs, Kinnan casts nothing more this turn and does not win on it. Not run yet.
+pilot = "Kinnan"
+mode = "ia"
+expect = "window"
+max_turns = 2
+note = "interactive: Silence against a Thrasios dig on endless mana"
+[position.Kinnan]
+hand = ["Forest"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Tropical Island", "Breeding Pool", "Command Tower"]
+[position.Sisay]
+hand = ["Silence"]
+battlefield = ["Savannah"]
+[position.BlueFarm]
+hand = ["Underground Sea"]
+battlefield = []
+[position.RogThras]
+hand = ["Forest"]
+battlefield = []
+[window]
+seat = "Sisay"
+card = "Silence"

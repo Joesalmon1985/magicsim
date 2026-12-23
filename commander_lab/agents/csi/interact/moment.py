@@ -46,15 +46,21 @@ class Moment:
         def read(s: clock.Seat) -> clock.Clock:
             return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now))
         wins = read(seat)
-        if wins.turns >= 0 or not wins.missing:
+        if wins.turns >= 0:
+            return []
+        # an endless engine whose outlet only draws: what kills is still to be cast, unless it is on the stack
+        digs = not wins.missing and tonight.turning(seat, cat, now) and not tonight.quiet_outlet(seat, cat, now) and not any(
+            case is not None and case.finish for i, it in enumerate(stack) if not it.get("ability_text") and not handled(i, stack)
+            for case in [self._opposing(ctx, it, locked)])
+        if not wins.missing and not digs:
             return []
         # what it still finds without casting: a search that puts the card into play, an ability of a permanent
         still = read(replace(seat, hand=0, command=[], found=tuple(f for f in seat.found if f[1])))
-        if still.turns < 0 and not (still.missing and "to find" in still.why):
+        if not digs and still.turns < 0 and not (still.missing and "to find" in still.why):
             return []
         c = min(cards, key=lambda c: (c["action"] != "cast", _name(c)))
         ctx.memory.__dict__["csi_hush"] = (v.turn, _name(c), opp.name)
-        return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name} wins this turn with {', '.join(wins.missing)} still to be cast "
+        return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name} wins this turn with {', '.join(wins.missing) or 'what it draws'} still to be cast "
                          f"({wins.line}; {wins.why})", purpose=HUSH, csi_level=2, target=opp.name)]
 
     def hush_target(self, ctx: Context) -> list[Recommendation]:

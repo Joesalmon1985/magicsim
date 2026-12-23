@@ -125,7 +125,9 @@ abilities for the turn. An instant that exiles a card from a graveyard waits for
 
 **Silence.** Silence, Orim's Chant and Ranger-Captain's sacrifice stop nothing that is on the stack. They are cast in the active
 opponent's main phase when the clock says it wins this turn with the spells it can still cast, and does not with what is in play
-and on the stack (`moment.hush`). In 56 recorded turns with one of them at hand it fires in 3: one is the win it would have stopped.
+and on the stack (`moment.hush`). In 56 recorded turns with one of them at hand it fires in 3: one is the win it would have stopped. Endless mana that runs on
+abilities is met too, when its outlet only draws (Thrasios): the card that kills is still to be cast. An outlet that puts what it finds
+into play (Sisay), or creatures that may attack at once, needs no spell, and Silence stops nothing there (`tonight.quiet_outlet`).
 
 **What is still to come.** A spell that does not win this turn has to be worth more than the answer's price: 1.0 for one that hits nearly
 everything, 0.8 with four of them in the hand, 0.5 to 0.8 for a narrow one (`answers.still_to_come`). Read from every opposing spell of
@@ -144,8 +146,8 @@ that removes something as it enters; whether we win this turn without it is read
 Sun's Zenith, Chord of Calling) are not weighed.
 
 **What pays for an answer.** The frozen mana plan, and beside it (`answers.pool_pays`) the mana in our pool and the abilities that tap several
-other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine paying a cast from the Foods is not yet seen in
-a game: `scenarios/skip/ia-food-mana.toml`.
+other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine pays a cast from the Foods: seen in
+one played position, `scenarios/skip/ia-food-mana.toml`.
 
 **Mana for an answer we hold.** A cast or an ability that would leave no useful answer payable waits, or an attack goes without the
 creatures whose mana it needs, when the clock has an opponent winning on their next turn. Both sides are counted in turns: what the play

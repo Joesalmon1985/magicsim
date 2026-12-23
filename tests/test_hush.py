@@ -52,3 +52,23 @@ def test_orims_chant_names_the_player_whose_turn_it_is():
     assert [r.action["choice"] for r in part.stop_target(ctx)] == ["RogThras"]
     ctx.view.stack[-1]["targets"] = [{"name": "RogThras", "id": "x"}]
     assert part.hush_target(ctx) == []
+
+
+DIGS = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Command Tower", "Island", "Forest"]
+UNTAP = item("RogThras", "Basalt Monolith", ability=True)
+
+
+def test_silence_while_endless_mana_only_draws():
+    """tr-r13 ia-fresh-05 Sisay 212 to 316: Kinnan drew 27 cards through Thrasios before Finale of Devastation was cast."""
+    assert said(board=DIGS, stack=(UNTAP,))[0] == [("Silence", 2)]
+    assert said(board=[n for n in DIGS if "Thrasios" not in n], stack=(UNTAP,))[0] == [("Silence", 2)]     # the commander is still to be cast
+
+
+@pytest.mark.parametrize("more", [
+    dict(board=[n for n in DIGS if "Thrasios" not in n], tapped=DIGS[3:]),          # nothing to spend it on, and no colours for the commander
+    dict(board=[n for n in DIGS if "Basalt" not in n]),
+    dict(stack=(item("RogThras", "Finale of Devastation"),)),                       # too late: that is the card it wins with
+    dict(tapped=("Basalt Monolith",)),                                              # it cannot take its next step
+    dict(board=[*DIGS, "Hullbreaker Horror", "Mana Vault"], tapped=("Basalt Monolith", "Mana Vault"))])
+def test_near_misses_of_the_endless_mana(more):
+    assert said(**{"board": DIGS, "stack": (UNTAP,), **more})[0] == []

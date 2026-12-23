@@ -50,6 +50,30 @@ def mana_left(seat: Seat, now: Tonight) -> float:
     return total + sum(max(0.0, uses_again(u, each)) for u in seat.pieces if u.card.again is not None and _ready(u, seat, now))
 
 
+INTO_PLAY = re.compile(r"creature card[^.]*onto the battlefield")
+ITSELF = re.compile(r"untaps itself for (\d+)")
+
+
+def turning(seat: Seat, catalogue: Any, now: Tonight) -> bool:
+    """An endless engine that runs on abilities alone and can take its next step: its piece is untapped, or the pool pays to untap it."""
+    for ln in lines(catalogue):
+        if ln.outcome != "win" and _in_play(seat, ln):
+            for p in seat.pieces:
+                cost = next((int(m.group(1)) for j in p.card.jobs if (m := ITSELF.match(j))), None)
+                if cost is not None and any(s.fits(p.name, p.card) for s in ln.slots) and (p.id in now.up or now.pool >= cost):
+                    return True
+    return False
+
+
+def quiet_outlet(seat: Seat, catalogue: Any, now: Tonight) -> bool:
+    """An outlet that wins although its player casts nothing more (Silence): a search that puts what it finds into play, or a look that
+    puts creatures into play which may attack at once. Cards that are only drawn have to be cast."""
+    def quiet(p: Any) -> bool:
+        rules = ((catalogue.get(p.name) if catalogue is not None else None) or {}).get("rules") or ()
+        return p.card.fetch is not None or _haste(seat) and any(INTO_PLAY.search(str(r)) for r in rules)
+    return outlet(replace(seat, pieces=[p if quiet(p) else replace(p, card=replace(p.card, dig=None)) for p in seat.pieces], command=[]), catalogue, now)
+
+
 def outlet(seat: Seat, catalogue: Any, now: Tonight) -> bool:
     """An ability that turns endless mana into the win, on the table or on a commander that can still be cast this turn. Mana without
     colour does not pay for the colours in its cost."""
