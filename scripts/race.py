@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "runs" / "human-race"
 # by games won in the last replays of rounds 10 and 11 (48 games, build f6a730f): Kinnan 27, Blue Farm 10, Sisay 7, RogThras 4
-PILOTS = [("Kinnan", "kinnan", "csi-001"), ("BlueFarm", "bluefarm", "csi-001"), ("Sisay", "sisay", "csi-001-basic")]
+PILOTS = [("Kinnan", "kinnan", "csi-001"), ("BlueFarm", "bluefarm", "csi-001"), ("Sisay", "sisay", "csi-001-basic"),
+          ("RogThras", "rogthras", "csi-001-basic")]
 DECKS = ("rogthras", "sisay", "bluefarm", "kinnan")
 YOU = "Joe"
 TAG = re.compile(r"<[^>]+>")
@@ -49,7 +50,7 @@ def new_seed(runs: Path, rng: random.Random | None = None) -> int:
 
 def config_text(deck: str, seed: int, interactive: bool, out: Path) -> str:
     seats = [(YOU, "human", deck, None)]
-    seats += [(name, "competitive", d, f"configs/agents/{cfg}{'' if interactive else '-goldfish'}.toml") for name, d, cfg in PILOTS]
+    seats += [(name, "competitive", d, f"configs/agents/{cfg}{'' if interactive else '-goldfish'}.toml") for name, d, cfg in [p for p in PILOTS if p[1] != deck][:3]]
     random.Random(seed).shuffle(seats)
     return table_text([(n, k, f"decks/benchmark/cedh-pod-v1/{d}.txt", c) for n, k, d, c in seats], seed, out)
 

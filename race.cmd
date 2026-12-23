@@ -11,6 +11,7 @@ set PY="%~dp0..\CommanderAILab\.venv\Scripts\python.exe"
 if "%~1"=="review" ( %PY% scripts\race.py review %2 & goto :eof )
 if "%~1"=="deal" ( %PY% scripts\race.py deal %2 %3 & goto :eof )
 if "%~1"=="list" ( %PY% scripts\race.py list & goto :eof )
+if "%~1"=="play" shift /1
 set DECK=%~1
 if "%DECK%"=="" set DECK=rogthras
 %PY% scripts\race.py play %DECK% %2

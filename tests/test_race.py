@@ -30,6 +30,13 @@ def test_the_table_is_you_and_the_three_fastest_pilots_racing(tmp_path):
                 assert (ROOT / s["agent_config"]).exists() and ("goldfish" in s["agent_config"]) != interactive
 
 
+def test_nobody_plays_your_deck_against_you(tmp_path):
+    for deck in race.DECKS:
+        cfg = tomllib.loads(race.config_text(deck, 123456789, True, tmp_path))
+        decks = [s["deck"] for s in cfg["seats"]]
+        assert len(decks) == len(set(decks)) == 4 and [s["deck"] for s in cfg["seats"] if s["type"] == "human"][0].endswith(f"{deck}.txt")
+
+
 def test_a_recorded_deal_again_with_you_in_one_seat(tmp_path):
     order = ["Sisay", "BlueFarm", "Hashaton", "RogThras"]
     for run, gold in (("tr-x-ia-seen-01", False), ("tr-x-gf-seen-01", True)):
