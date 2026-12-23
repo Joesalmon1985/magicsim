@@ -381,3 +381,10 @@ def test_silence_stops_only_on_our_own_turn():
     silence = dict(owner="them", name="Silence", targets=[])
     assert [e["kind"] for e in stops(logged(0, [silence]), logged(1))] == ["lock"]
     assert stops(dict(logged(0, [silence]), active_player="them"), logged(1)) == []
+
+
+def test_a_stopped_win_does_not_lower_conversion():
+    rec = lambda failure: dict(own_turn=False, near=False, win=True, capped=False, certain=True, weak=False, taken=False,
+                               instant_only=False, failure=failure)
+    d = wa.build_summary([dict(seats=[dict(deck="kinnan", won=False, records=[rec("stopped"), rec("recognition")])])])["kinnan"]
+    assert (d["certain_available"], d["failures"]["stopped"]["certain"], d["failures"]["recognition"]["certain"]) == (1, 1, 1)

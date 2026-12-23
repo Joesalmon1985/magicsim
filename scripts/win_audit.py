@@ -407,6 +407,9 @@ def build_summary(results):
                     d["engine_live"] += bool(r["engine"]); d["outlet_reachable"] += bool(r["outlets"])
                 d["near_miss_rounds"] += r["near"] and not r["win"]; d["capped_rounds"] += r["capped"]
                 if not r["win"]: continue
+                if r.get("failure") == "stopped":           # attempted: neither a miss nor a failure to convert
+                    d["failures"]["stopped"]["certain" if r["certain"] else "likely"] += 1
+                    continue
                 d["win_available"] += 1; d["instant_only_wins"] += r["instant_only"]
                 if r["certain"]:
                     d["certain_available"] += 1; d["certain_taken"] += r["taken"]
