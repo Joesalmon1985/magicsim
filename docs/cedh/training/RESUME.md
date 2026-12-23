@@ -4,7 +4,33 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (23 Dec 2026, 22:05: six decks, mixed rounds, one branch)
+## Resume here (23 Dec 2026, midnight: round 16 half played, round 17's fixes half committed)
+
+This section comes first where it differs from the ones below.
+
+* **Branch and main:** all work is on `wip/arch-mig`. `main` = `762fc89` (full suite: 3,790 passed, 11 skipped, 0 failed). The commits after it are
+  for round 17 and have their own tests only; run the full suite before they go to `main`.
+* **Round 16** (`tr-r16`, seed 1733, in `CommanderAILab-perfbase`, detached at `762fc89`): 12 of 12 goldfish games played on `850a5c8` and reviewed
+  (`runs/tr-r16/verdicts/`); 1 of 12 interactive games finished (`ia-seen-05`, Kinnan won on game turn 54). Continue with, in that worktree:
+  `../CommanderAILab-mig/.venv/Scripts/python scripts/train_round.py --round tr-r16 --seed 1733 --number 16 --layout six24 --only ia-seen-01,ia-seen-02,ia-seen-03,ia-seen-04,ia-seen-05,ia-seen-06,ia-fresh-01,ia-fresh-02,ia-fresh-03,ia-fresh-04,ia-fresh-05,ia-fresh-06 --max-games 3 --port-base 46000`
+  with `PYTHONHASHSEED=0 COMMANDER_LAB_DETERMINISTIC=1`. It skips finished games. Do not move that worktree to another commit before the round is over.
+  While the user plays: one game at a time (`--max-games 1`), as the user chose.
+* **Then:** turn-by-turn reports on 4 of the 12 interactive games, drawn by `random.Random(1733).sample` over the sorted cell names
+  (`scripts/game_story.py`), then `ROUND-16.md`, the scoreboard and the reviews of the losing seats. The two halves were played on different commits: say so.
+* **Round 17, committed:** Hashaton `ef0196f`, RogThras `8ae3ed3`, Sisay's payments `635ea5a` and `9b7c590`, Silence against a Thrasios dig `6621f7c`
+  (one position won in the engine), a tax above a Mox `f7502c5`.
+* **Round 17, not committed:** in `runs/handover-20261223/` (git-ignored, this machine only), one folder per agent with a README: `sisay`, `bluefarm`,
+  `kinnan`, `interaction`, `rogthras`, `hashaton`. Commit order: Sisay, Blue Farm (development, wheel, Breach loop under a tax), Kinnan, the rest.
+  Decided: 2a (what an answer costs our own turn) may go on, 2b (engine piece countered as cast) needs no change except the Pact of Negation
+  question. Not proved yet: Kinnan's fixes do not slow goldfish (the new side of its comparison is 4 of 47 seats); `hand-size-next` won in the
+  engine with the goldfish configuration only.
+  RogSi's goldfish findings of round 16 (`gf-fresh-04`, `gf-seen-03`, `gf-seen-06` in the verdicts) have not been worked on yet.
+* **Human games:** `race.cmd <deck> --interactive` deals a new game against three other decks; `CommanderAILab-race-tested` is the user's play folder
+  (`850a5c8` plus `race.py`, `race.cmd` and `test_race.py`). Since `3275c15` a closed game takes its programs with it and has its own port. The user won
+  `play-20261223-233601` as Sisay (game turn 17, by the user's own note); the AI has not played that deal yet.
+* **Engine:** 0022 is still not installed; the built files and the script are in `runs/handover-20261223/engine-0022/` (its paths point to the old scratch folder).
+
+## Before that (23 Dec 2026, 22:05: six decks, mixed rounds, one branch)
 
 This section replaces the older ones below where they differ.
 

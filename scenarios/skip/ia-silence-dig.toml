@@ -1,5 +1,5 @@
 # Endless mana (Kinnan and Basalt Monolith) with Thrasios as its outlet: Kinnan draws until it finds a card that wins, and has to cast it.
-# Read in the record: Silence is cast while Kinnan digs, Kinnan casts nothing more this turn and does not win on it. Not run yet.
+# Read in the record: Silence is cast while Kinnan digs, Kinnan casts nothing more this turn and does not win on it. Played once on 23 Dec 2026: all of that held (runs/skipbench-sil1-ia-silence-dig, seat 3 row 3).
 pilot = "Kinnan"
 mode = "ia"
 expect = "window"
