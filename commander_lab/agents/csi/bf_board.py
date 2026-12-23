@@ -66,7 +66,10 @@ def fodder(s: AState, cat: Any) -> list[AState]:
         if "Creature" not in card_types(h, cat) or h == ORACLE:
             continue                                # the Oracle is the win, not its fuel
         cost = card_cost(h, cat)
-        paid = pay(s, cost) if cost is not None else None
+        # Simian Spirit Guide cannot be exiled for the mana that casts it (tr-r13b gf-fresh-03 row 5: the search broke off on it, and
+        # the whole prompt went without the planner)
+        own = replace(s, sources=tuple(x for x in s.sources if x.name != h))
+        paid = pay(own, cost) if cost is not None else None
         if paid is not None and (best is None or cost.total < best[0]):
             hand = list(paid.hand)
             hand.remove(h)

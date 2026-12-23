@@ -477,7 +477,12 @@ class CsiSpecialist(Specialist):
             k2 = knowledge(a2.card)
             if a2.kind != "cast" or k2 is None or k2.fx not in ("necro", "ad_nauseam", "wheel", "tutor"):
                 continue
-            n2 = apply(nxt, a2, cat)
+            if a2.target == "pile" and not nxt.deck:
+                # an opponent splits the pile: worth what the worst split leaves (tr-r13b gf-fresh-03 row 29: Culling the Weak for
+                # Gifts Ungiven read p=1.00 on a split taken by a fixed ranking; against every split it was 0.80)
+                n2 = _pile_worth(V, nxt, a2, cat, False)[1]
+            else:
+                n2 = apply(nxt, a2, cat)
             if n2 is not None:
                 follow.append((V.value(n2, horizon=False).value, n2))
         if not follow:
@@ -491,11 +496,12 @@ class CsiSpecialist(Specialist):
         return best
 
     @staticmethod
-    def _commander_follow_up(a: Act, nxt: AState, V, in_zone: list[tuple[str, str]]) -> AState:
+    def _commander_follow_up(a: Act, nxt: AState, V, in_zone: list[tuple[str, str, tuple[int, int]]]) -> AState:
         """A land, fetch or mana rock is worth the commander it makes castable this turn: valued as that cast when
         it is better (lel-dev40a g02 turn 3: Command Tower, Cavern of Souls named Human and an uncracked Arid Mesa;
         the fetch was valued alone, Tymna was not yet offered, and the creature adviser spent the turn's mana on
-        Voice of Victory; Tymna came a turn late)."""
+        Voice of Victory; Tymna came a turn late). A commander castable without it counts where the play first leaves more mana
+        for the rest of the turn (the third entry of `in_zone`: what casting now leaves, `_mana_left`)."""
         if not in_zone or a.kind not in ("land", "fetch", "cast"):
             return nxt
         if a.kind == "cast":
@@ -503,15 +509,13 @@ class CsiSpecialist(Specialist):
             if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal", "petal"):
                 return nxt
         best, best_v = nxt, None
-        for name, cost in in_zone:
-            n2 = cast_from_command(nxt, name, cost)
-            if n2 is None:
-                continue
-            if best_v is None:
-                best_v = V.value(nxt).value
-            v2 = V.value(n2).value
-            if v2 > best_v:
-                best, best_v = n2, v2
+        for name, cost, least in in_zone:
+            for n2 in _commander_ends(nxt, name, cost, V.catalogue, least):
+                if best_v is None:
+                    best_v = V.value(nxt).value
+                v2 = V.value(n2).value
+                if v2 > best_v:
+                    best, best_v = n2, v2
         return best
 
     def _vault_untap(self, ctx: Context, csi) -> list[Recommendation]:
@@ -2656,11 +2660,13 @@ class CsiSpecialist(Specialist):
         # every (choice, action) pair, valued without the next-turn horizon first, then fully in that order, so the
         # decision's search budget goes to the most promising actions
         pairs = []
+        before: dict[int, AState] = {}          # what a play leaves before the commander it is worth is cast (`pairs` keeps the states)
         # commanders still in the command zone, for the mana plays that make them castable
         on_bf = {p.name for p in ctx.view.me.battlefield}
-        in_zone = [(n, _commander_cost(ctx, n)) for n in COMMANDER_CREATURES
-                   if n in (ctx.view.me.commanders or []) and n not in on_bf and not any(
-                       _name(c) == n and _casts_commander(c) for c in ctx.choices)] if ctx.view.is_main_phase else []
+        offered = {_name(c) for c in ctx.choices if _casts_commander(c)}
+        in_zone = [(n, cost, _mana_left(cast_from_command(s, n, cost)) if n in offered else (-1, -1)) for n in COMMANDER_CREATURES
+                   if n in (ctx.view.me.commanders or []) and n not in on_bf
+                   for cost in (_commander_cost(ctx, n),)] if ctx.view.is_main_phase else []
         for i, c in enumerate(ctx.choices):
             if _name(c) in COMMANDER_CREATURES and _casts_commander(c):
                 # a commander from the command zone: Tymna draws per opponent hit from next turn (model.tymna_draws)
@@ -2677,7 +2683,8 @@ class CsiSpecialist(Specialist):
                 nxt = apply(s, a, cat)
                 if nxt is not None:
                     nxt = self._ritual_follow_up(a, nxt, V, cat)
-                    nxt = self._commander_follow_up(a, nxt, V, in_zone)
+                    alone, nxt = nxt, self._commander_follow_up(a, nxt, V, in_zone)
+                    before[id(nxt)] = alone
                     # a response is valued as it stands: it resolves first, before our stack's spells
                     pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
@@ -2700,7 +2707,8 @@ class CsiSpecialist(Specialist):
             # which wins next turn against five splits in six)
             floor, sure = max([base_v] + [v[5] for v in valued]), max([base.p_next] + [v[4].p_next for v in valued])
             for k, (i, c, a, nxt, val, v) in enumerate(valued):
-                then = _spell_follow_up(V, s, a, nxt, cat, relevant, floor, sure)
+                # the mana goes to the commander or to the spell, whichever is worth more
+                then = _spell_follow_up(V, s, a, before.get(id(nxt), nxt), cat, relevant, floor, sure)
                 if then is None:
                     continue
                 floor = then[0].value
@@ -2752,6 +2760,11 @@ class CsiSpecialist(Specialist):
             and knowledge(a.card) is not None and knowledge(a.card).fx == "tutor"}
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
+        if self.p("csi_goldfish", 0) and not csi.base.win_now.won and not stack:
+            wait = bf_go.after_combat(ctx, scored, base_v + self.p("csi_progress_margin", 1.0))
+            if wait:
+                return [self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} waits until Tymna has attacked and drawn",
+                                 csi_level=4) for c in wait]
         out: list[Recommendation] = []
         win_v = V.p.win_now * 0.9
         margin = self.p("csi_progress_margin", 1.0)
@@ -3574,6 +3587,42 @@ def _wheel_loop(s: AState) -> bool:
 FOLLOWS = frozenset({"tutor", "necro", "ad_nauseam", "wheel"})
 SMALL_GAIN = 10.0               # a play worth less than this brings no win nearer: a card drawn, a colour
 FOLLOW_GAIN = 0.2               # a smaller gain in next turn's win is no reason to choose a land by one spell
+
+
+def _mana_left(s: AState | None) -> tuple[int, int]:
+    """(the mana left for this turn, the mana our rocks make every turn); below every position when there is none."""
+    if s is None:
+        return -1, -1
+    return (sum(y.amount for y in s.sources) + sum(n for _c, n in s.pool),
+            sum(y.amount for y in s.sources + s.tapped if not (y.land or y.one_shot)))
+
+
+def _commander_ends(s: AState, name: str, cost: str, cat: Any, least: tuple[int, int] = (-1, -1)) -> list[AState]:
+    """The positions with the commander cast this turn: at once, and after the land drop and the mana rocks still in hand when
+    those leave more mana for the rest of the turn, or as much and more every turn, than `least` (tr-r13b gf-fresh-03 row 9: a
+    land, Mox Diamond and Scrubland pay for Tymna and keep Simian Spirit Guide's {R} for Gamble; the land alone does not cast
+    her, and Mox Diamond alone spends the Guide). All the rocks: tr-r12 fresh-11 cast Sol Ring, Fellwar Stone, Mox Diamond and
+    Tymna on turn 1, a turn that a look at two of them does not see."""
+    now = cast_from_command(s, name, cost)
+    first = [now] if _mana_left(now) > least else []
+    least = max(least, _mana_left(now))
+    seen, queue, ends = {s.key()}, [s], []
+    while queue and len(seen) < 80:
+        cur = queue.pop(0)
+        for a in actions(cur, cat, set()):
+            k = knowledge(a.card)
+            if not (a.kind == "land" or a.kind == "cast" and k is not None and k.fx in ("rock", "mox_opal", "mox_diamond")):
+                continue
+            x = apply(cur, a, cat)
+            if x is None or x.key() in seen:
+                continue
+            seen.add(x.key())
+            queue.append(x)
+            c = cast_from_command(x, name, cost)
+            if _mana_left(c) > least:
+                ends.append(c)
+    ends.sort(key=lambda x: (-sum(_mana_left(x)), -len(x.hand)))
+    return first + ends[:2]
 
 
 def _spell_follow_up(V, s: AState, a: Act, nxt: AState, cat: Any, relevant: set[str], floor: float, sure: float = 0.0):

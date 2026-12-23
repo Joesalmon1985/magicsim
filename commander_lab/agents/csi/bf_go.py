@@ -11,7 +11,7 @@ from ..generalist.core import choice_key
 from . import bf_dig
 from .knowledge import knowledge
 from .planner import RISKY
-from .model import BREACH, CONSULT, LED, ORACLE, PACT, replace
+from .model import BREACH, CONSULT, LED, ORACLE, PACT, TYMNA, replace
 
 COLOURS = {"U": "blue", "B": "black", "R": "red"}
 TAKE = ("tutor", "pile_tutor", "ad_nauseam", "necro", "wheel")
@@ -82,6 +82,29 @@ def too_few_spells(spec: Any, ctx: Any, csi: Any) -> list:
             and knowledge(_name(c)) is not None]
 
 
+def after_combat(ctx: Any, scored: list, floor: float) -> list:
+    """The choices that wait for the second main phase: the best play sacrifices a creature and wins nothing yet, and Tymna draws a
+    card for an attack that creature, or she, can still make. The card comes first, and the play with it (tr-r13b gf-fresh-03 row
+    29: Culling the Weak took Tymna for Gifts Ungiven before she attacked). All that spends mana waits with it; land drops and
+    mana rocks do not."""
+    v = ctx.view
+    if not v.my_turn or v.step != "PRECOMBAT_MAIN" or not scored or not any(p.name == TYMNA for p in v.me.battlefield):
+        return []
+    worth, _c, act, val = max(scored, key=lambda t: t[0])
+    k = knowledge(act.card)
+    if worth < floor or val.win_now.won or act.kind not in ("cast", "escape") or k is None or \
+            not (k.fx == "ritual_culling" or k.params.get("sacrifice") == "creature"):
+        return []
+    ready = [p for p in v.me.battlefield if p.is_creature and not p.tapped and (p.power or 0) > 0 and not p.has("defender")
+             and (not p.summoning_sick or p.has("haste"))]
+    # a creature that would die for nothing does not block: the attack is open where no untapped one kills ours or survives it
+    if not any(all(b.tapped or not b.is_creature or (b.power or 0) < (a.toughness or 0) and (b.toughness or 0) <= a.power for b in o.battlefield)
+               for a in ready for o in v.opponents):
+        return []
+    return [c for c in ctx.choices if c.get("action") in ("cast", "activate", "commander") and
+            ((k := knowledge(_name(c))) is None or k.fx not in ("rock", "mox_opal", "mox_diamond", "fetch"))]
+
+
 def next_step(now: Any, a: Any, then: Any) -> bool:
     """`a` is the first act of a win this turn that likely fails and was found sooner than waiting (Valuer._better_later), and it
     leaves the win as likely as it was. A win that seldom fails is a plan, executed as one."""
@@ -98,4 +121,4 @@ def answers(spec: Any, ctx: Any, csi: Any) -> list:
     return diamond(spec, ctx, csi) or pact(spec, ctx, csi)
 
 
-__all__ = ["answers", "next_step", "too_few_spells"]
+__all__ = ["after_combat", "answers", "next_step", "too_few_spells"]
