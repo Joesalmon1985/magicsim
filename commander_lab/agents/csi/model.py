@@ -1123,7 +1123,7 @@ def dig_probability(s: AState, n: int, catalogue: Any, *, mana_now: bool = False
         return 0.0
     reach = set(s.hand) | s.battlefield
 
-    srcs = list(s.sources) + ([] if mana_now else list(s.tapped))
+    srcs = list(s.sources if mana_now else lasting(s))
     mana = sum(x.amount for x in srcs) + (sum(v for _k, v in s.pool) if mana_now else 0)
     blue = sum(x.amount for x in srcs if "U" in src_colours(x, s.opp_colours)) + (dict(s.pool).get("U", 0) if mana_now else 0)
     black = sum(x.amount for x in srcs if "B" in src_colours(x, s.opp_colours)) + (dict(s.pool).get("B", 0) if mana_now else 0)
@@ -1672,14 +1672,19 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
 LOCKED = 40                       # fewer noncreature spells left than this: a lock counts them (no lock: 99 at the start of a turn)
 
 
+def lasting(s: AState) -> tuple[Src, ...]:
+    """What makes mana next turn, tapped now or not. Rain of Filth's sacrifice sources end with the turn, and the lands sacrificed to
+    them are gone (tr-r15 ia-fresh-02 row 113: every land went into Necropotence for a 37% chance to win next turn, counted with
+    the mana of those very lands; it was 12%)."""
+    return tuple(x for x in s.sources + s.tapped if not x.name.endswith(SACRIFICE) and not (x.land and x.name in s.sacrificed))
+
+
 def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -> AState:
     """Our next turn: everything untaps (one-shots stay spent), a new land drop, and one draw (the known top card,
     or `draw` when the planner enumerates library cards). ``extra_turn`` (Final Fortune): the turn follows this one
     at once, so no opponent draws first and Smothering Tithe makes nothing (tr-r09 seen-11 g01-3416 BlueFarm row 123
     counted two Tithe Treasures, in place of the two Final Fortune spent, and proved an unpayable Pact + Oracle)."""
-    # Rain of Filth's sacrifice sources end with the turn, and the lands sacrificed to them are gone
-    sources = tuple(x for x in s.sources + s.tapped if not x.name.endswith(SACRIFICE)
-                    and not (x.land and x.name in s.sacrificed))
+    sources = lasting(s)
     hand = list(s.hand)
     lib = set(s.library)
     top = list(s.top)

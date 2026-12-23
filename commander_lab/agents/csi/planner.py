@@ -36,7 +36,7 @@ def _rock_in_hand(name: str) -> int:
         return 0
     return int(k.params.get("amount", 1))
 from . import bf_dig, bf_station, kinnan as kn, turbo, work
-from .model import (replace, discards, pending, random_discard, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
+from .model import (replace, discards, lasting, pending, random_discard, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
 
@@ -728,9 +728,7 @@ class Valuer:
         score += self.p.route_breadth * (sum(fractions) - best_route)
         tutors = sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
         digs = sum(1 for h in hand if h in DIG)
-        # Rain of Filth's sacrifice sources last the turn, and a land sacrificed to one is gone: neither is a source
-        mana = sum(1 for x in s.sources + s.tapped if not x.name.endswith(" (sacrifice)")
-                   and not (x.land and x.name in s.sacrificed)) \
+        mana = len(lasting(s)) \
             + sum(1 for h in hand if "Land" in card_types(h, self.catalogue)) \
             + sum(_rock_in_hand(h) for h in s.hand)
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
@@ -905,7 +903,7 @@ def uncastable_next(s: AState, catalogue: Any) -> int:
     """How many setup spells in hand (tutors, Ad Nauseam, Necropotence, Wheel of Fortune) next turn's sources could not pay
     for, each alone (csi-dev40e g37: Arid Mesa fetched Volcanic Island with Necropotence and Enlightened Tutor in
     hand and one {B} source; Scrubland covered both)."""
-    nt = replace(s, sources=tuple(x for x in s.sources + s.tapped if not x.name.endswith(" (sacrifice)")), tapped=(),
+    nt = replace(s, sources=lasting(s), tapped=(),
                  pool=())
     n = 0
     for h in set(s.hand):
@@ -922,7 +920,7 @@ def colour_fit(s: AState) -> float:
     """How well our mana sources (untapped next turn) cover the colours the routes ask for, 0..1: for each colour
     the worth of a first and a second source able to make it (csi-dev40a: fetches took Badlands over Underground
     Sea, every pip counting alike)."""
-    srcs = list(s.sources) + list(s.tapped)
+    srcs = list(lasting(s))
     score = 0.0
     for c, (first, second) in COLOUR_WORTH.items():
         if c == "W" and TYMNA not in s.battlefield:
