@@ -51,6 +51,10 @@ class NoInteraction:
         """The general advisers whose question this part answers itself: they are not asked."""
         return frozenset()
 
+    def misread(self, ctx: Any, recs: list) -> list:
+        """The recommendations of others that misread a lock on the table: they are left out."""
+        return []
+
     # -- what the pilot itself asks
     def castable_answers(self, ctx: Any, item: dict, win_this_turn: bool) -> list[str]:
         """The answers to an opposing stack item we can cast now, best first."""

@@ -24,6 +24,7 @@ master controller that balances which aspect is in charge at any point.
 | `aim.py` | where our removal, bounce, theft and damage go, and an instant answer kept while nothing it can hit matters |
 | `resolve.py` | what a spell on the stack brings its caster when it resolves, in the clock's pressure |
 | `counters.py` | which of those spells is worth an answer, and which answer |
+| `locks.py` | what a lock on the table costs a spell of ours |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
 | `answers.py` | which card stops a win, and its target |
 | `protect.py`, `hold.py` | protecting our win; answers kept payable |
@@ -60,6 +61,10 @@ Treasures given away, and for our last broad answer a part of the nearest other 
 worth less, when another player's answer stands against it, or when its tax can be paid. Reserved for our own line, it stays so only
 while that line wins no later than theirs. A spell that wins or completes a line is `stop_win`'s: one answer too, and a second only for
 a spell that wins as it resolves while an opponent could counter our first. An attack to come is never answered with a counterspell.
+
+**One spell a turn.** Deafening Silence taxes nothing: its price is the turn's one noncreature spell, which goes to the one that
+brings our win nearest. While a line of ours runs (`coordinator.live_step`) it is the line's own: an answer takes it only when a spell
+of ours or a piece is aimed at, or against a spell that wins as it resolves.
 
 What it does not see: cards an opponent has shown and still holds, tax on commanders already recast, and a win from the hand
 (Thassa's Oracle with Demonic Consultation shows as a waiting time only). What wins at once still goes by `threats.py`.

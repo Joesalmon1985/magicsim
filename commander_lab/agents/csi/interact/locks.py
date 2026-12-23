@@ -1,0 +1,70 @@
+"""What a lock on the table costs a spell of ours, where the general adviser prices it wrongly.
+
+Under a card that allows each player one noncreature spell a turn (Deafening Silence), nothing is taxed and creature spells are free of
+it. The price of a noncreature spell is the turn's one place: the best other one we could cast instead (resolve.py). While a line of
+ours runs, the place is its finisher's: an answer takes it only to save the line or to stop a spell that wins as it resolves.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ...generalist.core import Context, Recommendation, choice_key
+from ..arbiter import level_of
+from ..coordinator import live_step
+from ..specialist import _name
+from . import clock
+from .lines import clean
+from .resolve import worth
+from .threats import stack_threats
+
+ONE_A_TURN = re.compile(r"(?:each player|players|your opponents) can't cast more than one noncreature spell each turn")
+MARGIN = 0.1                     # the pressure by which another spell must be better
+
+
+def one_a_turn(view: Any) -> str:
+    """The card in play that allows one noncreature spell a turn, or ''. ("your opponents": an opponent's only.)"""
+    for owner in [view.me, *view.opponents]:
+        for p in owner.battlefield:
+            m = ONE_A_TURN.search(" | ".join(clean(tuple(p.rules or ()))))
+            if m and not (owner is view.me and m.group(0).startswith("your")):
+                return p.name
+    return ""
+
+
+class Locks:
+    def misread(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        if self.player.goldfish:
+            return []
+        lock = one_a_turn(ctx.view)
+        return [r for r in recs if lock and r.specialist == "staple" and (r.features or {}).get("restricted_by") == lock]
+
+    def one_spell(self, ctx: Context, recs: list[Recommendation] = ()) -> list[Recommendation]:
+        """On our turn the one noncreature spell is the one that brings our win nearest; the others wait. ``recs``: what the parts
+        want: a running line's own next step is no answer of ours."""
+        if self.player.goldfish or ctx.kind != "priority" or not ctx.view.my_turn or not one_a_turn(ctx.view):
+            return []
+        cat, me = ctx.catalogue, ctx.view.me
+        live = live_step(ctx, getattr(self.player, "turn_plan", None))
+        if live is None and ctx.view.stack:
+            return []
+        casts = [c for c in ctx.choices if c.get("action") == "cast"
+                 and not {"Creature", "Land"} & set((cat.get(_name(c)) or {}).get("types") or ["Land"])]
+        if live is not None:
+            defend = ctx.memory.__dict__.get("csi_defend")
+            if defend and defend[0] == ctx.view.turn or any(t.on_stack and t.score >= 1.0 for t in stack_threats(ctx.view)) \
+                    or any(case.ours for case in self.cases(ctx)):
+                return []
+            steps = {r.key for r in recs if r.score > 0 and level_of(r) <= 3 and (r.features or {}).get("part") != "interact"}
+            return [self.rec({"choice": choice_key(c)}, -1000.0, f"one noncreature spell this turn: it is kept for the running line ({live[0]})",
+                             purpose="one spell a turn", csi_level=2)
+                    for c in casts if Recommendation({"choice": choice_key(c)}, 0.0, "", "").key not in steps]
+        if len({_name(c) for c in casts}) < 2:
+            return []
+        hand, locked = frozenset(h.name for h in ctx.view.hand), clock._locked(ctx.view)
+        gain = {n: worth(me, n, cat, tuple(me.commanders or ()), hand - {n}, locked).gain for n in sorted({_name(c) for c in casts})}
+        best = max(gain, key=lambda n: (gain[n], n))
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"one noncreature spell this turn: {best} brings us nearer ({gain[best]:.2f}) than "
+                         f"{_name(c)} ({gain[_name(c)]:.2f})", purpose="one spell a turn", csi_level=6)
+                for c in casts if gain[_name(c)] + MARGIN < gain[best]]
