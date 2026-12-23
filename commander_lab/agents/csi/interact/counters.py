@@ -90,7 +90,7 @@ class Countering:
             return None
         board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
         raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
-        w = worth(opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw)
+        w = worth(opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp))
         return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, now=raw is not None)
 
     def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: bool) -> Case | None:

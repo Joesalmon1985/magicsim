@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...competitive.plans import deck_of
+from ..decks import new_deck_of
 from .lines import Card, Line, fillers, lines, read
 
 GONE, HAND, TAKEN = "gone", "hand", "taken"      # where a permanent goes; taken: we have it
@@ -99,24 +100,40 @@ def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
                  "Artifact" in (c.get("types") or []), bool(getattr(p, "is_creature", False)), bool(getattr(p, "is_land", False)))
 
 
-def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: Any = None) -> Seat:
+def _deck(commanders: set[str], catalogue: Any) -> str:
+    """The deck these commanders are known for; "" while no line of that deck is known, so that none counts as foreign to it."""
+    name = new_deck_of(commanders) or next((d for d in map(deck_of, sorted(commanders)) if d), "")
+    return name if any(ln.deck == name for ln in lines(catalogue)) else ""
+
+
+def away(view: Any, player: Any) -> frozenset[str]:
+    """The commanders on another player's battlefield that are not that player's own: the engine says how often a commander was cast,
+    which a copy of the card or the same card from a deck does not have."""
+    return frozenset(p.name for o in [view.me, *view.opponents] if o.name != player.name for p in o.battlefield
+                     if any(str(r).startswith("Commander ") and "time" in str(r) and "played" in str(r) for r in p.rules or ()))
+
+
+def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: Any = None, taken: frozenset[str] = frozenset()) -> Seat:
     """``commanders``: the seat's commanders as announced before the game (the board lists only those in the command zone);
-    ``shown``: what its spells so far have told us (seen.Shown)."""
+    ``shown``: what its spells so far have told us (seen.Shown);
+    ``taken``: the names of commanders another player holds (``away``)."""
     from .resolve import from_graveyard
     names = {*commanders, *(opp.commanders or [])}
     pieces = [_piece(p, names, catalogue) for p in opp.battlefield]
+    if commanders:                                      # one it holds of another player's is a card of its board like any other
+        pieces = [replace(p, commander=p.name in names) for p in pieces]
     here = {p.name for p in pieces}
     colours: set[str] = set()
     zone = []
     for n in sorted(names | {p.name for p in pieces if p.commander}):
         c = (catalogue.get(n) if catalogue is not None else None) or {}
         colours |= set(c.get("color_identity") or [])
-        if n not in here:
+        if n not in here and (n not in taken or n in (opp.commanders or [])):
             power = int(c.get("power") or 0) if str(c.get("power") or "0").isdigit() else 0
             zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c) + RECAST * (shown.casts.get(n, 0) if shown else 0), True, False, True))
     seat = Seat(opp.name, pieces, zone, frozenset(str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)),
                 int(opp.hand_size or 0), int(opp.library_size or 0), frozenset(colours),
-                next((d for d in map(deck_of, sorted(names | {p.name for p in pieces if p.commander})) if d), ""))
+                _deck(names | {p.name for p in pieces if p.commander}, catalogue))
     return replace(seat, found=tuple((replace(w, sure=False), False) for w in (shown.held if shown else ())) + from_graveyard(seat, catalogue))
 
 
@@ -290,7 +307,7 @@ def _locked(view: Any) -> bool:
 def clocks(view: Any, catalogue: Any, commanders: dict[str, tuple[str, ...]] | None = None, shown: dict[str, Any] | None = None) -> list[Clock]:
     """Every living opponent's clock, the most dangerous first."""
     locked = _locked(view)
-    out = [read_seat(seat_of(o, catalogue, (commanders or {}).get(o.name, ()), (shown or {}).get(o.name)), catalogue, locked)
+    out = [read_seat(seat_of(o, catalogue, (commanders or {}).get(o.name, ()), (shown or {}).get(o.name), away(view, o)), catalogue, locked)
            for o in view.opponents if getattr(o, "alive", True)]
     return sorted(out, key=lambda c: (-c.rank, c.turns, c.opponent))
 
@@ -303,7 +320,7 @@ def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tup
     for o in view.opponents:
         if not getattr(o, "alive", True):
             continue
-        seat = seat_of(o, catalogue, (commanders or {}).get(o.name, ()), (shown or {}).get(o.name))
+        seat = seat_of(o, catalogue, (commanders or {}).get(o.name, ()), (shown or {}).get(o.name), away(view, o))
         base = read_seat(seat, catalogue, locked).pressure
         for p in seat.pieces:
             loss = base - read_seat(without(seat, p.id, to), catalogue, locked).pressure

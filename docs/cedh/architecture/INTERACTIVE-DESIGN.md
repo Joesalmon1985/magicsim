@@ -47,6 +47,10 @@ abilities made cheaper cost less, and a commander seen cast before costs its tax
 itself back. `turns` says when a win may come; `rank`, all lines together, says who is the most dangerous. An endless engine in play
 ranks as one that still has to find its outlet: Kinnan with Basalt Monolith stood through 33 looks without a win and 8 with one.
 
+A commander another player holds is not castable for its owner; for the holder it is a card of the board like any other, not a sign of
+which deck they play. The engine says how often a commander was cast, so a second copy of the card is not mistaken for it. A deck
+counts lines as foreign to it only once a line of its own is known (`csi/decks.py` names the decks).
+
 **Aim.** A win named by the strategy, an artifact lock or a shield names the target first. Otherwise the answer goes to the permanent
 with the greatest danger for what it does: a bounced artifact that makes mana only costs its price again, a stolen commander does not
 come back, a Mana Vault back in hand is mana for them, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.

@@ -28,7 +28,7 @@ class Moment:
             return []
         locked = clock._locked(v)
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
-        seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name))
+        seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
         now = tonight.tonight_of(opp, seat, raw)
 
         def read(s: clock.Seat) -> clock.Clock:

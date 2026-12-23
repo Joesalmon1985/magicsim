@@ -33,7 +33,7 @@ class Fetching:
         out = []
         for o in v.opponents:
             if getattr(o, "alive", True):
-                seat = clock.seat_of(o, cat, com.get(o.name, ()), shown.get(o.name))
+                seat = clock.seat_of(o, cat, com.get(o.name, ()), shown.get(o.name), clock.away(v, o))
                 out.append((o, seat, clock.read_seat(seat, cat, clock._locked(v))))
         return sorted(out, key=lambda x: (x[2].turns, x[0].name))
 

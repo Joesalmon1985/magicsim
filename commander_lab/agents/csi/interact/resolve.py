@@ -150,10 +150,10 @@ class Worth:
 
 
 def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False, shown: Any = None,
-          raw: dict[str, Any] | None = None) -> Worth:
+          raw: dict[str, Any] | None = None, taken: frozenset[str] = frozenset()) -> Worth:
     """``player``: the caster as the view shows it; ``known``: the hand, where it is ours. ``raw``: the caster's row on the board while
     its own turn runs: a spell it wins with now is worth the turn it takes to try again, near as the next turn's win may be."""
-    seat = clock.seat_of(player, catalogue, commanders, shown)
+    seat = clock.seat_of(player, catalogue, commanders, shown, taken)
     if known:
         seat = replace(seat, known=known)
     without, there = stopped(seat, name), arrive(seat, name, catalogue)

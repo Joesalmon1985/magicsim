@@ -143,3 +143,42 @@ def test_what_is_read_from_a_catalogue_goes_with_it():
     del small
     gc.collect()
     assert gone() is None
+
+
+# ---- a commander another player holds ---------------------------------------------------------------------------------------
+def test_a_stolen_commander_is_not_castable_and_a_copy_of_the_card_changes_nothing():
+    """tr-r15 ia-seen-04 RogThras 110: Kinnan under RogThras's Gilded Drake still counted in Kinnan's command zone."""
+    from commander_lab.agents.csi.interact import clock
+    from tests.test_aim import CAT, position
+    kinnan, lands = "Kinnan, Bonder Prodigy", ["Command Tower", "Forest", "Island", "Birds of Paradise"]
+
+    def turns(played, zone):
+        _p, ctx = position({"Kinnan": lands, "RogThras": [*lands, kinnan]}, kind="priority")
+        k, r = ctx.view.opponents
+        k.commanders = [kinnan] if zone else []
+        held = next(p for p in r.battlefield if p.name == kinnan)
+        held.rules = [*held.rules, *(["Commander 1 time played from the command zone."] if played else [])]
+        return next(c.turns for c in clock.clocks(ctx.view, CAT, {"Kinnan": (kinnan,)}) if c.opponent == "Kinnan")
+    assert turns(True, False) > turns(False, False) + 0.5          # held by RogThras
+    assert turns(False, False) == turns(True, True)                # RogThras's own card of that name; theirs is in the command zone
+
+
+def test_the_holder_of_a_stolen_commander_stays_the_deck_it_is():
+    """RogThras with Kinnan's commander read as a Kinnan deck, and a removed one went to RogThras's command zone."""
+    from commander_lab.agents.csi.interact import clock
+    from tests.test_aim import CAT, OPP, position
+    kinnan = "Kinnan, Bonder Prodigy"
+    _p, ctx = position({"RogThras": ["Forest", kinnan]}, kind="priority")
+    held = next(p for p in ctx.view.opponents[0].battlefield if p.name == kinnan)
+    held.is_commander = True
+    seat = clock.seat_of(ctx.view.opponents[0], CAT, tuple(OPP["RogThras"].split(" + ")))
+    assert seat.deck == "rogthras" and kinnan not in {p.name for p in clock.without(seat, str(held.id)).command}
+
+
+def test_a_new_deck_is_not_read_as_the_old_one_with_its_commander():
+    """Rograkh with Silas Renn is RogSi, not RogThras; with no line of its own known, no line is foreign to it."""
+    from commander_lab.agents.csi.interact import clock
+    from tests.test_aim import CAT
+    rog = "Rograkh, Son of Rohgahh"
+    assert clock._deck({rog, "Thrasios, Triton Hero"}, CAT) == "rogthras"
+    assert clock._deck({rog, "Silas Renn, Seeker Adept"}, CAT) == clock._deck({"Hashaton, Scarab's Fist"}, CAT) == ""
