@@ -1620,10 +1620,20 @@ def tymna_draws(s: AState) -> int:
     return min(3, s.creatures) if TYMNA in s.battlefield else 0
 
 
+VAULT = "Mana Vault"
+
+
 def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
     """A commander cast from the command zone (Tymna, Kraum): paid now, on the battlefield as a creature. Cavern of
     Souls makes any colour for Tymna, a Human (the staple names Human; lel-dev40a g02: Command Tower and Cavern were
     Tymna's W and B, and the model counted Cavern as {C} only)."""
+    vault = [x for x in s.sources if x.name == VAULT]
+    if vault and not s.deck:
+        # Mana Vault does not untap: kept for next turn when the rest pays (tr-r14 gf-fresh-06 row 24: Vault before Tymna read as
+        # three mana spent on her {1}, so she was cast first and the Vault out of the next turn's mana)
+        out = cast_from_command(replace(s, sources=tuple(x for x in s.sources if x.name != VAULT)), name, cost)
+        if out is not None:
+            return replace(out, sources=out.sources + tuple(vault))
     cavern = "Cavern of Souls"
     human = name == TYMNA and any(x.name == cavern for x in s.sources)
     if human:

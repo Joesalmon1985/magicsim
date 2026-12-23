@@ -25,7 +25,7 @@ from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
 from . import kinnan_dev
-from .model import (replace, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (replace, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source, pile_in)
 
@@ -2684,6 +2684,7 @@ class CsiSpecialist(Specialist):
                 nxt = cast_from_command(s, _name(c), _commander_cost(ctx, _name(c)))
                 if nxt is not None:
                     pairs.append((V.value(nxt, horizon=False).value, i, c, Act("cast", _name(c)), nxt))
+                    _note_kept_vault(ctx, choice_key(c), s, _commander_cost(ctx, _name(c)))
                 continue
             for a in _acts_for_choice(c, opts, s):
                 if pile_in(a) is not None and not s.deck:
@@ -3946,6 +3947,20 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
     from .model import cast_preference
     if pay(s, cost, trace=trace, prefer=cast_preference(s, a, ctx.catalogue)) is None or not trace:
         return
+    _book_payment(ctx, choice, trace)
+
+
+def _note_kept_vault(ctx: Context, choice: str, s: AState, cost: str) -> None:
+    """The commander's payment that leaves Mana Vault untapped, as `cast_from_command` counts it: the general plan tapped the Vault
+    for one mana of Tymna's {1} (the replay of tr-r14 gf-fresh-06), and the next turn's win was three mana short."""
+    trace: list = []
+    rest = tuple(x for x in s.sources if x.name != VAULT)
+    if not s.deck and len(rest) < len(s.sources) and pay(replace(s, sources=rest), parse(cost), trace=trace) is not None and trace:
+        _book_payment(ctx, choice, trace)
+
+
+def _book_payment(ctx: Context, choice: str, trace: list) -> None:
+    """A payment (source, colour) for one choice of this prompt (player._modelled_plan sends it)."""
     book = ctx.memory.__dict__.get("csi_payment")
     if not book or book[0] != payment_prompt(ctx):
         book = (payment_prompt(ctx), {})
