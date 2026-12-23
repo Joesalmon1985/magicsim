@@ -377,9 +377,118 @@ def ability_payment(ctx: Any, cost: str, payer: Any) -> str | None:
                                    with_pool=True)
 
 
+HAND_WANTS = 6          # cards asked for, the first of ``wanted``
+
+
+def wanted(ctx: Any, name: str) -> list[tuple[dict, str]]:
+    """(card, mana cost) of the spells our mana may still be needed for, ``name`` being cast now: the instants held first, the
+    answers before the others, then in our main phase what else could be cast, the cheapest first. A goldfish game casts no
+    answers. A spell with a free way to be cast needs nothing."""
+    from .goldfish import forbidden_choice, interaction_cards
+    from .specialist import _commander_cost
+    v = ctx.view
+    gold, main = bool(ctx.p("csi_goldfish", 0)), v.my_turn and v.is_main_phase
+    out, once = [], [name]
+    for n, zone in [(h.name, "") for h in v.hand] + [(n, "command") for n in v.me.commanders or []]:
+        if n in once and (zone or n in once[1:]):
+            continue
+        if n == name and not zone:
+            once.append(n)                      # the copy being cast
+            if sum(h.name == n for h in v.hand) < 2:
+                continue
+        once.append(n)
+        card = _card(ctx, n)
+        text = " ".join(str(r) for r in card.get("rules") or []).lower()
+        cost = _commander_cost(ctx, n) if zone else str(card.get("mana_cost") or "")
+        k = parse_cost(cost)
+        if not k.total or k.phyrexian or "rather than pay this spell's mana cost" in text or \
+                "without paying its mana cost" in text and "if you control a commander" in text and any(p.is_commander for p in v.me.battlefield):
+            continue
+        instant = "Instant" in (card.get("types") or []) or re.search(r"(^|[ ,])flash\b(?! ?back)", text[:40]) is not None
+        if gold and (not main or forbidden_choice({"action": "cast", "name": n})) or not (instant or main):
+            continue
+        out.append((0 if gold else 0 if instant and n in interaction_cards() else 1 if instant else 2, k.total, n, card, cost))
+    return [(card, cost) for *_o, card, cost in sorted(out, key=lambda t: t[:3])][:HAND_WANTS]
+
+
+def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """``plan`` for a spell from hand or the command zone, replaced when it taps what a card we hold needs and another payment
+    keeps every card it kept and one more (tr-r14 ia-fresh-06: Voice of Victory took both red sources, and Redirect Lightning
+    stayed in hand). Without a plan, one is made where the engine could tap such a source (ia-seen-06: {U} was paid with
+    Scrubland and Volcanic Island, and Silence was stranded). A committed win and a line's own payment have counted their next
+    steps already. The new payment costs no life, sacrifice or permanent that stays tapped that the old one did not."""
+    from ..generalist.core import choice_key
+    from . import resources
+    if getattr(ctx, "memory", None) is None:
+        return plan
+    mem = ctx.memory.__dict__
+    sent = spell_sent(ctx, action)
+    book = mem.get("csi_payment")
+    if sent is None or not sent[1] or action.get("mana_plan") or getattr(mem.get("csi_win"), "turn", None) == ctx.view.turn or \
+            book and (book[1] or {}).get(str(action.get("choice", ""))):
+        return plan
+    name, cost = sent
+    c = parse_cost(cost)
+    want = wanted(ctx, name) if c.total and not c.x and not c.phyrexian else []
+    if not want:
+        return plan
+    have = [s for s in resources.read(ctx, exclude=[name], hand=True) if s.crew is None]
+    legal, pool = legal_sources(ctx, _card(ctx, name), have), spell_pool(ctx)
+    fits = [(legal_sources(ctx, card, have), resources.parse(k)) for card, k in want]
+    fits = [(srcs, k) for srcs, k in fits if resources.pay(k, srcs, pool) is not None]
+    if not fits:
+        return plan
+    once = {str(p.id) for p in ctx.view.me.battlefield if any("doesn't untap during your untap step" in str(r).lower() for r in p.rules or [])}
+
+    def kept(gone: set, words: Any) -> list[int]:
+        """Which of the cards what is left still casts, one after another."""
+        left, got = pool - words, []
+        for i, (srcs, k) in enumerate(fits):
+            if resources.pay(k, [s for s in srcs if s.id not in gone], left, keep=[fits[j][1] for j in got]) is not None:
+                got.append(i)
+        return got
+
+    def price(taps: list) -> tuple:
+        return sum(bool(s.life) for s in taps), sum(bool(s.sac) for s in taps), sum(s.id in once for s in taps)
+
+    from collections import Counter
+    colour = resources.WORD_COLOUR
+    if plan:
+        entries = [e for e in plan.split(",") if e]
+        taps = [s for s in have if s.entry in entries or s.index == 0 and s.id in entries]
+        if len({s.id for s in taps}) != sum(e not in colour for e in entries) or \
+                (resources.plan_pays(plan, legal, cost) is not True and not any(e in colour for e in entries)):
+            return plan                                 # what the engine takes besides is not known
+        before = kept({s.id for s in taps}, Counter(colour[e] for e in entries if e in colour))
+    else:
+        first = _pay(ctx, cost, legal, pool)
+        if first is None or not first.explicit:
+            return plan
+        taps, before = [s for s, _c in first.taps], []
+    best, held = None, list(before)
+    for i in range(len(fits)):
+        if i in before:
+            continue
+        p = resources.pay(cost, legal, pool, keep=[fits[j][1] for j in [*held, i]])
+        if p is None or not p.explicit or any(a > b for a, b in zip(price([s for s, _c in p.taps]), price(taps))):
+            continue
+        got = kept({s.id for s, _c in p.taps}, Counter(colour[w] for w in p.words))
+        if set(got) >= {*held, i}:
+            best, held = p, got
+    if best is None:
+        return plan
+    if not plan:
+        # the engine takes any source it can: only where one more of ours tapped would cost a card
+        mine, words = {s.id for s, _c in best.taps}, Counter(colour[w] for w in best.words)
+        others = {s.id for s in legal} - mine
+        if not mine or all(set(kept(mine | {o}, words)) >= set(held) for o in others):
+            return plan
+    return _written(ctx, best) or plan
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
-    """``_repair`` with the colour-asking sources last."""
-    plan = _repair(ctx, st, action, plan)
+    """``_repair``, what the hand still needs left untapped, with the colour-asking sources last."""
+    plan = keep_hand(ctx, action, _repair(ctx, st, action, plan))
     return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
 
 
