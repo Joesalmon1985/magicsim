@@ -846,7 +846,11 @@ def engines(b: Board) -> list[Engine]:
         net = nn - 4 if witness_off_cradle(b, blue) else nn - 5
         why = lock or ("" if net >= 1 else f"{nn} creatures: an iteration nets {net}" + (
             " (Cradle needs 5)" if net == nn - 4 else " (Witness is paid by tapping Cradle: Cradle needs 6)"))
-        out.append(Engine("witness_snap_cradle", net >= 1 and not lock, net, why=why))
+        if not why and not w_bf and SNAP in b.hand and not loop_survives(b, "witness_snap_cradle", Payment([], [], Counter(b.pool), set())):
+            # tr-r15 ia-fresh-02 row 115: Witness took the blue land and the Petal, and Snap stayed in hand. Until both are paid for,
+            # Snap on another creature of ours, untapping the same lands, is the set-up's to find
+            why = "Eternal Witness's {1}{G}{G} leaves Snap's {1}{U} unpaid"
+        out.append(Engine("witness_snap_cradle", not why, net, why=why))
     else:
         miss = [x for x, ok in ((WITNESS, w_bf or w_hand), (SNAP, snap_ok), (CRADLE, b.has(CRADLE)),
                                 ("a blue land", blue is not None)) if not ok]
