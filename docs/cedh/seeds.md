@@ -118,3 +118,4 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1728 | 24 | training round 11 (tr-r11, gf24 layout, goldfish pilots: 12 seen deals from tr-r10 + 12 unseen = game seeds 1-12 of Random(172850)) (registered 22 Dec before any use) | spent (reviewed 22 Dec; its 12 unseen deals are round 12's seen half) |
 | 1729 | 24 | training round 12 (tr-r12, gf24 layout, goldfish pilots: 12 seen deals from tr-r11 + 12 unseen = game seeds 1-12 of Random(172950)) (registered 22 Dec before any use) | held-out |
 | 1730 | 24 | training round 13 (tr-r13, mix24 layout: 6 goldfish + 6 interactive unseen = draws 0-11 of Random(173060); 12 seen deals from earlier rounds) (registered 23 Dec before any game) | held-out |
+| 1731 | 24 | training round 14 (tr-r14, mix24 layout: 6 goldfish + 6 interactive unseen from draws of Random(173160); 12 seen deals from earlier rounds) (registered 23 Dec before any game) | held-out |
