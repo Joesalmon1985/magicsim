@@ -29,12 +29,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
-DECKS = ("bluefarm", "kinnan", "sisay", "rogthras")
-PILOT = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "sisay": "Sisay", "rogthras": "RogThras"}
-SEEDS = {"bluefarm": 7100, "kinnan": 7200, "sisay": 7300, "rogthras": 7400}
+DECKS = ("bluefarm", "kinnan", "sisay", "rogthras")            # the four-deck gate (the default)
+SIX = DECKS + ("rogsi", "hashaton")
+PILOT = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "sisay": "Sisay", "rogthras": "RogThras", "rogsi": "RogSi",
+         "hashaton": "Hashaton"}
+SEEDS = {"bluefarm": 7100, "kinnan": 7200, "sisay": 7300, "rogthras": 7400, "rogsi": 7500, "hashaton": 7600}
+BENCH_GAMES = 12        # --benchmark: fixed deals a deck (run seed SEEDS[deck]) with the config's three inert seats
 CSI_GOLDFISH = {"bluefarm": "configs/agents/csi-001-goldfish.toml", "kinnan": "configs/agents/csi-001-goldfish.toml",
                 "rogthras": "configs/agents/csi-001-basic-goldfish.toml",
-                "sisay": "configs/agents/csi-001-basic-goldfish.toml"}
+                "sisay": "configs/agents/csi-001-basic-goldfish.toml",
+                "rogsi": "configs/agents/csi-001-basic-goldfish.toml",        # as train_round.AGENT (tests)
+                "hashaton": "configs/agents/csi-001-basic-goldfish.toml"}
 MAX_SHARDS = 4               # parallel XMage sessions at once (about 2.5 GB each)
 PORT_BASE = 17600            # 17600, 17640, ...: clear of the lab default (17171) and cedh_iterate (17400+)
 
@@ -47,7 +52,7 @@ def gate_config(deck: str, out: Path, own_turns: int, max_decisions: int, games:
         agent_config = CSI_GOLDFISH[deck]
     if agent_config:
         # the pilot's agent (e.g. configs/agents/cca-001-scs.toml, the Staple Card Specialist on)
-        text = re.sub(r'^agent_config = "configs/agents/cca-001\.toml"', f'agent_config = "{agent_config}"', text,
+        text = re.sub(r'^agent_config = "[^"]*"', f'agent_config = "{agent_config}"', text,      # the one pilot seat
                       count=1, flags=re.M)
         assert agent_config in text, "the gate could not set the pilot's agent config"
     text = text.replace('recording = "benchmark"', 'recording = "full"')
@@ -80,6 +85,8 @@ def run(label: str, decks: list[str], games: int, own_turns: int, max_decisions:
         for k in range(shards):
             base = PORT_BASE + 40 * i if shards == 1 else PORT_BASE + 100 * (shards * i + k)
             env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(base))
+            env.setdefault("PYTHONHASHSEED", "0")                 # the same deal plays the same way again
+            env.setdefault("COMMANDER_LAB_DETERMINISTIC", "1")
             name = f"gate-{label}-{deck}.log" if k == 0 else f"gate-{label}-{deck}-{k}.log"
             if shards > 1:
                 env["COMMANDER_LAB_SHARD"] = f"{k}/{shards}"
@@ -239,10 +246,23 @@ def table(res: dict[str, list[dict]], own_limit: int) -> str:
     return "\n".join(lines)
 
 
+def benchmark_table(res: dict[str, list[dict]]) -> str:
+    """The absolute goldfish benchmark: each deck's own fastest wins on its fixed deals, nobody else casting."""
+    lines = ["| Deck | Games | Won | Earliest own turn | Median | Mean | Not won |", "|---|---|---|---|---|---|---|"]
+    for deck, rows in res.items():
+        turns = sorted(r["own_turns"] for r in rows if r.get("winner") == PILOT[deck])
+        other = "; ".join(r["why"] for r in rows if r.get("winner") != PILOT[deck]) or "-"
+        figs = (turns[0], statistics.median(turns), round(statistics.mean(turns), 2)) if turns else ("-", "-", "-")
+        lines.append(f"| {PILOT[deck]} | {len(rows)} | {len(turns)} | {figs[0]} | {figs[1]} | {figs[2]} | {other} |")
+    return "\n".join(lines)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--decks", default=",".join(DECKS))
-    ap.add_argument("--games", type=int, default=5)
+    ap.add_argument("--decks", help="comma-separated (default: the four; --benchmark: all six)")
+    ap.add_argument("--games", type=int, help=f"default 5; --benchmark: {BENCH_GAMES}")
+    ap.add_argument("--benchmark", action="store_true", help="the absolute goldfish benchmark: fixed deals, csi-goldfish "
+                    "pilots, each deck's own winning turns")
     ap.add_argument("--own-turns", type=int, default=10)
     ap.add_argument("--max-decisions", type=int, default=6000)
     ap.add_argument("--label", default=time.strftime("%Y%m%d-%H%M"))
@@ -253,7 +273,10 @@ def main() -> None:
     ap.add_argument("--shards", type=int, default=1, help="processes per deck sharing its games (parallel batch)")
     ap.add_argument("--doc", action="store_true", help="write the result table into docs/cedh/goldfish-gate.md")
     args = ap.parse_args()
-    decks = [d.strip() for d in args.decks.split(",") if d.strip()]
+    if args.benchmark:
+        args.agent_config = args.agent_config or "csi-goldfish"
+    args.games = args.games or (BENCH_GAMES if args.benchmark else 5)
+    decks = [d.strip() for d in (args.decks or ",".join(SIX if args.benchmark else DECKS)).split(",") if d.strip()]
     label = args.summary_only[len("gate-"):] if args.summary_only else args.label
     if not args.summary_only:
         shards = max(1, args.shards)
@@ -263,10 +286,14 @@ def main() -> None:
             print(f"--shards {shards} x {len(decks)} deck(s) is over the memory cap of {cap} sessions; using "
                   f"{max(1, cap // len(decks))} (COMMANDER_LAB_MAX_SHARDS raises it)", flush=True)
             shards = max(1, cap // len(decks))
-        run(label, decks, args.games, args.own_turns, args.max_decisions, args.agent_config, args.seed, shards)
+        for j in range(0, len(decks), cap):          # no more decks at once than the memory cap of sessions
+            run(label, decks[j:j + cap], args.games, args.own_turns, args.max_decisions, args.agent_config, args.seed,
+                shards)
     res = summarise(label, decks, args.own_turns)
     md = table(res, args.own_turns)
     print(f"\n## Goldfish gate gate-{label} (limit: own turn {args.own_turns})\n")
+    if args.benchmark:
+        md = benchmark_table(res) + "\n\n" + md
     print(md)
     (ROOT / "runs" / f"gate-{label}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     if args.doc:
