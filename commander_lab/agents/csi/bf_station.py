@@ -95,20 +95,27 @@ def _metal(p: Pos, a: str = "") -> bool:
     return p.station + p.others + len(set(p.field) | ({a} if a else set())) >= 3
 
 
+WORTH_SHORT = {LED: 9, PETAL: 7, SIGNET: 6, STONE: 5, RING: 5, VAULT: 4, CHROME: 2}       # while the Oracle's blue is missing
+WORTH = {PETAL: 4, CHROME: 5, OPAL: 5, LED: 3, RING: 4, VAULT: 3, SIGNET: 0, STONE: 0}
+
+
 def _worth(p: Pos, a: str) -> int:
     """How much the loop still wants a card of the graveyard: the ones worth least are exiled first."""
     if a == ORACLE:
         return 99
     if p.u < 2 and _blue_short(p):
-        return {LED: 9, OPAL: 6 if _metal(p, a) else 3, PETAL: 7, SIGNET: 6, STONE: 5 if p.stone_blue else 0,
-                RING: 5, VAULT: 4, CHROME: 2}[a]
-    return {PETAL: 4, CHROME: 5, OPAL: 5, LED: 3, RING: 4, VAULT: 3, SIGNET: 0, STONE: 0}[a]
+        if a == OPAL:
+            return 6 if _metal(p, a) else 3
+        return WORTH_SHORT[a] if a != STONE or p.stone_blue else 0
+    return WORTH[a]
 
 
 def exiled(p: Pos, a: str) -> tuple[int, list[str]] | None:
     """What escaping `a` exiles: ordinary cards first, then the artifacts worth least; None when three are not there."""
+    if p.fuel >= 3:
+        return 3, []                    # ordinary cards alone: asked in nine cases of ten, and no order is needed
     rest = sorted((x for x in p.grave if x not in (ORACLE, a)), key=lambda x: (_worth(p, x), x))
-    n = min(3, p.fuel)
+    n = p.fuel
     return (n, rest[:3 - n]) if n + len(rest) >= 3 else None
 
 
@@ -157,6 +164,11 @@ def _use(p: Pos, a: str) -> Pos:
     q.c += ARTS[a][1]
     q.u += 1 if _makes_blue(p, a) else 0
     return q
+
+
+def _mana_after(p: Pos, a: str) -> int:
+    """The colourless mana once `a` is in play and everything is tapped."""
+    return p.c - ARTS[a][0] + ARTS[a][1] + sum(ARTS[x][1] for x, ready in p.field.items() if ready and x != a)
 
 
 def _enters(p: Pos) -> list[tuple[str, str]]:
@@ -248,18 +260,19 @@ def _step_at(key: tuple) -> Step | None:
             v += 12 if _makes_blue(p, a) else 11 if banks else 8 if a in (RING, VAULT) and p.c < 6 else 6 if a in CRACK else 4
         else:
             v += {RING: 8 if p.c < 3 else 5, CHROME: 7, OPAL: 6, PETAL: 6, LED: 5, VAULT: 4}.get(a, 0)
+        lost: list[str] = []
         if how == "escape":
             lost = (exiled(p, a) or (0, []))[1]
             v -= sum(max(0, _worth(p, x) - 3) for x in lost)
-        q = _enter(p, a)
-        for x in _taps(q):
-            q = _use(q, x)
-        if not any(ARTS[x][0] <= q.c for x in (*q.field, *q.grave, *q.hand) if x in SUSTAIN) \
-                and q.c // 2 < p.size // 3:
+        c = _mana_after(p, a)
+        if c // 2 < p.size // 3 and not any(
+                ARTS[x][0] <= c and x not in lost and (x == a or x in p.field or x in p.grave or x in p.hand) for x in SUSTAIN):
             v -= 30                         # nothing that pays for itself is left, and the mana would run out on the way
         return v, a
     can = _enters(p)
-    return max(can, key=lambda t: value(*t)) if can else None
+    if len(can) < 2:
+        return can[0] if can else None
+    return max(can, key=lambda t: value(*t))
 
 
 def _without(p: Pos, a: str) -> Pos:
