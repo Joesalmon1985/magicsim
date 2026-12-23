@@ -273,7 +273,7 @@ def faster(pos: W.Pos, ahead: int) -> W.Step | None:
         k, picks = M.tap_multiplier(c.get("rules")), ()
         if k <= 1:
             cl = M.clone(c.get("rules"))
-            if cl is None or cl.cost or cl.theirs:
+            if cl is None or cl.cost or cl.theirs or win_loops.by_spent(c):    # its copy would need an X: no step for that here
                 continue
             t = next((p for p in pos.bf if M.tap_multiplier(pos.rules(p)) > 1 and W.may_copy(pos, cl, p)), None)
             if t is None:
@@ -604,6 +604,9 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         if "2 life" in low:
             ok = pos.life > 4 and not (step is not None and step.kind == "draw")    # the engine needs no land untapped
             return {"choice": "yes" if ok else "no"}, "2 life"
+        if step is not None and step.name and win_loops.by_spent(pos.card(step.name)) \
+                and (low.startswith(f"use effect of {step.name.lower()}") or "copy" in low):      # the engine names the card, not the copy
+            return ({"choice": "yes"}, f"enters as {step.picks[0]}") if step.picks else ({"choice": "no"}, "enters as itself")
         if re.search(r"copy|imprint|exile a nonartifact|discard a? ?land|search your library", low):
             return {"choice": "yes"}, "the step's own choice"
         return None
