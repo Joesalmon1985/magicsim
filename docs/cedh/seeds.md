@@ -127,3 +127,4 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1730 | 24 | training round 13 (tr-r13, mix24 layout: 6 goldfish + 6 interactive unseen = draws 0-11 of Random(173060); 12 seen deals from earlier rounds) (registered 23 Dec before any game) | held-out |
 | 1731 | 24 | training round 14 (tr-r14, mix24 layout: 6 goldfish + 6 interactive unseen from draws of Random(173160); 12 seen deals from earlier rounds) (registered 23 Dec before any game) | held-out |
 | 1732 | 24 | training round 15 (tr-r15, mix24 layout: 6 goldfish + 6 interactive unseen from draws of Random(173260); 12 seen deals from earlier rounds) (registered 23 Dec before any game) | held-out |
+| 1733 | 24 | training round 16 (tr-r16, six24 layout, the first with six decks: 6 goldfish + 6 interactive unseen = draws 0-11 of Random(173370); 12 earlier game seeds with new pods) (registered 23 Dec before any game) | held-out |
