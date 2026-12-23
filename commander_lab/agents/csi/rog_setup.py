@@ -306,6 +306,11 @@ def _followed(q: Any, cost: str, x: int, p: Any, **kw: Any) -> Any:
     return _followed(q, cost, x, less, **kw) if less is not None and less.explicit else p
 
 
+def _ability_only(q: Any) -> list[str]:
+    """Sources that make more for creatures' abilities than for a spell (Shang-Chi with creature mana: two or one)."""
+    return sorted({s.key for s in q.sources() if s.spend == "creature_ability"})
+
+
 def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False, maker: bool = False) -> list:
     """A few distinct payments: as the payer likes, Gaea's Cradle first (its green floats), and without it."""
     cid = next((str(p.id) for p in q.bf if p.name == rog.CRADLE and not p.tapped), "")
@@ -318,6 +323,9 @@ def _payments(q: Any, cost: str, x: int = 0, legendary: bool = False, maker: boo
     if cid and not getattr(q, "army", False):
         out += _pays(q, cost, x=x, legendary=legendary, exclude=[cid], keeps=("",))[:1]
         out += _pays(q, cost, x=x, legendary=legendary, prefer=[cid], keeps=("",))[:1]
+    crew = _ability_only(q) if rog.GIRL in q.hand or any(p.name == rog.GIRL for p in q.bf) else []
+    if crew:                        # that mana waits for Squirrel Girl's ability (tr-r13 ia-fresh-06 row 149)
+        out += _pays(q, cost, x=x, legendary=legendary, exclude=crew, keeps=("",))[:1]
     if maker:                       # Kinnan doubles what is no land: the lands pay for him
         out = _pays(q, cost, x=x, legendary=legendary, keeps=("",), maker=True, exclude=[cid] if cid else [])[:2] + out
     seen, kept = set(), []
@@ -400,6 +408,8 @@ def wanted(q: Any) -> set:
         out |= set(sorted(BLUE_NOW & set(q.lib))[:1])           # the outlet's or Snap's blue, untapped (fresh-09: Command Tower)
     if not getattr(q, "army", False) and not (rog.SNAP in have and rog.CROP in have):
         out |= {rog.SPELLSEEKER} - have                         # put onto the battlefield, she finds Snap, which returns her
+    if q.land_drop and rog.CRADLE in {p.name for p in q.bf} and not q.hate.no_search:
+        out |= {n for n in UNTAPS if "Land" in (q.card(n).get("types") or [])} - have           # a land that untaps Gaea's Cradle
     if getattr(q, "host", ""):
         out |= {CLOUD} - have                                   # it untaps two lands that Badgermole Cub's copies made worth more
     return out & set(q.lib)
@@ -769,7 +779,7 @@ def _untapping(q: Any, kind: str, name: str, cost: str, target: Any, back: Any =
         s = s.copy()
         s.tap(str(by.id))
     paid = _ability_pays(s, cost, name) if by is None or by.is_creature else \
-        [(p, _after(s, p)) for p in _pays(s, cost, keeps=("",), ability=True)]
+        [(p, _after(s, p)) for p in _pays(s, cost, keeps=("",), ability=True, exclude=_ability_only(s)) or _pays(s, cost, keeps=("",), ability=True)]
     out = []
     for p, t in paid[:1]:
         if back is not None:

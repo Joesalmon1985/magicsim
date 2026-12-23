@@ -106,8 +106,14 @@ def test_r4_deafening_silence_stops_the_witness_loop_from_being_planned():
     for key in ("e665-328", "e665-696"):
         row, d = _decide(key)
         rec = _plan(d)
-        assert "Deafening Silence" in rec.get("plan", ""), rec
-        assert "abandoned" not in rec and rec.get("line") is None, rec
+        if "next turn: oboro_talon_cradle" in rec.get("text", ""):
+            # since round 13: Vibrance finds Minamo, which untaps Gaea's Cradle, and Oboro's loop (abilities only) runs next turn;
+            # Snap is the one noncreature spell of this turn
+            this = rec["text"].split("[next turn")[0]
+            assert this.count("snap Snap") == 1 and not any(n in this for n in ("tutor Chord", "tutor Finale", "tutor Sylvan")), rec
+        else:
+            assert "Deafening Silence" in rec.get("plan", ""), rec
+        assert "abandoned" not in rec and not rec.get("line"), rec
     assert ROWS["e665-696"]["decision"]["choice"] == _legal(ROWS["e665-696"], "Sokenzan, Crucible of Defiance")
 
 

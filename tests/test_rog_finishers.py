@@ -194,3 +194,35 @@ def test_creature_mana_comes_before_thrasios(monkeypatch):
     q.player_name, q.seq = "RogThras", 0
     d = ag.decide(q)
     assert _name(x, d) == "Enduring Vitality", d.rationale
+
+
+# ---- a land that untaps Gaea's Cradle, found by the turn's own tutor (round 13 ia-fresh-06) -----------------------------------
+
+def _edited(key, edit):
+    import copy
+    x = copy.deepcopy(ROWS[key][0])
+    edit(x, next(s for s in x["observation"]["board"] if s.get("is_you")))
+    ag = CsiPlayer(config=AgentConfig.load("configs/agents/csi-001-basic-goldfish.toml"))
+    cmd, dl = deck_lines("rogthras")
+    ag.on_game_start(SeatInfo(game_id="t", seat=x["seat"], name="RogThras", commander=" + ".join(cmd), decklist=dl))
+    q = _replay(x)
+    q.player_name, q.seq = "RogThras", 0
+    return ag.decide(q).rationale
+
+
+def test_a_searched_land_untaps_cradle_and_the_engine_runs_this_turn():
+    """Cradle pays Enduring Vitality; Sylvan Scrying, Deserted Temple, four from Cradle for Squirrel Girl, and four left: Shang-Chi's
+    two were kept for her ability."""
+    name, d = play("r13-ia-fresh-06-149")[0]
+    assert name == "Enduring Vitality" and "sets up an engine that runs this turn" in d.rationale, d.rationale
+    assert "Sylvan Scrying -> Deserted Temple" in d.rationale
+
+
+def test_no_engine_this_turn_without_the_land_drop_or_the_land():
+    def dropped(x, me):
+        x["observation"]["land_drops_used"] = 1
+
+    def gone(x, me):
+        me["graveyard"] += [{"name": n, "id": n} for n in ("Deserted Temple", "Minamo, School at Water's Edge")]
+    for edit in (dropped, gone):
+        assert "runs this turn" not in _edited("r13-ia-fresh-06-149", edit)
