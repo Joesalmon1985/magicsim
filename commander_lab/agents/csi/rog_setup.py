@@ -290,8 +290,8 @@ def _pays(q: Any, cost: str, **kw: Any) -> list:
 def _followed(q: Any, cost: str, x: int, p: Any, **kw: Any) -> Any:
     """``p`` as the bridge carries it out: it taps one entry at a time and stops once the cost is paid. What makes only colourless
     mana goes first, or Gaea's Cradle pays {1}{G}{G} alone and Sol Ring behind it is never tapped (tr-tryrog-17 fresh-09: a {G} short
-    three moves later). A tap that is still not reached is no part of the payment."""
-    if len(p.taps) < 2 or len(p.taps) != len(p.entries) or any(s.cost.total for s, _c in p.taps):
+    three moves later). A tap that is still not reached is no part of the payment. The payer's own ``order`` reaches them all."""
+    if p.order or len(p.taps) < 2 or len(p.taps) != len(p.entries) or any(s.cost.total for s, _c in p.taps):
         return p
     colours, items = list(p.colours), []
     for (src, c), entry in zip(p.taps, p.entries):

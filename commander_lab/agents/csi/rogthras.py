@@ -547,11 +547,19 @@ def _set_stuck_aside(mem: dict[str, Any], b: Board) -> None:
 def fed(p: Any) -> tuple[list[str], list[str], list[str]]:
     """(pool words, tap entries, colour answers) of a shared payment in the order the bridge can follow: it pays a filter land's own
     {1} with the next entry of the plan, so what feeds it stands right after it, colourless first (bench r11rog rs03: Talon Gates
-    was fed with Dryad Arbor's green, Sol Ring was left for Vibrance's {R/G}, and the cast was undone)."""
-    words, items, colours = list(p.words), [], list(p.colours)
-    for (src, _c), entry in zip(p.taps, p.entries):
-        items.append((src, entry, [colours.pop(0)] if src.prompt and colours else []))
-    if colours or len(items) != len(p.entries) or not any(src.cost.total for src, _e, _c in items):
+    was fed with Dryad Arbor's green, Sol Ring was left for Vibrance's {R/G}, and the cast was undone).
+
+    The payer's own ``order`` stands where it gives one: the engine spends each tap on what is still owed at once, so in another order
+    the mana kept for a later spell is gone (Gaea's Cradle named before Sol Ring pays {1}{G}{G} alone and leaves no green). Only a filter
+    beside mana for legendary spells is put in order here: that mana feeds no filter."""
+    if p.order and not (any(s.cost.total for s, _c in p.taps) and any(s.spend == "legendary" for s, _c in p.taps)):
+        n = next((i for i, e in enumerate(p.order) if e not in POOL_WORDS.values()), len(p.order))
+        return list(p.order[:n]), list(p.order[n:]), list(p.colours)
+    from .resources import _asked
+    words, items = list(p.words), []
+    for (src, c), entry in zip(p.taps, p.entries):
+        items.append((src, entry, [_asked(src, c)] if src.prompt else []))
+    if len(items) != len(p.entries) or not any(src.cost.total for src, _e, _c in items):
         return list(p.words), list(p.entries), list(p.colours)
     plain = [it for it in items if not it[0].cost.total]
     out: list = []
