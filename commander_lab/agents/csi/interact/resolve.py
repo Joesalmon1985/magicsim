@@ -129,6 +129,15 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found)
 
 
+FINISH = 2.0                     # the pressure of a win on the turn under way
+DOUBT = 1 / 3                    # that a line read as won without the spell is not (a judgement, not measured: engines in play often stood for turns)
+
+
+def one_turn(rules: tuple[str, ...]) -> bool:
+    """A permanent that is gone at the end of the turn (Underworld Breach): it is cast to win on this one."""
+    return any(re.search(r"at the beginning of the (?:next )?end step, sacrifice \{this\}", str(r).lower()) for r in rules)
+
+
 def draws_later(name: str, catalogue: Any) -> bool:
     """A permanent whose cards come with later events (Rhystic Study, Necropotence), not as it enters."""
     card = (catalogue.get(name) if catalogue is not None else None) or {}
@@ -147,6 +156,7 @@ class Worth:
     before: float                # and if it does not
     line: str = ""
     missing: tuple[str, ...] = ()        # the pieces that line still needs once it resolves
+    finish: bool = False                 # it is what its caster means to win with this turn, whatever the clock says of the rest
 
 
 def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False, shown: Any = None,
@@ -181,4 +191,10 @@ def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = 
     back = no.turns - yes.turns
     if not yes.turns < 0 <= no.turns:
         gain *= min(1.0, max(0.0, back) / SET_BACK)
+    card = (catalogue.get(name) if catalogue is not None else None) or {}
+    if raw is not None and yes.turns < 0 and no.turns < 0 and not no.missing and fires:
+        # the clock says they win without it, and still they cast the spell that finds or pays for the win
+        return Worth(round(max(gain, DOUBT * FINISH), 3), yes.turns, no.turns, yes.line, yes.missing, True)
+    if raw is not None and no.turns >= 0 and one_turn(tuple(card.get("rules") or ())):
+        return Worth(round(max(gain, (1 - DOUBT) * FINISH - no.pressure), 3), min(yes.turns, -DOUBT), no.turns, yes.line, yes.missing, True)
     return Worth(round(gain, 3), yes.turns, no.turns, yes.line, yes.missing)

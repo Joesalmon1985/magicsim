@@ -260,6 +260,11 @@ def test_b4_unchanged_pact_is_still_cast_when_the_upkeep_cost_can_be_paid():
     # doctored: the same row with five more untapped Islands, so {3}{U}{U} is payable next upkeep
     r = _with_untapped_blue_sources(_row("pact-a67a-140"))
     c, d = _decide(r)
+    assert _label(c) != "Pact of Negation", d.rationale       # Underworld Breach is out with 19 cards in the graveyard: Oracle comes straight back
+    r = _with_untapped_blue_sources(_row("pact-a67a-140"))
+    for b in r["observation"]["board"]:
+        b["battlefield"] = [p for p in b["battlefield"] if p["name"] != "Underworld Breach"]
+    c, d = _decide(r)
     assert _label(c) == "Pact of Negation", d.rationale
 
 

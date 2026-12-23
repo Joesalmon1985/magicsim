@@ -90,7 +90,10 @@ it takes the mana or finds a card; with an outlet there, another such spell is w
 the line still needs could be stopped with it: to a third when the caster wins this turn and would not without the spell, else by the chance such a clock comes true.
 Pact of Negation goes to such a spell when our upkeep pays for it. A commander counts only by what casting it again costs.
 An opposing counter aimed at an answer, ours or another player's, is worth what the spell it guards is worth, and a redirect may take it.
-Subtlety and Ertai are among the counters. Removal strikes on the turn an opponent wins, once every piece of the line is there and no
+Subtlety and Ertai are among the counters. When the clock says they win without the spell as well, and still they cast the one that
+finds or pays for a win, the answer goes there for the doubt about our reading: it has no later use. A permanent that is gone at the
+end of the turn (Underworld Breach) is cast to win on it, and valued so. With Breach in play a countered spell comes back, so only an
+answer that exiles it, or a graveyard without three other cards, is worth one. Removal strikes on the turn an opponent wins, once every piece of the line is there and no
 other answer stands, in answer to the first thing they do with it, at the piece without which they do not win this turn; if they can
 cast that piece again, or have another way, it waits.
 

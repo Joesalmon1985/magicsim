@@ -7,6 +7,7 @@ a win of ours under way ``Protection.protect_win``'s: both go before this. Every
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -15,14 +16,16 @@ from ..cardfacts import COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
 from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
-from . import clock
+from . import clock, tonight
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, price, tax_share
 from .hold import upkeep_payable
+from .lines import read
 from .resolve import worth
 
 KEEP = "keep an answer"
 WINS_NOW = 1 / 3                 # of an answer's later use when a spell wins this turn unless it is stopped: two of three such did
+ESCAPE = 3                       # other cards a spell cast from the graveyard under Underworld Breach exiles
 LATER = 0.25                     # of the nearest other opponent's pressure: what our last answer is kept for
 
 
@@ -36,6 +39,7 @@ class Case:
     turns: float = 99.0          # its caster's clock once it resolves
     before: float = 99.0         # and if it does not
     missing: tuple[str, ...] = ()     # the pieces the caster's line still needs then
+    finish: bool = False         # its caster means to win with it this turn
     now: bool = False            # the caster's own turn runs: below 0 it wins this turn
     frees: bool = False          # an opposing answer: stopping it lets another answer through to the spell it guards
 
@@ -91,7 +95,7 @@ class Countering:
         board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
         raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
         w = worth(opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp))
-        return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, now=raw is not None)
+        return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, finish=w.finish, now=raw is not None)
 
     def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: bool) -> Case | None:
         """``stack[i]`` is an opposing answer to an answer: what it guards is an opposing spell, and worth what that spell is."""
@@ -124,11 +128,29 @@ class Countering:
         pact = next((c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT), None)
         return out + [(pact, PACT, "pact")] if pact is not None and upkeep_payable(self.player, ctx) else out
 
+    def comes_back(self, ctx: Any, name: str, case: Case) -> bool:
+        """Its caster can cast it again at once from the graveyard (Underworld Breach in play): the mana for it is left, three other cards are
+        there to exile, or will be, and the answer does not exile the spell."""
+        opp = next((o for o in ctx.view.opponents if o.name == (case.item.get("controller") or case.item.get("owner"))), None)
+        if case.ours or opp is None or not any("escape" in read(tuple(p.rules or (p.card or {}).get("rules") or ())).jobs for p in opp.battlefield) \
+                or re.search(r"exile (?:it instead|any number of target spells|target spell)", self._rules(ctx, name).lower()):
+            return False
+        card = (ctx.catalogue.get(str(case.item.get("name"))) if ctx.catalogue is not None else None) or {}
+        raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
+        seat = clock.seat_of(opp, ctx.catalogue, self.commanders().get(opp.name, ()), taken=clock.away(ctx.view, opp))
+        if tonight.mana_left(seat, tonight.tonight_of(opp, seat, raw)) < int(card.get("mana_value") or 0):
+            return False
+        mills = sum(1 for it in ctx.view.stack or [] if it is not case.item and not it.get("ability_text") and (it.get("controller") or it.get("owner")) == opp.name
+                    and re.search(r"\bmills? ", self._rules(ctx, str(it.get("name"))).lower()))
+        return len(opp.graveyard or []) + ESCAPE * mills >= ESCAPE
+
     @staticmethod
     def later(ctx: Any, name: str, case: Case) -> float:
         """The part of an answer's price that is left when this spell may be its last use: nothing the line still needs could be
         stopped with it, and its caster wins this turn, or on its next as often as such clocks do. A caster who wins this
-        turn without the spell as well is not stopped by the answer, so all of the price stays."""
+        turn without the spell as well is not stopped by the answer, so all of the price stays, but for the spell they finish with."""
+        if case.finish:
+            return WINS_NOW
         if case.ours or case.now and case.before < 0 or case.turns >= clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing):
             return 1.0
         return WINS_NOW if case.now and case.turns < 0 else 1.0 - clock.chance(case.turns)
@@ -149,6 +171,7 @@ class Countering:
         for case in cases:
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
                     for i, (c, cn, how) in enumerate(self._options(ctx, case.item)) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
+            opts = [o for o in opts if not self.comes_back(ctx, o[3], case)]
             if not opts:
                 continue
             cost, _i, c, cn, how = min(opts, key=lambda o: o[:2])
@@ -169,5 +192,7 @@ class Countering:
             ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, name)
             offered.remove(c)
             break
-        return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: {best or 'nothing here needs an answer'}", purpose=KEEP, csi_level=6)
+        useless = {_name(c) for c in offered if cases and all(self.comes_back(ctx, _name(c), case) for case in cases)}
+        return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: " + ("they cast it again from the graveyard" if _name(c) in useless else best
+                                or "nothing here needs an answer"), purpose=KEEP, csi_level=2 if _name(c) in useless else 6)
                       for c in offered if _name(c) not in COUNTER_BODIES]            # one may be cast as the creature it is

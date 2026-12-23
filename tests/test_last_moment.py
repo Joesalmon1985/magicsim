@@ -51,10 +51,11 @@ def test_the_spell_an_endless_engine_wins_with_is_worth_a_turn():
     assert w.turns == -1.0 < w.before and w.gain > 0.5
 
 
-def test_a_spell_beside_the_outlet_is_worth_nothing():
-    """Near miss: the engine wins without this spell, or the spell does nothing with the mana."""
+def test_a_spell_beside_the_outlet_is_worth_little():
+    """Near miss: the engine wins without this spell, which counts only for the doubt about that; or the spell does nothing with the mana."""
     outlet = [*ENGINE, *LANDS, "Thrasios, Triton Hero"]
-    assert gain("RogThras", outlet, "Finale of Devastation", pool=6).gain == 0
+    w = gain("RogThras", outlet, "Finale of Devastation", pool=6)
+    assert w.finish and w.gain < 0.3 * gain("Kinnan", [*ENGINE, *LANDS], "Finale of Devastation", pool=6).gain
     assert gain("Kinnan", [*ENGINE, *LANDS], "Llanowar Elves", pool=6).gain == 0
 
 
@@ -169,3 +170,39 @@ def test_no_removal_in_a_goldfish_game():
     part, ctx = turn_of("RogThras", {"RogThras": READY}, [], ["Chain of Vapor"])
     part.player.goldfish = True
     assert part.strike(ctx) == [] and part.counter_by_clock(ctx) == []
+
+
+# ---- what the object does is read before it resolves -------------------------------------------------------------------------
+SQUIRRELS = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu", *LANDS]
+
+
+def test_the_spell_they_finish_with_is_answered_though_the_clock_calls_the_line_won(monkeypatch):
+    """tr-r14 ia-fresh-03 Kinnan 272: a free Mindbreak Trap passed on the Finale that gave the squirrels haste, worth 0.00."""
+    boards = {"RogThras": SQUIRRELS}
+    finale, elf = [item("RogThras", "Finale of Devastation")], [item("RogThras", "Llanowar Elves")]
+    assert [n for n, _l, _t in picked(*turn_of("RogThras", boards, finale, ["Mindbreak Trap"], monkey=monkeypatch))] == ["Mindbreak Trap"]
+    assert picked(*turn_of("RogThras", boards, elf, ["Mindbreak Trap"], monkey=monkeypatch)) == []             # not a spell one finishes with
+    assert picked(*turn_of("Sisay", {**boards, "Sisay": LANDS}, finale, ["Pact of Negation"], monkey=monkeypatch, payable=False)) == []
+
+
+def test_breach_is_cast_to_win_this_turn(monkeypatch):
+    """tr-r14c fresh-02 Kinnan 87: Pact of Negation passed on Underworld Breach (0.55) and went to a Brain Freeze under it."""
+    boards = {"BlueFarm": [*LANDS, "Mana Vault"]}
+    breach, study = [item("BlueFarm", "Underworld Breach")], [item("BlueFarm", "Rhystic Study")]
+    assert picked(*turn_of("BlueFarm", boards, breach, ["Pact of Negation"], monkey=monkeypatch)) == [("Pact of Negation", 2, "Underworld Breach")]
+    assert picked(*turn_of("BlueFarm", boards, study, ["Pact of Negation"], monkey=monkeypatch)) == []          # it stays: no win this turn
+
+
+def test_a_spell_that_comes_back_is_not_countered_unless_it_is_exiled():
+    from commander_lab.agents.csi.interact.counters import Case
+
+    def back(answer, yard, stack, board=("Underworld Breach",), tapped=False):
+        part, ctx = turn_of("BlueFarm", {"BlueFarm": [*board, *LANDS]}, stack, [answer])
+        for p in ctx.view.opponents[0].battlefield:
+            p.tapped = tapped
+        ctx.view.opponents[0].graveyard = [{"name": n} for n in yard]
+        return part.comes_back(ctx, answer, Case(stack[0], 1.0, ""))
+    freeze, yard = item("BlueFarm", "Brain Freeze"), ["Imperial Seal", "Polluted Delta", "Ponder"]
+    assert back("Pact of Negation", yard, [freeze]) and not back("Mindbreak Trap", yard, [freeze])
+    assert not back("Pact of Negation", yard[:2], [freeze]) and back("Pact of Negation", yard[:2], [freeze, dict(freeze)])      # a copy mills three
+    assert not back("Pact of Negation", yard, [freeze], board=()) and not back("Pact of Negation", yard, [freeze], tapped=True)      # no mana left for it
