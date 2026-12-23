@@ -1957,6 +1957,12 @@ def _clear_the_way(pos: Pos) -> list[tuple[Step, Pos]]:
                     q._src = None
                 _reread(q)
                 return [(st, q)]
+        if not trigger and pos.inf:             # the creature whose trigger does it is still in hand, with another spell to set it off
+            for n in sorted(n for n in set(pos.hand) if M.spell_bounce(pos.card(n).get("rules"))):
+                if any(s != n for s in _return_spells(pos)):
+                    got = _permanent(pos, n)[:1]
+                    if got:
+                        return got
     return []
 
 

@@ -1,0 +1,26 @@
+line = "win_exec"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Orcish Bowmasters across the table: Hullbreaker Horror returns them to hand before the deck is drawn"
+[position.Kinnan]
+life = 33
+hand = ["Delighted Halfling", "Hullbreaker Horror", "Mirrormade", "Misdirection", "Scalding Tarn", "Shifting Woodland"]
+battlefield = ["Basalt Monolith", "Breeding Pool", "Fellwar Stone", "Hedge Maze", "Kinnan, Bonder Prodigy", "Mana Confluence", "Seedborn Muse", "Treasure Vault"]
+tapped = ["Breeding Pool", "Hedge Maze"]
+graveyard = ["Boseiju, Who Endures", "Drift of Phantasms", "Flooded Strand", "Mindbreak Trap"]
+[position.BlueFarm]
+life = 32
+battlefield = ["Badlands", "Esper Sentinel", "Mana Confluence", "Memnite", "Orcish Bowmasters", "Scrubland", "Tataru Taru", "Tymna the Weaver", "Volcanic Island"]
+tapped = ["Badlands", "Esper Sentinel", "Mana Confluence", "Memnite", "Orcish Bowmasters", "Scrubland", "Volcanic Island"]
+graveyard = ["Arid Mesa", "Delney, Streetwise Lookout", "Demonic Tutor", "Final Fortune", "Force of Negation", "Lotus Petal", "Scalding Tarn", "Watery Grave", "Windswept Heath"]
+[position.RogThras]
+life = 33
+battlefield = ["Ancient Tomb", "Breeding Pool", "Earthcraft", "Otawara, Soaring City", "Rograkh, Son of Rohgahh", "Memnite", "The Unbeatable Squirrel Girl", "Thrasios, Triton Hero", "Tropical Island"]
+tapped = ["Ancient Tomb", "Breeding Pool", "Otawara, Soaring City", "Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Tropical Island"]
+graveyard = ["Polluted Delta"]
+[position.Sisay]
+life = 32
+battlefield = ["Bayou", "Command Tower", "Tataru Taru", "Tyvar, Jubilant Brawler"]
+tapped = ["Bayou", "Command Tower"]
+graveyard = ["Demonic Tutor", "Legolas's Quick Reflexes", "Noble Hierarch", "Pact of Negation", "Polluted Delta"]
