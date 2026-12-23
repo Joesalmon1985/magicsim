@@ -13,8 +13,9 @@ master controller that balances which aspect is in charge at any point.
   line, progress, the rest. Each decision's record (`plan["controller"]`) holds every proposal and why the others were not taken.
 * The interaction part is the package `csi/interact/`. The other parts reach it only through the questions of `csi/port.py`, whose
   default answers are "nothing" (`tests/test_interact_separate.py`).
-* The reference advisers' interaction (stack, removal, targeting) still scores beside ours at the lowest level. It is switched off
-  group by group as ours takes over; aiming is ours where the clock names a target.
+* The reference advisers' interaction (removal, targeting) still scores beside ours at the lowest level. It is switched off group by
+  group as ours takes over; aiming is ours where the clock names a target. The stack adviser is off in interactive games
+  (`port.replaces`): `counters.py` and `protect.py` answer its question.
 
 | Module | Does |
 |---|---|

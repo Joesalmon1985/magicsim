@@ -47,6 +47,10 @@ class NoInteraction:
         """The target of our removal, bounce, theft or damage where no win names it."""
         return []
 
+    def replaces(self) -> frozenset:
+        """The general advisers whose question this part answers itself: they are not asked."""
+        return frozenset()
+
     # -- what the pilot itself asks
     def castable_answers(self, ctx: Any, item: dict, win_this_turn: bool) -> list[str]:
         """The answers to an opposing stack item we can cast now, best first."""

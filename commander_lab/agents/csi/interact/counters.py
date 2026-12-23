@@ -34,6 +34,10 @@ class Case:
 
 
 class Countering:
+    def replaces(self) -> frozenset:
+        """The stack adviser counters by a fixed danger for each card; counter_by_clock and protect_win answer the same question."""
+        return frozenset() if self.player.goldfish else frozenset({"stack"})
+
     def _our_seat(self, ctx: Any) -> clock.Seat:
         me = ctx.view.me
         return replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand))

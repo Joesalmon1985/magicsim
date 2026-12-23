@@ -402,7 +402,8 @@ class CsiPlayer(CompetitivePlayer):
             plan_event = "; ".join(x for x in (plan_event, started) if x)
         recs: list[Recommendation] = []
         bulk = len(ctx.choices) > BULK
-        for sp in ([] if plan_rec is not None else self.specialists):
+        silent = self.csi.interact.replaces()
+        for sp in ([] if plan_rec is not None else [x for x in self.specialists if x.id not in silent]):
             if bulk and sp.id in ("sequencing", "csi") and kind not in ("attackers", "attack_target"):
                 continue            # (a 500-token army is a bulk prompt, and the lethal split needs the csi specialist)
             try:
