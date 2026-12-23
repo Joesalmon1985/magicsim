@@ -38,6 +38,7 @@ import itertools
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from itertools import product
 from typing import Any, Callable, Iterable
 
@@ -641,10 +642,10 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
     pool0 = Counter({k: int(v) for k, v in (pool or {}).items() if v and k in POOL_WORDS})
     fresh0 = Counter({k: int(v) for k, v in (fresh or {}).items() if v and k in POOL_WORDS})
     pool0.update(fresh0)
-    if not unb:                         # more than every permanent tapped once can make: no assignment needs trying
+    if not unb:                         # more than every permanent tapped once can add: no assignment needs trying
         most: dict[str, int] = {}
         for s in srcs:
-            most[s.key] = max(most.get(s.key, 0), s.amount)
+            most[s.key] = max(most.get(s.key, 0), s.amount - s.cost.total)
         if sum(most.values()) + sum(pool0.values()) < c.total + sum(k.total for k in keeps):
             return None
     nodes = [0]
@@ -1107,12 +1108,14 @@ def _surplus_order(c: Cost, words: Counter, taps: list, left: Counter,
     (tr-r13 fresh-05: Birds of Paradise named before Grim Monolith left three colourless, and Fabricate had no blue). [] when the
     order written already does it. When none does: one whose rest is ``good`` (pays what is kept), and the most of ``left``, colours
     before colourless. None when a tap's mana is more than this can tell."""
+    first = sorted(range(len(taps)), key=lambda i: taps[i][0].sac)         # as plan_of writes them
     made = []
-    for s, col in taps:
-        if any(len(u) > 1 for u in s.units) and not s.one and len(s.units) > 1:
+    for i in first:
+        s, col = taps[i]
+        if len(s.units) > 1 and not s.one and any(len(u) > 1 for u in s.units):
             return None
-        got = [col if col in u else "G" if "G" in u else "C" if "C" in u else sorted(u)[0] for u in s.units]
-        made.append(got + got[:1] * bool(s.extra))
+        got = [col if col in u else "G" if "G" in u else "C" if "C" in u else min(u) for u in s.units]
+        made.append("".join(got + got[:1] * bool(s.extra)))
     pips, generic = list(c.pips), c.generic
     for col, n in words.items():
         for _ in range(n):
@@ -1121,40 +1124,48 @@ def _surplus_order(c: Cost, words: Counter, taps: list, left: Counter,
                 pips.remove(p)
             else:
                 generic -= 1
-
-    def after(seq: Iterable[int]) -> Counter | None:
-        owed, gen, pool = list(pips), generic, Counter()
-        for i in seq:
-            pool.update(made[i])
-            for p in list(owed):
-                m = next((m for m in sorted(p) if pool[m] > 0), None)
-                if m is not None:
-                    pool[m] -= 1
-                    owed.remove(p)
-            for m in "CBUWGR":                                             # ManaCostImpl.assignGeneric
-                k = min(gen, pool[m])
-                pool[m] -= k
-                gen -= k
-        return +pool if not owed and gen <= 0 else None
-
-    first = sorted(range(len(taps)), key=lambda i: taps[i][0].sac)         # as plan_of writes them
-    now = after(first)
-    if now is None:
-        return None
-    if now == left:
-        return [], left
+    rests = _rests(tuple(made), tuple("".join(sorted(p)) for p in pips), generic)
+    if not rests or rests[0][0] != tuple(range(len(first))):
+        return None                         # the order written pays nothing here: more than this can tell
+    want = "".join(m * left[m] for m in sorted(left) if left[m] > 0)
+    for seq, rest in rests:
+        if rest == want:
+            return ([first[i] for i in seq] if seq != rests[0][0] else []), left
     best: tuple = ()
-    for n, seq in enumerate(itertools.permutations(first) if len(taps) <= 5 else (first, sorted(first, key=lambda i: set(made[i]) != {"C"}))):
-        rest = after(seq)
-        if rest == left:
-            return list(seq), left
-        if rest is None:
-            continue
-        both = rest & left
-        rank = (good is None or good(rest), sum(both.values()) - both["C"], sum(rest.values()) - rest["C"], -n)
+    for n, (seq, rest) in enumerate(rests):
+        got = Counter(rest)
+        both = got & left
+        rank = (good is None or good(got), sum(both.values()) - both["C"], len(rest) - got["C"], -n)
         if not best or rank > best[0]:
-            best = (rank, list(seq), rest)
-    return (best[1] if best[1] != first else []), best[2]                  # the later steps are promised only what is left in fact
+            best = (rank, seq, got)
+    return ([first[i] for i in best[1]] if best[1] != rests[0][0] else []), best[2]     # the later steps are promised only what is left
+
+
+@lru_cache(maxsize=65536)
+def _rests(made: tuple, pips: tuple, generic: int) -> tuple:
+    """Each different rest that some order of these taps leaves, with the first order that leaves it: the order given comes first,
+    if it pays. ``made``: the mana of each tap; pips and rests as sorted letters."""
+    n = len(made)
+    orders = itertools.permutations(range(n)) if n <= 5 else (tuple(range(n)), tuple(sorted(range(n), key=lambda i: set(made[i]) != {"C"})))
+    out: dict[str, tuple] = {}
+    for seq in orders:
+        owed, gen, pool = list(pips), generic, ""
+        for i in seq:
+            pool += made[i]
+            for p in list(owed):
+                m = next((m for m in p if m in pool), None)
+                if m is not None:
+                    pool = pool.replace(m, "", 1)
+                    owed.remove(p)
+            for m in "CBUWGR" if gen > 0 else "":                          # ManaCostImpl.assignGeneric
+                k = min(gen, pool.count(m))
+                pool = pool.replace(m, "", k) if k else pool
+                gen -= k
+        if not owed and gen <= 0:
+            out.setdefault("".join(sorted(pool)), seq)
+        elif not out:
+            return ()
+    return tuple((seq, rest) for rest, seq in out.items())
 
 
 def payable(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None = None, **kw: Any) -> bool:

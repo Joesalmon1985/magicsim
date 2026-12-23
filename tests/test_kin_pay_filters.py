@@ -206,3 +206,14 @@ def test_a_spell_returns_what_stops_us_from_drawing_the_library():
     assert not any(clear for _k, _n, clear in route(up, ["Spellskite"], []))                   # nothing hurts: drawn at once
     assert route(up, [], ["Orcish Bowmasters"]) is None                                        # no spell to set the trigger off
     assert ("dig", KINNAN, False) in route(up[:-1], ["Spellskite"], ["Orcish Bowmasters"])      # the dig finds the Horror first
+
+
+def test_mana_that_a_filter_costs_is_not_counted_twice(monkeypatch):
+    """Too little mana once each filter has paid for itself: refused without a search, and one more land pays."""
+    def srcs(lands):
+        out = [R.Source(id="signet", entry="signet", units=(frozenset("G"), frozenset("U")), cost=R.parse("{1}"), name="Simic Signet")]
+        return out + [R.Source(id=f"i{i}", entry=f"i{i}", units=(frozenset("U"),), name="Island") for i in range(lands)]
+    assert R.pay("{3}{U}", srcs(3)) is not None
+    looks = []
+    monkeypatch.setattr(R, "fits", lambda *a, **k: looks.append(a) or True)
+    assert R.pay("{3}{U}", srcs(2)) is None and not looks
