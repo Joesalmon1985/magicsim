@@ -312,7 +312,55 @@ def asks_last(ctx: Any, plan: str) -> str:
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair`` with the colour-asking sources last."""
     plan = _repair(ctx, st, action, plan)
-    return asks_last(ctx, plan) if plan else plan
+    return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
+
+
+CAST_CHOICE = re.compile(r"\bwhenever you cast\b.*\bchoose\b", re.I | re.S)
+
+
+def own_index(ctx: Any, action: dict[str, Any], plan: str) -> str:
+    """``plan`` for a spell without the ability index of its last tap, when the engine will not ask that source which ability it is
+    and a "whenever you cast ... choose" trigger of ours asks next. The bridge holds the index until a question comes and would answer
+    the trigger's mode with it: Hullbreaker Horror's "Done", and nothing comes back. The engine (ManaUtil.tryToAutoPay) asks nothing when the
+    permanent has one mana ability, or plain ones of which exactly one makes a colour still owed, or none does and generic is
+    owed. Where it does ask, or we cannot tell, the index stays: it answers its own question."""
+    from . import resources
+    head, _, last = plan.rpartition(",")
+    sid, _, idx = last.partition(":")
+    if not idx.isdigit() or idx == "0" or not any(CAST_CHOICE.search(str(r)) for p in ctx.view.me.battlefield for r in p.rules or []):
+        return plan
+    sent = spell_sent(ctx, action)
+    if sent is None:
+        return plan
+    have = resources.read(ctx, hand=True, relic=True)
+    ways = [s for s in have if s.id == sid]
+    perm = next((p for p in ctx.view.me.battlefield if str(p.id) == sid), None)
+    lines = resources.mana_lines(perm.rules or []) if perm is not None else []
+    if sum('"' not in x.split(":", 1)[0] for x in lines) != 1:             # quoted: granted to others, not its own (Enduring Vitality)
+        mine = next((s for s in ways if s.entry == last), None)
+        if mine is None or len(ways) != len(lines) or any(s.cost.total or s.sac or s.spend or s.prompt or s.crew is not None or len(s.colours) != 1 for s in ways):
+            return plan
+        c = parse_cost(sent[1])
+        if c.x or c.phyrexian or not c.total:
+            return plan
+        k = resources.parse(sent[1])
+        by = {s.entry: s for s in have}
+        by.update({s.id: s for s in have if s.index == 0 and s.id not in by})
+        owed, generic = list(k.pips), k.generic
+        for e in head.split(",") if head else []:
+            units = [frozenset(e)] if e in resources.POOL_WORDS else list(by[e].units) if e in by and not by[e].cost.total else None
+            if units is None or any(len(u) != 1 for u in units) or e in by and by[e].extra:
+                return plan
+            for u in units:
+                pip = next((p for p in owed if u & p), None)
+                if pip is not None:
+                    owed.remove(pip)
+                else:
+                    generic -= 1
+        if len({s.colours for s in ways if any(s.colours & p for p in owed)}) > 1 or not owed and generic <= 0 or \
+                owed and generic <= 0 and not any(mine.colours & p for p in owed):
+            return plan
+    return ",".join(x for x in (head, sid) if x)
 
 
 def _repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
