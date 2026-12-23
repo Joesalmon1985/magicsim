@@ -4045,6 +4045,8 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
             if lk.get("agent"):
                 continue                # Opposition Agent: its controller takes what our search finds
             tut_acts = []
+            if pc == "basic land" and not basic_worth_a_search(b):
+                continue
             for tname, t in tutors.items():
                 if tname not in b.hand:
                     continue
@@ -4073,6 +4075,12 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
         d.score = (d.eta, -line.priority)
         out.append(d)
     return sorted(out, key=lambda d: d.score)
+
+
+def basic_worth_a_search(b: Board) -> bool:
+    """A tutor is spent on the basic Forest only with Earthcraft in play, whose creatures untap it. Before that a fetch land or a draw
+    brings one in time, and the same search finds Gaea's Cradle or Talon Gates."""
+    return b.has(EARTHCRAFT)
 
 
 def _hop_acts(b: Board, line: Line, pc: str, tutors: dict, offer) -> list[tuple]:
@@ -4207,7 +4215,7 @@ def _estimate(b: Board, line: Line, d: Distance, tutors: dict, acts: list[tuple]
             continue
         lib = [c for c in cards if c in b.library]
         o = []
-        if not lk.get("agent"):
+        if not lk.get("agent") and (pc != "basic land" or basic_worth_a_search(b)):
             for tname, t in tutors.items():
                 if tname not in b.hand or (tname == FINALE and len(d.missing) > 1):
                     continue
@@ -4554,6 +4562,13 @@ def target_line(b: Board, prev: str = "") -> Distance | None:
     return pick
 
 
+def side_cub(b: Board, target: str) -> bool:
+    """A Green Sun's Zenith that serves no line of this turn takes Badgermole Cub, not a piece of the same cost whose line still waits
+    for others: from now on each creature that taps for mana makes one more, and its land does at once."""
+    cub = "Badgermole Cub"
+    return target != cub and cub in b.library and not b.has(cub) and _is_creature(b, target) and _mv(b, target) == _mv(b, cub)
+
+
 def crop_gives(b: Board, target: str) -> str | None:
     """The land Crop Rotation should give up for ``target``, or None while it is better held: never the only source of a colour the
     hand asks for (round 10 fresh-07 and round 11 fresh-09 gave up Tropical Island for Talon Gates and cast nothing for two turns),
@@ -4800,6 +4815,8 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             if side:
                 a = side[0]
                 kind, card, piece, c, p, target = a[0], a[1], a[2], a[3], a[4], a[6]
+                if card == GSZ and side_cub(b, target):
+                    target, a = "Badgermole Cub", a[:6] + ("Badgermole Cub",)
                 mem["tutor"] = {"by": card, "want": [target] + [x for x in table()[0][d2.line].slot_cards(piece)
                                                                  if x != target], "line": d2.line, "turn": ctx.view.turn}
                 if card in X_TUTORS:
@@ -4904,6 +4921,9 @@ def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):
     ds = distances(b)
     if not any(d.missing or d.deficit for d in ds):
         return None
+    lands = land_search(b, names, ds)
+    if lands is not None:
+        return lands
     lines, tutors = table()
     prev = mem.get("target", "")
     now = target_line(b, prev)              # the line the planner develops on this board (its tie rules applied)
@@ -4937,6 +4957,30 @@ def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):
     d2 = target_line(b2, prev)
     d = next(x for x in ds if x.line == d2.line)
     return card, f"{d.line} (estimate {d.eta} -> {d2.eta}): find {card}", d
+
+
+def land_search(b: Board, names: Any, ds: list):
+    """What a search takes towards Gaea's Cradle while we have none, or None. One that finds any land takes the Cradle before Talon
+    Gates and before a basic: it makes mana from now on and serves two lines. One that finds a card (Spellseeker) takes the land search
+    itself when three creatures wait that nothing taps for mana yet (with Enduring Vitality out the mana is there, and a piece wins
+    sooner): Crop Rotation while a land can be given up for it, else Sylvan Scrying.
+    (card, why, Distance)"""
+    if CRADLE not in b.library or b.has(CRADLE) or CRADLE in b.hand:
+        return None
+    d = next((x for x in ds if CRADLE in x.missing), None)
+    if d is None:
+        return None
+    if CRADLE in names:
+        if EARTHCRAFT in b.bf and "Forest" in names and earth_basic(b) is None:
+            return None                     # Earthcraft waits for its basic: the estimate decides
+        return CRADLE, f"{d.line}: find Gaea's Cradle (mana for each of our creatures)", d
+    held = {n for n, t in table()[1].items() if n in b.hand and n not in (GAMBLE, FINALE) and tutor_finds(t, CRADLE, b.catalogue)}
+    if b.creatures < 3 or held or b.has(VITALITY) or b.has(RITE) or b.has(EARTHCRAFT):
+        return None
+    for card in (CROP, SCRYING):
+        if card in names and card in b.library and (card != CROP or crop_gives(b, CRADLE)):
+            return card, f"{d.line}: find {card} for Gaea's Cradle ({b.creatures} creatures tap for it)", d
+    return None
 
 
 def _search_pick_slots(b: Board, names: dict[str, Any], mem: dict[str, Any]):
