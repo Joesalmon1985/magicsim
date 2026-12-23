@@ -89,8 +89,11 @@ def test_enduring_vitality_creature_taps():
     assert rs.read(ctx([sick])) == []
 
 
+BONUS = "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced."
+
+
 def test_kinnan_extra_is_of_the_type_the_source_made():
-    kinnan = P("k", "Kinnan, Bonder Prodigy", [], is_creature=True)
+    kinnan = P("k", "Kinnan, Bonder Prodigy", [BONUS], is_creature=True)
     tr = P("tr", "Treasure Token", ["{T}, Sacrifice this artifact: Add one mana of any color."], is_token=True)
     srcs = rs.read(ctx([kinnan, tr]))
     assert srcs[0].sac and srcs[0].extra
@@ -100,6 +103,19 @@ def test_kinnan_extra_is_of_the_type_the_source_made():
     land = rs.read(ctx([kinnan, TROP]))
     assert not any(s.extra for s in land)                    # a land gets no extra
     assert rs.pay("{4}", rs.read(ctx([kinnan, SOL]))) is None and rs.pay("{3}", rs.read(ctx([kinnan, SOL])))
+
+
+def test_kinnans_extra_follows_his_words_not_his_name():
+    pool = "{T}: Add {C}{C}."
+    deadpool = P("d", "Deadpool, Trading Card", [BONUS], is_creature=True)         # it took his text box
+    kinnan = P("k", "Kinnan, Bonder Prodigy", ["Menace"], is_creature=True)     # and he has the other's
+    sol = P("sol", "Sol Ring", [pool])
+    assert [s.amount for s in rs.read(ctx([deadpool, kinnan, sol]))] == [3]
+    assert [s.amount for s in rs.read(ctx([kinnan, sol]))] == [2]
+    assert [s.amount for s in rs.read(ctx([sol], opp=[deadpool]))] == [2]       # an opponent's adds nothing to ours
+    relic = P("r", "Relic of Legends", ["{T}: Add one mana of any color.",
+                                        "Tap an untapped legendary creature you control: Add one mana of any color."])
+    assert [s.amount for s in rs.perm_sources(ctx([deadpool, relic]), relic)] == [2]    # the ability without {T} is no tap of Relic
 
 
 def test_filters_and_life():
@@ -202,7 +218,7 @@ def test_kinnan_untap_plan_counts_one_extra_a_tap_not_one_a_unit():
     (1 + 1) x 2 = 4; with Nyxbloom Ancient 3 x 2 + 1 = 7, not (3 + 1) x 2 = 8; Simic Signet + Kinnan 3, its {1} from
     a land (tr-m0id g03-0ecd Kinnan row 52: Signet and Otawara were planned for a {4} untap; they make 3)."""
     from commander_lab.agents.csi.specialist import CsiSpecialist
-    kinnan = P("k", "Kinnan, Bonder Prodigy", [], is_creature=True)
+    kinnan = P("k", "Kinnan, Bonder Prodigy", [BONUS], is_creature=True)
     nyx = P("n", "Nyxbloom Ancient", [], is_creature=True)
     signet = P("sg", "Simic Signet", ["{1}, {T}: Add {G}{U}."])
     ota = P("o", "Otawara, Soaring City", ["{T}: Add {U}."], is_land=True)

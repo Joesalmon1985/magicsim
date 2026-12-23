@@ -49,7 +49,6 @@ GENERIC = frozenset("*")            # pays generic only (an extra of unknown col
 POOL_WORDS = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
 WORD_COLOUR = {v: k for k, v in POOL_WORDS.items()}
 HASTE_FOR_ABILITIES = {"Samut, Hazoret's Champion", "Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler"}
-KINNAN = "Kinnan, Bonder Prodigy"
 OUPHE = "Collector Ouphe"
 CRADLE = "Gaea's Cradle"
 UNBOUNDED = ("G", "C", "FLEX")      # the three unbounded mana types, never interchangeable
@@ -217,6 +216,17 @@ def restricted(p: Any) -> bool:
 
 def ouphe_out(view: Any) -> bool:
     return any(p.name == OUPHE for pl in [view.me] + list(view.opponents) for p in pl.battlefield)
+
+
+@lru_cache(maxsize=4096)
+def _adds(rules: tuple) -> bool:
+    from .modules import tap_bonus
+    return bool(tap_bonus(rules))
+
+
+def kinnan_out(view: Any) -> bool:
+    """Our nonland permanents tapped for mana make one more: Kinnan's words, whoever has them (textswap: Deadpool may)."""
+    return any(_adds(tuple(_rules(q))) and not restricted(q) for q in view.me.battlefield)
 
 
 def haste_for_abilities(view: Any) -> bool:
@@ -413,7 +423,7 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
     if creatures is None:
         creatures = sum(1 for q in view.me.battlefield if q.is_creature)
     if kinnan is None:
-        kinnan = any(q.name == KINNAN and not restricted(q) for q in view.me.battlefield)
+        kinnan = kinnan_out(view)
     land = bool(getattr(p, "is_land", False) or "Land" in types)
     lines = mana_lines(rules)
     # an ability granted to others (Cryptolith Rite's own text) is none of this permanent's, and the engine does not count it
@@ -520,7 +530,7 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
     view = ctx.view
     ex = {str(x) for x in exclude}
     creatures = sum(1 for q in view.me.battlefield if q.is_creature)
-    kinnan = any(q.name == KINNAN and not restricted(q) for q in view.me.battlefield)
+    kinnan = kinnan_out(view)
     ouphe = ouphe_out(view)
     out: list[Source] = []
     for p in view.me.battlefield:
