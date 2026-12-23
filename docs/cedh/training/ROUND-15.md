@@ -1,0 +1,50 @@
+# Round 15: mixed round (seed 1732, pilots db002b86)
+
+12 fresh and 12 seen deals. gf-seen-01 to -05 and ia-seen-01 to -05 are round 14's fresh deals 01 to 05; gf-seen-06 and
+ia-seen-06 are round 14's gf-seen-01 and ia-seen-01. r14c had replayed all of them with a later build, so the seen games are not independent
+evidence: count the 12 fresh deals as the new ones.
+Sources:
+`runs/tr-r15/{stats,audit,verdicts}`. 23 games won, 1 unfinished (ia-fresh-01: a Kinnan loop that could not progress ran until the server ended
+the game; `2c7e097` leaves such an engine). Verdicts exist for gf-fresh-01 to -06, ia-fresh-02 to -06 and ia-seen-01 to -06.
+
+## Figures
+
+| mode | seeds | games (won) | wins BF / Kinnan / RogThras / Sisay | winning round median (mean) |
+|---|---|---|---|---|
+| goldfish | fresh | 6 (6) | 0 / 4 / 1 / 1 | 4 (3.67) |
+| goldfish | seen | 6 (6) | 3 / 2 / 0 / 1 | 3 (3.5) |
+| goldfish | all | 12 (12) | 3 / 6 / 1 / 2 | 3.5 (3.58) |
+| interactive | fresh | 6 (5) | 1 / 1 / 2 / 1 | 5 (4.8) |
+| interactive | seen | 6 (6) | 2 / 2 / 0 / 2 | 5 (4.83) |
+| interactive | all | 12 (11) | 3 / 3 / 2 / 3 | 5 (4.82) |
+
+* Goldfish: audit misses 0, promises 12 kept and 0 broken, undone casts 0, mean player turns 12.92. The reviews found three misses the audit did
+  not (below), so the audit's 0 is not proof that none was missed.
+* Seen goldfish deals against round 14: 3 sooner, 3 the same, none later; against r14c: 2 sooner, 4 the same.
+* Interactive: 1 attempt stopped (Mindbreak Trap); promises 11 / 4 broken / 3 stopped; undone casts 6; mean player turns 17.91.
+* Interactive missed wins: the audit reports 6 certain (Kinnan 4, RogThras 2). Two are false (ia-fresh-03 Kinnan uses Treasure Vault twice;
+  ia-seen-06 row 240 RogThras ignores Deafening Silence), so at most 4.
+* Missed disruption candidates 4, all against the winning turn (Deflecting Swat 1, Misdirection 1, Pact of Negation 2).
+
+## Goldfish: the three misses the audit did not report
+
+| game | seat | what was there | state |
+|---|---|---|---|
+| gf-fresh-01 | Blue Farm | certain: round 12 instead of 15; Gifts Ungiven was paid with the wrong lands, leaving Underworld Breach uncastable | open |
+| gf-fresh-06 | Blue Farm | near certain: turn 13 instead of 19; Necropotence vetoed as if the skipped draw lost the tutored card (it takes it at the end step) | open |
+| gf-fresh-06 | Kinnan | certain: turn 16 instead of 19; Hullbreaker Horror, a mana rock and Valley Floodcaller under Enduring Vitality loop | `ef2162d`, not yet played |
+
+gf-fresh-02 to -05: nothing found. The reviewers' search also missed RogThras's own winning line in gf-fresh-06: a "none" from the search alone is weak.
+
+## Interactive: faults
+
+* A counter is not aimed at the spell a win runs through, or is vetoed as worth nothing on the winning turn (ia-seen-02, -04, -05; `f3f0684`).
+* Redirects in a counter war are not used (ia-fresh-03: Misdirection or Deflecting Swat on Blue Farm's Fierce Guardianship); creature counters
+  are left out of the clock's counters (ia-fresh-02); no counter is kept in reserve against cheap threats (ia-fresh-05, -06).
+* Mana reachable through an untapper or a mana creature is not counted, so instants are not offered (ia-seen-03).
+* Answers made unpayable by our own plan or a targeting tax (ia-seen-02, -04; `d45f6ce`, `c0f96b9`).
+* Execution: untap loop order with Eternal Witness and Snap (`0ed1aff`), a sacrificed mana base (Rain of Filth with Necropotence), a target that
+  differs from the announced one (Boseiju, Dismember; ia-seen-06), mana floated for a spell that Deafening Silence forbids.
+
+Fixes committed after this build (`f3f0684`, `ef2162d`, `2c7e097`, `5bfc3b3`, `dc49c94`, `e7ef1c9`, `d551cec`, `d45f6ce`, `0ed1aff`, `4a9a7e5`, `c0f96b9`)
+have not been played in a round.

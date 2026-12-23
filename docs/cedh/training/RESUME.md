@@ -4,6 +4,23 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
+## Resume here (23 Dec 2026: six decks, mixed rounds, one branch)
+
+This section replaces the older ones below where they differ.
+
+* **One branch: `wip/arch-mig`** (worktree `CommanderAILab-mig`). No new branches, switches or worktrees. Parallel agents work on it, each on its
+  own files, and commit only their paths. **Tested states go to `main`**; at the time of writing `origin/main` is `1fc9fd2` and later commits on the
+  branch are not yet on it.
+* **Six decks:** Blue Farm, Kinnan, Sisay, RogThras, RogSi, Hashaton. Brief: `docs/briefs/six-deck-training-v7.md`; round layout: `PROGRAMME.md`
+  "Round layout v7" (`train_round.py --layout six24`, seeds in `../seeds.md`). No six-deck round has been played.
+* **Registered:** RogSi and Hashaton are named everywhere a deck is looked up and play the basic pilot until their own pilots are in. The card
+  catalogue has their cards except Dack Fayden, Helping Hand (engine patch 0020; `tests/test_catalogue_six.py` expects it missing until added).
+* **Rounds so far:** `ROUND-09.md` to `ROUND-15.md`; the last mixed round is tr-r15 (seed 1732, build `db002b8`). Numbers: `SCOREBOARD.md` (i);
+  open faults: `ISSUES.md` I-052 on. Fixes after `db002b8` have not been played in a round.
+* **Before a round:** commit (no dirty build), install the engine only when no `commander_lab play` or `race.py` process exists, about five games at
+  once, `goldfish_gate.py --benchmark` for a per-deck baseline on fixed deals (not yet run).
+* Never open `runs/human-*`.
+
 ## Speed (22 Dec 2026): read before testing anything
 
 A 24-game round takes 10 minutes, not 23 (`docs/performance/REGISTER.md`). Check a pilot change on recorded games first

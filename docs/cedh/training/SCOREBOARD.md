@@ -1209,3 +1209,46 @@ The targets above were approved by Joe on 18 Dec 2026 (`PROGRAMME.md`) and are u
 ## (f) LLM usage
 
 not measured per round yet
+
+## (i) Mixed rounds, 12 goldfish and 12 interactive games each
+
+Rounds tr-r07 to tr-r11 are not entered in this file; their reports are under `runs/`. tr-r12 (goldfish only, 24 games, `53b531e`): winning
+round median 4 (mean 3.83); wins Kinnan 8, Blue Farm 7, Sisay 5, RogThras 4.
+
+Winning round is median (mean); wins are Blue Farm / Kinnan / RogThras / Sisay. Missed = certain missed wins as reported by the audit
+(corrections in brackets). New deals are the fresh six of each mode; the other six repeat earlier deals, and a replay repeats all 24.
+
+### Goldfish
+
+| run | build | kind | wins | all 12 | fresh 6 | seen 6 | missed | broken promises |
+|---|---|---|---|---|---|---|---|---|
+| r13 | 53b531e | round | 1/7/2/2 | 4 (3.83) | 4 (3.83) | 4 (3.83) | 4 | 4 |
+| r13b | ccb0104 | replay of r13 | 0/7/2/3 | 3.5 (3.5) | 3.5 (3.67) | 3.5 (3.33) | 0 | 1 |
+| r14 | 77c287a | round | 4/5/0/3 | 3 (3.58) | 4 (4.17) | 3 (3.0) | 2 | 1 |
+| r14c | 32b5407 | replay of r14 | 3/6/0/3 | 3 (3.5) | 3.5 (4.0) | 3 (3.0) | 0 | 1 |
+| r15 | db002b8 | round | 3/6/1/2 | 3.5 (3.58) | 4 (3.67) | 3 (3.5) | 0 (reviews found 3) | 0 |
+
+### Interactive
+
+| run | wins | all 12 | fresh 6 | seen 6 | missed | broken / stopped promises | attempts stopped | missed disruption |
+|---|---|---|---|---|---|---|---|---|
+| r13 | 1/3/0/8 | 5 (5.33) | 5.5 (5.5) | 4.5 (5.17) | 2 | 1 / 2 | 3 | 5 |
+| r13b | 1/4/0/7 | 5.5 (5.75) | 5.5 (5.5) | 5.5 (6.0) | 2 | 3 / 2 | 3 | 5 |
+| r14 | 3/3/3/3 | 5.5 (5.58) | 5 (5.17) | 6.5 (6.0) | 5 (upper bound) | 3 / 5 | 4 | 6 |
+| r14c | 2/2/1/7 | 5 (5.42) | 5 (4.67) | 7 (6.17) | 3 | 1 / 4 | 3 | 4 |
+| r15 (11 of 12 won) | 3/3/2/3 | 5 (4.82) | 5 (4.8) | 5 (4.83) | 6 (at most 4) | 4 / 3 | 1 | 4 |
+
+Distinct deals: r13, r14 and r15 are 72 games on 48 distinct deals; r13b and r14c add none.
+
+### Winning round by deck, latest round (r15, wins only; small numbers)
+
+| deck | goldfish: wins, median (mean) | interactive: wins, median (mean) |
+|---|---|---|
+| Blue Farm | 3, 3 (3.33) | 3, 6 (5.0) |
+| Kinnan | 6, 3 (3.17) | 3, 5 (5.0) |
+| RogThras | 1, 5 (5.0) | 2, 5 (5.0) |
+| Sisay | 2, 4.5 (4.5) | 3, 4 (4.33) |
+
+These are medians among the games that deck won in a four-seat pod, so they are not the measure behind the targets of (h). Per-deck
+benchmarks on fixed deals: `goldfish_gate.py --benchmark` (not yet run for a baseline). Per-card casts, tutor picks and activations:
+`runs/<round>/stats/cards.md`.

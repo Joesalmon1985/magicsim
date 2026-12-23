@@ -61,3 +61,44 @@ Status: open / in progress / blocked (with the blocker) / fixed -> R-NNN.
 | I-051 | all | Process: win checks share the pilot's blind spots (missed_win uses win_found); known win-blocking gaps not scheduled; reviews ask why a deck lost, not whether it could have won; stale guards not rechecked | `HG3-GAME1-ISSUES.md` | process | open (independent win audit, reviewer brief, priority rule, composition tests) |
 
 All eight round 7 review batches are done (144 losing seats).
+
+## Mixed rounds (tr-r13 to tr-r15)
+
+Status says one of three things: **open**; **fixed** by the named commit but **not yet proved**; **proved** in a real game (the named replay
+or round played the same deal and the fault did not recur). A passing test is not proof. "Not yet played" means no round has run that commit.
+
+| ID | Deck(s) | Problem | Evidence | Class | Status |
+|---|---|---|---|---|---|
+| I-052 | all | Removal, theft and damage take the most valuable permanent, not the threat | r13 ia-fresh-06, ia-seen-04, ia-seen-05 | targeting | fixed `8f19300`, not yet proved |
+| I-053 | all | A tutoring commander or engine is not a threat until combo pieces show | r13 interactive reviews | threat recognition | open (`2361064` only brings an answer when a win is next) |
+| I-054 | all | Answers have no value when discarded, bottomed, imprinted or played as lands | r13 interactive reviews | card value | open |
+| I-055 | Blue Farm, all | Restriction pieces mispriced: Deafening Silence as a tax of {1}; Lavinia not removed before a win she stops | r13 interactive | win planning | partly fixed `9b839f3`, `b8888b7`; not yet proved |
+| I-056 | all | Blocks picked before survival is checked; planeswalkers never attacked | r13 ia-fresh-01 | combat | fixed `e7bff6c`, not yet proved |
+| I-057 | all | Restricted mana planned for other spells, Mox Amber read as any colour: casts undone | r13 both modes | payment | fixed `f484e10`; proved in goldfish (r13b: 0 undone), interactive still had 18 |
+| I-058 | Kinnan | Promised wins broken (mana order, ability index, clones, dig) | r13 gf-fresh-02, -05, gf-seen-02 | execution | fixed `7596abe`, proved in r13b |
+| I-059 | Sisay | Deadpool's text-box swap declined | r13 gf-fresh-01 | win planning | fixed `29adf58`, not yet proved |
+| I-060 | Kinnan | Finisher already used as a tutor not recovered through Endurance | r14 gf-fresh-01 | win planning | fixed `f4864f6`, proved in r14c |
+| I-061 | Blue Farm | A Gifts Ungiven pile is not judged for a win this turn | r14 gf-fresh-03 | win planning | open |
+| I-062 | Blue Farm | Free pile tutor off Beseech's bargain not modelled; Treasures not artifacts; card name skipped on long lists | r14 gf-fresh-04 | model | fixed `a1c859a`, `5562e05`; the same deal won two rounds sooner in r15 (gf-seen-04), which commit did it not isolated |
+| I-063 | Blue Farm | Mana Vault spent before Tymna | r14 gf-fresh-06 | payment | fixed `99936a6`, `6c5d96d`, not yet proved |
+| I-064 | all | Our own casts and attacks take the mana of a held answer | r14, r15 interactive | interaction | fixed `c0f96b9`, not yet played |
+| I-065 | all | No answer is searched for when an opponent wins next | r14 ia (RogThras, Sisay tutors) | interaction | fixed `2361064`, not yet proved |
+| I-066 | all | Wrong counter or wrong spell countered | r14 ia | interaction | fixed `180cacf`, not yet proved |
+| I-067 | all | Counters vetoed as worth 0.00 on the winning turn; not aimed at the spell the win runs through | r15 ia-seen-02, -04, -05 | interaction | fixed `f3f0684`, not yet played |
+| I-068 | all | A borrowed commander or engine is not recognised | r14 ia | win planning | fixed `8f06470`, `033b7a1`, not yet proved |
+| I-069 | all | Free answers with a condition count as free; two-step answers not proposed | r14 ia | interaction | held Mindbreak Trap fixed `c0f96b9`, not yet played; the rest open |
+| I-070 | all | Clock ignores seat order: instant removal spent too early | r14 ia | threat clock | open |
+| I-071 | all | Enablers (Tyvar) not recognised as threats | r14 ia | threat recognition | open |
+| I-072 | all | Gifts and Necropotence choose by generic rank: answers discarded, 9 to 12 cards bought | r14 ia-seen-01 and others | card choice | open |
+| I-073 | Blue Farm | Gifts Ungiven paid with the wrong lands, Breach left uncastable | r15 gf-fresh-01 | payment | open |
+| I-074 | Blue Farm | Necropotence vetoed as if the skipped draw lost the card tutored to the top | r15 gf-fresh-06 | plan value | open |
+| I-075 | Kinnan | Hullbreaker + rock + Valley Floodcaller loop not found | r15 gf-fresh-06 | win planning | fixed `ef2162d`, not yet played |
+| I-076 | Kinnan | An engine that cannot progress ran until the server ended the game | r15 ia-fresh-01 | execution | fixed `2c7e097`, not yet played |
+| I-077 | RogThras | Eternal Witness and Snap loop in the wrong order; Witness/Snap not an engine when unpaid | r15 ia-fresh-02 | execution | fixed `0ed1aff`, not yet played |
+| I-078 | all | Redirects unused in a counter war; creature counters missing from the clock; no reserve for cheap counters | r15 ia-fresh-02, -03, -05, -06 | interaction | partly fixed `f3f0684`, not yet played; reserve open |
+| I-079 | all | Mana reachable through an untapper or mana creature not counted, so instants not offered | r15 ia-seen-03 | payment | open |
+| I-080 | RogThras | This Town and other answers unpayable under a targeting tax | r15 ia-seen-04 | payment | fixed `d45f6ce`, not yet played |
+| I-081 | Kinnan and others | Announced target differs from the chosen one (Boseiju, Dismember) | r15 ia-seen-06 | execution | open |
+| I-082 | Blue Farm | Rain of Filth with Necropotence sacrifices the mana base | r15 ia-fresh-02 | execution | open |
+| I-083 | tooling | The audit reports illegal or unpayable lines as certain wins, and misses real ones | r14 ia-fresh-05, ia-seen-01; r15 ia-fresh-03, ia-seen-06, gf-fresh-01, -06 | audit | open |
+| I-084 | all | Damage triggers spent on a creature they cannot kill: damage remembered across players' turns | r14 ia (Orcish Bowmasters at Kinnan) | targeting | fixed `180cacf`, not yet proved |

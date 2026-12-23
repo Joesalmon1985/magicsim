@@ -884,6 +884,10 @@ trusting goldfish rounds. M4 and M5 need M2's step scripts. M6 to M8 build on th
 * **Scale of M2.** The step is large. Split it: Sisay first (three engines, one finisher), then Kinnan (C-only engines
   with a filter), then RogThras. Gate after each.
 
+### Resume here (23 Dec 2026: six decks on one branch)
+* One branch, `wip/arch-mig`; no other branches or worktrees. Tested states go to `main`. The current state (six decks, mixed rounds, what is open)
+  is in `../training/RESUME.md`, first section. The notes below are history.
+
 ### Resume here (22 Dec 2026: Sisay step finished, everything on main; goldfish training rounds next)
 * **Owner's order, 22 Dec:** all work to `main`; then new gf24 rounds (12 seen, 12 unseen deals, goldfish pilots), every game reviewed for a win a
   seat could have had sooner or executed badly, root causes fixed in the pilots; when a round is clean, interactive training: review the losing

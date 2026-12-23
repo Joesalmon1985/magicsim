@@ -43,3 +43,22 @@ The first report counted some mana twice, ignored Deafening Silence and called s
 ia-fresh-03), likely 0; promises 12 kept, 1 broken by us (Sisay, ia-seen-05), 2 stopped. Attempts stopped by an opponent: 3 (Kinnan's Basalt
 Monolith by An Offer You Can't Refuse, RogThras's Squirrel Girl by Mindbreak Trap, Blue Farm's Underworld Breach by Force of Will).
 Missed disruption candidates 5 in 3 seat-turns (before: 13 in 6). The goldfish figures did not change.
+
+## Replay tr-r13b (same 24 deals, build ccb01042)
+
+A replay adds no new deals. Its goldfish half measures the fixes; its interactive half is a different game on the same deal, because all
+four seats changed, so winners and rounds there are not a before-and-after comparison.
+
+| | games | wins BF / Kinnan / RogThras / Sisay | winning round median (mean) | player turns mean | certain missed | promises kept / broken / stopped | undone casts |
+|---|---|---|---|---|---|---|---|
+| goldfish, r13 | 12 | 1 / 7 / 2 / 2 | 4 (3.83) | 12.83 | 4 | 10 / 4 / 0 | 8 |
+| goldfish, r13b | 12 | 0 / 7 / 2 / 3 | 3.5 (3.5) | 11.42 | 0 | 12 / 1 / 0 | 0 |
+| interactive, r13 | 12 | 1 / 3 / 0 / 8 | 5 (5.33) | 19.83 | 2 | 12 / 1 / 2 | 22 |
+| interactive, r13b | 12 | 1 / 4 / 0 / 7 | 5.5 (5.75) | 21.08 | 2 | 12 / 3 / 2 | 18 |
+
+The r13 interactive row shows the corrected figures for missed wins; `runs/tr-r13/stats/summary.md` has the same.
+
+* Goldfish, deal by deal: 5 sooner, 6 the same, 1 later (gf-fresh-03: Blue Farm on round 3 became Sisay on round 5, with a broken Sisay promise).
+* Kinnan's four broken promises and the three misses of gf-fresh-05 did not recur (`7596abe`): proved on those deals.
+* Interactive r13b: 3 attempts stopped (An Offer You Can't Refuse, Force of Will, Mindbreak Trap). Missed disruption candidates: 5 in 3 seat-turns.
+* Interactive undone casts stayed high (Cyclonic Rift 5, Sisay 5, Mockingbird 3).
