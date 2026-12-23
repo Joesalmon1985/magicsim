@@ -312,7 +312,55 @@ def asks_last(ctx: Any, plan: str) -> str:
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair`` with the colour-asking sources last."""
     plan = _repair(ctx, st, action, plan)
-    return asks_last(ctx, plan) if plan else plan
+    return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
+
+
+CAST_CHOICE = re.compile(r"\bwhenever you cast\b.*\bchoose\b", re.I | re.S)
+
+
+def own_index(ctx: Any, action: dict[str, Any], plan: str) -> str:
+    """``plan`` for a spell without the ability index of its last tap, when the engine will not ask that source which ability it is
+    and a "whenever you cast ... choose" trigger of ours asks next. The bridge holds the index until a question comes and would answer
+    the trigger's mode with it: Hullbreaker Horror's "Done", and nothing comes back. The engine (ManaUtil.tryToAutoPay) asks nothing when the
+    permanent has one mana ability, or plain ones of which exactly one makes a colour still owed, or none does and generic is
+    owed. Where it does ask, or we cannot tell, the index stays: it answers its own question."""
+    from . import resources
+    head, _, last = plan.rpartition(",")
+    sid, _, idx = last.partition(":")
+    if not idx.isdigit() or idx == "0" or not any(CAST_CHOICE.search(str(r)) for p in ctx.view.me.battlefield for r in p.rules or []):
+        return plan
+    sent = spell_sent(ctx, action)
+    if sent is None:
+        return plan
+    have = resources.read(ctx, hand=True, relic=True)
+    ways = [s for s in have if s.id == sid]
+    perm = next((p for p in ctx.view.me.battlefield if str(p.id) == sid), None)
+    lines = resources.mana_lines(perm.rules or []) if perm is not None else []
+    if sum('"' not in x.split(":", 1)[0] for x in lines) != 1:             # quoted: granted to others, not its own (Enduring Vitality)
+        mine = next((s for s in ways if s.entry == last), None)
+        if mine is None or len(ways) != len(lines) or any(s.cost.total or s.sac or s.spend or s.prompt or s.crew is not None or len(s.colours) != 1 for s in ways):
+            return plan
+        c = parse_cost(sent[1])
+        if c.x or c.phyrexian or not c.total:
+            return plan
+        k = resources.parse(sent[1])
+        by = {s.entry: s for s in have}
+        by.update({s.id: s for s in have if s.index == 0 and s.id not in by})
+        owed, generic = list(k.pips), k.generic
+        for e in head.split(",") if head else []:
+            units = [frozenset(e)] if e in resources.POOL_WORDS else list(by[e].units) if e in by and not by[e].cost.total else None
+            if units is None or any(len(u) != 1 for u in units) or e in by and by[e].extra:
+                return plan
+            for u in units:
+                pip = next((p for p in owed if u & p), None)
+                if pip is not None:
+                    owed.remove(pip)
+                else:
+                    generic -= 1
+        if len({s.colours for s in ways if any(s.colours & p for p in owed)}) > 1 or not owed and generic <= 0 or \
+                owed and generic <= 0 and not any(mine.colours & p for p in owed):
+            return plan
+    return ",".join(x for x in (head, sid) if x)
 
 
 def _repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
@@ -331,12 +379,23 @@ def _repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str 
     return ability_plan(ctx, st, cost, payer)
 
 
+def _promised(ctx: Context) -> str | None:
+    """The spell a committed win is casting now."""
+    from .coordinator import WIN
+    plan = ctx.memory.__dict__.get(WIN)
+    step = getattr(getattr(plan, "act", None), "step", None) if plan is not None and plan.turn == ctx.view.turn else None
+    return step.name if step is not None else None
+
+
 def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     """'You may choose an alternative cost': the frozen reference rule (competitive cedh_ask) takes any alternative
     whose text names no card cost as 'free', so Ragavan's Dash ({1}{R}) was chosen over its {R} with one red source
     and a Deathrite Shaman that had no land to exile, and the cast was rolled back (tr-m1-s5 g02-9672 Sisay rows
     32-33). An alternative that costs more mana than the normal cost and cannot be paid is declined while the normal
-    cost can (csi/resources.py, spirit guides in hand included); a payable Dash (haste) stays the reference's call."""
+    cost can (csi/resources.py, spirit guides in hand included); a payable Dash (haste) stays the reference's call.
+
+    A step of a committed win is cast for the cost the plan counted, its normal one: tr-r13 ia-seen-05 row 110, Ragavan's {R} floated
+    for it, Dash was taken, and the green it spent was the one Sisay's next activation needed."""
     from ..generalist.core import choice_key
     from . import resources
     if not (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
@@ -344,6 +403,10 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     normal = next((c for c in ctx.choices if "no alternative cost" in str(c.get("description", "")).lower()), None)
     if normal is None:
         return []
+
+    source = next((m[1] for c in ctx.choices if (m := re.search(r"\(source: (.+)\)\s*$", str(c.get("description", ""))))), None)
+    if source and source == _promised(ctx):
+        return [spec.rec({"choice": choice_key(normal)}, 1000.0, f"committed win: {source} for the cost the plan counted", csi_level=2)]
 
     def mana(c: dict) -> resources.Cost | None:
         text = str(c.get("description", "")).split(":", 1)[-1]

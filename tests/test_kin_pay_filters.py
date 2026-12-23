@@ -5,7 +5,9 @@ from __future__ import annotations
 import random
 from collections import Counter
 from itertools import product
+from types import SimpleNamespace
 
+from commander_lab.agents.csi import payment as P
 from commander_lab.agents.csi import resources as R
 from commander_lab.agents.csi import win_exec as X
 from commander_lab.agents.csi import win_search as W
@@ -217,3 +219,41 @@ def test_mana_that_a_filter_costs_is_not_counted_twice(monkeypatch):
     looks = []
     monkeypatch.setattr(R, "fits", lambda *a, **k: looks.append(a) or True)
     assert R.pay("{3}{U}", srcs(2)) is None and not looks
+
+
+HORROR = ["Whenever you cast a spell, choose up to one \u2014 &bull Return target spell you don't control to its owner's hand. "
+          "&bull Return target nonland permanent to its owner's hand."]
+TROPICAL = ["{T}: Add {G}.", "{T}: Add {U}."]
+
+
+def _own(cost, plan, perms, horror=True, action="cast"):
+    """payment.own_index for a spell of ``cost`` with these permanents: {id: rules}."""
+    bf = [SimpleNamespace(id=i, name=i, rules=r, card={"types": ["Land"], "rules": r}, tapped=False, is_creature=False, is_land=True, keywords=[],
+                          summoning_sick=False, has=lambda k: False) for i, r in perms.items()]
+    if horror:
+        bf.append(SimpleNamespace(id="h", name="Hullbreaker Horror", rules=HORROR, card={"types": ["Creature"], "rules": HORROR}, tapped=False,
+                                  is_creature=True, is_land=False, keywords=[], summoning_sick=True,
+                                  has=lambda k: False))
+    ctx = SimpleNamespace(choices=[{"id": "p7", "name": "Spell", "action": action, "mana_cost": cost}], catalogue=None, memory=SimpleNamespace(),
+                          view=SimpleNamespace(me=SimpleNamespace(battlefield=bf, hand=[], name="me", mana_pool={}), opponents=[], turn=1, step="main"))
+    return P.own_index(ctx, {"choice": "p7"}, plan)
+
+
+def test_an_ability_index_no_picker_will_take_is_not_left_for_the_bounce_trigger():
+    two = {"a": TROPICAL, "b": TROPICAL}
+    assert _own("{G}{U}", "a:0,b:1", two) == "a:0,b"             # only {U} is owed: the engine takes the blue ability unasked
+    assert _own("{2}", "a:0,b:1", two) == "a:0,b"                # only generic is owed: it takes the first
+    assert _own("{G/U}", "b:1", two) == "b:1"                    # both abilities pay: it asks, and the index answers it
+    assert _own("{G}{U}", "a:0,b:1", two, horror=False) == "a:0,b:1"     # no trigger asks anything
+    assert _own("{G}{U}", "b:1,a:0", two) == "b:1,a:0"           # not the last tap: the next mana prompt drops it
+    mixed = {"a": TROPICAL, "b": ["{T}: Add {C}.", "{1}, {T}: Add {U}."]}
+    assert _own("{G}{U}", "a:0,b:1", mixed) == "a:0,b:1"         # a filter beside a plain ability: it asks
+    rite = {"a": TROPICAL, "b": ["Creatures you control have \"{T}: Add one mana of any color.\"", "{T}: Add one mana of any color."]}
+    assert _own("{G}{U}", "a:0,b:1", rite) == "a:0,b"            # one ability of its own; the quoted one is the others'
+
+
+def test_every_payment_outside_a_plan_goes_through_it(monkeypatch):
+    monkeypatch.setattr(P, "_repair", lambda ctx, st, action, plan: plan)
+    monkeypatch.setattr(P, "own_index", lambda ctx, action, plan: "seen " + plan)
+    ctx = SimpleNamespace(view=SimpleNamespace(me=SimpleNamespace(battlefield=[])))
+    assert P.repair(ctx, None, {}, "GREEN") == "seen GREEN" and P.repair(ctx, None, {}, None) is None
