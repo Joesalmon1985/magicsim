@@ -130,3 +130,36 @@ def test_what_is_kept_has_a_colour_only_in_a_loop_of_rocks():
     assert E._pool_pay(p, 2, [], (), 2).need == 0
     p.rock = "x"
     assert E._pool_pay(p, 4, [], (), 2).need == 0                   # an untap of generic mana is counted in colourless as before
+
+
+# ---- creatures before the land that counts them --------------------------------------------------------------------------
+
+CRADLE, PROPHET = "Gaea's Cradle", "Prophet of Distortion"
+
+
+def test_the_small_creature_comes_before_the_engine():
+    name, d = replayed("bodies")[-1]
+    assert name == PROPHET and d.params["mana_plan"] == "p18:1"             # its blue comes from Breeding Pool, and Cradle stays
+    assert "cast Prophet of Distortion; cast Kinnan" in d.rationale and "finish" in d.rationale
+
+
+def early(bf, hand):
+    p = board(bf, hand)
+    return {s.name for s, _q in W._moves_finite(p)}
+
+
+def test_a_creature_is_early_only_for_a_reason():
+    assert "Birds of Paradise" in early([CRADLE, "Forest"], ["Birds of Paradise"])                       # a mana creature, as ever
+    assert "Spellskite" not in early([CRADLE, "Forest", "Island"], ["Spellskite"])                      # two mana
+    assert PROPHET in early([BASALT, "Island"], [PROPHET])                                              # an outlet
+    assert "Memnite" not in early([BASALT, "Island"], ["Memnite"])
+
+
+def test_a_tapped_cradle_counts_nobody():
+    assert W._counted(board([CRADLE])) and not W._counted(board([CRADLE], tapped=[CRADLE])) and not W._counted(board(["Forest"]))
+
+
+def test_another_payment_is_offered_that_leaves_the_counting_land():
+    p = board([CRADLE, "Forest", "Island", "Llanowar Elves"], ["Birds of Paradise"])
+    land = next(iter(W._counted(p)))
+    assert any(land not in s.pay.used for s, _q in W._permanent(p, "Birds of Paradise"))

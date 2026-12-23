@@ -1230,6 +1230,9 @@ def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
     spare = getattr(pos, "spare", ())       # rocks that would stay tapped (a set-up turn): one payment without them
     if spare and ways and all(set(p.used) & spare for p in ways):
         ways += pays(pos, cost, x=x, exclude=spare, **kind)[:1]
+    counted = _counted(pos) if not pos.inf and ways and "Creature" in (pos.card(name).get("types") or []) else set()
+    if counted and all(set(p.used) & counted for p in ways):           # the land that counts creatures is worth more after this one
+        ways += pays(pos, cost, x=x, exclude=counted, **kind)[:1]
     for p in ways:
         q = pos.copy()
         q.paid(p)
@@ -1630,6 +1633,14 @@ def _spell_mana(pos: Pos) -> list[tuple[Step, Pos]]:
     return out
 
 
+_BODIES = re.compile(r"add [^.]* for each creature you control", re.I)
+
+
+def _counted(pos: Pos) -> set:
+    """Our untapped permanents that make a mana for each creature we control (Gaea's Cradle)."""
+    return {str(p.id) for p in pos.bf if not p.tapped and not pos.off(p) and _BODIES.search(" ".join(str(r) for r in pos.rules(p)))}
+
+
 def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
     live = _live(pos)
     if live:
@@ -1638,10 +1649,17 @@ def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
     inplay = {p.name for p in pos.bf}
     held = set(pos.hand) | set(pos.command)
     wanted = missing_half(pos)
+    counted = _counted(pos)
     for n in sorted(held):
         r = roles(pos.card(n))
+        early = False
         if not r & {"rock", "maker", "mana", "bounce", "untap_all"}:
-            continue
+            # a cheap creature first: an outlet whose colour the engine's own costs would take, a body for a land that counts them
+            # (tr-r14 ia-seen-03: Prophet of Distortion, then Kinnan; Gaea's Cradle makes two and Basalt Monolith untaps)
+            early = "Creature" in (pos.card(n).get("types") or []) and int(pos.card(n).get("mana_value") or 0) <= 1 \
+                and (counted or "outlet" in r) and not _no_body(pos.card(n)) and "{X}" not in str(pos.card(n).get("mana_cost"))
+            if not early:
+                continue
         if n in inplay and "Legendary" in (pos.card(n).get("supertypes") or []):
             continue
         if "untap_all" in r:
