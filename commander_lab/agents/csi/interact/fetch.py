@@ -3,6 +3,7 @@
 Both sides are counted in turns by the same clock: what the answer adds to the time until somebody else wins, against what our own
 plan loses when the search does not bring its best piece. The answer must reach the hand now and be payable on their turn from what
 is left. A win of ours this turn goes first: a verified one, or a line in play or payable with the piece.
+A permanent of ours that searches (Sisay) brings an answer into play: a creature that removes something as it enters.
 """
 
 from __future__ import annotations
@@ -15,10 +16,10 @@ from ...generalist.core import Context, Recommendation, choice_key
 from ..cardfacts import REDIRECTS, can_counter, stops_spells
 from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
-from . import clock
-from .aim import card_effect, may_hit
+from . import clock, tonight
+from .aim import Effect, card_effect, effect_of, may_hit
 from .answers import free_now
-from .lines import clean
+from .lines import clean, read
 from .resolve import Search, read_spell
 
 FETCH = "fetch an answer"
@@ -37,16 +38,29 @@ class Fetching:
                 out.append((o, seat, clock.read_seat(seat, cat, clock._locked(v))))
         return sorted(out, key=lambda x: (x[2].turns, x[0].name))
 
-    def _buys(self, ctx: Any, name: str, race: list) -> float:
-        """How many turns later the first opponent win comes with this card used on the nearest."""
+    @staticmethod
+    def _enters(name: str, cat: Any) -> Effect | None:
+        """What the card removes as it enters the battlefield."""
+        return next((e for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or []
+                     if str(r).lower().startswith("when {this} enters") and (e := effect_of(str(r))) is not None and not e.damage), None)
+
+    @staticmethod
+    def _searcher(ctx: Any, name: str) -> Search | None:
+        """The search of a permanent of ours that puts what it finds into play."""
+        p = next((p for p in ctx.view.me.battlefield if p.name == name), None)
+        f = read(tuple(str(r) for r in p.rules or (p.card or {}).get("rules") or ())).fetch if p is not None else None
+        return Search(f.what, int(p.power or 0) - 1 if f.below_power else 99, f.mana) if f is not None and f.mana else None
+
+    def _buys(self, ctx: Any, name: str, race: list, play: bool = False) -> float:
+        """How many turns later the first opponent win comes with this card used on the nearest. ``play``: it enters the battlefield now."""
         cat = ctx.catalogue
         o, seat, now = race[0]
         rest = min((c.turns for _o, _s, c in race[1:]), default=9.0)
         after = now.turns
-        if stops_spells(name) and name not in REDIRECTS and now.turns >= 0 and any(
+        if not play and stops_spells(name) and name not in REDIRECTS and now.turns >= 0 and any(
                 can_counter(name, m, cat) for m in now.missing if cat.get(m)):
             after = now.turns + COUNTERED
-        e = card_effect(name, cat, hand=True)
+        e = self._enters(name, cat) if play else card_effect(name, cat, hand=True)
         if e is not None:
             after = max([after] + [clock.read_seat(clock.without(seat, str(p.id), e.to), cat, clock._locked(ctx.view)).turns
                                    for p in o.battlefield if may_hit(e, p)])
@@ -67,13 +81,26 @@ class Fetching:
         got = [(self._buys(ctx, n, race), n) for n in sorted(names) if stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None]
         return next(((b, n) for b, n in sorted(got, key=lambda x: (-x[0], x[1])) if b >= WORKS and self._payable(ctx, state, n, less)), (0.0, ""))
 
-    def _loses(self, ctx: Any, search: Search, less: str = "") -> float:
+    def _best_in_play(self, ctx: Any, names: set[str], race: list) -> tuple[float, str]:
+        got = sorted(((-self._buys(ctx, n, race, True), n) for n in names if self._enters(n, ctx.catalogue) is not None))
+        return (-got[0][0], got[0][1]) if got and -got[0][0] >= WORKS else (0.0, "")
+
+    def _loses(self, ctx: Any, search: Search, less: str = "", play: bool = False) -> float:
         """The turns our own plan loses when the search does not bring its best piece; without end when that wins this turn."""
         me = ctx.view.me
         seat = replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand if h.name != less))
         locked = clock._locked(ctx.view)
-        best = clock.read_seat(replace(seat, found=((search, False),)), ctx.catalogue, locked).turns
-        return 99.0 if best <= 0 else max(0.0, clock.read_seat(seat, ctx.catalogue, locked).turns - best)
+        with_it = replace(seat, found=((replace(search, cost=0), play),))
+        best = clock.read_seat(with_it, ctx.catalogue, locked).turns
+        if play:                                        # what is left after its price says whether we win this turn
+            board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
+            now = tonight.tonight_of(me, seat, next((b for b in board if b.get("is_you")), {}))
+            now = replace(now, pool=now.pool - search.cost * (ctx.kind == "priority"))
+            wins = tonight.read_tonight(with_it, ctx.catalogue, now, locked, not tonight.endless(with_it, ctx.catalogue, locked)
+                                        or tonight.outlet(with_it, ctx.catalogue, now)).turns < 0
+        else:
+            wins = best <= 0
+        return 99.0 if wins else max(0.0, clock.read_seat(seat, ctx.catalogue, locked).turns - best)
 
     @staticmethod
     def _to_hand(name: str, cat: Any) -> Search | None:
@@ -94,9 +121,10 @@ class Fetching:
         cat, stack = ctx.catalogue, ctx.view.stack or []
         if ctx.kind == "priority":
             tutors = [(c, s) for c in ctx.choices if c.get("action") == "cast" and (s := self._to_hand(_name(c), cat)) is not None] if not stack else []
+            tutors += [(c, s) for c in ctx.choices if c.get("action") == "activate" and (s := self._searcher(ctx, _name(c))) is not None] if not stack else []
         else:
             top = next((it for it in reversed(stack) if _ours_item(ctx, it)), None)
-            s = self._to_hand(str(top.get("name")), cat) if top is not None and not top.get("ability_text") else None
+            s = None if top is None else self._searcher(ctx, str(top.get("source_card") or top.get("name"))) if top.get("ability_text") else self._to_hand(str(top.get("name")), cat)
             tutors = [(None, s)] if s is not None and not any(c.get("target_type") == "permanent" for c in ctx.choices) else []
         csi = getattr(ctx, "csi", None)
         if not tutors or csi is not None and csi.base.win_now.won:
@@ -109,8 +137,9 @@ class Fetching:
             return []                                    # one we hold will do
         who, turns = race[0][0].name, race[0][2].turns
         if ctx.kind == "target":
-            buys, name = self._best(ctx, {_name(c) for c in ctx.choices}, race, state)
-            loses = self._loses(ctx, tutors[0][1])
+            names, play = {_name(c) for c in ctx.choices}, bool(top.get("ability_text"))
+            buys, name = self._best_in_play(ctx, names, race) if play else self._best(ctx, names, race, state)
+            loses = self._loses(ctx, tutors[0][1], play=play)
             c = next((c for c in ctx.choices if _name(c) == name), None)
             return [self.rec({"choice": choice_key(c)}, 1000.0, f"fetch {name}: {who} wins in {turns:.1f} turns, it buys {buys:.1f} and our plan "
                              f"loses {loses:.1f}", purpose=FETCH, csi_level=2, target=name)] if c is not None and buys > loses else []
@@ -118,6 +147,12 @@ class Fetching:
             - {str(g.get("name")) for g in ctx.view.me.graveyard or [] if isinstance(g, dict)}
         found = []
         for c, s in tutors:
+            if c.get("action") == "activate":
+                buys, name = self._best_in_play(ctx, {n for n in deck if s.finds(cat.get(n))}, race)
+                loses = self._loses(ctx, s, play=True) if name else 0.0
+                if name and buys > loses:
+                    found.append((buys - loses, _name(c), name, buys, loses, c))
+                continue
             left = pay(state, card_cost(_name(c), cat)) if state is not None else None
             if left is None:
                 continue

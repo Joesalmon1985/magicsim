@@ -193,7 +193,7 @@ def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = 
     if not yes.turns < 0 <= no.turns:
         gain *= min(1.0, max(0.0, back) / SET_BACK)
     card = (catalogue.get(name) if catalogue is not None else None) or {}
-    if raw is not None and yes.turns < 0 and no.turns < 0 and not no.missing and fires:
+    if raw is not None and yes.turns < 0 and no.turns < 0 and fires:
         # the clock says they win without it, and still they cast the spell that finds or pays for the win
         return Worth(round(max(gain, DOUBT * FINISH), 3), yes.turns, no.turns, yes.line, yes.missing, True)
     if raw is not None and no.turns >= 0 and one_turn(tuple(card.get("rules") or ())):

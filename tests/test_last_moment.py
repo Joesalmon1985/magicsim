@@ -185,6 +185,21 @@ def test_the_spell_they_finish_with_is_answered_though_the_clock_calls_the_line_
     assert picked(*turn_of("Sisay", {**boards, "Sisay": LANDS}, finale, ["Pact of Negation"], monkey=monkeypatch, payable=False)) == []
 
 
+def test_the_spell_that_finds_the_last_piece_is_answered(monkeypatch):
+    """tr-r14 ia-seen-05 RogThras 255: Kinnan's Finale of Devastation was worth 0.00, for Nature's Rhythm in the graveyard could find the
+    Horror too."""
+    tapped = [*LANDS, "Mana Vault", "Grim Monolith"]
+
+    def brings(spell):
+        _p, ctx = turn_of("Kinnan", {"Kinnan": [*tapped, "Kinnan, Bonder Prodigy", "Nyxbloom Ancient"]}, [], [], tapped=tapped, sick=["Nyxbloom Ancient"])
+        opp = ctx.view.opponents[0]
+        opp.graveyard = [{"name": "Nature's Rhythm"}]
+        return worth(opp, spell, CAT, tuple(OPP["Kinnan"].split(" + ")), raw={"mana_pool": {"C": 14, "G": 1}})
+    w = brings("Finale of Devastation")
+    assert w.turns < 0 and w.before < 0 and w.missing and w.finish and w.gain > 0.5, w
+    assert not brings("Llanowar Elves").finish
+
+
 def test_breach_is_cast_to_win_this_turn(monkeypatch):
     """tr-r14c fresh-02 Kinnan 87: Pact of Negation passed on Underworld Breach (0.55) and went to a Brain Freeze under it."""
     boards = {"BlueFarm": [*LANDS, "Mana Vault"]}

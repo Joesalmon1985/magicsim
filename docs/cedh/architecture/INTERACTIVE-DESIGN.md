@@ -74,6 +74,9 @@ these same games. On round 14, the first games it had not seen: 5 of 12, wrong 1
 With what was shown added, set on rounds 12 and 13 only: 7 of 12 on round 14, wrong 14 of 25; the winner ranked first among the four
 seats in 6 of 12 at the last look and in 7 a round earlier (5 and 6 before; the score 6 and 5). Adding the score to the clock ranked worse.
 
+**The finder of the last piece.** A spell that finds or pays for a win is worth an answer though the clock calls the line won already,
+also when that line still counts on a search: the search may be this very spell.
+
 **One answer to one threat.** `stackread.open_threats` names the opposing spells aimed at a spell of ours that no answer of ours
 stands against; an answer that is itself countered does not stand. Only those are answered, a win under way with free answers
 first; else the answers wait (`Protection.covered_vetoes`, level 4) and a committed win waits too. A redirect takes a target of
@@ -120,7 +123,9 @@ of ours or a piece is aimed at, or against a spell that wins as it resolves.
 **Fetching an answer.** When the clock has an opponent winning on their next turn and nothing in our hand moves that, a search that
 puts a card into the hand now takes the answer that does, if it can be paid from what is left. It must buy more turns, until anybody
 wins, than our own plan loses without the piece. Not when we win this turn: verified, or our own line in play or payable with the piece.
-A committed plan or set-up of ours is not interrupted.
+A committed plan or set-up of ours is not interrupted. A permanent of ours that searches into play (Sisay) does the same with a creature
+that removes something as it enters; whether we win this turn without it is read from the mana left after its price. X searches (Green
+Sun's Zenith, Chord of Calling) are not weighed.
 
 **Mana for an answer we hold.** A cast or an ability that would leave no useful answer payable waits, or an attack goes without the
 creatures whose mana it needs, when the clock has an opponent winning on their next turn. Both sides are counted in turns: what the play
