@@ -34,7 +34,12 @@ Kinnan broke four promised wins (gf-fresh-02, gf-fresh-05 twice, gf-seen-02). gf
 time by hand, three turns early, which the search does not find. gf-fresh-06 Kinnan 630-1034: lethal was on the board and it drew for 400
 rows more (557 of the game's 586 s). RogThras twice cast Mox Diamond and declined the discard. gf-fresh-01 to 03: review still running.
 
-## Faults of the tools
+gf-fresh-01 Sisay 48: declined Deadpool's text-box swap with an opposing Kinnan; the reviewer's hand count wins two player turns sooner
+(the swap moves the abilities in the engine; the win itself is still to be proved in a replay).
 
-round_stats counts Pacts that cannot be paid and Misdirection against abilities; win_audit's certain misses at ia-fresh-06 RogThras 149 and
-ia-fresh-01 Blue Farm 285 are disputed by the reviewers, and ia-seen-03 Kinnan 94 was countered, not missed.
+## Interactive figures, corrected (7d9a4c2, cefd337)
+
+The first report counted some mana twice, ignored Deafening Silence and called stopped wins missed. Corrected: certain missed wins 2 (Kinnan,
+ia-fresh-03), likely 0; promises 12 kept, 1 broken by us (Sisay, ia-seen-05), 2 stopped. Attempts stopped by an opponent: 3 (Kinnan's Basalt
+Monolith by An Offer You Can't Refuse, RogThras's Squirrel Girl by Mindbreak Trap, Blue Farm's Underworld Breach by Force of Will).
+Missed disruption candidates 5 in 3 seat-turns (before: 13 in 6). The goldfish figures did not change.
