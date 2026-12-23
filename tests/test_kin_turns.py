@@ -39,6 +39,47 @@ def replayed(rows: list) -> list:
     return out
 
 
+# ---- a loop that waits for a spell --------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("key", ["one-draw", "many-draws"])
+def test_a_draw_comes_before_a_dig_when_any_spell_starts_the_loop(key):
+    (_c, d), = replayed(ROWS[key])
+    assert "draw Thrasios, Triton Hero" in d.rationale and "dig Kinnan" not in d.rationale
+
+
+def waiting(hand=(), bf=(), lib=("Arcane Signet", "Forest", "Island", "Lotus Petal")):
+    return board([KINNAN, THRASIOS, HORROR, VAULT, RING, "Forest", "Breeding Pool", *bf], hand, lib=lib)
+
+
+def test_what_starts_a_waiting_loop():
+    p = waiting()
+    assert W.waits_for_a_spell(p) and W.starts_loop(p, "Lotus Petal") and W.starts_loop(p, "Elvish Mystic")
+    for n in ("Forest", "Force of Will", "Swan Song", "Finale of Devastation"):     # no spell, or one that asks for more than mana
+        assert not W.starts_loop(p, n)
+    assert not W.waits_for_a_spell(waiting(hand=("Lotus Petal",)))                    # it is here
+    assert not W.waits_for_a_spell(board([KINNAN, THRASIOS, HORROR, VAULT], ()))   # one rock is no loop
+    assert not W.waits_for_a_spell(board([KINNAN, THRASIOS, VAULT, RING], ())) # nothing returns them
+
+
+def test_without_a_waiting_loop_a_draw_is_worth_what_it_was():
+    p = board([KINNAN, THRASIOS, VAULT, RING, "Forest", "Breeding Pool"], (), lib=("Lotus Petal", "Forest"))
+    got = [q.looked for st, q in K._look_moves(p) if st.kind == "draw"]
+    assert got and all(v == pytest.approx(K.DRAW) for v in got)
+    p.starts = 0.5
+    more = [q.looked for st, q in K._look_moves(p) if st.kind == "draw"]
+    assert all(v == pytest.approx(K.DRAW + K.OUTS / 2) for v in more)
+    assert all(getattr(q, "miss", 1.0) == 1.0 for st, q in K._look_moves(p) if st.kind == "dig")
+
+
+def test_a_scry_buries_what_does_not_start_the_loop():
+    act = E.Act({}, "draw", W.Step("draw", THRASIOS))
+    ctx = SimpleNamespace(req=SimpleNamespace(message="Select up to one card to PUT on the BOTTOM of your library", legal=None), kind="target")
+    for name, p, kept in (("Forest", waiting(), False), ("Lotus Petal", waiting(), True), ("Forest", waiting(hand=("Lotus Petal",)), True)):
+        ctx.choices = [{"id": "p1", "name": name}]
+        got, _why = E.answer(ctx, act, p, [])
+        assert (got["choice"] == "no") == kept, name
+
+
 # ---- Treasure Vault as the one artifact -----------------------------------------------------------------------------------
 
 def test_the_only_artifact_is_given_up_for_the_engine():

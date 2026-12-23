@@ -661,6 +661,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     if kind not in ("target", "choose_choice"):
         return None
     if "bottom" in low and "library" in low:
+        if len(ctx.choices) == 1 and W.waits_for_a_spell(pos) and not W.starts_loop(pos, str(ctx.choices[0].get("name"))):
+            return {"choice": choice_key(ctx.choices[0])}, f"{ctx.choices[0].get('name')} does not start the loop"
         return {"choice": "no"}, "keep the top card: every card is drawn"
     if "surveil" in low:
         return {"choice": "no"}, "keep the top card: the line may need it"      # a drawn Hedge Maze buried the finisher

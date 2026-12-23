@@ -1357,6 +1357,22 @@ def _rock_copies(pos: Pos, name: str, cl: Any) -> list[tuple[Step, Pos]]:
     return out
 
 
+def starts_loop(pos: Pos, name: str) -> bool:
+    """A card that returns a rock of the loop when it is cast, whatever the pool holds now: a spell that needs nothing of the game but
+    its mana, and no more of it than a few lands make."""
+    c = pos.card(name)
+    types = set(c.get("types") or [])
+    cl = M.clone(c.get("rules"))
+    if "Land" in types or not types or cl is not None and cl.cost or int(c.get("mana_value") or 0) > 5:
+        return False
+    return "untap_all" in roles(c) or _plain_spell(pos, name) if {"Instant", "Sorcery"} & types else True
+
+
+def waits_for_a_spell(pos: Pos) -> bool:
+    """Both rocks of a loop are in play and we hold nothing that starts it: the next spell drawn does."""
+    return not pos.inf and _pair_in_play(pos) is not None and not any(starts_loop(pos, n) for n in pos.hand)
+
+
 def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
     """Both rocks of a loop in play: any spell of ours returns one of them to hand, and the loop runs from there. A spell that
     untaps our permanents does it too, and the rock that stays is untapped (tr-r10c fresh-07: Dramatic Reversal)."""

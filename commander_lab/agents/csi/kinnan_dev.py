@@ -1048,6 +1048,10 @@ def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
 
     def seen(st: Any, worth: float) -> None:
         q = pos.copy()
+        starts = getattr(pos, "starts", 0.0) if st.kind == "draw" else 0.0
+        if starts:                          # the loop waits for a spell: the chance that this card is the first one
+            miss = getattr(q, "miss", 1.0)
+            worth, q.miss = worth + OUTS * miss * starts, miss * (1 - starts)
         if st.pay is not None:
             q.paid(st.pay)
         else:
@@ -1137,6 +1141,9 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
     import heapq
     from . import win_search as W
     ramp, find = _develops(pos)
+    if W.waits_for_a_spell(pos) and pos.lib:
+        pos = pos.copy()
+        pos.starts = sum(W.starts_loop(pos, n) for n in pos.lib) / len(pos.lib)
     heap: list = [(0.0, 0, pos, [], 0.0)]
     seen: set = set()
     boards: dict = {}
@@ -1186,9 +1193,23 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
             break
     if best[3] is None and best[0] < ENGINE_NEXT:
         best = _by_draws(pos, best, base, [(idle[0], [], idle[1])] + [b[:3] for b in order[:SETUP_PROOFS] if b[1]])
+    if getattr(pos, "starts", 0.0) and best[3] is None and any(st.kind == "draw" for st in best[2]):
+        first = _starting_draw(pos)             # before the digs: what it draws may win now, and the mana left pays for that
+        if first is not None:
+            return best[0], best[1], [first] + [st for st in best[2] if st.kind != "draw"], None
     have = {str(p.id) for p in pos.bf}
     free = [st for st in best[2] if st.kind == "draw" and st.pay is None and st.pid in have]        # a free card before anything is spent
     return best[0], best[1], free + [st for st in best[2] if st not in free], best[3]
+
+
+def _starting_draw(pos: Any) -> Any:
+    """The cheapest draw we can pay for now, with the loop's two rocks left untapped if there is a way."""
+    from . import resources as R
+    from . import win_search as W
+    pair = set(W._pair_in_play(pos) or ())
+    rocks = {str(p.id) for p in pos.bf if p.name in pair}
+    draws = [st for st, _q in _look_moves(pos) if st.kind == "draw"]
+    return min(draws, key=lambda st: (R.parse(st.cost).total, len(set(st.pay.used) & rocks) if st.pay is not None else 0), default=None)
 
 
 def _draws(pos: Any) -> list[tuple[str, int]]:
