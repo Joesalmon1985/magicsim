@@ -39,6 +39,31 @@ def replayed(rows: list) -> list:
     return out
 
 
+# ---- the colour of our own mana, over an opponent's ability ------------------------------------------------------------
+
+def test_the_plans_colour_is_named_while_an_opponents_ability_waits_under_it():
+    (_c, first), _t, (choice, d) = replayed(ROWS["over-theirs"])
+    assert "committed: " in first.rationale and choice == "0" and "colour blue" in d.rationale     # the hand asked for green
+
+
+def tap_act(colour="U"):
+    return E.Act({}, "engine", W.Step("loop", "Mox Amber", act=SimpleNamespace(kind="tap", colour=colour)))
+
+
+def asked(message, choices=("Blue", "Green")):
+    return SimpleNamespace(req=SimpleNamespace(message=message), choices=[{"index": i, "description": c} for i, c in enumerate(choices)])
+
+
+def test_only_a_colour_of_mana_is_the_plans():
+    assert E.mana_colour(asked("Pick a mana color"), tap_act(), [])[0]["choice"] == "0"
+    assert E.mana_colour(asked("Pick a mana color"), tap_act("G"), [])[0]["choice"] == "1"
+    assert E.mana_colour(asked("Select a color of mana to add 1 of it"), E.Act({}, "cast"), ["G"])[0]["choice"] == "1"
+    assert E.mana_colour(asked("Choose a color"), tap_act(), []) is None                        # an effect's own question
+    assert E.mana_colour(asked("Pick a mana color", ("Red", "Green")), tap_act(), []) is None     # what we want is not offered
+    assert E.mana_colour(asked("Pick a mana color"), E.Act({}, "cast"), []) is None                # the plan names none
+    assert E.mana_colour(asked("Pick a mana color"), None, []) is None
+
+
 # ---- a loop that waits for a spell --------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("key", ["one-draw", "many-draws"])
@@ -78,6 +103,11 @@ def test_a_scry_buries_what_does_not_start_the_loop():
         ctx.choices = [{"id": "p1", "name": name}]
         got, _why = E.answer(ctx, act, p, [])
         assert (got["choice"] == "no") == kept, name
+
+
+def test_a_tutor_cast_for_its_cast_finds_nothing():
+    _first, (choice, d) = replayed(ROWS["finds-nothing"])
+    assert choice == "no" and "only starts the loop" in d.rationale
 
 
 # ---- Treasure Vault as the one artifact -----------------------------------------------------------------------------------

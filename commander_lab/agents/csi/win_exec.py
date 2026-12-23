@@ -590,6 +590,11 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     """The answer to a prompt the last issued action raised, or None (not ours, or not understood). ``colours`` is
     consumed as colour prompts are answered."""
     step = act.step if act is not None else None
+    if act is not None and step is not None and step.kind == "cast" and step.clear and not step.picks and not step.x and ctx.kind == "target" and \
+            re.match(r"select (?:up to one |a |an )?[^(]*card", (ctx.req.message or "").lower()) and not getattr(ctx.req.legal, "required", False) and \
+            {"Instant", "Sorcery"} & set(pos.card(step.name).get("types") or []) and "X" in str(pos.card(step.name).get("mana_cost")):
+        # cast for its cast alone with X=0; the engine offers every card and refuses each (tr-r15 ia-fresh-01: Nature's Rhythm)
+        return {"choice": "no"}, "finds nothing: the spell only starts the loop"
     if act is not None and "untapped creature you control" in (ctx.req.message or "").lower():
         spared = act.spared or frozenset(step.pay.used if step is not None and step.pay is not None else ())
         offered = {str(c.get("id")): c for c in ctx.choices or []}
@@ -730,4 +735,18 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     return None
 
 
-__all__ = ["Act", "LivePay", "next_action", "answer", "live_pay", "tick", "faster", "live"]
+MANA_COLOUR = re.compile(r"mana color|color of mana|which mana to produce", re.I)
+
+
+def mana_colour(ctx: Any, act: Act | None, colours: list) -> tuple[dict, str] | None:
+    """The colour of a source we tapped for the plan, or None. Only our own mana ability asks this, whatever lies on the stack: the
+    plan's steps over an opponent's ability are asked too (win_deckout, on another player's turn)."""
+    if act is None or not ctx.choices or not MANA_COLOUR.search(ctx.req.message or ""):
+        return None
+    tap = getattr(act.step, "act", None) if act.step is not None else None
+    want = tap.colour if tap is not None and tap.kind == "tap" else colours.pop(0) if colours else ""
+    c = next((c for c in ctx.choices if want in COLOUR and (COLOUR[want] in _text(c) or "{" + want.lower() + "}" in _text(c))), None)
+    return ({"choice": choice_key(c)}, f"colour {COLOUR[want]}") if c is not None else None
+
+
+__all__ = ["mana_colour", "Act", "LivePay", "next_action", "answer", "live_pay", "tick", "faster", "live"]
