@@ -178,9 +178,7 @@ DECISIVE = frozenset({"triples mana", "untaps itself for 3", "untaps itself for 
 CLASS_PIECES = ("blue land", "basic land")      # rogthras-lines.toml: any land of the kind; every deck has one
 
 
-@lru_cache(maxsize=4)
-def _lines(cat_id: int) -> tuple[Line, ...]:
-    cat = _CATALOGUES[cat_id]
+def _build(cat: Any) -> tuple[Line, ...]:
     out, seen = [], set()
     for f, key, kinds in ((DATA / "cedh/lines.toml", "outcome", ("win", "engine")), (DATA / "csi/rogthras-lines.toml", "kind", ("engine",))):
         with f.open("rb") as h:
@@ -210,28 +208,35 @@ def _lines(cat_id: int) -> tuple[Line, ...]:
     return tuple(out)
 
 
-_CATALOGUES: dict[int, Any] = {}
+class Tables:
+    """What is worked out once from a catalogue. It is kept on the catalogue itself and goes with it: no table of this module
+    outlives a game, and none is found by an address."""
+
+    def __init__(self, catalogue: Any):
+        cards = getattr(catalogue, "cards", None) or (catalogue if isinstance(catalogue, dict) else {})
+        self.lines = _build(catalogue)
+        self.permanents = tuple((str(c.get("name") or n), c, read(tuple(c.get("rules") or ()))) for n, c in sorted(cards.items())
+                                if isinstance(c, dict) and not {"Instant", "Sorcery"} & set(c.get("types") or []))
+        self.fillers: dict[tuple, tuple] = {}
+
+
+def _tables(catalogue: Any) -> Tables:
+    t = getattr(catalogue, "_line_tables", None)
+    if t is None:
+        t = Tables(catalogue)
+        if hasattr(catalogue, "__dict__"):
+            catalogue._line_tables = t
+    return t
 
 
 def lines(catalogue: Any) -> tuple[Line, ...]:
-    _CATALOGUES[id(catalogue)] = catalogue
-    return _lines(id(catalogue))
-
-
-@lru_cache(maxsize=4)
-def _permanents(cat_id: int) -> tuple[tuple[str, dict[str, Any], Card], ...]:
-    cat = _CATALOGUES[cat_id]
-    cards = getattr(cat, "cards", None) or (cat if isinstance(cat, dict) else {})
-    return tuple((str(c.get("name") or n), c, read(tuple(c.get("rules") or ()))) for n, c in sorted(cards.items())
-                 if isinstance(c, dict) and not {"Instant", "Sorcery"} & set(c.get("types") or []))
-
-
-@lru_cache(maxsize=512)
-def _fillers(cat_id: int, slot: Slot, colours: frozenset[str]) -> tuple[tuple[str, dict[str, Any]], ...]:
-    return tuple((n, c) for n, c, k in _permanents(cat_id) if slot.fits(n, k) and set(c.get("color_identity") or []) <= colours)
+    return _tables(catalogue).lines
 
 
 def fillers(catalogue: Any, slot: Slot, colours: frozenset[str]) -> tuple[tuple[str, dict[str, Any]], ...]:
     """The known cards of these colours that fill the slot: what a deck may hold, never what this one does."""
-    _CATALOGUES[id(catalogue)] = catalogue
-    return _fillers(id(catalogue), slot, colours)
+    t = _tables(catalogue)
+    key = (slot, colours)
+    if key not in t.fillers:
+        t.fillers[key] = tuple((n, c) for n, c, k in t.permanents if slot.fits(n, k) and set(c.get("color_identity") or []) <= colours)
+    return t.fillers[key]

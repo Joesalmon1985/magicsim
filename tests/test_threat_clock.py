@@ -127,3 +127,19 @@ def test_goldfish_reads_no_clock():
     ctx = NS(view=v, catalogue=CAT)
     assert Interaction(NS(goldfish=True)).read_clock(ctx) == []
     assert Interaction(NS(goldfish=False, info=None)).read_clock(ctx)[0]["seat"] == "A"
+
+
+def test_what_is_read_from_a_catalogue_goes_with_it():
+    """A pooled process plays many games, each with its own catalogue: none may see another's lines."""
+    import gc
+    import weakref
+    from dataclasses import replace
+    small = replace(CAT, cards={k: v for k, v in CAT.cards.items() if v["name"] != EMIEL})
+    slot = next(s for ln in lines(CAT) for s in ln.slots if s.name == EMIEL)
+    five = frozenset("WUBRG")
+    from commander_lab.agents.csi.interact.lines import fillers
+    assert EMIEL in {n for n, _c in fillers(CAT, slot, five)} and EMIEL not in {n for n, _c in fillers(small, slot, five)}
+    gone = weakref.ref(small)
+    del small
+    gc.collect()
+    assert gone() is None
