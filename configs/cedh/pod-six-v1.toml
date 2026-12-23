@@ -1,0 +1,66 @@
+# Interactive pod with the two decks of the six-deck brief (docs/briefs/six-deck-training-v7.md); settings of pod-csi-v1.
+#
+#   .\lab.cmd sim --config configs\cedh\pod-six-v1.toml --games 4
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 20                 # was 5: the watchdog counts time without a new turn, and a legitimate loop or mass-token attack turn runs 5-7 minutes (tr-r04: four winning turns were killed as stalls)
+engine_seed = true
+max_decisions_per_seat = 20000          # was 9000: a verified-kill turn can take 6000 on its own (kill_turn_budget, tr-r08 2c4f)
+bridge_max_interactions_per_turn = 6000 # was 3000 (500 before training round 1, 29ce): a Sisay Mount Doom kill of 32 pings is over 4,000 interactions (tr-r08 2c4f); the agents plan a verified kill up to kill_turn_budget 5990 (csi/killbudget.py), development stays at 2990
+max_turns = 60                     # 15 rounds of four turns: the rest is a draw
+
+[sim]
+games = 48
+concurrency = 4                    # calibrated in phase 1 (docs/cedh/pods/REPORT.md)
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+prompt_only_views = true       # engine patch 0018 (docs/performance/REGISTER.md): no views for seats that are asked nothing
+lazy_card_copy = true
+turn_snapshots = true
+data_only_spectator = true
+mana_effects_once = true         # engine patch 0019
+server_heap_mb = 3072          # was 1024: a drawn deck in one turn fills it, and the server then spends its time in garbage collection
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "full"                     # rationale and plan kept for the loss analysis (scripts/pod_losses.py)
+buffered_recording = true
+
+[[seats]]
+name = "BlueFarm"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+agent_config = "configs/agents/csi-001.toml"
+
+[[seats]]
+name = "Kinnan"
+type = "competitive"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+agent_config = "configs/agents/csi-001.toml"
+
+[[seats]]
+name = "RogSi"
+type = "competitive"
+deck = "decks/benchmark/cedh-six-v1/rogsi.txt"
+agent_config = "configs/agents/csi-001-basic.toml"
+
+[[seats]]
+name = "Hashaton"
+type = "competitive"
+deck = "decks/benchmark/cedh-six-v1/hashaton.txt"
+agent_config = "configs/agents/csi-001-basic.toml"

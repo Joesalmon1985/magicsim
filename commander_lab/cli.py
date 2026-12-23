@@ -130,9 +130,12 @@ KNOWN_DECKS = {
     "kinnan": ("decks/benchmark/cedh-pod-v1/kinnan.txt", True),
     "sisay": ("decks/benchmark/cedh-pod-v1/sisay.txt", True),
     "rogthras": ("decks/benchmark/cedh-pod-v1/rogthras.txt", True),
+    "rogsi": ("decks/benchmark/cedh-six-v1/rogsi.txt", True),
+    "hashaton": ("decks/benchmark/cedh-six-v1/hashaton.txt", True),
 }
 
-CEDH_DECKS = ("bluefarm", "kinnan", "sisay", "rogthras")
+CEDH_DECKS = ("bluefarm", "kinnan", "sisay", "rogthras", "rogsi", "hashaton")
+CSI_ONLY_DECKS = ("rogsi", "hashaton")   # unknown to the frozen CCA-001: always seated on CSI-001-basic
 
 
 def _table_with_human(args):
@@ -164,6 +167,8 @@ def _table_with_human(args):
         competitive = choice == "competitive" or (choice == "auto" and n in CEDH_DECKS)
         kind = "human" if human else ("competitive" if competitive else "generalist")
         agent = None if human else (cca_agent if competitive else play_agent)
+        if competitive and not human and n in CSI_ONLY_DECKS:
+            agent = REPO_ROOT / "configs" / "agents" / "csi-001-basic.toml"
         seats.append(replace(template, name=seat_name, type=kind,
                              deck=(REPO_ROOT / KNOWN_DECKS[n][0]).resolve(), agent_config=agent))
     if args.name.lower() in names[1:]:

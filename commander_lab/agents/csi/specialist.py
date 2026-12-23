@@ -24,6 +24,7 @@ from .port import NOBODY
 from .knowledge import knowledge
 from . import kinnan as kn
 from . import coordinator
+from .decks import new_deck_of
 from . import kinnan_dev
 from .model import (replace, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
@@ -809,7 +810,7 @@ class CsiSpecialist(Specialist):
         """RogThras's goal-directed lines (rogthras.py: line table, loop executor, development planner, X tutors);
         nothing for the other decks."""
         deck = getattr(ctx, "csi_deck", None)
-        if not deck or "Rograkh, Son of Rohgahh" not in (deck[1] or ()):
+        if not deck or "Rograkh, Son of Rohgahh" not in (deck[1] or ()) or new_deck_of(deck[1]):     # RogSi has Rograkh too
             return []
         from . import rogthras
         return rogthras.evaluate(self, ctx)

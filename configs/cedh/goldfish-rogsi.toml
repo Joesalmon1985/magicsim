@@ -1,0 +1,60 @@
+# Goldfish: RogSi (CSI-001-basic) against three inert seats that never cast, attack or block.
+#
+#   .\lab.cmd sim --config configs\cedh\goldfish-rogsi.toml --games 10
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 5                  # games take 1-2 minutes; no decision for 5 is a stall
+engine_seed = true
+
+[sim]
+games = 10
+concurrency = 4
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+prompt_only_views = true       # engine patch 0018 (docs/performance/REGISTER.md): no views for seats that are asked nothing
+lazy_card_copy = true
+turn_snapshots = true
+data_only_spectator = true
+mana_effects_once = true         # engine patch 0019
+server_heap_mb = 3072          # was 1024: a drawn deck in one turn fills it, and the server then spends its time in garbage collection
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "BlueFarm"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+
+[[seats]]
+name = "Kinnan"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/kinnan.txt"
+
+[[seats]]
+name = "Sisay"
+type = "inert"
+deck = "decks/benchmark/cedh-pod-v1/sisay.txt"
+
+[[seats]]
+name = "RogSi"
+type = "competitive"
+deck = "decks/benchmark/cedh-six-v1/rogsi.txt"
+agent_config = "configs/agents/csi-001-basic-goldfish.toml"

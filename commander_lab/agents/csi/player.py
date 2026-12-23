@@ -42,6 +42,7 @@ from .payment import same_payment
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
 from .interact import Interaction
 from .strategy import choose as choose_strategy
+from .decks import new_deck_of
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
 from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, pay, pile_in
@@ -125,6 +126,7 @@ class CsiPlayer(CompetitivePlayer):
 
     def on_game_start(self, info: SeatInfo) -> None:
         super().on_game_start(info)
+        self.deck = new_deck_of(self.commander_names) or self.deck     # the frozen layer reads any Rograkh as RogThras
         self.csi.deck_cards, self.csi.commander_names = self.deck_cards, self.commander_names    # its own list
         self.csi_top: list[str] = []
         self.csi_last: StrategicContext | None = None

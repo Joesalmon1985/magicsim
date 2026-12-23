@@ -73,6 +73,7 @@ from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.view import Perm
+from .decks import NEW_DECKS, new_deck_of
 from . import resources as R
 from .planner import _Shuffler
 
@@ -130,6 +131,8 @@ MAX_ACTIONS = 14
 
 def deck_of(commanders: Iterable[str]) -> str:
     c = set(commanders)
+    if new_deck_of(c):
+        return new_deck_of(c)
     if SISAY in c:
         return "sisay"
     if KINNAN in c:
@@ -903,6 +906,8 @@ def decide(plan: DeckPlan, hand: list[str], free: bool, *, floor: int = 4, margi
     n = len(hand)
     if n <= floor:
         return KeepVerdict(False, f"keep: {n} cards is the floor ({floor})", "floor")
+    if plan.deck in NEW_DECKS and mulligan_value(plan.deck, n, free) is None:
+        return None             # no calibrated table for this deck yet: keep.py's rules decide
     # keep.py's no-land floor stays (a hand with no land, or five cards with no mana at all, goes back): the
     # simulation's capped horizon makes a landless hand's slow draws look better than they are
     try:

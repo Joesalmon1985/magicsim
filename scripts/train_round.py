@@ -93,12 +93,17 @@ BASE = ROOT / "configs" / "cedh" / "pod-csi-v1.toml"
 sys.path.insert(0, str(ROOT))
 
 DECKS = {"BlueFarm": "decks/benchmark/cedh-pod-v1/bluefarm.txt", "Kinnan": "decks/benchmark/cedh-pod-v1/kinnan.txt",
-         "RogThras": "decks/benchmark/cedh-pod-v1/rogthras.txt", "Sisay": "decks/benchmark/cedh-pod-v1/sisay.txt"}
+         "RogThras": "decks/benchmark/cedh-pod-v1/rogthras.txt", "Sisay": "decks/benchmark/cedh-pod-v1/sisay.txt",
+         "RogSi": "decks/benchmark/cedh-six-v1/rogsi.txt", "Hashaton": "decks/benchmark/cedh-six-v1/hashaton.txt"}
 AGENT = {("ia", "BlueFarm"): "configs/agents/csi-001.toml", ("ia", "Kinnan"): "configs/agents/csi-001.toml",
          ("ia", "RogThras"): "configs/agents/csi-001-basic.toml", ("ia", "Sisay"): "configs/agents/csi-001-basic.toml",
          ("gf", "BlueFarm"): "configs/agents/csi-001-goldfish.toml", ("gf", "Kinnan"): "configs/agents/csi-001-goldfish.toml",
          ("gf", "RogThras"): "configs/agents/csi-001-basic-goldfish.toml",
-         ("gf", "Sisay"): "configs/agents/csi-001-basic-goldfish.toml"}
+         ("gf", "Sisay"): "configs/agents/csi-001-basic-goldfish.toml",
+         # the six-deck brief: the generic specialist (card model off) until their own pilots are in
+         ("ia", "RogSi"): "configs/agents/csi-001-basic.toml", ("gf", "RogSi"): "configs/agents/csi-001-basic-goldfish.toml",
+         ("ia", "Hashaton"): "configs/agents/csi-001-basic.toml",
+         ("gf", "Hashaton"): "configs/agents/csi-001-basic-goldfish.toml"}
 BASE_ORDER = ["BlueFarm", "Kinnan", "RogThras", "Sisay"]   # = configs/cedh/pod-csi-v1.toml = runs/pod-r5-A.toml
 PAIRINGS = [("BlueFarm", "Kinnan"), ("BlueFarm", "RogThras"), ("BlueFarm", "Sisay"),
             ("Kinnan", "RogThras"), ("Kinnan", "Sisay"), ("RogThras", "Sisay")]
