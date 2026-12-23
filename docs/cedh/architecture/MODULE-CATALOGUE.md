@@ -216,6 +216,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
   (`tonight_of`, `mana_left`); `endless` and `outlet` say whether endless mana is there and whether anything uses it.
 * **`cardfacts`** (`COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`, `ABILITY_COUNTERS`, `LAND_COST`, `COMBAT_ANSWERS`): what each answer can hit and what
   it costs besides mana, one table for the six decks, held against the rules texts by `tests/test_counter_table.py`.
+* **`abilities.ability_worth(ctx, item)`**: what an ability on the stack brings its controller, in the clock's pressure, read from its words;
+  `graves.grave_answer(ctx, case)`: the card in a graveyard without which a spell does not win.
 * **`port.keeps(ctx)`** (`keep.py`): the held answers whose cost a payment should leave payable, while the clock has an opponent winning
   on their next turn; `any_payment=True` on a veto (`arbiter.py`) makes it hold however the cast is paid for.
 

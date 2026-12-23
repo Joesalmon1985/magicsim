@@ -24,6 +24,8 @@ master controller that balances which aspect is in charge at any point.
 | `aim.py` | where our removal, bounce, theft and damage go, and an instant answer kept while nothing it can hit matters |
 | `resolve.py` | what a spell on the stack brings its caster when it resolves, in the clock's pressure |
 | `counters.py` | which of those spells is worth an answer, and which answer |
+| `abilities.py` | the same for an ability on the stack, and which one our answer is aimed at |
+| `graves.py` | a card exiled from a graveyard in answer to the spell that wins with it |
 | `tonight.py` | the clock for the turn under way: what its player still wins with, from the mana that is left |
 | `moment.py` | removal on the turn an opponent wins, once every piece of its line is there |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
@@ -105,6 +107,11 @@ end of the turn (Underworld Breach) is cast to win on it, and valued so. With Br
 answer that exiles it, or a graveyard without three other cards, is worth one. Removal strikes on the turn an opponent wins, once every piece of the line is there and no
 other answer stands, in answer to the first thing they do with it, at the piece without which they do not win this turn; if they can
 cast that piece again, or have another way, it waits.
+
+**Abilities and graveyards.** With Trickbind or Louisoix's Sacrifice in hand an ability on the stack is asked the same question from its
+own words (`abilities.py`): does its win condition hold now (Thassa's Oracle), what does its search find, which creature does it bring
+(Hashaton's trigger, and only if the mana it asks for is there), is it a step of a line in play. Trickbind also shuts the permanent's
+abilities for the turn. An instant that exiles a card from a graveyard waits for the spell that wins with that card (`graves.py`).
 
 **One spell a turn.** Deafening Silence taxes nothing: its price is the turn's one noncreature spell, which goes to the one that
 brings our win nearest. While a line of ours runs (`coordinator.live_step`) it is the line's own: an answer takes it only when a spell

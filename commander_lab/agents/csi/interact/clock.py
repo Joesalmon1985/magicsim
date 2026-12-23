@@ -210,7 +210,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         return None
     left, used = [], set()
     for s in ln.slots:                                  # each permanent fills one slot
-        if ln.only and s.name in seat.done:
+        if ln.only and s.name in seat.done and all(x.free or x.yard for x in left):      # in their order: Reanimate before Entomb is spent
             continue
         p = next((p for p in seat.pieces if p.id not in used and s.fits(p.name, p.card)), None)
         if p is not None:
@@ -219,7 +219,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             left.append(s)
     if not ln.colours <= seat.colours and any(not fillers(catalogue, s, seat.colours) for s in left):
         return None
-    if not left:
+    if all(s.yard for s in left):                       # (those lie where they have to: the spell has resolved)
         return (-1.0 if not locked or not any(p.artifact for p in seat.pieces if p.id in used) else 1.0), (), "in play"
     fetchers = [p for p in seat.pieces + seat.command if p.card.fetch]
     diggers = [p for p in seat.pieces + seat.command if p.card.dig]
@@ -240,6 +240,12 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         if held is not None or ln.from_graveyard and s.name in seat.graveyard and "escape" not in _card(s.name, catalogue).jobs:
             if held is None or not seat.debt:           # (the debt is its price, already taken from the mana)
                 cost += 0 if s.free else _mv(catalogue.get(held or s.name) if catalogue is not None else None)
+            continue
+        now = next((h for h in searched if h[1] and h[0].sure and not h[0].cost and any(h[0].finds(c) for _n, c in [
+            (s.name, catalogue.get(s.name) if catalogue is not None else None), *fillers(catalogue, s, seat.colours)])), None)
+        if now is not None:                             # it comes into play as this resolves: no use of the fetcher
+            searched.remove(now)
+            how.append(f"{s.name} searched for")
             continue
         best = None
         for f in fetchers:

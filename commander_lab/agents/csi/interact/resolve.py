@@ -76,7 +76,7 @@ def read_spell(rules: tuple[str, ...], permanent: bool) -> Spell:
         found.append((Search(ANY), False))
     if re.search(r"each player (discards their hand|shuffles their hand)[^|]*draws seven", text):
         refill = True
-    elif re.search(r"pay \d+ life: exile the top card|you may repeat this process any number of times|you lose life equal to its mana value", text):
+    elif re.search(r"pay \d+ life: exile the top card|you may repeat this process any number of times", text):
         cards = WHOLE
     elif re.search(r"whenever an? (?:opponent|player) casts[^|]*draw a card", text):
         cards = TAXED

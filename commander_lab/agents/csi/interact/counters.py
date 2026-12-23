@@ -12,13 +12,14 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
+from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
 from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from . import clock, tonight
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, price, tax_share
+from .graves import PRICE as GRAVE
 from .hold import upkeep_payable
 from .lines import read
 from .resolve import worth
@@ -60,9 +61,16 @@ class Countering:
         mine = {i for i, it in enumerate(stack) if _ours_item(ctx, it)}
         spells = [str(stack[i].get("name")) for i in mine if not stack[i].get("ability_text")]
         perms = {str(p.id): p for p in v.me.battlefield}
-        locked, out = clock._locked(v), []
+        locked, out, abilities = clock._locked(v), [], self.stops_abilities(ctx)
         for i, it in enumerate(stack):
-            if i in mine or it.get("ability_text") or handled(i, stack):
+            if i in mine or it.get("ability_text") and not abilities or handled(i, stack):
+                continue
+            if it.get("ability_text"):
+                w = self.ability_worth(ctx, it, locked)
+                if w is not None:
+                    gain, turns, before, line, missing = w
+                    out.append(Case(it, gain, f"{it.get('controller') or it.get('owner')} from {before:.1f} to {turns:.1f} turns ({line})", turns=turns,
+                                    before=before, missing=missing, now=turns < 0 <= before))
                 continue
             name = str(it.get("name"))
             guarded = self._guarded(ctx, i, stack, mine, locked)
@@ -86,15 +94,15 @@ class Countering:
                     out.append(case)
         return sorted(out, key=lambda c: (-c.gain, c.frees, str(c.item.get("name"))))
 
-    def _opposing(self, ctx: Any, it: dict, locked: bool) -> Case | None:
-        """What the spell brings its caster: this turn, while that is the caster's own."""
+    def _opposing(self, ctx: Any, it: dict, locked: bool, seen: Any = None) -> Case | None:
+        """What the spell brings its caster: this turn, while that is the caster's own. ``seen``: the caster as it would be, with less."""
         v = ctx.view
         opp = next((o for o in v.opponents if o.name == (it.get("controller") or it.get("owner"))), None)
         if opp is None:
             return None
         board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
         raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
-        w = worth(opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp))
+        w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp))
         return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, finish=w.finish, now=raw is not None)
 
     def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: bool) -> Case | None:
@@ -123,7 +131,7 @@ class Countering:
     def _options(self, ctx: Any, item: dict) -> list[tuple[dict, str, str]]:
         """The offered answers to it. Pact of Negation is one when our next upkeep pays for it: every source of ours has untapped by then."""
         out = answer_options(ctx, item, False)
-        if any(cn == PACT for _c, cn, _how in out) or not can_counter(PACT, str(item.get("name")), ctx.catalogue):
+        if item.get("ability_text") or any(cn == PACT for _c, cn, _how in out) or not can_counter(PACT, str(item.get("name")), ctx.catalogue):
             return out
         pact = next((c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT), None)
         return out + [(pact, PACT, "pact")] if pact is not None and upkeep_payable(self.player, ctx) else out
@@ -132,7 +140,7 @@ class Countering:
         """Its caster can cast it again at once from the graveyard (Underworld Breach in play): the mana for it is left, three other cards are
         there to exile, or will be, and the answer does not exile the spell."""
         opp = next((o for o in ctx.view.opponents if o.name == (case.item.get("controller") or case.item.get("owner"))), None)
-        if case.ours or opp is None or not any("escape" in read(tuple(p.rules or (p.card or {}).get("rules") or ())).jobs for p in opp.battlefield) \
+        if case.ours or case.item.get("ability_text") or opp is None or not any("escape" in read(tuple(p.rules or (p.card or {}).get("rules") or ())).jobs for p in opp.battlefield) \
                 or re.search(r"exile (?:it instead|any number of target spells|target spell)", self._rules(ctx, name).lower()):
             return False
         card = (ctx.catalogue.get(str(case.item.get("name"))) if ctx.catalogue is not None else None) or {}
@@ -161,8 +169,10 @@ class Countering:
         one, goes first (level 2 and above)."""
         if ctx.kind != "priority" or self.player.goldfish or not ctx.view.stack:
             return []
-        offered = [c for c in ctx.choices if c.get("action") == "cast" and stops_spells(_name(c))]
-        if not offered or not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in ctx.view.stack):
+        abilities = self.stops_abilities(ctx)
+        offered = [c for c in ctx.choices if c.get("action") == "cast" and (stops_spells(_name(c)) or _name(c) in ABILITY_COUNTERS
+                                                                                      or self.takes_from_graveyard(ctx, _name(c)))]
+        if not offered or not any(not _ours_item(ctx, it) and (abilities or not it.get("ability_text")) for it in ctx.view.stack):
             return []
         out, best, cases = [], "", self.cases(ctx)
         if cases:
@@ -172,6 +182,10 @@ class Countering:
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
                     for i, (c, cn, how) in enumerate(self._options(ctx, case.item)) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
             opts = [o for o in opts if not self.comes_back(ctx, o[3], case)]
+            for c in offered:
+                if self.takes_from_graveyard(ctx, _name(c)) and (hit := self.grave_answer(ctx, case)):
+                    ctx.memory.__dict__["csi_grave_target"] = (ctx.view.turn, hit)
+                    opts.append((GRAVE, len(opts), c, _name(c), f"exiles {hit}"))
             if not opts:
                 continue
             cost, _i, c, cn, how = min(opts, key=lambda o: o[:2])

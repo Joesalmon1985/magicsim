@@ -68,6 +68,36 @@ outcome = "win"
 pieces = ["Dack Fayden, Helping Hand", "Shallow Grave"]
 yard = ["Dack Fayden, Helping Hand"]
 
+# Dack from the hand, or in play: his trigger brings both.
+[[lines]]
+id = "dack_cast"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Dack Fayden, Helping Hand"]
+
+[[lines]]
+id = "leveler_oracle"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Leveler", "Thassa's Oracle"]
+
+# The exiler once more from the graveyard.
+[[lines]]
+id = "oracle_flashback_consultation"
+deck = "rogsi"
+outcome = "win"
+pieces = ["Thassa's Oracle", "Flashback", "Demonic Consultation"]
+yard = ["Demonic Consultation"]
+mana = 1
+
+[[lines]]
+id = "oracle_flashback_pact"
+deck = "rogsi"
+outcome = "win"
+pieces = ["Thassa's Oracle", "Flashback", "Tainted Pact"]
+yard = ["Tainted Pact"]
+mana = 2
+
 # Its life for cards, with the fast mana of the list. At 20 life it draws about 10 cards and hardly ever wins that turn (ROGSI.md).
 [[lines]]
 id = "ad_nauseam"

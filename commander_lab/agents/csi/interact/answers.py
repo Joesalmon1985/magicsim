@@ -324,6 +324,8 @@ class Answers:
         target that is neither ours nor that spell's old one, else one whose loss costs nothing: the redirect itself, which
         leaves the stack as it resolves, or another answer of ours. A choice another answer of ours already covers is left
         to counter_target."""
+        if hit := self.ability_target(ctx) or self.grave_target(ctx):
+            return hit
         mem = ctx.memory.__dict__.get("csi_answer_intent")
         if not mem or mem.get("turn") != ctx.view.turn:
             return []
