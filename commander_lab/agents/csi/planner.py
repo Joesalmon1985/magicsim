@@ -778,6 +778,8 @@ class Valuer:
         """Whether holding a win that likely fails is the sooner win on average: the turns until we win when we go now (0, or
         what the failure leaves next turn, or LATER more), against holding it for the next turn's chance."""
         hold = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s))[0]
+        if s.table is not None:             # opponents who play: their clocks, their attackers and their mana count too
+            return s.table.waits(s.life, w.risk, w.fail_next, hold, any(a.card == bf_dig.AD_NAUSEAM for a in w.acts))
         # Rain of Filth's mana is our lands: when that fails nothing is left for the next turn, and the turns after it are slower
         # (80 shuffled libraries each: tr-r11 seen-06, 1 win at once, 4.45 turns against 3.50 for waiting; tr-r12 fresh-02,
         # 17% at once, 3.68 against 4.35)

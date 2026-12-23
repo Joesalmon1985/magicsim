@@ -302,3 +302,69 @@ def test_ad_nauseam_is_valued_for_what_it_wins():
     s = st(hand=["Ad Nauseam", "Culling the Weak", "Lion's Eye Diamond", "Lotus Petal"], sources=[SWAMP, SWAMP, ISLE], life=38)
     r = Valuer(CAT, Params()).win(s)
     assert r.won == "ad_nauseam" and r.risk < 0.75, (r.risk, r.sequence)
+
+
+# ---- against opponents who play -------------------------------------------------------------------------------------
+def seat(name="A", power=(), tapped=0, lands=3, hand=5):
+    bf = [SimpleNamespace(is_land=True, tapped=i < tapped, rules=[], is_creature=False, power=None) for i in range(lands)]
+    bf += [SimpleNamespace(is_land=False, tapped=False, rules=[], is_creature=True, power=p) for p in power]
+    return SimpleNamespace(name=name, alive=True, hand_size=hand, battlefield=bf)
+
+
+def table(*seats, turns=9.0):
+    ear = SimpleNamespace(interact=SimpleNamespace(read_clock=lambda ctx: [{"turns": turns}]))
+    return turbo.Table(SimpleNamespace(view=SimpleNamespace(opponents=list(seats)), memory=SimpleNamespace(csi_spec=ear)))
+
+
+def test_a_risky_win_is_weighed_as_in_a_race_while_the_opponents_do_nothing():
+    idle = table(seat("A"), seat("B"), seat("C"))
+    assert not idle.waits(36, 0.67, 0.22, 0.11, True)          # bench adn-l1
+    assert idle.waits(36, 0.78, 0.1, 0.5, True)                # the next turn is the better one
+
+
+def test_the_clock_the_attackers_and_open_mana_decide_when():
+    even = (40, 0.78, 0.1, 0.33, True)
+    assert table(seat()).waits(*even)
+    assert not table(seat(), turns=0.0).waits(*even)           # somebody wins first
+    assert not table(seat(tapped=3)).waits(*even)              # nobody can answer now
+    low = (40, 0.6, 0.3, 0.3, True)
+    assert not table(seat()).waits(*low)
+    assert table(seat(power=(4, 3))).waits(*low)               # the life Ad Nauseam leaves is less than what attacks
+    assert not table(seat(power=(4, 3))).waits(*low[:4], False)        # a win that pays no life
+
+
+def test_the_table_is_read_only_where_opponents_play():
+    race = SimpleNamespace(p=lambda k, d=0: 1)
+    assert turbo.table_of(race) is None and turbo.table_of(SimpleNamespace()) is None
+    assert turbo.table_of(SimpleNamespace(p=lambda k, d=0: 0)) is not None
+
+
+def test_chrome_mox_never_takes_a_piece_of_the_win():
+    def answer(*hand, race=0, live=None):
+        q = ask("Imprint &mdash; When Chrome Mox enters, you may exile a nonartifact, nonland card from your hand.")
+        q.view = SimpleNamespace(stack=[], turn=3, my_turn=True, me=SimpleNamespace(life=30), hand=[SimpleNamespace(name=h) for h in hand])
+        q.memory, q.p = SimpleNamespace(**{coordinator.MEM: {"live": live}}), lambda k, d=0: race
+        return [r.params for r in turbo.prompt(Spec(), q)]
+    assert answer("Ad Nauseam", "Badlands", "Sol Ring") == [{"choice": "no"}]
+    assert answer("Ad Nauseam", "Daze") == []                              # a card to spare
+    assert answer("Ad Nauseam", race=1) == []
+    assert answer("Ad Nauseam", live=("turn_plan", "win")) == []           # a plan under way has chosen
+    q = ask("Play spells", [{"id": "p1", "name": "Chrome Mox", "action": "cast"}], "priority")
+    assert [r.params for r in turbo.mox_waits(Spec(), q, st(hand=["Chrome Mox", "Ad Nauseam"], table=table(seat())))] == [{"choice": "p1"}]
+    assert turbo.mox_waits(Spec(), q, st(hand=["Chrome Mox", "Ad Nauseam"])) == []
+
+
+def test_chrome_mox_exiles_neither_a_piece_nor_the_free_answer():
+    names = ["Ad Nauseam", "Daze", "Force of Will"]
+    q = ask("Select a nonartifact, nonland card", [{"id": f"p{i}", "name": n} for i, n in enumerate(names)], "target")
+    s = st(hand=names, sources=[SWAMP], play=["Chrome Mox"], table=table(seat()))
+    assert turbo.imprint(Spec(), q, s, names)[0].params == {"choice": "p1"}        # not the piece, not the free answer
+    assert turbo.imprint(Spec(), q, st(hand=names[:1], table=table(seat())), names[:1]) == []
+
+
+def test_cleanup_keeps_a_free_answer_among_the_seven():
+    hand = ["Demonic Tutor", "Dark Ritual", "Mana Vault", "Sol Ring", "Badlands", "Lotus Petal", "Cabal Ritual", "Necropotence", "Pact of Negation", "Pyroblast"]
+    s = st(hand=hand, sources=[SWAMP], table=table(seat()))
+    from commander_lab.agents.csi.goldfish import interaction_cards, shield_cards
+    kept = turbo.cleanup(Valuer(CAT, Params()), s, interaction_cards() | shield_cards())
+    assert len(kept) == 7 and "Pact of Negation" in kept and "Pyroblast" not in kept and "Demonic Tutor" in kept

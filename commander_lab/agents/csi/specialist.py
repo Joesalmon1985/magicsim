@@ -422,10 +422,12 @@ class CsiSpecialist(Specialist):
                 if planned:
                     return planned
                 return self._lose_from(ctx, csi, "hand")
-            if self.p("csi_goldfish", 0) and not s.deck and msg == "select a nonartifact, nonland card" \
+            if (self.p("csi_goldfish", 0) or s.kit) and not s.deck and msg == "select a nonartifact, nonland card" \
                     and any(p.name == "Chrome Mox" for p in ctx.view.me.battlefield):
                 # (the engine lists cards it does not name too: only those of our hand count)
                 planned = self._planned_card(ctx, names)
+                if s.table is not None and (not csi.base.win_now.won or csi.base.win_now.risk > 0):
+                    return turbo.imprint(self, ctx, s, names) or planned
                 if planned and (csi.base.win_now.won or s.kit):
                     return planned
                 meant = self._pending(ctx)[1] if planned else None
@@ -2905,7 +2907,8 @@ class CsiSpecialist(Specialist):
                     line.clear()
                     line.update(turn=ctx.view.turn, cards=set())
                 line["cards"] |= {a.card} | {x.card for x in val.win_now.acts}
-            elif self.p("csi_goldfish", 0) and bf_go.next_step(csi.base.win_now, a, val.win_now):
+            elif (self.p("csi_goldfish", 0) or s.kit and not _rain_long_shot(a, val, self._rain_limit())) \
+                    and bf_go.next_step(csi.base.win_now, a, val.win_now):
                 # the position's own value has this win in it, so its next step never shows a gain
                 _note_payment(ctx, key["choice"], s, a)
                 out.append(self.rec(key, 250.0, f"{a.label()}: {csi.base.win_now.won} this turn fails {csi.base.win_now.risk:.0%}, and is still "
@@ -2945,6 +2948,8 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} makes mana with nothing to spend "
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
         out.extend(self._deploy_rock(ctx, base, base_v, scored, margin, own_stack))
+        if s.kit:
+            out.extend(turbo.mox_waits(self, ctx, s))
         if not base.win_now.won and not own_stack and not any(v - base_v >= margin for v, *_ in scored):
             out.extend(bf_board.tutor_land(self, ctx, s, scored))
         if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6:
@@ -3488,14 +3493,15 @@ class CsiSpecialist(Specialist):
     def _keep_seven(self, ctx: Context, csi) -> list[Recommendation]:
         """Cleanup in a race: the cards kept are chosen together (bf_keep), once for the whole discard."""
         s: AState = csi.state
-        if not self.p("csi_goldfish", 0) or s.deck or (ctx.view.step or "") != "CLEANUP" or not ctx.view.my_turn or len(s.hand) <= 7:
+        if not (self.p("csi_goldfish", 0) or s.kit) or s.deck or (ctx.view.step or "") != "CLEANUP" or not ctx.view.my_turn or len(s.hand) <= 7:
             return []
         from .bf_keep import keep
         from .goldfish import interaction_cards, shield_cards
         key = (ctx.view.turn, tuple(sorted(s.hand)))
         held = ctx.memory.__dict__.get("csi_keep_seven")
         if held is None or held[0] != key:
-            held = (key, keep(ctx.csi_valuer, s, s.hand, 7, interaction_cards() | shield_cards()))  # type: ignore[attr-defined]
+            idle = interaction_cards() | shield_cards()
+            held = (key, keep(ctx.csi_valuer, s, s.hand, 7, idle) if s.table is None else turbo.cleanup(ctx.csi_valuer, s, idle))  # type: ignore[attr-defined]
             ctx.memory.__dict__["csi_keep_seven"] = held
         out = []
         for c in ctx.choices:

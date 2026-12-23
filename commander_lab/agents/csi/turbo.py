@@ -132,8 +132,65 @@ def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
     s = replace(s, kit=kit_of(commanders), cards=_Same(cat), sources=tuple(sources), tapped=tuple(tapped), spent=tuple(spent),
                 bodies=tuple(p.name for p in bodies), opp_hand=max(hands, default=0),
                 command=tuple(sorted((c, k) for c, k in costs.items() if c not in away)),
-                tax=tuple(sorted(costs.items())), regrown=_regrown(ctx, s))
+                tax=tuple(sorted(costs.items())), regrown=_regrown(ctx, s), table=table_of(ctx))
     return amber(s, cat)
+
+
+# ---- now or later, against opponents who play -----------------------------------------------------------------------
+ROUND = 0.9                  # what a win is worth for the turn it comes later, before what the opponents may do in it
+SHARE = 0.4                  # the chance of a win later than next turn: more than one seat's share of four, for a hand that is close
+SURER = 0.02                 # going now must be worth this much more. With idle opponents all this asks for about the same chance
+#                              next turn as the race's own rule does (planner: a win that fails 78%, 0.30 against 0.33)
+OPEN = 0.15                  # the chance of an answer in an opponent's hand that each of their first two open mana adds
+
+
+class Table:
+    """What the opponents mean for a win that may fail, from what everyone sees; read when it is first asked for. Their clocks come
+    from the interaction part (port.read_clock); without one they count as far from winning."""
+
+    def __init__(self, ctx: Any):
+        self.ctx, self._read = ctx, None
+
+    def read(self) -> tuple[float, float, float]:
+        """(the chance that one of them wins before our next turn; the power that comes at us in a round, each attacker as likely
+        to go to any of its opponents; how much of its chance to resolve a spell of ours keeps when it waits a turn, all their
+        mana up again)."""
+        if self._read is None:
+            alive = [o for o in self.ctx.view.opponents if getattr(o, "alive", True)]
+            spec = self.ctx.memory.__dict__.get("csi_spec")
+            stay = later = 1.0
+            for c in spec.interact.read_clock(self.ctx) if spec is not None else ():
+                stay *= 1.0 - 0.5 * 2.0 ** -max(0.0, c["turns"])               # as interact/clock.py measured it
+            for o in alive:
+                if o.hand_size > 0:
+                    up, all_up = (sum(1 for p in o.battlefield if _makes_mana(p) and not (now and p.tapped)) for now in (True, False))
+                    later *= (1.0 - OPEN * min(2, all_up)) / (1.0 - OPEN * min(2, up))
+            power = sum(max(0, int(p.power or 0)) for o in alive for p in o.battlefield if p.is_creature)
+            self._read = (1.0 - stay, power / max(1, len(alive)), later)
+        return self._read
+
+    def waits(self, life: int, risk: float, fail_next: float, hold: float, digs: bool) -> bool:
+        """Whether a win this turn that fails with ``risk`` is better held for the next turn's chance ``hold``. ``digs``: it pays our
+        life (Ad Nauseam), and when it fails the opponents' attackers meet what is left."""
+        end, power, later = self.read()
+
+        def lives(left: int) -> float:
+            return ROUND * (1.0 - end) * (1.0 - min(1.0, power / max(1, left)) ** 2)
+
+        def worth(p: float, left: int) -> float:
+            return lives(left) * (p + (1.0 - p) * SHARE)
+        go = 1.0 - risk + risk * worth(fail_next, min(life, LIFE_LEFT) if digs else life)
+        return go < worth(hold * later, life) + SURER
+
+
+def _makes_mana(p: Any) -> bool:
+    return p.is_land or any("add {" in str(r).lower() or "add one mana" in str(r).lower() for r in p.rules or [])
+
+
+def table_of(ctx: Any) -> Table | None:
+    """None in a race, whose opponents do nothing."""
+    p = getattr(ctx, "p", None)
+    return None if p is None or p("csi_goldfish", 0) else Table(ctx)
 
 
 def _regrown(ctx: Any, s: Any) -> frozenset:
@@ -246,6 +303,76 @@ def reveal(spec: Any, ctx: Any, s: Any) -> list:
                      "cards would kill us, no win in hand", csi_level=3)]
 
 
+PIECES = frozenset({"Ad Nauseam", "Necropotence", "Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Underworld Breach", "Brain Freeze"})
+MOX = "Chrome Mox"
+
+
+def _fuel(names: Any, cat: Any) -> list[str]:
+    from .model import card_types, colours_of
+    return sorted({n for n in names if n != MOX and colours_of(n, cat) and not card_types(n, cat) & {"Land", "Artifact"}})
+
+
+def nothing_to_imprint(names: list[str], cat: Any) -> bool:
+    """Every card Chrome Mox could exile is one we win with: no mana is worth it, and the Mox waits for a card to spare."""
+    fuel = _fuel(names, cat)
+    return bool(fuel) and all(n in PIECES for n in fuel)
+
+
+def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
+    """The card Chrome Mox exiles against opponents who play: no piece of a win, and of the rest the one whose loss leaves the best
+    position with its colours, an answer that costs no mana last among equals."""
+    from ..generalist.core import choice_key
+    from .model import Src, colours_of, replace
+    fuel = [n for n in _fuel(names, ctx.catalogue) if n not in PIECES]
+    if not fuel:
+        return []
+
+    def left(n: str) -> tuple:
+        hand = list(s.hand)
+        hand.remove(n)
+        y = replace(s, hand=tuple(hand), exile=s.exile | {n}, sources=(*s.sources, Src(MOX, colours_of(n, ctx.catalogue))))
+        return -round(ctx.csi_valuer.value(y).value, 1), _free_answer(replace(s, hand=(n,)), ctx.catalogue) is not None, n
+    n = min(fuel, key=left)
+    c = next(c for c in ctx.choices if str(c.get("name")) == n)
+    return [spec.rec({"choice": choice_key(c)}, 200.0, f"Chrome Mox: {n}, the card of our hand we miss least", csi_level=4)]
+
+
+def mox_waits(spec: Any, ctx: Any, s: Any) -> list:
+    """Against opponents who play: a turn that goes on after this one needs the piece more than its mana."""
+    from ..generalist.core import choice_key
+    if s.table is None or MOX not in s.hand or not nothing_to_imprint(list(s.hand), ctx.catalogue):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -150.0, "protects the plan: Chrome Mox waits for a card to spare, the hand holds only pieces of a win",
+                     csi_level=4) for c in ctx.choices if c.get("name") == MOX and c.get("action") == "cast"]
+
+
+def cleanup(V: Any, s: Any, idle: frozenset[str], n: int = 7) -> tuple[str, ...]:
+    """The cards kept at our cleanup, chosen together (bf_keep), against opponents who play: an answer that costs no mana has a
+    place among them, unless the win next turn needs every card."""
+    from .bf_keep import keep, winning
+    free = _free_answer(s, V.catalogue)
+    whole = keep(V, s, s.hand, n, idle)
+    if free is None or free in whole:
+        return whole
+    rest = list(s.hand)
+    rest.remove(free)
+    six = keep(V, s, tuple(rest), n - 1, idle)
+    return whole if winning(V, s, whole) > winning(V, s, six) + 0.05 else (*six, free)
+
+
+COSTS_NOTHING = ("pact", "commander", "pitch", "trap", "phyrexian", "pitch2")       # how an answer is free, the surest on the turn we win first
+
+
+def _free_answer(s: Any, cat: Any) -> str | None:
+    from ..competitive.roles import role_of
+    got = []
+    for h in s.hand:
+        r = role_of(h, cat)
+        if r.adviser in ("counterspell", "redirect") and r.get("free", "none") in COSTS_NOTHING:
+            got.append((COSTS_NOTHING.index(r.get("free")), r.adviser != "counterspell", h))
+    return min(got)[2] if got else None
+
+
 MODES = {"jeska's will": ("add {r}", "exile the top"), "will of the jeskai": ("graveyard",)}      # as the model plays them, in order
 
 
@@ -262,6 +389,9 @@ def prompt(spec: Any, ctx: Any) -> list:
         found = {str(v[1]).lower() for v in ctx.memory.__dict__.get("csi_pending", {}).values() if v[0] == ctx.view.turn}
         life = ctx.view.me.life
         live = (ctx.memory.__dict__.get(MEM) or {}).get("live") is not None      # a plan is under way: it counted this life
+        if msg.startswith("imprint") and MOX.lower() in msg and not live and table_of(ctx) is not None \
+                and nothing_to_imprint([h.name for h in ctx.view.hand], ctx.catalogue):       # (this question comes without a card model)
+            return [spec.rec({"choice": "no"}, 400.0, "Chrome Mox: the hand holds only pieces of a win, none is exiled", csi_level=2)]
         if re.match(r"pay 2 life instead of \{u\}", msg):
             return [spec.rec({"choice": "yes" if life > (PIP_LIFE if live else SPARE_LIFE) else "no"}, 400.0, f"{life} life{', the plan counted it' if live else ''}", csi_level=2)]
         if m and ctx.view.my_turn and life > (PIP_LIFE if live or m[1] in found else 4):

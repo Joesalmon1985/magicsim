@@ -120,6 +120,27 @@ Ad Nauseam draws about 24 cards, at 20 life about 10 and it hardly ever wins tha
 
 Necropotence keeps the owner's limits: at least 10 life left, at most 20 cards.
 
+## Against opponents who play
+
+The same planning runs with `configs/agents/csi-001.toml` (interactive games). What differs, all in `turbo.py`:
+
+- **Go now or wait** (`Table.waits`). A win that likely fails, such as Ad Nauseam, is weighed against the next turn's chance. In a race
+  only the two chances count. Here also: how near the opponents are to winning (the interaction part's threat clock), whether their mana
+  is tapped now, and their attackers. Ad Nauseam leaves about 6 life, so a table with 4 or 5 power per opponent makes it wait more often.
+  With opponents that do nothing the answer is close to the race's.
+- **Its mana stays free.** The next step of that win is proposed as such, above Silas and every other ordinary cast. An answer that stops
+  an opposing win still goes before it (`controller.py`). Rain of Filth keeps its fixed limit here: no lands for a long shot.
+- **Chrome Mox** takes no win piece: with nothing else to exile it waits in hand, and if it is in play nothing is imprinted.
+- **Cleanup** chooses the seven cards together, as in a race, and keeps one answer that costs no mana among them, unless the win next
+  turn needs all seven.
+- **When to stop revealing** is unchanged: a game that goes on after a failed Ad Nauseam is won less than 6 times in 10 (see above).
+
+The share of games won later (0.4) and the value of a turn (0.9) in `Table.waits` are estimates, not measured.
+
+All 21 positions pass with `csi-001.toml` too (bench rs10ia: 20 won, `neg-short` did not lose; `adn-l1` and `adn-ritual` on own turn 1,
+`reversal-adn` on own turn 2). The opponents there do nothing, so this shows that the lines are played, not that the timing is right
+against a table that answers and attacks.
+
 ## Not done
 
 - Silas Renn's recursion, The One Ring, Mnemonic Betrayal, Flare of Duplication on a ritual, Paradise Mantle's mana, the cards Jeska's

@@ -182,6 +182,7 @@ class AState:
     regrown: frozenset = frozenset()  # cards in our graveyard that have flashback this turn
     opp_hand: int = 0                 # cards in the largest hand of an opponent
     cards: Any = None                 # the catalogue (_Same): a payment that gives up a creature reads its types
+    table: Any = field(default=None, compare=False)      # the opponents, in a game where they play (turbo.Table)
 
     def pool_counter(self) -> Counter:
         return Counter(dict(self.pool))
