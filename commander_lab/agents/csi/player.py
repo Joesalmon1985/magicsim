@@ -338,6 +338,7 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority":
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
         coordinator.begin(ctx, self.turn_plan)        # M4: the live (objective, step), nothing handled yet
+        self._count_commanders(ctx)                   # before a committed win or set-up answers and nothing else is asked
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
             return won
@@ -787,6 +788,15 @@ class CsiPlayer(CompetitivePlayer):
             verdict.action = dict(a, auto_tap=True)
             held = False
         self.memory.__dict__["csi_plan_held"] = held
+
+    def _count_commanders(self, ctx: Context) -> None:
+        """Commander tax, at every decision whoever answers it (specialist.count_plays, sisay_dev for Sisay): each reads the same
+        prompt twice without counting twice."""
+        from .sisay_dev import SISAY, _sisay_plays
+        from .specialist import count_plays
+        count_plays(ctx)
+        if SISAY in self.commander_names:
+            _sisay_plays(ctx)
 
     def _count_cast(self, ctx: Context, name: str) -> None:
         """Our casts this turn: storm's floor (csi_casts) and Deafening Silence's noncreature count (csi_noncreature)."""
