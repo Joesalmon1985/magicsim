@@ -189,6 +189,27 @@ def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
     return None
 
 
+def askers(ctx: Any, plan: str | None) -> list[str]:
+    """The permanents of ``plan`` that may ask for a colour, in its order."""
+    from . import resources
+    have = {s.entry: s for s in resources.read(ctx, hand=True)}
+    return [have[e].id for e in (plan or "").split(",") if e in have and have[e].prompt]
+
+
+def next_colour(ctx: Any, mem: dict[str, Any]) -> str:
+    """The planned colour of the source that asks now, taken off ``mem["colours"]``. The engine asks nothing of a source only one of
+    whose colours is still owed: Chrome Mox (blue or white) paid {U} unasked, Starting Town was given the Mox's blue, no black was
+    left for {W}{U}{B}{R}{G} and Sisay's search was undone (tr-r15 ia-fresh-02 rows 80 and 84). ``mem["askers"]``: whose colours they
+    are; one whose follower is tapped too, or gone, has been paid with."""
+    colours, who = mem["colours"], mem.get("askers") or []
+    if len(who) == len(colours):
+        up = {str(p.id) for p in ctx.view.me.battlefield if not p.tapped}
+        while len(who) > 1 and who[1] not in up:
+            del who[0], colours[0]
+        del who[0]
+    return colours.pop(0)
+
+
 def _written(ctx: Any, p: Any) -> str | None:
     """The payment as a plan. The engine puts a source's mana wherever something is still owed, and takes a painless {C} ability of
     the same source while generic is: pool words, then what makes one colour, then what asks for one, such a source last."""
@@ -223,7 +244,8 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     Cavern of Souls' for a sorcery, tr-r13 gf-fresh-04), or as many units as the cost has and not its colours (Mox Amber read as
     any colour, Starting Town's {C} ability for {U}: tr-r13 ia-fresh-05, one spell undone eight times). Without a plan, one is made while a
     source stands untapped whose mana is not for this spell, or the cost names a colour and more: the engine's own payment takes the sources as
-    they come (Starting Town for the {2} of {2}{W} beside Mana Vault). None when nothing pays it exactly."""
+    they come (Starting Town for the {2} of {2}{W} beside Mana Vault; Chrome Mox, blue, and Tundra before Fellwar Stone for the {B} of
+    Vampiric Tutor: tr-r15b ia-fresh-04). None when nothing pays it exactly."""
     from . import resources
     sent = spell_sent(ctx, action)
     if sent is None or not sent[1]:
@@ -258,8 +280,8 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
             k = resources.parse(cost)
             if len(units) < k.total or resources.pay_units(units, k.pips, k.generic) is not None:
                 return plan                             # the bridge pays what a short plan leaves
-    elif not barred and (not c.pips or c.total < 2):
-        return None                                     # one mana: whatever the engine takes pays it
+    elif not barred and (not c.pips or c.total < 2 and all(any(u & q for u in s.units) for s in legal for q in resources.parse(cost).pips)):
+        return None                                     # one mana, and whatever the engine takes pays it
     p = _pay(ctx, cost, legal, pool)
     new = _written(ctx, p) if p is not None else None
     return new or (None if wrong else plan)
@@ -269,12 +291,15 @@ def barred_mana(ctx: Any, c: dict[str, Any]) -> bool:
     """The cast the engine offers is paid only with mana that is not for it, so its payment would be undone."""
     from dataclasses import replace
     from . import resources
-    cost = str(c.get("mana_cost") or "")
+    from ..generalist.core import choice_key
+    sent = spell_sent(ctx, {"choice": choice_key(c)})           # a commander, or a card we may play from elsewhere, is offered as an ability
+    if sent is None:
+        return False
+    name, cost = sent
     k = parse_cost(cost)
-    name = str(c.get("name") or "")
     card = _card(ctx, name)
     text = " ".join(str(r) for r in card.get("rules") or []).lower()
-    if c.get("action") != "cast" or not k.total or k.x or k.phyrexian or not card or \
+    if not k.total or k.x or k.phyrexian or not card or \
             re.search(r"rather than pay|convoke|delve|improvise|affinity|without paying|costs? \{?\w+\}? less", text):
         return False
     have = resources.read(ctx, exclude=[name], hand=True, relic=True)

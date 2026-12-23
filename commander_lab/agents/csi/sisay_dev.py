@@ -1204,7 +1204,8 @@ def _colour_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     if not mem.get("colours") or not ("color of mana" in msg or "mana color" in msg or msg == "choose color") or it.get("by") != MEM \
             or it.get("step") != mem.get("pay_step"):
         return []
-    want = mem["colours"].pop(0)
+    from .payment import next_colour
+    want = next_colour(ctx, mem)
     word = {v: k for k, v in COLOUR_WORDS.items()}[want]
     c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == word), None)
     if c is None:
@@ -1440,7 +1441,9 @@ def _fetch_rec(spec: Any, ctx: Context, b: Board, c: dict[str, Any], want: str, 
     payment = search_payment(ctx, b)
     mem["colours"] = []
     if payment is not None and not _failed(mem, payment[0]):
+        from .payment import askers
         action["mana_plan"], mem["colours"] = payment
+        mem["askers"] = askers(ctx, payment[0])
     elif not b.cauldron:
         mem["pay_step"] -= 1
         mem.pop("fetch", None)

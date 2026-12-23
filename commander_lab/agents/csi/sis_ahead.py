@@ -159,6 +159,7 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
 
 def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:
     """The first play: with an exact payment naming the line's own sources when they are all it needs, else its first tap."""
+    from .payment import askers
     from .sisay_dev import MEM as DEV, SISAY, intent
     n = next((i for i, a in enumerate(acts) if a.kind != "tap"), None)
     act, action, colours = None, None, []
@@ -178,7 +179,7 @@ def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:
     memory(ctx).update(act=act, sig=_sig(pos))
     kw = {}
     dev = ctx.memory.__dict__.setdefault(DEV, {})
-    dev["colours"] = colours
+    dev["colours"], dev["askers"] = colours, askers(ctx, action.get("mana_plan")) if colours else []
     if colours or act.kind == "search":
         dev["pay_step"] = dev.get("pay_step", 0) + 1
         kw["combo_intent"] = dict(intent(act.name, "search your library" if act.kind == "search" else "", targets=list(act.picks)), by=DEV,

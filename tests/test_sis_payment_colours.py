@@ -153,6 +153,6 @@ def test_sisays_tax_is_the_engines_count_and_a_countered_cast_adds_to_it():
     assert cost(stack=spell) == cost(stack=spell) == cost() == "{4}{2}{W}"          # countered
 
 
-def test_one_mana_is_left_to_the_engine(monkeypatch):
-    assert _asked(monkeypatch, "f5-89", {"choice": "p82"}, None) is None            # Deathrite Shaman, {B/G}
+def test_one_mana_is_left_to_the_engine_when_whatever_it_takes_pays(monkeypatch):
+    assert _asked(monkeypatch, "f5-89", {"choice": "p82"}, None) == "p38:0"         # Deathrite Shaman, {B/G}: Taiga, not Starting Town's {C}
     assert _asked(monkeypatch, "f5-89", {"choice": "p10"}, None) == "p36,p37:1"
