@@ -1,0 +1,214 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+index c5ba10b..edbdc02 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+@@ -323,6 +323,16 @@ public final class BridgePublishedQueryBuilder {
+         result.response_type = "boolean";
+         result.respond_with = "choice=yes or choice=no";
+ 
++        // commander-lab patch 0022: HumanPlayer.LOOKED_AT_OPTION, sent to the asked player only
++        if (action.data() instanceof GameClientMessage gcm && gcm.getOptions() != null
++                && gcm.getOptions().get("lookedAt") instanceof List<?> names) {
++            var lookedAt = new ArrayList<Map<String, Object>>();
++            for (Object name : names) {
++                lookedAt.add(Map.of("name", name));
++            }
++            result.looked_at = lookedAt;
++        }
++
+         String askMsg = action.message();
+         if (askMsg != null && askMsg.toLowerCase().contains("mulligan") && gameView != null) {
+             CardsView hand = gameView.getMyHand();
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+index 079b9ab..9c80f23 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+@@ -57,6 +57,10 @@ public class ActionResult {
+         conditional = "action_pending")
+     public List<Map<String, Object>> your_hand;
+ 
++    @ResultField(description = "Cards the resolving spell or ability has just shown us, on a yes/no question: [{name}], no ids",
++        conditional = "action_pending")
++    public List<Map<String, Object>> looked_at;
++
+     @ResultField(description = "declare_attackers or declare_blockers")
+     public String combat_phase;
+ 
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index d9ae388..2a92af8 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -1006,6 +1006,33 @@ class BridgeCallbackHandlerTest {
+         );
+     }
+ 
++    @Test
++    void askNamesTheCardsJustLookedAt() throws Exception {
++        for (boolean shown : new boolean[]{true, false}) {
++            BridgeMageClient client = new BridgeMageClient("TestPlayer");
++            BridgeCallbackHandler handler = client.getCallbackHandler();
++            UUID gameId = UUID.randomUUID();
++            GameView view = gameView(7);
++            addActiveGame(handler, gameId);
++            setField(handler, "currentGameId", gameId);
++            setField(handler, "lastGameView", view);
++            Map<String, Serializable> options = new HashMap<>();
++            if (shown) {
++                options.put("lookedAt", new ArrayList<>(List.of("Dark Ritual", "Island")));
++            }
++            enqueueCallback(handler, ClientCallbackMethod.GAME_ASK, gameId,
++                new GameClientMessage(view, options, "Pay 1 life and look at the next 5 cards?"));
++
++            ActionResult result = handler.getActionChoices(null);
++            assertThat(result.response_type).isEqualTo("boolean");
++            if (shown) {
++                assertThat(result.looked_at).containsExactly(Map.of("name", "Dark Ritual"), Map.of("name", "Island"));
++            } else {
++                assertThat(result.looked_at).isNull();
++            }
++        }
++    }
++
+     @Test
+     void triggerOrderChoicesNameTheirSourceAndText() throws Exception {
+         UUID levelerTrigger = UUID.randomUUID();
+diff --git a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+index 45b8030..7592222 100644
+--- a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
++++ b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+@@ -120,6 +120,13 @@ public class HumanPlayer extends PlayerImpl {
+ 
+     protected boolean holdingPriority;
+ 
++    // commander-lab (engine patch 0022): what the ability now resolving has shown this player. The looked-at window is
++    // cleared from the game state as soon as it has been sent, so a question asked next comes without it. The names go
++    // with that question, to the asked player's client only.
++    public static final String LOOKED_AT_OPTION = "lookedAt";
++    private transient UUID lookedAtAbilityId = null;
++    private final transient Map<UUID, Zone> lookedAtCards = new LinkedHashMap<>();
++
+     protected ConcurrentLinkedQueue<PlayerResponse> actionQueue = new ConcurrentLinkedQueue<>();
+     protected ConcurrentLinkedQueue<PlayerResponse> actionQueueSaved = new ConcurrentLinkedQueue<>();
+     protected int actionIterations = 0;
+@@ -488,6 +495,10 @@ public class HumanPlayer extends PlayerImpl {
+         }
+ 
+         options.put(Constants.Option.AUTO_ANSWER_MESSAGE, autoAnswerMessage);
++        ArrayList<String> lookedAtNames = getLookedAtNames(source, game);
++        if (!lookedAtNames.isEmpty()) {
++            options.put(LOOKED_AT_OPTION, lookedAtNames);
++        }
+ 
+         // auto-answer
+         Boolean answer = null;
+@@ -1240,8 +1251,38 @@ public class HumanPlayer extends PlayerImpl {
+         return true;
+     }
+ 
++    @Override
++    public void lookAtCards(Ability source, String titleSuffix, Cards cards, Game game) {
++        lookedAtCards.clear();
++        lookedAtAbilityId = source == null ? null : source.getId();
++        if (source != null) {
++            for (UUID cardId : cards) {
++                lookedAtCards.put(cardId, game.getState().getZone(cardId));
++            }
++        }
++        super.lookAtCards(source, titleSuffix, cards, game);
++    }
++
++    /**
++     * Names of the cards this ability has shown the player last, those that have not changed zone since; empty for others
++     */
++    ArrayList<String> getLookedAtNames(Ability source, Game game) {
++        ArrayList<String> names = new ArrayList<>();
++        if (source != null && source.getId().equals(lookedAtAbilityId)) {
++            lookedAtCards.forEach((cardId, zone) -> {
++                Card card = game.getCard(cardId);
++                if (card != null && zone == game.getState().getZone(cardId)) {
++                    names.add(card.getName());
++                }
++            });
++        }
++        return names;
++    }
++
+     @Override
+     public boolean priority(Game game) {
++        lookedAtAbilityId = null;
++        lookedAtCards.clear();
+         passed = false;
+         // commander-lab (engine patch 0015): a guarded skip ends at the first change of what it rested on
+         boolean askAfterSkip = false;
+diff --git a/Mage.Server.Plugins/Mage.Player.Human/src/test/java/mage/player/human/HumanPlayerResponseWindowTest.java b/Mage.Server.Plugins/Mage.Player.Human/src/test/java/mage/player/human/HumanPlayerResponseWindowTest.java
+index 07eb292..281d217 100644
+--- a/Mage.Server.Plugins/Mage.Player.Human/src/test/java/mage/player/human/HumanPlayerResponseWindowTest.java
++++ b/Mage.Server.Plugins/Mage.Player.Human/src/test/java/mage/player/human/HumanPlayerResponseWindowTest.java
+@@ -1,14 +1,22 @@
+ package mage.player.human;
+ 
++import mage.abilities.Ability;
++import mage.abilities.common.SimpleStaticAbility;
++import mage.abilities.effects.common.InfoEffect;
++import mage.cards.Card;
++import mage.cards.Cards;
++import mage.cards.CardsImpl;
+ import mage.game.Game;
+ import mage.game.GameState;
+ import mage.constants.RangeOfInfluence;
++import mage.constants.Zone;
+ import org.junit.jupiter.api.Test;
+ 
+ import java.lang.reflect.Field;
+ import java.lang.reflect.InvocationHandler;
+ import java.lang.reflect.Method;
+ import java.lang.reflect.Proxy;
++import java.util.Map;
+ import java.util.UUID;
+ import java.util.concurrent.FutureTask;
+ import java.util.concurrent.TimeUnit;
+@@ -40,6 +48,44 @@ class HumanPlayerResponseWindowTest {
+         assertThat(player.currentBooleanResponse()).isTrue();
+     }
+ 
++    // commander-lab (engine patch 0022)
++    @Test
++    void namesTheCardsTheSameAbilityHasShownUntilTheyMove() {
++        TestHumanPlayer player = new TestHumanPlayer();
++        GameState state = new GameState();
++        UUID ritual = UUID.randomUUID();
++        UUID island = UUID.randomUUID();
++        state.setZone(ritual, Zone.LIBRARY);
++        state.setZone(island, Zone.LIBRARY);
++        Map<UUID, Card> cards = Map.of(ritual, cardProxy("Dark Ritual"), island, cardProxy("Island"));
++        Game game = (Game) Proxy.newProxyInstance(Game.class.getClassLoader(), new Class<?>[]{Game.class},
++            (proxy, method, args) -> switch (method.getName()) {
++                case "getState" -> state;
++                case "getCard" -> cards.get((UUID) args[0]);
++                default -> defaultValue(method.getReturnType());
++            });
++        Ability vault = new SimpleStaticAbility(new InfoEffect("vault"));
++        Ability other = new SimpleStaticAbility(new InfoEffect("other"));
++        Cards looked = new CardsImpl();
++        looked.add(ritual);
++        looked.add(island);
++
++        assertThat(player.getLookedAtNames(vault, game)).isEmpty();
++        player.lookAtCards(vault, null, looked, game);
++        assertThat(player.getLookedAtNames(vault, game)).containsExactly("Dark Ritual", "Island");
++        assertThat(player.getLookedAtNames(other, game)).isEmpty();
++        assertThat(player.getLookedAtNames(null, game)).isEmpty();
++        state.setZone(ritual, Zone.HAND);
++        assertThat(player.getLookedAtNames(vault, game)).containsExactly("Island");
++        player.lookAtCards(null, "a window without a source", looked, game);
++        assertThat(player.getLookedAtNames(vault, game)).isEmpty();
++    }
++
++    private static Card cardProxy(String name) {
++        return (Card) Proxy.newProxyInstance(Card.class.getClassLoader(), new Class<?>[]{Card.class},
++            (proxy, method, args) -> "getName".equals(method.getName()) ? name : defaultValue(method.getReturnType()));
++    }
++
+     private static void setIntField(Object target, String fieldName, int value) throws Exception {
+         Field field = HumanPlayer.class.getDeclaredField(fieldName);
+         field.setAccessible(true);
