@@ -440,10 +440,12 @@ def _passive(it: dict) -> bool:
     return str(it.get("ability_text") or "").strip().lower().startswith(("when", "at the beginning"))
 
 
-def _optional_payment(message: str | None) -> bool:
-    """'Pay {G/W} and put a +1/+1 counter on it?': a payment whose refusal costs nothing we have."""
-    low = str(message or "").strip().lower()
-    return low.startswith("pay {") and not any(w in low for w in ("lose", "sacrifice", "unless", "counter it", "counter that"))
+def _optional_payment(message: str | None, asks: str = "") -> bool:
+    """'Pay {G/W} and put a +1/+1 counter on it?': a payment whose refusal costs nothing we have. ``asks``: the ability that asks, for the
+    engine may keep the price of a refusal to its text ('Pay {3}{U}{U}?' of Pact of Negation)."""
+    low, text = str(message or "").strip().lower(), str(asks or "").lower()
+    price = ("sacrifice", "unless", "counter it", "counter that")
+    return low.startswith("pay {") and not any(w in low for w in ("lose", *price)) and not any(w in text for w in ("you lose", *price))
 
 
 def free_target(player: Any, ctx: Any, action: dict, why: str) -> tuple[dict, str]:
@@ -509,7 +511,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         return {"route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
                 "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
 
-    if kind == "ask" and plan is None and mem.get("csi_win_waits") == view.turn and _optional_payment(ctx.req.message):
+    if kind == "ask" and plan is None and mem.get("csi_win_waits") == view.turn and _optional_payment(ctx.req.message, str(view.stack[-1].get("ability_text") or "") if view.stack else ""):
         # the waiting win needs its mana (bench sp07: {G/W} for Emiel's +1/+1 counter tapped the Bloom Tender it blinks)
         return {"choice": "no"}, "a win is on the board: its mana is kept", None
     if kind != "priority":
