@@ -214,6 +214,7 @@ class Pos:
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
         self.kill = False               # our untapped attackers kill every opponent now: combat, and nothing before it
+        self.own: frozenset | None = None       # our commanders by name (None: not known, every commander in play is taken for ours)
         self.again = False              # a used finisher is back (_again): what is in the library is drawn once more
         self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
@@ -451,6 +452,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     out |= {str(c["original_card"]) for c in board.get("battlefield") or [] if isinstance(c, dict) and c.get("original_card")}
     stack = {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")}
     commanders = set(commanders)
+    p.own = frozenset(commanders)
     for c in sorted(commanders):
         if c not in out and c not in p.hand and c not in p.gy and c not in exile and c not in stack and _in_command_zone(c, board, v.opponents):
             p.command[c] = commander_cost(ctx, c) if commander_cost else str(p.card(c).get("mana_cost") or "")
@@ -1141,6 +1143,15 @@ def deck_can(cards: Iterable[str], cat: Any) -> bool:
     for n in cards:
         got |= roles(cat.get(n)) if cat is not None else set()
     return "rock" in got and "maker" in got and "finisher" in got
+
+
+def board_can(board: Iterable[str], deck: Iterable[str], cat: Any) -> bool:
+    """Whether the permanents we control, whoever owns them, hold both halves of an engine, and we or our library the finisher every
+    win of this search ends with. By name alone."""
+    got: set = set()
+    for n in board:
+        got |= roles(cat.get(n))
+    return {"rock", "maker"} <= got and ("finisher" in got or any("finisher" in roles(cat.get(n)) for n in deck))
 
 
 def _rocks(pos: Pos) -> int:
@@ -2086,7 +2097,7 @@ def look(pos: Pos) -> Route | None:
 
 def _commander_roles(pos: Pos) -> set:
     out: set = set()
-    for c in [pos.card(n) for n in pos.command] + [p.card for p in pos.bf if p.is_commander]:
+    for c in [pos.card(n) for n in pos.command] + [p.card for p in pos.bf if p.is_commander and (pos.own is None or p.name in pos.own)]:
         out |= roles(c)
     return out
 

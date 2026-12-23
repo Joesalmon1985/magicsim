@@ -595,6 +595,21 @@ class CsiPlayer(CompetitivePlayer):
             self._win_exec = bool(self._param("csi_win_exec", 1.0)) and deck_can(self.deck_cards, self.catalogue)
         return self._win_exec
 
+    def _executes(self, req: DecisionRequest) -> bool:
+        """The executor runs at this prompt: by the decklist, or by what we control now, borrowed permanents included (tr-r14
+        ia-fresh-04: RogThras held another player's Kinnan and Basalt Monolith beside its own Thrasios, and no search was asked).
+        A win begun this turn is seen through although its engine has left."""
+        if self.win_exec_on:
+            return True
+        if not self._param("csi_win_exec", 1.0) or self.catalogue is None:
+            return False
+        plan = self.memory.__dict__.get(coordinator.WIN)
+        if plan is not None and plan.turn == req.turn:
+            return True
+        from .win_search import board_can
+        me = next((p for p in (req.observation or {}).get("board") or [] if p.get("is_you")), None) or {}
+        return board_can([str(c.get("name")) for c in me.get("battlefield") or []], self.deck_cards, self.catalogue)
+
     def wants_empty(self, req: DecisionRequest) -> bool:
         """Whether priority with nothing listed is ours all the same (seat.py passes it otherwise)."""
         return self._empty_win(req) or self._unlisted(req)
@@ -675,7 +690,7 @@ class CsiPlayer(CompetitivePlayer):
             return False
         if self._petal_waits(req):
             return True
-        if not self.win_exec_on:
+        if not self._executes(req):
             return False
         if self.memory.__dict__.get(coordinator.WIN) is not None and req.active_player == req.player_name:
             return True                     # a committed plan of any deck: its next step may float what the engine does not count
@@ -699,8 +714,8 @@ class CsiPlayer(CompetitivePlayer):
     def _committed_win(self, ctx: Context, kind: str, m0: Any, t0: float) -> Decision | None:
         """A verified win this turn holds every decision it raises: no adviser, plan or strategic context is consulted.
         None when none is committed, or the decision is not the plan's (an opponent acts, an unknown prompt)."""
-        ctx.csi_executor = self.win_exec_on  # type: ignore[attr-defined]
-        if not self.win_exec_on or ctx.req.action_type == "GAME_PLAY_MANA":
+        ctx.csi_executor = self._executes(ctx.req)  # type: ignore[attr-defined]
+        if not ctx.csi_executor or ctx.req.action_type == "GAME_PLAY_MANA":
             return None
         try:
             action, why, record = coordinator.win_step(self, ctx, kind)
