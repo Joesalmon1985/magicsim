@@ -1,0 +1,136 @@
+"""scripts/round_stats.py on a small made-up round: the two modes apart, an undone cast, a tutor selection, and an answer
+held with and without the mana for it."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import round_stats as rs                                                    # noqa: E402
+
+SEATS = [(0, "Kinnan", "Kinnan, Bonder Prodigy"), (1, "BlueFarm", "Tymna the Weaver")]
+
+
+class Cards(dict):
+    def get(self, name):
+        return {"Basalt Monolith": {"types": ["Artifact"], "mana_value": 3}}.get(name)
+
+
+def jsonl(path: Path, rows: list) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows), encoding="utf-8")
+
+
+def row(player, hand, *, turn=3, stack=(), choices=(), choice="no", rationale="", kinnan_board=("Kinnan, Bonder Prodigy",)):
+    return dict(player=player, turn=turn, step=None, active_player="Kinnan", decision_type="GAME_SELECT", message="Play",
+                commander=dict((n, c) for _s, n, c in SEATS)[player], rationale=rationale, is_pass=choice == "no",
+                decision=dict(choice=choice), legal=dict(choices=list(choices)),
+                observation=dict(stack=list(stack), board=[
+                    dict(name=n, is_you=n == player, life=40, hand=list(hand) if n == player else [],
+                         battlefield=[dict(name=x, id=x) for x in (kinnan_board if n == "Kinnan" else ())])
+                    for _s, n, _c in SEATS]))
+
+
+MONOLITH = dict(owner="Kinnan", name="Basalt Monolith", targets=[])
+FORCE = dict(id="p9", name="Force of Negation", action="cast")
+
+
+def game(runs: Path, rnd: str, cell: str, bluefarm: list, kinnan: list, events: list) -> None:
+    d = runs / f"{rnd}-{cell}" / "20260101-g01"
+    jsonl(d / "decisions" / "seat0.jsonl", kinnan)
+    jsonl(d / "decisions" / "seat1.jsonl", bluefarm)
+    jsonl(d / "privileged" / "server_game_events.jsonl", events)
+    (d / "game.json").write_text(json.dumps(dict(
+        game_id=cell, status="completed", errors=[], winner="Kinnan", winner_seat=0, turns=9,
+        seats=[dict(seat=s, name=n, commander=c) for s, n, c in SEATS])), encoding="utf-8")
+
+
+def action(message):
+    return dict(type="game_action", message=message)
+
+
+def decision(player, query="SELECT", response=None, hands=None, step="PRECOMBAT_MAIN"):
+    state = dict(step=step, active_player=player,
+                 players=[dict(name=n, hand=[dict(name=c) for c in cs]) for n, cs in (hands or {}).items()])
+    return dict(type="decision", query_type=query, player=player, response=response or {}, state=state if hands else None)
+
+
+def build(tmp_path: Path, monkeypatch) -> tuple[dict, list]:
+    monkeypatch.setattr(rs.win_audit, "audit_game", lambda d: dict(seats=[dict(deck="kinnan", records=[
+        dict(round=2, certain=True, failure="recognition", weak=False)])]))
+    cast = dict(id="p1", name="Mana Vault", action="cast")
+    kinnan = [row("Kinnan", ["Mana Vault"], choices=[cast], choice="p1"),
+              dict(row("Kinnan", ["Mana Vault"]), message="Spell cancelled"),
+              row("Kinnan", [], turn=4, rationale="verified win: plan step")]
+    events = [decision("Kinnan", hands={"Kinnan": ["Worldly Tutor", "Mana Vault"], "BlueFarm": ["Force of Negation"]}),
+              action("Kinnan casts Worldly Tutor [ab1] from hand"),
+              action("Kinnan searches their library (source: Worldly Tutor [ab1])"),
+              decision("Kinnan", "PICK_TARGET", dict(type="uuid", name="Kinnan, Bonder Prodigy")),
+              action("Kinnan reveals Kinnan, Bonder Prodigy"),
+              decision("Kinnan", "PICK_TARGET", dict(type="uuid", name="Not A Tutor Choice")),
+              action("Kinnan activates: untap Basalt Monolith [c3]. from Basalt Monolith [c3]")]
+    payable = [row("BlueFarm", ["Force of Negation"], stack=[MONOLITH], choices=[FORCE])]
+    broke = [row("BlueFarm", ["Force of Negation"], stack=[MONOLITH], choices=[])]
+    man = dict(round="t1", cells=[dict(id=c, mode=m, seeds=s, game_seed=i, games=1) for i, (c, m, s) in enumerate(
+        [("gf-seen", "gf", "seen"), ("ia-seen", "ia", "seen"), ("ia-fresh", "ia", "fresh"), ("ia-late", "ia", "fresh")])])
+    (tmp_path / "t1").mkdir()
+    (tmp_path / "t1" / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+    game(tmp_path, "t1", "gf-seen", payable, kinnan, events)
+    game(tmp_path, "t1", "ia-seen", payable, kinnan, events)
+    game(tmp_path, "t1", "ia-fresh", broke, kinnan, events)
+    return rs.summarise("t1", tmp_path, Cards())
+
+
+def test_modes_and_seeds_are_kept_apart(tmp_path, monkeypatch):
+    s, _games = build(tmp_path, monkeypatch)
+    gf, ia = s["modes"]["gf"], s["modes"]["ia"]
+    assert (gf["all"]["games"], gf["all"]["won"]) == (1, 1) and set(gf) == {"all", "seen"}
+    assert (ia["all"]["games"], ia["all"]["won"], ia["all"]["not_finished"]) == (3, 2, 1)
+    assert ia["seen"]["games"] == 1 and ia["fresh"]["games"] == 2
+    assert "disruption" not in gf["all"] and ia["all"]["winning_rounds"] == [4, 4]
+    assert gf["all"]["missed_wins"]["certain"] == 1 and ia["all"]["missed_wins"]["certain"] == 2
+    assert gf["all"]["promises"] == dict(kept=1, broken=0, broken_by_deck={})
+
+
+def test_undone_cast_is_counted_apart(tmp_path, monkeypatch):
+    s, games = build(tmp_path, monkeypatch)
+    assert s["modes"]["gf"]["all"]["undone_casts"]["by_card"] == {"Kinnan: Mana Vault": 1}
+    vault = next(r for r in rs.card_rows(games) if r["mode"] == "gf" and r["card"] == "Mana Vault")
+    assert (vault["undone"], vault["casts"], vault["games_in_hand"]) == (1, 0, 1)
+
+
+def test_tutor_selection_casts_and_activations(tmp_path, monkeypatch):
+    _s, games = build(tmp_path, monkeypatch)
+    cards = {(r["mode"], r["seeds"], r["card"]): r for r in rs.card_rows(games)}
+    target = cards["gf", "seen", "Kinnan, Bonder Prodigy"]
+    assert (target["tutored"], target["tutored_by"]) == (1, "Worldly Tutor x1")
+    assert ("gf", "seen", "Not A Tutor Choice") not in cards
+    tutor = cards["gf", "seen", "Worldly Tutor"]
+    assert (tutor["casts"], tutor["won_when_cast"], tutor["opening_hand"]) == (1, 1, 1)
+    assert cards["ia", "fresh", "Basalt Monolith"]["activations"] == 1
+
+
+def test_answer_held_with_and_without_mana(tmp_path, monkeypatch):
+    s, _games = build(tmp_path, monkeypatch)
+    ia = s["modes"]["ia"]
+    assert ia["seen"]["disruption"]["by_status"] == {"passed": 1}
+    assert ia["seen"]["disruption"]["missed_by_answer"] == {"Force of Negation": 1}
+    assert ia["fresh"]["disruption"]["by_status"] == {"held, not offered": 1}
+    assert ia["fresh"]["disruption"]["missed_candidates"] == 0
+
+
+def test_an_answer_used_is_not_missed(tmp_path):
+    jsonl(tmp_path / "s.jsonl", [row("BlueFarm", ["Force of Negation"], stack=[MONOLITH], choices=[FORCE]),
+                                 row("BlueFarm", ["Force of Negation"], stack=[MONOLITH], choices=[FORCE], choice="p9")])
+    got = rs.scan_seat(tmp_path / "s.jsonl", "Kinnan", 3, rs.line_cards(), {"Kinnan": "Kinnan"}, Cards())
+    assert [e["status"] for e in got] == ["answered"]
+
+
+def test_report_and_files(tmp_path, monkeypatch, capsys):
+    build(tmp_path, monkeypatch)
+    monkeypatch.setattr(rs, "load_catalogue", Cards)
+    assert rs.main(["t1", "--runs", str(tmp_path), "--against", "t1"]) == 0
+    md = (tmp_path / "t1" / "stats" / "summary.md").read_text(encoding="utf-8")
+    assert "## Goldfish games" in md and "## Interactive games" in md and "missed disruption candidates" in md
+    assert {p.name for p in (tmp_path / "t1" / "stats").iterdir()} == {"summary.json", "summary.md", "cards.csv", "cards.md"}
