@@ -1,10 +1,11 @@
 """Turbo mana and draw in the card model (csi/turbo.py), as RogSi plays it: bodies, rituals, tutors, lines, and what stops them."""
+from dataclasses import replace as _dc_replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from commander_lab.agents.csi import turbo, turnplan
+from commander_lab.agents.csi import coordinator, turbo, turnplan
 from commander_lab.agents.csi.bf_model import actions, apply, may_win
 from commander_lab.agents.csi.model import ANY, Act, AState, Src, _Same, card_cost, next_turn, parse, pay
 from commander_lab.agents.csi.planner import Params, Valuer, search_win
@@ -231,10 +232,43 @@ def test_a_probe_costs_life_or_blue_mana_never_another_colour():
     assert pay(st(life=2, **dark), probe) is None
     assert pay(st(life=2, sources=[ISLE]), probe).sources == ()
     q = ask("Pay 2 life instead of {U} (phyrexian cost)?")
-    for life, answer in ((4, "yes"), (2, "no")):
+    for life, live, answer in ((4, True, "yes"), (4, False, "no"), (8, False, "yes"), (2, True, "no")):
         q.view = SimpleNamespace(stack=[], turn=1, my_turn=True, me=SimpleNamespace(life=life))
-        q.memory = SimpleNamespace()
+        q.memory = SimpleNamespace(**{coordinator.MEM: {"live": ("turn_plan", "win") if live else None}})
         assert turbo.prompt(Spec(), q)[0].params == {"choice": answer}
+
+
+@pytest.mark.parametrize("kit", ["rogsi", ""])
+def test_lands_never_take_the_last_life(kit):
+    mesa = dict(hand=["Arid Mesa"], land_drop=True, kit=kit)
+    assert apply(st(life=1, **mesa), Act("land", "Arid Mesa", "Badlands"), CAT) is None
+    s = play(st(life=3, **mesa), Act("land", "Arid Mesa", "Blood Crypt"))
+    assert s.life == 2 and s.sources == ()                 # tapped: 2 more would kill us
+    s = play(st(life=9, **mesa), Act("land", "Arid Mesa", "Blood Crypt"))
+    assert s.life == 6 and [x.name for x in s.sources] == ["Blood Crypt"]
+    assert play(st(life=9, **mesa), Act("land", "Arid Mesa", "Badlands")).life == 8
+    s = play(st(life=9, hand=["Steam Vents"], land_drop=True, kit=kit), Act("land", "Steam Vents"))
+    assert s.life == 7 and s.sources
+
+
+def test_a_source_that_hurts_is_not_our_last_life():
+    for name, cols, n, pain in (("Ancient Tomb", "C", 2, 2), ("City of Brass", "WUBRG", 1, 1), ("Mana Confluence", "WUBRG", 1, 1)):
+        s = dict(sources=[Src(name, cols, n, pain=pain, land=True)])
+        assert pay(st(life=pain, **s), parse("{1}")) is None and pay(st(life=pain + 1, **s), parse("{1}")).life == 1
+
+
+def test_a_tapped_mana_vault_takes_one_life_a_turn():
+    vault = Src("Mana Vault", "C", 3, one_shot=True)
+    assert next_turn(st(life=9, play=["Mana Vault"])).life == 8 and next_turn(st(life=9, play=["Mana Vault"], sources=[vault])).life == 9
+
+
+def test_no_self_mill_once_the_oracle_is_gone():
+    """Underworld Breach with the Oracle in exile: only the opponents' libraries are worth a Brain Freeze."""
+    s = st(hand=["Underworld Breach", "Brain Freeze", "Lion's Eye Diamond"], sources=[SWAMP, MOUNTAIN, ISLE],
+           gy=["Gamble", "Dark Ritual", "Vampiric Tutor", "Daze", "Snap", "Pyroblast"])
+    gone = _dc_replace(s, library=s.library - {"Thassa's Oracle"}, exile=frozenset({"Thassa's Oracle"}))
+    r = search_win(gone, CAT, Params())
+    assert not r.won or "opponents" in r.won, (r.won, r.sequence)
 
 
 def test_the_tower_is_tapped_by_its_second_ability():

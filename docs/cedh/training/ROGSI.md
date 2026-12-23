@@ -44,7 +44,8 @@ the end, not how often the deck wins: `adn-l1` and `reversal-adn` depend on what
 | Dramatic Reversal | untaps Mana Vault, Grim Monolith and the other rocks | `reversal-adn`: won on own turn 1 |
 | Beseech the Mirror, bargained | Blue Farm's rules; the card found is cast free up to mana value 4 | none for this deck |
 
-**Positions that must not lose or must adapt:** `neg-short` (two mana: Consultation is not cast alone): did not lose.
+**Positions that must not lose or must adapt:** `low-life-fetch` (one life: a fetch land would be the last of it) and `low-life-probe`
+(two life: Gitaxian Probe for {U}): both won on own turn 1. `neg-short` (two mana: Consultation is not cast alone): did not lose.
 `int-null-rod` (an opposing Null Rod: no artifact mana, Lion's Eye Diamond dead, the lands win): won on own turn 1.
 
 ## Every card
@@ -78,10 +79,27 @@ Mana values of the 98 cards of the library (a land counts 0): 31 of 0, 25 of 1, 
 
 1. While no card left in the library costs as much as our life less two, reveal on. Nothing is searched, because one more card costs
    nothing that matters this turn.
-2. From there on, stop once a win is in hand (failing at most 5% of the time).
-3. Otherwise reveal on as long as at most 3% of the library would kill us.
+2. From there on, stop once the hand wins, or wins at least one time in four, as soon as any card left could kill us.
+3. Otherwise reveal on while at most 2% of the library would kill us: one card of about sixty (Commandeer), at 6 or 7 life.
 
-With the full list that is about 6 life. The rule before it (Blue Farm's) stops near 10.
+The life a plan still pays is counted by the model: 1 for a fetch land, 2 for an untapped shockland or Gitaxian Probe, 1 a turn for a
+tapped Mana Vault. The rule before this one (Blue Farm's) stops near 10.
+
+**Stop at the first card that could kill, or take a small risk?** 80 dealt libraries in each of six positions (Rograkh in play; a land
+drop, {B}{B} left, or two lands and a land drop; 40 and 25 life), the same libraries for every rule. A hand that wins stops in all of them.
+
+| Reveal on while the share of the library that would kill is at most | Won this turn | Dead |
+|---|---|---|
+| 0 (stop at the first) | 20.3% | 0 |
+| 2% | 21.6% | 0.8% |
+| 4% | 22.3% | 2.1% |
+| 8% | 23.0% | 3.7% |
+| 12% | 23.8% | 6.9% |
+| 20% | 23.9% | 8.3% |
+
+2% wins 1.3 more turns in a hundred for 0.8 deaths: better than stopping as long as a game that goes on would be won less than about 6
+times in 10. From 2% to 4% it is 0.7 for 1.3, which is worse from an even chance on. Most of the gain comes from the position with two
+lands and 25 life (14% to 22%). The differences are small for 480 libraries.
 
 How often the turn is won, by the life at which the reveals stop. 150 fixed orders of the library, Rograkh in play, 1,000 search nodes a
 hand. Dying counts as not winning.

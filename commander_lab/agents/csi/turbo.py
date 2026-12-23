@@ -84,7 +84,8 @@ GIVE_UP = {"Orcish Bowmasters": 0, "Orc Army Token": 0, "Simian Spirit Guide": 0
 SEARCH_DEPTH, SEARCH_NODES = 14, 3500       # free plays and rituals make a turn of many casts, each with few choices
 
 
-PIP_LIFE = 2                 # a {U/P} is paid with life above this
+PIP_LIFE = 2                 # a {U/P} or an untapped shockland is paid with life above this, in a plan
+SPARE_LIFE = 6               # and a {U/P} outside a plan above this: Mana Vault takes 1 each turn
 
 
 def kit_of(commanders) -> str:
@@ -217,7 +218,8 @@ def first(spec: Any, ctx: Any, s: Any, acts_for_choice: Any) -> list:
 
 
 LIFE_LEFT = 6               # where that leaves RogSi's list, for the odds worked out before the cast (bf_dig)
-DEATH = 0.03                # Ad Nauseam: the chance of dying to the next card that another card is still worth
+DEATH = 0.02                # Ad Nauseam: the chance of dying to the next card that it is still worth while the hand does not win
+GOOD = 0.25                 # a hand that wins this often stops as soon as any card left could kill
 
 
 def revealing(ctx: Any) -> bool:
@@ -228,7 +230,8 @@ def revealing(ctx: Any) -> bool:
 def reveal(spec: Any, ctx: Any, s: Any) -> list:
     """Ad Nauseam's next card, from the life left and the mana values of the cards that could still come. While no card left in the
     library can kill us another one costs nothing that matters this turn, so nothing is searched. From there on: stop with a win in
-    hand, else one more card as long as at most DEATH of the library would kill us (docs/cedh/training/ROGSI.md has the numbers)."""
+    hand, or a good chance of one; else one more card as long as at most DEATH of the library would kill us (ROGSI.md has the
+    numbers: 480 dealt libraries, 21.6% won and 0.8% dead, against 20.3% and none for a stop at the first card that could)."""
     from .model import card_cost
     values = [card_cost(n, ctx.catalogue).total for n in s.library]
     left = max(1, s.library_size)
@@ -236,7 +239,7 @@ def reveal(spec: Any, ctx: Any, s: Any) -> list:
     if deadly == 0 and s.life > max(values, default=0) + 2:
         return [spec.rec({"choice": "yes"}, 60.0, f"Ad Nauseam: reveal on at {s.life} life, no card left costs that much", csi_level=3)]
     won = ctx.csi_valuer.win(s)
-    if won.won and won.risk <= 0.05:
+    if won.won and won.won != "ad_nauseam" and 1.0 - won.risk >= (GOOD if deadly else 0.95):
         return [spec.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, a win is in hand ({won.won}) " + " ; ".join(won.sequence[:4]), csi_level=3)]
     go = deadly / left <= DEATH
     return [spec.rec({"choice": "yes" if go else "no"}, 50.0, f"Ad Nauseam: {'reveal on' if go else 'stop'} at {s.life} life, {deadly} of {left} "
@@ -250,6 +253,7 @@ def prompt(spec: Any, ctx: Any) -> list:
     """A shockland comes untapped while the life allows it, one fetched for this turn at 3 life too; the modes of the Wills (with a commander in play
     both: the mana first); the order of cards put on top."""
     from ..generalist.core import choice_key
+    from .coordinator import MEM
     msg = (ctx.req.message or "").lower()
     if not kit_of((getattr(ctx, "csi_deck", None) or ((), ()))[1]):
         return []
@@ -257,9 +261,10 @@ def prompt(spec: Any, ctx: Any) -> list:
         m = re.match(r"pay 2 life\? \(otherwise (.*) becomes? tapped", msg)
         found = {str(v[1]).lower() for v in ctx.memory.__dict__.get("csi_pending", {}).values() if v[0] == ctx.view.turn}
         life = ctx.view.me.life
+        live = (ctx.memory.__dict__.get(MEM) or {}).get("live") is not None      # a plan is under way: it counted this life
         if re.match(r"pay 2 life instead of \{u\}", msg):
-            return [spec.rec({"choice": "yes" if life > PIP_LIFE else "no"}, 400.0, f"the model paid it so ({life} life)", csi_level=2)]
-        if m and ctx.view.my_turn and life > (2 if m[1] in found else 4):
+            return [spec.rec({"choice": "yes" if life > (PIP_LIFE if live else SPARE_LIFE) else "no"}, 400.0, f"{life} life{', the plan counted it' if live else ''}", csi_level=2)]
+        if m and ctx.view.my_turn and life > (PIP_LIFE if live or m[1] in found else 4):
             return [spec.rec({"choice": "yes"}, 400.0, f"{m[1]} is for this turn's mana ({life} life)", csi_level=2)]
         return []
     if ctx.kind == "choose_ability" and "choose mode" in msg:

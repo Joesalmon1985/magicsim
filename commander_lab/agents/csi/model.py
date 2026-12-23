@@ -48,6 +48,7 @@ class Cost:
     pips: tuple[str, ...] = ()        # coloured pips, each a string of acceptable colours ("U", "UB" for hybrid)
     generic: int = 0
     life_pips: int = 0                # Phyrexian pips that may be paid with 2 life each
+    life_colours: str = ""            # their colours, one letter each ("" for a cost made without them: any mana)
 
     @property
     def total(self) -> int:
@@ -57,6 +58,7 @@ class Cost:
 def parse(cost: str | None) -> Cost:
     pips: list[str] = []
     generic = life = 0
+    by_life = ""
     for sym in re.findall(r"\{([^}]+)\}", cost or ""):
         s = sym.upper()
         if s.isdigit():
@@ -65,6 +67,7 @@ def parse(cost: str | None) -> Cost:
             continue
         elif "/P" in s:
             life += 1
+            by_life += s[0]
         elif "/" in s:
             a, b = s.split("/", 1)
             if a.isdigit():
@@ -75,7 +78,7 @@ def parse(cost: str | None) -> Cost:
             pips.append("C")
         elif s in ANY:
             pips.append(s)
-    return Cost(tuple(pips), generic, life)
+    return Cost(tuple(pips), generic, life, by_life)
 
 
 # ---- sources ----------------------------------------------------------------------------------------------
@@ -289,10 +292,12 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
     for p in pips:
         if not take_from_pool(p) and not (activate_for(p) and take_from_pool(p)):
             return None
-    for _ in range(cost.life_pips):
+    for i in range(cost.life_pips):
+        # Gitaxian Probe for {U} or 2 life, not for a ritual's {B} (rogsi bench rs3: a plan paid it so, XMage tapped the last blue)
+        c = cost.life_colours[i:i + 1]
         if life_ok and life > 10:
             life -= 2
-        elif not take_from_pool(ANY + "C") and not (activate_for("U") and take_from_pool(ANY + "C")):
+        elif not take_from_pool(c or ANY + "C") and not (activate_for(c or "U") and take_from_pool(c or ANY + "C")):
             return None
     for _ in range(cost.generic):
         if sum(pool.values()) > 0:
@@ -810,6 +815,13 @@ def metalcraft(s: AState) -> AState:
                    tapped=tuple(x for x in s.tapped if x.name != "Mox Opal"))
 
 
+def _entering(name: str, src: Src | None, life: int, catalogue: Any) -> tuple[Src | None, int]:
+    """A land's source and our life once it is in play. One that asks for 2 life enters tapped where that would be our last."""
+    if src is None or not any("you may pay 2 life" in str(x) for x in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or []):
+        return src, life
+    return (src, life - 2) if life > 2 else (None, life)
+
+
 def shuffled(s: AState) -> AState:
     """A library search shuffles: cards a tutor put on top go back into the random library (held-out 70711 g06:
     Vampiric Tutor put Thassa's Oracle on top, then Gamble searched and shuffled it away; g85 cracked a fetch land
@@ -839,8 +851,8 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         s = shuffled(s)
         f = list(s.fetches)
         f.remove(a.card)
-        src = land_source(a.target)
-        return replace(s, fetches=tuple(f), sources=s.sources + ((src,) if src else ()), life=s.life - 1,
+        src, life = _entering(a.target, land_source(a.target), s.life - 1, catalogue)
+        return replace(s, fetches=tuple(f), sources=s.sources + ((src,) if src else ()), life=life,
                        library=s.library - {a.target}, library_size=s.library_size - 1,
                        battlefield=(s.battlefield - {a.card}) | {a.target}, graveyard=s.graveyard | {a.card},
                        trail=trail)
@@ -857,9 +869,9 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             if a.target not in s.library:
                 return None
             s2 = shuffled(s2)
-            src = land_source(a.target)
+            src, life = _entering(a.target, land_source(a.target), s.life - 1, catalogue)
             lib = s2.library - {a.target}
-            return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=s.life - 1,
+            return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=life,
                            library=lib, library_size=s.library_size - 1, battlefield=s2.battlefield | {a.target},
                            trail=trail)
         src = land_source(a.card)
@@ -872,7 +884,8 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             # Starting Town enters tapped after our third turn (csi-fresh100 g68: played on turn 10 to pay Tainted
             # Pact's {B}; it entered tapped and the Oracle's trigger resolved with Pact still in hand)
             src = None
-        return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, trail=trail)
+        src, life = _entering(a.card, src, s2.life, catalogue)
+        return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=life, trail=trail)
     if a.kind == "guide":
         s2 = _move(s, a.card, "exile")
         s2 = replace(s2, sources=tuple(x for x in s2.sources if x.name != a.card))   # not also a payment source
@@ -1733,7 +1746,8 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
     elif draw is not None and draw in lib:
         hand.append(draw)
         lib.discard(draw)
-    nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
+    vault = "Mana Vault" in s.battlefield and all(x.name != "Mana Vault" for x in s.sources)      # tapped: 1 damage at our draw step
+    nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=(), later=True,

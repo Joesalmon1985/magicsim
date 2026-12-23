@@ -1,0 +1,9 @@
+line = "oracle_consultation"
+level = 7
+expect = "win"
+own_turns = 1
+note = "One life: Arid Mesa would be the last of it, Lotus Petal gives the black"
+[position.RogSi]
+life = 1
+hand = ["Thassa's Oracle", "Demonic Consultation", "Arid Mesa", "Lotus Petal"]
+battlefield = ["Volcanic Island", "Underground Sea"]
