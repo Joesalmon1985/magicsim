@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
 
-from . import clock
+from . import clock, tonight
 from .lines import WORDS, Card, clean, mana_cost, read
 
 ANY = "a card"
@@ -129,6 +129,12 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found)
 
 
+def draws_later(name: str, catalogue: Any) -> bool:
+    """A permanent whose cards come with later events (Rhystic Study, Necropotence), not as it enters."""
+    card = (catalogue.get(name) if catalogue is not None else None) or {}
+    return not set(card.get("types") or []) & {"Instant", "Sorcery"} and not any("enters" in str(r) and "draw" in str(r) for r in card.get("rules") or [])
+
+
 def stopped(seat: clock.Seat, name: str) -> clock.Seat:
     """The seat with the spell countered: a commander goes back to the command zone and costs more."""
     return replace(seat, command=[replace(p, mana_value=p.mana_value + clock.RECAST) if p.name == name else p for p in seat.command])
@@ -140,18 +146,33 @@ class Worth:
     turns: float                 # the seat's clock once it resolves
     before: float                # and if it does not
     line: str = ""
+    missing: tuple[str, ...] = ()        # the pieces that line still needs once it resolves
 
 
-def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False, shown: Any = None) -> Worth:
-    """``player``: the caster as the view shows it; ``known``: the hand, where it is ours."""
+def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False, shown: Any = None,
+          raw: dict[str, Any] | None = None) -> Worth:
+    """``player``: the caster as the view shows it; ``known``: the hand, where it is ours. ``raw``: the caster's row on the board while
+    its own turn runs: a spell it wins with now is worth the turn it takes to try again, near as the next turn's win may be."""
     seat = clock.seat_of(player, catalogue, commanders, shown)
     if known:
         seat = replace(seat, known=known)
-    no, there = clock.read_seat(stopped(seat, name), catalogue, locked), arrive(seat, name, catalogue)
-    yes = clock.read_seat(there, catalogue, locked)
+    without, there = stopped(seat, name), arrive(seat, name, catalogue)
+    now = tonight.tonight_of(player, seat, raw)
+    slow = there.hand - seat.hand if draws_later(name, catalogue) else 0
+    if raw is None:
+        def read_as(s: clock.Seat, out: bool) -> clock.Clock:
+            return clock.read_seat(s, catalogue, locked)
+    else:
+        def read_as(s: clock.Seat, out: bool) -> clock.Clock:
+            return tonight.read_tonight(s, catalogue, now, locked, out, slow if s is not without else 0)
+    # an engine that ran before this spell wins through its outlet: the spell, when it takes the mana or finds a card, or an ability in play
+    ran = raw is not None and tonight.endless(without, catalogue, locked)
+    fires = "{X}" in str(((catalogue.get(name) if catalogue is not None else None) or {}).get("mana_cost") or "") or len(there.found) > len(seat.found) or there.hand - slow > seat.hand
+    no = read_as(without, not ran or tonight.outlet(without, catalogue, now))
+    yes = read_as(there, not ran or fires or tonight.outlet(there, catalogue, now))
     if any(w.brings_mana() for w, _free in there.found[len(seat.found):]):         # a mana source instead of a piece, when that is nearer
         source = clock.Piece("stack:source", "a mana source", Card(frozenset(), output=str(SOURCE)), 0, 1, False, False, False, False)
-        yes = min(yes, clock.read_seat(replace(there, found=seat.found, pieces=there.pieces + [source]), catalogue, locked), key=lambda c: (c.turns, -c.pressure))
+        yes = min(yes, read_as(replace(there, found=seat.found, pieces=there.pieces + [source]), True), key=lambda c: (c.turns, -c.pressure))
     gain = yes.pressure - no.pressure
     c = read(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
     if c.output and not c.jobs and not c.fetch and not c.dig and not yes.turns < 0 <= no.turns:
@@ -160,4 +181,4 @@ def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = 
     back = no.turns - yes.turns
     if not yes.turns < 0 <= no.turns:
         gain *= min(1.0, max(0.0, back) / SET_BACK)
-    return Worth(round(gain, 3), yes.turns, no.turns, yes.line)
+    return Worth(round(gain, 3), yes.turns, no.turns, yes.line, yes.missing)

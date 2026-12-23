@@ -211,6 +211,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
   `resolve.from_graveyard(seat)`: the searches and returns among the spells it can cast again from its graveyard.
 * **`win_search.unseen_stack(ctx)`**: something is on the stack that our view leaves out, because its owner has left the game;
   `coordinator.begin` puts `unseen_item()` on `ctx.view.stack` for it, a trigger of nobody that no part answers.
+* **`tonight.read_tonight(seat, catalogue, now)`**: a seat's clock while its own turn runs, from the mana it has left
+  (`tonight_of`, `mana_left`); `endless` and `outlet` say whether endless mana is there and whether anything uses it.
 * **`port.keeps(ctx)`** (`keep.py`): the held answers whose cost a payment should leave payable, while the clock has an opponent winning
   on their next turn; `any_payment=True` on a veto (`arbiter.py`) makes it hold however the cast is paid for.
 

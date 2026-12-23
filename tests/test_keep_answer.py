@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from commander_lab.agents.csi.interact import keep
+from commander_lab.agents.csi.interact import clock, keep
 from commander_lab.agents.generalist.core import Recommendation
 from tests.test_aim import CAT, KINNAN, LANDS, SISAY, TYMNA, position
 
@@ -69,7 +69,7 @@ def test_a_play_that_brings_us_further_than_the_answer_holds_them_goes_on():
 
 
 def test_the_answer_counts_by_the_chance_that_the_win_comes():
-    assert keep.chance(-1.0) == keep.chance(0.0) == 0.5 > keep.chance(0.5) > keep.chance(1.0) == 0.25
+    assert clock.chance(-1.0) == clock.chance(0.0) == 0.5 > clock.chance(0.5) > clock.chance(1.0) == 0.25
 
 
 @pytest.mark.parametrize("level, waiting", [(5, []), (6, ["Rhystic Study"])])

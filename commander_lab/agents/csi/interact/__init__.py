@@ -3,11 +3,13 @@
   threats.py   reads the threats (public information only): the stack, each board, the combat, who can respond
   lines.py     the known winning lines as slots, and which card fills one by its rules text
   clock.py     how many turns each opponent is from winning, and which permanent makes it so
+  tonight.py   the same clock for the turn under way: what its player still wins with, from the mana that is left
   seen.py      what an opponent has shown: a searched card still held, a commander cast before
   answers.py   stopping an opposing win, and where an answer of ours is aimed
   resolve.py   what a spell on the stack is worth to its caster when it resolves
   counters.py  which of those spells is worth an answer of ours, and which answer
   aim.py       our removal, bounce, theft and damage at what slows the nearest win the most, or kept for it
+  moment.py    removal at the last useful moment: on the turn an opponent wins, once every piece of its line is there
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   fetch.py     a search of ours that brings an answer instead of a piece
   locks.py     what a lock on the table costs a spell of ours
@@ -33,13 +35,14 @@ from .fetch import Fetching
 from .hold import Holding
 from .keep import Keeping
 from .locks import Locks
+from .moment import Moment
 from .protect import Protection
 from .seen import Ledger, Shown
 
 PART = "interact"
 
 
-class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, Fetching, Keeping, NoInteraction):
+class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, Fetching, Keeping, Moment, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

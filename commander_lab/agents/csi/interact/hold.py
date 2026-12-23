@@ -17,7 +17,7 @@ from .threats import stack_threats
 HOLD = "keep an answer"        # what these are for (the controller's record)
 
 
-def _upkeep_payable(player, ctx) -> bool | None:
+def upkeep_payable(player, ctx) -> bool | None:
     """Whether {3}{U}{U} can be paid at our next upkeep, with every permanent untapped again. None: unknown."""
     cost = parse(UPKEEP_COST)
     try:
@@ -43,7 +43,7 @@ def pact_vetoes(player, ctx, rec, recs: list[Recommendation]) -> list[Recommenda
     csi = getattr(ctx, "csi", None)
     if csi is not None and csi.base.win_now.won:
         return []                                  # our win completes this turn: there is no next upkeep
-    ok = _upkeep_payable(player, ctx)
+    ok = upkeep_payable(player, ctx)
     if ok is None or ok:
         return []
     out = []
@@ -87,6 +87,9 @@ def evoke_reason(ctx, name: str) -> str | None:
     spells = [it for it in view.stack or [] if str(it.get("controller") or it.get("owner") or "") not in ("", me)
               and not it.get("ability_text")
               and card_types(str(it.get("name")), cat) & {"Creature", "Planeswalker"}]
+    aim = ctx.memory.__dict__.get("csi_counter_target")
+    if aim and aim[0] == view.turn and any(it.get("name") == aim[1] for it in spells):
+        return f"{aim[1]} is worth it (counters.py)"
     if spells and any(t.on_stack for t in stack_threats(view)):
         return f"{spells[0].get('name')} completes an opposing line"
     return None
@@ -172,4 +175,4 @@ class Holding:
         no part has called a win."""
         out = pact_vetoes(self.player, ctx, self.rec, recs) if kind == "priority" else []
         return out if self.player.goldfish else out + (evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.keep_mana(ctx, recs) + self.keep_home(ctx, recs))
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.keep_mana(ctx, recs) + self.keep_home(ctx, recs))

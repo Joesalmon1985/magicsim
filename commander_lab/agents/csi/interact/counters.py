@@ -11,15 +11,18 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import COUNTER_BODIES, REDIRECTS, stops_spells
+from ..cardfacts import COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
+from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from . import clock
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, answer_options, price, tax_share
+from .answers import DISRUPT, PRICE, STOP, answer_options, price, tax_share
+from .hold import upkeep_payable
 from .resolve import worth
 
 KEEP = "keep an answer"
+WINS_NOW = 1 / 3                 # of an answer's later use when a spell wins this turn unless it is stopped: two of three such did
 LATER = 0.25                     # of the nearest other opponent's pressure: what our last answer is kept for
 
 
@@ -31,6 +34,10 @@ class Case:
     why: str
     ours: bool = False           # it is aimed at something of ours
     turns: float = 99.0          # its caster's clock once it resolves
+    before: float = 99.0         # and if it does not
+    missing: tuple[str, ...] = ()     # the pieces the caster's line still needs then
+    now: bool = False            # the caster's own turn runs: below 0 it wins this turn
+    frees: bool = False          # an opposing answer: stopping it lets another answer through to the spell it guards
 
 
 class Countering:
@@ -54,6 +61,10 @@ class Countering:
             if i in mine or it.get("ability_text") or handled(i, stack):
                 continue
             name = str(it.get("name"))
+            guarded = self._guarded(ctx, i, stack, mine, locked)
+            if guarded is not None:
+                out.append(replace(guarded, item=it))
+                continue
             hit = next((n for n in spells if names_target(it, n)), None)
             taken = next((perms[str(t.get("id"))] for t in it.get("targets") or [] if str(t.get("id")) in perms), None)
             if hit is not None:
@@ -66,11 +77,61 @@ class Countering:
                     now, then = clock.read_seat(seat, cat, locked), clock.read_seat(clock.without(seat, str(taken.id), e.to), cat, locked)
                     out.append(Case(it, round(now.pressure - then.pressure, 3), f"our {taken.name} goes: from {now.turns:.1f} to {then.turns:.1f} turns", True))
             elif not stops_spells(name) or name in COUNTER_BODIES:
-                opp = next((o for o in v.opponents if o.name == (it.get("controller") or it.get("owner"))), None)
-                if opp is not None:
-                    w = worth(opp, name, cat, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name))
-                    out.append(Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns))
-        return sorted(out, key=lambda c: (-c.gain, str(c.item.get("name"))))
+                case = self._opposing(ctx, it, locked)
+                if case is not None:
+                    out.append(case)
+        return sorted(out, key=lambda c: (-c.gain, c.frees, str(c.item.get("name"))))
+
+    def _opposing(self, ctx: Any, it: dict, locked: bool) -> Case | None:
+        """What the spell brings its caster: this turn, while that is the caster's own."""
+        v = ctx.view
+        opp = next((o for o in v.opponents if o.name == (it.get("controller") or it.get("owner"))), None)
+        if opp is None:
+            return None
+        board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
+        raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
+        w = worth(opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw)
+        return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, now=raw is not None)
+
+    def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: bool) -> Case | None:
+        """``stack[i]`` is an opposing answer to an answer: what it guards is an opposing spell, and worth what that spell is."""
+        if not stops_spells(str(stack[i].get("name"))):
+            return None
+        for j, it in enumerate(stack[:i]):
+            if it.get("ability_text") or not stops_spells(str(it.get("name"))) or not names_target(stack[i], str(it.get("name"))):
+                continue
+            for k, spell in enumerate(stack[:j]):
+                if k not in mine and not spell.get("ability_text") and not stops_spells(str(spell.get("name"))) and names_target(it, str(spell.get("name"))):
+                    case = self._opposing(ctx, spell, locked)
+                    if case is not None and case.gain > 0:
+                        whose = "our" if j in mine else f"{it.get('controller') or it.get('owner')}'s"
+                        return replace(case, why=f"it guards {spell.get('name')} from {whose} {it.get('name')}: {case.why}", frees=True)
+        return None
+
+    @staticmethod
+    def _turns_on(ctx: Any, redirect: str, case: Case) -> bool:
+        """The redirect has another target for the answer it takes: the spell it guards, or the redirect itself."""
+        name = str(case.item.get("name"))
+        return case.frees and any(can_counter(name, n, ctx.catalogue) for n in
+                                  [redirect, *(str(it.get("name")) for it in ctx.view.stack or [] if not it.get("ability_text") and it is not case.item
+                                               and not _ours_item(ctx, it) and not names_target(case.item, str(it.get("name"))))])
+
+    def _options(self, ctx: Any, item: dict) -> list[tuple[dict, str, str]]:
+        """The offered answers to it. Pact of Negation is one when our next upkeep pays for it: every source of ours has untapped by then."""
+        out = answer_options(ctx, item, False)
+        if any(cn == PACT for _c, cn, _how in out) or not can_counter(PACT, str(item.get("name")), ctx.catalogue):
+            return out
+        pact = next((c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT), None)
+        return out + [(pact, PACT, "pact")] if pact is not None and upkeep_payable(self.player, ctx) else out
+
+    @staticmethod
+    def later(ctx: Any, name: str, case: Case) -> float:
+        """The part of an answer's price that is left when this spell may be its last use: nothing the line still needs could be
+        stopped with it, and its caster wins this turn, or on its next as often as such clocks do. A caster who wins this
+        turn without the spell as well is not stopped by the answer, so all of the price stays."""
+        if case.ours or case.now and case.before < 0 or case.turns >= clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing):
+            return 1.0
+        return WINS_NOW if case.now and case.turns < 0 else 1.0 - clock.chance(case.turns)
 
     def counter_by_clock(self, ctx: Context) -> list[Recommendation]:
         """The cheapest answer that is worth less than what it stops, and a veto on every other. Our last answer is kept for the
@@ -78,7 +139,7 @@ class Countering:
         one, goes first (level 2 and above)."""
         if ctx.kind != "priority" or self.player.goldfish or not ctx.view.stack:
             return []
-        offered = [c for c in ctx.choices if c.get("action") == "cast" and stops_spells(_name(c)) and _name(c) not in COUNTER_BODIES]
+        offered = [c for c in ctx.choices if c.get("action") == "cast" and stops_spells(_name(c))]
         if not offered or not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in ctx.view.stack):
             return []
         out, best, cases = [], "", self.cases(ctx)
@@ -87,7 +148,7 @@ class Countering:
             best = f"the most on the stack is {top.item.get('name')} ({top.gain:.2f}: {top.why})"
         for case in cases:
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
-                    for i, (c, cn, how) in enumerate(answer_options(ctx, case.item, False)) if case.ours or cn not in REDIRECTS]
+                    for i, (c, cn, how) in enumerate(self._options(ctx, case.item)) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
             if not opts:
                 continue
             cost, _i, c, cn, how = min(opts, key=lambda o: o[:2])
@@ -96,15 +157,17 @@ class Countering:
             if not case.ours and not wide and cost >= PRICE:
                 others = max((r["pressure"] for r in self.read_clock(ctx) if r["seat"] != caster), default=0.0)
                 cost = max(cost, LATER * others)
+            cost *= self.later(ctx, cn, case)
             if case.gain < cost:
                 continue
             name = str(case.item.get("name"))
             # an answer reserved for our own line stays so only while that line wins no later than theirs
+            wins = case.now and case.turns < 0
             first = case.ours or case.turns < clock.read_seat(self._our_seat(ctx), ctx.catalogue, clock._locked(ctx.view)).turns
             out = [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(case.gain, 3.0), f"counter {name} with {cn} ({how}): {case.why}, worth "
-                             f"{case.gain:.2f} against {cost:.2f}", purpose=DISRUPT, csi_level=3 if first else 6, target=name)]
+                             f"{case.gain:.2f} against {cost:.2f}", purpose=STOP if wins else DISRUPT, csi_level=2 if wins else 3 if first else 6, target=name)]
             ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, name)
             offered.remove(c)
             break
         return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: {best or 'nothing here needs an answer'}", purpose=KEEP, csi_level=6)
-                      for c in offered]
+                      for c in offered if _name(c) not in COUNTER_BODIES]            # one may be cast as the creature it is

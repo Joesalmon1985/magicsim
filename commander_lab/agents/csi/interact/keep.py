@@ -27,11 +27,6 @@ from .resolve import ANY, Search, arrive
 KEEP = "keep an answer"
 
 
-def chance(turns: float) -> float:
-    """That an opponent with this clock wins on its next turn (rounds 12 and 13: 22 of 50 below one turn, none of 37 from 1 to 1.5)."""
-    return 0.5 * 2.0 ** -max(0.0, turns)
-
-
 PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card
 
 
@@ -127,7 +122,7 @@ class Keeping:
             if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
                 continue
             gains = max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0)
-            if gains >= chance(turns) * buys:
+            if gains >= clock.chance(turns) * buys:
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and needs "
                                 f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))

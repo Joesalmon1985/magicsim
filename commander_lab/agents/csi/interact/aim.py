@@ -135,6 +135,9 @@ class Aiming:
         cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
         if not cands:
             return []
+        turn, card, at = ctx.memory.__dict__.get("csi_moment") or (None, "", "")
+        if turn == ctx.view.turn and card == top.get("name") and (c := next((c for c in cands if str(choice_key(c)) == at), None)) is not None:
+            return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} at {_name(c)}: without it they do not win this turn", purpose=AIM, csi_level=2)]
         worth = self._values(ctx, e.to)
         if e.damage:
             return self._ping(ctx, top, e, cands, theirs, worth)

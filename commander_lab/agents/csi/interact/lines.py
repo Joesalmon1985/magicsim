@@ -82,6 +82,8 @@ class Card:
     output: str = ""                       # mana from one tap: a number, or "creatures", "colours", "power"
     burst: bool = False                    # the mana does not come back every turn
     again: tuple[int, int, frozenset[str]] | None = None      # (mana, how many, kinds) of the others it untaps once a turn
+    dig_colours: frozenset[str] = frozenset()                 # of that look's cost
+    grey: bool = False                     # its mana has no colour
     cheaper: int = 0                       # what the abilities of its controller's creatures cost less
 
 
@@ -122,11 +124,16 @@ def _output(rules: tuple[str, ...]) -> tuple[str, bool]:
     return best, burst
 
 
+def _grey(rules: tuple[str, ...]) -> bool:
+    adds = [m.group(1) for _c, eff in activated(rules) if (m := re.search(r"\badd\b([^.]*)", eff))]
+    return bool(adds) and all(set(SYMBOL.findall(a)) == {"c"} for a in adds)
+
+
 @lru_cache(maxsize=4096)
 def read(rules: tuple[str, ...]) -> Card:
     """The card's jobs. ``rules``: the lines as the seat sees them on the battlefield (or the catalogue's)."""
     rules = clean(rules)
-    jobs, fetch, dig = set(), None, None
+    jobs, fetch, dig, pips = set(), None, None, frozenset()
     for cost, eff in activated(rules):
         n, col = mana_cost(cost)
         once = "sacrifice {this}" in cost
@@ -140,9 +147,9 @@ def read(rules: tuple[str, ...]) -> Card:
         if not once and n and not fetch:
             look = re.search(r"look at the top (\w+) cards.*onto the battlefield", eff)
             if look:
-                dig = (n, WORDS.get(look.group(1), 1))
+                dig, pips = (n, WORDS.get(look.group(1), 1)), col
             elif re.search(r"reveal the top card of your library|^draw a card|^each player draws", eff):
-                dig = (n, 1)
+                dig, pips = (n, 1), col
         if re.match(r"untap \{this\}", eff) and n:
             jobs.add(f"untaps itself for {n}")
         if "{t}" in cost and re.search(r"untap two other target legendary", eff):
@@ -168,7 +175,7 @@ def read(rules: tuple[str, ...]) -> Card:
     out, burst = _output(rules)
     if (out in ("creatures", "colours", "power") or out.isdigit() and int(out) >= 3) and "sacrifice" not in " ".join(c for c, _ in activated(rules)):
         jobs.add("taps for many")
-    return Card(frozenset(jobs), fetch, dig, out, burst, _again(rules), int(less.group(1)) if less else 0)
+    return Card(frozenset(jobs), fetch, dig, out, burst, _again(rules), pips, _grey(rules), int(less.group(1)) if less else 0)
 
 
 @dataclass(frozen=True)

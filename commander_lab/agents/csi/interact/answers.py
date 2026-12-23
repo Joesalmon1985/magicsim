@@ -20,7 +20,7 @@ GIFT = 0.25                      # two Treasures for the caster (An Offer You Ca
 UPKEEP = 0.5                     # Pact of Negation: most of the next turn's mana
 # how an answer is paid, best first: free alternatives keep the mana a verified win still needs (Pact of Negation's
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
-_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "free": 4, "mana": 5}
+_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "evoke": 4, "free": 4, "mana": 5}
 
 
 def _text(cat: Any, item: dict) -> str:
@@ -72,6 +72,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         ok, how = counter_castable(ctx, st, cn)
         if not ok and role.get("free") == "trap":
             ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
+        if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and "U" in ((h.card or {}).get("color_identity") or []) and not h.is_land for h in ctx.view.hand):
+            ok, how = True, "evoke"
         if not ok:
             continue
         if how == "pact" and not win_this_turn and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))):
@@ -89,7 +91,7 @@ def price(name: str, how: str, rules: str = "") -> float:
     kinds = COUNTERS.get(name) or COUNTER_BODIES.get(name) or ()
     narrow = [NARROW[k] for k in kinds if k in NARROW]
     cards = 2 if "exile two blue cards" in rules else 1 if "exile a blue card" in rules else 0
-    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free")) + UPKEEP * (how == "pact") \
+    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke")) + UPKEEP * (how == "pact") \
         + GIFT * ("its controller creates two treasure" in rules)
 
 

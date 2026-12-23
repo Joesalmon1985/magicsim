@@ -31,6 +31,11 @@ JUST_MANA = 0.5             # the weight of a permanent that only makes mana: an
 NEAR = 1.0                  # turns: below it the opponent is about to win
 
 
+def chance(turns: float) -> float:
+    """That an opponent with this clock wins on its next turn (rounds 12 and 13: 22 of 50 below one turn, none of 37 from 1 to 1.5)."""
+    return 0.5 * 2.0 ** -max(0.0, turns)
+
+
 @dataclass
 class Piece:
     """An opponent's permanent as the clock sees it."""
@@ -140,12 +145,29 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
 
 def mana(seat: Seat) -> float:
     """Mana on their next turn: every source once, one that does not come back for half, and the land drop."""
+    each = produced(seat)
+    total = sum(n / 2 if p.card.burst else n for n, p in each)
+    for u in seat.pieces:                               # one that untaps others: their mana once more, less its own price
+        if u.card.again is not None:
+            total += max(0.0, uses_again(u, each))
+    return max(1.0, total + 1 - seat.debt)
+
+
+def uses_again(u: Piece, each: list[tuple[float, Piece]]) -> float:
+    price, many, kinds = u.card.again
+    best = sorted((n for n, p in each if p is not u and ("permanent" in kinds or p.land and "land" in kinds
+                                                         or p.creature and "creature" in kinds or p.artifact and "artifact" in kinds)), reverse=True)
+    return sum(best[:many]) - price
+
+
+def produced(seat: Seat) -> list[tuple[float, Piece]]:
+    """The mana of each source from one tap."""
     creatures = sum(p.creature for p in seat.pieces)
     power = max([p.power for p in seat.pieces if p.creature] or [0])
     more = any("multiplies mana" in p.card.jobs for p in seat.pieces)
     triple = any("triples mana" in p.card.jobs for p in seat.pieces)
     dorks = any(j in p.card.jobs for p in seat.pieces for j in ("creatures make mana", "creatures untap a land"))
-    total, each = 0.0, []
+    each = []
     for p in seat.pieces:
         out = p.card.output
         n = {"creatures": creatures, "colours": min(len(seat.colours), 3), "power": power}.get(out, int(out) if out.isdigit() else 0)
@@ -154,15 +176,8 @@ def mana(seat: Seat) -> float:
         if not n:
             continue
         n = n * 3 if triple else n + 1 if more and not p.land else n
-        total += n / 2 if p.card.burst else n
         each.append((n, p))
-    for u in seat.pieces:                               # one that untaps others: their mana once more, less its own price
-        if u.card.again is not None:
-            price, many, kinds = u.card.again
-            best = sorted((n for n, p in each if p is not u and ("permanent" in kinds or p.land and "land" in kinds
-                                                                 or p.creature and "creature" in kinds or p.artifact and "artifact" in kinds)), reverse=True)
-            total += max(0.0, sum(best[:many]) - price)
-    return max(1.0, total + 1 - seat.debt)
+    return each
 
 
 def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple[float, tuple[str, ...], str] | None:

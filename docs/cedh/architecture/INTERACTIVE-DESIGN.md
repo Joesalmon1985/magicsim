@@ -24,6 +24,8 @@ master controller that balances which aspect is in charge at any point.
 | `aim.py` | where our removal, bounce, theft and damage go, and an instant answer kept while nothing it can hit matters |
 | `resolve.py` | what a spell on the stack brings its caster when it resolves, in the clock's pressure |
 | `counters.py` | which of those spells is worth an answer, and which answer |
+| `tonight.py` | the clock for the turn under way: what its player still wins with, from the mana that is left |
+| `moment.py` | removal on the turn an opponent wins, once every piece of its line is there |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `locks.py` | what a lock on the table costs a spell of ours |
@@ -73,6 +75,18 @@ Treasures given away, and for our last broad answer a part of the nearest other 
 worth less, or when another player's answer stands against it. A tax its caster can pay counts by the part of their open mana it takes. Reserved for our own line, it stays so only
 while that line wins no later than theirs. A spell that wins or completes a line is `stop_win`'s: one answer too, and a second only for
 a spell that wins as it resolves while an opponent could counter our first. An attack to come is never answered with a counterspell.
+
+**The last useful moment.** On its caster's own turn a spell is read with the mana that is left (`tonight.py`): untapped sources, what
+floats, and what a permanent that can still be used untaps. A win now is below 0, one that waits for the next turn 0, so a spell a win
+runs through is worth that turn however near its caster already stood. An endless engine wins only through an outlet: an ability it can
+pay for (mana without colour does not pay for one that asks for colours), a commander still castable with one, or the spell itself when
+it takes the mana or finds a card; with an outlet there, another such spell is worth nothing. An answer's price shrinks when nothing
+the line still needs could be stopped with it: to a third when the caster wins this turn and would not without the spell, else by the chance such a clock comes true.
+Pact of Negation goes to such a spell when our upkeep pays for it. A commander counts only by what casting it again costs.
+An opposing counter aimed at an answer, ours or another player's, is worth what the spell it guards is worth, and a redirect may take it.
+Subtlety and Ertai are among the counters. Removal strikes on the turn an opponent wins, once every piece of the line is there and no
+other answer stands, in answer to the first thing they do with it, at the piece without which they do not win this turn; if they can
+cast that piece again, or have another way, it waits.
 
 **One spell a turn.** Deafening Silence taxes nothing: its price is the turn's one noncreature spell, which goes to the one that
 brings our win nearest. While a line of ours runs (`coordinator.live_step`) it is the line's own: an answer takes it only when a spell
