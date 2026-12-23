@@ -245,7 +245,15 @@ class CsiSpecialist(Specialist):
             split = combat.evaluate(self, ctx)
             if not split and self.p("csi_goldfish", 0):
                 split = bf_board.spread(self, ctx)      # Tymna draws for each opponent hit
+            if not split:
+                from . import walkers
+                split = walkers.evaluate(self, ctx)     # a planeswalker a few attackers kill (interactive play)
             return split + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
+        if ctx.kind == "blockers":
+            from . import blocks
+            alive = blocks.survive(self, ctx)
+            if alive:
+                return alive
         if ctx.kind == "priority":
             from . import combat
             hold = combat.evaluate(self, ctx)           # a lethal attack is under way: nothing before its damage
