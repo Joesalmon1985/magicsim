@@ -472,17 +472,19 @@ class CsiSpecialist(Specialist):
         return [(adjusted.get(id(c), v), c, a, val) for v, c, a, val in scored]
 
     @staticmethod
-    def _ritual_follow_up(a: Act, nxt: AState, V, cat) -> AState:
+    def _ritual_follow_up(a: Act, nxt: AState, V, cat, piles: dict[int, tuple[AState, Act]] | None = None) -> AState:
         """A ritual is worth what its mana casts this step: valued as the best cast it pays for, when that is better
         than the floating mana alone (bench b1 necro-l5: Dark Ritual into Necropotence was valued as Dark Ritual
         alone, mana that empties at the end of the step, and Tymna was cast instead). A win search already sees the
         whole turn; this is for setup lines. Rain of Filth counts too: its lands' sacrifice mana is paid by a mana
         plan naming each sacrifice ability (player._rain_plan; bench rn1 bug-rain-of-filth cast Necropotence with
-        three sacrifices). The lands it costs are gone next turn, which the valuation sees."""
+        three sacrifices). The lands it costs are gone next turn, which the valuation sees. ``piles`` is told, by the state
+        returned, the pile it stands for: that is worth more than its worst split alone (`_pile_worth`)."""
         k = knowledge(a.card)
         if a.kind != "cast" or k is None or not (k.fx.startswith("ritual") or k.fx == "rain_of_filth"):
             return nxt
         follow = []
+        made: dict[int, Act] = {}
         for a2 in actions(nxt, cat):
             k2 = knowledge(a2.card)
             if a2.kind != "cast" or k2 is None or k2.fx not in ("necro", "ad_nauseam", "wheel", "tutor"):
@@ -490,9 +492,12 @@ class CsiSpecialist(Specialist):
             if pile_in(a2) is not None and not nxt.deck:
                 # an opponent splits the pile: worth what the worst split leaves (tr-r13b gf-fresh-03 row 29: Culling the Weak for
                 # Gifts Ungiven read p=1.00 on a split taken by a fixed ranking; against every split it was 0.80)
-                n2 = _pile_worth(V, nxt, a2, cat, False)[1]
-            else:
-                n2 = apply(nxt, a2, cat)
+                val, n2 = _pile_worth(V, nxt, a2, cat, False)
+                if n2 is not None:
+                    made[id(n2)] = a2
+                    follow.append((val.value, n2))
+                continue
+            n2 = apply(nxt, a2, cat)
             if n2 is not None:
                 follow.append((V.value(n2, horizon=False).value, n2))
         if not follow:
@@ -500,9 +505,11 @@ class CsiSpecialist(Specialist):
         # the next-turn horizon is what setup is for, and it is dear: the three best by the cheap value only
         best, best_v = nxt, V.value(nxt).value
         for _cheap, n2 in sorted(follow, key=lambda t: -t[0])[:3]:
-            v2 = V.value(n2).value
+            v2 = V.value(n2).value if id(n2) not in made else _pile_worth(V, nxt, made[id(n2)], cat, True)[0].value
             if v2 > best_v:
                 best, best_v = n2, v2
+        if piles is not None and id(best) in made:
+            piles[id(best)] = nxt, made[id(best)]
         return best
 
     @staticmethod
@@ -2687,6 +2694,7 @@ class CsiSpecialist(Specialist):
         # every (choice, action) pair, valued without the next-turn horizon first, then fully in that order, so the
         # decision's search budget goes to the most promising actions
         pairs = []
+        piles: dict[int, tuple[AState, Act]] = {}       # a ritual's worth is the pile it pays for: the state it is cast in, and the pile
         before: dict[int, AState] = {}          # what a play leaves before the commander it is worth is cast (`pairs` keeps the states)
         # commanders still in the command zone, for the mana plays that make them castable
         on_bf = {p.name for p in ctx.view.me.battlefield}
@@ -2710,11 +2718,12 @@ class CsiSpecialist(Specialist):
                     continue
                 nxt = apply(s, a, cat)
                 if nxt is not None:
-                    nxt = self._ritual_follow_up(a, nxt, V, cat)
+                    nxt = self._ritual_follow_up(a, nxt, V, cat, piles)
                     alone, nxt = nxt, self._commander_follow_up(a, nxt, V, in_zone)
                     before[id(nxt)] = alone
                     # a response is valued as it stands: it resolves first, before our stack's spells
-                    pairs.append((V.value(nxt, horizon=False).value, i, c, a, nxt))
+                    cheap = V.value(nxt, horizon=False) if id(nxt) not in piles else _pile_worth(V, *piles[id(nxt)], cat, False)[0]
+                    pairs.append((cheap.value, i, c, a, nxt))
         best_of: dict[int, tuple[float, Act, Any, dict]] = {}
         nxt_of: dict[int, AState] = {}
         # with a win verified this turn only keeping it matters: no next-turn horizon
@@ -2723,6 +2732,8 @@ class CsiSpecialist(Specialist):
         for _cheap, i, c, a, nxt in sorted(pairs, key=lambda t: (-t[0], t[1])):
             if pile_in(a) is not None and not s.deck:
                 val, nxt = _pile_worth(V, s, a, cat, horizon, best_of[i][0] if i in best_of else None)
+            elif id(nxt) in piles:
+                val = _pile_worth(V, *piles[id(nxt)], cat, horizon)[0]
             else:
                 val = self._without_long_shot(V, nxt, V.value(nxt, horizon=horizon), a, horizon)
             valued.append((i, c, a, nxt, val, val.value))

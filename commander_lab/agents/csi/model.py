@@ -288,7 +288,9 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
             return None
     for _ in range(cost.generic):
         if sum(pool.values()) > 0:
-            c = max(pool, key=lambda k: (k == "C", pool[k]))
+            # a colour that is left: {C} once spent stood first at none, and two of a ritual's three {B} stayed in the pool after
+            # paying for Gifts Ungiven (tr-r15 gf-fresh-01 row 33: Starting Town was tapped for them and Breach went uncast)
+            c = max((k for k in pool if pool[k] > 0), key=lambda k: (k == "C", pool[k]))
             pool[c] -= 1
             if trace is not None and floating[c] > 0 and pool[c] < floating[c]:
                 floating[c] -= 1
