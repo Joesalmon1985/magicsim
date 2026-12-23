@@ -59,3 +59,30 @@ def test_the_count_is_the_turns(name, noncreature):
     ctx = SimpleNamespace(catalogue=CAT, view=SimpleNamespace(turn=4), memory=SimpleNamespace(csi_casts=(3, 5)))
     rog.count_spell(ctx, name)
     assert ctx.memory.csi_casts == (4, 1) and getattr(ctx.memory, "csi_noncreature", (4, 0)) == (4, noncreature)
+
+
+TOWN = "This Town Ain't Big Enough"
+
+
+def test_a_spell_cheaper_at_ours_is_aimed_at_ours_when_the_rest_is_out_of_reach():
+    got = play("r15-seen-04-188", "csi-001-basic")
+    assert [n for n, _d in got] == [TOWN, rog.ROGRAKH]
+    assert "{1}{U} instead of {4}{U}" in got[1][1].rationale
+
+
+@pytest.mark.parametrize("full, less, aimed", [(True, True, False), (False, True, True), (False, False, False)])
+def test_ours_is_a_target_only_for_the_cheaper_cost(monkeypatch, full, less, aimed):
+    monkeypatch.setattr(rog, "_payable", lambda ctx, b, cost, card, payer=None: less if cost == "{1}{U}" else full)
+    name, d = play("r15-seen-04-188", "csi-001-basic")[1]
+    assert (name == rog.ROGRAKH and "instead of" in d.rationale) == aimed
+
+
+def test_it_is_not_cast_when_neither_cost_is_paid(monkeypatch):
+    monkeypatch.setattr(rog, "_payable", lambda ctx, b, cost, card, payer=None: False)
+    assert play("r15-seen-04-188", "csi-001-basic")[0][0] != TOWN
+
+
+def test_the_cheaper_cost_is_read_from_the_card():
+    ctx = SimpleNamespace(catalogue=CAT)
+    assert rog.own_target_cost(ctx, TOWN) == ("{4}{U}", "{1}{U}")
+    assert rog.own_target_cost(ctx, rog.SNAP) == ("", "")

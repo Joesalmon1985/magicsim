@@ -3369,6 +3369,9 @@ def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] |
             return _pick(ctx, spec, c, "Vibrance searches only if {G}{G} was spent")
     if kind != "target" or not ctx.choices or not ours or top.get("ability_text"):
         return None
+    aimed = _own_target(spec, ctx, name)
+    if aimed is not None:
+        return aimed
     if name in COPIERS and "creature" in msg:
         cat = ctx.catalogue or {}
         held = {p.name for p in mine.values() if "Legendary" in ((cat.get(p.name) or {}).get("supertypes") or [])}
@@ -3838,6 +3841,35 @@ CHEAPER = re.compile(r"rather than pay|without paying|convoke|delve|improvise|af
 OTHER_COST = re.compile(r"^[a-z' ]{3,25}(?:&mdash;|\u2014)? ?((?:\{[0-9WUBRGCXP/]+\})+)", re.I)    # a keyword and its cost: evoke, cycling, channel
 
 
+OWN_TARGET = re.compile(r"costs \{(\d+)\} less to cast if it targets a permanent you control", re.I)
+
+
+def own_target_cost(ctx: Context, name: str) -> tuple[str, str]:
+    """(mana cost, its cost with a permanent of ours among the targets) of a spell that is cheaper then, or ('', '')."""
+    card = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+    m = next((m for m in (OWN_TARGET.search(str(r)) for r in card.get("rules") or []) if m), None)
+    if m is None:
+        return "", ""
+    cost = str(card.get("mana_cost") or "")
+    return cost, re.sub(r"\{(\d+)\}", lambda g: "{%d}" % max(0, int(g.group(1)) - int(m.group(1))), cost, count=1).replace("{0}", "")
+
+
+def _own_target(spec: Any, ctx: Context, name: str) -> list[Recommendation] | None:
+    """This Town Ain't Big Enough, its full cost out of reach: the first target is a permanent of ours, the cheapest to cast again, and
+    the second is chosen as ever (tr-r15 ia-seen-04 rows 188-195: two opposing permanents, {4}{U} from three mana, undone twice)."""
+    full, less = own_target_cost(ctx, name)
+    if not less or "selected 0" not in (ctx.req.message or "").lower():
+        return None
+    b = read_board(ctx, 0)
+    card = ctx.catalogue.get(name) or {}
+    if _payable(ctx, b, full, card) or not _payable(ctx, b, less, card):
+        return None
+    ids = {str(c.get("id")): c for c in ctx.choices or []}
+    mine = [p for p in ctx.view.me.battlefield if str(p.id) in ids and not p.is_land and not getattr(p, "is_token", False)]
+    p = min(mine, key=lambda p: (_mv(b, p.name), not p.is_creature, p.name), default=None)
+    return _pick(ctx, spec, ids[str(p.id)], f"{name} at our {p.name}: {less} instead of {full}", 2) if p is not None else None
+
+
 def _payable(ctx: Context, b: Board, cost: str, card: dict | None, payer: Any = None) -> bool:
     """Whether our mana pays ``cost`` exactly: a spell's (``card``) with the restricted mana that may go to it, an ability's of
     ``payer``, which the bridge never taps for it. Filters, spirit guides in hand and the pool count."""
@@ -3882,9 +3914,11 @@ def unpaid_vetoes(spec: Any, ctx: Context, recs: list) -> list[Recommendation]:
             card, payer = (ctx.catalogue.get(sent[0]) if ctx.catalogue is not None else None) or {}, None
             text = [str(r) for r in card.get("rules") or []]
             other = [t for t in map(str, c.get("playable_abilities") or []) if not t.lower().startswith("cast ") and ": add" not in t.lower()]
-            if not card or other or any(CHEAPER.search(r) for r in text):
+            less = own_target_cost(ctx, sent[0])[1]
+            if not card or other or not less and any(CHEAPER.search(r) for r in text):
                 continue                                # a channel or transmute of the same card may be what is wanted
-            ways = [sent[1]] + [m.group(1) for m in map(OTHER_COST.match, text) if m]
+            own = less and any(not p.is_land for p in ctx.view.me.battlefield)
+            ways = [sent[1]] + ([less] if own else []) + [m.group(1) for m in map(OTHER_COST.match, text) if m]
         else:
             continue
         if any((k := parse_cost(w)).x or k.phyrexian or not k.total for w in ways):
