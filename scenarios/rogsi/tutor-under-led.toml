@@ -1,0 +1,9 @@
+line = "breach_led_brainfreeze"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Demonic Tutor for Underworld Breach with Lion's Eye Diamond cracked in response"
+[position.RogSi]
+hand = ["Demonic Tutor", "Brain Freeze", "Lion's Eye Diamond", "Pyroblast", "Snap", "Daze"]
+battlefield = ["Underground Sea", "Badlands"]
+graveyard = ["Gamble", "Dark Ritual", "Vampiric Tutor"]

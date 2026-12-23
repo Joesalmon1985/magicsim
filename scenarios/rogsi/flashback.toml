@@ -1,0 +1,9 @@
+line = "oracle_consultation"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Flashback casts Demonic Consultation from the graveyard over the trigger"
+[position.RogSi]
+hand = ["Flashback", "Thassa's Oracle"]
+battlefield = ["Badlands", "Volcanic Island", "Steam Vents", "Underground Sea"]
+graveyard = ["Demonic Consultation"]

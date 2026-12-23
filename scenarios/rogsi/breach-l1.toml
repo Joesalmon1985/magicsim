@@ -1,0 +1,9 @@
+line = "breach_led_brainfreeze"
+level = 1
+expect = "win"
+own_turns = 1
+note = "the three pieces, two mana, four cards of fuel"
+[position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Snap", "Cabal Ritual", "Gamble", "Vampiric Tutor"]

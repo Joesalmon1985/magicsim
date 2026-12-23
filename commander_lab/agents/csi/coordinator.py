@@ -180,7 +180,7 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
         # the plan's own Lion's Eye Diamond: the colour its remaining steps can be paid with (held-out 41421
         # g10: the Wheel loop's red was taken for 'crack LED, escape Diabolic Intent -> Oracle, Oracle,
         # escape Consultation' and the Consultation could not be paid with the trigger on the stack)
-        col = player._led_colour(ctx, plan)
+        col = {"U": "blue", "B": "black", "R": "red"}.get(plan.issued.target) or player._led_colour(ctx, plan)
         c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == col), None)
         if c is not None:
             tp["prompts"] += 1

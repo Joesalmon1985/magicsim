@@ -18,7 +18,7 @@ from typing import Any, Iterator
 
 from .castable import ways
 from .knowledge import knowledge
-from . import bf_station, model
+from . import bf_station, model, turbo
 from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
                     STATION, ANY, Act, AState, Src, card_cost, max_mana, any_split, parse, pay, pile_splits, replace, tutor_can_find)
 
@@ -84,6 +84,8 @@ def piles(s: AState, size: int, can_find) -> list[tuple[str, ...]]:
 
 def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list[Act]:
     """The model's actions, a pile tutor's piles replaced by the ones above, and the tutors it leaves out."""
+    if s.kit:
+        return turbo.actions(s, catalogue, relevant, actions)
     acts = model.actions(s, catalogue, relevant)
     if not s.deck and not s.won:
         acts += _named(s, relevant) + _dug_for(s) + _escaped_tutors(s, catalogue, relevant, acts)
@@ -296,6 +298,8 @@ def may_win(s: AState, catalogue: Any) -> bool:
     """The model's cheap necessary condition, and two it leaves out: the Breach loop whose Oracle is still in the library,
     and the Station route one tutor away (the model wants Underworld Breach and Grinding Station in hand already). Both are cheap and can say no to a turn that
     wins; a search they leave empty is asked again with `in_reach` (planner.search_win)."""
+    if s.kit:
+        return turbo.may_win(s, catalogue)
     if model.may_win(s, catalogue):
         return True
     if s.deck or ORACLE in s.exile or ORACLE in s.battlefield:
@@ -366,7 +370,7 @@ def in_reach(s: AState, catalogue: Any) -> bool:
     (`mana_short_of`). It may say yes to a turn that does not win and never no to one that does (scripts/bf_gate_check.py)."""
     if may_win(s, catalogue):
         return True
-    if s.deck or ORACLE in s.exile:
+    if s.deck or s.kit or ORACLE in s.exile:
         return False
     need = mana_short_of(s.hand, s.graveyard, s.library, s.battlefield & IN_PLAY, s.breach, s.oracle_trigger, _Same(catalogue))
     return need < UNLIMITED and max_mana(s, catalogue) >= need

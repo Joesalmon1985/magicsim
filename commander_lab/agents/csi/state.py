@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+from . import turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
 from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
@@ -139,7 +140,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         for c in sorted(command):
             base = ((ctx.catalogue.get(c) if ctx.catalogue else None) or {}).get("mana_cost") or ""
             zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
-    return AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
+    out = AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   artifact_lock=lock, storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
                   creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts,
@@ -150,6 +151,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,
                   devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches),
                   tithe_rate=_tithe(ctx, bf), teferi=teferi)
+    return turbo.fill(out, ctx, commanders) if turbo.kit_of(commanders) else out
 
 
 # the predefined artifact tokens by the names the engine shows: no printed card gives their types (tr-r14 gf-fresh-04 row 49:

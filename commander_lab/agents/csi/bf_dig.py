@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, Callable, Iterator
 
+from .turbo import LIFE_LEFT
 from .model import LED, Act, AState, card_cost, parse, pay
 
 AD_NAUSEAM = "Ad Nauseam"
@@ -72,6 +73,8 @@ def drawn(s: AState, order: list[str], catalogue: Any, floor: float = FLOOR) -> 
 def chance(s: AState, catalogue: Any, search: Callable, spend: Callable[[int], None], floor: float = FLOOR) -> tuple[float, str]:
     """The share of dealt orders after which `s` (`on_the_stack`) wins this turn, each by its own chance, and the colour
     to crack Lion's Eye Diamond for ('' to keep it)."""
+    if s.kit:
+        floor = LIFE_LEFT                 # turbo.reveal stops later
     if s.life <= floor or not s.library:
         return 0.0, ""
     orders = list(deals(s.library, DEALS))

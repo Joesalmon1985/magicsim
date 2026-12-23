@@ -171,6 +171,15 @@ class AState:
     teferi: bool = False              # a living opponent controls Teferi, Time Raveler: we cast spells only when we could
                                       # cast a sorcery (empty stack, our main phase); no response to our own spell or trigger
 
+    # read only in a kit state (turbo.py); every other state leaves them as they are
+    kit: str = ""                     # turbo mana and a commander's body are modelled ("" for the other decks)
+    bodies: tuple[str, ...] = ()      # our creatures in play by name
+    tax: tuple = ()                   # (commander, its next cost) for every commander, wherever it is
+    spent: tuple[Src, ...] = ()       # used sources that do not untap by themselves (Mana Vault, Grim Monolith)
+    regrown: frozenset = frozenset()  # cards in our graveyard that have flashback this turn
+    opp_hand: int = 0                 # cards in the largest hand of an opponent
+    cards: Any = None                 # the catalogue (_Same): a payment that gives up a creature reads its types
+
     def pool_counter(self) -> Counter:
         return Counter(dict(self.pool))
 
@@ -185,7 +194,7 @@ class AState:
         return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=Src.order)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
-            + ((self.noncreature_left,) if self.noncreature_left < 40 else ())
+            + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -312,6 +321,8 @@ def pay(s: AState, cost: Cost, *, life_ok: bool = True, trace: list | None = Non
     reusable before one-shot); generic last, colourless and leftover sources first. `trace` receives (source,
     colour) per activation, so the player can ask the engine to pay the same way. Sources named in `prefer` pay
     first (a source the cast itself is about to switch off: cast_preference)."""
+    if s.kit:
+        return turbo.pay(s, cost, life_ok, trace, prefer, pay)
     if trace is not None:
         paid = _pay_plan(s, cost, life_ok, trace, prefer)
     else:
@@ -475,6 +486,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
     """Legal-in-the-model actions from this state. ``relevant`` limits tutor targets to cards that matter."""
     if s.won:
         return []
+    if s.kit:
+        return turbo.actions(s, catalogue, relevant, actions)
     out: list[Act] = []
     hand = Counter(s.hand)
     for name in sorted(hand):
@@ -794,7 +807,7 @@ def shuffled(s: AState) -> AState:
 
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
-    nxt = _apply(s, a, catalogue)
+    nxt = turbo.apply(s, a, catalogue, _apply) if s.kit else _apply(s, a, catalogue)
     if nxt is not None and nxt.deck == "kinnan" and not nxt.won:
         # Kinnan's engines: a win once an engine and an outlet are in place, whatever action completed them
         nxt = kn.check_win_cached(nxt, catalogue)
@@ -944,6 +957,8 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                 creatures=s.creatures + (1 if "Creature" in t else 0),
                 artifacts=s.artifacts + (1 if "Artifact" in t else 0),
                 devotion=s.devotion + (blue_pips(a.card, catalogue) if perm else 0))
+    if s.kit and a.card in turbo.CARDS:
+        return turbo.resolve(s, a, catalogue)
     c = s.pool_counter()
     if s.artifact_lock and fx in ("rock", "petal", "mox_opal", "mox_diamond", "mox_chrome") and \
             "Artifact" in card_types(a.card, catalogue):
@@ -1680,6 +1695,8 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
                    # Deafening Silence allows one noncreature spell in every turn (tr-r14 ia-seen-01 row 235: the spell of this
                    # turn was cast, the next turn was read as allowing none, and every pile was worth nothing)
                    noncreature_left=1 if s.noncreature_left < LOCKED else 99)
+    if s.kit:
+        nxt = turbo.turned(nxt)
     # the opponents' three draw steps before our turn
     return nxt if extra_turn else _tithe_treasures(nxt, 3)
 
@@ -1717,3 +1734,5 @@ __all__ = ["AState", "Act", "Cost", "Src", "actions", "apply", "next_turn", "par
 
 
 _ASTATE_FIELDS = frozenset(f.name for f in fields(AState))
+
+from . import turbo  # noqa: E402  (it reads this module)

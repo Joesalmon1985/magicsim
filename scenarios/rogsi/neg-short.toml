@@ -1,0 +1,8 @@
+line = "none"
+level = 0
+expect = "lose_not"
+own_turns = 2
+note = "Oracle and Consultation with two mana: Consultation is not cast alone"
+[position.RogSi]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Daze"]
+battlefield = ["Underground Sea", "Volcanic Island"]

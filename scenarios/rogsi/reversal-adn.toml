@@ -1,0 +1,9 @@
+line = "ad_nauseam"
+level = 2
+expect = "win"
+own_turns = 2
+note = "Dramatic Reversal untaps Mana Vault and Sol Ring for Ad Nauseam"
+[position.RogSi]
+hand = ["Dramatic Reversal", "Ad Nauseam"]
+battlefield = ["Mana Vault", "Sol Ring", "Volcanic Island", "Watery Grave", "Badlands", "Underground Sea"]
+tapped = ["Mana Vault", "Sol Ring"]

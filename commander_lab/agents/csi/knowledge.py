@@ -41,8 +41,11 @@ DUAL_TYPES = {
     "Watery Grave": ("Island", "Swamp"), "Tropical Island": ("Forest", "Island"),
     # Kinnan's fetchable lands
     "Breeding Pool": ("Forest", "Island"), "Forest": ("Forest",), "Island": ("Island",),
+    # the turbo lists' (turbo.KNOWN)
+    "Blood Crypt": ("Swamp", "Mountain"), "Steam Vents": ("Island", "Mountain"),
 }
 _GREEN_LANDS = ("Tropical Island", "Breeding Pool", "Forest", "Island")     # Kinnan's, not Blue Farm's
+_TURBO_LANDS = ("Blood Crypt", "Steam Vents")
 TYPE_COLOUR = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
 FETCH_TYPES = {
     "Arid Mesa": ("Mountain", "Plains"), "Bloodstained Mire": ("Swamp", "Mountain"),
@@ -67,7 +70,7 @@ def _blue_farm() -> list[Knowledge]:
            engine="combat_draw"),
         # lands
         *[_k(n, "dual_land", "universal", "land", f"dual land ({'/'.join(t)})",
-             colours="".join(TYPE_COLOUR[x] for x in t), types=t) for n, t in DUAL_TYPES.items() if n not in _GREEN_LANDS],
+             colours="".join(TYPE_COLOUR[x] for x in t), types=t) for n, t in DUAL_TYPES.items() if n not in _GREEN_LANDS + _TURBO_LANDS],
         *[_k(n, "fetch_land", "universal", "fetch", f"fetch land ({'/'.join(t)})", finds=t)
           for n, t in FETCH_TYPES.items() if n != "Wooded Foothills"],
         _k("City of Brass", "utility_land", "universal", "land", "any colour, 1 damage", colours="WUBRG", pain=1),
@@ -308,6 +311,9 @@ def table() -> dict[str, Knowledge]:
             if k.name in t:
                 raise ValueError(f"duplicate CSI knowledge for {k.name!r}")
             t[k.name] = k
+        from .turbo import KNOWN
+        for k in KNOWN:
+            t.setdefault(k.name, k)       # cards only the turbo lists play, with effects the model already has
         for k in _scs_only():
             t.setdefault(k.name, k)       # a deck CSI models replaces the SCS-only threat entry
         _TABLE = t

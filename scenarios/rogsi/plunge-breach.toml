@@ -1,0 +1,9 @@
+line = "breach_led_brainfreeze"
+level = 2
+expect = "win"
+own_turns = 1
+note = "one red mana: Rograkh and Infernal Plunge pay for Underworld Breach"
+[position.RogSi]
+hand = ["Infernal Plunge", "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"]
+battlefield = ["Badlands"]
+graveyard = ["Snap", "Cabal Ritual", "Gamble", "Vampiric Tutor"]

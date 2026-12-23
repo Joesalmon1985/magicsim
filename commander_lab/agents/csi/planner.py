@@ -35,7 +35,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from . import bf_dig, bf_station, kinnan as kn, work
+from . import bf_dig, bf_station, kinnan as kn, turbo, work
 from .model import (replace, discards, pending, random_discard, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
@@ -249,6 +249,8 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, 
     if sure and not s.deck and not bf_station.FEW.orders:
         with bf_station.glance():
             return search_win(s, catalogue, p, budget, relevant, memo, look, deep, wide, sure)
+    if s.kit:
+        p, budget = turbo.widened(p, budget)
     budget = p.budget if budget is None else budget
     first = _search(s, catalogue, p, budget, relevant, memo, look, deep, sure=sure)
     left = budget - first.nodes if wide is None else min(wide, budget - first.nodes)
@@ -412,8 +414,8 @@ def _chance_first(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any,
 def _ordered(acts: list[Act], s: AState) -> list[Act]:
     """Search order: win pieces, then mana, then tutors, then the rest (finds short wins first)."""
     def rank(a: Act) -> tuple:
-        k = knowledge(a.card)
-        fx = k.fx if k else ""
+        k = turbo.entry(a.card) if s.kit else knowledge(a.card)
+        fx = turbo.LIKE.get(k.fx, k.fx) if k else ""
         if fx in ("oracle", "breach", "photo") or a.kind in ("escape", "crack", "flashback") \
                 or (fx == "reclamation" and a.target == ORACLE):
             r = 0
@@ -443,6 +445,8 @@ def _tutor_relevance(s: AState, catalogue: Any) -> set[str]:
     fast mana (bounded branching)."""
     if s.deck == "kinnan":
         return {c for c in s.library if c in kn.PIECES or c in KINNAN_MANA}
+    if s.kit:
+        return turbo.relevant(s)
     keep = {ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, "Flash Photography", "Dark Ritual", "Lotus Petal",
             "Cabal Ritual", "Mana Vault", "Sol Ring", "Ad Nauseam", "Necropotence", "Borne Upon a Wind"}
     if ORACLE in s.graveyard or BREACH in s.graveyard:

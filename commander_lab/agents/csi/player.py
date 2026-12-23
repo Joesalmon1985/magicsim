@@ -31,6 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
+from . import turbo
 from . import coordinator
 from .arbiter import decided_level
 from .context import StrategicContext, build_context
@@ -162,6 +163,11 @@ class CsiPlayer(CompetitivePlayer):
         if self.csi_last is not None and self.csi_last.fingerprint == fp:
             self.csi_stats["cached"] += 1
             return self.csi_last
+        if self.csi_last is not None and self.csi_last.state.kit and turbo.revealing(ctx):
+            # Ad Nauseam's thirty questions read the state alone (turbo.reveal): no context is built for each
+            import dataclasses
+            s = build_state(ctx, self.deck_cards, self.commander_names, tuple(self.csi_top), pool(ctx))
+            return dataclasses.replace(self.csi_last, state=s, full=False)
         loop = self.memory.__dict__.get("csi_kinnan") or {}
         if (self.csi_last is not None and self.csi_valuer is not None and self.csi_valuer_turn == ctx.view.turn
                 and ctx.view.my_turn and loop.get("turn") == ctx.view.turn and loop.get("steps", 0) > 0
@@ -1153,6 +1159,8 @@ class CsiPlayer(CompetitivePlayer):
             trace = book[1].get(str(action.get("choice", "")))
         if not trace:
             trace = self._guide_trace(ctx, action)
+        if not trace and turbo.kit_of(self.commander_names):
+            trace = turbo.cast_trace(self, ctx, action)
         if not trace:
             return None
         return self._trace_plan(ctx, st, trace)
@@ -1198,6 +1206,13 @@ class CsiPlayer(CompetitivePlayer):
                     return None
                 floating[colour] -= 1
                 out.append(MANA_TYPE[colour])
+                continue
+            if name == turbo.TOWER_BODY:
+                tower = turbo.tower_tap(free)
+                if tower is None:
+                    return None
+                free = [p for p in free if p.name != turbo.TOWER]
+                out.append(tower)
                 continue
             perm = next((p for p in free if p.name == name and str(p.id) in taps), None)
             if perm is None:

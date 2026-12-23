@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Mystical Tutor, drawn with Gitaxian Probe"
+[position.RogSi]
+hand = ["Mystical Tutor", "Gitaxian Probe", "Thassa's Oracle"]
+battlefield = ["Underground Sea", "Volcanic Island", "Steam Vents", "Watery Grave"]

@@ -1,0 +1,9 @@
+line = "breach_led_brainfreeze"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Jeska's Will pays for Wishclaw Talisman and Underworld Breach"
+[position.RogSi]
+hand = ["Jeska's Will", "Wishclaw Talisman", "Underworld Breach", "Brain Freeze"]
+battlefield = ["Volcanic Island", "Underground Sea", "Sol Ring"]
+graveyard = ["Snap", "Cabal Ritual", "Gamble", "Vampiric Tutor"]

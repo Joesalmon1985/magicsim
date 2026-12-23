@@ -1,0 +1,8 @@
+line = "ad_nauseam"
+level = 2
+expect = "win"
+own_turns = 3
+note = "Rograkh and Culling the Weak pay for Ad Nauseam, Lion's Eye Diamond in play"
+[position.RogSi]
+hand = ["Ad Nauseam", "Culling the Weak", "Lion's Eye Diamond", "Lotus Petal"]
+battlefield = ["Underground Sea", "Badlands", "Volcanic Island"]

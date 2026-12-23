@@ -1,0 +1,663 @@
+"""Turbo mana and draw for the card model (model.py): a commander that costs nothing, what its body pays for, rituals and
+the cards that turn a turn's mana into a hand.
+
+The card model was written for Blue Farm and Kinnan. What it lacks for a deck built on speed is here, as shared pieces:
+
+* **bodies**: the creatures in play by name. One pays a sacrifice (Culling the Weak, Infernal Plunge, Diabolic Intent,
+  Phyrexian Tower) once; a creature tapped for Springleaf Drum can still be sacrificed, one sacrificed taps for nothing.
+  A commander goes back to the command zone and costs {2} more; Mox Amber makes the colours of the legends still there.
+* **mana**: Mox Amber, Springleaf Drum, Phyrexian Tower's {B}{B}, Jeska's Will, Strike It Rich, Birgi, Dramatic Reversal
+  (rocks that do not untap by themselves included), Snap on a creature of ours.
+* **a second use of the graveyard**: Flashback, Will of the Jeskai.
+* **Lion's Eye Diamond in response** to our own tutor: the hand is discarded, the tutor resolves, three mana stay.
+
+All of it applies to a state with ``AState.kit`` set (state.build_state sets it for the decks in KITS). The gate is there so
+that the answers of the decks measured before it do not move; nothing below reads a deck's name, and a comparison may open it
+for another list. ``CARDS`` holds what each card does; colours, costs and types come from the catalogue."""
+from __future__ import annotations
+
+import re
+from dataclasses import replace as _dc
+from functools import lru_cache
+from typing import Any
+
+from .decks import ROGSI, new_deck_of
+from .knowledge import Knowledge
+
+KITS = (ROGSI,)
+DRUM, TOWER, AMBER, MANTLE = "Springleaf Drum", "Phyrexian Tower", "Mox Amber", "Paradise Mantle"
+TOWER_BODY = TOWER + " (creature)"          # its {B}{B} ability, as a source of its own in one payment
+WISHCLAW, BIRGI = "Wishclaw Talisman", "Birgi, God of Storytelling"
+KEPT_TAPPED = ("Mana Vault", "Grim Monolith")    # do not untap in our untap step; Dramatic Reversal untaps them
+FROM_HAND = 10 ** 6
+
+
+def _c(name: str, fx: str, summary: str, **params: Any) -> Knowledge:
+    return Knowledge(name, "turbo", "card", fx, params, True, summary)
+
+
+# what the model reads instead of knowledge() for a kit state
+CARDS: dict[str, Knowledge] = {k.name: k for k in (
+    _c(AMBER, "t_amber", "{0}: a colour among our legendary creatures"),
+    _c(DRUM, "t_drum", "{1}: tap an untapped creature: any colour"),
+    _c(MANTLE, "t_blank", "{0} equipment: an artifact and a spell; the creature taps for any colour from next turn"),
+    _c("Jeska's Will", "t_jeska", "{R} for each card in an opponent's hand"),
+    _c("Strike It Rich", "t_treasure", "a Treasure; flashback {2}{R}", flashback="{2}{R}"),
+    _c("Dramatic Reversal", "t_reversal", "untap our nonland permanents"),
+    _c("Snap", "t_snap", "a creature of ours back to hand, two lands untapped"),
+    _c(BIRGI, "t_body", "{R} for each spell we cast"),
+    _c("Ragavan, Nimble Pilferer", "t_body", "a legendary red body for {R}"),
+    _c("Orcish Bowmasters", "t_body", "two bodies", bodies=2),
+    _c("Hexing Squelcher", "t_body", "our spells can't be countered"),
+    _c("Rograkh, Son of Rohgahh", "t_body", "a legendary body for {0}, red by its colour indicator", colours="R"),
+    _c("Silas Renn, Seeker Adept", "t_body", "a legendary blue and black artifact body"),
+    _c("Flashback", "t_regrow", "an instant or sorcery in our graveyard once more, for its cost"),
+    _c("Will of the Jeskai", "t_jeskai", "the instants and sorceries in our graveyard once more; hand for five cards"),
+    _c(WISHCLAW, "t_wish", "{1}: any card to hand"),
+    # XMage asks for the life before it shows the five cards, so nothing is found on purpose; `prompt` puts the best on top
+    _c("Lim-Dûl's Vault", "none", "the best of the top five on top"),
+    _c("Gitaxian Probe", "draw", "a card for {U} or 2 life", draws=1),
+)}
+
+
+def _w(name: str, adviser: str, fx: str, summary: str, **params: Any) -> Knowledge:
+    return Knowledge(name, adviser, "card", fx, params, True, summary)
+
+
+# cards whose effect the model has already: knowledge.table() adds them
+KNOWN = (
+    _w("Infernal Plunge", "ritual", "ritual_culling", "{R}, sacrifice a creature: {R}{R}{R}", gives="RRR"),
+    _w("Mystical Tutor", "tutor", "tutor", "an instant or sorcery on top", kind="top", speed="instant", restrict=("Instant", "Sorcery")),
+    _w("Demonic Counsel", "tutor", "tutor", "any card to hand with delirium", kind="direct", speed="sorcery"),
+    _w("Timetwister", "wheel", "wheel", "hands and graveyards shuffled away, draw seven"),
+    _w("Windfall", "wheel", "wheel", "discard hands, draw the largest"),
+    _w("Blood Crypt", "dual_land", "land", "{B} or {R}", colours="BR", types=("Swamp", "Mountain")),
+    _w("Steam Vents", "dual_land", "land", "{U} or {R}", colours="UR", types=("Island", "Mountain")),
+)
+# the fx here by the kind of the model's that the search orders alike
+LIKE = {"t_amber": "rock", "t_drum": "rock", "t_blank": "rock", "t_jeska": "ritual", "t_treasure": "ritual", "t_reversal": "ritual",
+        "t_snap": "ritual", "t_regrow": "tutor", "t_jeskai": "tutor", "t_wish": "tutor"}
+FREE = (AMBER, "Lotus Petal", "Mox Opal", "Lion's Eye Diamond", MANTLE, "Rograkh, Son of Rohgahh")
+# what a sacrifice gives up last: the body with the more to do this turn
+GIVE_UP = {"Orcish Bowmasters": 0, "Orc Army Token": 0, "Simian Spirit Guide": 0, "Thassa's Oracle": 1, "Ragavan, Nimble Pilferer": 2,
+           "Rograkh, Son of Rohgahh": 3, "Hexing Squelcher": 4, "Silas Renn, Seeker Adept": 5, "Valley Floodcaller": 6, BIRGI: 7}
+SEARCH_DEPTH, SEARCH_NODES = 14, 3500       # free plays and rituals make a turn of many casts, each with few choices
+
+
+PIP_LIFE = 2                 # a {U/P} is paid with life above this
+
+
+def kit_of(commanders) -> str:
+    d = new_deck_of(commanders)
+    return d if d in KITS else ""
+
+
+# ---- the state ------------------------------------------------------------------------------------------------------
+def _legend(name: str, cat: Any) -> bool:
+    return "Legendary" in (((cat.get(name) if cat is not None else None) or {}).get("supertypes") or [])
+
+
+def dearer(cost: str) -> str:
+    """The commander's cost with one more tax of {2}."""
+    m = re.match(r"\{(\d+)\}", cost)
+    return "{%d}%s" % (int(m[1]) + 2, cost[m.end():]) if m else "{2}" + cost
+
+
+def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
+    """`s`, just built from the game, with what a kit state holds besides."""
+    from .model import ANY, Src, _Same, replace
+    me, cat = ctx.view.me, ctx.catalogue
+    mem = getattr(ctx, "memory", None)
+    times = mem.__dict__.get("csi_cmd_tax", {}) if mem is not None else {}
+    away = set(s.hand) | s.graveyard | s.exile | s.battlefield | {str(i.get("name")) for i in ctx.view.stack or []}
+    costs = {}
+    for c in commanders:
+        base = str(((cat.get(c) if cat is not None else None) or {}).get("mana_cost") or "{0}")
+        for _ in range(times.get(c, 0)):
+            base = dearer(base)
+        costs[c] = base
+    mine = (AMBER, DRUM, TOWER, *KEPT_TAPPED)
+    # Paradise Mantle's "{T}: Add one mana of any color" is the equipped creature's, not its own
+    sources = [x for x in s.sources if x.name not in (*mine[:3], MANTLE)]
+    tapped = [x for x in s.tapped if x.name not in (*mine, MANTLE)]
+    spent = []
+    for p in me.battlefield:
+        if p.name in mine[:3] and not (s.artifact_lock and p.name != TOWER):
+            (tapped if p.tapped else sources).append(Src(p.name, "C" if p.name == TOWER else ANY, land=p.name == TOWER))
+        elif p.name in KEPT_TAPPED and p.tapped:
+            spent.append(Src(p.name, "C", 3, one_shot=True))
+    bodies = [p for p in me.battlefield if p.is_creature]
+    hands = [int(o.hand_size) for o in ctx.view.opponents if getattr(o, "alive", True)]
+    s = replace(s, kit=kit_of(commanders), cards=_Same(cat), sources=tuple(sources), tapped=tuple(tapped), spent=tuple(spent),
+                bodies=tuple(p.name for p in bodies), opp_hand=max(hands, default=0),
+                command=tuple(sorted((c, k) for c, k in costs.items() if c not in away)),
+                tax=tuple(sorted(costs.items())), regrown=_regrown(ctx, s))
+    return amber(s, cat)
+
+
+def _regrown(ctx: Any, s: Any) -> frozenset:
+    """Cards in our graveyard the engine offers with flashback now, by a spell that gave it to them."""
+    out = set()
+    for c in ctx.choices or [] if hasattr(ctx, "choices") else []:
+        if any(str(t).lower().startswith("flashback") for t in c.get("playable_abilities") or []) and c.get("name") in s.graveyard:
+            out.add(str(c["name"]))
+    return frozenset(out)
+
+
+def key(s: Any) -> tuple:
+    """What tells two kit states apart beside AState.key()."""
+    return (s.command, s.bodies, s.tapped_bodies, s.regrown, s.spent, min(s.storm, 12), s.artifacts >= 3)
+
+
+def _colours(name: str, cat: Any) -> Any:
+    k = CARDS.get(name)
+    return (k.params.get("colours") if k is not None else None) or (cat.get(name) or {}).get("color_identity") or ()
+
+
+def amber(s: Any, cat: Any) -> Any:
+    """Mox Amber's colours as our legends in play make them now."""
+    from .model import Src, replace
+    if AMBER not in s.battlefield or s.artifact_lock:
+        return s
+    cols = "".join(sorted({c for b in s.bodies if _legend(b, cat) for c in _colours(b, cat)}))
+    if not any(x.name == AMBER for x in (*s.sources, *s.tapped)):
+        s = replace(s, sources=s.sources + (Src(AMBER, cols),))      # (a payment drops a source that makes nothing yet)
+
+    def on(xs: tuple) -> tuple:
+        return tuple(_dc(x, colours=cols) if x.name == AMBER and x.colours != cols else x for x in xs)
+    return replace(s, sources=on(s.sources), tapped=on(s.tapped))
+
+
+# ---- bodies ---------------------------------------------------------------------------------------------------------
+def victim(s: Any) -> str | None:
+    """The creature a sacrifice takes: the one with the least left to do."""
+    return min(s.bodies, key=lambda b: (GIVE_UP.get(b, 1), b), default=None)
+
+
+def sacrificed(s: Any, cat: Any, name: str | None = None) -> Any | None:
+    """`s` with one creature given up, a commander to the command zone at its next cost; None without a creature."""
+    from .model import metalcraft, replace
+    name = name or victim(s)
+    if name is None or name not in s.bodies:
+        return None
+    return amber(metalcraft(_gone(s, name, cat, "graveyard")), cat)
+
+
+def _gone(s: Any, name: str, cat: Any, to: str) -> Any:
+    from .model import blue_pips, card_types, replace
+    left = list(s.bodies)
+    left.remove(name)
+    more: dict[str, Any] = {}
+    cost = dict(s.tax).get(name)
+    if to == "hand":
+        more["hand"] = s.hand + (name,)
+    elif cost is not None:
+        more["command"] = tuple(sorted((*s.command, (name, cost))))
+    elif not name.endswith("Token"):
+        more["graveyard"] = s.graveyard | {name}
+    return replace(s, bodies=tuple(left), creatures=len(left), tapped_bodies=max(0, s.tapped_bodies - 1),
+                   battlefield=s.battlefield if name in left else s.battlefield - {name},
+                   artifacts=s.artifacts - ("Artifact" in card_types(name, cat)), devotion=s.devotion - blue_pips(name, cat), **more)
+
+
+def give_up(spec: Any, ctx: Any, names: list[str]) -> list:
+    """The answer to 'sacrifice a creature' as the model took it: the one with the least left to do."""
+    from ..generalist.core import choice_key
+    n = min(names, key=lambda b: (GIVE_UP.get(b, 1), b))
+    c = next(c for c in ctx.choices if str(c.get("name")) == n)
+    return [spec.rec({"choice": choice_key(c)}, 200.0, f"sacrifice {n}: the least left to do this turn", csi_level=2)]
+
+
+def first(spec: Any, ctx: Any, s: Any, acts_for_choice: Any) -> list:
+    """The free play at priority, before anything is weighed: `actions` offers nothing else until it is made."""
+    from ..generalist.core import choice_key
+    a = free_play(s, ctx.catalogue) if s.kit and not ctx.view.stack else None
+    c = next((c for c in ctx.choices if acts_for_choice(c, [a], s)), None) if a is not None else None
+    return [spec.rec({"choice": choice_key(c)}, 900.0, f"{a.label()}: it costs nothing", csi_level=2)] if c is not None else []
+
+
+LIFE_LEFT = 6               # where that leaves RogSi's list, for the odds worked out before the cast (bf_dig)
+DEATH = 0.03                # Ad Nauseam: the chance of dying to the next card that another card is still worth
+
+
+def revealing(ctx: Any) -> bool:
+    msg = (ctx.req.message or "").lower()
+    return ctx.kind == "ask" and msg.startswith("reveal the top card") and "lose life" in msg
+
+
+def reveal(spec: Any, ctx: Any, s: Any) -> list:
+    """Ad Nauseam's next card, from the life left and the mana values of the cards that could still come. While no card left in the
+    library can kill us another one costs nothing that matters this turn, so nothing is searched. From there on: stop with a win in
+    hand, else one more card as long as at most DEATH of the library would kill us (docs/cedh/training/ROGSI.md has the numbers)."""
+    from .model import card_cost
+    values = [card_cost(n, ctx.catalogue).total for n in s.library]
+    left = max(1, s.library_size)
+    deadly = sum(v >= s.life for v in values)
+    if deadly == 0 and s.life > max(values, default=0) + 2:
+        return [spec.rec({"choice": "yes"}, 60.0, f"Ad Nauseam: reveal on at {s.life} life, no card left costs that much", csi_level=3)]
+    won = ctx.csi_valuer.win(s)
+    if won.won and won.risk <= 0.05:
+        return [spec.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, a win is in hand ({won.won}) " + " ; ".join(won.sequence[:4]), csi_level=3)]
+    go = deadly / left <= DEATH
+    return [spec.rec({"choice": "yes" if go else "no"}, 50.0, f"Ad Nauseam: {'reveal on' if go else 'stop'} at {s.life} life, {deadly} of {left} "
+                     "cards would kill us, no win in hand", csi_level=3)]
+
+
+MODES = {"jeska's will": ("add {r}", "exile the top"), "will of the jeskai": ("graveyard",)}      # as the model plays them, in order
+
+
+def prompt(spec: Any, ctx: Any) -> list:
+    """A shockland comes untapped while the life allows it, one fetched for this turn at 3 life too; the modes of the Wills (with a commander in play
+    both: the mana first); the order of cards put on top."""
+    from ..generalist.core import choice_key
+    msg = (ctx.req.message or "").lower()
+    if not kit_of((getattr(ctx, "csi_deck", None) or ((), ()))[1]):
+        return []
+    if ctx.kind == "ask":
+        m = re.match(r"pay 2 life\? \(otherwise (.*) becomes? tapped", msg)
+        found = {str(v[1]).lower() for v in ctx.memory.__dict__.get("csi_pending", {}).values() if v[0] == ctx.view.turn}
+        life = ctx.view.me.life
+        if re.match(r"pay 2 life instead of \{u\}", msg):
+            return [spec.rec({"choice": "yes" if life > PIP_LIFE else "no"}, 400.0, f"the model paid it so ({life} life)", csi_level=2)]
+        if m and ctx.view.my_turn and life > (2 if m[1] in found else 4):
+            return [spec.rec({"choice": "yes"}, 400.0, f"{m[1]} is for this turn's mana ({life} life)", csi_level=2)]
+        return []
+    if ctx.kind == "choose_ability" and "choose mode" in msg:
+        want = next((m for n, m in MODES.items() if n in msg), ())
+        if want:
+            text = [(str(c.get("description") or "").lower(), c) for c in ctx.choices]
+            c = next((c for w in (*want, "done") for d, c in text if w in d), None)
+            return [spec.rec({"choice": choice_key(c)}, 400.0, f"mode: {str(c.get('description'))[:50]}", csi_level=2)] if c is not None else []
+    csi = getattr(ctx, "csi", None)
+    if ctx.kind == "target" and "last one chosen will be topmost" in msg and csi is not None and len(ctx.choices) > 1:
+        from .specialist import _after_pick
+        s = csi.state
+        worth = {str(c.get("name")): ctx.csi_valuer.value(_after_pick(s, str(c.get("name")), "top")).value for c in ctx.choices}
+        c = min(ctx.choices, key=lambda c: (worth[str(c.get("name"))], str(c.get("name"))))
+        return [spec.rec({"choice": choice_key(c)}, 400.0, f"{c.get('name')} under the better cards, the last one named is on top", csi_level=2)]
+    return []
+
+
+def tower_tap(perms: Any) -> str | None:
+    """Phyrexian Tower's {B}{B} as the bridge's mana plan names it: the land and the ability's place among its mana abilities."""
+    p = next((p for p in perms if p.name == TOWER), None)
+    adds = [str(r) for r in (p.rules or []) if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()] if p is not None else []
+    i = next((i for i, r in enumerate(adds) if "sacrifice" in r.lower()), None)
+    return None if i is None else f"{p.id}:{i}"
+
+
+def cast_trace(player: Any, ctx: Any, action: dict) -> list:
+    """The model's payment of a spell no plan has paid for yet: Dramatic Reversal with Volcanic Island and one swamp, so that
+    Ad Nauseam's {B}{B} is left (rs2 reversal-adn: both swamps, and the hand's one card waited a turn)."""
+    from ..generalist.core import choice_key
+    from .cardfacts import COUNTERS
+    from .model import card_cost, parse, pay as model_pay
+    c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
+    name = str(c.get("name") or "") if c is not None else ""
+    if c is None or c.get("action") not in ("cast", "commander") or name in COUNTERS:
+        return []
+    s = player._plan_state(ctx)
+    tax = dict(s.command).get(name)
+    if tax is None and name not in s.hand:
+        return []                           # an escape or a flashback: its own cost, which the general rules read
+    trace: list = []
+    cost = parse(tax) if tax is not None else card_cost(name, player.catalogue)
+    return trace if model_pay(s, cost, trace=trace) is not None else []
+
+
+# ---- paying ---------------------------------------------------------------------------------------------------------
+def pay(s: Any, cost: Any, life_ok: bool, trace: list | None, prefer: frozenset, plain) -> Any | None:
+    """`plain` (model.pay) with Springleaf Drum only while a creature is untapped for it, and Phyrexian Tower giving up a
+    creature for {B}{B} when its {C} does not do."""
+    from .model import Src, replace
+    if cost.life_pips:                      # Gitaxian Probe: life while there is any, for a mana is worth more here; else {U}
+        n = cost.life_pips
+        by_life = life_ok and s.life > PIP_LIFE + 2 * (n - 1)
+        s = replace(s, life=s.life - 2 * n) if by_life else s
+        cost = replace(cost, life_pips=0, pips=cost.pips + (() if by_life else ("U",) * n))
+    if not prefer and cost.pips and len(s.sources) > 1:
+        prefer = _spare(s.sources, s.hand, cost, s.cards)
+    drum = any(x.name == DRUM for x in s.sources)
+    idle = drum and len(s.bodies) <= s.tapped_bodies
+    here = tuple(x for x in s.sources if x.name != DRUM) if idle else s.sources
+    tower = next((x for x in here if x.name == TOWER), None)
+    # two black for a body with nothing else to pay for, where the spell takes both; else only when nothing else pays
+    idle_body = "B" in "".join(cost.pips) and cost.total >= 2 and not _wants_body(replace(s, battlefield=s.battlefield - {TOWER}))
+    for big in ((True, False) if idle_body else (False, True)) if tower is not None and s.bodies else (False,):
+        src = tuple(Src(TOWER_BODY, "B", 2) if x is tower else x for x in here) if big else here
+        steps: list | None = [] if trace is not None else None
+        out = plain(replace(s, kit="", sources=src), cost, life_ok=life_ok, trace=steps, prefer=prefer)
+        if out is None:
+            continue
+        left = {x.name for x in out.sources}
+        used_body = big and TOWER_BODY not in left
+        if big:
+            out = replace(out, sources=tuple(tower if x.name == TOWER_BODY else x for x in out.sources),
+                          tapped=tuple(tower if x.name == TOWER_BODY else x for x in out.tapped))
+        lost = [x for x in s.sources if x.name in KEPT_TAPPED and x.name not in left]
+        out = replace(out, kit=s.kit, spent=out.spent + tuple(lost),
+                      sources=out.sources + tuple(x for x in s.sources if idle and x.name == DRUM),
+                      tapped_bodies=out.tapped_bodies + (drum and not idle and DRUM not in left))
+        if used_body:
+            out = sacrificed(out, s.cards.of)
+        if trace is not None:
+            trace.extend(steps)
+        return out
+    return None
+
+
+@lru_cache(maxsize=1 << 15)
+def _spare(sources: tuple, hand: tuple[str, ...], cost: Any, cards: Any) -> frozenset:
+    """The lands and rocks whose other colours nothing left in hand asks for: they pay first (Underground Sea for {B} while a red
+    ritual waits, not Badlands)."""
+    from .model import card_cost
+    mine = {c for p in cost.pips for c in p}
+    want = {c for h in hand for p in card_cost(h, cards.of).pips for c in p} - mine
+    return frozenset(x.name for x in sources if not x.one_shot and not x.pain and not want & set(x.colours)) if want else frozenset()
+
+
+# ---- what can be done ------------------------------------------------------------------------------------------------
+def free_play(s: Any, cat: Any) -> Any | None:
+    """A play that costs nothing and takes nothing away: made first, so that the search has no order to choose for it."""
+    from .model import Act
+    if not s.sorcery or s.noncreature_left < 40 or s.noncreature_mv_cap < 99:
+        return None
+    for n, cost in s.command:
+        if cost == "{0}":
+            return Act("commander", n)
+    return None if s.artifact_lock else next((Act("cast", n) for n in FREE if n in s.hand), None)
+
+
+def _delirium(s: Any, cat: Any) -> bool:
+    from .model import card_types
+    return len({t for g in s.graveyard for t in card_types(g, cat)}) >= 4
+
+
+def _wants_body(s: Any) -> bool:
+    return any(h in ("Culling the Weak", "Infernal Plunge", "Diabolic Intent") for h in s.hand) or \
+        bool({AMBER, DRUM, TOWER} & (s.battlefield | set(s.hand)))
+
+
+def _spells(s: Any, cat: Any) -> list[str]:
+    from .model import card_types
+    return sorted(g for g in s.graveyard if card_types(g, cat) & {"Instant", "Sorcery"})
+
+
+MANA_FX = ("ritual", "ritual_cabal", "ritual_culling", "t_jeska", "t_treasure", "t_reversal")
+
+
+def entry(name: str) -> Knowledge | None:
+    from .knowledge import knowledge
+    return CARDS.get(name) or knowledge(name)
+
+
+def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
+    """The model's actions, and those of the cards here."""
+    from .model import CONSULT, FREEZE, LED, ORACLE, PACT, Act, _cast_options, _in_library, _Same, _timing_ok, card_types, replace
+    if s.won:
+        return []
+    now = free_play(s, cat)
+    if now is not None:
+        return [now]
+    out = [a for a in plain(replace(s, kit=""), cat, relevant)
+           if a.card not in CARDS and a.kind != "crack" and not (a.card == "Demonic Counsel" and not _delirium(s, cat))]
+    if s.sorcery:
+        out = [a for a in out if a.kind != "commander"] + [Act("commander", n) for n, _c2 in s.command if not s.bodies or _wants_body(s)]
+    for n in sorted(set(s.hand) & set(CARDS)):
+        if _timing_ok(s, n, cat):
+            out += _options(s, n, cat)
+    for n in sorted(s.regrown | ({"Strike It Rich"} & s.graveyard)):
+        if n in s.graveyard and _timing_ok(s, n, cat):
+            k = entry(n)
+            out += [Act("flashback", n, a.target) for a in ([Act("cast", n)] if k is None or n in CARDS
+                                                            else _cast_options(s, n, k, cat, relevant)) if "free" not in a.extra]
+    if s.breach and len(s.graveyard) > 3:
+        out += [Act("escape", n) for n in sorted(s.graveyard) if (k := entry(n)) is not None and k.fx in MANA_FX[1:] and _timing_ok(s, n, cat)]
+    if WISHCLAW in s.battlefield and s.my_turn and not s.artifact_lock:
+        out += [Act("activate", WISHCLAW, c) for c in sorted(s.library) if relevant is None or c in relevant]
+    if LED in s.battlefield and not s.artifact_lock:
+        out += [Act("crack", LED, c) for c in "UBR"]
+        out += [replace(a, extra=("led", _wants(a.target, cat))) for a in out
+                if a.kind == "cast" and not a.extra and a.target in s.library and (k := entry(a.card)) is not None and k.fx == "tutor"
+                and k.params.get("kind") in ("direct", "random") or a.kind == "activate" and a.card == WISHCLAW]
+    return list(dict.fromkeys(out))
+
+
+def _wants(card: str, cat: Any) -> str:
+    """The colour of Lion's Eye Diamond that pays for the card found."""
+    from .model import card_cost
+    pips = [p for p in card_cost(card, cat).pips if p in ("U", "B", "R")]
+    return max(sorted(set(pips)), key=pips.count) if pips else "B"
+
+
+def _options(s: Any, n: str, cat: Any) -> list:
+    from .model import Act
+    fx = CARDS[n].fx
+    if fx == "none":
+        return []
+    if fx == "t_body":
+        return [Act("cast", n)] if n == BIRGI or not s.bodies or _wants_body(s) else []
+    if fx == "t_snap":
+        return [Act("cast", n, b) for b in sorted(set(s.bodies))] if any(x.land for x in s.tapped) else []
+    if fx == "t_regrow":
+        return [Act("cast", n, g) for g in _spells(s, cat) if (k := entry(g)) is not None and k.fx != "none" and g not in s.regrown]
+    if fx == "t_reversal" and not (s.spent or any(not x.land for x in s.tapped)):
+        return []
+    return [Act("cast", n)]
+
+
+# ---- what it does ----------------------------------------------------------------------------------------------------
+def crack(s: Any, colour: str, cat: Any) -> Any:
+    from .model import LED, NECRO, metalcraft, replace
+    c = s.pool_counter()
+    c[colour] += 3
+    s = metalcraft(replace(s, artifacts=max(0, s.artifacts - 1), battlefield=s.battlefield - {LED}))
+    if NECRO in s.battlefield:
+        return replace(s.with_pool(c), hand=(), graveyard=s.graveyard | {LED}, exile=s.exile | set(s.hand))
+    return replace(s.with_pool(c), hand=(), graveyard=s.graveyard | {LED} | set(s.hand))
+
+
+def apply(s: Any, a: Any, cat: Any, plain) -> Any | None:
+    """The state after `a`: `plain` (model._apply) for what the model knows, then the bodies and Birgi's mana made up."""
+    from .model import LED, Act, _resolve_cast, _tutor, card_cost, parse, pay as m_pay, replace, shuffled
+    trail = s.trail + (a.label(),)
+    if a.kind == "crack":
+        return replace(crack(s, a.target or "U", cat), trail=trail) if LED in s.battlefield else None
+    if a.kind == "activate":
+        if a.card != WISHCLAW or a.target not in s.library:
+            return None
+        out = m_pay(s, parse("{1}"))
+        if out is None or WISHCLAW not in out.battlefield:
+            return None
+        out = replace(out, battlefield=out.battlefield - {WISHCLAW}, artifacts=out.artifacts - 1)
+        if "led" in a.extra:
+            out = crack(out, a.extra[1], cat)
+        out = shuffled(out)
+        return replace(out, hand=out.hand + (a.target,), library=out.library - {a.target}, library_size=out.library_size - 1, trail=trail)
+    if a.kind == "flashback" and (a.card in s.regrown or CARDS.get(a.card) is not None):
+        if a.card not in s.graveyard:
+            return None
+        out = m_pay(s, parse(flashback_cost(a.card)) if flashback_cost(a.card) and a.card not in s.regrown else card_cost(a.card, cat))
+        if out is None:
+            return None
+        nxt = _resolve_cast(replace(out, graveyard=out.graveyard - {a.card}, hand=out.hand + (a.card,)), Act("cast", a.card, a.target), cat, trail)
+        if nxt is not None:
+            nxt = replace(nxt, graveyard=nxt.graveyard - {a.card}, exile=nxt.exile | {a.card}, regrown=nxt.regrown - {a.card})
+    elif "led" in a.extra:
+        if LED not in s.battlefield or a.card not in s.hand:
+            return None
+        out = m_pay(s, card_cost(a.card, cat))
+        if out is None or _sacrifices(a.card) and not out.bodies:
+            return None
+        hand = list(out.hand)
+        hand.remove(a.card)
+        out = crack(replace(out, hand=tuple(hand)), a.extra[1], cat)
+        nxt = _resolve_cast(replace(out, hand=(a.card,)), replace(a, extra=()), cat, trail)
+        if nxt is not None and _sacrifices(a.card):
+            nxt = replace(nxt, creatures=nxt.creatures - 1)
+    else:
+        nxt = plain(s, a, cat)
+    return _settle(s, a, nxt, cat)
+
+
+def flashback_cost(name: str) -> str:
+    k = CARDS.get(name)
+    return str(k.params.get("flashback", "")) if k is not None else ""
+
+
+def _sacrifices(name: str) -> bool:
+    k = entry(name)
+    return k is not None and (k.fx == "ritual_culling" or k.params.get("sacrifice") == "creature")
+
+
+def _settle(s: Any, a: Any, nxt: Any, cat: Any) -> Any | None:
+    from .model import card_types, replace
+    if nxt is None:
+        return None
+    came = a.kind == "commander" or a.kind in ("cast", "escape", "flashback") and "Creature" in card_types(a.card, cat)
+    if came and a.card in nxt.battlefield:
+        more = (a.card,) + (("Orc Army Token",) if a.card == "Orcish Bowmasters" else ())
+        nxt = replace(nxt, bodies=nxt.bodies + more, creatures=len(nxt.bodies) + len(more))
+        if a.kind == "commander":
+            nxt = replace(nxt, tax=tuple((n, dearer(dict(s.command)[n]) if n == a.card else c) for n, c in nxt.tax),
+                          artifacts=nxt.artifacts + ("Artifact" in card_types(a.card, cat)))
+    elif a.kind in ("cast", "escape", "flashback") and _sacrifices(a.card):
+        nxt = sacrificed(nxt, cat)
+        if nxt is None:
+            return None
+    elif nxt.creatures != len(nxt.bodies):
+        nxt = replace(nxt, creatures=len(nxt.bodies))
+    if BIRGI in s.bodies and nxt.storm > s.storm:
+        c = nxt.pool_counter()
+        c["R"] += nxt.storm - s.storm
+        nxt = nxt.with_pool(c)
+    return amber(nxt, cat)
+
+
+def resolve(s: Any, a: Any, cat: Any) -> Any | None:
+    """A card of this module resolving; the cast itself (zones, storm, artifacts) is the model's."""
+    from .model import ANY, Src, _draw, colours_of, replace
+    k = CARDS[a.card]
+    fx = k.fx
+    if s.artifact_lock and fx in ("t_amber", "t_drum", "t_treasure"):
+        return s
+    if fx == "t_amber":
+        return amber(s, cat)
+    if fx == "t_drum":
+        return replace(s, sources=s.sources + (Src(DRUM, ANY),))
+    if fx == "t_jeska":
+        c = s.pool_counter()
+        c["R"] += s.opp_hand
+        return s.with_pool(c)
+    if fx == "t_treasure":
+        return replace(s, artifacts=s.artifacts + 1, sources=s.sources + (Src("Treasure Token", ANY, one_shot=True),))
+    if fx == "t_reversal":
+        up = tuple(x for x in s.tapped if not x.land)
+        return replace(s, sources=s.sources + up + s.spent, spent=(), tapped=tuple(x for x in s.tapped if x.land), tapped_bodies=0)
+    if fx == "t_snap":
+        if a.target not in s.bodies:
+            return None
+        s = _gone(s, a.target, cat, "hand")
+        lands = sorted((x for x in s.tapped if x.land and x.name not in s.sacrificed), key=lambda x: (-x.amount, -len(x.colours), x.name))[:2]
+        tapped = list(s.tapped)
+        for x in lands:
+            tapped.remove(x)
+        return replace(s, sources=s.sources + tuple(lands), tapped=tuple(tapped))
+    if fx == "t_regrow":
+        return replace(s, regrown=s.regrown | {a.target}) if a.target in s.graveyard else None
+    if fx == "t_jeskai":
+        return replace(s, regrown=s.regrown | (set(_spells(s, cat)) - {a.card}))
+    if fx == "draw":
+        return _draw(s, int(k.params.get("draws", 1)))
+    return s
+
+
+# ---- the search ------------------------------------------------------------------------------------------------------
+TUTORED = frozenset({"Dark Ritual", "Cabal Ritual", "Culling the Weak", "Jeska's Will", "Mana Vault", "Lion's Eye Diamond", "Lotus Petal",
+                     "Ad Nauseam", "Necropotence", "Borne Upon a Wind", "Underworld Breach", "Brain Freeze", "Thassa's Oracle",
+                     "Demonic Consultation", "Tainted Pact"})
+
+
+def relevant(s: Any) -> set[str]:
+    """What a tutor may be cast for inside a win this turn."""
+    return {c for c in s.library if c in TUTORED}
+
+
+def widened(p: Any, budget: int | None) -> tuple[Any, int | None]:
+    """The search's limits: a turn of many free or mana-making casts is long, and each of them leaves few choices."""
+    if p.depth >= 6 and p.depth < SEARCH_DEPTH:
+        p = _dc(p, depth=SEARCH_DEPTH)
+    return p, max(p.budget, SEARCH_NODES) if budget is None else budget
+
+
+GAIN = {"Infernal Plunge": 2, "Strike It Rich": 1, "Snap": 1, AMBER: 1, DRUM: 1, "Grim Monolith": 1, TOWER: 2, "Rain of Filth": 1}
+
+
+def most_mana(s: Any, cat: Any) -> int:
+    """No more mana than this can come this turn (a bound the cheap gate below compares costs with)."""
+    from .model import LED, max_mana
+    m = max_mana(s, cat) + sum(GAIN.get(h, 0) for h in s.hand)
+    if "Jeska's Will" in s.hand:
+        m += max(0, s.opp_hand - 1)
+    if "Dramatic Reversal" in s.hand:
+        m += sum(x.amount for x in (*s.sources, *s.tapped, *s.spent) if not x.land)
+    if TOWER in s.battlefield:
+        m += 1
+    if BIRGI in s.bodies or BIRGI in s.hand:
+        m += len(s.hand) + len(s.graveyard) // 4 * s.breach
+    if s.regrown or {"Flashback", "Will of the Jeskai"} & set(s.hand):
+        m += 4
+    if s.breach and len(s.graveyard) >= 4:
+        m += 6 if LED in s.graveyard | s.battlefield | set(s.hand) else 3
+    return m
+
+
+TUTOR_COST = {"Demonic Tutor": 2, "Diabolic Intent": 2, "Gamble": 1, "Beseech the Mirror": 0, "Demonic Counsel": 2, WISHCLAW: 3}
+TOP_TUTORS = ("Vampiric Tutor", "Imperial Seal", "Mystical Tutor")
+CANTRIPS = ("Gitaxian Probe", "Borne Upon a Wind")
+
+
+def may_win(s: Any, cat: Any) -> bool:
+    """A necessary condition for a win this turn, counted generously: the pieces of a finish in hand, castable from the
+    graveyard, or a tutor each away, and mana for them."""
+    from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT
+    if s.won:
+        return True
+    hand, lib = set(s.hand), s.library
+    mm = most_mana(s, cat)
+    if s.dug:
+        return mm >= 2
+    again = s.breach or s.regrown or {"Flashback", "Will of the Jeskai"} & hand
+    tutors = [TUTOR_COST[h] for h in (*s.hand, *(s.graveyard if again or BREACH in hand else ())) if h in TUTOR_COST]
+    if WISHCLAW in s.battlefield:
+        tutors.append(1)
+    if any(c in hand for c in CANTRIPS):
+        tutors += [1] * sum(1 for t in TOP_TUTORS if t in hand)
+    tutors.sort()
+
+    def gap(pieces: tuple[str, ...], cost: int, recast: bool) -> bool:
+        here = hand | s.battlefield | (s.graveyard if recast else set()) | (set(s.top) if any(c in hand for c in CANTRIPS) else set())
+        missing = [c for c in pieces if c not in here]
+        if len(missing) > len(tutors) or any(c not in lib for c in missing):
+            return False
+        # a ritual or Lion's Eye Diamond found by a tutor beside pays more than it costs
+        spare = 3 * (len(tutors) - len(missing))
+        return mm + spare >= cost + sum(tutors[:len(missing)])
+    oracle = () if s.oracle_trigger or ORACLE in s.battlefield else (ORACLE,)
+    owed = 2 * len(oracle)
+    if s.library_gone or s.library_size <= s.devotion + 2:
+        return gap(oracle, owed, bool(again)) and bool(oracle)
+    breach = () if s.breach else (BREACH,)
+    return gap(("Ad Nauseam",), 5, bool(again)) or gap((*oracle, CONSULT), owed + 1, bool(again)) \
+        or gap((*oracle, PACT), owed + 2, bool(again)) or gap((*breach, *oracle, CONSULT), owed + 1 + 2 * len(breach), True) \
+        or gap((*breach, LED, FREEZE), 2 * len(breach), True) or gap((*breach, "Lotus Petal", FREEZE), 2 * len(breach), True)
+
+
+def turned(s: Any) -> Any:
+    """`s` at the start of our next turn: creatures untap, flashback given for a turn is over."""
+    from .model import replace
+    return replace(s, tapped_bodies=0, regrown=frozenset())
+
+
+__all__ = ["CARDS", "KITS", "KNOWN", "LIKE", "actions", "amber", "apply", "crack", "entry", "fill", "flashback_cost", "free_play", "key",
+           "kit_of", "may_win", "most_mana", "pay", "relevant", "resolve", "sacrificed", "turned", "victim", "widened"]

@@ -1,0 +1,8 @@
+line = "oracle_pact"
+level = 1
+expect = "win"
+own_turns = 1
+note = "both pieces and the mana"
+[position.RogSi]
+hand = ["Thassa's Oracle", "Tainted Pact"]
+battlefield = ["Underground Sea", "Volcanic Island", "Watery Grave", "Badlands"]

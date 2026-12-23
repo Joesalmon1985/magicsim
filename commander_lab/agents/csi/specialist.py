@@ -22,6 +22,7 @@ from .advisers import _to_hand, _without
 from .cardfacts import LIBRARY_EXILERS
 from .port import NOBODY
 from .knowledge import knowledge
+from . import turbo
 from . import kinnan as kn
 from . import coordinator
 from .decks import new_deck_of
@@ -228,6 +229,9 @@ class CsiSpecialist(Specialist):
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
         count_plays(ctx)
         ctx.memory.__dict__["csi_spec"] = self             # payment.keep_hand asks its interaction part which answers to keep payable
+        kit = turbo.prompt(self, ctx) if ctx.kind in ("choose_ability", "target", "ask") else []
+        if kit:
+            return kit
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
             from . import payment
             alt = payment.alternative_cost(self, ctx)
@@ -361,6 +365,9 @@ class CsiSpecialist(Specialist):
             held = self._breach_loop_running(ctx, csi.state)
             if held:
                 return held
+            free = turbo.first(self, ctx, csi.state, _acts_for_choice)
+            if free:
+                return free
             wheel = self._wheel_escape(ctx, csi.state)
             return guard + bf_go.too_few_spells(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
@@ -414,7 +421,7 @@ class CsiSpecialist(Specialist):
                     and any(p.name == "Chrome Mox" for p in ctx.view.me.battlefield):
                 # (the engine lists cards it does not name too: only those of our hand count)
                 planned = self._planned_card(ctx, names)
-                if planned and csi.base.win_now.won:
+                if planned and (csi.base.win_now.won or s.kit):
                     return planned
                 meant = self._pending(ctx)[1] if planned else None
                 return bf_board.imprint(self, ctx, s, [n for n in names if n in s.hand], meant) or planned
@@ -3019,6 +3026,8 @@ class CsiSpecialist(Specialist):
         src = _resolving_source(ctx)
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(src)
         target = pend[1] if pend and pend[0] == ctx.view.turn else None
+        if s.kit and all(n in s.bodies for n in names):
+            return turbo.give_up(self, ctx, names)
         order = {n: i for i, n in enumerate(filter(None, [bargain_victim(s, frozenset([n])) for n in sorted(names)]))}
         vals = {}
         for n in sorted(set(names)):
@@ -3089,6 +3098,8 @@ class CsiSpecialist(Specialist):
         dearest card left cannot take life to the dig floor (csi-dev40e g30: the staple stopped at the first card
         because Oracle and Consultation were in hand, with no {B} to cast Consultation that turn or the next)."""
         s: AState = _after_resolution(ctx, csi.state)
+        if s.kit:
+            return turbo.reveal(self, ctx, s)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         now = V.value(s)
         if now.win_now.won:
@@ -3820,6 +3831,8 @@ def _acts_for_choice(c: dict[str, Any], opts: list[Act], s: AState) -> list[Act]
             return [a for a in opts if a.kind == "escape" and a.card == name]
         if name == LED:
             return [a for a in opts if a.kind == "crack"]
+        if any(a.kind == "activate" and a.card == name for a in opts):       # (turbo.py: Wishclaw Talisman)
+            return [a for a in opts if a.kind == "activate" and a.card == name]
         if "search your li" in texts or (knowledge(name) and knowledge(name).fx == "fetch"):
             return [a for a in opts if a.kind == "fetch" and a.card == name]
     return []

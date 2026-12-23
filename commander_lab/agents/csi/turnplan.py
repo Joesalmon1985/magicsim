@@ -28,11 +28,18 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from .model import ORACLE, Act, AState, apply
+from .model import LED, ORACLE, Act, AState, apply
 from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
 # the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
 SCRIPTABLE = ("land", "cast", "crack", "escape", "fetch", "flashback")
+# a commander from the command zone, and an ability of a permanent of ours. Any deck could be planned with them; for now only a
+# kit state (turbo.py) is, so that the plans of the decks measured before stay as they are. A comparison may open them
+KIT_KINDS = ("commander", "activate")
+
+
+def scriptable(s: AState, a: Act) -> bool:
+    return a.kind in SCRIPTABLE or bool(s.kit) and a.kind in KIT_KINDS
 
 
 @dataclass
@@ -41,6 +48,7 @@ class Step:
     before: AState                      # the model's expected state when the step is taken
     after: AState
     engine_only: bool = False           # an engine action inside one model action (a fetch's crack): not replayed
+    under: bool = False                 # taken while the step before is on the stack (Lion's Eye Diamond under a tutor)
 
 
 @dataclass
@@ -53,6 +61,7 @@ class TurnPlan:
     issued: Act | None = None           # the last step handed to XMage, checked at the next decision
     issued_gy: int = -1                 # our graveyard's size when it was handed over (an escape exiles fuel)
     picking: Act | None = None          # the last step with a target or pile: its prompts follow the plan
+    under_pick: Act | None = None       # the search still on the stack when an `under` step was taken: its pick comes after
     log: list[str] = field(default_factory=list)
 
     def labels(self) -> list[str]:
@@ -79,7 +88,7 @@ class TurnPlan:
 def make_plan(s: AState, acts: tuple[Act, ...], catalogue: Any, turn: int, objective: str,
               kind: str = "victory") -> TurnPlan | None:
     """The script of `acts` from `s`: None when a step cannot be scripted or the model cannot replay it."""
-    if not acts or any(a.kind not in SCRIPTABLE for a in acts):
+    if not acts or any(not scriptable(s, a) for a in acts):
         return None
     steps = []
     cur = s
@@ -91,6 +100,10 @@ def make_plan(s: AState, acts: tuple[Act, ...], catalogue: Any, turn: int, objec
             # a fetch land played and cracked in one model action is two engine actions: play it, then activate it
             steps.append(Step(Act("land", a.card), cur, nxt))
             steps.append(Step(Act("fetch", a.card, a.target), nxt, nxt, engine_only=True))
+        elif a.extra[:1] == ("led",):
+            # the tutor, then the Diamond while the tutor is on the stack: the hand is gone before the card found arrives
+            steps.append(Step(replace(a, extra=()), cur, nxt))
+            steps.append(Step(Act("crack", LED, a.extra[1]), nxt, nxt, under=True))
         else:
             steps.append(Step(a, cur, nxt))
         cur = nxt
@@ -116,7 +129,7 @@ def plan_development(s: AState, valuer: Any, catalogue: Any, relevant: set[str] 
         stay = valuer.value(_passive(cur, valuer)).value
         cands = []
         for a in actions(cur, catalogue, relevant):
-            if a.kind not in SCRIPTABLE:
+            if not scriptable(cur, a):
                 continue
             nxt = apply(cur, a, catalogue)
             if nxt is not None:
@@ -186,7 +199,8 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
             or (a.kind == "escape" and a.card in s.graveyard and a.card not in on_stack
                 and len(s.graveyard) >= plan.issued_gy) \
             or (a.kind in ("land", "fetch") and a.card in s.hand) \
-            or (a.kind == "flashback" and a.card in s.graveyard and a.card not in on_stack)
+            or (a.kind == "flashback" and a.card in s.graveyard and a.card not in on_stack) \
+            or (a.kind == "commander" and any(n == a.card for n, _c in s.command))
         if undone:
             return Move("abandon", reason=f"payment or engine refused: {a.label()}")
         plan.issued = None
@@ -227,6 +241,12 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         if ours:
             return Move("pass", reason=f"waiting for Thassa's Oracle's trigger before {st.act.label()}")
         return Move("abandon", reason="Thassa's Oracle's trigger did not arrive")
+    if st.under:
+        offered = [c for c in choices if acts_for_choice(c, [st.act], s)]
+        if not ours or not offered:
+            return Move("abandon", reason=f"no longer in time under the search: {st.act.label()}")
+        plan.under_pick = plan.picking
+        return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
     if ours and not st.before.oracle_trigger:
         # the model resolves each step before the next: a step under our own spell goes after it resolves
         # (csi-fresh100 g55: Lion's Eye Diamond was cracked with Demonic Tutor still on the stack, so the hand it
@@ -271,6 +291,8 @@ def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
     """The executor at a follow-up prompt of the step just taken: its search target, or the next card of its pile.
     None leaves the prompt to the advisers."""
     a = plan.picking
+    if a is not None and a.kind == "crack":
+        a = plan.under_pick                    # the search under which Lion's Eye Diamond was cracked
     if a is None:
         return None
     if LOSS_PROMPT.search(message or ""):
@@ -282,7 +304,7 @@ def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
             if n in names:
                 return n
         return None
-    if a.target and a.target in names and a.kind in ("cast", "fetch", "land", "escape", "flashback"):
+    if a.target and a.target in names and a.kind in ("cast", "fetch", "land", "escape", "flashback", "activate"):
         return a.target
     return None
 

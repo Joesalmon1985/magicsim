@@ -1,0 +1,8 @@
+line = "oracle_consultation"
+level = 3
+expect = "win"
+own_turns = 1
+note = "Rograkh pays for Culling the Weak, comes back for two and pays for Diabolic Intent"
+[position.RogSi]
+hand = ["Diabolic Intent", "Thassa's Oracle", "Culling the Weak"]
+battlefield = ["Underground Sea", "Volcanic Island", "Steam Vents", "Lotus Petal"]

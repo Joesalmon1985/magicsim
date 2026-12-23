@@ -1,0 +1,10 @@
+line = "breach_mill_opponents"
+level = 1
+expect = "win"
+own_turns = 2
+note = "Thassa's Oracle exiled: the copies go to the opponents"
+[position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"]
+battlefield = ["Volcanic Island", "Badlands", "Underground Sea", "Steam Vents"]
+graveyard = ["Snap", "Cabal Ritual", "Gamble", "Vampiric Tutor", "Daze", "Pyroblast", "Windfall"]
+exile = ["Thassa's Oracle"]
