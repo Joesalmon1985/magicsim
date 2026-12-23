@@ -191,18 +191,23 @@ def tick(ctx: Any, pos: W.Pos, need: int, first: W.Step | None = None) -> Act | 
     if rock is None:
         return None
     c = _choice(ctx, pid=pos.rock)
-    if c is None:
+    if c is None and not perm.tapped:
         return None
     if not perm.tapped:
         # the engine lists both abilities of an untapped rock; a one-word plan makes the bridge take the first, the mana
         a = _send(c, "COLORLESS")
         return Act(a, f"engine: tap {perm.name} (pool {c_pool} of {need})", ability="add", need=need)
-    if c_pool >= rock.untap:
+    if c is not None and c_pool >= rock.untap:
         return Act(_send(c, ",".join(["COLORLESS"] * rock.untap)), f"engine: untap {perm.name} (pool {c_pool} of {need})",
                    ability="untap", need=need)
     # the first untap is paid as the search paid it: that payment left what the later steps need
     pay = first.pay if first is not None and first.kind == "engine" and first.pay is not None else \
         next(iter(W.pays(pos, "{%d}" % rock.untap, exclude=[str(perm.id)], ability=True)), None)
+    if c is None:
+        # not listed: the engine counts one mana a tap, whatever Nyxbloom Ancient and Kinnan add to it. In the pool it sees it
+        tap = float_next(pos, W.Step("engine", perm.name, pid=str(perm.id), cost="{%d}" % rock.untap, pay=pay))
+        a = win_loops.action(ctx, tap.act) if tap is not None else None
+        return Act(a, f"engine: {tap.label()} for the first untap of {perm.name}", tap, need=need) if a is not None else None
     plan = R.plan_of(pay) if pay is not None else None
     if not plan:
         return None
@@ -423,7 +428,8 @@ def _own_mana(pos: W.Pos, step: W.Step) -> bool:
 def float_next(pos: W.Pos, step: W.Step) -> W.Step | None:
     """The next tap that puts the step's payment into the pool, or None when the pool holds it (or no plain source is left).
     The engine offers a spell or an ability only when it finds the mana, and it does not see what Kinnan adds to a tap; a card
-    listed for its spell does not show that its transmute is missing (tr-r10b fresh-03: Drift of Phantasms was cast)."""
+    listed for its spell does not show that its transmute is missing (tr-r10b fresh-03: Drift of Phantasms was cast). A source
+    that is sacrificed goes last: the payment spends it either way."""
     if step.pay is None:
         return None
     pool = pos.pool
@@ -440,11 +446,12 @@ def float_next(pos: W.Pos, step: W.Step) -> W.Step | None:
         have[c] -= 1
     if need is None and sum(have.values()) >= cost.generic + step.x:
         return None
-    got = [s for s in pos.sources() if s.key in step.pay.used and not (s.cost.total or s.life or s.sac or s.spend)
+    up = {str(p.id) for p in pos.bf}
+    got = [s for s in pos.sources() if s.key in step.pay.used & up and s.entry and not (s.cost.total or s.life or s.spend)
            and len({frozenset(u) for u in s.units}) == 1 and (need is None or need & s.colours)]
     if not got:
         return None
-    s = min(got, key=lambda s: (len(s.colours) if need else -len(s.colours), -s.amount, s.key, s.index))
+    s = min(got, key=lambda s: (bool(s.sac), len(s.colours) if need else -len(s.colours), -s.amount, s.key, s.index))
     return win_deckout._tap(pos, s, sorted(need & s.colours if need else s.colours)[0])
 
 
