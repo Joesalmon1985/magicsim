@@ -21,10 +21,11 @@ def pays(monkeypatch):
     monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.pay", lambda s, c: s)
 
 
-def give_up(hand, pick, kept=(), theirs=NEAR, message="Select card to discard", level=6, vetoed=(), goldfish=False, turn=4, step="CLEANUP", mine=(TYMNA, *LANDS), level_all=None):
+def give_up(hand, pick, kept=(), theirs=NEAR, message="Select card to discard", level=6, vetoed=(), goldfish=False, turn=4, step="CLEANUP", mine=(TYMNA, *LANDS), level_all=None, commanders=()):
     """What the prompt takes: the first choice not taken off the list, ``pick`` before the others."""
     part, ctx = position({"Kinnan": theirs, "RogThras": FAR}, kind="priority", mine=list(mine), goldfish=goldfish, hand=[(h, "") for h in hand])
     ctx.memory.last_choice_name = ""
+    ctx.view.me.commanders = list(commanders) or ctx.view.me.commanders
     ctx.kind, ctx.req.message, ctx.view.turn, ctx.view.step = "target", message, turn, step
     ctx.req.step = step
     ctx.view.hand = [NS(id=c["id"], name=c["name"], is_land=False, card=CAT.get(c["name"])) for c in ctx.choices]
@@ -116,3 +117,10 @@ def test_who_likes_the_pick_no_better_does_not_ask_to_keep():
     """The staple score gives every card at a Chrome Mox the same -3.7."""
     ask = dict(theirs=FAR, turn=1, step="PRECOMBAT_MAIN", message="Select a nonartifact, nonland card (source: Chrome Mox)")
     assert give_up(["Force of Negation", "Flusterstorm"], "Force of Negation", level_all=-3.7, **ask) == "Flusterstorm"
+
+
+def test_a_search_is_worth_what_it_brings_our_own_win():
+    """b5fe379 gave up Enlightened Tutor for Red Elemental Blast (csi-dev40a g02): a tutor was a card like any other."""
+    hand, ours = ["Red Elemental Blast", "Enlightened Tutor"], dict(theirs=SLOW, commanders=[TYMNA, "Kraum, Ludevic's Opus"])
+    assert give_up(hand, hand[0], **ours) == hand[0]
+    assert give_up([*hand, "Final Fortune"], hand[0], **ours) == "Final Fortune"

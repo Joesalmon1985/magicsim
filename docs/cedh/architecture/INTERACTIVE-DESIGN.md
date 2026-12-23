@@ -152,7 +152,7 @@ answer that works is free, or when we win first. `port.keeps` names the answers 
 without the mark leaves the paid cast open to a plan that has a use of its own for the card.
 
 **The answer as a card.** When a card has to go (a discard, a free spell's price, an imprint), every card in the hand has a price in
-turns by the same clock: what our own win loses without it, and what it takes from the nearest opposing win by the chance that it comes,
+turns by the same clock: what our own win loses without it (a search or a draw: what it brings), and what it takes from the nearest opposing win by the chance that it comes,
 a second answer for half. The planners' pick stands unless it is an answer and another card costs less (`spare.py`: `LESS` 0.1 turns, `LIKE` 0.05 between two answers), is no redirect and nobody asks to keep it.
 A planned payment, a win and opening hands are left alone. Boseiju and Otawara wait as the land drop while another land in the hand taps
 at once for the same colours; that land takes over the proposal. A creature or planeswalker cast that also answers is not weighed.

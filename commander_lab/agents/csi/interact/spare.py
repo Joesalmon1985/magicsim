@@ -21,6 +21,7 @@ from . import clock
 from .aim import card_effect
 from .answers import price
 from .lines import clean
+from .resolve import arrive
 
 SPARE = "keep the answer card"
 LIKE = 0.05                      # turns by which another answer must cost less: there the clock compares like with like
@@ -59,10 +60,13 @@ class Sparing:
         return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) else 0.0)) > 0}
 
     def _our_loss(self, ctx: Any, name: str) -> float:
-        """The turns our own win moves away without this card in the hand."""
+        """The turns our own win moves away without this card in the hand, or that a search or a draw brings it nearer once cast."""
         seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
         gone = replace(seat, known=seat.known - {name}, hand=max(0, seat.hand - 1))
-        return max(0.0, clock.read_seat(gone, ctx.catalogue, locked).turns - clock.read_seat(seat, ctx.catalogue, locked).turns)
+        without = clock.read_seat(gone, ctx.catalogue, locked).turns
+        there = arrive(gone, name, ctx.catalogue)
+        cast = clock.read_seat(there, ctx.catalogue, locked).turns if there.found != gone.found or there.hand != gone.hand else without
+        return max(0.0, without - min(cast, clock.read_seat(seat, ctx.catalogue, locked).turns))
 
     def spare_answer(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """A card of ours has to go."""
