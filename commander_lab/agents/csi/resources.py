@@ -970,7 +970,7 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                         for i in range(len(st2.extras)):
                             if st2.extras[i] not in st2.extras[:i] and st2.extras[i] not in st1.extras:
                                 after.append((_St(_dup(st2.pool), st2.words, set(st2.used), [list(t) for t in st2.taps],
-                                                  st2.extras[:i] + st2.extras[i + 1:], st2.life, st2.unb), need - 1))
+                                                  st2.extras[:i] + st2.extras[i + 1:], st2.life, st2.unb, list(st2.seq)), need - 1))
             level = after
         return None
 
