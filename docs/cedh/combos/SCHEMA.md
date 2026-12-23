@@ -81,3 +81,11 @@ Position evidence is separate: `<deck>.md` holds step-by-step lines with the poo
 - Flash creatures are castable on other players' turns; every other non-instant needs your own main phase (the list is `FLASH` in combo_reader.py).
 - Finite-mana approximations: each source counted once, no Signet filtering, no life or pain-land damage, no rock casts from hand beyond the listed ones,
   no one-shot burst untaps (Cloud of Faeries, Snap, Oboro) unless a catalogue rule says so.
+
+## RogSi and Hashaton (rogsi.json, hashaton.json)
+
+Every rule carries `proof`: `XMage win: <bench> <scenario>` (the pilot won that position in the engine; the game folders are not in the
+repository), `unit-tested only`, or `described`. Not read by these catalogues, so a missed win of this kind is not reported: Ad Nauseam,
+wheels, Final Fortune and end-step wins (RogSi); Rograkh cast only to be sacrificed to a ritual, Phyrexian Tower's sacrifice, Jeska's
+Will, a tutor under Lion's Eye Diamond, Dramatic Reversal; Hashaton's split-second outlets, Borne Upon a Wind, top-of-library tutors,
+Tolaria West and Tezzeret, and wins that need a draw. `tests/test_combo_six.py` lists the bench positions the reader does not see.

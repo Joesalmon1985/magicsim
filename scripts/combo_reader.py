@@ -25,10 +25,11 @@ FETCH = {"Arid Mesa": "RW", "Bloodstained Mire": "BR", "Flooded Strand": "WU", "
          "Scalding Tarn": "UR", "Verdant Catacombs": "BG", "Windswept Heath": "GW", "Wooded Foothills": "RG"}
 LAND_TYPES = {"Forest": "G", "Island": "U", "Swamp": "B", "Mountain": "R", "Plains": "W", "Tundra": "WU", "Underground Sea": "UB", "Volcanic Island": "UR",
               "Tropical Island": "GU", "Bayou": "BG", "Scrubland": "WB", "Plateau": "RW", "Taiga": "RG", "Savannah": "GW", "Badlands": "BR",
-              "Breeding Pool": "GU", "Watery Grave": "UB"}       # lands with basic land types: what a fetch land can find, and the types they have
+              "Breeding Pool": "GU", "Watery Grave": "UB",
+              "Godless Shrine": "WB", "Hallowed Fountain": "WU", "Steam Vents": "UR", "Blood Crypt": "BR"}       # lands with basic land types: what a fetch land can find, and the types they have
 # one-shot mana from the hand: name -> (cost, output). Cabal Ritual has threshold (7 cards in the graveyard: BBBBB), Rain of Filth gives BB per
 # land you control, Culling the Weak needs a creature to sacrifice.
-RITUALS = {"Dark Ritual": ("{B}", "BBB"), "Cabal Ritual": ("{1}{B}", "BBB"), "Rite of Flame": ("{R}", "RR"), "Culling the Weak": ("{B}", "BBBB"),
+RITUALS = {"Dark Ritual": ("{B}", "BBB"), "Cabal Ritual": ("{1}{B}", "BBB"), "Rite of Flame": ("{R}", "RR"), "Culling the Weak": ("{B}", "BBBB"), "Infernal Plunge": ("{R}", "RRR"),
            "Rain of Filth": ("{B}", "")}
 FLASH = {"Endurance", "Faerie Mastermind", "Hullbreaker Horror", "Opposition Agent", "Sevinne's Reclamation", "Subtlety", "Valley Floodcaller",
          "Wan Shi Tong, Librarian"}   # cards in the four decklists with flash (the catalogues do not record keywords for all cards)
@@ -344,7 +345,7 @@ class S:
             cost, out = RITUALS[n]
             if n == "Cabal Ritual" and len(s.gy) >= 7: out = "BBBBB"
             if n == "Rain of Filth": out = "BB" * lands
-            if n == "Culling the Weak" and not s.creatures(): continue
+            if n in ("Culling the Weak", "Infernal Plunge") and not s.creatures(): continue
             if not s.may_cast(n): continue
             opts.append((len(out) - len(re.findall(r"\{", cost)), n, cost, out))
         for net, n, cost, out in sorted(opts, reverse=True):

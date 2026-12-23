@@ -1,0 +1,2159 @@
+{
+ "schema": 1,
+ "deck": "hashaton",
+ "commander": [
+  "Hashaton, Scarab's Fist"
+ ],
+ "source": "decks/benchmark/cedh-six-v1/hashaton.txt and the card rules texts in data/catalogue/lab-decks-v1.json",
+ "facts": {
+  "INF_C": "unbounded colourless/generic mana this phase",
+  "INF_ANY": "unbounded mana of every colour, implies generic",
+  "INF_G": "unbounded green, implies generic but not {C}",
+  "INF_U": "unbounded blue, same",
+  "INF_W": "white",
+  "INF_B": "black",
+  "INF_R": "red",
+  "INF_ABIL": "unbounded mana usable only for activated abilities of creatures",
+  "HASTE_ABIL": "own creatures may use {T} abilities at once",
+  "DRAW_ALL": "the whole library can be drawn this turn",
+  "TUTOR_ALL": "every legendary permanent can be put onto the battlefield",
+  "INF_STORM": "unbounded number of own spell casts",
+  "WIN": "the game is won this turn",
+  "NOTE": "the list has no truly unbounded engine: each loop is fuelled by the seat's own library, which is exactly what the win needs emptied"
+ },
+ "numbers": {},
+ "cards": {
+  "Hashaton, Scarab's Fist": {
+   "mv": 2,
+   "cost": "{W}{B}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "WB",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Ancient Tomb": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CC",
+     "life": 2
+    }
+   ]
+  },
+  "Arid Mesa": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Bloodstained Mire": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Cavern of Souls": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    },
+    {
+     "tap": true,
+     "out": "*",
+     "restrict": "creature spells of the named type"
+    }
+   ]
+  },
+  "City of Brass": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 1
+    }
+   ]
+  },
+  "Command Tower": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*"
+    }
+   ]
+  },
+  "Flooded Strand": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Gemstone Caverns": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "any colour only with its luck counter, else {C}"
+    }
+   ]
+  },
+  "Godless Shrine": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WB]"
+    }
+   ]
+  },
+  "Hallowed Fountain": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WU]"
+    }
+   ]
+  },
+  "Mana Confluence": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 1
+    }
+   ]
+  },
+  "Marsh Flats": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Misty Rainforest": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Morphic Pool": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[UB]"
+    }
+   ]
+  },
+  "Otawara, Soaring City": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "provider:blink",
+    "provider:clear_blockers"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U"
+    }
+   ]
+  },
+  "Polluted Delta": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Scalding Tarn": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Scrubland": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WB]"
+    }
+   ]
+  },
+  "Sea of Clouds": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WU]"
+    }
+   ]
+  },
+  "Starting Town": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "life": 1
+    }
+   ],
+   "etb_tapped_after_turn": 3
+  },
+  "Tolaria West": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "mana": [
+    {
+     "tap": true,
+     "out": "U",
+     "note": "enters tapped"
+    }
+   ]
+  },
+  "Tundra": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WU]"
+    }
+   ]
+  },
+  "Underground Sea": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[UB]"
+    }
+   ]
+  },
+  "Urza's Saga": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "enchantment",
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "mana": [
+    {
+     "tap": true,
+     "out": "C"
+    }
+   ]
+  },
+  "Vault of Champions": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[WB]"
+    }
+   ]
+  },
+  "Verdant Catacombs": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:coloured_mana"
+   ]
+  },
+  "Watery Grave": {
+   "mv": 0,
+   "cost": "",
+   "types": [
+    "land"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "[UB]"
+    }
+   ]
+  },
+  "Dack Fayden, Helping Hand": {
+   "mv": 6,
+   "cost": "{4}{W}{W}",
+   "types": [
+    "creature"
+   ],
+   "legendary": true,
+   "colors": "W",
+   "haste": false,
+   "human": true,
+   "roles": []
+  },
+  "Grand Abolisher": {
+   "mv": 2,
+   "cost": "{W}{W}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "haste": false,
+   "human": true,
+   "roles": [
+    "provider:board_presence"
+   ]
+  },
+  "Leveler": {
+   "mv": 5,
+   "cost": "{5}",
+   "types": [
+    "artifact",
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Thassa's Oracle": {
+   "mv": 2,
+   "cost": "{U}{U}",
+   "types": [
+    "creature"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:lethal",
+    "provider:board_presence",
+    "consumer:coloured_mana"
+   ]
+  },
+  "An Offer You Can't Refuse": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Angel's Grace": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Borne Upon a Wind": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Brainstorm": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Cabal Ritual": {
+   "mv": 2,
+   "cost": "{1}{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ]
+  },
+  "Careful Study": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Chain of Vapor": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:blink",
+    "provider:clear_blockers"
+   ]
+  },
+  "Commandeer": {
+   "mv": 7,
+   "cost": "{5}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Dark Ritual": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ]
+  },
+  "Deadly Rollick": {
+   "mv": 4,
+   "cost": "{3}{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Demonic Consultation": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:lethal"
+   ]
+  },
+  "Demonic Tutor": {
+   "mv": 2,
+   "cost": "{1}{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Dispel": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Enlightened Tutor": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "consumer:draw"
+   ]
+  },
+  "Entomb": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Extirpate": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Fierce Guardianship": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Flusterstorm": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Force of Negation": {
+   "mv": 3,
+   "cost": "{1}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Force of Will": {
+   "mv": 5,
+   "cost": "{3}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Grim Tutor": {
+   "mv": 3,
+   "cost": "{1}{B}{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Imperial Seal": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "consumer:draw"
+   ]
+  },
+  "Into the Flood Maw": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:clear_blockers"
+   ]
+  },
+  "Intuition": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor"
+   ]
+  },
+  "Lim-Dûl's Vault": {
+   "mv": 2,
+   "cost": "{U}{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "UB",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Mental Misstep": {
+   "mv": 1,
+   "cost": "{U/P}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Mindbreak Trap": {
+   "mv": 4,
+   "cost": "{2}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Misdirection": {
+   "mv": 5,
+   "cost": "{3}{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "protection"
+   ]
+  },
+  "Mystical Tutor": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Orim's Chant": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Pact of Negation": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Praetor's Grasp": {
+   "mv": 3,
+   "cost": "{1}{B}{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Reanimate": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Scheming Symmetry": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Shallow Grave": {
+   "mv": 2,
+   "cost": "{1}{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": true,
+   "human": false,
+   "roles": []
+  },
+  "Silence": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Snapback": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:blink",
+    "provider:clear_blockers"
+   ]
+  },
+  "Snuff Out": {
+   "mv": 4,
+   "cost": "{3}{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Spell Snare": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Strix Serenade": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Swan Song": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [],
+   "note": "protection or disruption only: no combo role found"
+  },
+  "Swords to Plowshares": {
+   "mv": 1,
+   "cost": "{W}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Tainted Pact": {
+   "mv": 2,
+   "cost": "{1}{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "provider:lethal"
+   ]
+  },
+  "Toxic Deluge": {
+   "mv": 3,
+   "cost": "{2}{B}",
+   "types": [
+    "sorcery"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Trickbind": {
+   "mv": 2,
+   "cost": "{1}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Twincast": {
+   "mv": 2,
+   "cost": "{U}{U}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Vampiric Tutor": {
+   "mv": 1,
+   "cost": "{B}",
+   "types": [
+    "instant"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:tutor",
+    "consumer:draw"
+   ]
+  },
+  "Arcane Signet": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "commander colours"
+    }
+   ]
+  },
+  "Black Market Connections": {
+   "mv": 3,
+   "cost": "{2}{B}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Chrome Mox": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "consumer:spell_recursion"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "imprinted colour"
+    }
+   ]
+  },
+  "Copy Enchantment": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "roles": [
+    "provider:copy",
+    "provider:lethal"
+   ]
+  },
+  "Cursed Totem": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Damping Sphere": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Fellwar Stone": {
+   "mv": 2,
+   "cost": "{2}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "colours the opponents' lands make"
+    }
+   ]
+  },
+  "Lion's Eye Diamond": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "consumer:spell_recursion"
+   ],
+   "mana": [
+    {
+     "tap": false,
+     "out": "UUU",
+     "note": "sacrifice, discard the hand: three of one colour; instant timing, not during a payment"
+    }
+   ]
+  },
+  "Lotus Petal": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "consumer:spell_recursion"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "sacrificed"
+    }
+   ]
+  },
+  "Mana Vault": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CCC",
+     "note": "does not untap"
+    }
+   ]
+  },
+  "Mox Amber": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "a colour among your legendary creatures and planeswalkers"
+    }
+   ]
+  },
+  "Mox Diamond": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "needs a land discarded or it never enters"
+    }
+   ]
+  },
+  "Mox Opal": {
+   "mv": 0,
+   "cost": "{0}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana",
+    "consumer:spell_recursion"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "*",
+     "note": "metalcraft"
+    }
+   ]
+  },
+  "Mystic Remora": {
+   "mv": 1,
+   "cost": "{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Necropotence": {
+   "mv": 3,
+   "cost": "{B}{B}{B}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Rhystic Study": {
+   "mv": 3,
+   "cost": "{2}{U}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "U",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:draw"
+   ]
+  },
+  "Smothering Tithe": {
+   "mv": 4,
+   "cost": "{3}{W}",
+   "types": [
+    "enchantment"
+   ],
+   "legendary": false,
+   "colors": "W",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:coloured_mana"
+   ]
+  },
+  "Sol Ring": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": [
+    "provider:colourless_mana"
+   ],
+   "mana": [
+    {
+     "tap": true,
+     "out": "CC"
+    }
+   ]
+  },
+  "Tezzeret, Cruel Captain": {
+   "mv": 3,
+   "cost": "{3}",
+   "types": [
+    "planeswalker"
+   ],
+   "legendary": true,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "The Underworld Cookbook": {
+   "mv": 1,
+   "cost": "{1}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "",
+   "haste": false,
+   "human": false,
+   "roles": []
+  },
+  "Wishclaw Talisman": {
+   "mv": 2,
+   "cost": "{1}{B}",
+   "types": [
+    "artifact"
+   ],
+   "legendary": false,
+   "colors": "B",
+   "haste": false,
+   "human": false,
+   "roles": []
+  }
+ },
+ "rules": [
+  {
+   "id": "H-D1",
+   "kind": "finisher",
+   "name": "Lion's Eye Diamond discards Dack; Hashaton makes a token copy",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "inplay_or_castable:Lion's Eye Diamond",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities"
+   ],
+   "proof": "XMage win: bench hashlive1 led-dack, bench hashlive1 led-their-turn, bench hashlive1 led-dack-from-hand",
+   "notes": "The Diamond's three mana pays the trigger's {2}{U}."
+  },
+  {
+   "id": "H-D2",
+   "kind": "finisher",
+   "name": "Cookbook (on the battlefield) discards Dack",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "untapped:The Underworld Cookbook",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{2}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities"
+   ],
+   "proof": "XMage win: bench hashlive1 cookbook-dack, bench hashlive1 cookbook-their-turn",
+   "notes": ""
+  },
+  {
+   "id": "H-D3",
+   "kind": "finisher",
+   "name": "Cast the Cookbook, discard Dack",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "hand:The Underworld Cookbook",
+    "inplay_or_castable:The Underworld Cookbook",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{2}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities"
+   ],
+   "proof": "XMage win: bench hashlive2 silence-cookbook",
+   "notes": ""
+  },
+  {
+   "id": "H-D4",
+   "kind": "finisher",
+   "name": "Careful Study discards Dack",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "hand:Careful Study",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{U}{2}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones"
+   ],
+   "proof": "XMage win: bench hashlive1 study-dack",
+   "notes": ""
+  },
+  {
+   "id": "H-R1",
+   "kind": "finisher",
+   "name": "Reanimate Dack",
+   "req": [
+    "hand:Reanimate",
+    "gy:Dack Fayden, Helping Hand",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_graveyard"
+   ],
+   "proof": "unit-tested only",
+   "notes": "Costs 6 life, which the reader does not check."
+  },
+  {
+   "id": "H-R2",
+   "kind": "finisher",
+   "name": "Entomb Dack, Reanimate",
+   "req": [
+    "hand:Entomb",
+    "hand:Reanimate",
+    "lib:Dack Fayden, Helping Hand",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{B}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_graveyard"
+   ],
+   "proof": "XMage win: bench hashlive1 entomb-reanimate",
+   "notes": "Costs 6 life, which the reader does not check."
+  },
+  {
+   "id": "H-R3",
+   "kind": "finisher",
+   "name": "Entomb Dack, Shallow Grave",
+   "req": [
+    "hand:Entomb",
+    "hand:Shallow Grave",
+    "lib:Dack Fayden, Helping Hand",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{B}{1}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_graveyard"
+   ],
+   "proof": "XMage win: bench hashlive1 entomb-shallow",
+   "notes": ""
+  },
+  {
+   "id": "H-R4",
+   "kind": "finisher",
+   "name": "Shallow Grave, then the Diamond puts Dack in the graveyard",
+   "req": [
+    "hand:Shallow Grave",
+    "hand:Dack Fayden, Helping Hand",
+    "inplay_or_castable:Lion's Eye Diamond",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ],
+    "!gy:Grand Abolisher"
+   ],
+   "pay": "{1}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities",
+    "no_graveyard"
+   ],
+   "proof": "XMage win: bench hashlive1 led-under-shallow",
+   "notes": "Shallow Grave takes the top creature card."
+  },
+  {
+   "id": "H-C1",
+   "kind": "finisher",
+   "name": "Cast Dack",
+   "req": [
+    "hand:Dack Fayden, Helping Hand",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{4}{W}{W}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "cant_cast"
+   ],
+   "proof": "XMage win: bench hashlive1 cast-dack",
+   "notes": ""
+  },
+  {
+   "id": "H-O1",
+   "kind": "finisher",
+   "name": "Oracle + Demonic Consultation",
+   "req": [
+    "hand:Thassa's Oracle",
+    "hand:Demonic Consultation"
+   ],
+   "pay": "{U}{U}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "cant_cast",
+    "no_enter_triggers"
+   ],
+   "proof": "XMage win: bench hashlive1 oracle-consultation",
+   "notes": ""
+  },
+  {
+   "id": "H-O2",
+   "kind": "finisher",
+   "name": "Oracle + Tainted Pact",
+   "req": [
+    "hand:Thassa's Oracle",
+    "hand:Tainted Pact"
+   ],
+   "pay": "{U}{U}{1}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "cant_cast",
+    "no_enter_triggers"
+   ],
+   "proof": "XMage win: bench hashlive1 oracle-pact",
+   "notes": ""
+  },
+  {
+   "id": "H-O3",
+   "kind": "finisher",
+   "name": "Oracle token (Cookbook) + Consultation over its trigger",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Thassa's Oracle",
+    "hand:Demonic Consultation",
+    "inplay_or_castable:The Underworld Cookbook"
+   ],
+   "pay": "{2}{U}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_artifact_abilities",
+    "cant_cast"
+   ],
+   "proof": "XMage win: bench hashlive1 oracle-token-consultation",
+   "notes": ""
+  },
+  {
+   "id": "H-L1",
+   "kind": "finisher",
+   "name": "Leveler token (Cookbook), then cast Oracle",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Leveler",
+    "hand:Thassa's Oracle",
+    "inplay_or_castable:The Underworld Cookbook"
+   ],
+   "pay": "{2}{U}{U}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_artifact_abilities",
+    "cant_cast"
+   ],
+   "proof": "XMage win: bench hashlive1 leveler-then-oracle",
+   "notes": ""
+  },
+  {
+   "id": "H-L2",
+   "kind": "finisher",
+   "name": "Dack token (Cookbook) with Oracle in hand, then cast Oracle",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "hand:Thassa's Oracle",
+    "inplay_or_castable:The Underworld Cookbook",
+    "lib:Leveler",
+    "num:opponents>=2"
+   ],
+   "pay": "{2}{U}{U}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities",
+    "cant_cast"
+   ],
+   "proof": "XMage win: bench hashlive1 oracle-in-hand",
+   "notes": ""
+  },
+  {
+   "id": "H-T1",
+   "kind": "tutor",
+   "name": "Demonic Tutor",
+   "req": [
+    "hand:Demonic Tutor"
+   ],
+   "pay": "{1}{B}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "proof": "XMage win: bench hashlive1 tutor-diamond",
+   "notes": "",
+   "finds": {},
+   "to": "hand"
+  },
+  {
+   "id": "H-T2",
+   "kind": "tutor",
+   "name": "Grim Tutor",
+   "req": [
+    "hand:Grim Tutor"
+   ],
+   "pay": "{1}{B}{B}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen"
+   ],
+   "proof": "described",
+   "notes": "",
+   "finds": {},
+   "to": "hand"
+  },
+  {
+   "id": "H-T3",
+   "kind": "tutor",
+   "name": "Wishclaw Talisman",
+   "req": [
+    "inplay_or_castable:Wishclaw Talisman"
+   ],
+   "pay": "{1}",
+   "gives": [],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "search_stolen",
+    "no_artifact_abilities"
+   ],
+   "proof": "described",
+   "notes": "",
+   "finds": {},
+   "to": "hand"
+  }
+ ],
+ "hate": {
+  "Collector Ouphe": {
+   "tags": [
+    "no_artifact_abilities"
+   ],
+   "effect": "Activated abilities of artifacts can't be activated, mana abilities included.",
+   "breaks": "Basalt, Grim, Mana Vault, Sol Ring, moxen, Packbeast, Treasure Vault, Moonsilver Key, Relic, Cauldron's exile ability, Marvin (artifact creature)",
+   "does_not_break": "Nonartifact creatures, Prophet, Thrasios, Kinnan's and Sisay's abilities, Mount Doom"
+  },
+  "Deafening Silence": {
+   "tags": [
+    "one_noncreature_spell"
+   ],
+   "effect": "Each player casts at most one noncreature spell a turn.",
+   "breaks": "Every Hullbreaker rock loop, multi-spell chains",
+   "does_not_break": "Kinnan + Basalt already in play; creature spells (Packbeast, Metamorph, Clever Impersonator, Hullbreaker); one Finale"
+  },
+  "Lavinia, Azorius Renegade": {
+   "tags": [
+    "noncreature_mv_cap",
+    "free_spells_countered"
+   ],
+   "effect": "Its controller's opponents can't cast noncreature spells of mana value above their land count; a spell cast with no mana spent is countered.",
+   "breaks": "Finale with a large X (mana value on the stack counts X), 0-cost moxen",
+   "does_not_break": "Creature spells, abilities"
+  },
+  "Teferi, Time Raveler": {
+   "tags": [
+    "sorcery_speed_only"
+   ],
+   "effect": "Its controller's opponents cast only at sorcery speed.",
+   "breaks": "Instant-speed Chord, end-step casts",
+   "does_not_break": "Abilities, main-phase wins"
+  },
+  "Spider-Woman, Stunning Savior": {
+   "tags": [
+    "enters_tapped"
+   ],
+   "effect": "Artifacts and creatures of its controller's opponents enter tapped.",
+   "breaks": "Newly cast creatures attacking after Finale; newly cast Basalt needs {3} first",
+   "does_not_break": "Permanents already in play; Packbeast and Prophet (no tap)"
+  },
+  "Opposition Agent": {
+   "tags": [
+    "search_stolen"
+   ],
+   "effect": "Its controller controls opponents' searches and exiles what is found.",
+   "breaks": "All tutors, Sisay, Finale's library search, fetch lands",
+   "does_not_break": "Draw outlets; Finale from the graveyard; Finale's +X/+X"
+  },
+  "Orcish Bowmasters": {
+   "tags": [
+    "draw_punished"
+   ],
+   "effect": "Pings and amasses on every opposing draw except the first in a draw step.",
+   "breaks": "Kinnan and Prophet are killed after 2 draws each; a full draw is 60 or more pings",
+   "does_not_break": "Thrasios putting lands into play; converters; Kinnan's dig"
+  },
+  "Smothering Tithe": {
+   "tags": [
+    "opponents_get_treasure"
+   ],
+   "effect": "Opponent of the drawer gets a Treasure per draw unless {2} is paid.",
+   "breaks": "Nothing by itself; gives its controller mana to interact",
+   "does_not_break": "All lines; unbounded mana can pay {2} each time"
+  },
+  "Voice of Victory": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Mayhem Devil": {
+   "tags": [
+    "sacrifice_punished"
+   ],
+   "effect": "1 damage whenever a permanent is sacrificed.",
+   "breaks": "Large Treasure Vault conversion can kill Kinnan or the player",
+   "does_not_break": "Packbeast"
+  },
+  "Null Rod": {
+   "tags": [
+    "no_artifact_abilities"
+   ],
+   "effect": "Activated abilities of artifacts can't be activated."
+  },
+  "Stony Silence": {
+   "tags": [
+    "no_artifact_abilities"
+   ],
+   "effect": "Activated abilities of artifacts can't be activated."
+  },
+  "Grand Abolisher": {
+   "tags": [
+    "cant_act_on_their_turn"
+   ],
+   "effect": "No spells or artifact/creature/enchantment abilities on its controller's turn.",
+   "breaks": "Acting on that turn",
+   "does_not_break": "Own turn"
+  },
+  "Torpor Orb": {
+   "tags": [
+    "no_enter_triggers"
+   ],
+   "effect": "Creatures entering cause no triggers."
+  },
+  "Hushbringer": {
+   "tags": [
+    "no_enter_triggers"
+   ],
+   "effect": "Creatures entering cause no triggers."
+  },
+  "Grafdigger's Cage": {
+   "tags": [
+    "no_creatures_from_zones"
+   ],
+   "effect": "Creatures cannot enter from libraries or graveyards (Priest: nontoken creatures not cast are exiled)."
+  },
+  "Containment Priest": {
+   "tags": [
+    "no_creatures_from_zones"
+   ],
+   "effect": "Creatures cannot enter from libraries or graveyards (Priest: nontoken creatures not cast are exiled)."
+  },
+  "Rest in Peace": {
+   "tags": [
+    "no_graveyard"
+   ],
+   "effect": "Cards that would go to a graveyard are exiled."
+  },
+  "Leyline of the Void": {
+   "tags": [
+    "no_graveyard"
+   ],
+   "effect": "Cards that would go to a graveyard are exiled."
+  }
+ },
+ "near_misses": [
+  {
+   "id": "HN-1",
+   "board": "Dack in hand and an outlet, Leveler or Oracle no longer in the library",
+   "looks_like": "the Dack line",
+   "why_not": "Dack reveals from the library only: it cannot put the missing piece onto the battlefield."
+  },
+  {
+   "id": "HN-2",
+   "board": "Two opponents, Grand Abolisher, Leveler and Oracle all in the library",
+   "looks_like": "the Dack line",
+   "why_not": "Dack stops at two creature cards: Leveler and Oracle come in one case of three."
+  }
+ ],
+ "atoms": {
+  "gy:X": "X is in my graveyard (atom added to SCHEMA v1 for these two decks; read by check_rt_bf.py)"
+ }
+}
