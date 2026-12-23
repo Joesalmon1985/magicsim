@@ -2926,7 +2926,9 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         if setup is None:
             _record(ctx, dict({"plan": plan.summary(), "line": plan.line or None, "kind": plan.kind}, **dig_rec))
             recs = develop(spec, ctx, mem, b, plan)
-            setup = earth_cast(b) if not recs and not plan.line and not _answers_held(ctx) and ctx.p("rog_earth_cast", 1) else None
+            setup = mem.pop("kinnan_step", None)
+            if setup is None:
+                setup = earth_cast(b) if not recs and not plan.line and not _answers_held(ctx) and ctx.p("rog_earth_cast", 1) else None
             if setup is None and not recs and not plan.line and not _answers_held(ctx) and ctx.p("rog_setup", 1) and ctx.p("rog_ahead", 1):
                 from . import rog_setup
                 from .specialist import _commander_cost as cost_of
@@ -4482,6 +4484,13 @@ def untap_body(b: Board) -> tuple[str, dict, "Payment", int] | None:
     return best
 
 
+def kinnan_gain(b: Board) -> int:
+    """What a Kinnan adds each turn: our permanents that are no lands and tap for mana, tapped now or not, and himself where our
+    creatures tap for mana."""
+    return (b.has(VITALITY) or b.has(RITE)) + sum(1 for i, p in b.perms.items() if not p.is_land and (i in b.taps or any(
+        re.match(r"^\{T\}[^:]*: Add", str(r)) for r in p.rules or [])))
+
+
 def _land_makes(p: Any, creatures: int) -> int:
     """What a tapped land makes once untapped."""
     adds = [str(r).split("Add", 1)[1] for r in p.rules or [] if re.match(r"^\{T\}: Add", str(r))]
@@ -4739,6 +4748,13 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     if p is not None:
         # with Springheart Nantuko in hand the Cub comes first, before Thrasios: next turn it is enchanted and each land copies it
         return done(act_of(c, p), f"cast {cub_card}: Springheart Nantuko goes on it next", f"cast {cub_card}")
+    if plan.kind == "none" and not _answers_held(ctx) and ctx.p("rog_kinnan", 1):
+        from . import rog_setup
+        from .specialist import _commander_cost as cost_of
+        kin = rog_setup.kinnan(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+        if kin is not None:
+            mem["kinnan_step"] = kin            # played as a set-up step: its copy and its payment are answered as planned
+            return []
     # 3. the line's piece, then a tutor for a missing piece
     if acts:
         order = sorted(acts, key=act_key)

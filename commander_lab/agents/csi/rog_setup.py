@@ -1328,6 +1328,33 @@ def ahead(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
     return s
 
 
+def kinnan(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
+    """Kinnan from our hand, or Mockingbird as a Kinnan any player controls (a rogthras.Step), when two permanents of ours that are no
+    lands make mana: each taps for one more, which is more than an elf, so it comes before Thrasios and his draws. None when he is
+    here already or cannot be paid. The other clones wait for a piece of a line: spent on a Kinnan they gained nothing in play-ons
+    with sampled draws, and Mockingbird did. Gilded Drake is not asked: it takes a permanent, it copies none."""
+    if b.has(KINNAN) or rog.kinnan_gain(b) < 2 or not b.hand.keys() & {KINNAN, MOCKINGBIRD}:
+        return None
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm, pos.host = b.storm, b.host
+    _grant(pos)
+    if pos.hate.unknown:
+        return None
+    pos.paid_for = {}
+    tried = mem.setdefault("kinnan", set())
+    ways = [(m.name != KINNAN, -_mana(q), m.name, i, m) for i, (m, q) in enumerate(_casts(pos))
+            if m.name in (KINNAN, MOCKINGBIRD) and any(p.name == KINNAN and not p.is_token for p in q.bf)]
+    for *_rank, m in sorted(ways, key=lambda w: w[:4]):
+        s = _as_step(b, m, pos)
+        if s is None or (m.key, pos.key()) in tried:            # the same cast from the same position again: the engine refused it
+            continue
+        tried.add((m.key, pos.key()))
+        s.text += " [mana: Kinnan]"
+        return s
+    return None
+
+
 HASTE_NODES, HASTE_STEPS = 80, 4
 
 
