@@ -323,7 +323,7 @@ class CsiSpecialist(Specialist):
                 return self._cast_guards(ctx) + stop
             guard = self._cast_guards(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
-            aim = self.interact.answer_target(ctx) or self.interact.opp_choice(ctx) or self.interact.stop_target(ctx) or self.interact.lock_target(ctx)
+            aim = self.interact.answer_target(ctx) or self.interact.opp_choice(ctx) or self.interact.stop_target(ctx) or self.interact.lock_target(ctx) or self.interact.aim(ctx)
             if aim:
                 return aim
         csi = getattr(ctx, "csi", None)

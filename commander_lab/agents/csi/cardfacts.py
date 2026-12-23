@@ -68,7 +68,7 @@ def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
             return True
         if k == "mv1" and int((card or {}).get("mana_value") or 0) == 1:
             return True
-        if k == "blue" and "U" in ((card or {}).get("color_identity") or []):
+        if k == "blue" and "U" in str((card or {}).get("mana_cost") or ""):      # its colour, not its identity: Sisay is white
             return True
         if k in types:
             return True

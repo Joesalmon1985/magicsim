@@ -172,4 +172,5 @@ class Holding:
     def hold_back(self, ctx: Context, recs: list[Recommendation], kind: str) -> list[Recommendation]:
         """Vetoes on what any part recommended, after the card-use guards and outside a turn plan."""
         out = pact_vetoes(self.player, ctx, self.rec, recs) if kind == "priority" else []
-        return out + ([] if self.player.goldfish else evoke_vetoes(self.player, ctx, self.rec, recs))
+        return out + ([] if self.player.goldfish else evoke_vetoes(self.player, ctx, self.rec, recs)
+                      + self.small_target_vetoes(ctx, recs, kind))

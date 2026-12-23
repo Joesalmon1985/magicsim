@@ -43,6 +43,10 @@ class NoInteraction:
         """An opposing artifact lock for our removal."""
         return []
 
+    def aim(self, ctx: Any) -> list:
+        """The target of our removal, bounce, theft or damage where no win names it."""
+        return []
+
     # -- what the pilot itself asks
     def castable_answers(self, ctx: Any, item: dict, win_this_turn: bool) -> list[str]:
         """The answers to an opposing stack item we can cast now, best first."""

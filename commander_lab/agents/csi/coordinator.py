@@ -250,7 +250,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
                     ("sisay_dev", "sisay_dev", spec._sisay_dev, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False),
                     ("opponent", "opp_choice", spec.interact.opp_choice, True),
-                    ("stop", "stop_target", spec.interact.stop_target, True)]
+                    ("stop", "stop_target", spec.interact.stop_target, True),
+                    ("aim", "aim", spec.interact.aim, True)]
         if kind in ("amount", "choose_ability"):
             return [("sisay_dev", "sisay_dev", spec._sisay_dev, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False)]

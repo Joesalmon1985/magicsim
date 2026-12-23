@@ -18,13 +18,14 @@ from typing import Any
 from ...competitive.plans import deck_of
 from .lines import Card, Line, fillers, lines, read
 
-GONE, HAND = "gone", "hand"
+GONE, HAND, TAKEN = "gone", "hand", "taken"      # where a permanent goes; taken: we have it
 HAND_MISS = 0.85            # the chance one unknown card neither is a given piece nor finds it
 WAIT = 3.0                  # turns to find a piece with an empty hand
 FIND_COST = 2               # mana of the tutor or the draw that finds a piece in the hand
 OUTLET = 0.3                # an endless engine still needs something to win with
 OTHER_DECK = 1.5            # a line these commanders are not known for, while a piece of it is still to be found
 RECAST = 2                  # what a commander costs more the next time
+JUST_MANA = 0.5             # the weight of a permanent that only makes mana: another source takes its place
 NEAR = 1.0                  # turns: below it the opponent is about to win
 
 
@@ -68,6 +69,7 @@ class Seat:
     colours: frozenset[str]
     deck: str = ""                   # the known deck of these commanders, "" for others
     known: frozenset[str] = frozenset()      # cards we know to be in the hand (we have just returned them)
+    debt: int = 0                    # mana they need first, to play a source again
 
 
 def _mv(card: Any) -> int:
@@ -75,6 +77,10 @@ def _mv(card: Any) -> int:
         return int((card or {}).get("mana_value") or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def _card(name: str, catalogue: Any) -> Card:
+    return read(tuple(((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
 
 
 def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
@@ -108,13 +114,20 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
     if p is None:
         return seat
     rest = [x for x in seat.pieces if x is not p]
+    if to == TAKEN:
+        return Seat(seat.name, rest, seat.command, seat.graveyard, seat.hand, seat.library, seat.colours, seat.deck, seat.known)
     if p.commander:
         power = 2 if p.card.fetch and p.card.fetch.below_power else p.power      # its size came from the board
         back = Piece("", p.name, p.card, min(p.power, power), p.mana_value + (RECAST if to == GONE else 0), True, p.artifact, p.creature)
         return Seat(seat.name, rest, seat.command + [back], seat.graveyard, seat.hand, seat.library, seat.colours, seat.deck, seat.known)
     known = seat.known | {p.name} if to == HAND else seat.known
     yard = seat.graveyard if to == HAND else seat.graveyard | {p.name}
-    return Seat(seat.name, rest, seat.command, yard, seat.hand + (to == HAND), seat.library, seat.colours, seat.deck, known)
+    debt = 0
+    if to == HAND and p.card.output and not p.land and not p.creature:
+        # an artifact that makes mana is played again and tapped at once: all it costs them is its price
+        rest.append(Piece("", "", Card(frozenset(), output=p.card.output, burst=p.card.burst)))
+        debt = p.mana_value
+    return Seat(seat.name, rest, seat.command, yard, seat.hand + (to == HAND), seat.library, seat.colours, seat.deck, known, debt)
 
 
 def mana(seat: Seat) -> float:
@@ -134,7 +147,7 @@ def mana(seat: Seat) -> float:
             continue
         n = n * 3 if triple else n + 1 if more and not p.land else n
         total += n / 2 if p.card.burst else n
-    return total + 1
+    return max(1.0, total + 1 - seat.debt)
 
 
 def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple[float, tuple[str, ...], str] | None:
@@ -163,8 +176,10 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             cost += cmd.mana_value
             how.append(f"{s.name} from the command zone")
             continue
-        if s.name in seat.known or ln.from_graveyard and s.name in seat.graveyard:
-            cost += _mv(catalogue.get(s.name) if catalogue is not None else None)
+        held = next((n for n in sorted(seat.known) if s.fits(n, _card(n, catalogue))), None)
+        if held is not None or ln.from_graveyard and s.name in seat.graveyard:
+            if held is None or not seat.debt:           # (the debt is its price, already taken from the mana)
+                cost += _mv(catalogue.get(held or s.name) if catalogue is not None else None)
             continue
         best = None
         for f in fetchers:
@@ -244,5 +259,7 @@ def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tup
         seat = seat_of(o, catalogue, (commanders or {}).get(o.name, ()))
         base = read_seat(seat, catalogue, locked).pressure
         for p in seat.pieces:
-            out[p.id] = round(base - read_seat(without(seat, p.id, to), catalogue, locked).pressure, 4)
+            loss = base - read_seat(without(seat, p.id, to), catalogue, locked).pressure
+            piece = p.commander or p.card.jobs or p.card.fetch or p.card.dig or not p.card.output
+            out[p.id] = round(loss if piece else JUST_MANA * loss, 4)
     return out

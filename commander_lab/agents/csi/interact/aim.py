@@ -1,0 +1,209 @@
+"""Where our removal, bounce, theft and damage go: at the permanent whose loss sets back the nearest win the most (clock.py).
+
+What an answer does to its target is read from its rules text, the ability's own words where an ability asks. The same reading says
+whether an answer in our hand has a target worth it now: an instant spent on a small creature is not there for the next threat.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any
+
+from ...generalist.core import Context, Recommendation, choice_key
+from ..specialist import _name, _ours_item
+from . import clock
+from .clock import GONE, HAND, TAKEN
+from .lines import clean
+
+AIM = "aim an answer"
+WORTH = 0.25                # the danger from which an instant answer is spent; below it the card waits
+SEEN = 0.15                 # the danger from which the clock names a target; below it the other advisers do
+HOLDS_US = 0.5              # a permanent whose rules stop us from playing
+PING_MORE = 0.5             # the chance a repeated trigger comes once more this turn; PING_RUN once it has already come again
+PING_RUN = 0.8
+
+KINDS = r"nonland permanents?|permanents?|artifacts?|creatures?|enchantments?|planeswalkers?|lands?|nonbasic lands?|blue permanents?"
+TARGET = re.compile(r"\b(destroy|exile|return|gain control of|exchange control of [^.]*? and) (?:up to (?:one|two) )?(?:another )?target (?:spell or )?"
+                    rf"((?:{KINDS}|,|\bor\b|\s)+)")
+DAMAGE = re.compile(r"deals (\d+) damage to (?:any target|up to one target creature|target creature)")
+SHRINK = re.compile(r"target creature gets -\d+/-(\d+)")
+STOPS = re.compile(r"\b(?:your opponents|opponents|each player|players) (?:can't|can cast)|can't cast (?:spells|more than one)|"
+                   r"activated abilities of (?:artifacts|creatures|\w+) can't be activated")
+
+
+@dataclass(frozen=True)
+class Effect:
+    to: str                          # where the target goes (clock.without)
+    kinds: str = ""                  # the words that say what it may be aimed at
+    damage: int = 0
+    again: bool = False              # a trigger that comes back
+    max_mv: int | None = None
+
+
+@lru_cache(maxsize=1024)
+def effect_of(text: str) -> Effect | None:
+    """What a rules line does to an opposing permanent, or None."""
+    t = clean((text,))[0]
+    again = t.startswith("whenever") or " and whenever " in t
+    m = DAMAGE.search(t)
+    if m:
+        return Effect(GONE, "creature", int(m.group(1)), again)
+    m = SHRINK.search(t)
+    if m:
+        return Effect(GONE, "creature", int(m.group(1)))
+    m = TARGET.search(t)
+    if m is None:
+        return None
+    verb, kinds, rest = m.group(1), m.group(2).strip(), t[m.end():]
+    if "you control" in rest[:14] or verb == "return" and not re.search(r"to (?:its|their) owner'?s'? hands?", rest) \
+            or "until end of turn" in rest[:22] or "return it to the battlefield" in rest or "from " in rest[:6] or "card" in rest[:6]:
+        return None
+    mv = re.search(r"mana value (\d+) or less", rest[:40])
+    kinds = " or ".join([kinds, *(x.group(2).strip() for x in TARGET.finditer(t, m.end()))])      # another mode or cost of the same card
+    to = {"destroy": GONE, "exile": GONE, "return": HAND}.get(verb, TAKEN)
+    return Effect(to, kinds, 0, again, int(mv.group(1)) if mv else None)
+
+
+def card_effect(name: str, catalogue: Any, hand: bool = False) -> Effect | None:
+    """The first line of the card that hits a permanent. ``hand``: as an instant answer from the hand (an instant or a channel)."""
+    c = (catalogue.get(name) if catalogue is not None else None) or {}
+    instant = "Instant" in (c.get("types") or [])
+    for r in c.get("rules") or []:
+        if hand and not instant and "Discard this card" not in str(r):
+            continue
+        e = effect_of(str(r))
+        if e is not None:
+            return e
+    return None
+
+
+def may_hit(e: Effect, p: Any) -> bool:
+    """Whether the words allow this permanent (the engine's own list decides at the target prompt; this is for the cast)."""
+    card = p.card or {}
+    types = {t.lower() for t in card.get("types") or []} | ({"creature"} if p.is_creature else set())
+    if e.max_mv is not None and int(card.get("mana_value") or 0) > e.max_mv:
+        return False
+    if e.damage:
+        return p.is_creature and int(p.toughness or 0) <= e.damage
+    if "blue" in e.kinds and "U" not in str(card.get("mana_cost") or ""):
+        return False
+    if "nonland" in e.kinds:
+        return not p.is_land
+    if "permanent" in e.kinds:
+        return True
+    if "land" in e.kinds and p.is_land:
+        return "nonbasic" not in e.kinds or "Basic" not in (card.get("supertypes") or [])
+    return any(t in e.kinds for t in types - {"land"})
+
+
+def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]]) -> dict[str, float]:
+    """Permanent id -> what its loss is worth to us: the winning lines it slows, or the plays it stops us from making."""
+    out = clock.dangers(ctx.view, ctx.catalogue, to, commanders)
+    for o in ctx.view.opponents:
+        for p in o.battlefield:
+            if STOPS.search(" | ".join(clean(tuple(p.rules or ())))):
+                out[p.id] = out.get(p.id, 0.0) + HOLDS_US
+    return out
+
+
+class Aiming:
+    def _values(self, ctx: Any, to: str) -> dict[str, float]:
+        key = (to, self.board_key(ctx.view))
+        if key != self._worth[0]:
+            self._worth = (key, values(ctx, to, self.commanders()))
+        return self._worth[1]
+
+    def aim(self, ctx: Context) -> list[Recommendation]:
+        """The target of our removal, bounce, theft or damage: the opposing permanent the clock says it slows the most."""
+        if self.player.goldfish or ctx.kind != "target":
+            return []
+        top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
+        if top is None:
+            return []
+        text = str(top.get("ability_text") or "")
+        e = effect_of(text) if text else card_effect(str(top.get("name")), ctx.catalogue)
+        if e is None:
+            return []
+        theirs = {str(p.id): (o, p) for o in ctx.view.opponents for p in o.battlefield}
+        cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
+        if not cands:
+            return []
+        worth = self._values(ctx, e.to)
+        if e.damage:
+            return self._ping(ctx, top, e, cands, theirs, worth)
+        floor = HOLDS_US if e.again and any(str(p.id) in {str(choice_key(c)) for c in ctx.choices} for p in ctx.view.me.battlefield) else SEEN
+        c = max(cands, key=lambda c: (worth.get(str(choice_key(c)), 0.0), _name(c)))
+        v = worth.get(str(choice_key(c)), 0.0)
+        if v < floor:
+            return []                               # nothing here is close to winning: the general value decides
+        o, _p = theirs[str(choice_key(c))]
+        return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): it slows their win the most "
+                         f"(danger {v:.2f})", purpose=AIM, csi_level=2, danger=round(v, 3))]
+
+    def _ping(self, ctx: Any, top: dict, e: Effect, cands: list, theirs: dict, worth: dict[str, float]) -> list[Recommendation]:
+        """Damage counts by whether its target can die: what it has taken from us this turn, what is on the stack to come,
+        and the chance the trigger comes again."""
+        mem = ctx.memory.__dict__
+        turn, dealt, times, seq = mem.get("csi_damage") or (None, {}, 0, None)
+        if turn != ctx.view.turn:
+            dealt, times, seq = {}, 0, None
+        waiting = [it for it in ctx.view.stack or [] if _ours_item(ctx, it) and it.get("ability_text") == top.get("ability_text")
+                   and not it.get("targets")] if e.again else [top]
+        more = 0.0 if not e.again else PING_RUN if times >= 2 else PING_MORE
+
+        def value(c: dict) -> tuple[float, int]:
+            _o, p = theirs[str(choice_key(c))]
+            left = int(p.toughness or 0) - dealt.get(str(p.id), 0)
+            if not p.is_creature or left <= 0:
+                return 0.0, 0
+            hits = math.ceil(left / e.damage)
+            return worth.get(str(p.id), 0.0) * more ** max(0, hits - max(1, len(waiting))), hits
+
+        c = max(cands, key=lambda c: (value(c)[0], _name(c)))
+        v, hits = value(c)
+        if v < SEEN / 3:
+            return []
+        key, now = str(choice_key(c)), getattr(ctx.req, "seq", None)
+        if now is None or now != seq:                # the same prompt asked twice is one hit
+            dealt = {**dealt, key: dealt.get(key, 0) + e.damage}
+            mem["csi_damage"] = (ctx.view.turn, dealt, times + 1, now)
+        o, _p = theirs[key]
+        return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): {hits} hit(s) to go, "
+                         f"danger {worth.get(key, 0.0):.2f}", purpose=AIM, csi_level=2, danger=round(v, 3))]
+
+    def small_target_vetoes(self, ctx: Context, recs: list[Recommendation], kind: str) -> list[Recommendation]:
+        """An instant answer waits when nothing it can hit is worth it. A play a line of ours or the defence asks for is not held."""
+        if self.player.goldfish or kind != "priority":
+            return []
+        from ..arbiter import level_of
+        out, cache = [], {}
+        for c in ctx.choices:
+            name = _name(c)
+            if c.get("action") not in ("cast", "activate") or not name:
+                continue
+            key = choice_key(c)
+            asks = [r for r in recs if str(r.action.get("choice")) == str(key) and r.score > 0]
+            if not asks or any(level_of(r) <= 5 for r in asks):
+                continue
+            if c["action"] == "activate" and not any("hannel" in str(a) for a in c.get("playable_abilities") or []):
+                continue
+            e = card_effect(name, ctx.catalogue, hand=True)
+            if e is None or "overload" in self._rules(ctx, name) and ctx.view.available_mana() >= 7:
+                continue
+            if any("counter target" in r for r in [self._rules(ctx, name)]) and any(not _ours_item(ctx, it) for it in ctx.view.stack or []):
+                continue                            # it may be meant for the stack
+            if e.to not in cache:
+                cache[e.to] = self._values(ctx, e.to)
+            best = max(((cache[e.to].get(str(p.id), 0.0), p.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)),
+                       default=(0.0, "nothing"))
+            if best[0] < WORTH:
+                out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: the most it can hit is {best[1]} (danger {best[0]:.2f})",
+                                    purpose="keep an answer", csi_level=4))
+        return out
+
+    @staticmethod
+    def _rules(ctx: Any, name: str) -> str:
+        return " | ".join(clean(tuple(((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or ())))

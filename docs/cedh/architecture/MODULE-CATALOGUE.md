@@ -194,6 +194,16 @@ Notation: `N` = creatures we control; `S` = Squirrels; `X` = a chosen announced 
 
 ---
 
+## Interaction: reading a card by what it does
+
+Not resource modules, but the same idea for opponents' cards and our answers (`commander_lab/agents/csi/interact/`):
+
+* **`lines.read(rules)`**: a permanent's jobs in a winning line (blinks for mana, untaps as it enters, multiplies mana, lets creatures use
+  their abilities at once ...), its repeatable search (cost, colours, what it finds), its repeatable look at the library, its mana.
+* **`lines.lines(catalogue)`**: the lines of `data/cedh/lines.toml` and `data/csi/rogthras-lines.toml` as slots; a slot takes the named
+  card or one that does its job.
+* **`aim.effect_of(text)`**: what a line of rules text does to an opposing permanent (gone, back in hand, ours, damage) and what it may hit.
+
 ## Observed duplications and conflicts (inventory, for the architecture audit)
 
 * **Four tutor tables** (rogthras-lines.toml, kinnan.py tuples, `model._tutor`, `sisay_dev` behaviour 3), four payment helpers (`model.pay`, `rogthras.pay`, `sisay_convert._pay`, `competitive/combo.pool_mana_plan`), two draw-the-deck loops (`_kinnan_step`, `rogthras.draw_deck`), three repeat-untap loops (M6).

@@ -4,6 +4,7 @@
   lines.py     the known winning lines as slots, and which card fills one by its rules text
   clock.py     how many turns each opponent is from winning, and which permanent makes it so
   answers.py   stopping an opposing win, and where an answer of ours is aimed
+  aim.py       our removal, bounce, theft and damage at what slows the nearest win the most, or kept for it
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   hold.py      keeping an answer payable, and answers not worth what they cost
 
@@ -18,6 +19,7 @@ from typing import Any
 
 from ..port import NoInteraction
 from . import clock
+from .aim import Aiming
 from .answers import Answers, answer_options
 from .hold import Holding
 from .protect import Protection
@@ -25,11 +27,13 @@ from .protect import Protection
 PART = "interact"
 
 
-class Interaction(Answers, Protection, Holding, NoInteraction):
+class Interaction(Answers, Aiming, Protection, Holding, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):
         self.player = player
+        self._clock: tuple[Any, list[dict]] = (None, [])      # the board last read and its clocks
+        self._worth: tuple[Any, dict[str, float]] = (None, {})     # and what each permanent's loss is worth (aim.py)
 
     def rec(self, action: dict[str, Any], score: float, reason: str, **features: Any):
         return self.player.csi.rec(action, score, reason, part=PART, **features)
@@ -39,11 +43,20 @@ class Interaction(Answers, Protection, Holding, NoInteraction):
         return {str(o.get("name")): tuple(str(o.get("commander") or "").split(" + "))
                 for o in getattr(getattr(self.player, "info", None), "opponents", None) or []}
 
+    @staticmethod
+    def board_key(v: Any) -> tuple:
+        """What the clock reads of the table: the same key, the same reading."""
+        return tuple((p.name, p.hand_size, tuple(p.commanders), tuple(str(g.get("name")) for g in p.graveyard or [] if isinstance(g, dict)),
+                      tuple((x.id, x.name, x.power, x.toughness, len(x.rules or ())) for x in p.battlefield)) for p in [v.me, *v.opponents])
+
     def read_clock(self, ctx: Any) -> list[dict]:
         if self.player.goldfish:
             return []
         try:
-            return [c.record() for c in clock.clocks(ctx.view, ctx.catalogue, self.commanders())]
+            v, seen = ctx.view, self.board_key(ctx.view)
+            if seen != self._clock[0]:
+                self._clock = (seen, [c.record() for c in clock.clocks(v, ctx.catalogue, self.commanders())])
+            return self._clock[1]
         except Exception as e:  # noqa: BLE001 - a reading never costs a decision
             ctx.memory.unsupported[f"clock_error:{type(e).__name__}"] += 1
             return []

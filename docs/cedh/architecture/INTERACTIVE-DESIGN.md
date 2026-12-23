@@ -8,10 +8,40 @@ master controller that balances which aspect is in charge at any point.
 
 ## Today
 
-Interaction is not separate. The reference advisers score counters and removal in the same pool as development, and
-`csi/arbiter.py` settles it by level. `csi/interaction.py` is imported by `goldfish.py`, `player.py`, `specialist.py`,
-`strategy.py` and `turnplan.py`. Goldfish mode loads fewer components, then vetoes what still gets through
-(`goldfish.py`).
+* `csi/controller.py` takes every recommendation, gives each part's best action as a proposal and picks one, in the order of
+  precedence of `csi/arbiter.py`: a committed line's step, a win or the answer to an opposing win, a verified win, what protects a
+  line, progress, the rest. Each decision's record (`plan["controller"]`) holds every proposal and why the others were not taken.
+* The interaction part is the package `csi/interact/`. The other parts reach it only through the questions of `csi/port.py`, whose
+  default answers are "nothing" (`tests/test_interact_separate.py`).
+* The reference advisers' interaction (stack, removal, targeting) still scores beside ours at the lowest level. It is switched off
+  group by group as ours takes over; aiming is ours where the clock names a target.
+
+| Module | Does |
+|---|---|
+| `lines.py` | the known winning lines of both tables as slots, and which card fills a slot by its rules text |
+| `clock.py` | how many turns each opponent is from winning, and what the loss of each permanent costs them |
+| `aim.py` | where our removal, bounce, theft and damage go, and an instant answer kept while nothing it can hit matters |
+| `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
+| `answers.py` | which card stops a win, and its target |
+| `protect.py`, `hold.py` | protecting our win; answers kept payable |
+
+**The clock.** For every line of an opponent's colours: what is missing, and whether it comes from the command zone, from a permanent
+that searches the library again and again, or has to be found with a hand of that size. The answer is in turns after their next one;
+below 0 the line is in play. `pressure` adds the lines up, a turn further off weighing half, and a permanent's `danger` is the pressure
+that goes with it. So Sisay with five mana counts before any piece shows. It reads only what everyone sees. Every interactive decision's
+record holds it (`plan["controller"]["clock"]`). `scripts/threat_clock.py` measures it on recorded games.
+
+**Aim.** A win named by the strategy, an artifact lock or a shield names the target first. Otherwise the answer goes to the permanent
+with the greatest danger for what it does: a bounced artifact that makes mana only costs its price again, a stolen commander does not
+come back, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.
+An instant or a channelled land waits when nothing it can hit is worth it (`aim.WORTH`), unless a line of ours or the defence asks.
+
+On round 13 (12 interactive games) and one older game the clock said "about to win" before the winning turn in 10 of 13 and was wrong
+12 of the 29 times it said so; the score in `threats.py` (0.5 and over): 6 of 13, wrong 41 of 51. The numbers in it were set on
+these same games: they need new ones.
+
+What it does not see: cards an opponent has shown and still holds, tax on commanders already recast, and a win from the hand
+(Thassa's Oracle with Demonic Consultation shows as a waiting time only). When to answer still goes by `threats.py`.
 
 ## Target
 
