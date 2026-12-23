@@ -1148,7 +1148,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return veto + _upkeep_veto(spec, ctx, b)       # also in response to our own tutor (0db7 row 67)
     if not view.is_main_phase or view.stack:
         return veto + (sis_ahead.own_stack(spec, ctx) if not set(LOOP) <= names else [])
-    out = list(veto) + failed_guard(spec, ctx) + sis_ahead.hold_mox(spec, ctx) + search_guard(spec, ctx, b) + ping_guard(spec, ctx)
+    out = list(veto) + failed_guard(spec, ctx, b) + sis_ahead.hold_mox(spec, ctx) + search_guard(spec, ctx, b) + ping_guard(spec, ctx)
     extra = {"convert": b.conv_why} if b.conv_why else {}
     rec = _recover_doom(spec, ctx, b)
     if rec:
@@ -1470,14 +1470,17 @@ def search_guard(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
     return _no_plan_veto(spec, c, "any target")
 
 
-def failed_guard(spec: Any, ctx: Context) -> list[Recommendation]:
+def failed_guard(spec: Any, ctx: Context, b: Board | None = None) -> list[Recommendation]:
     """Sisay's search was undone this turn (no target prompt came): not again before the next turn. tr-r10b seen-02 rows
-    201-218 activated it four times in one turn without the mana for it."""
-    c = _choice(ctx, SISAY, cast=False)
-    if c is None or (ctx.memory.__dict__.get(MEM) or {}).get("failed_turn") != ctx.view.turn:
+    201-218 activated it four times in one turn without the mana for it. An exact payment that has not failed is another try and
+    stays open (tr-r15b fresh-02 row 85: the third one went through in round 15)."""
+    c, mem = _choice(ctx, SISAY, cast=False), ctx.memory.__dict__.get(MEM) or {}
+    if c is None or mem.get("failed_turn") != ctx.view.turn:
         return []
+    payment = search_payment(ctx, b) if b is not None else None
+    another = payment is not None and not _failed(mem, payment[0])
     return [spec.rec({"choice": choice_key(c)}, -200.0, "sisay dev: Sisay's search was undone this turn: not tried again", csi_level=3,
-                     any_payment=True)]
+                     any_payment=not another)]
 
 
 def ping_guard(spec: Any, ctx: Context) -> list[Recommendation]:

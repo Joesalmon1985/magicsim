@@ -143,6 +143,19 @@ def test_a_search_that_was_undone_is_not_tried_again_this_turn():
     assert sd.failed_guard(spec, ctx) == []
 
 
+@pytest.mark.parametrize("pays, closed", [(None, True), ("p1,p2", True), ("p2,p1", True), ("p1,p3", False)])
+def test_an_undone_search_may_be_paid_another_way(monkeypatch, pays, closed):
+    """tr-r15b fresh-02 Sisay 85: one undone payment closed the search for the turn and Emiel was cast; round 15 won on the third try."""
+    from types import SimpleNamespace as NS
+
+    from commander_lab.agents.csi import sisay_dev as sd
+    monkeypatch.setattr(sd, "search_payment", lambda ctx, b: None if pays is None else (pays, []))
+    ctx = NS(choices=[{"id": "p10", "name": sd.SISAY, "action": "activate", "playable_abilities": ["Search your library for a card"]}],
+             memory=NS(**{sd.MEM: {"failed_turn": 7, "bad_plans": ["p1,p2"]}}), view=NS(turn=7))
+    (veto, score, every), = sd.failed_guard(NS(rec=lambda action, score, why, **k: (action, score, k["any_payment"])), ctx, object())
+    assert veto == {"choice": "p10"} and score < 0 and every is closed
+
+
 def test_the_source_that_asks_for_a_colour_is_tapped_last(monkeypatch):
     """tr-r11b fresh-01 row 21: Starting Town, then Otawara, for {1}{R}: the Town's mana paid the {1}, blue did not pay the
     {R} and the cast was undone. Our own payments name the one-colour source first."""
