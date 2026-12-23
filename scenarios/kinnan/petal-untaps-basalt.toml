@@ -1,0 +1,12 @@
+id = "petal-untaps-basalt"
+line = "basalt_kinnan"
+level = 0
+expect = "win"
+own_turns = 1
+note = "tr-r13b ia-fresh-06 T6: Lotus Petal makes four mana beside Kinnan and Nyxbloom Ancient; the engine counts one and does not list Basalt's untap"
+
+[position.Kinnan]
+hand = ["Imposter Mech"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Nyxbloom Ancient", "Stonework Packbeast", "Prophet of Distortion", "Lotus Petal"]
+tapped = ["Basalt Monolith"]
+life = 36
