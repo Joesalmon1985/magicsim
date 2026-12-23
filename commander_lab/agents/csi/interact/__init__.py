@@ -3,6 +3,7 @@
   threats.py   reads the threats (public information only): the stack, each board, the combat, who can respond
   lines.py     the known winning lines as slots, and which card fills one by its rules text
   clock.py     how many turns each opponent is from winning, and which permanent makes it so
+  seen.py      what an opponent has shown: a searched card still held, a commander cast before
   answers.py   stopping an opposing win, and where an answer of ours is aimed
   resolve.py   what a spell on the stack is worth to its caster when it resolves
   counters.py  which of those spells is worth an answer of ours, and which answer
@@ -22,6 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..port import NoInteraction
+from ..stackread import handled
 from . import clock
 from .aim import Aiming
 from .answers import Answers, answer_options
@@ -30,6 +32,7 @@ from .fetch import Fetching
 from .hold import Holding
 from .locks import Locks
 from .protect import Protection
+from .seen import Ledger, Shown
 
 PART = "interact"
 
@@ -40,6 +43,7 @@ class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, Fetch
     def __init__(self, player: Any):
         self.player = player
         self._clock: tuple[Any, list[dict]] = (None, [])      # the board last read and its clocks
+        self.ledger = Ledger()                                # the spells this seat has seen in this game
         self._worth: tuple[Any, dict[str, float]] = (None, {})     # and what each permanent's loss is worth (aim.py)
 
     def rec(self, action: dict[str, Any], score: float, reason: str, **features: Any):
@@ -56,13 +60,22 @@ class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, Fetch
         return tuple((p.name, p.hand_size, tuple(p.commanders), tuple(str(g.get("name")) for g in p.graveyard or [] if isinstance(g, dict)),
                       tuple((x.id, x.name, x.power, x.toughness, len(x.rules or ())) for x in p.battlefield)) for p in [v.me, *v.opponents])
 
+    def shown(self, ctx: Any) -> dict[str, Shown]:
+        """What each opponent's spells so far have told us."""
+        self.ledger.note(ctx.view, handled)
+        return self.ledger.shown(int(ctx.view.turn or 0), ctx.catalogue)
+
+    def table_key(self, ctx: Any) -> tuple:
+        self.ledger.note(ctx.view, handled)
+        return self.board_key(ctx.view), ctx.view.turn, self.ledger.key()
+
     def read_clock(self, ctx: Any) -> list[dict]:
         if self.player.goldfish:
             return []
         try:
-            v, seen = ctx.view, self.board_key(ctx.view)
+            v, seen = ctx.view, self.table_key(ctx)
             if seen != self._clock[0]:
-                self._clock = (seen, [c.record() for c in clock.clocks(v, ctx.catalogue, self.commanders())])
+                self._clock = (seen, [c.record() for c in clock.clocks(v, ctx.catalogue, self.commanders(), self.shown(ctx))])
             return self._clock[1]
         except Exception as e:  # noqa: BLE001 - a reading never costs a decision
             ctx.memory.unsupported[f"clock_error:{type(e).__name__}"] += 1

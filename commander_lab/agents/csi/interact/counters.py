@@ -68,7 +68,7 @@ class Countering:
             elif not stops_spells(name) or name in COUNTER_BODIES:
                 opp = next((o for o in v.opponents if o.name == (it.get("controller") or it.get("owner"))), None)
                 if opp is not None:
-                    w = worth(opp, name, cat, self.commanders().get(opp.name, ()), locked=locked)
+                    w = worth(opp, name, cat, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name))
                     out.append(Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns))
         return sorted(out, key=lambda c: (-c.gain, str(c.item.get("name"))))
 

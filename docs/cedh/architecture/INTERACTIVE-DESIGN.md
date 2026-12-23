@@ -26,6 +26,7 @@ master controller that balances which aspect is in charge at any point.
 | `counters.py` | which of those spells is worth an answer, and which answer |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `locks.py` | what a lock on the table costs a spell of ours |
+| `seen.py` | what an opponent's spells have shown: a searched card still held, a commander cast before |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
 | `answers.py` | which card stops a win, and its target |
 | `protect.py`, `hold.py` | protecting our win; answers kept payable |
@@ -36,6 +37,13 @@ below 0 the line is in play. `pressure` adds the lines up, a turn further off we
 that goes with it. So Sisay with five mana counts before any piece shows. It reads only what everyone sees. Every interactive decision's
 record holds it (`plan["controller"]["clock"]`). `scripts/threat_clock.py` measures it on recorded games.
 
+It also reads what was shown and what else a board can do. A card an opponent searched for is in the hand until one the search could
+have found is cast (`seen.py`; a round later it counts as unknown again), at half the wait of an unknown card, since it may be an
+answer. A spell with flashback or harmonize counts while its mana is there. A permanent that untaps others gives their mana once more,
+abilities made cheaper cost less, and a commander seen cast before costs its tax. Underworld Breach in the graveyard does not bring
+itself back. `turns` says when a win may come; `rank`, all lines together, says who is the most dangerous. An endless engine in play
+ranks as one that still has to find its outlet: Kinnan with Basalt Monolith stood through 33 looks without a win and 8 with one.
+
 **Aim.** A win named by the strategy, an artifact lock or a shield names the target first. Otherwise the answer goes to the permanent
 with the greatest danger for what it does: a bounced artifact that makes mana only costs its price again, a stolen commander does not
 come back, a Mana Vault back in hand is mana for them, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.
@@ -45,6 +53,8 @@ An instant or a channelled land waits when nothing it can hit is worth it (`aim.
 On round 13 (12 interactive games) and one older game the clock said "about to win" before the winning turn in 10 of 13 and was wrong
 12 of the 29 times it said so; the score in `threats.py` (0.5 and over): 6 of 13, wrong 41 of 51. The numbers in it were set on
 these same games. On round 14, the first games it had not seen: 5 of 12, wrong 12 of 21 times; the score 8 of 12, wrong 38 of 52.
+With what was shown added, set on rounds 12 and 13 only: 7 of 12 on round 14, wrong 14 of 25; the winner ranked first among the four
+seats in 6 of 12 at the last look and in 7 a round earlier (5 and 6 before; the score 6 and 5). Adding the score to the clock ranked worse.
 
 **One answer to one threat.** `stackread.open_threats` names the opposing spells aimed at a spell of ours that no answer of ours
 stands against; an answer that is itself countered does not stand. Only those are answered, a win under way with free answers

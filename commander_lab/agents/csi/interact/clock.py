@@ -6,13 +6,14 @@ permanent that searches the library again and again, or found with a hand of tha
 So a commander that fetches the missing pieces is a threat before any piece shows.
 
 ``turns`` counts from the opponent's next turn (or the one they are in): 0 is a win in it, below 0 the line is in play.
-``pressure`` adds up all the lines, a line one turn further off weighing half. A permanent's ``danger`` is the pressure that goes
+``pressure`` adds up all the lines, a line one turn further off weighing half; ``rank`` is that sum for comparing opponents, ``turns``
+says when. A permanent's ``danger`` is the pressure that goes
 when it does: the same sum without it.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ...competitive.plans import deck_of
@@ -25,6 +26,7 @@ FIND_COST = 2               # mana of the tutor or the draw that finds a piece i
 OUTLET = 0.3                # an endless engine still needs something to win with
 OTHER_DECK = 1.5            # a line these commanders are not known for, while a piece of it is still to be found
 RECAST = 2                  # what a commander costs more the next time
+HELD = 0.5                  # of the wait for an unknown card: one the seat has searched for, which may be another piece or an answer
 JUST_MANA = 0.5             # the weight of a permanent that only makes mana: another source takes its place
 NEAR = 1.0                  # turns: below it the opponent is about to win
 
@@ -51,10 +53,11 @@ class Clock:
     missing: tuple[str, ...]
     why: str
     pressure: float
+    rank: float = 0.0                # the same sum with an endless engine in play counted as one that still has to find its outlet
 
     def record(self) -> dict[str, Any]:
         return {"seat": self.opponent, "turns": round(self.turns, 1), "line": self.line, "missing": list(self.missing),
-                "pressure": round(self.pressure, 3), "why": self.why}
+                "pressure": round(self.pressure, 3), "rank": round(self.rank, 3), "why": self.why}
 
 
 @dataclass
@@ -91,8 +94,10 @@ def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
                  "Artifact" in (c.get("types") or []), bool(getattr(p, "is_creature", False)), bool(getattr(p, "is_land", False)))
 
 
-def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = ()) -> Seat:
-    """``commanders``: the seat's commanders as announced before the game (the board lists only those in the command zone)."""
+def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: Any = None) -> Seat:
+    """``commanders``: the seat's commanders as announced before the game (the board lists only those in the command zone);
+    ``shown``: what its spells so far have told us (seen.Shown)."""
+    from .resolve import from_graveyard
     names = {*commanders, *(opp.commanders or [])}
     pieces = [_piece(p, names, catalogue) for p in opp.battlefield]
     here = {p.name for p in pieces}
@@ -103,10 +108,11 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = ()) -> Seat:
         colours |= set(c.get("color_identity") or [])
         if n not in here:
             power = int(c.get("power") or 0) if str(c.get("power") or "0").isdigit() else 0
-            zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c), True, False, True))
-    return Seat(opp.name, pieces, zone, frozenset(str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)),
+            zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c) + RECAST * (shown.casts.get(n, 0) if shown else 0), True, False, True))
+    seat = Seat(opp.name, pieces, zone, frozenset(str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)),
                 int(opp.hand_size or 0), int(opp.library_size or 0), frozenset(colours),
                 next((d for d in map(deck_of, sorted(names | {p.name for p in pieces if p.commander})) if d), ""))
+    return replace(seat, found=tuple((replace(w, sure=False), False) for w in (shown.held if shown else ())) + from_graveyard(seat, catalogue))
 
 
 def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
@@ -116,11 +122,11 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
         return seat
     rest = [x for x in seat.pieces if x is not p]
     if to == TAKEN:
-        return Seat(seat.name, rest, seat.command, seat.graveyard, seat.hand, seat.library, seat.colours, seat.deck, seat.known)
+        return replace(seat, pieces=rest)
     if p.commander:
         power = 2 if p.card.fetch and p.card.fetch.below_power else p.power      # its size came from the board
         back = Piece("", p.name, p.card, min(p.power, power), p.mana_value + (RECAST if to == GONE else 0), True, p.artifact, p.creature)
-        return Seat(seat.name, rest, seat.command + [back], seat.graveyard, seat.hand, seat.library, seat.colours, seat.deck, seat.known)
+        return replace(seat, pieces=rest, command=seat.command + [back])
     known = seat.known | {p.name} if to == HAND else seat.known
     yard = seat.graveyard if to == HAND else seat.graveyard | {p.name}
     debt = 0
@@ -129,7 +135,7 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
         # untap by itself (Mana Vault) comes back untapped
         rest.append(Piece("", "", Card(frozenset(), output=p.card.output)))
         debt = p.mana_value
-    return Seat(seat.name, rest, seat.command, yard, seat.hand + (to == HAND), seat.library, seat.colours, seat.deck, known, debt)
+    return replace(seat, pieces=rest, graveyard=yard, hand=seat.hand + (to == HAND), known=known, debt=debt)
 
 
 def mana(seat: Seat) -> float:
@@ -138,8 +144,8 @@ def mana(seat: Seat) -> float:
     power = max([p.power for p in seat.pieces if p.creature] or [0])
     more = any("multiplies mana" in p.card.jobs for p in seat.pieces)
     triple = any("triples mana" in p.card.jobs for p in seat.pieces)
-    dorks = any("creatures make mana" in p.card.jobs for p in seat.pieces)
-    total = 0.0
+    dorks = any(j in p.card.jobs for p in seat.pieces for j in ("creatures make mana", "creatures untap a land"))
+    total, each = 0.0, []
     for p in seat.pieces:
         out = p.card.output
         n = {"creatures": creatures, "colours": min(len(seat.colours), 3), "power": power}.get(out, int(out) if out.isdigit() else 0)
@@ -149,6 +155,13 @@ def mana(seat: Seat) -> float:
             continue
         n = n * 3 if triple else n + 1 if more and not p.land else n
         total += n / 2 if p.card.burst else n
+        each.append((n, p))
+    for u in seat.pieces:                               # one that untaps others: their mana once more, less its own price
+        if u.card.again is not None:
+            price, many, kinds = u.card.again
+            best = sorted((n for n, p in each if p is not u and ("permanent" in kinds or p.land and "land" in kinds
+                                                                 or p.creature and "creature" in kinds or p.artifact and "artifact" in kinds)), reverse=True)
+            total += max(0.0, sum(best[:many]) - price)
     return max(1.0, total + 1 - seat.debt)
 
 
@@ -170,6 +183,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         return (-1.0 if not locked or not any(p.artifact for p in seat.pieces if p.id in used) else 1.0), (), "in play"
     fetchers = [p for p in seat.pieces + seat.command if p.card.fetch]
     diggers = [p for p in seat.pieces + seat.command if p.card.dig]
+    less = sum(p.card.cheaper for p in seat.pieces)
     cost, wait, how, unknown, fetched = 0.0, 0.0, [], 0, []
     fetcher = None
     searched = list(seat.found)
@@ -180,7 +194,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             how.append(f"{s.name} from the command zone")
             continue
         held = next((n for n in sorted(seat.known) if s.fits(n, _card(n, catalogue))), None)
-        if held is not None or ln.from_graveyard and s.name in seat.graveyard:
+        if held is not None or ln.from_graveyard and s.name in seat.graveyard and "escape" not in _card(s.name, catalogue).jobs:
             if held is None or not seat.debt:           # (the debt is its price, already taken from the mana)
                 cost += _mv(catalogue.get(held or s.name) if catalogue is not None else None)
             continue
@@ -200,7 +214,9 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             searched.remove(hit[:2])
             if seat.deck and ln.deck != seat.deck:
                 wait += OTHER_DECK
-            cost += 0 if hit[1] else _mv(hit[2])
+            cost += hit[0].cost + (0 if hit[1] else _mv(hit[2]))
+            if not hit[0].sure:
+                wait += HELD * WAIT * HAND_MISS ** seat.hand
             how.append(f"{s.name} searched for")
             continue
         unknown += 1
@@ -210,7 +226,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         times = len(fetched)
         if f.below_power:                               # it grows with what it fetches
             times += max(0, max(fetched) + 1 - fetcher.power - (len(fetched) - 1))
-        cost += times * f.mana
+        cost += times * (max(1, f.mana - less) if fetcher.creature else f.mana)
         if f.once_a_turn:
             wait += times - 1
         if fetcher in seat.command:
@@ -219,6 +235,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         seen = float(seat.hand)
         for d in diggers:
             n, k = d.card.dig
+            n = max(1, n - less) if d.creature else n
             spare = m - (d.mana_value if d in seat.command else 0)
             seen += k * int(max(0.0, spare) // n) * 0.5
         w = WAIT * HAND_MISS ** seen
@@ -236,17 +253,18 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
 def read_seat(seat: Seat, catalogue: Any, locked: bool = False) -> Clock:
     """The seat's clock: its closest line and the pressure of them all."""
     m = mana(seat)
-    best, total = None, 0.0
+    best, total, rank = None, 0.0, 0.0
     for ln in lines(catalogue):
         r = _line(seat, ln, m, catalogue, locked)
         if r is None:
             continue
         total += 2.0 ** -r[0]
+        rank += 2.0 ** -(max(0.0, r[0]) if ln.outcome != "win" else r[0])
         if best is None or (r[0], ln.id) < (best[0], best[3]):
             best = (r[0], r[1], r[2], ln.id)
     if best is None:
         return Clock(seat.name, 9.0, "", (), "no known line in these colours", 0.0)
-    return Clock(seat.name, best[0], best[3], best[1], f"{best[2]}; {m:g} mana", total)
+    return Clock(seat.name, best[0], best[3], best[1], f"{best[2]}; {m:g} mana", total, rank)
 
 
 def _locked(view: Any) -> bool:
@@ -254,21 +272,23 @@ def _locked(view: Any) -> bool:
                for pl in [view.me, *view.opponents] for p in pl.battlefield)
 
 
-def clocks(view: Any, catalogue: Any, commanders: dict[str, tuple[str, ...]] | None = None) -> list[Clock]:
-    """Every living opponent's clock, the closest to winning first."""
+def clocks(view: Any, catalogue: Any, commanders: dict[str, tuple[str, ...]] | None = None, shown: dict[str, Any] | None = None) -> list[Clock]:
+    """Every living opponent's clock, the most dangerous first."""
     locked = _locked(view)
-    out = [read_seat(seat_of(o, catalogue, (commanders or {}).get(o.name, ())), catalogue, locked) for o in view.opponents if getattr(o, "alive", True)]
-    return sorted(out, key=lambda c: (c.turns, -c.pressure, c.opponent))
+    out = [read_seat(seat_of(o, catalogue, (commanders or {}).get(o.name, ()), (shown or {}).get(o.name)), catalogue, locked)
+           for o in view.opponents if getattr(o, "alive", True)]
+    return sorted(out, key=lambda c: (-c.rank, c.turns, c.opponent))
 
 
-def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tuple[str, ...]] | None = None) -> dict[str, float]:
+def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tuple[str, ...]] | None = None,
+            shown: dict[str, Any] | None = None) -> dict[str, float]:
     """Permanent id -> the pressure that goes from its controller's lines when it leaves. ``to``: where it goes."""
     locked = _locked(view)
     out: dict[str, float] = {}
     for o in view.opponents:
         if not getattr(o, "alive", True):
             continue
-        seat = seat_of(o, catalogue, (commanders or {}).get(o.name, ()))
+        seat = seat_of(o, catalogue, (commanders or {}).get(o.name, ()), (shown or {}).get(o.name))
         base = read_seat(seat, catalogue, locked).pressure
         for p in seat.pieces:
             loss = base - read_seat(without(seat, p.id, to), catalogue, locked).pressure

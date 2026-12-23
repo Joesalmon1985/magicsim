@@ -199,12 +199,16 @@ Notation: `N` = creatures we control; `S` = Squirrels; `X` = a chosen announced 
 Not resource modules, but the same idea for opponents' cards and our answers (`commander_lab/agents/csi/interact/`):
 
 * **`lines.read(rules)`**: a permanent's jobs in a winning line (blinks for mana, untaps as it enters, multiplies mana, lets creatures use
-  their abilities at once ...), its repeatable search (cost, colours, what it finds), its repeatable look at the library, its mana.
+  their abilities at once ...), its repeatable search (cost, colours, what it finds), its repeatable look at the library, its mana,
+  what it untaps besides itself, and how much cheaper it makes creatures' abilities.
+* **`seen.Ledger`**: the opposing spells one seat saw in one game; `shown()` gives each opponent's searched cards still held and how
+  often each spell was cast.
 * **`lines.lines(catalogue)`**: the lines of `data/cedh/lines.toml` and `data/csi/rogthras-lines.toml` as slots; a slot takes the named
   card or one that does its job.
 * **`aim.effect_of(text)`**: what a line of rules text does to an opposing permanent (gone, back in hand, ours, damage) and what it may hit.
 * **`resolve.read_spell(rules)`**: the search a spell brings (its words, whether straight into play) and the cards it draws;
   `resolve.worth(player, spell, ...)` is what it adds to its caster's clock, for an opponent's spell and for one of ours.
+  `resolve.from_graveyard(seat)`: the searches and returns among the spells it can cast again from its graveyard.
 * **`win_search.unseen_stack(ctx)`**: something is on the stack that our view leaves out, because its owner has left the game;
   `coordinator.begin` puts `unseen_item()` on `ctx.view.stack` for it, a trigger of nobody that no part answers.
 

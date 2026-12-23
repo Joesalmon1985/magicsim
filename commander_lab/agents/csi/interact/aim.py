@@ -103,9 +103,9 @@ def may_hit(e: Effect, p: Any) -> bool:
     return any(t in e.kinds for t in types - {"land"})
 
 
-def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]]) -> dict[str, float]:
+def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]], shown: dict[str, Any] | None = None) -> dict[str, float]:
     """Permanent id -> what its loss is worth to us: the winning lines it slows, or the plays it stops us from making."""
-    out = clock.dangers(ctx.view, ctx.catalogue, to, commanders)
+    out = clock.dangers(ctx.view, ctx.catalogue, to, commanders, shown)
     for o in ctx.view.opponents:
         for p in o.battlefield:
             if STOPS.search(" | ".join(clean(tuple(p.rules or ())))):
@@ -115,9 +115,9 @@ def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]]) -> dict[st
 
 class Aiming:
     def _values(self, ctx: Any, to: str) -> dict[str, float]:
-        key = (to, self.board_key(ctx.view))
+        key = (to, self.table_key(ctx))
         if key != self._worth[0]:
-            self._worth = (key, values(ctx, to, self.commanders()))
+            self._worth = (key, values(ctx, to, self.commanders(), self.shown(ctx)))
         return self._worth[1]
 
     def aim(self, ctx: Context) -> list[Recommendation]:

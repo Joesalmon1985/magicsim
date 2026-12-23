@@ -2,7 +2,8 @@
 
 For every turn of every game it reads the board as an opponent of the player whose turn it is last saw it before that turn, and
 asks the clock how far each of the others is from winning. Then, against what happened: since how many of their own turns the
-winner had been named first, and how often a seat was said to be about to win and did not win in that turn or the next.
+winner had been named first, in how many games it was first among the
+opponents (alone) at the last look and a round earlier, as its turn before the winning one ended, and how often a seat was said to be about to win and did not win in that turn or the next.
 The score in use today (threats.board_threats) is measured the same way.
 
     python scripts/threat_clock.py "tr-r13-ia-*" [--show]
@@ -19,6 +20,19 @@ from types import SimpleNamespace as NS
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+
+def spells_of(game: Path) -> list[tuple]:
+    """(time, round, the seat that saw it, its stack) of every look at a stack with something on it."""
+    out = []
+    for f in sorted((game / "decisions").glob("seat*.jsonl")):
+        with f.open(encoding="utf-8") as h:
+            for line in h:
+                r = json.loads(line)
+                stack = (r.get("observation") or {}).get("stack")
+                if stack:
+                    out.append((r["ts"], r.get("turn"), r["player"], stack))
+    return sorted(out, key=lambda x: x[0])
 
 
 def turns_of(game: Path):
@@ -38,30 +52,50 @@ def turns_of(game: Path):
 
 def measure(game: Path, show: bool):
     from commander_lab.agents.csi.interact.clock import NEAR, clocks
+    from commander_lab.agents.csi.interact.seen import Ledger
     from commander_lab.agents.csi.interact.threats import board_threats
     from commander_lab.agents.generalist.view import build_view
+    from commander_lab.agents.csi.stackread import handled
     meta = json.loads((game / "game.json").read_text(encoding="utf-8"))
     winner = meta.get("winner")
     commanders = {s["name"]: tuple(s["commander"].split(" + ")) for s in meta["seats"]}
-    rows, last = [], {}
-    for t, who, obs in turns_of(game):
-        known = [(ts, n, o) for n, (ts, o) in last.items() if n != who]
-        last.update(obs)
+    rows, last, looks, turns = [], {}, spells_of(game), turns_of(game)
+    mine = [i for i, (_t, who, _obs) in enumerate(turns) if who == winner]
+    before = mine[-2] + 1 if len(mine) > 1 else None
+
+    def look(turn: int, target: str):
+        """The clocks and the scores as the opponent of ``target`` who looked last saw them."""
+        known = [(ts, n, o) for n, (ts, o) in last.items() if n != target]
         if not known:
-            continue
-        _ts, me, seen = max(known, key=lambda k: k[0])
-        view = build_view(NS(observation=seen, player_name=me, turn=t, step="", active_player=who), CAT)
-        cl = clocks(view, CAT, commanders)
-        old = {x.opponent: x.score for x in board_threats(view, CAT)}
+            return [], {}
+        ts, me, seen = max(known, key=lambda k: k[0])
+        led = Ledger()                                                   # the spells this seat had been shown by then
+        for at, when, by, stack in looks:
+            if by == me and at <= ts:
+                led.note(NS(turn=when, me=NS(name=me), stack=stack), handled)
+        led.note(NS(turn=turn, me=NS(name=me), stack=[]), handled)
+        view = build_view(NS(observation=seen, player_name=me, turn=turn, step="", active_player=target), CAT)
+        return clocks(view, CAT, commanders, led.shown(turn, CAT)), {x.opponent: x.score for x in board_threats(view, CAT)}
+
+    def alone(old: dict, who: str) -> bool:
+        return who in old and all(s < old[who] for n, s in old.items() if n != who)
+
+    early = None
+    for i, (t, who, obs) in enumerate(turns):
+        if i == before:
+            cl, old = look(t, winner)
+            early = {"first": bool(cl) and cl[0].opponent == winner, "old_first": alone(old, winner)}
+        cl, old = look(t, who)
+        last.update(obs)
         mine = next((c for c in cl if c.opponent == who), None)
         if mine is None:
             continue
         rows.append({"turn": t, "who": who, "first": cl[0].opponent == who, "turns": mine.turns, "line": mine.line, "why": mine.why,
-                     "near": mine.turns < NEAR, "old": old.get(who, 0.0), "old_first": bool(old) and max(old, key=old.get) == who})
+                     "near": mine.turns < NEAR, "old": old.get(who, 0.0), "old_first": alone(old, who)})
         if show:
             print(f"  T{t:<3} {who:9} {'WINNER' if who == winner else '':6} {dict((c.opponent, round(c.turns, 1)) for c in cl)}"
                   f" old {old} | {mine.line}: {mine.why}"[:260])
-    return winner, rows
+    return winner, rows, early or {}
 
 
 def lead(rows: list[dict], winner: str, said) -> int:
@@ -83,7 +117,7 @@ def main() -> None:
     from commander_lab.catalogue import Catalogue
     CAT = Catalogue.load(ROOT / "data/catalogue/lab-decks-v1.json")
     tot = {"clock": [0, 0], "old": [0, 0]}
-    calls, wins = {"clock": 0, "old": 0}, 0
+    calls, wins, places = {"clock": 0, "old": 0}, 0, {"clock": [0, 0], "old": [0, 0]}
     for pat in a.runs:
         if "human" in pat:
             raise SystemExit("the human games are not read")
@@ -95,12 +129,15 @@ def main() -> None:
                 print(game.parent.name)
             if not json.loads((game / "game.json").read_text(encoding="utf-8")).get("winner"):
                 continue
-            winner, rows = measure(game, a.show)
+            winner, rows, early = measure(game, a.show)
             if not winner or not rows:
                 continue
             wins += 1
             own = {w: [r for r in rows if r["who"] == w] for w in {r["who"] for r in rows}}
             last = own.get(winner, [{}])[-1]
+            for kind, first in (("clock", "first"), ("old", "old_first")):
+                places[kind][0] += bool(last.get(first))
+                places[kind][1] += bool(early.get(first))
             out = []
             for kind, first, said in (("clock", "first", lambda r: r["near"]), ("old", "old_first", lambda r: r["old"] >= 0.5)):
                 cries = wrong = 0
@@ -116,7 +153,8 @@ def main() -> None:
             print(f"{game.parent.name:22} {winner:9} own turn {len(own.get(winner, [])):2} | " + " | ".join(out)
                   + f" | at the winning turn {last.get('turns', 9):.1f} ({last.get('line')})")
     for k in tot:
-        print(f"{k:5}: about to win before the winning turn in {calls[k]} of {wins}; said {tot[k][0]} times, wrong {tot[k][1]}")
+        print(f"{k:5}: about to win before the winning turn in {calls[k]} of {wins}; said {tot[k][0]} times, wrong {tot[k][1]};"
+              f" the winner ranked first at the last look in {places[k][0]}, a round earlier in {places[k][1]}")
 
 
 if __name__ == "__main__":

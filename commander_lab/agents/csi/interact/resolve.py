@@ -13,7 +13,7 @@ from functools import lru_cache
 from typing import Any
 
 from . import clock
-from .lines import WORDS, Card, clean, read
+from .lines import WORDS, Card, clean, mana_cost, read
 
 ANY = "a card"
 COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
@@ -27,14 +27,21 @@ NUMBERS = WORDS | {"a": 1, "six": 6, "seven": 7}
 
 @dataclass(frozen=True)
 class Search:
-    """A search of the library, once. ``what``: its words for the card; ``most``: the greatest mana value it can find."""
+    """A search, once. ``what``: its words for the card; ``most``: the greatest mana value it can find; ``cost``: mana it still
+    takes; ``among``: the cards it chooses from, where that is not the library; ``sure``: False where the card is already chosen and
+    may be another one."""
     what: str
     most: int = 99
+    cost: int = 0
+    among: frozenset[str] | None = None
+    sure: bool = True
 
     def finds(self, card: dict[str, Any] | None) -> bool:
         if not card:
             return False
         kinds = {t.lower() for t in card.get("types") or []}
+        if self.among is not None and (card.get("name") not in self.among or kinds & {"instant", "sorcery"}):
+            return False
         if "legendary" in self.what and "Legendary" not in (card.get("supertypes") or []):
             return False
         if int(card.get("mana_value") or 0) > self.most:
@@ -82,6 +89,27 @@ def read_spell(rules: tuple[str, ...], permanent: bool) -> Spell:
     return Spell(tuple(found), cards, refill)
 
 
+def from_graveyard(seat: clock.Seat, catalogue: Any) -> tuple[tuple[Search, bool], ...]:
+    """The searches and returns among the spells the seat can cast again from its graveyard with the mana it has."""
+    out: list[tuple[Search, bool]] = []
+    m = int(clock.mana(seat))
+    for name in sorted(seat.graveyard):
+        rules = tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ())
+        text = " | ".join(clean(rules))
+        k = re.search(r"\b(?:flashback|harmonize) ((?:\{[^}]+\})+)", text)
+        if not k:
+            continue
+        price, x = mana_cost(k.group(1))[0], "{x}" in k.group(1)
+        if price > m:
+            continue
+        out += [(replace(w, cost=price, most=m - price if x else w.most), free) for w, free in read_spell(rules, False).found]
+        b = re.search(r"return target (?:permanent|artifact|enchantment|creature) card with mana value (\d+) or less from your graveyard to the battlefield", text)
+        if b:
+            back = Search(re.sub(r"^return target | from your.*", "", b.group(0)).replace("permanent ", ""), int(b.group(1)), price, seat.graveyard)
+            out += [(back, True), (replace(back, cost=0), True)] if "cast from a graveyard, you may copy" in text else [(back, True)]
+    return tuple(out)
+
+
 def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     """The seat with the spell resolved."""
     card = (catalogue.get(name) if catalogue is not None else None) or {}
@@ -114,16 +142,16 @@ class Worth:
     line: str = ""
 
 
-def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False) -> Worth:
+def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False, shown: Any = None) -> Worth:
     """``player``: the caster as the view shows it; ``known``: the hand, where it is ours."""
-    seat = clock.seat_of(player, catalogue, commanders)
+    seat = clock.seat_of(player, catalogue, commanders, shown)
     if known:
         seat = replace(seat, known=known)
     no, there = clock.read_seat(stopped(seat, name), catalogue, locked), arrive(seat, name, catalogue)
     yes = clock.read_seat(there, catalogue, locked)
-    if any(w.brings_mana() for w, _free in there.found):         # a mana source instead of a piece, when that is nearer
+    if any(w.brings_mana() for w, _free in there.found[len(seat.found):]):         # a mana source instead of a piece, when that is nearer
         source = clock.Piece("stack:source", "a mana source", Card(frozenset(), output=str(SOURCE)), 0, 1, False, False, False, False)
-        yes = min(yes, clock.read_seat(replace(there, found=(), pieces=there.pieces + [source]), catalogue, locked), key=lambda c: (c.turns, -c.pressure))
+        yes = min(yes, clock.read_seat(replace(there, found=seat.found, pieces=there.pieces + [source]), catalogue, locked), key=lambda c: (c.turns, -c.pressure))
     gain = yes.pressure - no.pressure
     c = read(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
     if c.output and not c.jobs and not c.fetch and not c.dig and not yes.turns < 0 <= no.turns:

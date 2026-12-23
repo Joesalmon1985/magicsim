@@ -29,11 +29,11 @@ COUNTERED = 1.0                  # turns a countered piece costs its caster
 class Fetching:
     def _race(self, ctx: Any) -> list[tuple[Any, clock.Seat, clock.Clock]]:
         """Every opponent with their seat and clock, the first to win first."""
-        v, cat, com = ctx.view, ctx.catalogue, self.commanders()
+        v, cat, com, shown = ctx.view, ctx.catalogue, self.commanders(), self.shown(ctx)
         out = []
         for o in v.opponents:
             if getattr(o, "alive", True):
-                seat = clock.seat_of(o, cat, com.get(o.name, ()))
+                seat = clock.seat_of(o, cat, com.get(o.name, ()), shown.get(o.name))
                 out.append((o, seat, clock.read_seat(seat, cat, clock._locked(v))))
         return sorted(out, key=lambda x: (x[2].turns, x[0].name))
 

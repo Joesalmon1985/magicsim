@@ -81,6 +81,25 @@ class Card:
     dig: tuple[int, int] | None = None     # (mana, cards seen) of a repeatable look at the library
     output: str = ""                       # mana from one tap: a number, or "creatures", "colours", "power"
     burst: bool = False                    # the mana does not come back every turn
+    again: tuple[int, int, frozenset[str]] | None = None      # (mana, how many, kinds) of the others it untaps once a turn
+    cheaper: int = 0                       # what the abilities of its controller's creatures cost less
+
+
+KINDS = ("permanent", "land", "creature", "artifact")
+
+
+def _again(rules: tuple[str, ...]) -> tuple[int, int, frozenset[str]] | None:
+    """What a permanent untaps besides itself, by tapping or with a planeswalker's ability: one more use of those each turn."""
+    for cost, eff in activated(rules):
+        if "{t}" not in cost and not re.match(r"[+−-]?\d", cost) or "sacrifice" in cost:
+            continue
+        m = re.search(r"\buntap (?:up to )?(?:(one|two|three) )?(?:another |other )?target (?:legendary )?(permanent|land|creature|artifact)s?\b", eff)
+        if m:
+            return mana_cost(cost)[0], WORDS.get(m.group(1) or "one", 1), frozenset({m.group(2)})
+        if "untap the chosen permanents" in eff:
+            kinds = frozenset(k for k in KINDS if f"target {k}" in eff)
+            return mana_cost(cost)[0], len(kinds), kinds
+    return None
 
 
 def _output(rules: tuple[str, ...]) -> tuple[str, bool]:
@@ -145,10 +164,11 @@ def read(rules: tuple[str, ...]) -> Card:
         jobs.add("escape")
     if re.search(r"activated abilities of artifacts can't be activated", text):
         jobs.add("artifact lock")
+    less = re.search(r"activated abilities of creatures you control cost \{(\d)\} less", text)
     out, burst = _output(rules)
     if (out in ("creatures", "colours", "power") or out.isdigit() and int(out) >= 3) and "sacrifice" not in " ".join(c for c, _ in activated(rules)):
         jobs.add("taps for many")
-    return Card(frozenset(jobs), fetch, dig, out, burst)
+    return Card(frozenset(jobs), fetch, dig, out, burst, _again(rules), int(less.group(1)) if less else 0)
 
 
 @dataclass(frozen=True)
