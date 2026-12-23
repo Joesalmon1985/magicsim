@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from commander_lab.agents.csi import coordinator
-from commander_lab.agents.csi.interact.answers import payable_tax, price, tax_share
+from commander_lab.agents.csi.interact.answers import payable_tax, price, still_to_come, tax_share
 from commander_lab.agents.csi.interact.resolve import read_spell, worth
 from commander_lab.agents.csi.stackread import handled
 from commander_lab.agents.generalist.core import Recommendation
@@ -194,3 +194,26 @@ def test_a_trap_offered_without_its_mana_is_free(card, how):
     ctx.view.stack = [spell]
     ctx.cedh = NS(mana=NS(can_pay=lambda cost: False), statuses=[])
     assert [h for _c, _n, h in answer_options(ctx, spell, False)] == how
+
+
+# ---- what is still to come ------------------------------------------------------------------------------------------------
+def test_an_answer_waits_for_a_better_spell():
+    """tr-r15b ia-fresh-05 RogThras 41: the one free counterspell went to a Grim Monolith on turn 2 and none was left for the win. Over 74
+    games a seat that asks for this much stops the spell that wins more than ten times as often."""
+    def still(n, how="mana", wide=0):
+        return still_to_come(n, how, rules(n), wide)
+    assert still("Fierce Guardianship", "commander") == still("Flusterstorm") == 1.0 < still("Force of Will", "pitch")
+    assert still("Mental Misstep", "free") == still("Dispel") == still("Trickbind") == 0.5 < still("Spell Snare") < 1.0
+    assert still("Fierce Guardianship", "commander", wide=3) == 0.8                  # a hand full of them can afford more
+
+
+def test_it_does_not_wait_with_a_win_or_with_our_own_spell(monkeypatch):
+    """The Monolith that wins now, and the answer aimed at our line, are met at the old price; a tutor of the same size two turns off is not."""
+    now = {"Kinnan": KIN, "Sisay": LANDS[:1]}
+    assert choice(now, [item("Kinnan", "Basalt Monolith")], ["Fierce Guardianship"], monkey=monkeypatch)[0] == ["Fierce Guardianship"]
+    far = {"BlueFarm": [TYMNA, *LANDS[:3]], "Sisay": LANDS[:1]}
+    size = gain("BlueFarm", far["BlueFarm"], "Demonic Tutor")
+    yes, no, _ = choice(far, [item("BlueFarm", "Demonic Tutor")], ["Fierce Guardianship"], monkey=monkeypatch)
+    assert price("Fierce Guardianship", "commander", rules("Fierce Guardianship")) < size < 1.0 and yes == [] and no == ["Fierce Guardianship"]
+    stack = [item("Us", "Basalt Monolith"), item("Sisay", "Swan Song", ("Basalt Monolith", "p1"))]
+    assert choice({"Sisay": LANDS[:2]}, stack, ["Fierce Guardianship"], mine=KIN, monkey=monkeypatch)[0] == ["Fierce Guardianship"]

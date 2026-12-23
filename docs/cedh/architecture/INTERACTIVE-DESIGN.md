@@ -127,6 +127,11 @@ abilities for the turn. An instant that exiles a card from a graveyard waits for
 opponent's main phase when the clock says it wins this turn with the spells it can still cast, and does not with what is in play
 and on the stack (`moment.hush`). In 56 recorded turns with one of them at hand it fires in 3: one is the win it would have stopped.
 
+**What is still to come.** A spell that does not win this turn has to be worth more than the answer's price: 1.0 for one that hits nearly
+everything, 0.8 with four of them in the hand, 0.5 to 0.8 for a narrow one (`answers.still_to_come`). Read from every opposing spell of
+74 recorded games (rounds 13 to 15): a seat with one broad answer that takes the first spell worth 0.5 stops spells worth 0.85 on
+average and a winning one in 4 of 100 cases; at 1.0 it is 1.39 and 39 of 100. That count leaves out what a stopped spell changes later.
+
 **One spell a turn.** Deafening Silence taxes nothing: its price is the turn's one noncreature spell, which goes to the one that
 brings our win nearest. While a line of ours runs (`coordinator.live_step`) it is the line's own: an answer takes it only when a spell
 of ours or a piece is aimed at, or against a spell that wins as it resolves.

@@ -16,6 +16,10 @@ from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
 
 PRICE = 0.5                      # the pressure an answer of ours that hits nearly everything is worth
 NARROW = {"mv1": 0.15, "mv2": 0.2, "Instant": 0.3, "blue": 0.3}      # one that hits little finds few better targets later
+# what stopping a spell must bring before the answer goes to one that does not win this turn: with three opponents a better one comes. Read
+# from every opposing spell of 74 recorded games: a seat that waits for this much stops spells worth 1.4 on average, at PRICE 0.85
+STILL, STILL_NARROW = 1.0, {"mv1": 0.5, "Instant": 0.5, "mv2": 0.8, "blue": 0.8}
+MANY, STILL_MANY = 4, 0.8        # with that many such answers in the hand
 PITCHED = 0.25                   # each further card it takes from our hand
 LAND = 0.25                      # a land it returns to our hand: its mana now and a land drop later
 GIFT = 0.25                      # two Treasures for the caster (An Offer You Can't Refuse)
@@ -147,6 +151,14 @@ def price(name: str, how: str, rules: str = "") -> float:
     cards = 2 if "exile two blue cards" in rules else 1 if "exile a blue card" in rules else 0
     return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke")) + UPKEEP * (how == "pact") + LAND * (how == "land") + PITCHED * (how == "sacrifice" and name in COPIES) \
         + GIFT * ("its controller creates two treasure" in rules)
+
+
+def still_to_come(name: str, how: str, rules: str, wide: int) -> float:
+    """What a spell that does not win this turn has to be worth for this answer; ``wide``: the other answers in the hand that hit nearly
+    everything."""
+    kinds = COUNTERS.get(name) or COUNTER_BODIES.get(name) or ("Instant",)
+    narrow = [STILL_NARROW[k] for k in kinds if k in STILL_NARROW and not ("Sorcery" in kinds and k == "Instant")]
+    return (max(narrow) if narrow else STILL_MANY if wide + 1 >= MANY else STILL) + price(name, how, rules) - price(name, "")
 
 
 def payable_tax(ctx: Any, name: str, item: dict) -> bool:

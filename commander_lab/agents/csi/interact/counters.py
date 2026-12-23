@@ -18,7 +18,7 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from . import clock, tonight
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, STOP, answer_options, price, tax_share
+from .answers import DISRUPT, PRICE, STOP, answer_options, price, still_to_come, tax_share
 from .graves import PRICE as GRAVE
 from .hold import upkeep_payable
 from .lines import read
@@ -211,6 +211,8 @@ class Countering:
                 others = max((r["pressure"] for r in self.read_clock(ctx) if r["seat"] != caster), default=0.0)
                 cost = max(cost, LATER * others)
             cost *= self.later(ctx, cn, case)
+            if not case.ours and not case.finish and not (case.now and case.turns < 0):
+                cost = max(cost, still_to_come(cn, how, self._rules(ctx, cn), len(wide)) / tax_share(ctx, cn, case.item))
             if case.gain < cost:
                 continue
             name = str(case.item.get("name"))
