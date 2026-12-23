@@ -1,0 +1,9 @@
+line = "dack_token"
+level = 3
+expect = "win"
+own_turns = 2
+note = "Tainted Pact as a tutor: it goes on until it sees an outlet; the known cards lie above it"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Tainted Pact"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Tundra", "Scrubland"]
+library_top = ["Dispel", "Commandeer", "Lion's Eye Diamond"]

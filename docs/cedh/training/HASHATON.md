@@ -34,7 +34,7 @@ XMage: an opponent who has left still counts for Dack until our next turn begins
 | Lion's Eye Diamond | {0} | mana ability | Discards the whole hand; three mana of one colour pay the trigger. Works under split second. |
 | The Underworld Cookbook | {1}, then tap | instant | Discards one card. {4}: a creature card back to hand. |
 | Careful Study | {U} | sorcery | Draws two first: about 4% that a drawn card is Leveler or Oracle. |
-| Hand size at cleanup | none | our end step | Eight cards or more; the trigger still asks {2}{U}. Played when it comes up; not planned ahead. |
+| Hand size at cleanup | none | our cleanup step | Eight cards or more; the trigger still asks {2}{U}, paid in that step: a trigger there gives every player priority, and another cleanup follows (rule 514.3a; XMage's EndPhase does the same). Missed in round 16 (gf-seen-02, turn 5). Dack is now the discard when the search wins from there. Won with in the engine on 23 December 2026 with both pilots (`hand-size-dack`). Holding seven cards for the next turn's draw is unit-tested only. |
 | Entomb | {B} | instant | From the library. Not a discard: needs Reanimate or Shallow Grave. |
 | Reanimate | {B}, 6 life | sorcery | No Hashaton. |
 | Shallow Grave | {1}{B} | instant | Top creature card of our graveyard. The Diamond can put Dack there while it waits on the stack. |
@@ -74,6 +74,7 @@ hashlive1 to 3, no opponent answers). "Search": the search finds it, unit tests 
 | Extirpate as the split second, at a nonbasic card in a graveyard | {B} | instant | real win (interactive pilot; nobody answered) |
 | Trickbind as the split second, at our own fetch land's ability | {1}{U} | instant | real win (interactive pilot; nobody answered) |
 | Intuition for three cards of which any one completes the win | {2}{U} | instant | real win on the same turn, with Dack missing and with the outlet missing; the opponent gave Careful Study or Consultation, and Grim Tutor. Given Dack himself he is cast next turn: search only |
+| Tainted Pact as a tutor | {1}{B} | instant | real win: it goes on until it sees the outlet (same turn), or with two pieces missing the first of them (next turn). Cast on our own turn when a card we look for comes before Leveler, Oracle or Dack with at least 70% |
 | Twincast over our own tutor | +{U}{U} | instant | real win: both pieces found |
 | Praetor's Grasp for an outlet of an opponent's | {1}{B}{B} | main | real win: Lion's Eye Diamond from Blue Farm, played from exile |
 | Scheming Symmetry for the outlet | {B} | main | real win on the next turn; at a table that answers, only for a win next turn |
@@ -118,6 +119,12 @@ only if the life left finds a piece with at least 50%. The engine names the five
 
 Opening hands: one that wins on its first turn stays; then the shared keep rule; then one within four mana of the win stays; a free
 seven with no part of a line, no tutor and no draw engine goes back. On random sevens about two in three go back.
+
+The discard to hand size is planned ahead when it is the quickest way: with Hashaton in play, Dack in hand and no line that wins
+earlier. If eight cards and {2}{U} are there tonight, nothing is cast and no mana is spent. If seven cards are held, the next draw is the
+eighth: until then only cards go that leave seven, or that make next turn's main phase win. A tutor may take Dack for it.
+
+At the goldfish table a tax on a card for an opponent (Esper Sentinel, Rhystic Study) is paid only from mana that our own castable cards leave.
 
 Measured on 23 December 2026 (935253c, goldfish, 46 random sevens each played as dealt, no win in ten turns counted as turn 11):
 

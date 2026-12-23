@@ -28,7 +28,7 @@ import heapq
 import re
 from collections import Counter
 from dataclasses import dataclass, replace
-from itertools import combinations
+from itertools import combinations, permutations
 from math import comb
 from types import SimpleNamespace
 from typing import Any, Iterable
@@ -63,7 +63,7 @@ def role(card: dict | None) -> SimpleNamespace:
     types = set(card.get("types") or [])
     o = SimpleNamespace(kind="", enters="", mana=0, cost="", life=0, types=(), draw=0, back=0, drop=0, gain="", colours="",
                         split="split second" in low, instant="Instant" in types, fast="Instant" in types or any(x.lower() == "flash" for x in r),
-                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False)
+                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False, dig=False)
     # a shield keeps opponents from answering; what one of them must be aimed at: a card in a graveyard, an ability on the stack
     o.aim = "grave" if "target card in a graveyard" in low else "ability" if "target activated or triggered ability" in low else ""
     o.shield = ("split" if o.split and (o.aim or "target" not in low) else
@@ -89,7 +89,7 @@ def role(card: dict | None) -> SimpleNamespace:
     elif spell and "exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name" in low:
         o.kind = "exiler"
     elif spell and "exile the top card of your library. you may put that card into your hand unless it has the same name" in low:
-        o.kind = "exiler"
+        o.kind, o.dig = "exiler", True      # each card is seen before we take it or go on
     elif spell and "put target creature card from a graveyard onto the battlefield under your control" in low:
         o.kind = "raise"
     elif spell and "return the top creature card of your graveyard to the battlefield" in low:
@@ -851,6 +851,37 @@ def solve(pos: Table, banned: Iterable[tuple] = (), note: dict | None = None) ->
     if best is None and not pos.stack:
         return piled(pos, banned)
     return best[1] if best else None
+
+
+# ---- the discard to hand size -------------------------------------------------------------------------------------------
+
+def to_hand_size(pos: Table, missed: Any, over: int | None = None) -> tuple[W.Route, tuple] | None:
+    """Our cleanup as an outlet: the ``over`` cards to discard (what is above seven when not given) with which the token maker's
+    triggers win, and the line. The triggers give every player priority in that step (rule 514.3a), so untapped lands pay for them;
+    the pool is empty and nothing at sorcery speed is left. The cards beside the pieces are the ones ``missed`` least."""
+    held = [n for n in pos.hand if n not in pos.away]
+    over = len(held) - 7 if over is None else over
+    if over < 1 or not any(role(p.card).kind == "tokens" for p in pos.bf):
+        return None
+    pieces = sorted({n for n in held if role(pos.card(n)).enters})
+    best = None
+    for r in range(1, min(over, 2, len(pieces)) + 1):
+        for combo in permutations(pieces, r):
+            spare = sorted((n for n in held if n not in combo), key=missed)[:over - r]
+            t = pos.copy()
+            for n in (*combo, *spare):
+                t.drop(n)
+            bodies = [n for n in (*combo, *spare) if "Creature" in (pos.card(n).get("types") or [])]
+            if not (pos.no_graves or pos.no_discards):
+                t.gy = t.gy | set(combo) | set(spare)
+                t.top_creature = bodies[0] if len(bodies) == 1 else None
+            t.pool, t.main, t.stack, t._src = type(pos.pool)(), False, tuple(("token", n) for n in combo), None
+            route = solve(t)
+            if route is not None and (best is None or len(route.steps) < len(best[0].steps)):
+                best = (route, (*combo, *spare))
+        if best is not None:
+            return best
+    return None
 
 
 # ---- three cards, of which an opponent gives us one (Intuition) ------------------------------------------------------

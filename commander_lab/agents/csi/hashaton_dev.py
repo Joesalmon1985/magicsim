@@ -15,9 +15,11 @@ from typing import Any, Iterable
 
 from ..generalist.core import choice_key
 from . import enters_exec, vault
+from . import resources as R
 from . import win_enters as E
 
 FAR = 20.0
+DIG = 0.7                       # the least chance at which Tainted Pact looks for the missing card
 SPARE = 7                       # mana beyond the next turn's that a line may ask for and still be a direction
 VETO = -300.0
 KEEP = ("raise", "raise_top", "exiler", "diamond", "copy")     # used by a line or not at all
@@ -40,7 +42,13 @@ def next_turn(pos: E.Table) -> E.Table:
 
 
 def distance(pos: E.Table) -> float:
-    """Mana the cheapest complete line lacks on that turn (0: it is there, 0.5: its colours are not)."""
+    """Mana the cheapest complete line lacks on that turn (0: it is there, 0.5: its colours are not). With seven cards held, the card
+    drawn that turn makes eight: a line that starts from the discard to hand size counts as well."""
+    d = _lines(pos)
+    return min(d, 0.3) if d >= 1 and E.to_hand_size(pos, lambda n: enters_exec.junk(pos.cat, n), len(pos.hand) - len(pos.away) - 6) else d
+
+
+def _lines(pos: E.Table) -> float:
     if getattr(pos, "saga", ()):
         out = []
         for n in pos.saga:
@@ -151,7 +159,11 @@ def evaluate(spec: Any, ctx: Any) -> list:
     if ctx.kind == "ask":
         if vault.asks(ctx):
             return _next_five(spec, ctx, player)
-        return []
+        found = re.match(r"put (.+) into your hand\?", re.sub(r"<[^>]+>", "", ctx.req.message or ""), re.I)
+        top = (ctx.view.stack or [None])[-1]
+        if found and isinstance(top, dict) and enters_exec._ours(ctx, top) and E.role(ctx.catalogue.get(str(top.get("name") or ""))).dig:
+            return _dig(spec, ctx, player, found[1].strip())
+        return _tax(spec, ctx, player)
     if low.startswith("choose spell or ability to play") and ctx.choices:
         for name, words in (ctx.memory.__dict__.get("csi_enters_ability") or {}).items():
             c = next((c for c in ctx.choices if words in str(c.get("description") or c.get("name") or "").lower()), None)
@@ -225,6 +237,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             else:
                 ctx.memory.__dict__["csi_enters_pile"] = got[1]
                 out.append(spec.rec(act, 7.0, f"{name} for {', '.join(got[1])}: at worst {_say(got[0])}", csi_level=4))
+        elif r.dig and view.my_turn and not view.stack and not any(x.kind == "tokens" for _, x in todo) and (odds := _dig_odds(ctx, player, name)) >= DIG:
+            # level 3: the reference pilot holds a Pact for its Oracle line with a level-4 veto
+            out.append(spec.rec(act, 6.8, f"{name} for the missing card: {odds:.0%} before a card we need in the library", csi_level=3))
         elif r.kind == "diamond" and c.get("action") == "cast":
             out.append(spec.rec(act, 9.0, f"{name}: an outlet that pays for its token", csi_level=4))
         elif r.kind in KEEP or r.kind == "outlet" and c.get("action") == "activate":
@@ -265,7 +280,40 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
         elif gold and any(t in " ".join(map(str, (cat.get(name) or {}).get("rules") or [])).lower() for t in
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
-    return out + _saga_first(spec, ctx, player)
+    return out + _saga_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
+
+
+def _hold_hand(spec: Any, ctx: Any, player: Any) -> list:
+    """The win by the discard to hand size is a clear one when it comes tonight, or next turn while no line wins earlier: until then
+    nothing leaves the hand below eight cards (next turn: seven, the draw is the eighth), and tonight's mana stays untapped."""
+    view, cat = ctx.view, ctx.catalogue
+    if view.stack or not any(E.role(p.card).kind == "tokens" for p in view.me.battlefield):
+        return []
+    pos = enters_exec.position(player, ctx)
+    held = [n for n in pos.hand if n not in pos.away]
+    if len(held) < 7 or not any(E.role(pos.card(n)).enters for n in held):
+        return []
+    tonight = view.my_turn and E.to_hand_size(pos, lambda n: enters_exec.junk(cat, n)) is not None
+    if not tonight and not (_lines(next_turn(pos)) >= 1 > distance(next_turn(pos))):
+        return []
+    need, out = 8 if tonight else 7, []
+    for c in ctx.choices or []:
+        name = str(c.get("name") or "")
+        card, r = pos.card(name), E.role(pos.card(name))
+        land = "Land" in (card.get("types") or [])
+        left = len(held) - (name in held and c.get("action") != "activate")
+        if left >= need and (land or not tonight) or land and name not in held:
+            continue
+        if not tonight and (r.kind == "draw" and not r.drop or r.kind == "tutor" or name not in held):
+            continue                        # the hand is as large afterwards, and the mana is back by then
+        if not tonight and not {"Instant", "Sorcery"} & set(card.get("types") or []):
+            q = pos.copy()
+            q.drop(name)
+            q.add(name)
+            if _lines(next_turn(q)) < 0.5:
+                continue                    # with it in play the main phase of that turn wins
+        out.append(spec.rec({"choice": choice_key(c)}, VETO, f"{name} stays: the discard to hand size wins {'tonight' if tonight else 'next turn'}", csi_level=2))
+    return out
 
 
 def _saga_first(spec: Any, ctx: Any, player: Any) -> list:
@@ -290,6 +338,51 @@ def _life_cards(spec: Any, ctx: Any, player: Any) -> list:
     seen = SimpleNamespace(state=SimpleNamespace(hand=hand, life=v.me.life, battlefield=()),
                            base=SimpleNamespace(win_now=SimpleNamespace(won=False)))
     return spec._necro(ctx, seen)
+
+
+def _dig_odds(ctx: Any, player: Any, name: str) -> float:
+    """Tainted Pact as a tutor: the chance that a card we look for comes before Leveler, Oracle or Dack are exiled. We look for one with
+    which we win next turn; with two pieces missing, for any outlet, any tutor or Dack. 0 when the win is near without it."""
+    pos = _now(player, ctx)
+    mem = ctx.memory.__dict__.setdefault("csi_enters_dig", {})
+    key = (ctx.view.turn, pos.key())
+    if key not in mem:
+        mem.clear()
+        pos.drop(name)
+        base = reach(pos)
+        good = set() if base < 2 else {n for d, _, n in ranked(pos, pos.lib) if d < 0.5} if base < FAR else {
+            n for n in pos.lib if (r := E.role(pos.card(n))).enters == "reveal" or r.kind in ("diamond", "outlet", "tutor")}
+        needed = {n for n in pos.lib if E.role(pos.card(n)).enters in ("empty", "check", "reveal")} - good
+        mem[key] = len(good) / (len(good) + len(needed)) if good else 0.0
+        ctx.memory.__dict__["csi_enters_sought"] = (ctx.view.turn, good)
+    return mem[key]
+
+
+def _dig(spec: Any, ctx: Any, player: Any, name: str) -> list:
+    """Take what the Pact was cast for, or a card that no line can do without; anything else goes."""
+    got = distance(with_card(_now(player, ctx), name))
+    piece = E.role(ctx.catalogue.get(name)).enters in ("empty", "check", "reveal")
+    turn, sought = ctx.memory.__dict__.get("csi_enters_sought") or (None, ())
+    take = piece or got < 0.5 or turn == ctx.view.turn and name in sought
+    return [spec.rec({"choice": "yes" if take else "no"}, 1000.0, f"{name}: {'needed in every line' if piece else _say(got)}", csi_level=1)]
+
+
+def _tax(spec: Any, ctx: Any, player: Any) -> list:
+    """An opponent draws a card unless we pay (Esper Sentinel, Rhystic Study): at the goldfish table our own cards go first, and the
+    tax is paid only from mana that they leave."""
+    top = (ctx.view.stack or [None])[-1]
+    m = re.match(r"pay (\{\d+\})\?", re.sub(r"<[^>]+>", "", ctx.req.message or "").strip(), re.I)
+    if not m or not player.goldfish or not ctx.view.my_turn or not isinstance(top, dict) or enters_exec._ours(ctx, top) \
+            or not re.search(r"draws? a card unless", str(top.get("ability_text") or ""), re.I):
+        return []
+    pos = enters_exec.position(player, ctx)
+    have = E.Search(pos).bound
+    ours = [n for n in pos.hand if (r := E.role(pos.card(n))).kind not in KEEP and not r.enters and not r.shield
+            and {"Artifact", "Creature", "Enchantment", "Planeswalker", "Sorcery"} & set(pos.card(n).get("types") or [])]
+    wants = sum(R.parse(str(pos.card(n).get("mana_cost") or "")).total for n in ours)
+    if not ours or wants <= have - R.parse(m[1]).total:
+        return []
+    return [spec.rec({"choice": "no"}, 1000.0, f"no tax: the mana is for {', '.join(ours[:3])}", csi_level=1)]
 
 
 def _with_our_colours(ctx: Any) -> list[str]:

@@ -20,12 +20,13 @@ LED, DACK, LEV, ORACLE = "Lion's Eye Diamond", "Dack Fayden, Helping Hand", "Lev
 HASH = "Hashaton, Scarab's Fist"
 # bench positions the reader does not see as a win: Ad Nauseam and wheels are odds; Rograkh is not cast only to be given up,
 # Phyrexian Tower's sacrifice, Jeska's Will, a tutor under Lion's Eye Diamond and Dramatic Reversal are not read;
+# the discard to hand size at our cleanup is not read (no rule can ask for eight cards in hand);
 # a position that wins only on a later turn is not a win now
 NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower", "tutor-under-led"},
-            "hashaton": set()}
+            "hashaton": {"hand-size-dack"}}
 # positions the pilot wins only on a later turn (a draw, an end step or a Saga chapter lies between): the audit judges one turn,
 # so the reader must claim no win on them
-WINS_LATER = {"rogsi": set(), "hashaton": {"one-short", "grasp-tutor", "intuition-dack", "necro-pays", "saga-outlet", "symmetry-diamond"}}
+WINS_LATER = {"rogsi": set(), "hashaton": {"one-short", "grasp-tutor", "intuition-dack", "necro-pays", "pact-two", "saga-outlet", "symmetry-diamond"}}
 _cats = {d: cr.load(d) for d in DECKS}
 
 

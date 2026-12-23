@@ -1,0 +1,8 @@
+line = "dack_token"
+level = 4
+expect = "win"
+own_turns = 1
+note = "no outlet: the eighth card is discarded at our cleanup, and the lands left untapped pay for Dack's token in that step"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Commandeer", "Misdirection", "Swan Song", "Toxic Deluge", "Smothering Tithe", "Damping Sphere", "Mox Opal"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Scrubland", "Command Tower"]

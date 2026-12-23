@@ -2168,7 +2168,7 @@
     "no_creatures_from_zones",
     "no_artifact_abilities"
    ],
-   "proof": "described",
+   "proof": "XMage win: bench pd pact-digs",
    "notes": "Leveler or Oracle exiled on the way ends the line: it rests on the order of the library.",
    "certain": false
   }

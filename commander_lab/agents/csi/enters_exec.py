@@ -309,6 +309,23 @@ def no_token(ctx: Any) -> tuple[dict, str] | None:
     return ({"choice": "no"}, f"no token of {waits[1]}: it would only cost us the library") if e in ("empty", "reveal") else None
 
 
+def to_hand_size(player: Any, ctx: Any) -> tuple[dict, W.Route, tuple] | None:
+    """The next card to discard at our cleanup when the token triggers win from there: (choice, line, the cards when newly chosen).
+    Several cards are chosen one prompt at a time: the set is chosen once."""
+    mem, turn = ctx.memory.__dict__, ctx.view.turn
+    open_ = {str(c.get("name")): c for c in ctx.choices or [] if not c.get("selected")}
+    done = re.search(r"selected (\d+) of", (ctx.req.message or "").lower())
+    at, new = mem.get("csi_to_hand_size"), ()
+    if at is None or at[0] != turn or not done or done[1] == "0":
+        got = E.to_hand_size(position(player, ctx), lambda n: junk(ctx.catalogue, n))
+        if got is None:
+            return None
+        at = mem["csi_to_hand_size"] = (turn, *got)
+        new = got[1]
+    c = next((open_[n] for n in at[2][int(done[1]) if done else 0:] if n in open_), None)
+    return (c, at[1], new) if c is not None else None
+
+
 def junk(cat: Any, name: str) -> tuple:
     """How much a card is missed when it is discarded: what the line needs last."""
     c = cat.get(name) or {}
@@ -362,6 +379,17 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         return {"route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": 0, "why": plan.route.why,
                 "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
 
+    if kind == "target" and not view.stack and view.my_turn and view.step == "CLEANUP" and "discard" in (ctx.req.message or "").lower() \
+            and mem.get("csi_win_off") != view.turn:
+        got = to_hand_size(player, ctx)
+        if got is not None:
+            c, route, cards = got
+            if plan is None or cards:
+                plan = mem[C.WIN] = C.WinPlan(view.turn, route)
+                st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
+                st["committed"] += 1
+                event = f"committed: (discarding {', '.join(cards)} to hand size) " + "; ".join(route.labels()[:14])
+            return {"choice": choice_key(c)}, f"committed win: discards {c.get('name')} to hand size; {event}".rstrip("; "), record()
     if kind != "priority":
         if kind in ("attackers", "attack_target", "blockers", "mulligan"):
             return None, event, None

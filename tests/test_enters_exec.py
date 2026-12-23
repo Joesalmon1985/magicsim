@@ -364,3 +364,169 @@ def test_cavern_names_the_commanders_type():
     row.update(decision_type="GAME_CHOOSE_CHOICE", message="Choose a creature type", legal={"response_type": "index", "choices": [
         {"index": 0, "description": "Advisor"}, {"index": 1, "description": "Cleric"}]})
     assert ask(p, row).params.get("text") == "Wizard"
+
+
+def test_tainted_pact_looks_for_the_missing_card():
+    """Sevens g08, 23 Dec 2026: the Pact stayed in hand for eleven turns while one card was missing."""
+    def prompt(message, **more):
+        p = pilot()
+        row = copy.deepcopy(ROWS[0])
+        lands = [{"name": n, "id": f"p{i + 30}", "types": ["Land"]} for i, n in enumerate(("Underground Sea", "Tundra", "Scrubland"))]
+        me(row).update(hand=[{"name": DACK, "id": "p1"}, *more.pop("hand", [])], graveyard=[], hand_size=2,
+                       battlefield=[{"name": NAMES[0], "id": "p20"}, *lands])
+        row["observation"]["stack"] = more.pop("stack", [])
+        row.update(message=message, step="PRECOMBAT_MAIN", active_player=row["player"], **more)
+        return ask(p, row).params["choice"]
+    cast = prompt("Play spells and abilities", hand=[{"name": "Tainted Pact", "id": "p2", "mana_cost": "{1}{B}"}], decision_type="GAME_SELECT",
+                  legal={"response_type": "select", "choices": [{"name": "Tainted Pact", "index": 0, "action": "cast", "id": "p2", "mana_cost": "{1}{B}"}]})
+    assert cast == "p2"
+
+    def take(name, row_name="Tainted Pact"):
+        return prompt(f"Put {name} into your hand?", decision_type="GAME_ASK", legal={"response_type": "boolean"},
+                      stack=[{"owner": ROWS[0]["player"], "name": row_name}])
+    assert [take(n) for n in ("Swan Song", LED, "Thassa's Oracle")] == ["no", "yes", "yes"]
+
+
+def test_tainted_pact_with_two_pieces_missing_takes_the_first_of_them():
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    lands = [{"name": n, "id": f"p{i + 30}", "types": ["Land"]} for i, n in enumerate(("Underground Sea", "Tundra", "Scrubland"))]
+    me(row).update(hand=[{"name": "Tainted Pact", "id": "p2", "mana_cost": "{1}{B}"}], graveyard=[], hand_size=1, battlefield=[{"name": NAMES[0], "id": "p20"}, *lands])
+    row["observation"]["stack"] = []
+    row.update(decision_type="GAME_SELECT", message="Play spells and abilities", step="PRECOMBAT_MAIN", active_player=row["player"], legal={
+        "response_type": "select", "choices": [{"name": "Tainted Pact", "index": 0, "action": "cast", "id": "p2", "mana_cost": "{1}{B}"}]})
+    assert ask(p, row).params["choice"] == "p2"
+    me(row).update(hand=[], hand_size=0)
+    row["observation"]["stack"] = [{"owner": row["player"], "name": "Tainted Pact"}]
+    for name, want in (("Swan Song", "no"), ("Sol Ring", "no"), (DACK, "yes"), (LED, "yes"), ("Demonic Tutor", "yes")):
+        row.update(decision_type="GAME_ASK", message=f"Put {name} into your hand?", legal={"response_type": "boolean"})
+        assert ask(p, row).params["choice"] == want, name
+
+
+R16 = json.loads((ROOT / "tests/fixtures/hashaton-r16-rows.json").read_text(encoding="utf-8"))
+MAKER_TEXT = "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+
+
+@pytest.mark.parametrize("mode", ["-goldfish", ""])
+def test_the_discard_to_hand_size_is_an_outlet(mode):
+    """Round 16 (gf-seen-02, turn 5): eight cards, Hashaton in play, {2}{U} untapped, and Commandeer was discarded instead of Dack.
+    The trigger gives priority in the cleanup step, so the token is paid for there."""
+    p, row = pilot(mode), copy.deepcopy(R16["cleanup"])
+    names = {c["id"]: c["name"] for c in row["legal"]["choices"]}
+    got = ask(p, row)
+    assert names[got.params["choice"]] == DACK and got.rationale.startswith("[win]")
+    # the trigger waits: three lands are tapped for it, it resolves, and the question is answered with yes
+    dack = next(c for c in me(row)["hand"] if c["name"] == DACK)
+    me(row)["hand"].remove(dack)
+    me(row).update(hand_size=7, graveyard=me(row)["graveyard"] + [dack])
+    row["observation"]["stack"] = [{"id": "s1", "owner": "Hashaton", "name": HASH, "source_card": HASH, "ability_text": MAKER_TEXT}]
+    row.update(decision_type="GAME_SELECT", message="Play instants and activated abilities", legal={"response_type": "select", "choices": []})
+    got = ask(p, row)
+    assert str(got.params["choice"]).startswith("mana:"), got.rationale
+    row.update(decision_type="GAME_ASK", message="Pay {2}{U}?", legal={"response_type": "boolean"})
+    assert ask(p, row).params["choice"] == "yes"
+
+
+def test_no_discard_of_a_piece_when_the_token_cannot_be_paid():
+    p, row = pilot(), copy.deepcopy(R16["cleanup"])
+    for q in me(row)["battlefield"]:
+        q["tapped"] = True
+    names = {c["id"]: c["name"] for c in row["legal"]["choices"]}
+    assert names[ask(p, row).params["choice"]] != DACK
+
+
+def main_phase(row, cards, untapped=True):
+    """The recorded board in our first main phase with these cards in hand, all of them castable by the prompt."""
+    row = copy.deepcopy(row)
+    have = {c["name"]: c for c in me(row)["hand"]}
+    me(row)["hand"] = [{**have.get(n, {"name": n, "mana_cost": ""}), "id": f"p90{i}"} for i, n in enumerate(cards)]
+    me(row)["hand_size"] = len(cards)
+    for q in me(row)["battlefield"]:
+        q["tapped"] = not untapped
+    lands = {"Swamp", "Command Tower"}
+    row["legal"] = {"response_type": "select", "choices": [{"name": n, "id": f"p90{i}", "index": i, "action": "land" if n in lands else "cast"}
+                                                           for i, n in enumerate(cards)]}
+    return {**row, "decision_type": "GAME_SELECT", "message": "Play spells and abilities", "step": "PRECOMBAT_MAIN",
+            "context": "T5 Precombat Main/Precombat Main (Hashaton) YOUR_MAIN"}
+
+
+SEVEN = [DACK, "Commandeer", "Misdirection", "Swan Song", "Toxic Deluge", "Smothering Tithe", "Damping Sphere"]
+
+
+@pytest.mark.parametrize("cards,untapped,passes", [
+    (SEVEN + ["Fellwar Stone"], True, True),            # eight cards and the mana: tonight, nothing is cast
+    (SEVEN, False, True),                               # seven: the next draw makes eight, so nothing is cast
+    (SEVEN + ["Fellwar Stone"], False, False),          # eight and no mana for the token tonight: one card may go
+])
+def test_the_hand_is_held_for_the_discard_to_hand_size(cards, untapped, passes):
+    p = pilot()
+    row = main_phase(R16["cleanup"], cards, untapped)
+    p.on_prompt(request_from_row(row))
+    vetoed = held(p, row)
+    assert vetoed >= set(cards) - {DACK} if passes else not vetoed, vetoed
+
+
+def held(p, row):
+    seen = {}
+    real = hashaton_dev._hold_hand
+
+    def spy(spec, ctx, player):
+        out = real(spec, ctx, player)
+        by = {c["id"]: c["name"] for c in row["legal"]["choices"]}
+        seen["v"] = {by[r.action["choice"]] for r in out}
+        return out
+    hashaton_dev._hold_hand = spy
+    try:
+        got = p.decide(request_from_row(row))
+    finally:
+        hashaton_dev._hold_hand = real
+    assert (not seen.get("v") or got.params["choice"] == "no" or got.params["choice"] not in
+                            {c["id"] for c in row["legal"]["choices"] if c["name"] in seen["v"]})
+    return seen.get("v", set())
+
+
+def test_the_tax_is_not_paid_before_our_own_cards():
+    """Round 16 (gf-fresh-06, turn 3): Esper Sentinel's {1} was paid because Chrome Mox answered yes for its imprint; Fellwar Stone waited."""
+    got = ask(pilot(), copy.deepcopy(R16["tax"]))
+    assert got.params["choice"] == "no" and "no tax" in got.rationale
+    alone = copy.deepcopy(R16["tax"])
+    me(alone)["hand"] = [c for c in me(alone)["hand"] if c["name"] in (DACK, "Strix Serenade")]
+    assert "no tax" not in ask(pilot(), alone).rationale
+
+
+def test_two_cards_over_hand_size_are_chosen_together():
+    """Nine cards: Dack and one the win can spare, one prompt at a time, as the engine asks for several."""
+    p, row = pilot(), copy.deepcopy(R16["cleanup"])
+    me(row)["hand"].append({"name": "Fellwar Stone", "mana_cost": "{2}", "id": "p901"})
+    me(row)["hand_size"] = 9
+    row["legal"]["choices"].append({"name": "Fellwar Stone", "id": "p901", "index": 8, "target_type": "card"})
+    names, got = {c["id"]: c["name"] for c in row["legal"]["choices"]}, []
+    for i in range(2):
+        row["message"] = f"Select card to discard (selected {i} of 2, min 2)"
+        got.append(names[ask(p, row).params["choice"]])
+        for c in row["legal"]["choices"]:
+            c["selected"] = c["name"] in got
+    assert got[0] == DACK and got[1] not in (DACK, LEVELER, ORACLE)
+
+
+def test_a_tutor_may_take_dack_for_the_discard_to_hand_size():
+    """Seven cards after the search: with Dack among them the next draw makes eight."""
+    p = pilot()
+    row = main_phase(R16["cleanup"], [n for n in SEVEN if n != DACK] + ["Demonic Tutor"])
+    seen = {}
+    real = hashaton_dev._priority
+
+    def spy(spec, ctx, player):
+        pos = hashaton_dev._now(player, ctx)
+        pos.lib = pos.lib | {DACK}
+        seen["with"] = hashaton_dev.distance(hashaton_dev.with_card(pos, DACK, "Demonic Tutor"))
+        few = pos.copy()
+        few.drop("Commandeer")
+        seen["six"] = hashaton_dev.distance(hashaton_dev.with_card(few, DACK, "Demonic Tutor"))
+        return real(spec, ctx, player)
+    hashaton_dev._priority = spy
+    try:
+        ask(p, row)
+    finally:
+        hashaton_dev._priority = real
+    assert seen["with"] < 0.5 <= seen["six"], seen
