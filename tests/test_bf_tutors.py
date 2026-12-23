@@ -58,7 +58,8 @@ def test_the_tutor_counts_in_the_graveyard_at_its_own_search(monkeypatch):
     seen, real = [], S._after_pick
     monkeypatch.setattr(S, "_after_pick", lambda s, *a: seen.append(s) or real(s, *a))
     name, d, ag = play("seal-pick")
-    assert "next-turn win p=1.00" in d.rationale and name in ("Gifts Ungiven", "Grinding Station"), d.rationale
+    # sure but for the card on top, which others can still take from us (planner.EXPOSED)
+    assert "next-turn win p=0.98" in d.rationale and name in ("Gifts Ungiven", "Grinding Station"), d.rationale
     # the row shows the tutor on the stack, not in the graveyard; the state the target is valued in has it there
     s = ag.csi_last.state
     assert "Imperial Seal" not in s.graveyard

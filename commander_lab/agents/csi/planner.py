@@ -230,6 +230,9 @@ class _Chances:
 RISKY = 0.35                 # a win this turn that fails more often is weighed against waiting (`Valuer._better_later`)
 LATER, GO_MARGIN = 2.0, 0.15 # turns a win takes when it comes neither now nor next turn; turns a long shot must gain
 NO_LANDS = 0.3               # further turns it takes when the failed win sacrificed our lands
+NECRO_DEALS = 10             # hands Necropotence's payments are dealt out to beside a card we know (`Valuer._dealt`)
+SEVEN = 7                    # what cleanup leaves of them
+EXPOSED = 0.02               # a card on top of the library may be milled, exiled or shuffled away before we draw it; one in hand is ours
 DIGS = 3                     # positions with Ad Nauseam on the stack each allowance may deal out (`Valuer.dig_chance`), some 4000 nodes each
 # nodes each allowance may spend on second searches (`search_win`), beside its own: for a win this turn (True), for the next
 # turn's, asked for every card we might draw (False)
@@ -609,8 +612,16 @@ class Valuer:
             detail["dig"] = dig
         if s.top:
             r = self.win(next_turn(s), self.p.draw_budget)
+            p = 1.0 - r.risk if r.won else 0.0
+            if p and "Necropotence" not in s.battlefield and not s.deck:        # Necropotence puts it into our hand this turn
+                sure = 0.0
+                if s.top[0] not in {x for a in r.acts for x in (a.card, a.target)}:
+                    # no step names it, but a loop or a random discard may count on it: do we win as surely without it?
+                    other = self.win(next_turn(replace(s, top=()), None), self.p.draw_budget)
+                    sure = 1.0 - other.risk if other.won else 0.0
+                p = max(p * (1.0 - EXPOSED), min(p, sure))
             # Necropotence's cards come on top of the known draw (tr-r11 fresh-03 row 160)
-            out = (max(1.0 - r.risk if r.won else 0.0, (dig or 0.0) * (1.0 - s.risk)), {"top": s.top[0], "wins_with": r.won,
+            out = (max(p, (dig or 0.0) * (1.0 - s.risk)), {"top": s.top[0], "wins_with": r.won,
                                                                                                     "random": any(map(random_discard, r.acts))})
             self.next_cache[k] = out
             return out
@@ -657,7 +668,25 @@ class Valuer:
             n = max(0, min(s.life - self.p.necro_life_floor, self.p.necro_hand - len(s.hand), s.library_size))
         if n == 0 and s.dug == 0:
             return None
-        return dig_probability(s, n, self.catalogue)
+        p = dig_probability(s, n, self.catalogue)
+        return max(p, self._dealt(s, n)) if n and s.top and not s.dug and not s.deck else p
+
+    def _dealt(self, s: AState, n: int) -> float:
+        """Necropotence takes the cards we know first, and they are in our hand before anyone else's turn: the share of hands, the
+        rest of the ``n`` cards dealt from the library's names, that win next turn with at most the seven cleanup leaves. (tr-r15
+        gf-fresh-06 row 45: Imperial Seal had put Underworld Breach on top, and the formula, which knows Thassa's Oracle's routes
+        alone, gave Necropotence 8% where every hand dealt wins. Ragavan took the Breach.)"""
+        known, lib, got = s.top[:n], s.library - set(s.top[:n]), 0.0
+        for order in bf_dig.deals(lib, NECRO_DEALS):
+            if work.out() or self.nodes - self.mark > self.p.decision_nodes:
+                return got / NECRO_DEALS            # what the hands read so far promise
+            drawn = tuple(order[:n - len(known)])
+            hand = s.hand + known + drawn
+            r = self.win(next_turn(replace(s, hand=hand, library=lib - set(drawn), top=s.top[n:],
+                                           library_size=max(0, s.library_size - n + 1))), self.p.draw_budget)
+            if r.won and len({a.card for a in r.acts} & set(hand)) <= SEVEN:
+                got += 1.0 - r.risk
+        return got / NECRO_DEALS
 
     def progress(self, s: AState) -> float:
         """A small term for early turns: route pieces held, tutors held, mana sources, cards in hand."""
