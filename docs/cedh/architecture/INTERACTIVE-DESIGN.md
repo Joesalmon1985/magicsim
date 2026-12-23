@@ -25,6 +25,7 @@ master controller that balances which aspect is in charge at any point.
 | `resolve.py` | what a spell on the stack brings its caster when it resolves, in the clock's pressure |
 | `counters.py` | which of those spells is worth an answer, and which answer |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
+| `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `locks.py` | what a lock on the table costs a spell of ours |
 | `seen.py` | what an opponent's spells have shown: a searched card still held, a commander cast before |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
@@ -82,7 +83,15 @@ puts a card into the hand now takes the answer that does, if it can be paid from
 wins, than our own plan loses without the piece. Not when we win this turn: verified, or our own line in play or payable with the piece.
 A committed plan or set-up of ours is not interrupted.
 
-What it does not see: cards an opponent has shown and still holds, tax on commanders already recast, and a win from the hand
+**Mana for an answer we hold.** A cast or an ability that would leave no useful answer payable waits, or an attack goes without the
+creatures whose mana it needs, when the clock has an opponent winning on their next turn. Both sides are counted in turns: what the play
+brings our own win nearer (a step of the deck's own plan: at least the turn it would lose), against what the answer takes from theirs times the chance that their win comes (a half at 0 turns, a quarter
+at 1; on rounds 12 and 13 22 of 50 such looks were followed by the win, and none of 37 between 1 and 1.5 turns). Nothing waits when an
+answer that works is free, or when we win first. `port.keeps` names the answers for the payment. Mana kept against an attack is still
+`conserve`'s. A veto marked `any_payment` holds for every payment of the cast (`arbiter.py`); one
+without the mark leaves the paid cast open to a plan that has a use of its own for the card.
+
+What it does not see: a win from the hand
 (Thassa's Oracle with Demonic Consultation shows as a waiting time only). What wins at once still goes by `threats.py`.
 
 ## Target

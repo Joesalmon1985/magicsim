@@ -11,6 +11,7 @@
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   fetch.py     a search of ours that brings an answer instead of a piece
   locks.py     what a lock on the table costs a spell of ours
+  keep.py      mana for an answer we hold while an opponent is about to win
   hold.py      keeping an answer payable, and answers not worth what they cost
 
 The winning and developing modules never import this package (tests/test_interact_separate.py). They see ``port.NoInteraction``,
@@ -30,6 +31,7 @@ from .answers import Answers, answer_options
 from .counters import Countering
 from .fetch import Fetching
 from .hold import Holding
+from .keep import Keeping
 from .locks import Locks
 from .protect import Protection
 from .seen import Ledger, Shown
@@ -37,7 +39,7 @@ from .seen import Ledger, Shown
 PART = "interact"
 
 
-class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, Fetching, NoInteraction):
+class Interaction(Answers, Aiming, Countering, Protection, Holding, Locks, Fetching, Keeping, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

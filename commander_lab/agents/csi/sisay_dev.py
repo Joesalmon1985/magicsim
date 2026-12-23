@@ -1476,7 +1476,8 @@ def failed_guard(spec: Any, ctx: Context) -> list[Recommendation]:
     c = _choice(ctx, SISAY, cast=False)
     if c is None or (ctx.memory.__dict__.get(MEM) or {}).get("failed_turn") != ctx.view.turn:
         return []
-    return [spec.rec({"choice": choice_key(c)}, -200.0, "sisay dev: Sisay's search was undone this turn: not tried again", csi_level=3)]
+    return [spec.rec({"choice": choice_key(c)}, -200.0, "sisay dev: Sisay's search was undone this turn: not tried again", csi_level=3,
+                     any_payment=True)]
 
 
 def ping_guard(spec: Any, ctx: Context) -> list[Recommendation]:

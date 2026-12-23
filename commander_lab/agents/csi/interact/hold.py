@@ -11,7 +11,7 @@ from ..card_use import PACT, PITCH_CREATURES, UPKEEP_COST, _name, _reasons, json
 from ..cardfacts import COMBAT_ANSWERS, ENGINE_ANSWERS, ORACLE, stops_spells
 from ..model import SACRIFICE, AState, card_cost, card_types, parse, pay, replace
 from ..specialist import _acts_for_choice
-from .answers import held_answers, mana_answers
+from .answers import held_answers
 from .threats import stack_threats
 
 HOLD = "keep an answer"        # what these are for (the controller's record)
@@ -126,15 +126,13 @@ class Holding:
     """What the part keeps back; ``self.rec`` is Interaction's."""
 
     def conserve(self, ctx: Context, csi) -> list[Recommendation]:
-        """Conserve: an opponent is a piece from a known line and we hold an answer that needs mana; a cast outside
-        a verified win that would leave the answer unpayable is held (level 4)."""
+        """An opponent's attack can kill us and we hold an answer to a creature that needs mana: a cast outside a verified win that
+        would leave it unpayable is held (level 4). Against a combo the clock weighs it (``keep.py``)."""
         st = getattr(ctx, "csi_strategy", None)
-        if st is None or st.name != "conserve" or csi.base.win_now.won:
+        if st is None or st.name != "conserve" or "combat lethal" not in st.reason or csi.base.win_now.won:
             return []
-        need = mana_answers(ctx.view)
-        if "combat lethal" in st.reason:
-            # the threat is an attack: keep mana for an answer to a creature (Otawara's channel is a land's ability)
-            need = [n for n in held_answers(ctx.view) if n in COMBAT_ANSWERS and n != "Otawara, Soaring City"]
+        # Otawara's channel is a land's ability
+        need = [n for n in held_answers(ctx.view) if n in COMBAT_ANSWERS and n != "Otawara, Soaring City"]
         if not need:
             return []
         cat = ctx.catalogue
@@ -155,7 +153,7 @@ class Holding:
                 continue
             if all(not any(pay(x, cost) is not None for _n, cost in costs) for x in nexts):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"conserve: {_name(c)} would leave "
-                                    f"{', '.join(need[:2])} unpayable ({st.reason})", purpose=HOLD, csi_level=4))
+                                    f"{', '.join(need[:2])} unpayable ({st.reason})", purpose=HOLD, csi_level=4, any_payment=True))
         return out
 
     def pact_guard(self, ctx: Context) -> list[Recommendation]:
@@ -173,5 +171,5 @@ class Holding:
         """Vetoes on what any part recommended, after the card-use guards and outside a turn plan, and the answer to a spell that
         no part has called a win."""
         out = pact_vetoes(self.player, ctx, self.rec, recs) if kind == "priority" else []
-        return out + ([] if self.player.goldfish else evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx))
+        return out if self.player.goldfish else out + (evoke_vetoes(self.player, ctx, self.rec, recs)
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.keep_mana(ctx, recs) + self.keep_home(ctx, recs))

@@ -51,6 +51,10 @@ class NoInteraction:
         """The general advisers whose question this part answers itself: they are not asked."""
         return frozenset()
 
+    def keeps(self, ctx: Any) -> tuple:
+        """The held answers whose mana a payment should leave, the best first."""
+        return ()
+
     def misread(self, ctx: Any, recs: list) -> list:
         """The recommendations of others that misread a lock on the table: they are left out."""
         return []

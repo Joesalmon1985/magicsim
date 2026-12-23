@@ -1,0 +1,174 @@
+"""Mana for an answer we hold, while the clock has an opponent winning on their next turn.
+
+What a play buys us and what the answer buys us are the same thing: turns. A cast or an ability that leaves no useful answer
+payable waits, unless it brings our own win nearer by more turns than the answer takes from the opponent's, those counted by the
+chance that the win comes at all: half of the opponents the clock says can win on their next turn do. Which source pays for a
+play that leaves enough is the payment's business (csi/payment.py); it learns from ``keeps`` what must stay payable.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from ...generalist.core import Context, Recommendation, choice_key
+from ..arbiter import level_of
+from ..bf_model import actions, apply
+from ..cardfacts import REDIRECTS, stops_spells
+from ..card_use import _name
+from ..model import Cost, card_cost, parse, pay
+from ..specialist import _acts_for_choice
+from . import clock
+from .aim import card_effect
+from .fetch import WORKS
+from .lines import lines
+from .resolve import ANY, Search, arrive
+
+KEEP = "keep an answer"
+
+
+def chance(turns: float) -> float:
+    """That an opponent with this clock wins on its next turn (rounds 12 and 13: 22 of 50 below one turn, none of 37 from 1 to 1.5)."""
+    return 0.5 * 2.0 ** -max(0.0, turns)
+
+
+PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card
+
+
+def both(a: Cost, b: Cost) -> Cost:
+    return Cost(a.pips + b.pips, a.generic + b.generic, a.life_pips + b.life_pips)
+
+
+def without_floating(state: Any) -> Any:
+    return replace(state, pool=())
+
+
+class Keeping:
+    def _held(self, ctx: Any, state: Any) -> tuple[list[tuple[float, str]], list]:
+        """((turns bought, answer) of what we hold, can pay and need the mana for, the best first; the opponents by their clocks).
+        Nothing when no opponent is about to win, or an answer that works needs no mana."""
+        race = self._race(ctx)
+        if not race or race[0][2].turns >= clock.NEAR or state is None:
+            return [], race
+        state = without_floating(state)                  # what floats now is gone by their turn
+        got, now = [], race[0][2]
+        endless = now.turns < 0 and any(ln.id == now.line and ln.outcome != "win" for ln in lines(ctx.catalogue))
+        for n in sorted({h.name for h in ctx.view.hand}):
+            if not stops_spells(n) and card_effect(n, ctx.catalogue, hand=True) is None:
+                continue
+            buys = self._buys(ctx, n, race)
+            if endless and stops_spells(n) and n not in REDIRECTS:
+                buys = max(buys, WORKS)                  # the engine runs, and what wins with it is often a spell
+            if buys < WORKS or not self._payable(ctx, state, n):
+                continue
+            if pay(state, card_cost(n, ctx.catalogue)) is None:
+                return [], race                          # it is cast without mana
+            got.append((buys, n))
+        if any(self._payable(ctx, None, n) for _b, n in got):
+            return [], race
+        return sorted(got, key=lambda x: (-x[0], x[1])), race
+
+    def keeps(self, ctx: Any) -> tuple[str, ...]:
+        """The answers in hand whose mana should stay, the best first (for the payment)."""
+        if self.player.goldfish:
+            return ()
+        return tuple(n for _b, n in self._held(ctx, self.player._plan_state(ctx))[0])
+
+    def _gains(self, ctx: Any, c: dict[str, Any]) -> float:
+        """The turns a cast or an ability brings our own win nearer."""
+        cat, name = ctx.catalogue, _name(c)
+        seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
+        now = clock.read_seat(seat, cat, locked).turns
+        if c.get("action") == "cast":
+            then = arrive(replace(seat, known=seat.known - {name}), name, cat)
+        else:
+            card = clock._card(name, cat)
+            if card.fetch is not None:
+                then = replace(seat, found=(*seat.found, (Search(card.fetch.what if "power" not in card.fetch.what else ANY), True)))
+            elif card.dig is not None:
+                then = replace(seat, hand=seat.hand + card.dig[1])
+            else:
+                return 0.0
+        return now - clock.read_seat(then, cat, locked).turns
+
+    @staticmethod
+    def _spends(ctx: Any, c: dict[str, Any]) -> bool:
+        """The choice is no answer itself. A card with a channel answers from the hand, not as the creature it is cast as."""
+        if c.get("action") not in ("cast", "activate") or stops_spells(_name(c)):
+            return False
+        card = ctx.catalogue.get(_name(c)) or {}
+        return card_effect(_name(c), ctx.catalogue, hand=True) is None or c["action"] == "cast" and "Instant" not in (card.get("types") or [])
+
+    def keep_mana(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        if self.player.goldfish or ctx.kind != "priority" or ctx.view.stack:
+            return []
+        csi = getattr(ctx, "csi", None)
+        spend = [c for c in ctx.choices if self._spends(ctx, c)]
+        if not spend or csi is not None and csi.base.win_now.won or self._ours_next(ctx):
+            return []
+        state = self.player._plan_state(ctx)
+        held, race = self._held(ctx, state)
+        if not held:
+            return []
+        from ..planner import _tutor_relevance
+        cat, out = ctx.catalogue, []
+        planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5 and (r.features or {}).get("part") != "interact"}
+        opts = actions(state, cat, _tutor_relevance(state, cat))
+        costs = [card_cost(n, cat) for _b, n in held]
+        buys, name = held[0]
+        who, turns = race[0][0].name, race[0][2].turns
+        for c in spend:
+            if c["action"] == "cast" and not state.pool and any(pay(state, both(card_cost(_name(c), cat), k)) is not None for k in costs):
+                continue
+            nexts = [x for x in (apply(state, a, cat) for a in _acts_for_choice(c, opts, state)) if x is not None]
+            if not nexts and c["action"] == "activate":         # an ability the model does not play: its price as printed
+                prices = [parse(str(a).split(":")[0]) for a in c.get("playable_abilities") or [] if ":" in str(a)]
+                nexts = [x for x in (pay(state, k) for k in prices if k.total) if x is not None]
+            if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
+                continue
+            gains = max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0)
+            if gains >= chance(turns) * buys:
+                continue
+            out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and needs "
+                                f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
+        return out
+
+    def keep_home(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """An attack that taps the creatures whose mana pays for the answer: they stay home. A lethal one is another level's."""
+        if self.player.goldfish or ctx.kind != "attackers":
+            return []
+        state = self.player._plan_state(ctx)
+        held, race = self._held(ctx, state)
+        if not held:
+            return []
+        costs = [card_cost(n, ctx.catalogue) for _b, n in held]
+        mine = {str(p.id): p for p in ctx.view.me.battlefield}
+
+        def pays(ids: list[str]) -> bool:
+            left = list(state.sources)
+            for i in ids:
+                p = mine.get(i)
+                if p is not None and not any("vigilance" in str(r).lower() for r in p.rules or ()):
+                    k = next((k for k, x in enumerate(left) if x.name == p.name), None)
+                    if k is not None:
+                        left.pop(k)
+            return any(pay(replace(state, sources=tuple(left)), c) is not None for c in costs)
+
+        out, why = [], f"{race[0][0].name} wins in {race[0][2].turns:.1f} turns, {held[0][1]} buys {held[0][0]:.1f} and needs their mana"
+        for r in recs:
+            ids = [i for i in str(r.action.get("attackers") or "").split(",") if i]
+            if r.score <= 0 or not ids or not all(i in mine for i in ids) or pays(ids):
+                continue
+            going: list[str] = []
+            for i in sorted(ids, key=lambda i: (-int(mine[i].power or 0), i)):
+                if pays([*going, i]):
+                    going.append(i)
+            out.append(Recommendation(r.action, -150.0, f"the attack waits: {why}", r.specialist, features={"part": "interact", "purpose": KEEP, "csi_level": 4}))
+            now = {"attackers": ",".join(i for i in ids if i in going)} if going else {"choice": "no"}
+            out.append(self.rec(now, max(r.score, 3.0), f"attack without the creatures an answer needs: {why}", purpose=KEEP, csi_level=6))
+        return out
+
+    @staticmethod
+    def _ours_next(ctx: Any) -> bool:
+        """The last opponent's end step: what is untapped now untaps again before anybody else can win."""
+        return False

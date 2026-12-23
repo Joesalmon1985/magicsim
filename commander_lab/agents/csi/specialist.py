@@ -1031,7 +1031,7 @@ class CsiSpecialist(Specialist):
         """A spell only mana that is not for it could pay is not cast (payment.barred_mana): for every deck and restriction."""
         from . import payment
         return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only mana that may not be spent on it could pay its cost",
-                         csi_level=2) for c in ctx.choices if payment.barred_mana(ctx, c)]
+                         csi_level=2, any_payment=True) for c in ctx.choices if payment.barred_mana(ctx, c)]
 
     def _pitch_guard(self, ctx: Context, casts: list[dict]) -> list[Recommendation]:
         """A pitch spell (Force of Will, Force of Negation, Commandeer ...) with no blue card to exile and its mana

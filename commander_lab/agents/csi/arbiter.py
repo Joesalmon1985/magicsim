@@ -12,8 +12,8 @@ Every recommendation is placed on one level of an explicit hierarchy:
 
 The action chosen is the valid action supported at the highest level (lowest number); within a level, weighted
 scores decide, then the full weighted sum, then the engine's order (deterministic). An action vetoed at level 4
-is skipped unless something at level 2 or 3 supports it. With no support above level 6 this is exactly the
-reference arbiter's weighted sum.
+is skipped unless something at level 2 or 3 supports it (a veto marked any_payment: however the action is paid
+for). With no support above level 6 this is exactly the reference arbiter's weighted sum.
 """
 
 from __future__ import annotations
@@ -76,6 +76,13 @@ def arbitrate_levels(recs: list[Recommendation], weights: dict[str, float], lega
             # a level-3 veto: overrides level-3 support too (only a level 1-2 victory stands)
             hard[k] = f"[{r.specialist}] {r.reason}"
             vetoed.setdefault(k, hard[k])
+    # A payment plan makes another action of the same cast. A veto on the choice alone leaves it open, for a plan with a use
+    # of its own for the card ("no interaction in goldfish" is no word against Snap on our Eternal Witness), unless the veto
+    # says that it holds however the cast is paid for.
+    every = [r for r in recs if r.score < 0 and r.features.get("any_payment")]
+    for ways, levels in ((vetoed, (2, 3, 4)), (hard, (3,)), (hard2, (2,))):
+        said = {r.action.get("choice"): f"[{r.specialist}] {r.reason}" for r in every if level_of(r) in levels}
+        ways.update({k: said[c] for k in by_key if k not in ways and (c := by_key[k][0].action.get("choice")) in said})
     rejected = []
     valid = []
     for k in totals:

@@ -116,6 +116,9 @@ def held_answers(view: Any) -> list[str]:
                    or h.name in COMMANDER_FREE or h.name in COMBAT_ANSWERS})
 
 
+TRAP = "Mindbreak Trap"            # free only against the third spell of a turn: until then it stands for its mana
+
+
 def mana_answers(view: Any) -> list[str]:
     """Held answers that need mana now: those conserve keeps mana up for. Free ones (Pact, a commander-free card with
     our commander out, Force of Will with another blue card to pitch) need none."""
@@ -124,7 +127,7 @@ def mana_answers(view: Any) -> list[str]:
         p.name in (view.me.commanders or []) for p in view.me.battlefield)
     out = []
     for n in held_answers(view):
-        if n in FREE_ANSWERS or (n in COMMANDER_FREE and commander_out):
+        if n in FREE_ANSWERS and n != TRAP or (n in COMMANDER_FREE and commander_out):
             return []                 # a free answer is held: no mana needs keeping
         if sum(1 for x in names if x != n and _blue(x, view)) >= {"Force of Will": 1, "Commandeer": 2}.get(n, 99):
             return []
