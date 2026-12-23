@@ -333,6 +333,22 @@ def opposing_land_colours(view: Any) -> frozenset:
     return frozenset(out)
 
 
+def commander_colours(ctx: Any) -> frozenset | None:
+    """The colours of our own commanders' identity, wherever they are; one we took from an opponent is not ours. None: not known.
+    Our deck's cards count too: none may lie outside that identity, and a colour indicator (Rograkh is red) is not in the card data."""
+    known = getattr(ctx, "csi_identity", None)
+    if known is not None:
+        return known
+    cat = getattr(ctx, "catalogue", None)
+    cards, commanders = getattr(ctx, "csi_deck", None) or ((), ())
+    own = [cat.get(n) for n in commanders or ()] if cat is not None else []
+    if not own or not all(c and "color_identity" in c for c in own):
+        return None
+    out = frozenset(x for c in own + [cat.get(n) or {} for n in cards or ()] for x in c.get("color_identity") or ())
+    ctx.csi_identity = out
+    return out
+
+
 @lru_cache(maxsize=4096)
 def _life(cost: str, eff: str, rules: tuple) -> int:
     m = re.search(r"pay (\d+) life", cost)
@@ -359,6 +375,11 @@ def _line_units(ctx: Any, p: Any, eff: str, creatures: int) -> tuple[tuple, bool
     if "exiled card" in low:
         cols = imprint_colours(ctx, p)
         return ((frozenset(cols),), len(cols) > 1) if cols else None
+    if "in your commander's color identity" in low:
+        # Command Tower, Arcane Signet (tr-r15 ia-seen-03 row 131: RogThras's Tower was to pay {W} or {B} for a Sisay it had taken)
+        cols = commander_colours(ctx)
+        if cols is not None:
+            return ((cols,), len(cols) > 1) if cols else None
     if "any color among legendary" in low:
         cols = legend_colours(ctx)
         return ((cols,), len(cols) > 1) if cols else None

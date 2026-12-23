@@ -2,6 +2,7 @@
 
 Each fact below was fixed separately in several payers before M1 (AUDIT.md 2.1); here it is one test of the shared
 contract. The recorded-row parity of the old and new payers is scripts/m1_parity.py (AUDIT.md, M1 status)."""
+import re
 from collections import Counter
 from types import SimpleNamespace as NS
 
@@ -263,3 +264,44 @@ def test_every_deck_reads_haste_from_the_rules_not_a_reminder():
     resources.own_haste(N(me=N(battlefield=[cub, dash, kraum, bare])))
     assert [p.has("haste") for p in (cub, dash, kraum, bare)] == [False, False, True, True]
     assert player.own_haste is resources.own_haste          # CsiPlayer.decide corrects every deck's view
+
+
+TOWER, SIGNET = (P(i, n, ["{T}: Add one mana of any color in your commander's color identity."], is_land=i == "ct")
+                 for i, n in (("ct", "Command Tower"), ("as", "Arcane Signet")))
+IDENTITY = {"Kinnan": ["G", "U"], "Kraum": ["U", "R"], "Tymna": ["W", "B"], "Rograkh": [], "Thrasios": ["G", "U"], "Sisay": list("WUBRG"), "Gamble": ["R"]}
+
+
+def tower(commanders, perms=(TOWER, SIGNET), deck=()):
+    c = ctx(list(perms))
+    c.catalogue = dict(CAT, **{n: {"color_identity": k} for n, k in IDENTITY.items()})
+    c.csi_deck = (list(deck), list(commanders))
+    return c
+
+
+def test_command_tower_makes_our_commanders_colours_only():
+    for who, cols in ((["Kinnan"], "GU"), (["Kraum", "Tymna"], "WUBR"), (["Rograkh", "Thrasios"], "GU"), (["Sisay"], "WUBRG")):
+        for s in rs.read(tower(who)):
+            assert s.units == (frozenset(cols),) and s.prompt, (who, s)
+    # Rograkh's red is a colour indicator, which the card data leaves out: a red card in the deck shows it
+    assert rs.read(tower(["Rograkh", "Thrasios"], deck=["Gamble"]))[0].units == (frozenset("GUR"),)
+    assert rs.read(tower(["Rograkh"])) == []                                # no colour at all: no mana
+    assert rs.read(tower(["a card we cannot read"]))[0].units == (rs.ANY,)
+
+
+def test_a_commander_we_took_adds_no_colour_to_our_tower():
+    """tr-r15 ia-seen-03 row 131: RogThras's Tower was to pay {W} or {B} for the ability of a Sisay it had taken."""
+    from dataclasses import replace
+    c = tower(["Rograkh", "Thrasios"], [TOWER, replace(SISAY, name="Sisay", is_commander=True, summoning_sick=True)], ["Gamble"])
+    srcs = [s for s in rs.read(c) if s.name == "Command Tower"]
+    assert rs.pay("{W}", srcs, {}) is None and rs.pay("{B}", srcs, {}) is None and rs.pay("{R}", srcs, {}) is not None
+
+
+def test_every_deck_reads_its_own_tower():
+    from commander_lab.catalogue import Catalogue
+    from tests.test_competitive import deck_lines
+    cat = Catalogue.load("data/catalogue/lab-decks-v1.json")
+    for deck, cols in (("rogthras", "GUR"), ("kinnan", "GU"), ("bluefarm", "WUBR"), ("sisay", "WUBRG")):
+        commanders, cards = deck_lines(deck)
+        c = tower(commanders, [TOWER], [n for n, _k in cards] if not isinstance(cards[0], str) else [re.sub(r"^\d+ ", "", n) for n in cards])
+        c.catalogue = cat
+        assert rs.read(c)[0].units == (frozenset(cols),), deck

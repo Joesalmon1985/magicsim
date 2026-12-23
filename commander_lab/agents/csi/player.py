@@ -311,7 +311,6 @@ class CsiPlayer(CompetitivePlayer):
         if not ours and not finale:
             return None, ""
         step = {"kinnan": self.csi._kinnan_step, "station": self.csi._station_step, "mill": self.csi._mill_step}[lead[1]]
-        ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
         recs = [r for r in step(ctx, self._plan_state(ctx)) if r.score > 0]
         if len(recs) != 1 or recs[0].action.get("choice") != "no":
             return None, ""
@@ -334,6 +333,7 @@ class CsiPlayer(CompetitivePlayer):
         own_haste(view)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)
+        ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
         try:
             ctx.cedh = self._cedh_state(view, pool(ctx))  # type: ignore[attr-defined]
         except Exception as e:  # noqa: BLE001
@@ -376,7 +376,6 @@ class CsiPlayer(CompetitivePlayer):
                 self.csi_stats["errors"] += 1
                 self.memory.unsupported[f"csi_error:{type(e).__name__}:{str(e)[:60]}"] += 1
         ctx.csi = csi  # type: ignore[attr-defined]
-        ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
         strategy = None
         if kind == "priority" and plan_rec is None:
             # the strategy layer (strategy.py): one overall strategy for this decision, from public information
