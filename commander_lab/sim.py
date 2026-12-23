@@ -189,14 +189,17 @@ def run_sim(cfg: LabConfig, run_id: str | None = None, log=print, engine: Engine
                             + (f" (server RSS {rss:.0f} MB)" if rss else ""))
                         session.stop()
                     session = None
+                    starting = None
                     try:
-                        session = WorkerSession(cfg, engine, sessions.dir if sessions is not None else run_dir, wid,
-                                                log=log).start(names)
-                    except Exception as exc:  # noqa: BLE001 - count the game as failed, try again next game
+                        starting = WorkerSession(cfg, engine, sessions.dir if sessions is not None else run_dir, wid, log=log)
+                        session = starting.start(names)
+                    except BaseException as exc:
+                        if starting is not None:
+                            starting.stop()  # the server, spectator and bridges the failed start had already launched
+                        if not isinstance(exc, Exception):
+                            raise
+                        # count the game as failed, try again next game
                         log(f"worker {wid}: session start failed: {type(exc).__name__}: {exc}")
-                        if session:
-                            session.stop()
-                        session = None
                         if attempts.get(idx, 0) < 2:
                             # no game was played: try this game again on a new session
                             attempts[idx] = attempts.get(idx, 0) + 1

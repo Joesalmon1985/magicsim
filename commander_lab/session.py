@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import threading
 import time
 import urllib.request
@@ -30,9 +31,9 @@ from typing import Any
 
 from .bridge import BridgeClient
 from .config import LabConfig, SeatConfig
-from .engine import (JVM_OPENS, MAIN_CLASSES, REPO_ROOT, SPECTATOR_USER, USERNAME_MAX, Engine, EngineError,
-                     ProcessGroup, bridge_port_base, free_port, health_port_base, start_bridge,
-                     start_multi_bridge, wait_for)
+from .engine import (JVM_OPENS, MAIN_CLASSES, PORT_TRIES, REPO_ROOT, SPECTATOR_USER, USERNAME_MAX, Engine, EngineError,
+                     PortError, PortWatch, ProcessGroup, bridge_port_base, client_dir, drop_seeds, free_port, health_port_base,
+                     release_client_dirs, start_bridge, start_multi_bridge, wait_for)
 from .runner import Server, make_server, perf_jvm_flags
 
 
@@ -62,6 +63,7 @@ class WorkerSession:
         self.start_s: float | None = None
         self.unreported_start_s: float | None = None
         self.broken = False
+        self._port_watch: PortWatch | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def start(self, seat_names: list[str]) -> "WorkerSession":
@@ -132,8 +134,8 @@ class WorkerSession:
         cp = str(tools) + os.pathsep + self.engine.classpath("Mage.Client.Observer")
         args = [str(self.engine.java), *jvm, "-cp", cp, MAIN_CLASSES["Mage.Client.Observer"]]
         log = self.dir / "spectator.log"
-        self.spectator = self.group.start("spectator", args, self.engine.root / "Mage.Client.Observer", log, env,
-                                          stdin_pipe=True)
+        self.spectator = self.group.start("spectator", args, client_dir(self.engine, self.dir, "Mage.Client.Observer", "spectator"), log, env, stdin_pipe=True)
+        self._port_watch = PortWatch(log)
         wait_for(lambda: port_file.exists() and port_file.read_text().strip().isdigit(), 300,
                  "spectator health server", self.spectator, log, interval=perf.ready_poll_s)
         self.health_port = int(port_file.read_text().strip())
@@ -159,9 +161,14 @@ class WorkerSession:
             return None
 
     def stop(self) -> None:
+        # a session that ends well leaves no client folders behind; after a failure they stay for the diagnosis
+        ended_well = self.start_s is not None and not self.broken and all(p.poll() is None for p in self.group.procs.values())
         self.group.stop_all()
         if self.server:
             self.server.stop()
+        if self.start_s is None:
+            drop_seeds(self.dir)
+        release_client_dirs(self.dir, ended_well)
 
     # ------------------------------------------------------------------ per game
     def begin_game(self, game_dir: Path, seats: list[SeatConfig], players_config: dict[str, Any],
@@ -170,11 +177,15 @@ class WorkerSession:
         privileged = game_dir / "privileged"
         privileged.mkdir(parents=True, exist_ok=True)
         cmd = {"gameDir": str(privileged), "playersConfig": players_config, "winsNeeded": 1}
-        assert self.spectator is not None and self.spectator.stdin is not None
-        self.spectator.stdin.write((json.dumps(cmd, separators=(",", ":")) + "\n").encode("utf-8"))
-        self.spectator.stdin.flush()
-        res = _post_json(f"http://127.0.0.1:{self.health_port}/wait-for-ready",
-                         {"gameDir": str(privileged), "timeout": int(timeout)}, timeout + 10)
+        for attempt in range(1, PORT_TRIES + 1):
+            try:
+                res = self._create_table(cmd, privileged, timeout)
+                break
+            except PortError as exc:
+                if attempt == PORT_TRIES:
+                    raise
+                self.log(f"worker {self.wid}: {exc}; starting the spectator again ({attempt + 1}/{PORT_TRIES})")
+                self._restart_spectator(attempt)
         if not res.get("ready") or not res.get("tableId"):
             raise EngineError(f"spectator did not create a table: {res}")
         table_id = res["tableId"]
@@ -205,6 +216,39 @@ class WorkerSession:
             raise EngineError(f"join_table failed: {errors or 'timed out'}")
         self.games += 1
         return table_id, clients
+
+    def _create_table(self, cmd: dict[str, Any], privileged: Path, timeout: float) -> dict[str, Any]:
+        """Send the create command and wait for the table, watching the log: a spectator that got no callback port
+        never answers, and the wait would last the whole timeout."""
+        assert self.spectator is not None and self.spectator.stdin is not None
+        self.spectator.stdin.write((json.dumps(cmd, separators=(",", ":")) + "\n").encode("utf-8"))
+        self.spectator.stdin.flush()
+        answer: dict[str, Any] = {}
+
+        def ask() -> None:
+            try:
+                answer["res"] = _post_json(f"http://127.0.0.1:{self.health_port}/wait-for-ready",
+                                           {"gameDir": str(privileged), "timeout": int(timeout)}, timeout + 10)
+            except BaseException as exc:  # noqa: BLE001 - raised below, in the caller's thread
+                answer["error"] = exc
+
+        t = threading.Thread(target=ask, daemon=True)
+        t.start()
+        while t.is_alive():
+            t.join(0.2)
+            if self._port_watch is not None and not answer.get("res", {}).get("tableId"):
+                self._port_watch.check()
+        if "error" in answer:
+            raise answer["error"]
+        return answer["res"]
+
+    def _restart_spectator(self, attempt: int) -> None:
+        self.group.stop("spectator", grace=3.0)
+        log = self.dir / "spectator.log"
+        if log.exists():
+            shutil.copyfile(log, self.dir / f"spectator-port-refused-{attempt}.log")
+        (self.dir / "spectator-health-port.txt").unlink(missing_ok=True)
+        self._start_spectator()
 
     def wait_game_end(self, game_dir: Path, timeout: float = 30) -> None:
         try:

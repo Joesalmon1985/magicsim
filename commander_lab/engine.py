@@ -41,6 +41,106 @@ class EngineError(RuntimeError):
     pass
 
 
+class PortError(EngineError):
+    """The spectator got no callback port (XMage picks a random one, which Windows may have reserved): start again."""
+
+
+PORT_REFUSED = b"Can not find a free port for use"
+PORT_TRIES = 4                    # spectator starts in all, when the callback port is refused
+CLIENT_DIR = "xmage-client"       # a client process's own working folder; XMage keeps its card database in ./db
+SEED_NOTE = "seed.txt"            # in it: where its database may be kept as the next one's seed
+
+
+class PortWatch:
+    """Raises PortError once the log says the callback port was refused (it reads only what is new)."""
+
+    def __init__(self, log: Path):
+        self.log, self.offset = Path(log), 0
+
+    def check(self) -> None:
+        try:
+            with open(self.log, "rb") as f:
+                f.seek(self.offset)
+                chunk = f.read()
+        except OSError:
+            return
+        if PORT_REFUSED in chunk:
+            raise PortError(f"the spectator got no callback port ({PORT_REFUSED.decode()}; {self.log})")
+        self.offset += chunk.rfind(b"\n") + 1
+
+
+def client_dir(engine: Engine, base: Path, module: str, kind: str) -> Path:
+    """A private working folder under `base` for a spectator or bridge process, with its own card database. Sharing
+    Mage.Client.*/db between processes damaged it when one of them was stopped, and then no game could start.
+
+    The database starts as a copy of this kind's seed, or else of the module's old shared one; with neither XMage
+    fills an empty one as it goes. The seed is a small database that already holds the decks' cards: starting empty
+    made a table 20 s slower, and a copy of the server's full one (55 MB each) 10 s. No process ever opens a seed."""
+    d = Path(base).resolve() / CLIENT_DIR
+    (d / "db").mkdir(parents=True, exist_ok=True)
+    seed = engine.root / module / "db-seed" / f"{kind}.mv.db"
+    (d / SEED_NOTE).write_text(str(seed.resolve()), encoding="utf-8")
+    db = d / "db" / "cards.h2.mv.db"
+    for source in (seed, engine.root / module / "db" / "cards.h2.mv.db"):
+        if source.is_file() and not db.exists():
+            try:
+                shutil.copy2(source, db)
+            except OSError:  # held by a lab that still shares it: an empty database will do
+                db.unlink(missing_ok=True)
+    return d
+
+
+def release_client_dirs(base: Path, ended_well: bool = True) -> None:
+    """After the client processes under `base` have stopped. A good end keeps a database as the seed if it has more
+    in it than the seed (or the engine was rebuilt since), and removes the folders. After a failure the folders stay
+    for the diagnosis, without their databases."""
+    for d in list(Path(base).rglob(CLIENT_DIR)):
+        db = d / "db" / "cards.h2.mv.db"
+        if ended_well:
+            _keep_seed(db, d / SEED_NOTE)
+            shutil.rmtree(d, ignore_errors=True)
+        else:
+            db.unlink(missing_ok=True)
+
+
+def drop_seeds(base: Path) -> None:
+    """A start that failed may have been a bad seed: the next one goes without."""
+    for note in Path(base).rglob(f"{CLIENT_DIR}/{SEED_NOTE}"):
+        Path(note.read_text(encoding="utf-8")).unlink(missing_ok=True)
+
+
+def _keep_seed(db: Path, note: Path) -> None:
+    try:
+        seed = Path(note.read_text(encoding="utf-8"))
+        built = seed.parents[2] / "Mage/target/classes/mage/cards/repository/CardRepository.class"  # a new build empties it
+        if (seed.is_file() and seed.stat().st_size >= db.stat().st_size
+                and not (built.is_file() and built.stat().st_mtime > seed.stat().st_mtime)):
+            return
+        seed.parent.mkdir(parents=True, exist_ok=True)
+        tmp = seed.with_suffix(f".{os.getpid()}.tmp")
+        shutil.copyfile(db, tmp)
+        os.replace(tmp, seed)
+    except OSError:  # nothing to keep, or another lab has the seed open this moment
+        pass
+
+
+def copy_card_db(engine: Engine, db_dir: Path) -> None:
+    """Put a copy of the shared card database into `db_dir` (left alone if there is one, or nothing to copy)."""
+    db_dir.mkdir(parents=True, exist_ok=True)
+    canonical = card_db_path(engine)
+    if canonical.exists() and not (db_dir / canonical.name).exists():
+        # Another process (a deck check, a catalogue build) may hold a byte-range lock for a moment:
+        # retry instead of failing the whole run (it once killed a 20-game benchmark at game 18).
+        for attempt in range(12):
+            try:
+                shutil.copy2(canonical, db_dir / canonical.name)
+                break
+            except PermissionError:
+                if attempt == 11:
+                    raise
+                time.sleep(5)
+
+
 def find_java(explicit: str | None = None) -> Path:
     """Locate a JDK 21+ java executable."""
     candidates: list[Path] = []
@@ -281,20 +381,7 @@ def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, 
     # H2 databases in AUTO_SERVER mode relative to the working directory; several servers (and deck
     # checks) sharing one file corrupted it when processes were stopped. Developer builds load
     # plugins from the classpath, so the server needs nothing else from Mage.Server/.
-    db_dir = run_dir / "db"
-    db_dir.mkdir(parents=True, exist_ok=True)
-    canonical = card_db_path(engine)
-    if canonical.exists() and not (db_dir / canonical.name).exists():
-        # Another process (a deck check, a catalogue build) may hold a byte-range lock for a moment:
-        # retry instead of failing the whole run (it once killed a 20-game benchmark at game 18).
-        for attempt in range(12):
-            try:
-                shutil.copy2(canonical, db_dir / canonical.name)
-                break
-            except PermissionError:
-                if attempt == 11:
-                    raise
-                time.sleep(5)
+    copy_card_db(engine, run_dir / "db")
     proc = group.start("server", args, run_dir, log)
     wait_for(lambda: port_open(port, bind if bind and bind != "0.0.0.0" else "127.0.0.1"), timeout,
              "XMage server start", proc, log, interval=poll_s)
@@ -371,7 +458,7 @@ def start_spectator(engine: Engine, group: ProcessGroup, port: int, game_dir: Pa
     jvm.append("-Djava.util.prefs.PreferencesFactory=commanderlab.MemoryPreferencesFactory")
     cp = str(tools) + os.pathsep + engine.classpath("Mage.Client.Observer")
     args = [str(engine.java), *jvm, "-cp", cp, MAIN_CLASSES["Mage.Client.Observer"]]
-    return group.start(name, args, engine.root / "Mage.Client.Observer", game_dir / "privileged" / "spectator.log", env)
+    return group.start(name, args, client_dir(engine, privileged, "Mage.Client.Observer", "spectator"), privileged / "spectator.log", env)
 
 
 def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, deck: Path, mcp_port: int,
@@ -394,8 +481,7 @@ def start_bridge(engine: Engine, group: ProcessGroup, port: int, username: str, 
     if sys.platform == "darwin":
         jvm.append("-Dapple.awt.UIElement=true")
     args = [str(engine.java), *jvm, "-cp", engine.classpath("Mage.Client.Bridge"), MAIN_CLASSES["Mage.Client.Bridge"]]
-    return group.start(f"bridge:{username}", args, engine.root / "Mage.Client.Bridge", seat_dir / "bridge.log",
-                       stdin_pipe=True)
+    return group.start(f"bridge:{username}", args, client_dir(engine, seat_dir, "Mage.Client.Bridge", f"bridge-{username}"), seat_dir / "bridge.log", stdin_pipe=True)
 
 
 def start_multi_bridge(engine: Engine, group: ProcessGroup, port: int, seats: dict[str, int], work_dir: Path,
@@ -416,7 +502,7 @@ def start_multi_bridge(engine: Engine, group: ProcessGroup, port: int, seats: di
     cp = str(tools) + os.pathsep + engine.classpath("Mage.Client.Bridge")
     args = [str(engine.java), *jvm, "-cp", cp, "mage.client.bridge.MultiSeatBridge",
             "--server", host, "--port", str(port), *seat_args]
-    return group.start("bridges", args, engine.root / "Mage.Client.Bridge", work_dir / "bridges.log", stdin_pipe=True)
+    return group.start("bridges", args, client_dir(engine, work_dir, "Mage.Client.Bridge", "bridges"), work_dir / "bridges.log", stdin_pipe=True)
 
 
 def start_gui_client(engine: Engine, group: ProcessGroup, port: int, username: str, log: Path,

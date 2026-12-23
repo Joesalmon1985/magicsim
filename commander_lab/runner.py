@@ -22,8 +22,8 @@ from . import __version__
 from .bridge import BridgeClient
 from .config import BRIDGE_TYPES, LabConfig, PerfConfig, SeatConfig
 from .decks import Deck, parse_decklist
-from .engine import (REPO_ROOT, Engine, EngineError, ProcessGroup, bridge_port_base, free_port, release_server_dir, start_bridge,
-                     start_server, start_spectator)
+from .engine import (PORT_TRIES, REPO_ROOT, Engine, EngineError, PortError, PortWatch, ProcessGroup, bridge_port_base, free_port,
+                     release_client_dirs, release_server_dir, start_bridge, start_server, start_spectator)
 from .engine import players_config, wait_for
 from .players.base import Player, SeatInfo
 from .recorder import GameRecorder, read_jsonl
@@ -87,9 +87,13 @@ class Server:
         base = int(os.environ.get("COMMANDER_LAB_PORT_BASE") or 17171)
         self.port = free_port(base, span=9)
         self.dir = self.run_dir / f"server-{self.port}"
-        start_server(self.engine, self.group, self.port, self.dir, heap_mb=self.perf.server_heap_mb,
-                     extra_jvm=perf_jvm_flags(self.perf), bind="127.0.0.1" if self.perf.loopback else None,
-                     poll_s=self.perf.ready_poll_s)
+        try:
+            start_server(self.engine, self.group, self.port, self.dir, heap_mb=self.perf.server_heap_mb,
+                         extra_jvm=perf_jvm_flags(self.perf), bind="127.0.0.1" if self.perf.loopback else None,
+                         poll_s=self.perf.ready_poll_s)
+        except BaseException:
+            self.stop()  # nobody else holds this server yet, so nobody else can stop it
+            raise
         self.start_s = self.unreported_start_s = round(time.monotonic() - t0, 3)
         return self
 
@@ -295,22 +299,35 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             mark("bridges_launched")
             status(f"table {table_id} joined by {len(clients)} persistent bridges")
         else:
-            spec = start_spectator(engine, group, server.port, game_dir, players_config(table_seats, cfg.game.game_type,
-                                   cfg.game.deck_type, engine_seed, scenario_file), show_window=cfg.game.show_spectator_window,
-                                   heap_mb=perf.spectator_heap_mb, host=server.host, extra_jvm=jvm_extra)
             spec_log = game_dir / "privileged" / "spectator.log"
-        if session is None and (bridge_seats or waiting_humans):
-            def table_ready() -> bool:
-                nonlocal table_id
-                if spec_log.exists():
-                    m = _TABLE_RE.search(spec_log.read_text(errors="replace"))
-                    if m:
-                        table_id = m.group(2)
-                        return True
-                return False
-            wait_for(table_ready, 300, "table creation", spec, spec_log, interval=perf.ready_poll_s)
-            mark("table_ready")
-            status(f"table {table_id} created")
+            for attempt in range(1, PORT_TRIES + 1):
+                spec = start_spectator(engine, group, server.port, game_dir, players_config(table_seats, cfg.game.game_type,
+                                       cfg.game.deck_type, engine_seed, scenario_file), show_window=cfg.game.show_spectator_window,
+                                       heap_mb=perf.spectator_heap_mb, host=server.host, extra_jvm=jvm_extra)
+                if not (bridge_seats or waiting_humans):
+                    break
+                watch_port = PortWatch(spec_log)
+
+                def table_ready() -> bool:
+                    nonlocal table_id
+                    if spec_log.exists():
+                        m = _TABLE_RE.search(spec_log.read_text(errors="replace"))
+                        if m:
+                            table_id = m.group(2)
+                            return True
+                    watch_port.check()
+                    return False
+                try:
+                    wait_for(table_ready, 300, "table creation", spec, spec_log, interval=perf.ready_poll_s)
+                except PortError as exc:
+                    if attempt == PORT_TRIES:
+                        raise
+                    status(f"{exc}; starting the spectator again ({attempt + 1}/{PORT_TRIES})")
+                    group.stop("spectator", grace=3.0)
+                    continue
+                mark("table_ready")
+                status(f"table {table_id} created")
+                break
         # Start every bridge JVM at once (each joins the table by id), then attach a controller to each.
         for i in ([] if session is not None else bridge_seats):
             mcp_port = free_port(bridge_port_base(server.port) + i)
@@ -451,6 +468,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         mark("processes_stopped")
         for c in controllers:
             c.join(timeout=10)
+        release_client_dirs(game_dir, status_final == "completed")  # this game's own spectator and bridges, if any
         if session is not None and any(c.is_alive() for c in controllers):
             # A seat thread still talking to a persistent bridge could act in the next game: never reuse it.
             errors.append({"ts": time.time(), "where": "session", "message": "a seat thread did not finish"})
