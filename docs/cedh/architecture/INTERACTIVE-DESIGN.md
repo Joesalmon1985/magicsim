@@ -59,7 +59,7 @@ an answer buys. A search brings the card of its caster's choice, cards drawn mak
 that sets them back by less than half a turn counts only in that part. A spell
 aimed at ours counts by what we would lose. The price of the answer: how much it could still stop, the cards or the upkeep paid for it,
 Treasures given away, and for our last broad answer a part of the nearest other opponent's pressure. An answer waits when the spell is
-worth less, when another player's answer stands against it, or when its tax can be paid. Reserved for our own line, it stays so only
+worth less, or when another player's answer stands against it. A tax its caster can pay counts by the part of their open mana it takes. Reserved for our own line, it stays so only
 while that line wins no later than theirs. A spell that wins or completes a line is `stop_win`'s: one answer too, and a second only for
 a spell that wins as it resolves while an opponent could counter our first. An attack to come is never answered with a counterspell.
 

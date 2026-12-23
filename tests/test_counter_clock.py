@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from commander_lab.agents.csi import coordinator
-from commander_lab.agents.csi.interact.answers import payable_tax, price
+from commander_lab.agents.csi.interact.answers import payable_tax, price, tax_share
 from commander_lab.agents.csi.interact.resolve import read_spell, worth
 from commander_lab.agents.csi.stackread import handled
 from commander_lab.agents.generalist.core import Recommendation
@@ -68,6 +68,17 @@ def test_a_tax_the_caster_can_pay_stops_nothing(lands, stack, paid):
     ctx.view.stack = [item("Sisay", "Vampiric Tutor")] * stack
     assert payable_tax(ctx, "Flusterstorm", ctx.view.stack[0]) is paid
     assert not payable_tax(ctx, "Dispel", ctx.view.stack[0])
+
+
+def test_a_tax_that_is_paid_still_takes_that_mana():
+    """tr-r14 seen-03: RogThras paid Blue Farm's Flusterstorm for Nature's Rhythm with its last mana, and Sisay's stopped it."""
+    def share(name, lands, stack=1):
+        _p, ctx = position({"Sisay": ["Command Tower"] * lands}, kind="priority")
+        ctx.view.stack = [item("Sisay", "Vampiric Tutor")] * stack
+        return tax_share(ctx, name, ctx.view.stack[0])
+    assert share("Flusterstorm", 1) == share("Dispel", 9) == 1.0
+    assert 1.0 > share("Flusterstorm", 2) > share("Flusterstorm", 5) > share("Flusterstorm", 12) > 0
+    assert share("Flusterstorm", 5, stack=2) > share("Flusterstorm", 5)
 
 
 def test_another_players_answer_is_an_answer():

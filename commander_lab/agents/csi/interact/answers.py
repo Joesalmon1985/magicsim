@@ -94,15 +94,21 @@ def price(name: str, how: str, rules: str = "") -> float:
 
 
 def payable_tax(ctx: Any, name: str, item: dict) -> bool:
-    """The answer only taxes, and the spell's caster has the mana for it now (Flusterstorm: once more for every spell before it)."""
+    """The answer only taxes, and the spell's caster has the mana for it now."""
+    return tax_share(ctx, name, item) < 1.0
+
+
+def tax_share(ctx: Any, name: str, item: dict) -> float:
+    """How much of stopping the spell this answer does: all of it, or the part of its caster's open mana that a tax takes (Flusterstorm:
+    once more for every spell before it). A tax that is paid leaves less for the turn, and for the next player's answer."""
     m = re.search(r"unless its controller pays \{(\d+)\}", _text(ctx.catalogue, {"name": name}))
     who = item.get("controller") or item.get("owner")
     opp = next((o for o in ctx.view.opponents if o.name == who), None)
     if m is None or opp is None:
-        return False
+        return 1.0
     storm = "storm" in _text(ctx.catalogue, {"name": name}).lower()
     copies = 1 + (sum(1 for it in ctx.view.stack or [] if not it.get("ability_text")) if storm else 0)
-    return _untapped_mana(opp) >= int(m.group(1)) * copies
+    return min(1.0, int(m.group(1)) * copies / (_untapped_mana(opp) + 1))
 
 
 def held_answers(view: Any) -> list[str]:

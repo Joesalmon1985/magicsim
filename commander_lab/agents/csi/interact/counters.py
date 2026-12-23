@@ -16,7 +16,7 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from . import clock
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, answer_options, payable_tax, price
+from .answers import DISRUPT, PRICE, answer_options, price, tax_share
 from .resolve import worth
 
 KEEP = "keep an answer"
@@ -86,8 +86,8 @@ class Countering:
             top = cases[0]
             best = f"the most on the stack is {top.item.get('name')} ({top.gain:.2f}: {top.why})"
         for case in cases:
-            opts = [(price(cn, how, self._rules(ctx, cn)), i, c, cn, how) for i, (c, cn, how) in enumerate(answer_options(ctx, case.item, False))
-                    if (case.ours or cn not in REDIRECTS) and not payable_tax(ctx, cn, case.item)]
+            opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
+                    for i, (c, cn, how) in enumerate(answer_options(ctx, case.item, False)) if case.ours or cn not in REDIRECTS]
             if not opts:
                 continue
             cost, _i, c, cn, how = min(opts, key=lambda o: o[:2])
