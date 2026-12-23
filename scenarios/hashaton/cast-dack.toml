@@ -1,0 +1,8 @@
+line = "dack_cast"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Dack cast for six"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Scrubland", "Tundra", "Godless Shrine", "Hallowed Fountain", "Ancient Tomb"]

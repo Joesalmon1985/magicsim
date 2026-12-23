@@ -1,0 +1,11 @@
+line = "oracle_exile"
+level = 2
+expect = "win"
+own_turns = 0
+first = "BlueFarm"
+note = "on another player's turn: Oracle discarded to the Cookbook, the token's trigger with Consultation over it"
+[position.Hashaton]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Watery Grave"]
+[position.BlueFarm]
+life = 40

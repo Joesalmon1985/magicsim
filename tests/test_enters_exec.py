@@ -1,0 +1,132 @@
+"""The committed win by entering creatures (csi/enters_exec.py) at the engine's own prompts: a Hashaton game played by the bench on
+23 Dec 2026 (scenario led-dack-from-hand), its rows as recorded, and the same rows with an opponent's answer in them."""
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from agent_replay import request_from_row  # noqa: E402
+
+from commander_lab.agents.csi import enters_exec, hashaton_dev, win_enters  # noqa: E402
+from commander_lab.config import SeatConfig  # noqa: E402
+from commander_lab.factory import make_player  # noqa: E402
+from commander_lab.players.base import SeatInfo  # noqa: E402
+
+ROWS = json.loads((ROOT / "tests/fixtures/hashaton-led-line.json").read_text(encoding="utf-8"))
+DACK_CARD = json.loads((ROOT / "tests/fixtures/dack-fayden-helping-hand.json").read_text(encoding="utf-8"))
+DECK = ROOT / "decks/benchmark/cedh-six-v1/hashaton.txt"
+NAMES = [x[2:].strip() for x in DECK.read_text(encoding="utf-8").splitlines() if x[:1].isdigit()]
+HASH, DACK, LED, ORACLE, LEVELER = NAMES[0], "Dack Fayden, Helping Hand", "Lion's Eye Diamond", "Thassa's Oracle", "Leveler"
+
+
+def pilot(mode="-goldfish"):
+    p = make_player(None, SeatConfig(name="Hashaton", type="competitive", deck=DECK, agent_config=ROOT / f"configs/agents/csi-001-basic{mode}.toml"),
+                    3, ROOT, None)
+    for k, c in DACK_CARD.items():
+        p.catalogue.cards.setdefault(k, c)
+    p.on_game_start(SeatInfo(game_id="t", seat=3, name="Hashaton", commander=HASH, decklist=NAMES, deck_name="Hashaton",
+                             opponents=[{"name": n, "commander": None} for n in ("BlueFarm", "Kinnan", "Sisay")]))
+    return p
+
+
+def ask(p, row):
+    req = request_from_row(row)
+    p.on_prompt(req)
+    return p.decide(req)
+
+
+def me(row):
+    return next(b for b in row["observation"]["board"] if b.get("is_you"))
+
+
+@pytest.mark.parametrize("mode", ["-goldfish", ""])
+def test_the_recorded_win_is_played_again(mode):
+    p = pilot(mode)
+    for row in ROWS:
+        got = ask(p, row)
+        assert {k: v for k, v in got.params.items() if k not in ("mana_plan", "auto_tap")} == \
+            {k: v for k, v in row["decision"].items() if k not in ("mana_plan", "auto_tap")}, (row["decision_id"], got.rationale)
+        assert got.rationale.startswith("[win]")
+
+
+def crack():
+    return next(i for i, r in enumerate(ROWS) if str(r["decision"].get("choice", "")).startswith("mana:"))
+
+
+def test_the_diamonds_mana_is_named_for_the_trigger():
+    p = pilot()
+    for row in ROWS[:crack()]:
+        ask(p, row)
+    assert ask(p, ROWS[crack()]).params["mana_plan"] == "BLUE,BLUE,BLUE"
+
+
+def test_an_opponent_on_the_stack_is_not_answered_by_the_plan():
+    """Interactive play: with a counterspell over our trigger the committed win stands back, and the interaction part decides."""
+    p = pilot("")
+    for row in ROWS[:crack() + 2]:
+        ask(p, row)
+    row = copy.deepcopy(ROWS[crack() + 2])
+    row["observation"]["stack"].insert(0, {"owner": "Kinnan", "name": "Trickbind", "id": "x9", "rules": ["Counter target activated or triggered ability."],
+                                           "types": ["Instant"], "targets": [HASH]})
+    assert "committed win" not in (ask(p, row).rationale or "")
+
+
+def test_a_countered_token_trigger_ends_the_line():
+    p = pilot()
+    for row in ROWS[:crack() + 2]:
+        ask(p, row)
+    row = copy.deepcopy(ROWS[crack() + 2])
+    row["observation"]["stack"] = []
+    assert "committed win" not in (ask(p, row).rationale or "")
+
+
+def test_leveler_drawn_before_the_diamond_keeps_dack_in_hand():
+    """Leveler is in our hand, not in the library: the Diamond would throw both away for one token."""
+    i = crack()
+    row = copy.deepcopy(ROWS[i])
+    m = me(row)
+    card = dict(m["hand"][0], name=LEVELER, id="p99", mana_cost="{5}", rules=["When {this} enters, exile all cards from your library."])
+    m["hand"].append(card)
+    m["hand_size"] = len(m["hand"])
+    got = ask(pilot(), row)
+    assert not str(got.params.get("choice", "")).startswith("mana:")
+
+
+def test_unnamed_triggers_are_said_to_be_unknown():
+    p = pilot()
+    i = next(i for i, r in enumerate(ROWS) if r["message"].lower().startswith("pick triggered"))
+    for row in ROWS[:i]:
+        ask(p, row)
+    row = copy.deepcopy(ROWS[i])
+    for c in row["legal"]["choices"]:
+        c.pop("ability_text", None), c.pop("source_card", None)
+    assert "trigger order unknown" in ask(p, row).rationale
+
+
+def test_no_token_that_only_costs_the_library():
+    """A forced discard of Leveler with no Oracle in reach: the "may pay" trigger is declined."""
+    i = next(i for i, r in enumerate(ROWS) if r["message"].startswith("Pay "))
+    row = copy.deepcopy(ROWS[i])
+    m = me(row)
+    m["graveyard"] = [{"name": LEVELER, "id": "g1"}]
+    m["exile"] = [{"name": ORACLE, "id": "g2"}]
+    m["hand"] = []
+    assert ask(pilot(), row).params == {"choice": "no"}
+
+
+# ---- development -----------------------------------------------------------------------------------------------------------
+
+def test_the_missing_piece_is_the_one_that_shortens_the_line():
+    from test_win_enters import SCRUB, SEA, TUNDRA, table
+    pos = hashaton_dev.next_turn(table([HASH, SEA, TUNDRA], [DACK]))
+    near = hashaton_dev.ranked(pos, pos.lib)
+    assert near[0][2] == LED and near[0][0] < 0.5                                       # the Diamond pays for the token itself
+    pos = hashaton_dev.next_turn(table([HASH, SEA, SCRUB, TUNDRA, "The Underworld Cookbook"], []))
+    assert hashaton_dev.ranked(pos, pos.lib)[0][2] == DACK
+    assert win_enters.solve(pos) is None and hashaton_dev.distance(pos) >= hashaton_dev.FAR

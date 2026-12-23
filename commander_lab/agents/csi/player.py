@@ -597,7 +597,7 @@ class CsiPlayer(CompetitivePlayer):
         """The executor runs for a deck whose list holds an engine and a finisher it knows (csi_win_exec turns it off)."""
         if getattr(self, "_win_exec", None) is None:
             from .win_search import deck_can
-            self._win_exec = bool(self._param("csi_win_exec", 1.0)) and deck_can(self.deck_cards, self.catalogue)
+            self._win_exec = bool(self._param("csi_win_exec", 1.0)) and (deck_can(self.deck_cards, self.catalogue) or coordinator.enters_deck(self))
         return self._win_exec
 
     def _executes(self, req: DecisionRequest) -> bool:
@@ -709,6 +709,9 @@ class CsiPlayer(CompetitivePlayer):
 
     def _petal_waits(self, req: DecisionRequest) -> bool:
         """The Lotus Petal loop runs this turn and an untapped Petal is in play: its mana is the next step, and a mana source is
+        if coordinator.enters_deck(self):
+            from .enters_exec import wants
+            return wants(self, req)
         never listed (bench bp03)."""
         mem = self.memory.__dict__.get("csi_petal") or {}
         if not mem or mem.get("turn") != req.turn:

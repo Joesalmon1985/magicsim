@@ -1,0 +1,11 @@
+line = "dack_token"
+level = 2
+expect = "win"
+own_turns = 0
+first = "BlueFarm"
+note = "on another player's turn, before our own first turn: an instant-speed win"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+[position.BlueFarm]
+life = 40

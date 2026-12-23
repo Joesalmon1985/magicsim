@@ -1,0 +1,11 @@
+line = "dack_token"
+level = 2
+expect = "win"
+own_turns = 0
+first = "BlueFarm"
+note = "the Diamond on another player's turn"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "Lion's Eye Diamond"]
+[position.BlueFarm]
+life = 40

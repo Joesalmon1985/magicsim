@@ -1,0 +1,165 @@
+"""Hashaton's development: which card brings the win nearer, and what is not spent on the way.
+
+The win itself is found and played by the shared parts (win_enters, enters_exec) before this module is asked. Here the same
+search is asked about our *next* turn: everything untapped, one land drop. ``distance`` is the mana the cheapest line still lacks
+then; no line with the cards at hand is ``FAR``. A tutor takes the card that makes it smallest; a card that a line needs is not
+spent outside one. Mana, lands and the draw engines stay with the shared pilot.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any, Iterable
+
+from ..generalist.core import choice_key
+from . import enters_exec
+from . import win_enters as E
+
+FAR = 20.0
+SPARE = 7                       # mana beyond the next turn's that a line may ask for and still be a direction
+VETO = -300.0
+KEEP = ("raise", "raise_top", "exiler", "diamond")         # used by a line or not at all
+
+
+def next_turn(pos: E.Table) -> E.Table:
+    """Our next main phase with today's cards: untapped, a land drop, nothing on the stack."""
+    t = pos.copy()
+    t.bf = [replace(p, tapped=p.tapped and p.name == "Mana Vault") for p in pos.bf]
+    t.pool = type(pos.pool)()
+    t.main, t.land_drop, t.stack, t.casts_now, t.flash_now, t._src = True, True, (), 0, False, None
+    return t
+
+
+def distance(pos: E.Table) -> float:
+    """Mana the cheapest complete line lacks on that turn (0: it is there, 0.5: its colours are not)."""
+    s = E.Search(pos)
+    if not s.possible():
+        return FAR
+    have = s.bound
+    s.bound = have + SPARE
+    best = FAR
+    for i, k in enumerate(s.ways()):
+        short = max(0.0, k.need - k.gain - have) if k.need > have + k.gain else 0.0
+        short += 2 * (1 - k.chance)
+        if short < 1 and E._fund(pos, k.steps, set()) is None:
+            short += 0.5
+        best = min(best, short + 0.01 * k.need)
+        if best < 0.5 or i >= 12:
+            break
+    return best
+
+
+def with_card(pos: E.Table, name: str, instead: str = "", buried: bool = False) -> E.Table:
+    """The position once ``name`` was found in the library (with ``instead`` spent for it)."""
+    q = pos.copy()
+    if instead:
+        q.drop(instead)
+    q.lib, q.lib_size = pos.lib - {name}, pos.lib_size - 1
+    if buried:
+        q.gy, q.top_creature = q.gy | {name}, name
+    else:
+        q.hand = tuple(q.hand) + (name,)
+    q._src = None
+    return q
+
+
+def ranked(pos: E.Table, names: Iterable[str], instead: str = "", buried: bool = False) -> list[tuple[float, int, str]]:
+    """Library cards by how near they bring the win: (distance, order among equals, name)."""
+    out = []
+    for n in sorted(set(names)):
+        r = E.role(pos.card(n))
+        if not (r.kind or r.enters or r.mana) or r.enters == "empty":
+            continue
+        order = {"reveal": 0, "diamond": 1, "outlet": 2, "raise": 3, "check": 4}.get(r.enters or r.kind, 5)
+        out.append((distance(with_card(pos, n, instead, buried)), order, n))
+    return sorted(out)
+
+
+def _now(player: Any, ctx: Any) -> E.Table:
+    return next_turn(enters_exec.position(player, ctx))
+
+
+def evaluate(spec: Any, ctx: Any) -> list:
+    """Recommendations for a priority decision or a search prompt; nothing where the shared pilot decides."""
+    player = getattr(ctx, "csi_player", None)
+    if player is None:
+        return []
+    if ctx.kind == "priority":
+        return _priority(spec, ctx, player)
+    if ctx.kind in ("target", "choose_choice") and ctx.choices:
+        return _pick(spec, ctx, player)
+    return []
+
+
+def _priority(spec: Any, ctx: Any, player: Any) -> list:
+    cat, view, out = ctx.catalogue, ctx.view, []
+    mine = [c for c in ctx.choices or [] if c.get("name") and c.get("action") in ("cast", "activate", "commander", "transmute", None)]
+    todo = [(c, E.role(cat.get(str(c["name"])))) for c in mine]
+    gold = player.goldfish
+    pos = base = None
+    for c, r in todo:
+        name, act = str(c["name"]), {"choice": choice_key(c)}
+        if r.enters:
+            if c.get("action") != "activate":
+                out.append(spec.rec(act, VETO, f"{name} waits for the line that wins with it", csi_level=3))
+        elif r.kind == "diamond" and c.get("action") == "cast":
+            out.append(spec.rec(act, 9.0, f"{name}: an outlet that pays for its token", csi_level=4))
+        elif r.kind in KEEP or r.kind == "outlet" and c.get("action") == "activate":
+            out.append(spec.rec(act, VETO, f"{name} is a part of the win, not spent before it", csi_level=3))
+        elif r.kind == "tokens" and view.my_turn and not view.stack:
+            out.append(spec.rec(act, 12.0, f"{name} first: every discarded creature is a token from then on", csi_level=4))
+        elif r.kind == "outlet" and view.my_turn and not view.stack:
+            out.append(spec.rec(act, 8.0, f"{name}: a discard outlet", csi_level=4))
+        elif r.kind in ("tutor", "top", "bury", "wish", "transmute", "walker"):
+            if r.kind == "walker" and c.get("action") == "cast" or r.kind == "wish" and c.get("action") == "cast":
+                continue                    # the permanent itself: the shared pilot's
+            if pos is None:
+                pos = _now(player, ctx)
+                base = distance(pos)
+            lib = [n for n in pos.lib if (not r.types or set(r.types) & set((cat.get(n) or {}).get("types") or []))
+                   and (r.mv is None or int((cat.get(n) or {}).get("mana_value") or 0) == r.mv or r.kind == "walker" and int((cat.get(n) or {}).get("mana_value") or 0) <= r.mv)]
+            if r.kind == "bury":
+                lib = [n for n in lib if E.role(cat.get(n)).enters == "reveal"]
+            got = ranked(pos, lib, name if r.kind not in ("wish", "walker") else "", r.kind == "bury")
+            if view.stack or not got or got[0][0] >= base - 0.4:
+                out.append(spec.rec(act, VETO, f"{name}: no card it finds brings the win nearer", csi_level=3))
+            elif view.my_turn or r.kind in ("top", "bury"):
+                out.append(spec.rec(act, 7.0 + min(4.0, base - got[0][0]) / 2, f"{name} for {got[0][2]}: {_say(got[0][0])}, now {_say(base)}", csi_level=4))
+        elif gold and any(t in " ".join(map(str, (cat.get(name) or {}).get("rules") or [])).lower() for t in
+                          ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
+            out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
+    return out
+
+
+def _say(d: float) -> str:
+    return "no line yet" if d >= FAR else "a win next turn" if d < 0.5 else f"{d:.0f} mana short" if d >= 1 else "a colour short"
+
+
+def _pick(spec: Any, ctx: Any, player: Any) -> list:
+    """The card a search takes: the one that leaves the win nearest."""
+    low = (ctx.req.message or "").lower()
+    names = {str(c.get("name")) for c in ctx.choices if c.get("name")}
+    if "discard" in low:
+        c = min(ctx.choices, key=lambda c: enters_exec.junk(ctx.catalogue, str(c.get("name"))))
+        return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
+    pos = _now(player, ctx)
+    if not names <= pos.lib:
+        return []
+    top = (ctx.view.stack or [None])[-1]
+    kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
+    if all("Land" in ((ctx.catalogue.get(n) or {}).get("types") or []) for n in names):
+        return []                           # a fetch land's choice is the shared pilot's
+    got = ranked(pos, names, buried=kind == "bury")
+    if not got or got[0][0] >= FAR:
+        want = [n for n in ("reveal", "diamond", "outlet") for n in [next((x for x in sorted(names) if (E.role(ctx.catalogue.get(x)).enters or
+                                                                            E.role(ctx.catalogue.get(x)).kind) == n), None)] if n]
+        if not want:
+            return []
+        name, why = want[0], "the piece every line needs"
+    else:
+        name, why = got[0][2], _say(got[0][0])
+    c = next(c for c in ctx.choices if c.get("name") == name)
+    return [spec.rec({"choice": choice_key(c)}, 1000.0, f"takes {name}: {why}", csi_level=1)]
+
+
+__all__ = ["distance", "evaluate", "next_turn", "ranked", "with_card"]

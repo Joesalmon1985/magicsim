@@ -1,0 +1,8 @@
+line = "leveler_token"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Leveler discarded for a token, then Oracle from the hand"
+[position.Hashaton]
+hand = ["Leveler", "Thassa's Oracle"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Hallowed Fountain", "Watery Grave", "Morphic Pool"]

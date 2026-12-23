@@ -1,0 +1,8 @@
+line = "dack_raised"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Shallow Grave waits on the stack, the Diamond puts Dack into the graveyard: no commander"
+[position.Hashaton]
+hand = ["Shallow Grave", "Dack Fayden, Helping Hand"]
+battlefield = ["Underground Sea", "Scrubland", "Lion's Eye Diamond"]

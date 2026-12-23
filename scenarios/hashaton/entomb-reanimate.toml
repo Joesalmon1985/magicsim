@@ -1,0 +1,8 @@
+line = "dack_raised"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Entomb and Reanimate on Dack: two mana and six life, no commander"
+[position.Hashaton]
+hand = ["Entomb", "Reanimate"]
+battlefield = ["Underground Sea", "Scrubland"]

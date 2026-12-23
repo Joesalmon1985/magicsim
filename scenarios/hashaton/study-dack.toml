@@ -1,0 +1,9 @@
+line = "dack_token"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Careful Study discards Dack, three lands pay; its two cards are known here"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Careful Study"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Tundra", "Scrubland", "Watery Grave"]
+library_top = ["Rhystic Study", "Swan Song"]

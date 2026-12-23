@@ -1,0 +1,11 @@
+line = "dack_raised"
+level = 2
+expect = "win"
+own_turns = 0
+first = "BlueFarm"
+note = "Entomb and Shallow Grave on another player's turn"
+[position.Hashaton]
+hand = ["Entomb", "Shallow Grave"]
+battlefield = ["Underground Sea", "Scrubland", "Watery Grave"]
+[position.BlueFarm]
+life = 40

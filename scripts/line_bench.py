@@ -46,13 +46,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from goldfish_gate import PILOT, _loss, own_turns  # noqa: E402
+from goldfish_gate import PILOT as GATE_PILOT, _loss, own_turns  # noqa: E402
+
+PILOT = dict(GATE_PILOT, rogsi="RogSi", hashaton="Hashaton")
 
 PY = sys.executable
 MAX_SHARDS = 4
 PORT_BASE = 18600            # clear of the goldfish gate (17600+) and the lab default (17171)
-AGENT = {"bluefarm": "configs/agents/csi-001.toml"}
-SEAT_ORDER = ("bluefarm", "kinnan", "sisay", "rogthras")
+AGENT = {"bluefarm": "configs/agents/csi-001.toml", "rogsi": "configs/agents/csi-001-basic-goldfish.toml",
+         "hashaton": "configs/agents/csi-001-basic-goldfish.toml"}
+SEAT_ORDER = ("bluefarm", "kinnan", "sisay", "rogthras", "rogsi", "hashaton")
+
+
+def deck_file(deck: str) -> Path:
+    p = ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt"
+    return p if p.exists() else p.parent.parent / "cedh-six-v1" / p.name
 
 
 def load_scenarios(deck: str, only: str | None = None, folder: str | None = None) -> list[dict]:
@@ -91,7 +99,7 @@ def _foreign(names: list, seat: str) -> set:
     def colours(n: str) -> set:
         return set((cat.get(n) or {}).get("color_identity") or [])
     deck = next(d for d, s in PILOT.items() if s == seat)
-    lines = (ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt").read_text(encoding="utf-8").splitlines()
+    lines = deck_file(deck).read_text(encoding="utf-8").splitlines()
     own = set().union(*(colours(re.sub(r"^\d+ ", "", ln).split(" (")[0].strip()) for ln in lines if ln[:1].isdigit()))
     return {n for n in set(names) if own and not colours(n) <= own}
 
@@ -120,7 +128,7 @@ def seat_decks(scenarios: list[dict], pilot: str, out_dir: Path) -> dict[str, st
         if seat == pilot:
             continue
         used, want = set(), {}
-        lines = (ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt").read_text(encoding="utf-8").splitlines()
+        lines = deck_file(deck).read_text(encoding="utf-8").splitlines()
         name = {i: re.sub(r"^\d+ ", "", ln).split(" (")[0].strip() for i, ln in enumerate(lines) if ln[:1].isdigit()}
         for sc in scenarios:
             pos = _bodies(sc["position"].get(seat) or {}, seat)
@@ -142,8 +150,12 @@ def seat_decks(scenarios: list[dict], pilot: str, out_dir: Path) -> dict[str, st
     return out
 
 
+def _count(lines: list[str]) -> int:
+    return sum(1 for ln in lines if ln[:1].isdigit())
+
+
 def _names(deck: str) -> list[str]:
-    lines = (ROOT / "decks" / "benchmark" / "cedh-pod-v1" / f"{deck}.txt").read_text(encoding="utf-8").splitlines()
+    lines = deck_file(deck).read_text(encoding="utf-8").splitlines()
     return [re.sub(r"^\d+ ", "", ln).split(" (")[0].strip() for ln in lines if ln[:1].isdigit()]
 
 
@@ -167,7 +179,9 @@ def _small_library(pos: dict, deck: str) -> dict:
     if not size or size > 10:
         return pos
     used = {n for z in ("battlefield", "hand", "graveyard", "exile", "library_top") for n in pos.get(z) or []}
-    free = [n for n in _names(deck)[2:] if n not in used]       # the two commanders stay in the command zone
+    lines = deck_file(deck).read_text(encoding="utf-8").splitlines()
+    command = _count(lines[:next(i for i, ln in enumerate(lines) if ln.strip() == "Deck")])
+    free = [n for n in _names(deck)[command:] if n not in used]       # the commanders stay in the command zone
     return dict(pos, exile=(pos.get("exile") or []) + free[:max(0, len(free) - (size - len(pos.get("library_top") or [])))])
 
 
@@ -198,7 +212,7 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
     if "lazy_card_copy" not in text:       # Blue Farm's file is frozen (tests/test_reference_freeze.py): only this copy gets them
         text = re.sub(r"^(shared_view_copy_playable = true.*)$", r"\1\nprompt_only_views = true\nlazy_card_copy = true\n"
                       r"turn_snapshots = true\ndata_only_spectator = true\nmana_effects_once = true", text, count=1, flags=re.M)
-    text = re.sub(r'^agent_config = "configs/agents/cca-001\.toml"', f'agent_config = "{agent}"', text, count=1,
+    text = re.sub(r'^agent_config = "configs/agents/[\w-]+\.toml"', f'agent_config = "{agent}"', text, count=1,
                   flags=re.M)
     assert agent in text
     text = text.replace('recording = "benchmark"', f'recording = "{recording}"')
@@ -214,7 +228,7 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
         files.append(str(p).replace("\\", "/"))
     for seat, path in seat_decks(scenarios, pilot, out_dir).items():
         old = next(d for d, n in PILOT.items() if n == seat)
-        text = text.replace(f'"decks/benchmark/cedh-pod-v1/{old}.txt"', json.dumps(path))
+        text = text.replace(f'"{deck_file(old).relative_to(ROOT).as_posix()}"', json.dumps(path))
     limit = max(1, *(int(sc.get("own_turns", 1)) for sc in scenarios))
     head = ("[game]\n"
             f"max_turns = {4 * limit}\n"
@@ -375,6 +389,8 @@ def check_setup(sc: dict, rows: list[dict], won: bool, row: dict | None = None) 
     for name in chk.get("battlefield_has", []):
         if name not in bf:
             fails.append(f"{name} not on the battlefield")
+    names = [c.get("name") if isinstance(c, dict) else c for c in obs.get("your_hand") or hand]
+    fails += [f"{name} not in hand" for name in chk.get("hand_has", []) if name not in names]
     return (not fails), ("; ".join(fails) or f"set up: hand {hand_n}, life {life}")
 
 

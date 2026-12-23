@@ -1,0 +1,375 @@
+"""The committed win by entering creatures (win_enters): from the seat's view to the next action, and the prompts it raises.
+
+``step`` stands before the coordinator's engine wins for a deck that holds the shape. It plans from the position in front of the
+seat at every priority, whoever's turn it is, and never relies on a script: after a countered trigger or a drawn piece the same
+question is asked afresh. A "may pay" trigger's mana is floated from the lands the plan chose while the trigger waits, so the
+payment is ours and not the bridge's; then the trigger is let through.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ..generalist.core import choice_key
+from . import resources as R
+from . import trigger_order
+from . import win_deckout
+from . import win_enters as E
+from . import win_exec as X
+from . import win_loops
+from . import win_search as W
+
+SEEN = "csi_enters"             # {'turn', 'flash', 'top', 'grave', 'blind', 'asked'}
+
+
+def _mem(ctx: Any) -> dict:
+    m = ctx.memory.__dict__.setdefault(SEEN, {"turn": None, "flash": False, "waits": False, "top": None, "grave": frozenset(), "blind": False, "no": None})
+    if m["turn"] != ctx.view.turn:
+        m.update(turn=ctx.view.turn, flash=False, waits=False)
+    return m
+
+
+def _ours(ctx: Any, it: dict) -> bool:
+    return (it.get("controller") or it.get("owner")) in (None, ctx.view.me.name)
+
+
+def note(ctx: Any) -> None:
+    """What the view does not say: which creature card reached our graveyard last, and that a spell gave our spells flash."""
+    m, v, cat = _mem(ctx), ctx.view, ctx.catalogue
+    now = frozenset(str(c.get("name")) for c in v.me.graveyard if isinstance(c, dict))
+    new = [n for n in now - m["grave"] if "Creature" in ((cat.get(n) or {}).get("types") or [])]
+    if new:
+        m["top"] = new[0] if len(new) == 1 else None
+    elif m["top"] not in now:
+        m["top"] = None
+    held = any(_ours(ctx, it) and not it.get("ability_text") and E.role(cat.get(str(it.get("name")))).flash for it in v.stack or [])
+    if m["waits"] and not held and any(E.role(cat.get(n)).flash for n in now - m["grave"] or now):
+        m["flash"] = True
+    m["waits"], m["grave"] = held, now
+
+
+def _targets(it: dict) -> list[str]:
+    out = []
+    for t in it.get("targets") or []:
+        n = str(t.get("name") if isinstance(t, dict) else t)
+        out.append(re.sub(r"\s*\((?:yours|[^()]*'s)\)$", "", n))
+    return out
+
+
+def our_stack(ctx: Any, pos: W.Pos) -> tuple:
+    """The stack as the search names it, bottom first. What is not ours, or has no part here, is ('other', name): it resolves."""
+    out: list = []
+    grave = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)} | {str(c.get("name")) for c in getattr(ctx.view, "my_exile", None) or []}
+    used: set = set()
+    for it in ctx.view.stack or []:
+        if not _ours(ctx, it):
+            out.append(("other", ""))
+            continue
+        text = str(it.get("ability_text") or "")
+        name = str(it.get("name") or "")
+        if text:
+            src = str(it.get("source_card") or name)
+            r = E.role(ctx.catalogue.get(src))
+            low = text.lower()
+            if "whenever you discard a creature card" in low:
+                m = re.search(r"discarded card: ([^<\n]+)", text, re.I)
+                cards = [m[1].strip()] if m else sorted((n for n in grave - used if E.role(ctx.catalogue.get(n)).enters),
+                                                        key=lambda n: (["reveal", "check", "empty"].index(E.role(ctx.catalogue.get(n)).enters), n))
+                if cards:
+                    used.add(cards[0])
+                    out.append(("token", cards[0]))
+                    continue
+            out.append((r.enters,) if r.enters and ("enters" in low or "exile all cards" in low) else ("other", ""))
+            continue
+        r = E.role(ctx.catalogue.get(name))
+        if r.kind in ("exiler", "raise", "raise_top", "bury", "tutor", "top", "draw"):
+            t = next(iter(_targets(it)), "")
+            plan = ctx.memory.__dict__.get("csi_enters_pick") or {}
+            out.append(("spell", name, t or plan.get(name, "")))
+        elif r.enters:
+            out.append(("cast", name))
+        else:
+            out.append(("other", name))
+    return tuple(out)
+
+
+def position(player: Any, ctx: Any) -> E.Table:
+    from .specialist import _commander_cost
+    p = W.position(ctx, player.deck_cards, player.commander_names, commander_cost=_commander_cost, goldfish=player.goldfish)
+    t = E.from_pos(p)
+    v, m = ctx.view, _mem(ctx)
+    t.main = bool(v.my_turn and v.is_main_phase)            # the stack is the search's own
+    t.casts_now = p.casts_now or 0
+    t.stack = our_stack(ctx, p)
+    t.flash_now, t.top_creature = m["flash"], m["top"]
+    t.theirs = frozenset(str(c.get("name")) for o in v.opponents if o.alive for c in o.graveyard if isinstance(c, dict))
+    t.known_top = tuple(n for n in getattr(player, "csi_top", None) or () if n in p.lib)
+    return t
+
+
+def find(pos: E.Table, blind: bool, banned: Any = ()) -> W.Route | None:
+    """A line; where the engine does not name our triggers, one that needs no order of them if there is any."""
+    if blind:
+        pos.ordered = False
+        got = E.solve(pos, banned)
+        if got is not None:
+            return got
+        pos.ordered = True
+    return E.solve(pos, banned)
+
+
+# ---- one action ------------------------------------------------------------------------------------------------------
+
+def _next_tap(pos: E.Table, step: W.Step) -> W.Step | None:
+    """The source to float for a trigger's payment, or None when the pool holds it."""
+    pay = step.pay
+    if pay is None or not pay.taps:
+        return None
+    s, colour = min(pay.taps, key=lambda t: (t[0].sac, len(t[0].colours), t[0].key))
+    return win_deckout._tap(pos, s, colour or sorted(s.colours, key="UBWCRG".find)[0])
+
+
+def _words(step: W.Step | None) -> str | None:
+    """The floated mana a trigger's payment takes, by colour. The bridge keeps the plan of the last mana ability until the payment
+    asks; without one it taps two more lands and leaves the floated mana (bench h3: Oracle's {U}{U} went that way)."""
+    pay = step.pay if step is not None else None
+    if pay is None:
+        return None
+    out = list(pay.words)
+    for s, colour in pay.taps:
+        out += [R.POOL_WORDS[colour or sorted(s.colours, key="UBWCRG".find)[0]]] * s.amount
+    return ",".join(out[:R.parse(step.cost).total]) or None
+
+
+def _with_plan(action: dict, words: str | None) -> dict:
+    return dict({k: v for k, v in action.items() if k != "auto_tap"}, mana_plan=words) if words else action
+
+
+def act(ctx: Any, pos: E.Table, route: W.Route) -> tuple[X.Act | None, str]:
+    step = route.steps[0]
+    label = step.label()
+    if step.kind == "resolve":
+        tap = _next_tap(pos, step) if step.text == "token" else None
+        if tap is not None:
+            return X.Act(_with_plan(win_loops.action(ctx, tap.act), _words(step)), f"{tap.label()} for {step.name}'s token", tap), ""
+        return X.Act({"choice": "no"}, f"let {step.text if step.text != 'token' else 'the token trigger for ' + step.name} resolve", step), ""
+    if step.kind == "diamond":
+        token = next((s for s in route.steps[1:2] if s.kind == "resolve" and s.text == "token"), None)
+        return X.Act(_with_plan({"choice": win_loops.MANA_TAP + str(step.pid), "auto_tap": True}, _words(token)), f"{step.name}: the hand goes, three {step.give}", step, [step.give]), ""
+    if step.kind in ("land", "crack", "cast", "transmute", "activate"):
+        if step.kind == "land":
+            c = X._choice(ctx, name=step.name, actions=("land",))
+        elif step.kind in ("crack", "activate"):
+            c = X._choice(ctx, pid=step.pid)
+        else:
+            c = X._choice(ctx, name=step.name, actions=("cast", "commander")) if step.kind == "cast" else None
+            c = c or X._choice(ctx, name=step.name)
+        if c is None:
+            tap = X.float_next(pos, step) if step.pay is not None else None
+            return (X.Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {label})", tap), "") if tap is not None else (
+                None, f"{label}: the engine does not offer it")
+        plan = R.plan_of(step.pay) if step.pay is not None else None
+        a = X._send(c, plan)
+        if step.kind in ("transmute", "activate"):
+            a["text"] = step.text
+        return X.Act(a, label, step, list(step.pay.colours) if step.pay is not None else [], step.text or "cast"), ""
+    return None, f"{label}: no action"
+
+
+def _pick(ctx: Any, names: Any) -> dict | None:
+    return X._by_name(ctx, names)
+
+
+def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> tuple[dict, str] | None:
+    """A prompt while one of our lines is under way, by its text: ours alone, else None."""
+    low = re.sub(r"<[^>]+>", " ", ctx.req.message or "").lower()
+    cat, kind = ctx.catalogue, ctx.kind
+    order = trigger_order.answer(ctx)
+    if order is not None:
+        return order
+    if trigger_order.asks(ctx):
+        if trigger_order.unknown(ctx):
+            _mem(ctx)["blind"] = True
+        return ({"choice": choice_key(ctx.choices[0])}, trigger_order.unknown(ctx) or "trigger order: no reason known") if ctx.choices else None
+    step = last.step if last is not None else None
+    top = (ctx.view.stack or [None])[-1]
+    top = top if isinstance(top, dict) and _ours(ctx, top) else {}
+    src = E.role(cat.get(str(top.get("source_card") or top.get("name") or "")))
+    if kind == "ask":
+        if src.kind == "tokens" and low.startswith(("pay ", "discarded card")) or "create a tapped token" in low:
+            if route is not None:
+                yes = step is None or step.kind != "resolve" or step.text != "decline"
+                return {"choice": "yes" if yes else "no"}, "the token" if yes else "no use for that token"
+            return None
+        if src.kind == "exiler" and "into your hand" in low:
+            return {"choice": "no"}, "the whole library goes"
+        if step is None:
+            return None
+        if "2 life" in low:
+            return {"choice": "yes"}, "untapped for the line"
+        if re.search(r"imprint|exile a nonartifact|discard a? ?land", low):
+            return {"choice": "yes" if step.picks else "no"}, "the step's own choice"
+        if "search" in low:
+            return {"choice": "yes"}, "the step's own choice"
+        return None
+    if not ctx.choices:
+        return None
+    if low.startswith("choose a card name"):
+        if src.kind != "exiler":
+            return None
+        gone = [p.name for p in ctx.view.me.battlefield] + [str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)] + list(player.commander_names or [])
+        c = _pick(ctx, [n for n in gone if n in set(player.deck_cards) | set(player.commander_names or [])])
+        return ({"choice": choice_key(c)}, "a card that is not in the library: all of it goes") if c is not None else None
+    if src.enters == "reveal" and ("gain control" in low or "opponent" in low):
+        return opponent(ctx, low, cat)
+    if step is None:
+        return None
+    if re.search(r"mana color|color of mana|which mana to produce|choose a? ?color|select a? ?color", low):
+        want = last.colours.pop(0) if last.colours else getattr(step.act, "colour", "") or "U"
+        c = next((c for c in ctx.choices if X.COLOUR[want] in X._text(c) or "{" + want.lower() + "}" in X._text(c)), None)
+        return ({"choice": choice_key(c)}, f"colour {X.COLOUR[want]}") if c is not None else None
+    if step.act is not None:
+        return win_loops.answer(ctx, step.act, position(player, ctx))
+    if kind == "choose_ability" or low.startswith("choose spell or ability"):
+        want = X._norm(last.ability)
+        c = next((c for c in ctx.choices if want and want[:40] in X._norm(X._text(c))), None)
+        return ({"choice": choice_key(c)}, f"ability: {want[:40]}") if c is not None else None
+    if "discard" in low and src.drop:
+        cards = [n for s in (route.steps if route else []) if s.kind == "resolve" and s.name == str(top.get("name")) for n in s.picks]
+        c = _pick(ctx, cards) or min(ctx.choices, key=lambda c: junk(cat, str(c.get("name"))))
+        return {"choice": choice_key(c)}, f"discards {c.get('name')}"
+    c = _pick(ctx, step.picks)
+    if c is not None:
+        return {"choice": choice_key(c)}, f"{step.kind} {step.name} takes {c.get('name')}"
+    return None
+
+
+def no_token(ctx: Any) -> tuple[dict, str] | None:
+    """The token maker's question with no win under way: a copy that empties our library, or that hands our pieces out, is no body."""
+    low = re.sub(r"<[^>]+>", " ", ctx.req.message or "").lower()
+    if ctx.kind != "ask" or "create a tapped token" not in low and not low.startswith("pay "):
+        return None
+    waits = next((s for s in reversed(our_stack(ctx, None)) if s[0] == "token"), None)
+    e = E.role(ctx.catalogue.get(waits[1])).enters if waits else ""
+    return ({"choice": "no"}, f"no token of {waits[1]}: it would only cost us the library") if e in ("empty", "reveal") else None
+
+
+def junk(cat: Any, name: str) -> tuple:
+    """How much a card is missed when it is discarded: what the line needs last."""
+    c = cat.get(name) or {}
+    r = E.role(c)
+    return (bool(r.enters), bool(r.kind), bool(r.mana), "Land" not in (c.get("types") or []), -int(c.get("mana_value") or 0), name)
+
+
+def opponent(ctx: Any, low: str, cat: Any) -> tuple[dict, str]:
+    """Who gets the creature. One that keeps its controller's opponents from casting (Grand Abolisher) goes to the player whose
+    turn it is, so the others cannot answer; that player gets nothing else when there is a choice."""
+    active = str(ctx.req.active_player or "")
+    silencer = any("your opponents can't cast spells" in str(r).lower() for n in _named(low, cat) for r in (cat.get(n) or {}).get("rules") or [])
+    order = sorted(ctx.choices, key=lambda c: ((str(c.get("name")) == active) is not silencer, str(c.get("name"))))
+    return {"choice": choice_key(order[0])}, f"{order[0].get('name')} gets it"
+
+
+def _named(low: str, cat: Any) -> list[str]:
+    m = re.search(r"gain control of ([^(\[]+)", low)
+    return [m[1].strip(" .[")] if m else []
+
+
+# ---- the coordinator's call --------------------------------------------------------------------------------------------
+
+def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
+    """(action, why, record), the coordinator's contract: None leaves the decision to the rest."""
+    from . import coordinator as C
+    mem, view = ctx.memory.__dict__, ctx.view
+    ctx.csi_player = player                     # the deck's development module asks the same search (hashaton_dev)
+    note(ctx)
+    plan = mem.get(C.WIN)
+    event = ""
+    if plan is not None and plan.turn != view.turn:
+        event = C._end_win(ctx, plan, "the turn ended without the win")
+        plan = None
+
+    def record() -> dict:
+        return {"route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": 0, "why": plan.route.why,
+                "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
+
+    if kind != "priority":
+        if kind in ("attackers", "attack_target", "blockers", "mulligan"):
+            return None, event, None
+        got = answer(player, ctx, plan.act if plan is not None else None, plan.route if plan is not None else None) \
+            if plan is not None or trigger_order.asks(ctx) else no_token(ctx)
+        if got is None:
+            if plan is not None:
+                C._bump(mem.setdefault("csi_win_prompts", {}), f"{kind}: {C._reason(ctx.req.message)[:80]}")
+            return None, event, None
+        return got[0], f"{'committed win' if plan is not None else 'triggers'}: {got[1]}", record() if plan is not None else None
+    if mem.get("csi_win_off") == view.turn:
+        return None, event, None
+    pool = C._floating(ctx)
+    sig = C._position_key(view, pool) + (view.step, tuple((str(i.get("id")), str(i.get("name")), str(i.get("ability_text"))[:40]) for i in view.stack or []),
+                                         view.land_drops_used)
+    if plan is None and _mem(ctx)["no"] == (view.turn, sig):
+        return None, event, None
+    top_theirs = bool(view.stack) and not _ours(ctx, view.stack[-1]) and not C._passive(view.stack[-1])
+    if top_theirs and not player.goldfish:
+        return None, event, None                # an opponent acts: answers are weighed as ever, and the line is planned again after
+    pos = position(player, ctx)
+    banned = plan.banned if plan is not None else set()
+    if plan is not None and plan.act is not None and plan.act_sig == sig and plan.act.action.get("choice") != "no":
+        key = plan.act.step.key if plan.act.step is not None else (plan.act.why,)
+        plan.refused[key] = plan.refused.get(key, 0) + 1
+        if plan.refused[key] >= C.REFUSED:
+            plan.banned.add(key)
+            plan.log.append(f"refused: {key}")
+    route = find(pos, _mem(ctx)["blind"], banned)
+    if route is None:
+        _mem(ctx)["no"] = (view.turn, sig)
+        return None, (C._end_win(ctx, plan, f"no line is left after {plan.act.why if plan.act else 'the start'}") if plan is not None else event), None
+    if plan is None:
+        plan = mem[C.WIN] = C.WinPlan(view.turn, route)
+        st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
+        st["committed"] += 1
+        event = "committed: " + (f"({route.why}) " if route.why else "") + "; ".join(route.labels()[:14])
+    else:
+        plan.route = route
+        plan.replans += 1
+    plan.stale = plan.stale + 1 if sig in plan.seen else 0
+    plan.seen.add(sig)
+    if plan.stale > C.PROGRESS_STALL:
+        mem["csi_win_off"] = view.turn
+        return None, C._end_win(ctx, plan, "no progress"), None
+    plan.decisions += 1
+    mem["csi_win_stats"]["decisions"] += 1
+    got, why = act(ctx, pos, plan.route)
+    for _ in range(3):
+        if got is not None:
+            break
+        plan.banned.add(plan.route.steps[0].key)
+        plan.log.append(why)
+        route = find(pos, _mem(ctx)["blind"], plan.banned)
+        if route is None:
+            break
+        plan.route = route
+        got, why = act(ctx, pos, route)
+    if got is None or got.action is None:
+        return None, C._end_win(ctx, plan, why or "no line is left"), None
+    plan.act, plan.act_sig = got, sig
+    if got.step is not None and got.step.kind == "cast" and got.step.picks:
+        mem.setdefault("csi_enters_pick", {})[got.step.name] = got.step.picks[0]
+    return got.action, (f"{event}; " if event else "") + f"committed win: {got.why}", record()
+
+
+def wants(player: Any, req: Any) -> bool:
+    """Priority with nothing listed is ours: a mana ability is the next step (the Diamond), or a trigger of ours waits for its mana."""
+    from . import coordinator as C
+    if player.memory.__dict__.get(C.WIN) is not None:
+        return True
+    obs = req.observation or {}
+    if any((it.get("controller") or it.get("owner")) == req.player_name for it in obs.get("stack") or [] if isinstance(it, dict)):
+        return True
+    me = next((p for p in obs.get("board") or [] if p.get("is_you")), None) or {}
+    return any(E.role(player.catalogue.get(str(c.get("name")))).kind == "diamond" for c in me.get("battlefield") or [])
+
+
+__all__ = ["act", "answer", "find", "note", "our_stack", "position", "step", "wants"]

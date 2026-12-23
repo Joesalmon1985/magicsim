@@ -1,0 +1,8 @@
+line = "oracle_exile"
+level = 1
+expect = "win"
+own_turns = 1
+note = "Oracle with Demonic Consultation over its trigger"
+[position.Hashaton]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Tundra", "Watery Grave"]

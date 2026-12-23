@@ -306,7 +306,7 @@ class CsiSpecialist(Specialist):
             # a deck the card model does not cover (RogThras, Sisay): the reference pilot plays, with the shared
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
-                return self._cast_guards(ctx) + self.interact.protect_win(ctx) + self.interact.stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx)
+                return self._cast_guards(ctx) + self.interact.protect_win(ctx) + self.interact.stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx) + self._enters_dev(ctx)
             # M4: the prompts go to the stack coordinator's handlers for the live objective (coordinator._chain)
             return coordinator.prompt(self, ctx)
         hit = coordinator.prompt(self, ctx)     # M4: Remora, the cavern's colour; off priority: Kinnan's prompts, the
@@ -820,6 +820,13 @@ class CsiSpecialist(Specialist):
         (sisay_convert.py; training round 1, Sisay 29ce, c617, 7e00, 3ac3)."""
         from . import sisay_convert
         return sisay_convert.evaluate(self, ctx)
+    def _enters_dev(self, ctx: Context) -> list[Recommendation]:
+        """The development of a deck that wins by entering creatures (hashaton_dev.py); nothing for the other decks."""
+        if getattr(ctx, "csi_player", None) is None:
+            return []
+        from . import hashaton_dev
+        return hashaton_dev.evaluate(self, ctx)
+
 
     def _engine_guard(self, ctx: Context) -> list[Recommendation]:
         """Engine and win-line pieces do not attack into blockers that kill them (engine_guard.py, F-087)."""

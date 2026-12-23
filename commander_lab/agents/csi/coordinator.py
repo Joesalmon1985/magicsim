@@ -250,6 +250,7 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
                     ("sisay_convert", "sisay_convert", spec._sisay_convert, False),
                     ("sisay_dev", "sisay_dev", spec._sisay_dev, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False),
+                    ("enters", "enters_dev", spec._enters_dev, False),
                     ("opponent", "opp_choice", spec.interact.opp_choice, True),
                     ("stop", "stop_target", spec.interact.stop_target, True),
                     ("aim", "aim", spec.interact.aim, True)]
@@ -280,6 +281,11 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
 def prompt(spec: Any, ctx: Any) -> list[Any]:
     """Runs the registered handlers for this decision until one has an answer; records which one answered
     (``handled``). Empty: no registered handler recognised it and the committee goes on."""
+    from . import trigger_order
+    order = trigger_order.answer(ctx)
+    if order is not None:
+        _mem(ctx)["handled"] = {"objective": "triggers", "handler": "trigger_order", "generic": True}
+        return [spec.rec(order[0], 1000.0, order[1], csi_level=1)]
     for objective, name, fn, generic in _chain(spec, ctx):
         out = fn(ctx)
         if out:
@@ -456,9 +462,14 @@ def free_target(player: Any, ctx: Any, action: dict, why: str) -> tuple[dict, st
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
-    from . import win_exec, win_loops, win_search
+    from . import enters_exec, trigger_order, win_exec, win_loops, win_search
     from .specialist import _commander_cost, _ours_item
     from .stackread import aimed_elsewhere
+    if enters_deck(player):
+        return enters_exec.step(player, ctx, kind)          # wins by entering creatures (win_enters), whoever's turn it is
+    order = trigger_order.answer(ctx)                       # every deck: a win check goes under what empties the library
+    if order is not None:
+        return order[0], f"triggers: {order[1]}", None
     mem = ctx.memory.__dict__
     view = ctx.view
     plan: WinPlan | None = mem.get(WIN)
@@ -631,6 +642,15 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"{plan.word}: {act.why}", record()
+
+
+def enters_deck(player: Any) -> bool:
+    """The decklist wins by what creatures do as they enter (asked once a pilot)."""
+    got = getattr(player, "_csi_enters_deck", None)
+    if got is None:
+        from . import win_enters
+        got = player._csi_enters_deck = win_enters.deck_can(getattr(player, "deck_cards", None) or (), getattr(player, "catalogue", None))
+    return got
 
 
 def _instant_deck(player: Any) -> bool:
