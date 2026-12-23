@@ -124,7 +124,7 @@ The discard to hand size is planned ahead when it is the quickest way: with Hash
 earlier. If eight cards and {2}{U} are there tonight, nothing is cast and no mana is spent. If seven cards are held, the next draw is the
 eighth: until then only cards go that leave seven, or that make next turn's main phase win. A tutor may take Dack for it.
 
-At the goldfish table a tax on a card for an opponent (Esper Sentinel, Rhystic Study) is paid only from mana that our own castable cards leave.
+A tax on a card for an opponent (Esper Sentinel, Rhystic Study) is declined (`csi/cushion.py`, every deck without the card model).
 
 Measured on 23 December 2026 (935253c, goldfish, 46 random sevens each played as dealt, no win in ten turns counted as turn 11):
 

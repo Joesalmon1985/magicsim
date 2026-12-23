@@ -15,7 +15,6 @@ from typing import Any, Iterable
 
 from ..generalist.core import choice_key
 from . import enters_exec, vault
-from . import resources as R
 from . import win_enters as E
 
 FAR = 20.0
@@ -163,7 +162,7 @@ def evaluate(spec: Any, ctx: Any) -> list:
         top = (ctx.view.stack or [None])[-1]
         if found and isinstance(top, dict) and enters_exec._ours(ctx, top) and E.role(ctx.catalogue.get(str(top.get("name") or ""))).dig:
             return _dig(spec, ctx, player, found[1].strip())
-        return _tax(spec, ctx, player)
+        return []
     if low.startswith("choose spell or ability to play") and ctx.choices:
         for name, words in (ctx.memory.__dict__.get("csi_enters_ability") or {}).items():
             c = next((c for c in ctx.choices if words in str(c.get("description") or c.get("name") or "").lower()), None)
@@ -365,24 +364,6 @@ def _dig(spec: Any, ctx: Any, player: Any, name: str) -> list:
     turn, sought = ctx.memory.__dict__.get("csi_enters_sought") or (None, ())
     take = piece or got < 0.5 or turn == ctx.view.turn and name in sought
     return [spec.rec({"choice": "yes" if take else "no"}, 1000.0, f"{name}: {'needed in every line' if piece else _say(got)}", csi_level=1)]
-
-
-def _tax(spec: Any, ctx: Any, player: Any) -> list:
-    """An opponent draws a card unless we pay (Esper Sentinel, Rhystic Study): at the goldfish table our own cards go first, and the
-    tax is paid only from mana that they leave."""
-    top = (ctx.view.stack or [None])[-1]
-    m = re.match(r"pay (\{\d+\})\?", re.sub(r"<[^>]+>", "", ctx.req.message or "").strip(), re.I)
-    if not m or not player.goldfish or not ctx.view.my_turn or not isinstance(top, dict) or enters_exec._ours(ctx, top) \
-            or not re.search(r"draws? a card unless", str(top.get("ability_text") or ""), re.I):
-        return []
-    pos = enters_exec.position(player, ctx)
-    have = E.Search(pos).bound
-    ours = [n for n in pos.hand if (r := E.role(pos.card(n))).kind not in KEEP and not r.enters and not r.shield
-            and {"Artifact", "Creature", "Enchantment", "Planeswalker", "Sorcery"} & set(pos.card(n).get("types") or [])]
-    wants = sum(R.parse(str(pos.card(n).get("mana_cost") or "")).total for n in ours)
-    if not ours or wants <= have - R.parse(m[1]).total:
-        return []
-    return [spec.rec({"choice": "no"}, 1000.0, f"no tax: the mana is for {', '.join(ours[:3])}", csi_level=1)]
 
 
 def _with_our_colours(ctx: Any) -> list[str]:

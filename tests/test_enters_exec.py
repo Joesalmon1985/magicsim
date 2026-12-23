@@ -485,15 +485,6 @@ def held(p, row):
     return seen.get("v", set())
 
 
-def test_the_tax_is_not_paid_before_our_own_cards():
-    """Round 16 (gf-fresh-06, turn 3): Esper Sentinel's {1} was paid because Chrome Mox answered yes for its imprint; Fellwar Stone waited."""
-    got = ask(pilot(), copy.deepcopy(R16["tax"]))
-    assert got.params["choice"] == "no" and "no tax" in got.rationale
-    alone = copy.deepcopy(R16["tax"])
-    me(alone)["hand"] = [c for c in me(alone)["hand"] if c["name"] in (DACK, "Strix Serenade")]
-    assert "no tax" not in ask(pilot(), alone).rationale
-
-
 def test_two_cards_over_hand_size_are_chosen_together():
     """Nine cards: Dack and one the win can spare, one prompt at a time, as the engine asks for several."""
     p, row = pilot(), copy.deepcopy(R16["cleanup"])
@@ -530,3 +521,15 @@ def test_a_tutor_may_take_dack_for_the_discard_to_hand_size():
     finally:
         hashaton_dev._priority = real
     assert seen["with"] < 0.5 <= seen["six"], seen
+
+
+@pytest.mark.parametrize("mode", ["-goldfish", ""])
+def test_the_moxs_yes_is_not_an_answer_to_a_tax(mode):
+    """Every deck without the card model, at a table that answers too: Chrome Mox waits under Esper Sentinel's trigger, and "Pay {1}?" is
+    not its imprint. The imprint itself is still answered with yes."""
+    got = ask(pilot(mode), copy.deepcopy(R16["tax"]))
+    assert got.params["choice"] == "no" and "own question" in got.rationale
+    row = copy.deepcopy(R16["tax"])
+    row["observation"]["stack"] = [s for s in row["observation"]["stack"] if s.get("name") == "Chrome Mox"]
+    row["message"] = "Imprint &mdash; When Chrome Mox enters, you may exile a nonartifact, nonland card from your hand."
+    assert ask(pilot(mode), row).params["choice"] == "yes"

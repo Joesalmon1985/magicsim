@@ -115,6 +115,7 @@ __all__ = ["PER_COLOUR", "COLOURLESS", "X_CAP", "X_FLOOR", "MARGIN", "target", "
 # tax is free: it is paid from the floating pool, never from the kill's reserve.
 TAX = re.compile(r"\bpay \{(\d+)\}", re.I)
 TAX_TEXT = re.compile(r"\bmay pay\b|\bunless\b[^.]*\bpays?\b", re.I)
+OWN_QUESTION = re.compile(r"\bimprint\b|\bwould enter\b[^.]*\byou may discard\b", re.I)      # a card of ours asked for as it enters
 LOOP_MEM = "csi_loop_running"
 
 
@@ -296,6 +297,11 @@ def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
         return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} (counter unless paid) cannot be paid: "
                          f"{avail} untapped", csi_level=3)]
     if s is None:
+        # the advisers take the question for one of the spell under the tax: Chrome Mox's "yes" to its imprint and Mox Diamond's to its
+        # discard paid Mystic Remora's {4} with the only land (20 of 1424 recorded taxes); as for any other spell, it is declined
+        ours = next((it for it in reversed(ctx.view.stack[:-1]) if isinstance(it, dict) and (it.get("controller") or it.get("owner")) == ctx.view.me.name), {})
+        if OWN_QUESTION.search(_stack_text(ctx, {"name": ours.get("name")})):
+            return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} is not {ours.get('name')}'s own question", csi_level=3)]
         return []
     from .model import card_types
     avail = int(s.mana_total)
