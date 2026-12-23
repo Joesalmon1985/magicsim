@@ -7,6 +7,7 @@ import threading
 
 import pytest
 
+from commander_lab.decisions import Decision
 from commander_lab.llm.base import RATE_LIMITED, InferencePaused, LLMResponse
 from commander_lab.llm.mock import MockProvider
 from commander_lab.players.base import SeatInfo
@@ -154,6 +155,46 @@ def test_loop_guard_never_touches_priority_passes(tmp_path):
     ctl, _, rec = run_seat(tmp_path, player, script, limits=SeatLimits(loop_guard_repeats=3))
     srcs = {r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")}
     assert "loop_guard" not in srcs
+
+
+class Digging:
+    """A committed plan's pilot: the same dig in the same state, then a yes to its question; ``stale`` is its account of progress."""
+    kind, source = "test", "test"
+
+    def __init__(self, stale):
+        self.stale, self.n = stale, 0
+
+    def on_game_start(self, info):
+        pass
+
+    def decide(self, req):
+        rec = {"committed_win": {"now": ["dig"], "stale": self.stale(self.n)}} if self.stale else {}
+        self.n += req.legal.response_type != "boolean"
+        return Decision(params={"choice": "yes" if req.legal.response_type == "boolean" else CHOICES[0]["id"]}, source="test",
+                        plan=json.dumps(rec))
+
+
+@pytest.mark.parametrize("stale,cut", [
+    (lambda n: 0, False),               # each dig sees other cards
+    (lambda n: n, True),                # a standstill by the plan's own account
+    (lambda n: 0 if n < 12 else n, True),       # the whole library seen: from there on it is one
+    (None, True),                       # no committed plan
+])
+def test_a_plan_that_gets_on_is_not_cut_off_and_a_standstill_is(tmp_path, stale, cut):
+    b = board("Alice", [])
+    ask = dict(RepeatUntilYes.ASK, message="Put it onto the battlefield?", board=b, context=select(CHOICES)["context"])
+    ctl, _, _ = run_seat(tmp_path, Digging(stale), [select(CHOICES, board_=b), ask] * 25 + [GAME_OVER])
+    assert ctl.error is None
+    srcs = [r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")]
+    assert ("loop_guard" in srcs) == cut
+
+
+def test_a_question_asked_again_with_no_priority_between_is_cut_off_whatever_the_plan_says(tmp_path):
+    b = board("Alice", [])
+    ask = dict(RepeatUntilYes.ASK, board=b)
+    ctl, _, _ = run_seat(tmp_path, Digging(lambda n: 0), [select(CHOICES, board_=b)] + [ask] * 10 + [GAME_OVER])
+    srcs = [r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")]
+    assert srcs[:8] == ["test"] * 8 and srcs[8] == "loop_guard"
 
 
 LOST = {"action_pending": False, "stop_reason": "game_over"}

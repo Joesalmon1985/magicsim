@@ -81,6 +81,18 @@ LOST_GAME_S = 30.0         # a bridge that says only "game over", with no result
 LOST_GAME_POLL_S = 0.5
 
 
+def _plan_gains(dec: Decision) -> bool:
+    """The decision is a committed plan's, and by the plan's own account (``stale``: decisions since it last met a position new
+    to it) it is getting somewhere."""
+    if not dec.plan or '"committed_win"' not in dec.plan:
+        return False
+    try:
+        rec = json.loads(dec.plan).get("committed_win")
+    except ValueError:                          # cut short: no account of it
+        return False
+    return isinstance(rec, dict) and rec.get("stale") == 0
+
+
 class SeatController(threading.Thread):
     def __init__(self, info: SeatInfo, seat_meta: dict[str, Any], player: Player, bridge: BridgeClient,
                  recorder: GameRecorder, stop: threading.Event, limits: SeatLimits | None = None,
@@ -102,7 +114,8 @@ class SeatController(threading.Thread):
         self.paused = False
         self._lost_since: float | None = None
         self._repeat_turn: Any = None
-        self._repeats: dict[tuple, int] = {}
+        self._repeats: dict[tuple, tuple[int, int]] = {}
+        self._gains = 0                               # priority decisions of a committed plan that got somewhere
         # P2 profiling: cumulative seconds per stage of the decision loop (mutually exclusive stages)
         self.timing: dict[str, float] = {"wait_engine_s": 0.0, "build_request_s": 0.0, "deterministic_s": 0.0,
                                          "agent_s": 0.0, "loop_guard_s": 0.0, "validate_s": 0.0, "record_s": 0.0}
@@ -219,6 +232,10 @@ class SeatController(threading.Thread):
         yes/no "end the selection?" where "no" means continue). If the same question, in the
         same game state, gets the same answer `loop_guard_repeats` times in one turn, answer
         differently once. Plain priority passes are never touched (passing always progresses).
+
+        A committed plan may meet the same state often and still get on: a dig that finds nothing puts its cards on the
+        bottom, and the next one sees others (tr-r13 fresh-05). The plan keeps account of that itself, so what was asked
+        before its last gain does not count. A question asked again and again with no such decision between does.
         """
         n = self.limits.loop_guard_repeats
         if not n:
@@ -227,13 +244,16 @@ class SeatController(threading.Thread):
             self._repeat_turn, self._repeats = req.turn, {}
         legal = req.legal
         params = dec.params
+        if req.action_type in SELECT_TYPES and _plan_gains(dec):
+            self._gains += 1
         if legal.response_type == "select" and params.get("choice") == "no":
             return dec
         state = json.dumps([req.observation.get("board"), req.observation.get("stack")], sort_keys=True, default=str)
         key = (req.action_type, req.message, req.context, legal.response_type, tuple(sorted(map(str, legal.choice_keys))),
                hashlib.sha1(state.encode("utf-8")).hexdigest(), json.dumps(params, sort_keys=True))
-        self._repeats[key] = self._repeats.get(key, 0) + 1
-        if self._repeats[key] < n:
+        n0, gains = self._repeats.get(key, (0, self._gains))
+        self._repeats[key] = (n0 + 1 if gains == self._gains else 1, self._gains)
+        if self._repeats[key][0] < n:
             return dec
         alt = None
         if legal.response_type == "boolean":
@@ -242,7 +262,7 @@ class SeatController(threading.Thread):
             alt = {"choice": "no"}
         if alt is None or validate(alt, legal) is not None:
             return dec
-        self._repeats[key] = 0
+        self._repeats[key] = (0, self._gains)
         self.rec.event("loop_guard", seat=self.info.seat, message=req.message[:200], was=params, now=alt)
         return Decision(params=alt, source="loop_guard", model=dec.model, usage=dec.usage, latency_ms=dec.latency_ms,
                         rationale=f"same question answered {params} {n} times in this state; trying the other answer",
