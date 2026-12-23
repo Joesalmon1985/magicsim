@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
+from ..cardfacts import ABILITY_COUNTERS, COPIES, COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
 from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
@@ -27,6 +27,7 @@ from .resolve import worth
 KEEP = "keep an answer"
 WINS_NOW = 1 / 3                 # of an answer's later use when a spell wins this turn unless it is stopped: two of three such did
 ESCAPE = 3                       # other cards a spell cast from the graveyard under Underworld Breach exiles
+STEP = 1.0                       # what a spell of ours is worth that carries out a line under way: half a win of this turn, for one not proved
 LATER = 0.25                     # of the nearest other opponent's pressure: what our last answer is kept for
 
 
@@ -81,7 +82,10 @@ class Countering:
             taken = next((perms[str(t.get("id"))] for t in it.get("targets") or [] if str(t.get("id")) in perms), None)
             if hit is not None:
                 w = worth(v.me, hit, cat, tuple(v.me.commanders or ()), frozenset(h.name for h in v.hand), locked)
-                out.append(Case(it, w.gain, f"our {hit} brings us from {w.before:.1f} to {w.turns:.1f} turns", True))
+                step = ctx.memory.__dict__.get("csi_steps")
+                runs = v.my_turn and step is not None and step[0] == v.turn and hit in step[1]
+                out.append(Case(it, max(w.gain, STEP) if runs else w.gain, f"our {hit} " + ("is a step of the line under way" if runs and w.gain < STEP else
+                                                                                                f"brings us from {w.before:.1f} to {w.turns:.1f} turns"), True))
             elif taken is not None:
                 e = card_effect(name, cat)
                 if e is not None and not e.damage:
@@ -163,6 +167,17 @@ class Countering:
             return 1.0
         return WINS_NOW if case.now and case.turns < 0 else 1.0 - clock.chance(case.turns)
 
+    def note_step(self, ctx: Any, verdict: Any) -> None:
+        """Remember this turn's casts that a line of ours carries out (levels 1 to 3 of the decision)."""
+        from ..arbiter import decided_level
+        ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
+        if self.player.goldfish or ch is None or ch.get("action") != "cast" or verdict.lead != "csi" or not ctx.view.my_turn or decided_level(verdict) not in (1, 3):
+            return
+        mem = ctx.memory.__dict__
+        if (mem.get("csi_steps") or (None,))[0] != ctx.view.turn:
+            mem["csi_steps"] = (ctx.view.turn, set())
+        mem["csi_steps"][1].add(_name(ch))
+
     def counter_by_clock(self, ctx: Context) -> list[Recommendation]:
         """The cheapest answer that is worth less than what it stops, and a veto on every other. Our last answer is kept for the
         nearest other opponent unless this spell is worth a good part of what they have. A win, or the defence of
@@ -172,7 +187,8 @@ class Countering:
         abilities = self.stops_abilities(ctx)
         offered = [c for c in ctx.choices if c.get("action") == "cast" and (stops_spells(_name(c)) or _name(c) in ABILITY_COUNTERS
                                                                                       or self.takes_from_graveyard(ctx, _name(c)))]
-        if not offered or not any(not _ours_item(ctx, it) and (abilities or not it.get("ability_text")) for it in ctx.view.stack):
+        copies = any(c.get("action") == "cast" and _name(c) in COPIES for c in ctx.choices)
+        if not offered and not copies or not any(not _ours_item(ctx, it) and (abilities or not it.get("ability_text")) for it in ctx.view.stack):
             return []
         out, best, cases = [], "", self.cases(ctx)
         if cases:
@@ -204,7 +220,7 @@ class Countering:
             out = [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(case.gain, 3.0), f"counter {name} with {cn} ({how}): {case.why}, worth "
                              f"{case.gain:.2f} against {cost:.2f}", purpose=STOP if wins else DISRUPT, csi_level=2 if wins else 3 if first else 6, target=name)]
             ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, name)
-            offered.remove(c)
+            offered = [o for o in offered if o is not c]
             break
         useless = {_name(c) for c in offered if cases and all(self.comes_back(ctx, _name(c), case) for case in cases)}
         return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: " + ("they cast it again from the graveyard" if _name(c) in useless else best

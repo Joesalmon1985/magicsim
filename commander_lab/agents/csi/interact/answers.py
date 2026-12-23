@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST,
+from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
 from ..specialist import _name, _ours_item
@@ -66,6 +67,22 @@ def free_now(ctx: Any, name: str) -> bool:
         or how == "pitch2" and blue >= 2
 
 
+def pool_pays(ctx: Any, st: Any, cost: str) -> bool:
+    """The mana floating in our pool pays it, with the sources still untapped (the frozen mana plan reads those alone)."""
+    from ...competitive.mana import _pay_from, _symbols_to_units, parse_cost
+    pool = Counter(next((b.get("mana_pool") for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == ctx.view.me.name), None) or {})
+    units = [u for k, n in pool.items() for u in _symbols_to_units("pool", f"{{{k}}}" * int(n or 0))]
+    return bool(units) and _pay_from(st.mana.units() + units, parse_cost(cost)) is not None
+
+
+def copy_stops(ctx: Any, item: dict) -> bool:
+    """A copy of the opposing spell, aimed at that spell, counters it: an instant or sorcery that counters outright and can hit itself."""
+    name = str(item.get("name"))
+    card = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+    return name in COUNTERS and not item.get("ability_text") and bool({"Instant", "Sorcery"} & set(card.get("types") or ())) and "unless its controller pays" not in _text(ctx.catalogue, item) \
+        and "spell can't be countered" not in _text(ctx.catalogue, item) and can_counter(name, name, ctx.catalogue)
+
+
 def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict, str, str]]:
     """(choice, card, how) for every offered cast that answers the opposing stack `item`, best first: counters whose
     scope covers it, bounce-as-counter (Sink into Stupor), theft (Commandeer) and redirects of a spell with a single
@@ -90,6 +107,9 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
             if not applies(ctx, cn, item) or not item.get("ability_text") and "spell can't be countered" in _text(cat, item) \
                     and not can_counter(cn, str(item.get("name")), cat):
                 continue
+        elif cn in COPIES:
+            if not copy_stops(ctx, item):
+                continue
         elif role.adviser == "redirect":
             if role.get("body") or len(item.get("targets") or []) != 1:
                 continue                    # Spellskite's cast is a body; a redirect needs a single-target spell
@@ -98,6 +118,10 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         ok, how = counter_castable(ctx, st, cn)
         if spare_land(ctx.view, cn):
             ok, how = True, "land"          # payable with mana too: the prompt that follows takes the land
+        if not ok and pool_pays(ctx, st, role.get("cost") or (cat.get(cn) or {}).get("mana_cost") or "{9}"):
+            ok, how = True, "mana"
+        if not ok and cn in COPIES:
+            ok, how = True, "sacrifice"     # offered without the mana for it: a red creature of ours pays
         if not ok and role.get("free") == "trap":
             ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
         if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and "U" in ((h.card or {}).get("color_identity") or []) and not h.is_land for h in ctx.view.hand):
@@ -118,10 +142,10 @@ def price(name: str, how: str, rules: str = "") -> float:
     """What spending this answer costs us, in the clock's pressure: what it could still stop, and what else is paid for it."""
     kinds = COUNTERS.get(name) or COUNTER_BODIES.get(name) or ()
     narrow = [NARROW[k] for k in kinds if k in NARROW]
-    if not kinds and name in ABILITY_COUNTERS:
+    if not kinds and (name in ABILITY_COUNTERS or name in COPIES):
         narrow = [NARROW["Instant"]]
     cards = 2 if "exile two blue cards" in rules else 1 if "exile a blue card" in rules else 0
-    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke")) + UPKEEP * (how == "pact") + LAND * (how == "land") \
+    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke")) + UPKEEP * (how == "pact") + LAND * (how == "land") + PITCHED * (how == "sacrifice" and name in COPIES) \
         + GIFT * ("its controller creates two treasure" in rules)
 
 
@@ -347,6 +371,10 @@ class Answers:
             mem["picked"] = True
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']} at {tname}: the stack object it was "
                              "cast for", purpose=AIM, csi_level=2)]
+        if mem.get("copy") and (mem.get("picked") or top.get("targets")):
+            # the copy is ours: it takes the spell it was copied from
+            return [self.rec({"choice": choice_key(c)}, 800.0, f"the copy {mem['card']} makes counters {tname} itself", purpose=AIM, csi_level=2)
+                    for c in ctx.choices if _name(c) == tname and str(choice_key(c)) not in mine][:1]
         if mem.get("redirect") and (mem.get("picked") or top.get("targets")) \
                 and not {str(choice_key(c)) for c in ctx.choices} & {str(h.id) for h in ctx.view.hand}:
             # the redirect's new target: never ours, never the old target (our spell), an opponent's object first
@@ -484,13 +512,14 @@ class Answers:
         (a 'target' feature: the stack specialist, the protect / stop-win experts), else the defended threat, else
         the topmost opposing spell the card can answer. Seat-visible stack only; kept for this turn."""
         from ...competitive.roles import role_of
+        self.note_step(ctx, verdict)
         mem = ctx.memory.__dict__
         ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
         if ch is None or ch.get("action") != "cast":
             return
         card = str(ch.get("name") or "")
         role = role_of(card, ctx.catalogue)
-        if role.adviser != "redirect" and not is_counter(card, ctx.catalogue):
+        if card not in COPIES and role.adviser != "redirect" and not is_counter(card, ctx.catalogue):
             return
         stack = list(ctx.view.stack or [])          # top last
         theirs = [it for it in stack if not _ours_item(ctx, it)]
@@ -513,6 +542,9 @@ class Answers:
             target = next((it for it in reversed(theirs) if str(it.get("name")) == n), None)
             if target is not None:
                 break
+        if target is None and card in COPIES:
+            mem.pop("csi_answer_intent", None)
+            return                          # cast for something else: a spell of ours is copied
         if target is None and not named:
             redirect = role.adviser == "redirect"
             target = next((it for it in reversed(theirs) if (len(it.get("targets") or []) == 1 if redirect
@@ -521,4 +553,4 @@ class Answers:
             mem.pop("csi_answer_intent", None)
             return
         mem["csi_answer_intent"] = {"turn": ctx.view.turn, "card": card, "target": str(target.get("name")),
-                                    "redirect": role.adviser == "redirect", "picked": False}
+                                    "redirect": role.adviser == "redirect", "copy": card in COPIES, "picked": False}

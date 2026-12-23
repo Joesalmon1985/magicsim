@@ -58,6 +58,10 @@ COUNTER_BODIES: dict[str, tuple[str, ...]] = {"Ertai Resurrected": ("any",), "Su
 REDIRECTS = ("Misdirection", "Deflecting Swat", "Redirect Lightning")
 
 
+# a copy of an instant or sorcery on the stack: of the counterspell aimed at a spell of ours, it stops that counterspell
+COPIES = frozenset({"Flare of Duplication", "Twincast"})
+
+
 def stops_spells(name: str) -> bool:
     """The card stops, takes or turns away a spell on the stack, whoever casts it."""
     return name in COUNTERS or name in COUNTER_BODIES or name in REDIRECTS

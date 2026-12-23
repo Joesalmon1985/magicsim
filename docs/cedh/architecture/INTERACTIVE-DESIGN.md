@@ -85,6 +85,10 @@ stands against; an answer that is itself countered does not stand. Only those ar
 first; else the answers wait (`Protection.covered_vetoes`, level 4) and a committed win waits too. A redirect takes a target of
 theirs, else one whose loss costs nothing, such as the redirect itself.
 
+**Our own attempt.** A counterspell aimed at a spell of ours is worth what our spell brings us, and at least half a win (`counters.STEP`)
+when that spell carries out a line under way this turn (levels 1 and 3 of the decision that cast it). Mana that floats pays for the
+answer. A copy of an instant or sorcery (`cardfacts.COPIES`: Flare of Duplication, Twincast) stops a counterspell that can hit itself.
+
 **What stops a spell.** One table (`cardfacts.COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`) for our answers and for what opponents answer
 us with, checked against every card's own words (`tests/test_counter_table.py`). The table decides what an answer can be aimed at;
 the frozen roles are asked only about cards it does not hold. `ABILITY_COUNTERS` (Trickbind, Louisoix's Sacrifice) stop an ability,
