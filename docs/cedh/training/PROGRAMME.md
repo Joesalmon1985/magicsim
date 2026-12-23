@@ -145,6 +145,20 @@ waits for perfect goldfish play. Run with `scripts/train_round.py --round tr-r13
   a slower deal is explained (draws changed by another seat's play) or fixed.
   Tests: `tests/test_rounds_v6.py`.
 
+## Round layout v7 (six decks)
+
+Owner brief `docs/briefs/six-deck-training-v7.md`. Run with `scripts/train_round.py --round tr-rNN --seed R --number N
+--layout six24`; register R first (`docs/cedh/seeds.md`). mix24 and `--replay-of` stay as the four-deck benchmark.
+
+- **Games.** `gf-seen`, `gf-fresh`, `ia-seen`, `ia-fresh`, six each, four of BlueFarm, Kinnan, RogThras, Sisay, RogSi and
+  Hashaton in each game. In every group each deck plays four times, once in each seat; pods are searched so that pairs
+  meet evenly within a round and over rounds (`tests/test_six24.py`, rounds 16 to 30).
+- **Seen deals.** The previous six24 round's unseen deals with their own pods. The first six-deck round takes earlier game
+  seeds with new pods, marked "seen seed, new pod".
+- **Results.** `scripts/round_stats.py`: each deck by mode and seed group; a figure nothing measures reads "not measured".
+- **Goldfish benchmark.** `scripts/goldfish_gate.py --benchmark`: each deck alone on 12 fixed deals against three inert
+  seats, its own winning turns, whoever would have won a race.
+
 ## The cycle
 
 1. Tag the validated build `tp-bN`.
