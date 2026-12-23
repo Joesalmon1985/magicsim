@@ -71,8 +71,15 @@ hashlive1 to 3, no opponent answers). "Search": the search finds it, unit tests 
 | Tolaria West, Tezzeret, top tutor with a draw | varies | main | search, no test |
 | Silence first, then the Cookbook | {W} + {2}{U} | main | real win (interactive pilot; nobody answered) |
 | Angel's Grace on the stack, Diamond under its split second | {W} | instant | real win (interactive pilot; nobody answered) |
-| Extirpate or Trickbind as the split second | {B}, {1}{U} | instant | **not planned** |
-| Intuition, Urza's Saga, Lim-Dûl's Vault, Praetor's Grasp, Twincast | | | **not planned** |
+| Extirpate as the split second, at a nonbasic card in a graveyard | {B} | instant | real win (interactive pilot; nobody answered) |
+| Trickbind as the split second, at our own fetch land's ability | {1}{U} | instant | real win (interactive pilot; nobody answered) |
+| Intuition for three cards of which any one completes the win | {2}{U} | instant | real win, with Dack missing and with the outlet missing |
+| Twincast over our own tutor | +{U}{U} | instant | real win: both pieces found |
+| Praetor's Grasp for an outlet of an opponent's | {1}{B}{B} | main | real win: Lion's Eye Diamond from Blue Farm, played from exile |
+| Scheming Symmetry for the outlet | {B} | main | real win on the next turn; at a table that answers, only for a win next turn |
+| Necropotence for the missing piece | {B}{B}{B}, life down to 10 at most | our end step | real win on the next turn, 19 cards for 19 life |
+| Urza's Saga, third chapter | a land | two turns later | real win on the third turn |
+| Lim-Dûl's Vault | {U}{B}, life | instant | rule written; waits for engine patch 0022 |
 
 ## What stops it
 
@@ -92,16 +99,22 @@ hashlive1 to 3, no opponent answers). "Search": the search finds it, unit tests 
 
 Grand Abolisher given to the player whose turn it is stops the other two for the rest of that turn (the pilot does this). Where
 the mana reaches, the interactive pilot casts Silence and lets it resolve, or cracks the Diamond under Angel's Grace. Orim's Chant,
-Trickbind and the free counters are the interaction part's; the win does not wait for them.
+the free counters are the interaction part's; the win does not wait for them. A split second spell needs something to aim at: Extirpate a
+nonbasic card in any graveyard, Trickbind an ability on the stack, for which our own fetch land is cracked first. Until there is a win
+to cover, these cards stay in hand, unless an opponent's spell calls for them.
 
 ## Development
 
 `hashaton_dev` asks the win search about our next turn: how much mana does the cheapest line still lack? A tutor is cast, and takes
 the card, that makes this smallest. Hashaton comes down first. Leveler, Oracle, Dack, Consultation, Pact, Reanimate, Shallow Grave and
-the Diamond's ability are not spent outside a line. A discard, or a card given up as a cost (Gemstone Caverns, Chrome Mox), takes what
+the Diamond's ability are not spent outside a line. A draw engine is missed more than a counterspell. A discard, or a card given up as a cost (Gemstone Caverns, Chrome Mox), takes what
 the line misses least; lands count as needed up to four. Black Market Connections gives a card and a Treasure while life allows.
-Lim-Dûl's Vault pays no life: the engine's question does not name the five cards, and it is still asked at 1 life. The best of the first
-five goes on top.
+Two pieces missing: no single card completes a line, so a tutor takes the one after which the most cards of the library would, and it is
+cast now rather than held. Intuition is cast when even the worst of the three cards brings the win nearer. Praetor's Grasp asks the
+opponent who shares the most colours with us. Urza's Saga is the first land while no outlet is held.
+
+Lim-Dûl's Vault (`csi/vault.py`, shared with RogSi): the pile with the missing piece stays; another costs 1 life, down to 10 life, and
+only if the life left finds a piece with at least 50%. The engine names the five cards from patch 0022 on; without the names nothing is paid.
 
 Opening hands: one that wins on its first turn stays; then the shared keep rule; then one within four mana of the win stays; a free
 seven with no part of a line, no tutor and no draw engine goes back. On random sevens about two in three go back: not yet measured

@@ -233,6 +233,9 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
         gone = [p.name for p in ctx.view.me.battlefield] + [str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)] + list(player.commander_names or [])
         c = _pick(ctx, [n for n in gone if n in set(player.deck_cards) | set(player.commander_names or [])])
         return ({"choice": choice_key(c)}, "a card that is not in the library: all of it goes") if c is not None else None
+    both = two_players(ctx)
+    if both is not None:
+        return both
     if src.kind == "pile" and kind == "target":
         got = pile_pick(ctx, low)
         if got is not None:
@@ -268,6 +271,22 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
     if c is not None:
         return {"choice": choice_key(c)}, f"{step.kind} {step.name} takes {c.get('name')}"
     return None
+
+
+def two_players(ctx: Any) -> tuple[dict, str] | None:
+    """Scheming Symmetry's targets: ourselves, then the opponent with the least to use a card with."""
+    top = (ctx.view.stack or [None])[-1]
+    if ctx.kind != "target" or not isinstance(top, dict) or not E.role(ctx.catalogue.get(str(top.get("name") or ""))).shared:
+        return None
+    names = {str(c.get("name")): c for c in ctx.choices or [] if c.get("target_type") == "player" or c.get("name") in {o.name for o in ctx.view.opponents}}
+    me = ctx.view.me.name
+    if not names:
+        return None
+    done = re.search(r"selected ([1-9])", (ctx.req.message or "").lower())
+    if me in names and not done and not names[me].get("selected"):
+        return {"choice": choice_key(names[me])}, "a card for us"
+    order = sorted((o for o in ctx.view.opponents if o.name in names), key=lambda o: (o.hand_size + len(o.battlefield), o.name))
+    return ({"choice": choice_key(names[order[0].name])}, f"{order[0].name} has the least to use a card with") if order else None
 
 
 def pile_pick(ctx: Any, low: str) -> tuple[dict, str] | None:

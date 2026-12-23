@@ -1,0 +1,9 @@
+line = "dack_token"
+level = 2
+expect = "win"
+own_turns = 2
+note = "Scheming Symmetry puts the outlet on top; the next draw wins"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Scheming Symmetry"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Tundra", "Scrubland"]
+library_top = ["Dispel", "Commandeer", "Swan Song"]

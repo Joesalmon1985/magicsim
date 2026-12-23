@@ -63,7 +63,7 @@ def role(card: dict | None) -> SimpleNamespace:
     types = set(card.get("types") or [])
     o = SimpleNamespace(kind="", enters="", mana=0, cost="", life=0, types=(), draw=0, back=0, drop=0, gain="", colours="",
                         split="split second" in low, instant="Instant" in types, fast="Instant" in types or any(x.lower() == "flash" for x in r),
-                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="")
+                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False)
     # a shield keeps opponents from answering; what one of them must be aimed at: a card in a graveyard, an ability on the stack
     o.aim = "grave" if "target card in a graveyard" in low else "ability" if "target activated or triggered ability" in low else ""
     o.shield = ("split" if o.split and (o.aim or "target" not in low) else
@@ -100,6 +100,8 @@ def role(card: dict | None) -> SimpleNamespace:
         o.kind = "tutor"
     elif spell and (m := re.search(r"search your library for an? ([a-z ]*?)card,.* put (?:that card|it) on top", low)):
         o.kind, o.types = "top", tuple(t.capitalize() for t in re.findall(r"artifact|enchantment|instant|sorcery|creature", m[1]))
+    elif spell and "choose two target players. each of them searches their library for a card, then shuffles and puts that card on top" in low:
+        o.kind, o.shared = "top", True
     elif not spell and (m := re.search(_COST + r", \{t\}, remove a wish counter from \{this\}: search your library for a card, put it into your hand", low)):
         o.kind, o.cost, o.text = "wish", m[1].upper(), "remove a wish counter"
     elif not spell and "land" not in {t.lower() for t in types} and re.search(r"-3: search your library for an artifact card with mana value 1 or less", low):

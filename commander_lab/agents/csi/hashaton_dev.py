@@ -152,6 +152,19 @@ def evaluate(spec: Any, ctx: Any) -> list:
         if vault.asks(ctx):
             return _next_five(spec, ctx, player)
         return []
+    if low.startswith("choose spell or ability to play") and ctx.choices:
+        for name, words in (ctx.memory.__dict__.get("csi_enters_ability") or {}).items():
+            c = next((c for c in ctx.choices if words in str(c.get("description") or c.get("name") or "").lower()), None)
+            if name.lower() in low and c is not None:
+                return [spec.rec({"choice": choice_key(c)}, 1000.0, f"{name}: the search it was activated for", csi_level=1)]
+        return []
+    if low.startswith("choose a creature type"):
+        # Cavern of Souls: the commander's type that most other creatures of ours share (the prompt's list leaves types out)
+        kinds = lambda n: (ctx.catalogue.get(n) or {}).get("subtypes") or []        # noqa: E731
+        mine = [t for n in player.commander_names or [] for t in kinds(n)]
+        others = [t for n in player.deck_cards if E.role(ctx.catalogue.get(n)).creature for t in kinds(n)]
+        name = max(mine, key=others.count, default=None)
+        return [spec.rec({"text": name}, 1000.0, f"{name}: coloured mana for the commander", csi_level=1)] if name else []
     if low.startswith("choose mode"):
         return _modes(spec, ctx) if ctx.choices else []
     if ctx.kind in ("target", "choose_choice") and ctx.choices:
@@ -187,6 +200,7 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
     todo = [(c, E.role(cat.get(str(c["name"])))) for c in mine]
     gold = player.goldfish
     pos = base = None
+    ability = ctx.memory.__dict__["csi_enters_ability"] = {}
     for c, r in todo:
         name, act = str(c["name"]), {"choice": choice_key(c)}
         if r.enters:
@@ -222,6 +236,8 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
         elif r.kind in ("tutor", "top", "bury", "wish", "transmute", "walker"):
             if r.kind == "walker" and c.get("action") == "cast" or r.kind == "wish" and c.get("action") == "cast":
                 continue                    # the permanent itself: the shared pilot's
+            if r.kind == "walker" and not any("earch your library" in str(a) for a in c.get("playable_abilities") or []):
+                continue                    # too little loyalty for the search
             if pos is None:
                 pos = _now(player, ctx)
                 base = reach(pos)
@@ -237,13 +253,33 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             got = asked[sig]
             # two pieces missing: at equal odds the search is made now, its mana is then paid before the turn that wins
             if view.stack or not got or got[0][0] >= FAR + 10 or got[0][0] >= base - 0.4 and not base >= got[0][0] >= FAR:
+                if r.kind == "walker" and len(c.get("playable_abilities") or []) > 1:
+                    continue                # its other ability is the shared pilot's
                 out.append(spec.rec(act, VETO, f"{name}: no card it finds brings the win nearer", csi_level=3))
+            elif r.shared and not gold and got[0][0] >= 0.5:
+                out.append(spec.rec(act, VETO, f"{name} gives an opponent a card too: only for a win next turn", csi_level=3))
             elif view.my_turn or r.kind in ("top", "bury"):
+                if r.kind == "walker":
+                    ability[name] = "search your library"
                 out.append(spec.rec(act, 7.0 + min(4.0, base - got[0][0]) / 2, f"{name} for {got[0][2]}: {_say(got[0][0])}, now {_say(base)}", csi_level=4))
         elif gold and any(t in " ".join(map(str, (cat.get(name) or {}).get("rules") or [])).lower() for t in
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
-    return out
+    return out + _saga_first(spec, ctx, player)
+
+
+def _saga_first(spec: Any, ctx: Any, player: Any) -> list:
+    """Urza's Saga is a tutor on a clock of three turns: the first land drop while no outlet is held, if another land gives colours."""
+    rules = lambda n: " ".join(map(str, (ctx.catalogue.get(n) or {}).get("rules") or []))   # noqa: E731
+    saga = next((c for c in ctx.choices or [] if c.get("action") == "land" and _SAGA.search(rules(str(c.get("name"))))), None)
+    if saga is None:
+        return []
+    pos = _now(player, ctx)
+    held = [*pos.hand, *(p.name for p in pos.bf)]
+    lands = [n for n in held if n != saga["name"] and "Land" in ((ctx.catalogue.get(n) or {}).get("types") or [])]
+    if any(E.role(pos.card(n)).kind in ("diamond", "outlet") for n in held) or not lands or reach(pos) < 2:
+        return []
+    return [spec.rec({"choice": choice_key(saga)}, 9.0, f"{saga['name']} first: an outlet in two turns", csi_level=4)]
 
 
 def _life_cards(spec: Any, ctx: Any, player: Any) -> list:
@@ -312,7 +348,10 @@ def _missed(ctx: Any, name: str) -> tuple:
     """``junk`` before the win: lands count as mana while we have fewer than four, in play and in hand."""
     out = enters_exec.junk(ctx.catalogue, name)
     lands = sum(1 for p in ctx.view.me.battlefield if p.is_land) + sum(1 for h in ctx.view.hand if h.is_land)
-    return (*out[:2], True, *out[3:]) if not out[3] and lands <= 4 else out
+    card = ctx.catalogue.get(name) or {}
+    rules = " ".join(map(str, card.get("rules") or [])).lower()
+    engine = "Enchantment" in (card.get("types") or []) and ("draw a card" in rules or "put that card into your hand" in rules)
+    return (*out[:2], True, *out[3:]) if not out[3] and lands <= 4 or engine else out
 
 
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
@@ -323,12 +362,16 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
         got = enters_exec.pile_pick(ctx, low)
         if got is not None:
             return [spec.rec(got[0], 1000.0, got[1], csi_level=1)]
+    both = enters_exec.two_players(ctx)
+    if both is not None:
+        return [spec.rec(both[0], 1000.0, both[1], csi_level=1)]
     names = {str(c.get("name")) for c in ctx.choices if c.get("name")}
     if isinstance(top, dict) and E.role(ctx.catalogue.get(str(top.get("name") or ""))).kind == "grasp" or "opponent's library" in low:
         who = next((n for n in _with_our_colours(ctx) if n in names), None)
         if who is not None:
             return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == who)}, 1000.0, f"{who}: most of our colours", csi_level=1)]
-        got = ranked(_now(player, ctx), names)
+        ours = set().union(*(set((ctx.catalogue.get(c) or {}).get("color_identity") or []) for c in player.commander_names or [])) or set("WUB")
+        got = ranked(_now(player, ctx), (n for n in names if {s for s, k in ((ctx.catalogue.get(n) or {}).get("pips") or {}).items() if k and s in "WUBRG"} <= ours))
         if got:
             ctx.memory.__dict__.setdefault("csi_enters_away", set()).add(got[0][2])
             return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == got[0][2])}, 1000.0, f"takes {got[0][2]}: {_say(got[0][0])}", csi_level=1)]
@@ -337,8 +380,10 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
         c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
     pos = _now(player, ctx)
+    if len(names) >= 10 and len(names - pos.lib) <= 3:
+        pos.lib = pos.lib | names           # an opponent's copy of a card was seen, ours is still in the library
     if not names <= pos.lib:
-        if low.startswith("select a card") and names <= {h.name for h in ctx.view.hand} and not names & pos.lib:
+        if low.startswith("select a") and names <= {h.name for h in ctx.view.hand} and not names & pos.lib:
             # a card from the hand as a cost (Gemstone Caverns, Chrome Mox): never the piece of a line
             c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
             return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]

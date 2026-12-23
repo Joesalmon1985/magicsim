@@ -261,3 +261,102 @@ def test_a_card_in_face_down_exile_is_offered_by_its_name():
     p = pilot()
     row.update(decision_type="GAME_ASK", message=f"Look at {LED}", legal={"response_type": "boolean"})
     assert ask(p, row).params["choice"] == "no"
+
+
+def test_saga_is_the_first_land_while_no_outlet_is_held():
+    def played(extra):
+        p = pilot()
+        row = copy.deepcopy(ROWS[0])
+        hand = ["Urza's Saga", "Tundra", "Swan Song", *extra]
+        me(row).update(battlefield=[{"name": "Underground Sea", "id": "p7", "types": ["Land"]}], graveyard=[], hand_size=len(hand),
+                       hand=[{"name": n, "id": f"p{i}"} for i, n in enumerate(hand, 1)])
+        row["observation"]["stack"] = []
+        row.update(decision_type="GAME_SELECT", message="Play spells and abilities", step="PRECOMBAT_MAIN", active_player=row["player"], legal={
+            "response_type": "select", "choices": [{"name": n, "index": i, "id": f"p{i + 1}", "action": "land"} for i, n in enumerate(hand[:2])]})
+        return ask(p, row).params["choice"]
+    assert played([]) == "p1"
+    assert played(["The Underworld Cookbook", DACK]) == "p2"
+
+
+def test_a_search_is_ours_though_an_opponents_copy_of_a_card_was_seen():
+    """Sevens g01, 23 Dec 2026: Blue Farm's Demonic Tutor, cast from exile for Entomb, took Sol Ring: our own second one was in the list."""
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    me(row).update(hand=[{"name": DACK, "id": "p1"}], hand_size=1, graveyard=[{"name": "Demonic Tutor", "id": "p2"}])
+    row["observation"]["stack"] = [{"owner": row["player"], "name": "Demonic Tutor"}]
+    names = [n for n in NAMES[1:] if n != DACK][:80]
+    names = sorted({*names, "Demonic Tutor", LED})
+    row.update(decision_type="GAME_TARGET", message="Select a card", legal={"response_type": "index", "choices": [
+        {"name": n, "target_type": "card", "index": i, "id": f"p{i + 10}"} for i, n in enumerate(names)]})
+    held = {b["name"] for b in me(row)["battlefield"]}
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] not in held]
+    got = ask(p, row).params["choice"]
+    assert next(c["name"] for c in row["legal"]["choices"] if c["id"] == got) == LED
+
+
+def test_scheming_symmetry_is_for_us_and_the_weakest_opponent():
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    row["observation"]["stack"] = [{"owner": row["player"], "name": "Scheming Symmetry"}]
+    names = [b["name"] for b in row["observation"]["board"]]
+    row.update(decision_type="GAME_TARGET", message="Select two target players", legal={"response_type": "index", "choices": [
+        {"name": n, "target_type": "player", "index": i, "id": f"q{i}"} for i, n in enumerate(names)]})
+    assert ask(p, row).params["choice"] == f"q{names.index(row['player'])}"
+    row["message"] = "Select two target players (selected 1 of 2)"
+    assert ask(p, row).params["choice"] != f"q{names.index(row['player'])}"
+
+
+TEZZERET = "Tezzeret, Cruel Captain"
+
+
+def test_the_walkers_search_is_the_ability_that_was_wanted():
+    """Sevens g03, 23 Dec 2026: activated for the Diamond, Tezzeret untapped an artifact instead, on two turns."""
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    row["observation"]["stack"] = []
+    me(row)["battlefield"].append({"name": TEZZERET, "id": "p20", "counters": {"loyalty": 4}})
+    me(row).update(hand=[{"name": DACK, "id": "p1"}], hand_size=1, graveyard=[])
+    texts = ["-3: Search your library for an artifact card with...", "0: Untap target artifact or creature. If it's an ..."]
+    row.update(decision_type="GAME_SELECT", message="Play spells and abilities", step="PRECOMBAT_MAIN", active_player=row["player"], legal={
+        "response_type": "select", "choices": [{"name": TEZZERET, "index": 0, "action": "activate", "playable_abilities": texts, "id": "p20"}]})
+    assert ask(p, row).params["choice"] == "p20"
+    row.update(decision_type="GAME_CHOOSE_ABILITY", message=f"Choose spell or ability to play: {TEZZERET}", legal={"response_type": "index", "choices": [
+        {"index": 0, "description": "0: Untap target artifact or creature."},
+        {"index": 1, "description": "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle."}]})
+    assert str(ask(p, row).params["choice"]) == "1"
+
+
+def test_a_draw_engine_is_missed_more_than_a_counterspell():
+    p = pilot()
+    ctx = SimpleNamespace(catalogue=p.catalogue, view=SimpleNamespace(me=SimpleNamespace(battlefield=()), hand=()))
+    assert min(["Rhystic Study", "Swan Song", "Necropotence"], key=lambda n: hashaton_dev._missed(ctx, n)) == "Swan Song"
+
+
+def test_a_card_given_up_as_a_cost_is_no_part_of_a_line():
+    """Sevens g06, 23 Dec 2026: Chrome Mox exiled Shallow Grave with Entomb and the Diamond in hand."""
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    row["observation"]["stack"] = [{"owner": row["player"], "name": "Chrome Mox", "ability_text": "Imprint"}]
+    hand = ["Entomb", "Shallow Grave", "Flusterstorm"]
+    me(row).update(hand=[{"name": n, "id": f"p{i}"} for i, n in enumerate(hand)], hand_size=3)
+    row.update(decision_type="GAME_TARGET", message="Select a nonartifact, nonland card", legal={"response_type": "index", "choices": [
+        {"name": n, "target_type": "card", "index": i, "id": f"p{i}"} for i, n in enumerate(hand)]})
+    assert ask(p, row).params["choice"] == "p2"
+
+
+def test_the_grasp_takes_nothing_we_cannot_cast():
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    row["observation"]["stack"] = [{"owner": row["player"], "name": "Praetor's Grasp"}]
+    names = ["Gamble", "Demonic Tutor", "Ancient Tomb"]
+    row.update(decision_type="GAME_TARGET", message="Select a card", legal={"response_type": "index", "choices": [
+        {"name": n, "target_type": "card", "index": i, "id": f"p{i}"} for i, n in enumerate(names)]})
+    assert ask(p, row).params["choice"] == "p1"
+
+
+def test_cavern_names_the_commanders_type():
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    row.update(decision_type="GAME_CHOOSE_CHOICE", message="Choose a creature type", legal={"response_type": "index", "choices": [
+        {"index": 0, "description": "Advisor"}, {"index": 1, "description": "Cleric"}]})
+    assert ask(p, row).params.get("text") == "Wizard"

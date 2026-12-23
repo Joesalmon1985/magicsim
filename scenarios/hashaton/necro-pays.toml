@@ -1,0 +1,9 @@
+line = "dack_token"
+level = 3
+expect = "win"
+own_turns = 3
+note = "Necropotence pays for the missing outlet; the cards come at our end step"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "Necropotence", "Underground Sea", "Tundra", "Scrubland", "Watery Grave"]
+library_top = ["Dispel", "Commandeer", "Swan Song"]

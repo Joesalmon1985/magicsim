@@ -1,0 +1,9 @@
+line = "dack_token"
+level = 3
+expect = "win"
+own_turns = 3
+note = "Urza's Saga reaches its third chapter on the third turn and finds the Diamond or the Cookbook"
+[position.Hashaton]
+hand = ["Urza's Saga", "Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Tundra", "Scrubland"]
+library_top = ["Pact of Negation", "Commandeer", "Dispel"]
