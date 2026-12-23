@@ -423,23 +423,49 @@ def read_locks(ctx: Context) -> dict:
                 out["lavinia"] = sum(1 for q in view.me.battlefield if q.is_land)
             elif p.name == AGENT:
                 out["agent"] = o.name
+    from .win_search import read_hate
+    nc, al = (ctx.memory.__dict__.get(k) or (None, 0) for k in ("csi_noncreature", "csi_casts"))
+    hate = read_hate(view, nc[1] if nc[0] == view.turn else 0, al[1] if al[0] == view.turn else 0)
+    out["spells_left"], out["free_off"] = hate.spells_left, hate.free_off
     if out["deafening"] is not None:
-        nc = ctx.memory.__dict__.get("csi_noncreature") or (None, 0)
         out["noncreature_left"] = max(0, 1 - (nc[1] if nc[0] == view.turn else 0))
     return out
 
 
 def noncreature_ok(b: Board, card: str, x: int = 0) -> str:
-    """'' when a noncreature spell ``card`` (with X = ``x``) may be cast under the opposing locks, else why not."""
+    """'' when ``card`` (with X = ``x``) may be cast under the opposing locks, else why not: any spell for a limit on spells or on
+    free ones, a noncreature spell for the rest. What acts on its controller's turn alone (Grand Abolisher, Voice of Victory) or
+    asks for sorcery speed (Teferi, Time Raveler) stops nothing the planner casts: our own main phase, the stack empty."""
     e = (b.catalogue.get(card) if b.catalogue is not None else None) or {}
+    lk = b.locks or {}
+    if lk.get("spells_left", 99) < 1:
+        return "no more spells this turn"
+    if lk.get("free_off") and "{" in str(e.get("mana_cost") or "") and not x and \
+            not _cost_mv(_commander_cost(b, card) if card in b.command else str(e["mana_cost"])):
+        return "a spell no mana is spent on is countered"
     if "Creature" in (e.get("types") or []):
         return ""
-    lk = b.locks or {}
+    if lk.get("kept") and lk.get("noncreature_left", 99) < 2 and card not in lk["kept"]:
+        return f"the one noncreature spell this turn is for {' or '.join(lk['kept'])}"
     if lk.get("deafening") and lk.get("noncreature_left", 99) < 1:
         return f"Deafening Silence ({lk['deafening'][1]}): our one noncreature spell this turn is spent"
     if lk.get("lavinia") is not None and int(e.get("mana_value") or 0) + x > lk["lavinia"]:
         return f"Lavinia: mana value {int(e.get('mana_value') or 0) + x} above our {lk['lavinia']} lands"
     return ""
+
+
+FINISHER_SPELLS = ("Finale of Devastation", "Nature's Rhythm", "Chord of Calling", "Green Sun's Zenith", "Chatterstorm")
+
+
+def finale_ok(b: Board) -> str:
+    """'' when Finale of Devastation may be cast this turn at an X that kills, else why not."""
+    return noncreature_ok(b, FINALE, max([10] + list(b.lives)))
+
+
+def x_cap(b: Board, card: str) -> int:
+    """The largest X that a cap on mana value (Lavinia: our lands) leaves ``card``."""
+    cap = (b.locks or {}).get("lavinia")
+    return 10 ** 9 if cap is None else cap - int(((b.catalogue.get(card) if b.catalogue is not None else None) or {}).get("mana_value") or 0)
 
 
 def is_squirrel(p: Any) -> bool:
@@ -811,6 +837,8 @@ def engines(b: Board) -> list[Engine]:
     lock = ""
     if lk.get("deafening"):
         lock = f"Deafening Silence ({lk['deafening'][1]}): Snap is a noncreature spell, one a turn"
+    elif lk.get("spells_left", 99) < 2:         # (without a limit the count starts at 99 and the search takes its casts off)
+        lock = "one spell a turn: Snap and Eternal Witness are two"
     elif lk.get("lavinia") is not None and lk["lavinia"] < 2:
         lock = f"Lavinia: Snap's mana value 2 above our {lk['lavinia']} lands"
     if b.has(CRADLE) and (w_bf or w_hand) and snap_ok and blue is not None:
@@ -1157,22 +1185,25 @@ def samut_ready(b: Board) -> bool:
 
 def finisher_in_library(b: Board) -> list[str]:
     lib = b.library
-    out = [c for c in (FINALE,) if c in lib]
-    if FINALE in b.hand and GIRL in lib:
+    ok = lambda c, want="": not noncreature_ok(b, c, _mv(b, want) if want else 0)  # noqa: E731
+    finale = not finale_ok(b)
+    held = FINALE in b.hand and finale
+    out = [FINALE] if FINALE in lib and finale else []
+    if held and GIRL in lib:
         out.append(GIRL)                    # Finale in hand: Squirrel Girl's army then Finale's haste (tr-r04 b5cf)
     if SAMUT in lib and (b.has(GIRL) or GIRL in b.hand or GIRL in lib):
         out.append(SAMUT)
     if SAMUT in lib and SAMUT not in out and any(p.name == NANTUKO for p in b.perms.values()):
         out.append(SAMUT)                   # the loop's landfall makes the attackers (haste_attack)
-    if GIRL in lib and (samut_ready(b) or RHYTHM in b.gy and SAMUT in lib) and GIRL not in out:
+    if GIRL in lib and (samut_ready(b) or RHYTHM in b.gy and SAMUT in lib and ok(RHYTHM, SAMUT)) and GIRL not in out:
         out.append(GIRL)                    # Samut drawn (tr-r07 846b row 209): Squirrel Girl is the other half
-    if CHATTERSTORM in lib and (FINALE in b.hand or samut_ready(b)):
+    if CHATTERSTORM in lib and ok(CHATTERSTORM) and (held and not (b.locks or {}).get("deafening") or samut_ready(b)):
         out.append(CHATTERSTORM)            # tokens with haste from Finale or Samut (the Witness loop's storm)
-    if lib & {CHORD, RHYTHM} and (SAMUT in lib or FINALE in lib):
-        out += sorted(lib & {CHORD, RHYTHM})
-    if SAMUT in b.hand and b.has(GIRL) and not b.haste_all and FINALE not in b.hand:
+    if SAMUT in lib or FINALE in lib and finale:
+        out += [t for t in sorted(lib & {CHORD, RHYTHM}) if ok(t, SAMUT)]
+    if SAMUT in b.hand and b.has(GIRL) and not b.haste_all and not held:
         out += red_sources(b, lib)          # Samut waits for her {R}
-    if GSZ in lib and GIRL in lib and samut_ready(b):
+    if GSZ in lib and GIRL in lib and samut_ready(b) and ok(GSZ, GIRL):
         out.append(GSZ)
     return out
 
@@ -1216,7 +1247,10 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
     lk = b.locks or {}
     # Finale of Devastation in hand: X >= 10 and >= every life total; Squirrel Girl's or Chatterstorm's tokens add
     # hasty attackers
-    if FINALE in b.hand:
+    no = finale_ok(b) if FINALE in b.hand else ""
+    if no:
+        reasons.append(f"Finale of Devastation cannot be cast: {no}")
+    elif FINALE in b.hand:
         x = max(10, lives_max)
         # the Witness loop between Snap and the recast (tr-r07 13f8 RogThras1 rows 471-476: 'Finale X=27: 8 attackers'
         # while Witness was on the battlefield, 7 once Snap had bounced it, and the verified kill became a dig): the
@@ -1714,6 +1748,14 @@ def simulate(b: Board) -> Plan:
     reasons = [f"{e.id}: {e.why}" for e in engs if not e.ready and e.why and not e.why.startswith("missing")]
     per_iter = COST.get({"witness_snap_cradle": "snap", "oboro_talon_cradle": "oboro", COPIES: "oboro"}.get(line, "squirrel"), 5) * 2
     kill = _kill_plan(b, eng, line, per_iter, reasons) or haste_attack(b, eng, line, per_iter, reasons)
+    if kill is None and lk.get("deafening") and lk.get("noncreature_left", 0) < 1 and b.choice(UNLOCKERS[0][0], "activate") is not None \
+            and pay_outside(b, line, "{1}{G}") is not None:
+        # the turn's one spell is spent, and a channel is none: Deafening Silence goes, and the finisher in hand is castable
+        free = replace(b, locks={**lk, "deafening": None, "noncreature_left": 99})
+        got = _kill_plan(free, eng, line, per_iter, [])
+        if got is not None and got.kind == "win":
+            return Plan("dig", line, "unlock", f"remove Deafening Silence ({lk['deafening'][1]}) with {UNLOCKERS[0][0]}, then "
+                                               f"{got.finisher}", route=UNLOCKERS[0][0])
     if kill is not None and kill.kind == "win":
         if unbounded and kill.finisher != HASTE_ATTACK:     # its engine makes the attackers: no draws on the way
             dig = draw_deck(b, eng, line, per_iter, kill)
@@ -1734,15 +1776,15 @@ def simulate(b: Board) -> Plan:
         out = outlet_missing(b, eng, line, per_iter)
         if out:
             return Plan("none", line, "", out)
-        if not fins and FINALE in b.hand and b.library_size > DIG_RESERVE:
+        if not fins and FINALE in b.hand and not finale_ok(b) and b.library_size > DIG_RESERVE:
             # M2 (round 9 fresh-08 row 759): the finisher is in hand, not the library. Finale is short of attackers:
             # the dig draws bodies (cast from the loop's mana, body_step) and the loop keeps the attackers untapped
             short = finale_need(b) - attackers_now(b, True) - 1
             return Plan("dig", line, "thrasios_dig", f"Finale of Devastation in hand, {short} attackers short: the dig "
                                                      "draws bodies for it", bodies=max(1, short))
         if not fins:
-            held = f"; Finale in hand is {finale_need(b) - attackers_now(b, True) - 1} attackers short" \
-                if FINALE in b.hand else ""
+            held = "" if FINALE not in b.hand else f"; Finale in hand cannot be cast: {finale_ok(b)}" if finale_ok(b) else \
+                f"; Finale in hand is {finale_need(b) - attackers_now(b, True) - 1} attackers short"
             return Plan("none", line, "thrasios_dig", "engine assembled; no finisher left in the library or hand "
                                                       f"(Finale of Devastation, Samut with Squirrel Girl){held}")
         if b.dig is not None and b.dig.get("stop"):
@@ -2106,16 +2148,17 @@ def finale_payment(b: Board, x_min: int) -> tuple[int, Payment] | None:
     attackers = attacker_ids(b)
     avoid = attackers | x_suspects(b)
     avail = b.mana_total(exclude=avoid) - 2
-    x = cushion.finale_x(avail, b.lives) if avail >= x_min else 0
+    cap = x_cap(b, FINALE)
+    x = min(cushion.finale_x(avail, b.lives) if avail >= x_min else 0, cap)
     x = max(x, x_min)
-    for xx in sorted({x, max(x_min, x - 1), max(x_min, x - 2), x_min}, reverse=True):
+    for xx in () if cap < x_min else sorted({x, max(x_min, x - 1), max(x_min, x - 2), x_min}, reverse=True):
         p = pay(b, "{X}{G}{G}", x=xx, avoid=avoid)
         if p is not None:
             return xx, p
     # below every life total: X of 10 or more still kills when the pumped, hasty attackers cover every opponent by
     # combat.py's per-opponent assignment (d0d9 row 375: 15 mana without the attackers, X=13 on nine attackers
     # kills 19, 19 and 20 past three blockers)
-    for xx in range(min(avail, x_min - 1), cushion.X_FLOOR - 1, -1):
+    for xx in range(min(avail, x_min - 1, cap), cushion.X_FLOOR - 1, -1):
         if not pumped_lethal(b, attackers, xx):
             continue
         p = pay(b, "{X}{G}{G}", x=xx, avoid=avoid)
@@ -2124,7 +2167,7 @@ def finale_payment(b: Board, x_min: int) -> tuple[int, Payment] | None:
     # creature mana, as little as kills: only the attackers beyond one per opponent past blockers may tap (the
     # plainest first: no evasion, least power), and the count is taken after the payment
     spare = len(attackers) + 1 - finale_need(b)          # Finale's own creature attacks too
-    if spare <= 0:
+    if spare <= 0 or cap < x_min:
         return None
     order = sorted(attackers, key=lambda sid: (b.perms[sid].has("flying") or b.perms[sid].has("can't be blocked"),
                                                int(b.perms[sid].power or 0), sid))
@@ -2225,7 +2268,7 @@ def body_step(b: Board, line: str, keep, why: str, helpers: bool = False) -> Ste
     avoid = attacker_ids(b) | x_suspects(b)
     less = [r for r in REDUCERS if helpers and not reduced(b)]
     for h in sorted(b.hand, key=lambda h: (h not in less, _mv(b, h), h)):
-        if h in tried or h in inter or h in (SNAP, WITNESS) or not (_is_creature(b, h) or h in less):
+        if h in tried or h in inter or h in (SNAP, WITNESS) or not (_is_creature(b, h) or h in less) or noncreature_ok(b, h):
             continue
         cost = _cost_of(b, h)
         e = (b.catalogue.get(h) if b.catalogue is not None else None) or {}
@@ -2564,7 +2607,7 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
 def finale_finisher(b: Board, plan: Plan | None = None) -> bool:
     """M2 (round 9 fresh-08): Finale of Devastation is the kill's finisher (in hand, or the plan's finisher or next
     step), so its attackers are not mana."""
-    return FINALE in b.hand or (plan is not None and "finale" in f"{plan.finisher} {plan.then}")
+    return FINALE in b.hand and not finale_ok(b) or (plan is not None and "finale" in f"{plan.finisher} {plan.then}")
 
 
 def loop_payment(b: Board, line: str, cost: str, protect: bool, **kw) -> Payment | None:
@@ -2648,7 +2691,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         never = empty_library(spec, ctx)
         recs = never if ctx.kind == "ask" and never else list(recs) + never
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
-        recs = list(recs) + x_vetoes(spec, ctx) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx)
+        recs = list(recs) + x_vetoes(spec, ctx) + unpaid_vetoes(spec, ctx, recs) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx)
     return recs
 
 
@@ -2848,6 +2891,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         if setup is not None:
             plan = Plan("setup", "squirrel_vitality_shangchi", "", "the Squirrels need haste, not more cards")
     mem["plan"] = plan.summary()
+    if b.locks.get("deafening") and plan.kind in ("win", "dig"):
+        b.locks["kept"] = (FINALE,) if FINALE in b.hand and not finale_ok(b) else FINISHER_SPELLS
     try:
         # M2: the live engine (or the best assembled one) as an untap_loop offer with its outlets and finishers
         from . import modules
@@ -2907,7 +2952,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         if setup is not None and not isinstance(setup, str):
             step, plan = setup, Plan("setup", "", "", "every step of it is payable now")
             mem["plan"] = plan.summary()
-    stall = "" if isinstance(step, str) else _stalled(mem, b, plan, step)
+    stall = "" if isinstance(step, str) else _stalled(mem, b, plan, step) or ("" if plan.kind == "setup" else _glut(mem, b, plan, step))
     if plan.then and b.dig is not None and (isinstance(step, str) or stall):
         # the dig before a verified kill cannot go on (bench rog-routes-1 drawall-witness-magus: the progress guard
         # abandoned the dig, the reference spent the loop's mana and Finale was discarded at cleanup): the dig stops
@@ -2927,6 +2972,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["log"].append(f"T{view.turn} abandoned: {stall}")
         _record(ctx, {"plan": plan.summary(), "abandoned": stall})
         return with_finale_veto(spec, ctx, b, [])
+    b.locks.pop("kept", None)                   # no line goes on: what the turn has left is for developing
     if isinstance(step, str):
         coordinator.end_loop(ctx, "rogthras", mem, f"{plan.line or plan.finisher}: {step}")
         mem["log"].append(f"T{view.turn} abandoned ({plan.line or plan.finisher}): {step}")
@@ -3088,6 +3134,30 @@ def _stalled(mem: dict[str, Any], b: Board, plan: Plan, step: Step) -> str:
     if len(hist) > 24 and max(hist[-24:]) <= hist[-25]:
         return "no progress in 24 steps"
     return ""
+
+
+def _glut(mem: dict[str, Any], b: Board, plan: Plan, step: Step) -> str:
+    """An engine stops once the mana (or, Squirrel Girl's, the tokens) it has made is more than the turn can use: the finisher at its
+    X, its doublings, and a draw for every card of the library. More passes are for what they leave behind alone, attackers or a
+    storm count still short, and only while it comes (tr-r13 ia-fresh-01: 220 passes for a Finale the engine never offered). A
+    pass that is half done is finished: Eternal Witness comes back."""
+    if step.kind not in ("snap", "oboro", "talon", "float", "squirrel"):
+        return ""
+    use = max([10, plan.x] + list(b.lives)) + 4 * (plan.doublings + 3) + 2 + (4 + 2 * b.tithes) * b.library_size
+    if not b.cushion.get("off"):
+        want = b.cushion.get("target") or 0
+        use = max(use, 2 * (sum(want.values()) if isinstance(want, dict) else int(want)))
+    if step.kind == "squirrel":
+        return "" if b.squirrels <= use + 2 * army_need(b) else f"{b.squirrels} Squirrels are more than the turn can use"
+    if sum(b.pool.values()) <= use:
+        return ""
+    made = b.creatures + b.storm
+    if plan.finisher == HASTE_ATTACK and not lethal_now(replace(b, haste_all=True), True) or plan.storm > b.storm:
+        hist = mem.setdefault("made", [])
+        hist.append(made)
+        if len(hist) <= 24 or made > hist[-25]:
+            return ""
+    return f"{sum(b.pool.values())} mana floats, {use} is all this turn can use: the engine stops"
 
 
 LATCH_STEPS = 8             # loop steps a latched verified kill may take while the re-check does not see it
@@ -3745,6 +3815,69 @@ def x_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
             why = f"rog lines: {name} cannot be paid even at X=0 ({_x_cost(ctx, name)} from {b.mana_total()} " \
                   "usable mana): not cast"
             out.append(spec.rec({"choice": choice_key(c)}, -1000.0, why, csi_level=2, rog_lines=why))
+    return out
+
+
+CHEAPER = re.compile(r"rather than pay|without paying|convoke|delve|improvise|affinity|emerge|costs? .*less|alternative cost", re.I)
+OTHER_COST = re.compile(r"^[a-z' ]{3,25}(?:&mdash;|\u2014)? ?((?:\{[0-9WUBRGCXP/]+\})+)", re.I)    # a keyword and its cost: evoke, cycling, channel
+
+
+def _payable(ctx: Context, b: Board, cost: str, card: dict | None, payer: Any = None) -> bool:
+    """Whether our mana pays ``cost`` exactly: a spell's (``card``) with the restricted mana that may go to it, an ability's of
+    ``payer``, which the bridge never taps for it. Filters, spirit guides in hand and the pool count."""
+    from . import resources
+    from .payment import legal_sources, spell_pool
+    out = [str(payer.id)] if payer is not None else [str((card or {}).get("name") or "")]
+    srcs = resources.read(ctx, exclude=out, hand=True)
+    srcs += [s for s in _sources(b) if s.id not in {x.id for x in srcs} and s.id not in out]      # Mox Amber's red from Rograkh
+    if card is not None:
+        return resources.pay(cost, legal_sources(ctx, card, srcs), spell_pool(ctx),
+                             legendary="Legendary" in (card.get("supertypes") or [])) is not None
+    return resources.pay(cost, srcs, resources.floating(ctx), creature_ability=bool(payer.is_creature)) is not None
+
+
+def unpaid_vetoes(spec: Any, ctx: Context, recs: list) -> list[Recommendation]:
+    """A spell or an ability no payment covers is not started: the engine lists what the count of our mana reaches, whatever that
+    mana may be spent on and whatever its colours, taps sources for it and undoes it (tr-r13b: Vibrance on Shang-Chi's mana for
+    abilities, Elvish Spirit Guide without green, Thrasios' {4} with Training Grounds on one source and Thrasios). What the planner
+    itself sends has its payment; a card with a cheaper way of its own is left alone, evoke, cycling and the like are read."""
+    if not ctx.p("rog_unpaid_veto", 1):
+        return []
+    from .payment import CAULDRON, activated, spell_sent
+    from ..competitive.mana import parse_cost
+    if any(p.name == CAULDRON or any("cost" in str(r).lower() and "less to cast" in str(r).lower() for r in p.rules or [])
+           for p in ctx.view.me.battlefield):
+        return []
+    ours = {str(r.action.get("choice")) for r in recs if r.score > 0}
+    b, out = None, []
+    for c in ctx.choices:
+        key = choice_key(c)
+        if str(key) in ours:
+            continue
+        action = {"choice": key}
+        act, sent = activated(ctx, action), spell_sent(ctx, action)
+        if act is not None:
+            cost, card, payer = act[1], None, act[2]
+            if payer.is_creature and any(p.name in REDUCERS for p in ctx.view.me.battlefield):
+                k = parse_cost(cost)
+                cost = "".join("{%s}" % "/".join(sorted(p)) for p in k.pips) + "{%d}" % max(k.generic - 2, 0 if k.pips else 1)
+            ways = [cost]
+        elif sent is not None and sent[1]:
+            card, payer = (ctx.catalogue.get(sent[0]) if ctx.catalogue is not None else None) or {}, None
+            text = [str(r) for r in card.get("rules") or []]
+            other = [t for t in map(str, c.get("playable_abilities") or []) if not t.lower().startswith("cast ") and ": add" not in t.lower()]
+            if not card or other or any(CHEAPER.search(r) for r in text):
+                continue                                # a channel or transmute of the same card may be what is wanted
+            ways = [sent[1]] + [m.group(1) for m in map(OTHER_COST.match, text) if m]
+        else:
+            continue
+        if any((k := parse_cost(w)).x or k.phyrexian or not k.total for w in ways):
+            continue
+        b = b or read_board(ctx, 0)
+        if any(_payable(ctx, b, w, card, payer) for w in ways):
+            continue
+        why = f"rog lines: {c.get('name')}: no payment covers {' or '.join(ways)}: not started"
+        out.append(spec.rec({"choice": key}, -1000.0, why, csi_level=2, rog_lines=why))
     return out
 
 
@@ -4566,7 +4699,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         return done(act_of(lc[0], None), lc[1], f"land {lc[0].get('name')}")
     # 2. rocks that pay for themselves this turn, and Rograkh (free)
     c = b.castable(ROGRAKH)
-    if c is not None and not b.has(ROGRAKH):
+    if c is not None and not b.has(ROGRAKH) and not noncreature_ok(b, ROGRAKH):
         p = pay(b, _commander_cost(b, ROGRAKH), legendary=True)
         if p is not None and not b.tax.get(ROGRAKH):
             return done(act_of(c, p), "cast Rograkh (free: a creature for Gaea's Cradle and Mox Amber)", "cast Rograkh")

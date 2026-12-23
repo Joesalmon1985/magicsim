@@ -161,7 +161,9 @@ def board_of(pos: Any, b: Any) -> Any:
                    library=set(pos.lib), library_size=pos.lib_size, creatures=sum(p.is_creature for p in pos.bf),
                    squirrels=sum(p.is_creature and rog.is_squirrel(p) for p in pos.bf), pool=Counter(pos.pool),
                    taps=rog.taps_of([s for s in pos.sources() if not s.entry.startswith("earth:")]), perms={str(p.id): p for p in pos.bf}, land_drop=pos.land_drop,
-                   haste_all=rog.SAMUT in names, ability_haste=bool(names & {rog.SHANGCHI, rog.SAMUT}), choices=[], filters=[], life=pos.life, host=getattr(pos, "host", ""))
+                   haste_all=rog.SAMUT in names, ability_haste=bool(names & {rog.SHANGCHI, rog.SAMUT}), choices=[], filters=[], life=pos.life, host=getattr(pos, "host", ""),
+                   locks={**(b.locks or {}), "noncreature_left": pos.hate.noncreature_left, "spells_left": pos.hate.spells_left,
+                          "lavinia": None if (b.locks or {}).get("lavinia") is None else sum(p.is_land for p in pos.bf)})
 
 
 def live(pos: Any, b: Any) -> str:
@@ -170,10 +172,11 @@ def live(pos: Any, b: Any) -> str:
     q = board_of(pos, b)
     if b.lives and sum(p.is_creature for p in pos.bf) > 3 and rog.already_lethal(q):
         return "attack"
-    if not (q.has(rog.THRASIOS) or rog.THRASIOS in q.command or q.hand.keys() & {rog.FINALE, rog.THRASIOS}
+    finale = rog.FINALE in q.hand and not rog.finale_ok(q)
+    if not (finale or q.has(rog.THRASIOS) or rog.THRASIOS in q.command or rog.THRASIOS in q.hand
             or q.has(rog.GIRL) and rog.samut_ready(q)):
         return ""
-    if rog.FINALE not in q.hand and not rog.finisher_in_library(q) and not (q.has(rog.GIRL) and rog.samut_ready(q)):
+    if not finale and not rog.finisher_in_library(q) and not (q.has(rog.GIRL) and rog.samut_ready(q)):
         return ""                                   # nothing left to win with
     for e in rog.engines(q):
         if e.id == rog.COPIES and pos.hate.creatures_off:

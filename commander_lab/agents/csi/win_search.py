@@ -65,6 +65,7 @@ class Hate:
     no_attack: bool = False             # an attack tax or ban on us
     spell_tax: int = 0
     noncreature_tax: int = 0
+    free_off: bool = False              # a spell no mana was spent on is countered (Lavinia, Vexing Bauble)
     unknown: str = ""                   # a restriction this reader does not model
 
 
@@ -92,6 +93,8 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
                 elif re.search(r"can't cast more than one spell each turn", low):
                     if not mine or sym:
                         h.spells_left = max(0, 1 - cast_all)
+                elif "if no mana was spent to cast it, counter that spell" in low:
+                    h.free_off = h.free_off or not mine or "whenever a player" in low
                 elif mine:
                     continue
                 elif re.search(r"can't cast noncreature spells with mana value greater than the number of lands", low):
@@ -584,6 +587,8 @@ def castable_now(pos: Pos, name: str, x: int = 0) -> bool:
         return False
     if pos.hate.spells_left < 1 or (name in pos.command and pos.hate.hand_only):
         return False
+    if pos.hate.free_off and not R.parse(cost_of(pos, name)).total + x:
+        return False
     if "Creature" not in types:
         if pos.hate.noncreature_left < 1 or int(e.get("mana_value") or 0) + x > pos.hate.mv_cap:
             return False
@@ -811,7 +816,7 @@ def _affordable(q: Pos, pairs: list) -> list | None:
     for st, perm in pairs:
         cost = st.cost
         opts = pays(q, cost, exclude=[st.pid], ability=True, creature=any(str(b.id) == st.pid and b.is_creature for b in q.bf)) if st.kind == "activate" else \
-            [p for p in pays(q, cost) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
+            [p for p in pays(q, cost, x=st.x) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
         if not opts:
             return None
         q.paid(opts[0])
@@ -847,23 +852,25 @@ def _next_body(q: Pos, order: str, mine: list[Perm]) -> tuple[Step, Perm] | None
         if not types or "Land" in types or not castable_now(q, n):
             continue
         cl = M.clone(c.get("rules"))
-        copy_of = None
+        copy_of, x = None, 0
         if cl is not None:
             if cl.theirs or not cl.creature:
                 continue
-            copy_of = next((t for t in tramplers if may_copy(q, cl, t)), None)
+            may = [t for t in tramplers if may_copy(q, cl, t)]
+            copy_of = min(may, key=lambda t: copy_x(q, n, t), default=None)
             if copy_of is None:
                 continue                    # it would enter as nothing (a 0/0), or as no creature
+            x = copy_x(q, n, copy_of)
         elif "Creature" not in types or _no_body(c):
             continue
-        opts = [p for p in pays(q, cost_of(q, n)) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
+        opts = [p for p in pays(q, cost_of(q, n), x=x) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
         if not opts:
             continue
-        cost = R.parse(cost_of(q, n)).total + (R.parse(cl.cost).total if cl and cl.cost else 0)
+        cost = R.parse(cost_of(q, n)).total + x + (R.parse(cl.cost).total if cl and cl.cost else 0)
         noisy = M.spell_bounce(c.get("rules")) or "{X}" in str(c.get("mana_cost") or "")
         tr = copy_of is not None or _has(q, n, "trample")
         cands.append(((not tr) if order == "trample" else False, noisy, copy_of is not None, "Creature" not in types, cost, n,
-                      opts[0], copy_of, cl))
+                      opts[0], copy_of, cl, x))
     # a permanent in play that becomes a copy for mana (Mirage Mirror)
     for p in q.bf:
         cl = M.clone(q.rules(p))
@@ -878,14 +885,14 @@ def _next_body(q: Pos, order: str, mine: list[Perm]) -> tuple[Step, Perm] | None
             return Step("activate", p.name, pid=str(p.id), cost=cl.cost, picks=(t.name,), pay=opts[0], text="becomes a copy"), perm
     if not cands:
         return None
-    *_k, n, pay, copy_of, cl = min(cands, key=lambda t: t[:6])
+    *_k, n, pay, copy_of, cl, x = min(cands, key=lambda t: t[:6])
     cost = cost_of(q, n)
     q.paid(pay)
     q.drop(n)
     q.spent(n)
     if copy_of is not None:
         perm = q.add(copy_of.name, card=copy_of.card, rules=list(copy_of.rules))
-        return Step("copy" if cl.cost else "cast", n, cost=cost, picks=(copy_of.name,), pay=pay), perm
+        return Step("copy" if cl.cost else "cast", n, cost=cost, x=x, picks=(copy_of.name,), pay=pay), perm
     return Step("cast", n, cost=cost, pay=pay), q.add(n)
 
 
@@ -949,6 +956,35 @@ def best_copy(pos: Pos, cl: M.Clone, rules: Iterable[Any], only: Iterable[str] |
             ranked.append((-v, t.name))
         memo[key] = min(ranked)[1] if ranked else ""
     return next((t for t in targets if t.name == memo[key]), None)
+
+
+def copy_x(pos: Pos, name: str, t: Perm) -> int:
+    """The X that lets the clone ``name`` enter as ``t``: 0 but for one that copies what the mana spent on it reaches (Mockingbird).
+    All its cost is mana spent: the coloured part, a tax."""
+    if not win_loops.by_spent(pos.card(name)):
+        return 0
+    return max(0, win_loops.value_of(pos, t) - R.parse(cost_of(pos, name)).total)
+
+
+def within(pos: Pos, card: dict, cl: M.Clone, spent: int) -> set | None:
+    """The names a clone may enter as for ``spent`` mana; None: any it may copy."""
+    return {t.name for t in copy_targets(pos, cl) if win_loops.value_of(pos, t) <= spent} if win_loops.by_spent(card) else None
+
+
+def _reaching(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
+    """A clone that copies what the mana spent on it reaches, as the creature worth most that a payment reaches; else as itself."""
+    card = pos.card(name)
+    cl, base = M.clone(card.get("rules")), R.parse(cost_of(pos, name)).total
+    need = {copy_x(pos, name, t) for t in copy_targets(pos, cl)}
+    top = next((x for x in sorted(need, reverse=True) if pays(pos, cost_of(pos, name), x=x)), None)
+    t = best_copy(pos, cl, card.get("rules"), within(pos, card, cl, base + top)) if top is not None else None
+    out = _cast(pos, name, copy_x(pos, name, t) if t is not None else 0)
+    for st, q in out:
+        if t is not None:
+            st.picks = (add_copy(q, card.get("rules"), t, tapped=q.hate.enter_tapped).name,)
+        else:
+            q.add(name, tapped=q.hate.enter_tapped)
+    return out
 
 
 def coloured(pos: Pos) -> int:
@@ -1072,13 +1108,14 @@ def _enter_land(q: Pos, name: str) -> Perm:
 
 
 def _entered(q: Pos, name: str) -> Perm | None:
-    """A nonland card enters under our control: its own choices made (Chrome Mox's imprint, Mox Diamond's land)."""
+    """A nonland card enters under our control: its own choices made (Chrome Mox's imprint, Mox Diamond's land). No mana is taken as
+    spent on it: a clone that goes by that and is cast is ``_reaching``."""
     c = q.card(name)
     rules = [str(r) for r in c.get("rules") or []]
     text = " ".join(rules).lower()
     if "enter as a copy" in text:
         cl = M.clone(rules)
-        t = best_copy(q, cl, rules) if cl is not None else None
+        t = best_copy(q, cl, rules, within(q, c, cl, 0)) if cl is not None else None
         if t is not None:
             return add_copy(q, rules, t, tapped=q.hate.enter_tapped)
         if "Creature" in (c.get("types") or []) and _num(c.get("toughness")) <= 0:
@@ -1146,6 +1183,8 @@ def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
 
 
 def _permanent(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
+    if win_loops.by_spent(pos.card(name)):
+        return _reaching(pos, name)
     out = []
     for st, q in _cast(pos, name):
         p = _entered(q, name)
@@ -1406,14 +1445,17 @@ def _copies(pos: Pos, wanted: set, colours: bool = False) -> list[tuple[Step, Po
         cl = M.clone(rules)
         if cl is None or not castable_now(pos, n):
             continue
-        targets = [t for t in copy_targets(pos, cl) if fits(t)]
-        for st0, q0 in _cast(pos, n) if targets else ():
+        by_x: dict = {}
+        for t in copy_targets(pos, cl):
+            if fits(t):
+                by_x.setdefault(copy_x(pos, n, t), []).append(t)
+        for st0, q0 in [c for x in sorted(by_x) for c in _cast(pos, n, x)]:
             if cl.cost:
                 more = pays(q0, cl.cost, ability=True)
                 if not more:
                     continue
                 q0.paid(more[0])
-            for t in targets:
+            for t in by_x[st0.x]:
                 q, st = q0.copy(), replace(st0, picks=(t.name,), kind="copy" if cl.cost else "cast")
                 add_copy(q, rules, t, tapped=pos.hate.enter_tapped)
                 out.append((st, q))
@@ -1711,8 +1753,9 @@ def dig_picks(pos: Pos, d: M.Digger) -> tuple:
     for n in dig_takes(pos, d):
         c = pos.card(n)
         if _enters_as_copy(c):
-            t = best_copy(pos, M.clone(c.get("rules")), c.get("rules"))
-            c = t.card if t is not None else None
+            cl = M.clone(c.get("rules"))
+            t = best_copy(pos, cl, c.get("rules"), within(pos, c, cl, 0))      # put into play, no mana is spent on it
+            c = t.card if t is not None else c if win_loops.by_spent(c) else None
         if c and not _no_body(c):
             as_what[n] = c
     return tuple(sorted(as_what, key=lambda n: (min((best[r] for r in roles(as_what[n]) if r in best), default=9), shared(n),
