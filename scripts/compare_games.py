@@ -88,8 +88,22 @@ def _order_free(legal, decision):
     return legal, decision
 
 
+TRIGGER_KEYS = ("source_card", "ability_text")  # engine patch 0021 (live since 23 Dec 2026, 20:05)
+
+
+def sans_trigger_keys(message, legal):
+    """The trigger-order prompt without the two keys patch 0021 added to its choices, so that games recorded before and
+    after it compare. Only in that prompt, only those keys: names, ids and order still count."""
+    if not str(message or "").startswith("Pick triggered ability") or not isinstance(legal, dict):
+        return legal
+    if not isinstance(legal.get("choices"), list):
+        return legal
+    return dict(legal, choices=[{k: v for k, v in c.items() if k not in TRIGGER_KEYS} if isinstance(c, dict) else c
+                                for c in legal["choices"]])
+
+
 def signature(row: dict) -> dict:
-    legal, decision = row.get("legal"), row.get("decision")
+    legal, decision = sans_trigger_keys(row.get("message"), row.get("legal")), row.get("decision")
     if not STRICT:
         legal, decision = _order_free(legal, decision)
     return scrub({
