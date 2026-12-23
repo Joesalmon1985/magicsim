@@ -84,6 +84,7 @@ class Card:
     again: tuple[int, int, frozenset[str]] | None = None      # (mana, how many, kinds) of the others it untaps once a turn
     dig_colours: frozenset[str] = frozenset()                 # of that look's cost
     grey: bool = False                     # its mana has no colour
+    draws: int = 0                         # cards it brings in a round of turns
     cheaper: int = 0                       # what the abilities of its controller's creatures cost less
 
 
@@ -122,6 +123,11 @@ def _output(rules: tuple[str, ...]) -> tuple[str, bool]:
             best = str(n)
             burst = burst or "sacrifice" in cost
     return best, burst
+
+
+def draws(rules: tuple[str, ...]) -> int:
+    from .resolve import read_spell
+    return read_spell(rules, True).cards
 
 
 def _grey(rules: tuple[str, ...]) -> bool:
@@ -175,7 +181,7 @@ def read(rules: tuple[str, ...]) -> Card:
     out, burst = _output(rules)
     if (out in ("creatures", "colours", "power") or out.isdigit() and int(out) >= 3) and "sacrifice" not in " ".join(c for c, _ in activated(rules)):
         jobs.add("taps for many")
-    return Card(frozenset(jobs), fetch, dig, out, burst, _again(rules), pips, _grey(rules), int(less.group(1)) if less else 0)
+    return Card(frozenset(jobs), fetch, dig, out, burst, _again(rules), pips, _grey(rules), draws(rules), int(less.group(1)) if less else 0)
 
 
 @dataclass(frozen=True)

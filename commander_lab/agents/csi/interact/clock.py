@@ -28,6 +28,7 @@ OUTLET = 0.3                # an endless engine still needs something to win wit
 OTHER_DECK = 1.5            # a line these commanders are not known for, while a piece of it is still to be found
 RECAST = 2                  # what a commander costs more the next time
 HELD = 0.5                  # of the wait for an unknown card: one the seat has searched for, which may be another piece or an answer
+DRAWN = 0.5                 # of the cards an engine in play brings in a round: the hand already holds what it has brought
 JUST_MANA = 0.5             # the weight of a permanent that only makes mana: another source takes its place
 NEAR = 1.0                  # turns: below it the opponent is about to win
 
@@ -324,6 +325,8 @@ def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tup
         base = read_seat(seat, catalogue, locked).pressure
         for p in seat.pieces:
             loss = base - read_seat(without(seat, p.id, to), catalogue, locked).pressure
+            if p.card.draws:                            # the cards it still brings; not in ``turns``: there they made the warnings worse
+                loss += read_seat(replace(seat, hand=seat.hand + DRAWN * p.card.draws), catalogue, locked).pressure - base
             piece = p.commander or p.card.jobs or p.card.fetch or p.card.dig or not p.card.output
             out[p.id] = round(loss if piece else JUST_MANA * loss, 4)
     return out

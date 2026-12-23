@@ -56,6 +56,9 @@ with the greatest danger for what it does: a bounced artifact that makes mana on
 come back, a Mana Vault back in hand is mana for them, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.
 Damage counts within one player's turn. A committed set-up leaves its target to `aim` unless its step names one.
 An instant or a channelled land waits when nothing it can hit is worth it (`aim.WORTH`), unless a line of ours or the defence asks.
+Announcement and aim agree: where an adviser names one target and our aim would take another, the cast has to be worth it at the
+one it gets (`aim.ELSEWHERE`). A permanent that draws counts for the cards it still brings, in its danger only: in `turns` they made
+the warnings of round 14 worse (16 wrong of 27 instead of 14 of 25; round 15 did not change).
 
 On round 13 (12 interactive games) and one older game the clock said "about to win" before the winning turn in 10 of 13 and was wrong
 12 of the 29 times it said so; the score in `threats.py` (0.5 and over): 6 of 13, wrong 41 of 51. The numbers in it were set on

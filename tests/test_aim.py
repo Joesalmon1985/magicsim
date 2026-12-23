@@ -214,3 +214,23 @@ def test_blue_is_a_colour_not_an_identity():
     """fresh-01 Blue Farm 303: Red Elemental Blast cast to counter Sisay, who is white."""
     assert not can_counter("Red Elemental Blast", SISAY, CAT)
     assert can_counter("Red Elemental Blast", IORETH, CAT) and can_counter("Red Elemental Blast", "Force of Will", CAT)
+
+
+# ---- the target an answer is announced for and the one it gets ---------------------------------------------------------------
+def test_a_draw_engine_is_a_target():
+    """tr-r15 ia-seen-06 Sisay 173: Boseiju announced for Necropotence and aimed at a Sol Ring; the clock gave the engine 0."""
+    from commander_lab.agents.csi.interact import clock
+    necro = ["Necropotence", "Sol Ring", "Underground Sea", "Scrubland", "Badlands"]
+    _part, ctx = position({"BlueFarm": necro}, kind="priority")
+    worth = {p.name: clock.dangers(ctx.view, CAT)[p.id] for p in ctx.view.opponents[0].battlefield}
+    assert worth["Necropotence"] > 0.3 and worth["Necropotence"] > worth["Sol Ring"]
+
+
+@pytest.mark.parametrize("named, held", [("Llanowar Elves", True), ("Sol Ring", False), ("", False)])
+def test_an_answer_announced_for_another_target_is_judged_by_the_one_it_gets(named, held, monkeypatch):
+    from commander_lab.agents.csi.interact import aim
+    part, ctx = position({"RogThras": ["Sol Ring", "Llanowar Elves", *LANDS]}, kind="priority", hand=[("Chain of Vapor", "cast")])
+    ids = {p.name: str(p.id) for p in ctx.view.opponents[0].battlefield}
+    monkeypatch.setattr(aim.Aiming, "_values", lambda self, ctx, to: {ids["Sol Ring"]: 0.35})
+    asks = [Recommendation({"choice": "p90"}, 9.0, f"removal at {named}" if named else "removal", "removal")]
+    assert bool(part.small_target_vetoes(ctx, asks, "priority")) is held

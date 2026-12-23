@@ -21,6 +21,7 @@ from .lines import clean
 
 AIM = "aim an answer"
 WORTH = 0.25                # the danger from which an instant answer is spent; below it the card waits
+ELSEWHERE = 0.5             # the same where the adviser that asks for it named another target than the one it will get
 SEEN = 0.15                 # the danger from which the clock names a target; below it the other advisers do
 HOLDS_US = 0.5              # a permanent whose rules stop us from playing
 PING_MORE = 0.5             # the chance a repeated trigger comes once more this turn; PING_RUN once it has already come again
@@ -214,7 +215,9 @@ class Aiming:
                 cache[e.to] = self._values(ctx, e.to)
             best = max(((cache[e.to].get(str(p.id), 0.0), p.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)),
                        default=(0.0, "nothing"))
-            if best[0] < WORTH:
+            # announced for one permanent and going to another by our aim: then it has to be worth the card there
+            said = {p.name for o in ctx.view.opponents for p in o.battlefield if any(p.name in r.reason for r in asks)}
+            if best[0] < (WORTH if not said or best[1] in said else ELSEWHERE):
                 out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: the most it can hit is {best[1]} (danger {best[0]:.2f})",
                                     purpose="keep an answer", csi_level=4))
         return out
