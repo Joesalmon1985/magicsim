@@ -40,6 +40,13 @@ def test_ways_come_from_the_rules_text():
     assert ways("Demonic Tutor", CAT) == () and ways("Tundra", CAT, BREACH) == ()          # no Breach; a land has no escape
 
 
+def test_the_ways_follow_the_catalogue_not_its_address():
+    cat = {"X": {"types": ["Sorcery"], "mana_cost": "{B}", "rules": ["Flashback {2}{B}"]}}
+    assert ways("X", cat) == (Way("flashback", "{2}{B}"),)
+    cat["X"] = {"types": ["Sorcery"], "mana_cost": "{B}", "rules": ["Draw a card."]}      # a pooled process's next game
+    assert ways("X", cat) == ()
+
+
 def test_an_escape_needs_three_other_cards():
     assert "Demonic Tutor" in castable(["Demonic Tutor", "Tundra", "Sol Ring", "Snapback"], CAT, BREACH)
     assert castable(["Demonic Tutor", "Tundra", "Sol Ring"], CAT, BREACH) == {}

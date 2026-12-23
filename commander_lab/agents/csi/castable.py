@@ -56,28 +56,20 @@ def _covers(what: str, types: Iterable[str]) -> bool:
     return "land" not in ts and (not what or bool(ts & set(what.replace(" and ", " ").split())))
 
 
-_WAYS: dict[tuple[int, str, tuple[str, ...]], tuple[Way, ...]] = {}
-
-
 def ways(name: str, catalogue: Any, permanents: Iterable[str] = ()) -> tuple[Way, ...]:
-    """Every way `name` could be cast from our graveyard, with `permanents` on our battlefield (memoised: a catalogue does not
-    change during a game)."""
-    key = (id(catalogue), name, tuple(permanents))
-    if key not in _WAYS:
-        _WAYS[key] = _ways(name, catalogue, key[2])
-    return _WAYS[key]
-
-
-def _ways(name: str, catalogue: Any, permanents: tuple[str, ...]) -> tuple[Way, ...]:
+    """Every way `name` could be cast from our graveyard, with `permanents` on our battlefield."""
     card = catalogue.get(name)
     if not card:
         return ()
-    out = list(_own(_text(card)))
-    for p in sorted(set(permanents)):
-        g = _grant(_text(catalogue.get(p)))
-        if g is not None and card.get("mana_cost") and _covers(g[0], card.get("types") or ()):
-            out.append(Way(g[1], str(card["mana_cost"]), g[2]))
-    return tuple(out)
+    return _ways(_text(card), str(card.get("mana_cost") or ""), tuple(card.get("types") or ()),
+                 tuple(_text(catalogue.get(p)) for p in sorted(set(permanents))))
+
+
+@lru_cache(maxsize=4096)
+def _ways(text: str, cost: str, types: tuple[str, ...], held: tuple[str, ...]) -> tuple[Way, ...]:
+    """The same from the texts alone: what one game asked cannot answer wrongly for the next one in this process."""
+    grants = [g for g in map(_grant, held) if g is not None and cost and _covers(g[0], types)]
+    return _own(text) + tuple(Way(g[1], cost, g[2]) for g in grants)
 
 
 def castable(graveyard: Iterable[str], catalogue: Any, permanents: Iterable[str] = ()) -> dict[str, tuple[Way, ...]]:
