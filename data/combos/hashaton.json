@@ -1998,6 +1998,179 @@
    "notes": "",
    "finds": {},
    "to": "hand"
+  },
+  {
+   "id": "H-I1",
+   "kind": "finisher",
+   "name": "Intuition for the three outlets, Dack in hand",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "hand:Intuition",
+    "lib:Lion's Eye Diamond",
+    "lib:The Underworld Cookbook",
+    "lib:Careful Study",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{2}{U}{2}{U}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities",
+    "search_stolen",
+    "one_noncreature_spell"
+   ],
+   "proof": "XMage win: bench c1 intuition-outlet",
+   "notes": "The opponent gives one of the three; each discards Dack. Priced at the dearest: the Cookbook or the Study."
+  },
+  {
+   "id": "H-I2",
+   "kind": "finisher",
+   "name": "Intuition with Reanimate and the Diamond: whichever card is given, Dack enters",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Intuition",
+    "hand:Reanimate",
+    "lib:Dack Fayden, Helping Hand",
+    "lib:Careful Study",
+    "lib:Demonic Consultation",
+    [
+     "hand:Lion's Eye Diamond",
+     "bf:Lion's Eye Diamond"
+    ],
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{2}{U}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities",
+    "no_graveyard",
+    "search_stolen",
+    "one_noncreature_spell"
+   ],
+   "proof": "unit-tested only",
+   "notes": "Given Dack, the Diamond discards him; given another card, he is in the graveyard for Reanimate."
+  },
+  {
+   "id": "H-W1",
+   "kind": "finisher",
+   "name": "Twincast over Demonic Tutor finds Dack and the Diamond",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Twincast",
+    "hand:Demonic Tutor",
+    "lib:Dack Fayden, Helping Hand",
+    "lib:Lion's Eye Diamond",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{1}{B}{U}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities",
+    "search_stolen",
+    "one_noncreature_spell"
+   ],
+   "proof": "XMage win: bench c1 twincast-tutor",
+   "notes": ""
+  },
+  {
+   "id": "H-G1",
+   "kind": "finisher",
+   "name": "Praetor's Grasp takes an opponent's Lion's Eye Diamond",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "hand:Praetor's Grasp",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{1}{B}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities",
+    "search_stolen"
+   ],
+   "proof": "XMage win: bench c1 grasp-outlet",
+   "notes": "Rests on an opponent's library holding the card, which nothing shows: likely, never certain.",
+   "certain": false
+  },
+  {
+   "id": "H-P1",
+   "kind": "finisher",
+   "name": "Tainted Pact digs for the Diamond, Dack in hand",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "hand:Tainted Pact",
+    "lib:Lion's Eye Diamond",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{1}{B}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones",
+    "no_artifact_abilities"
+   ],
+   "proof": "described",
+   "notes": "Leveler or Oracle exiled on the way ends the line: it rests on the order of the library.",
+   "certain": false
   }
  ],
  "hate": {

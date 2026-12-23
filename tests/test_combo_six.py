@@ -22,7 +22,10 @@ HASH = "Hashaton, Scarab's Fist"
 # Phyrexian Tower's sacrifice, Jeska's Will, a tutor under Lion's Eye Diamond and Dramatic Reversal are not read;
 # a position that wins only on a later turn is not a win now
 NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower", "tutor-under-led"},
-            "hashaton": {"one-short"}}        # a win only on the second turn, after a draw
+            "hashaton": set()}
+# positions the pilot wins only on a later turn (a draw, an end step or a Saga chapter lies between): the audit judges one turn,
+# so the reader must claim no win on them
+WINS_LATER = {"rogsi": set(), "hashaton": {"one-short", "grasp-tutor", "intuition-dack", "necro-pays", "saga-outlet", "symmetry-diamond"}}
 _cats = {d: cr.load(d) for d in DECKS}
 
 
@@ -64,7 +67,7 @@ def test_the_list_of_positions_not_read_is_not_stale():
 @pytest.mark.parametrize("deck,path", SCENARIOS, ids=[f"{d}-{p.stem}" for d, p in SCENARIOS])
 def test_bench_position(deck, path):
     t, r = read(deck, path)
-    if t.get("expect") != "win":
+    if t.get("expect") != "win" or path.stem in WINS_LATER[deck]:
         assert not r["win_this_turn"], r["line"]
     elif path.stem not in NOT_READ[deck]:
         assert r["win_this_turn"], r["why_not"]
