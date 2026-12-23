@@ -100,7 +100,8 @@ def _offered(ctx: Context, name: str, action: str | None = None, text: str = "")
 
 
 def kinnan_cast_choice(ctx: Context) -> dict | None:
-    return _offered(ctx, kn.KINNAN, "activate", "Cast ")
+    """From the command zone, or from hand after a bounce (tr-r14 ia-fresh-06)."""
+    return _offered(ctx, kn.KINNAN, "activate", "Cast ") or _offered(ctx, kn.KINNAN, "cast")
 
 
 def affordable(ctx: Context, s, name: str, extra: int = 0) -> bool:
@@ -326,7 +327,7 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     untap (rules 6, 7)."""
     if not is_kinnan(ctx) or ctx.kind != "priority":
         return []
-    waits = _let_it_resolve(spec, ctx)
+    waits = _let_it_resolve(spec, ctx) or _the_plan_comes_next(spec, ctx)
     if waits:
         return waits
     s = _state(ctx)
@@ -354,6 +355,18 @@ def _let_it_resolve(spec: Any, ctx: Context) -> list[Recommendation]:
         return []
     ctx.memory.__dict__.pop("csi_win_no", None)         # the same board with an empty stack is another question
     return [spec.rec({"choice": "no"}, 900.0, "kinnan dev: an ability we are not shown is on the stack: it resolves first", csi_level=1)]
+
+
+def _the_plan_comes_next(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The land was played for a spell that waits for an empty stack, and the land's own trigger is on it: nothing else takes the mana
+    meanwhile (tr-r14 ia-fresh-06: Endurance was cast over Hedge Maze's surveil, and Basalt Monolith beside Kinnan was not)."""
+    v = ctx.view
+    after = _mem(ctx).get("after")
+    if not after or not (v.my_turn and v.is_main_phase) or not v.stack or \
+            any((it.get("owner") or it.get("controller")) != v.me.name or not it.get("ability_text") for it in v.stack) or \
+            after not in {h.name for h in v.hand} and (after != kn.KINNAN or after in _bf(ctx)):
+        return []
+    return [spec.rec({"choice": "no"}, 900.0, f"kinnan dev: our trigger resolves first, then {after} is cast", csi_level=1)]
 
 
 def kill_on_the_board(ctx: Any) -> tuple[str, int, int] | None:
@@ -666,6 +679,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         cat = getattr(ctx, "catalogue", None) or {}
         land = min(lands, key=lambda x: bool((cat.get(_name(x)) or {}).get("enters_tapped")))
         _record(ctx, p, acted=f"play {_name(land)}, then {p['next']}")
+        if p["next"].startswith("cast "):
+            _mem(ctx)["after"] = _name(c)
         return [spec.rec({"choice": choice_key(land)}, STEP, f"kinnan dev: play {_name(land)} before {p['next']}",
                          csi_level=5)]
     _record(ctx, p, acted=p["next"])

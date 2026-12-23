@@ -182,3 +182,28 @@ def test_the_command_zone_is_what_the_engine_lists():
     assert not W._in_command_zone(KINNAN, {}, theirs())
     assert W._in_command_zone(KINNAN, {}, theirs(commander=False)) and W._in_command_zone(KINNAN, {}, theirs(token=True))
     assert W._in_command_zone(KINNAN, {}, theirs(THRASIOS)) and W._in_command_zone(KINNAN, {}, [])
+
+
+# ---- the mana waits while a land's trigger resolves ----------------------------------------------------------------------
+
+def test_nothing_is_cast_over_our_own_land_trigger():
+    (land, _), (then, d) = replayed("trigger")
+    assert land == "Hedge Maze" and then == "no" and "resolves first" in d.rationale
+
+
+def test_without_a_plan_or_over_another_players_spell_the_prompt_is_weighed_as_before():
+    from commander_lab.agents.csi import kinnan_dev as K
+    said = SimpleNamespace(rec=lambda act, score, why, csi_level: act)
+
+    def asked(after, stack, mine=True, hand=(BASALT,), bf=()):
+        view = SimpleNamespace(turn=4, my_turn=mine, is_main_phase=True, stack=stack,
+                               me=SimpleNamespace(name="Kinnan", battlefield=[SimpleNamespace(name=n) for n in bf]),
+                               hand=[SimpleNamespace(name=n) for n in hand])
+        ctx = SimpleNamespace(view=view, memory=SimpleNamespace(kinnan_dev={"turn": 4, **({"after": after} if after else {})}))
+        return K._the_plan_comes_next(said, ctx)
+
+    ours = [{"owner": "Kinnan", "name": "Hedge Maze", "ability_text": "When Hedge Maze enters, surveil 1."}]
+    spell = [{"owner": "Sisay", "name": "Force of Will"}]
+    assert asked(BASALT, ours) == [{"choice": "no"}] and asked(KINNAN, ours) == [{"choice": "no"}]
+    assert asked(None, ours) == asked(BASALT, spell) == asked(BASALT, spell + ours) == asked(BASALT, []) == []
+    assert asked(BASALT, ours, mine=False) == asked(BASALT, ours, hand=()) == asked(KINNAN, ours, bf=(KINNAN,)) == []
