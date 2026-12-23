@@ -4,6 +4,7 @@ Sisay lost to Kinnan by one turn. Rows 49 and 64 are the engine's own, from the 
 import copy
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from commander_lab.agents.csi import win_chain as C
 from tests.test_pay_legal_mana import _agent, _decide
@@ -66,6 +67,7 @@ def _state(pool):
     for k in C.State.__slots__:
         setattr(s, k, None)
     s.pool, s.tapped, s.life = list(pool), frozenset(), 40
+    s.info = SimpleNamespace(limited=())         # the search's states always have a board: Chain starts them with one
     return s
 
 
@@ -86,3 +88,27 @@ def test_the_extra_mana_pays_the_colour_its_twin_paid():
 
 def test_in_one_cost_it_still_needs_its_twin():
     assert _pays(TAP, "UU") and not _pays(TAP, "UR")
+
+
+def test_a_legend_tapped_for_relic_beside_it_adds_nothing_and_takes_nothing():
+    legend = C.Src("legend", (C.ANY,))
+    p = C.Payer(_state(TAP), (), None)
+    assert p.pay((C.BIT["U"], C.BIT["R"]), 0, [legend], [])         # the tap's own unit pays one, the legend the other
+    assert p.st.pool in ([C.BIT["U"]], [C.BIT["R"]])                # what was added is the one colour the tap paid
+    p = C.Payer(_state([C.ANY | C.ECHO]), (), None)
+    assert p.pay((C.BIT["R"],), 0, [legend], []) and p.st.pool == [C.ANY | C.ECHO]
+
+
+def test_every_state_of_the_search_has_its_board():
+    row = _row(64)
+    seen, copied = [], C.State.copy
+
+    def look(self):
+        seen.append(self.info)
+        return copied(self)
+    C.State.copy = look
+    try:
+        _decide(_agent(row), row)
+    finally:
+        C.State.copy = copied
+    assert len(seen) > 20 and all(isinstance(i, C.Info) for i in seen)
