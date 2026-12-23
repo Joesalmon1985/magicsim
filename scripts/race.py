@@ -89,6 +89,35 @@ def take_notes(path: Path, lines) -> None:
             print("   (noted)", flush=True)
 
 
+def end_with_me() -> int | None:
+    """Every program this one starts ends when it ends, also when its window is closed: a Windows job object that is closed with the
+    process. (23 Dec 2026: the pilots of a closed game lived on and logged in to the next game, whose own pilots were thrown out.)"""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype, k.CreateJobObjectW.argtypes = w.HANDLE, [w.LPVOID, w.LPCWSTR]
+    k.GetCurrentProcess.restype = w.HANDLE
+    k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD]
+    k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+
+    class Limits(ctypes.Structure):   # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("process_time", ctypes.c_int64), ("job_time", ctypes.c_int64), ("flags", w.DWORD), ("min_set", ctypes.c_size_t),
+                    ("max_set", ctypes.c_size_t), ("active", w.DWORD), ("affinity", ctypes.c_size_t), ("priority", w.DWORD),
+                    ("scheduling", w.DWORD), ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+    job, limits = k.CreateJobObjectW(None, None), Limits(flags=0x2000)   # KILL_ON_JOB_CLOSE
+    if not (job and k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)) and k.AssignProcessToJobObject(job, k.GetCurrentProcess())):
+        print("(If you close this window during a game, its programs stay open.)", flush=True)
+        return None
+    return job   # never closed by us: Windows closes it when this process ends
+
+
+def own_port(rng: random.Random | None = None) -> int:
+    """A server port of this game's own, so that nothing left of an earlier game can find it."""
+    return 33200 + 20 * (rng or random.SystemRandom()).randrange(30)
+
+
 def play(deck: str, interactive: bool, run: str | None = None) -> int:
     from commander_lab.cli import main as lab
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -105,7 +134,8 @@ def play(deck: str, interactive: bool, run: str | None = None) -> int:
     before, notes = set(games()), OUT / "configs" / f"{stamp}-notes.jsonl"
     print(("A recorded deal, you in the seat of " + deck if run else "A new deal") + ". Type a remark here at any time and press Enter: it is kept with the time and shows up in the review.\n", flush=True)
     threading.Thread(target=take_notes, args=(notes, sys.stdin), daemon=True).start()
-    os.environ.setdefault("COMMANDER_LAB_PORT_BASE", "33171")
+    os.environ.setdefault("COMMANDER_LAB_PORT_BASE", str(own_port()))
+    end_with_me()
     code = lab(["play", "--config", str(cfg)]) or 0
     for g in set(games()) - before:
         if notes.exists():

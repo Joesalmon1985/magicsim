@@ -1,6 +1,10 @@
 import importlib.util
 import json
+import os
 import random
+import subprocess
+import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -93,3 +97,31 @@ def test_typed_lines_are_kept_with_the_time(tmp_path):
     race.take_notes(tmp_path / "n.jsonl", ["why no Force here?\n", "\n"])
     got = race.rows(tmp_path / "n.jsonl")
     assert len(got) == 1 and got[0]["text"] == "why no Force here?" and got[0]["ts"].endswith("+00:00")
+
+
+def test_a_closed_game_takes_its_programs_with_it():
+    """The parent is killed without a chance to clean up, as when its window is closed; what it started must be gone."""
+    if os.name != "nt":
+        return
+    code = ("import subprocess, sys, time; sys.path.insert(0, 'scripts'); import race; assert race.end_with_me();"
+            "c = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)'], stdout=subprocess.PIPE,"
+            " creationflags=subprocess.CREATE_NEW_PROCESS_GROUP); c.stdout.readline(); print(c.pid, flush=True); time.sleep(60)")
+    parent = subprocess.Popen([sys._base_executable, "-c", code], cwd=race.ROOT, stdout=subprocess.PIPE, text=True)
+    child = int(parent.stdout.readline())
+    assert running(child)
+    parent.kill()
+    parent.wait()
+    for _ in range(50):
+        if not running(child):
+            return
+        time.sleep(0.1)
+    raise AssertionError("the child outlived its game")
+
+
+def running(pid: int) -> bool:
+    return f'"{pid}"' in subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True).stdout
+
+
+def test_each_game_has_a_server_port_of_its_own():
+    ports = {race.own_port(random.Random(i)) for i in range(200)}
+    assert len(ports) == 30 and 33171 not in ports and max(ports) < 34000
