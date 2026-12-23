@@ -73,7 +73,7 @@ hashlive1 to 3, no opponent answers). "Search": the search finds it, unit tests 
 | Angel's Grace on the stack, Diamond under its split second | {W} | instant | real win (interactive pilot; nobody answered) |
 | Extirpate as the split second, at a nonbasic card in a graveyard | {B} | instant | real win (interactive pilot; nobody answered) |
 | Trickbind as the split second, at our own fetch land's ability | {1}{U} | instant | real win (interactive pilot; nobody answered) |
-| Intuition for three cards of which any one completes the win | {2}{U} | instant | real win, with Dack missing and with the outlet missing |
+| Intuition for three cards of which any one completes the win | {2}{U} | instant | real win on the same turn, with Dack missing and with the outlet missing; the opponent gave Careful Study or Consultation, and Grim Tutor. Given Dack himself he is cast next turn: search only |
 | Twincast over our own tutor | +{U}{U} | instant | real win: both pieces found |
 | Praetor's Grasp for an outlet of an opponent's | {1}{B}{B} | main | real win: Lion's Eye Diamond from Blue Farm, played from exile |
 | Scheming Symmetry for the outlet | {B} | main | real win on the next turn; at a table that answers, only for a win next turn |

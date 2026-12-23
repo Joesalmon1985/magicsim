@@ -1,8 +1,8 @@
 line = "dack_raised"
 level = 2
 expect = "win"
-own_turns = 1
-note = "Intuition with Reanimate in hand: whichever card is given, Dack enters"
+own_turns = 2
+note = "Intuition with Reanimate in hand: Dack in the graveyard is raised this turn; given Dack himself, he is cast next turn"
 [position.Hashaton]
 hand = ["Intuition", "Reanimate"]
 battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Tundra", "Scrubland", "Watery Grave", "Godless Shrine", "Morphic Pool", "Sea of Clouds"]
