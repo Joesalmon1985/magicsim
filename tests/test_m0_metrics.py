@@ -166,7 +166,7 @@ def test_the_decision_is_unchanged_and_the_counters_ride_along():
     import compare_games as cg
     m0 = json.loads(d.plan)["m0"]
     assert cg.plan_sans_counters(d.plan) == cg.plan_sans_counters(e.plan)    # only wall-clock timings may differ
-    assert list(json.loads(d.plan))[-1] == "m0"      # appended as the last key
+    assert list(json.loads(d.plan))[-2:] == ["m0", "controller"]      # appended last, the controller's record after it
     assert "model" in m0["win_found"] and m0["calls"].get("win_search", 0) >= 1
     stats = a.game_stats()["csi"]["m0"]
     assert stats["wins"]["seen_turns"] == [req.turn] and stats["planning"]["total"] >= 1

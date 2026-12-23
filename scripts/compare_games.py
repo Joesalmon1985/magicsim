@@ -40,7 +40,8 @@ def scrub(o):
 
 STRICT = False  # --strict: also require options in the same order
 PLANS = False   # --plans: also compare the rationale and the plan JSON (without the M0 counters)
-IGNORED_PLAN_KEYS = ("m0", "untap_loop")  # top level: the M0 counters (csi/metrics.py) and M2's untap_loop record
+# top level: the M0 counters (csi/metrics.py), M2's untap_loop record and the controller's account (csi/controller.py)
+IGNORED_PLAN_KEYS = ("m0", "untap_loop", "controller")
                                           # (csi/modules.py: the offer read from the same simulation, no decision)
 VOLATILE_PLAN_KEYS = ("timing_ms", "seconds")  # anywhere: wall-clock timings (context snapshot, Kinnan's dig record)
 
