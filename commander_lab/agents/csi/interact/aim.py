@@ -13,7 +13,7 @@ from functools import lru_cache
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import stops_spells
+from ..cardfacts import helps_target, stops_spells
 from ..specialist import _name, _ours_item
 from . import clock
 from .clock import GONE, HAND, TAKEN
@@ -132,7 +132,7 @@ class Aiming:
             return []
         text = str(top.get("ability_text") or "")
         e = effect_of(text) if text else card_effect(str(top.get("name")), ctx.catalogue)
-        if e is None:
+        if e is None or helps_target(text or self._rules(ctx, str(top.get("name"))), str(getattr(ctx.req, "message", "") or "")):
             return []
         theirs = {str(p.id): (o, p) for o in ctx.view.opponents for p in o.battlefield}
         cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
@@ -185,6 +185,34 @@ class Aiming:
         return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): {hits} hit(s) to go, "
                          f"danger {worth.get(key, 0.0):.2f}", purpose=AIM, csi_level=2, danger=round(v, 3))]
 
+    def ours_only(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """What helps the permanent it is aimed at goes to one of ours, for lands and rocks the one that makes the most mana, or to
+        nothing. A step of a win of ours names its own target."""
+        if self.player.goldfish or ctx.kind != "target":
+            return []
+        from ..arbiter import level_of
+        top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
+        asked = str(getattr(ctx.req, "message", "") or "")
+        if top is None or not helps_target(str(top.get("ability_text") or "") or self._rules(ctx, str(top.get("name"))), asked):
+            return []
+        mine = {str(p.id): p for p in ctx.view.me.battlefield}
+        theirs = {str(p.id) for o in ctx.view.opponents for p in o.battlefield}
+        off = [c for c in ctx.choices if str(choice_key(c)) in theirs]
+        why = f"{top.get('name')} helps the permanent it is aimed at"
+        out = [self.rec({"choice": choice_key(c)}, -300.0, f"{why}: not {_name(c)}, an opponent's", purpose=AIM, csi_level=4) for c in off]
+        ours = [c for c in ctx.choices if str(choice_key(c)) in mine]
+        if not off or any(r.score > 0 and level_of(r) <= 5 and str(r.action.get("choice")) in mine for r in recs):
+            return out
+        makes = {p.id: n for n, p in clock.produced(self._our_seat(ctx))}
+
+        def use(c: dict) -> tuple[float, str]:
+            p = mine[str(choice_key(c))]
+            return (makes.get(str(p.id), 0.0) if p.tapped else 0.0), _name(c)
+        best = max(ours, key=use, default=None)
+        if best is not None and (use(best)[0] > 0 or not ctx.req.legal.can_pass):
+            out.append(self.rec({"choice": choice_key(best)}, 30.0, f"{why}: {_name(best)}", purpose=AIM, csi_level=5))
+        return out
+
     def small_target_vetoes(self, ctx: Context, recs: list[Recommendation], kind: str) -> list[Recommendation]:
         """An instant answer waits when nothing it can hit is worth it. A play a line of ours or the defence asks for is not held."""
         if self.player.goldfish or kind != "priority":
@@ -202,7 +230,7 @@ class Aiming:
             if c["action"] == "activate" and not any("hannel" in str(a) for a in c.get("playable_abilities") or []):
                 continue
             if HELPS.search(self._rules(ctx, name)) and card_effect(name, ctx.catalogue) is None:
-                if all(r.specialist in ("removal", "sequencing") for r in asks):
+                if max(asks, key=lambda r: r.score).specialist == "removal":
                     out.append(self.rec({"choice": key}, -1000.0, f"{name} protects the creature it targets: it removes nothing",
                                         purpose="keep an answer", csi_level=4))
                 continue

@@ -58,6 +58,8 @@ counts lines as foreign to it only once a line of its own is known (`csi/decks.p
 with the greatest danger for what it does: a bounced artifact that makes mana only costs its price again, a stolen commander does not
 come back, a Mana Vault back in hand is mana for them, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.
 Damage counts within one player's turn. A committed set-up leaves its target to `aim` unless its step names one.
+What is good for its target by the card's own words (`cardfacts.helps_target`: an untap, a keyword, a counter; Snap's second half) goes
+to a permanent of ours or to nobody, and is no removal.
 An instant or a channelled land waits when nothing it can hit is worth it (`aim.WORTH`), unless a line of ours or the defence asks.
 Announcement and aim agree: where an adviser names one target and our aim would take another, the cast has to be worth it at the
 one it gets (`aim.ELSEWHERE`). A permanent that draws counts for the cards it still brings, in its danger only: in `turns` they made

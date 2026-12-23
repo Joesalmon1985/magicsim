@@ -6,6 +6,7 @@ know their own finisher), and so does csi/interact/; nothing here weighs an oppo
 
 from __future__ import annotations
 
+import re
 import tomllib
 from functools import lru_cache
 from pathlib import Path
@@ -75,6 +76,22 @@ def combo_lines() -> tuple[tuple[str, tuple[str, ...], str], ...]:
 
 def _text(card: Any) -> str:
     return " ".join(str(r) for r in (card or {}).get("rules") or []).lower().replace("\u2019", "'")
+
+
+_HARMS = re.compile(r"\b(?:destroy|exile) (?:up to \w+ )?(?:another |other )?target (?!card|\w+ card)|\breturn (?:up to \w+ )?target [^.]*\bto (?:its|their) owner|"
+                    r"\btarget [^.]*\bgets? -|\bdamage to (?:any|up to|target|another)|\b(?:gain|exchange) control of|(?<!or )\btap (?:up to \w+ )?(?:other )?target")
+_HELPS = re.compile(r"\buntap (?:up to )?(?:\w+ )?(?:other )?(?:target\b|lands\b)|\btarget (?!opponent|player|[^.]*\bcard in)[^.]*\b(?:gains |gets? \+)|\bcounters? on (?:\w+ )?target\b")
+_EITHER = re.compile(r"\btap or untap\b")
+
+
+def helps_target(text: str, asked: str = "") -> bool:
+    """Whether what the text does to the permanent it is aimed at is good for that permanent's controller: untapping it, a keyword, a
+    counter, more power. ``asked``: the prompt, for a text that does two things (Snap: "Select land(s) to untap")."""
+    said = [s for s in re.split(r"(?<=[.|])\s+", re.sub(r"<[^>]+>|\([^)]*\)|\"[^\"]*\"", "", str(text)).lower()) if not _EITHER.search(s)]
+    helps = [s for s in said if _HELPS.search(s) and not _HARMS.search(s)]
+    if "untap" in asked.lower() and any("untap" in s for s in helps):
+        return True
+    return bool(helps) and not any(_HARMS.search(s) for s in said) and not _EITHER.search(str(text).lower())
 
 
 def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
