@@ -1,9 +1,12 @@
-"""Training round 14: a payment keeps the mana a card in hand needs (tests/fixtures/held-mana-rows.json)."""
+"""A payment keeps the mana a card in hand needs, the answers the interaction part names first (training rounds 14 and 15,
+tests/fixtures/held-mana-rows.json)."""
 
 import copy
 import json
 from pathlib import Path
 
+from commander_lab.agents.csi import payment
+from commander_lab.agents.csi.interact import Interaction
 from tests.test_pay_legal_mana import _agent, _decide, _me
 
 FIX = Path(__file__).parent / "fixtures"
@@ -35,3 +38,42 @@ def test_two_sources_leave_the_red_for_the_held_redirect():
     assert not {"p14", "p16"} <= {e.partition(":")[0] for e in plan.split(",")}     # one red source stays up
     # near miss: with red to spare nothing is stranded, and the payment is the planner's own
     assert _plan("f6-130", _more_red) == HELD["f6-130"]["decision"]["mana_plan"]
+
+
+def _ids(plan):
+    return {e.partition(":")[0] for e in plan.split(",")}
+
+
+def test_an_ability_of_a_line_spares_the_blue_land_of_the_best_answer(monkeypatch):
+    """Thrasios's {4}: Shang-Chi's two, Forest and Sokenzan leave Otawara and Tropical Island for Flare of Denial; the line's own
+    payment took Otawara, and Swan Song alone was left."""
+    old, new = _ids(HELD["s6-thrasios"]["decision"]["mana_plan"]), _ids(_plan("s6-thrasios"))
+    assert "p49" in old and new == old - {"p49"} | {"p50"}
+    # near misses: a win of ours this turn is not touched, nor a line while no opponent is near a win
+    with monkeypatch.context() as m:
+        m.setattr(payment, "wins_now", lambda ctx: True)
+        assert _ids(_plan("s6-thrasios")) == old
+    monkeypatch.setattr(Interaction, "keeps", lambda self, ctx: ())
+    assert _ids(_plan("s6-thrasios")) == old
+
+
+def test_a_spell_is_paid_beside_the_named_answers_mana(monkeypatch):
+    assert _ids(_plan("s3-touch")) == {"p125", "p33"}
+    monkeypatch.setattr(Interaction, "keeps", lambda self, ctx: ())
+    assert _ids(_plan("s3-touch")) == _ids(HELD["s3-touch"]["decision"]["mana_plan"])
+
+
+def test_without_another_payment_the_spell_is_paid_as_before():
+    """Three lands for Rhystic Study's {2}{U}: Swan Song cannot be kept by any payment."""
+    assert _plan("s6-229") == HELD["s6-229"]["decision"]["mana_plan"]
+
+
+def test_the_mana_of_a_channel_and_of_x():
+    from types import SimpleNamespace as NS
+
+    from tests.test_csi import _catalogue
+    legend = NS(name="Thrasios, Triton Hero", card=None)
+    ctx = NS(catalogue=_catalogue(), view=NS(me=NS(creatures=[legend])))
+    assert payment.answer_cost(ctx, "Otawara, Soaring City") == "{2}{U}"        # {3}{U}, one legend
+    assert payment.answer_cost(ctx, "Swan Song") == "{U}" and payment.answer_cost(ctx, "Island") == ""
+    assert payment.symbols("{X}, {T}: Untap X target lands.") == "{X}"

@@ -227,6 +227,7 @@ class CsiSpecialist(Specialist):
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
         count_plays(ctx)
+        ctx.memory.__dict__["csi_spec"] = self             # payment.keep_hand asks its interaction part which answers to keep payable
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
             from . import payment
             alt = payment.alternative_cost(self, ctx)
