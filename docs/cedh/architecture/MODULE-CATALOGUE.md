@@ -205,6 +205,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
 * **`aim.effect_of(text)`**: what a line of rules text does to an opposing permanent (gone, back in hand, ours, damage) and what it may hit.
 * **`resolve.read_spell(rules)`**: the search a spell brings (its words, whether straight into play) and the cards it draws;
   `resolve.worth(player, spell, ...)` is what it adds to its caster's clock, for an opponent's spell and for one of ours.
+* **`win_search.unseen_stack(ctx)`**: something is on the stack that our view leaves out, because its owner has left the game;
+  `coordinator.begin` puts `unseen_item()` on `ctx.view.stack` for it, a trigger of nobody that no part answers.
 
 ## Observed duplications and conflicts (inventory, for the architecture audit)
 

@@ -291,6 +291,9 @@ def prompt(spec: Any, ctx: Any) -> list[Any]:
 
 def begin(ctx: Any, turn_plan: Any = None) -> None:
     """Called when a decision starts: which step is live, and nothing handled yet."""
+    from .win_search import unseen_item, unseen_stack
+    if ctx.kind == "priority" and unseen_stack(ctx):
+        ctx.view.stack = [unseen_item()]        # every part sees that a stack resolves first: a plan at sorcery speed waits, it does not end
     st = _mem(ctx)
     st["handled"] = None
     st["live"] = live_step(ctx, turn_plan)

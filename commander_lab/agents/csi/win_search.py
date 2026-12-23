@@ -400,12 +400,23 @@ class Pos:
         return {str(p.id) for p in self.bf if p.is_creature and kinds & {str(t).lower() for t in p.subtypes}} if kinds else set()
 
 
+UNSEEN = "(left the game)"
+
+
+def unseen_item() -> dict[str, Any]:
+    """What stands on ``view.stack`` for the ability we are not shown: a trigger of nobody at the table, without a name or a target, so
+    it is no spell to counter, no threat and nothing of ours."""
+    return {"owner": UNSEEN, "name": "", "ability_text": "When its owner left the game, this ability stayed on the stack."}
+
+
 def unseen_stack(ctx: Any) -> bool:
     """Something is on the stack that our view leaves out. The engine offers our own main phase "spells and abilities" when the
     stack is empty and "instants and activated abilities" when it is not (GameImpl.firePriorityEvent); it shows us no ability
     whose source has left the game with its owner (mage.view.GameView). Then no spell is offered until that has resolved."""
     v = ctx.view
-    return bool(v.my_turn and v.is_main_phase and not v.stack
+    if v.stack:
+        return len(v.stack) == 1 and v.stack[0].get("owner") == UNSEEN
+    return bool(v.my_turn and v.is_main_phase
                 and (getattr(getattr(ctx, "req", None), "message", None) or "").strip().lower() == "play instants and activated abilities")
 
 
