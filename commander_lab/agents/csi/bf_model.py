@@ -20,13 +20,14 @@ from .castable import ways
 from .knowledge import knowledge
 from . import bf_station, model, turbo
 from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
-                    STATION, ANY, Act, AState, Src, card_cost, max_mana, any_split, parse, pay, pile_splits, replace, tutor_can_find)
+                    STATION, ANY, Act, AState, Src, card_cost, max_mana, any_split, land_source, parse, pay, pile_splits, replace, tutor_can_find)
 
 PETAL = "Lotus Petal"
 OPAL = "Mox Opal"
 MAX_PILES = 16
 BESEECH = "Beseech the Mirror"
 FREE_PILES = ("Gifts Ungiven", "Intuition")
+FAST = (PETAL, "Dark Ritual", "Chrome Mox")
 TO_HAND = ("Demonic Tutor", "Diabolic Intent", "Gamble")      # sorcery-speed tutors to hand, cheapest use first
 
 
@@ -60,7 +61,19 @@ def packages(s: AState) -> list[list[tuple[tuple[str, ...], tuple[str, ...]]]]:
         if any(a in reach for a in LOOP_ARTIFACTS) and STATION in reach:
             loop = (*loop, *tutors)                  # only Breach is missing
         groups.append([(core, (*loop, ORACLE, *tutors, *outlets))])
+    if LED in reach and s.sorcery and not s.later and (breach or BREACH in s.graveyard and RECLAIM in reach):
+        # only mana is missing, and a card for the loop that is of use in hand and binned alike: a pile that may win this turn
+        fast = tuple(quick_mana(s))
+        groups.append([((), fast)] if any(o in reach for o in (FREEZE, STATION)) else [((o,), fast) for o in outlets])
     return groups
+
+
+def quick_mana(s: AState) -> list[str]:
+    """What the library holds that makes mana the turn it is found: a land for our drop, of the most colours, and what costs less
+    than it makes."""
+    lands = [(-len(set(src.colours if src.colours != "opponents" else s.opp_colours)), n) for n in sorted(s.library)
+             if (src := land_source(n, s.own_turn or 9, s.opp_colours)) is not None and src.colours] if s.land_drop else []
+    return [n for _c, n in sorted(lands)[:1]] + [c for c in FAST if c in s.library]
 
 
 def piles(s: AState, size: int, can_find) -> list[tuple[str, ...]]:
