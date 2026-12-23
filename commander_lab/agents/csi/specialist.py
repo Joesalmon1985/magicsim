@@ -12,6 +12,7 @@ Recommendations carry ``csi_level`` for the precedence arbiter and the reasons b
 from __future__ import annotations
 
 import re
+from dataclasses import replace as _replace
 from itertools import combinations
 from typing import Any
 
@@ -26,11 +27,11 @@ from . import coordinator
 from . import kinnan_dev
 from .model import (replace, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
-                    fetch_targets, land_source)
+                    fetch_targets, land_source, pile_in)
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_model, bf_station
+from . import bf_board, bf_go, bf_model, bf_station, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -477,7 +478,7 @@ class CsiSpecialist(Specialist):
             k2 = knowledge(a2.card)
             if a2.kind != "cast" or k2 is None or k2.fx not in ("necro", "ad_nauseam", "wheel", "tutor"):
                 continue
-            if a2.target == "pile" and not nxt.deck:
+            if pile_in(a2) is not None and not nxt.deck:
                 # an opponent splits the pile: worth what the worst split leaves (tr-r13b gf-fresh-03 row 29: Culling the Weak for
                 # Gifts Ungiven read p=1.00 on a split taken by a fixed ranking; against every split it was 0.80)
                 n2 = _pile_worth(V, nxt, a2, cat, False)[1]
@@ -2630,7 +2631,10 @@ class CsiSpecialist(Specialist):
     # -- priority --------------------------------------------------------------------------------------------
     def _priority(self, ctx: Context, csi) -> list[Recommendation]:
         s: AState = csi.state
+        if not s.deck:
+            work.NOW.limit = max(work.NOW.limit, PLANNER_WORK * work.LIMIT)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
+        V.pile_mean = 0.5 if self.p("csi_goldfish", 0) else 0.0
         cat = ctx.catalogue
         # tutor casts branch on the search's relevant targets and the context's best what-if targets, not the whole
         # library (csi-dev40a g36: ~70 Diabolic Intent targets spent the decision budget before the Consultation win)
@@ -2682,7 +2686,7 @@ class CsiSpecialist(Specialist):
                     pairs.append((V.value(nxt, horizon=False).value, i, c, Act("cast", _name(c)), nxt))
                 continue
             for a in _acts_for_choice(c, opts, s):
-                if a.target == "pile" and not s.deck:
+                if pile_in(a) is not None and not s.deck:
                     val, nxt = _pile_worth(V, s, a, cat, False)
                     if nxt is not None:
                         pairs.append((val.value, i, c, a, nxt))
@@ -2700,7 +2704,7 @@ class CsiSpecialist(Specialist):
         horizon = not csi.base.win_now.won
         valued = []
         for _cheap, i, c, a, nxt in sorted(pairs, key=lambda t: (-t[0], t[1])):
-            if a.target == "pile" and not s.deck:
+            if pile_in(a) is not None and not s.deck:
                 val, nxt = _pile_worth(V, s, a, cat, horizon, best_of[i][0] if i in best_of else None)
             else:
                 val = self._without_long_shot(V, nxt, V.value(nxt, horizon=horizon), a, horizon)
@@ -2755,6 +2759,9 @@ class CsiSpecialist(Specialist):
                 # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint,
                 # Sevinne's Reclamation's graveyard target (_recursion_target)
                 pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
+                pile = pile_in(a)
+                if pile is not None:                # and the pile it casts for nothing (_pile)
+                    pending[pile.card] = (ctx.view.turn, "pile", tuple(pile.extra))
             elif a.card in ("Demonic Consultation", "Tainted Pact"):
                 pending.pop(a.card, None)
                 if a.target:                        # cast to find a card (bf_model._named): the name prompt reads it
@@ -2763,7 +2770,7 @@ class CsiSpecialist(Specialist):
         # a tutor recommended for a target is committed to it (_library_pick): read with the hand it was chosen from
         ctx.memory.__dict__["csi_tutor_for"] = {
             a.card: (_pick_position(ctx, a.card), a.target) for v, _c, a, _val in scored
-            if a.target and a.target != "pile" and a.kind == "cast" and v - base_v >= self.p("csi_progress_margin", 1.0)
+            if a.target and pile_in(a) is None and a.kind == "cast" and v - base_v >= self.p("csi_progress_margin", 1.0)
             and knowledge(a.card) is not None and knowledge(a.card).fx == "tutor"}
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
@@ -2858,7 +2865,7 @@ class CsiSpecialist(Specialist):
             better = [t for t in scored if t[0] - base_v >= margin]
             if not better:
                 out.extend(bf_board.offering(self, ctx, s, V) or bf_board.bodies(self, ctx, s, _commander_cost(ctx, bf_board.TYMNA)))
-            elif not s.deck and all(t[0] - base_v < SMALL_GAIN and t[3].p_next < base.p_next + 0.1 and t[2].target != "pile"
+            elif not s.deck and all(t[0] - base_v < SMALL_GAIN and t[3].p_next < base.p_next + 0.1 and pile_in(t[2]) is None
                                     for t in better):
                 out.extend(bf_board.offering(self, ctx, s, V, [nxt_of[i] for i in sorted(nxt_of) if any(ctx.choices[i] is t[1] for t in better)]))
         winning = {id(c) for v, c, _a, _val in scored if v >= win_v}
@@ -2959,6 +2966,9 @@ class CsiSpecialist(Specialist):
         card = m.group(1).strip() if m else ""
         if _resolving_source(ctx) != "Beseech the Mirror" or knowledge(card) is None:
             return []
+        pend = ctx.memory.__dict__.get("csi_pending", {}).get("Beseech the Mirror")
+        if pend and pend[0] == ctx.view.turn and pend[1] == card and len(pend[2]) > 1:
+            return [self.rec({"choice": "yes"}, 320.0, f"cast {card} free, as Beseech was cast for: pile {list(pend[2][1:])}", csi_level=3)]
         s: AState = csi.state
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         held = replace(_after_resolution(ctx, s), hand=s.hand + (card,), library=s.library - {card},
@@ -3323,13 +3333,15 @@ class CsiSpecialist(Specialist):
         key = (ctx.view.turn, k.name, s.library_size)
         pend = ctx.memory.__dict__.get("csi_pending", {}).get(k.name)
         planned = list(pend[2]) if pend and pend[0] == ctx.view.turn and pend[1] == "pile" else []
-        def worst_of(pile) -> tuple[float, float]:
+        def worst_of(pile, horizon=False) -> tuple[float, float]:
+            """(the worst split's value, the mean of all)."""
             vals = []
             for hand_part in combinations(pile, get):
                 gy_part = [x for x in pile if x not in hand_part]
                 s2 = replace(s, hand=s.hand + tuple(hand_part), graveyard=s.graveyard | set(gy_part),
                              library=s.library - set(pile), library_size=s.library_size - len(pile))
-                vals.append(V.value(s2, horizon=False).value)
+                val = V.value(s2, horizon=horizon)
+                vals.append(min(val.value, V.p.win_next * PILE_NOW) if val.win_now.won and V.pile_mean else val.value)
             return (min(vals), sum(vals) / len(vals)) if vals else (0.0, 0.0)
 
         if mem.get("key") != key and planned and set(planned) <= set(names):
@@ -3341,14 +3353,21 @@ class CsiSpecialist(Specialist):
             cands = sorted((n for n in set(names) if knowledge(n) and (knowledge(n).layer == "deck" or knowledge(n).fx
                             in ("tutor", "ritual", "petal", "led", "ad_nauseam", "necro"))),
                            key=lambda n: (rank.get(n, len(rank)), n))[:10]
-            best = None
+            def rated(pile, horizon=False):
+                # the worst opponent choice first, between equal worsts the better average; a goldfish race weighs the two (_pile_worth)
+                w, mean = worst_of(pile, horizon)
+                return ((1 - V.pile_mean) * w + V.pile_mean * mean, w, mean), tuple(pile)
+
             built = [] if s.deck else bf_model.piles(s, size, lambda c: c in names)
-            for pile in built + list(combinations(cands, min(size, len(cands)))):
-                # the worst opponent choice first; between equal worsts, the better average
-                score = worst_of(pile)
-                if best is None or score > best[0]:
-                    best = (score, pile)
-            mem.update(key=key, pile=list(best[1]) if best else [], worst=best[0][0] if best else 0.0)
+            best, every = None, [rated(p) for p in built + list(combinations(cands, min(size, len(cands))))]
+            for x in every:
+                if best is None or x[0] > best[0]:
+                    best = x
+            if built and best and not s.oracle_trigger:
+                # a spell in the hand after it says little: the best few are read with the next turn (tr-r14 gf-fresh-04 row 75)
+                few = list(dict.fromkeys([p for _v, p in sorted(every, key=lambda x: x[0], reverse=True)][:3] + [tuple(p) for p in built[::8]]))
+                best = max((rated(p, True) for p in few), key=lambda x: x[0])
+            mem.update(key=key, pile=list(best[1]) if best else [], worst=best[0][-2] if best else 0.0)
         pile = mem.get("pile") or []
         out = []
         for c in ctx.choices:
@@ -3660,7 +3679,7 @@ def _spell_follow_up(V, s: AState, a: Act, nxt: AState, cat: Any, relevant: set[
     for b in actions(nxt, cat, relevant) if new else ():
         if b.kind != "cast" or b.card not in new:
             continue
-        if b.target == "pile":
+        if pile_in(b) is not None:
             val, end = _pile_worth(V, nxt, b, cat, True, max(floor, V.p.win_next * (sure + FOLLOW_GAIN)))
         else:
             end = apply(nxt, b, cat)
@@ -3671,22 +3690,35 @@ def _spell_follow_up(V, s: AState, a: Act, nxt: AState, cat: Any, relevant: set[
     return best
 
 
+PLANNER_WORK = 2.0              # Blue Farm's priority decision, against the allowance of the other searches: the plays are compared by the
+                                # next turn, and cut in the middle that is no comparison (tr-r14 gf-fresh-06 row 24 needs 1.6)
+PILE_NOW = 1.2                  # a split that wins this turn, against one that surely wins next turn
+
+
 def _pile_worth(V, s: AState, a: Act, cat: Any, horizon: bool, floor: float | None = None):
-    """A pile is worth what is left after the split that is worst for us: (its valuation, that state), (None, None) when
+    """A pile is worth what is left after the split that is worst for us, in a goldfish race halfway between that and the mean of
+    all splits (``Valuer.pile_mean``: the opponents there do not know what we need, and tr-r14 gf-fresh-03 row 150 took a pile that
+    won this turn in no split over one that wins in one and is as sure next turn): (its valuation, that state), (None, None) when
     it cannot be paid. The splits are read until one is no better than `floor`, the best pile so far (tr-r10b seen-05: one
     split taken by a fixed ranking read [Consultation, Pact, Breach] as a sure win next turn, and it was not)."""
     won = next((act for act in ((V.win(s).acts or (None,))[0],) if act == a), None)
     if won is not None:
         val = V.value(s, horizon=False)               # the search proved this pile against every split
         return val, bf_model.splits(s, a, cat)[0]
-    worst, left = None, None
-    for x in bf_model.splits(s, a, cat):
+    worst, left, got = None, None, []
+    all_of, soon = bf_model.splits(s, a, cat), V.p.win_next * PILE_NOW
+    for x in all_of:
         v = V.value(x, horizon=horizon)
         if worst is None or v.value < worst.value:
             worst, left = v, x
-        if floor is not None and worst.value <= floor:
+        got.append((soon * (1 - v.win_now.risk), 1 - v.win_now.risk) if v.win_now.won else (v.value, v.p_next))
+        most = sum(g for g, _p in got) + (len(all_of) - len(got)) * soon
+        if floor is not None and (1 - V.pile_mean) * min(g for g, _p in got) + V.pile_mean * most / len(all_of) <= floor:
             break
-    return worst, left
+    if worst is None or worst.win_now.won or not V.pile_mean:
+        return worst, left
+    value, chance = ((1 - V.pile_mean) * min(t) + V.pile_mean * sum(t) / len(t) for t in zip(*got))
+    return _replace(worst, value=value, p_next=chance), left
 
 
 def _far_values(V, valued: list, nodes: float) -> list[float] | None:

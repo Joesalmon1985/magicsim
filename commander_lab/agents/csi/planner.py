@@ -20,6 +20,7 @@ all equal. Every number here is a parameter the configuration can override (``cs
 from __future__ import annotations
 
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,7 +36,7 @@ def _rock_in_hand(name: str) -> int:
         return 0
     return int(k.params.get("amount", 1))
 from . import bf_dig, kinnan as kn, work
-from .model import (replace, discards, pending, random_discard, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
+from .model import (replace, discards, pending, random_discard, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
 
@@ -148,7 +149,7 @@ class _Chances:
 
     def line(self, s: AState, acts: tuple[Act, ...], depth: int) -> float:
         for i, a in enumerate(acts):
-            if a.target == "pile":
+            if pile_in(a) is not None:
                 return self.other(s, depth - i)           # proved against the opponent's splits, by a search
             nxt = self._play(s, a)
             if nxt is None:
@@ -196,7 +197,7 @@ class _Chances:
 
     def _wins(self, s: AState, acts: tuple[Act, ...]) -> bool:
         for a in acts:
-            if a.target == "pile":
+            if pile_in(a) is not None:
                 return True                               # as proved as before: `line` proves it again
             s = self._play(s, a)
             if s is None or s.won:
@@ -292,21 +293,21 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
         if k in seen:
             return
         seen.add(k)
-        proved = 0
+        proved: Counter = Counter()          # by the card that makes the pile: a free one leaves the hand's own their proofs
         for a in _ordered(actions(st, catalogue, rel), st):
-            if a.target == "pile" and proved >= PILE_PROOFS:
+            if pile_in(a) is not None and proved[a.card] >= PILE_PROOFS:
                 continue
-            nxt = apply(st, replace(a, target="pile_any") if a.target == "pile" else a, catalogue, not past)
+            nxt = apply(st, any_split(a) if pile_in(a) is not None else a, catalogue, not past)
             if nxt is None:
                 continue
-            if a.target == "pile" and not nxt.won:
+            if pile_in(a) is not None and not nxt.won:
                 # a pile is proved against every split the opponent can choose; the plan ends at the pile and the
                 # next decision plays the split the opponent chose (research note 1). The likeliest failing split
                 # (the opponent's static ranking) first, and a few piles per position: each costs searches
                 splits = [replace(x, at_risk="") for x in pile_splits(st, a, nxt)]
                 if not all((may_win if gated else in_reach)(x, catalogue) for x in splits):
                     continue
-                proved += 1
+                proved[a.card] += 1
                 splits.sort(key=lambda x: sum(_piece_rank(c, st) for c in x.hand if c in a.extra))
                 worst = None
                 for x in splits:
@@ -328,7 +329,8 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
                         worst = sub_r
                 if worst is not None:
                     won = replace(nxt, won=f"pile ({worst.won})", risk=max(nxt.risk, worst.risk))
-                    tails[id(won)] = worst.steps()
+                    # of two sure wins, the one that asks no opponent to choose
+                    tails[id(won)] = worst.steps() + (0 if a.target == "pile" else LOOP_STEPS)
                     dfs(won, path + (a,), depth - 1)
                     tails.pop(id(won), None)
                 continue
@@ -346,7 +348,7 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
                 return
 
     dfs(s, (), p.depth)
-    if best.won and best.risk > s.risk and not s.deck and not now and not any(random_discard(a) or a.target == "pile" for a in best.acts):
+    if best.won and best.risk > s.risk and not s.deck and not now and not any(random_discard(a) or pile_in(a) is not None for a in best.acts):
         acts = _chance_first(s, best.acts, best.risk, catalogue, rel)
         best.acts, best.sequence = acts, tuple(a.label() for a in acts)
     best.nodes = nodes + chances.nodes
@@ -446,6 +448,7 @@ class Valuer:
         self.nodes = 0
         self.mark = 0                  # nodes at the start of the current allowance (evaluations, then actions)
         self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
+        self.pile_mean = 0.0           # share of the mean over an opponent's splits in a pile's worth, beside the worst one
         self.wide = dict(WIDE_NODES)   # nodes left for second searches, without the cheap gate
         self.digs, self.dug_nodes = DIGS, 0        # Ad Nauseams still to be dealt out, and the nodes they took
         self.exhausted = 0             # searches cut short by the decision budget

@@ -15,7 +15,7 @@ from typing import Any
 from .bf_board import fodder
 from .bf_model import actions, apply
 from .knowledge import knowledge
-from .model import AState, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, STATION, discards, next_turn, pending
+from .model import AState, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, STATION, discards, next_turn, pending, pile_in
 
 NECRO = "Necropotence"
 # what a development turn may fetch: the pieces, the draw engines and the mana that casts them
@@ -56,7 +56,7 @@ class Far:
             for a in actions(cur, cat, TARGETS):
                 k = knowledge(a.card)
                 fx = k.fx if k is not None else ""
-                if a.kind == "cast" and (a.target == "pile" or not (fx in DEVELOP or fx in RITUALS and NECRO in cur.hand)) \
+                if a.kind == "cast" and (pile_in(a) is not None or not (fx in DEVELOP or fx in RITUALS and NECRO in cur.hand)) \
                         or a.kind not in ("land", "fetch", "cast"):
                     continue
                 if cur.top and (a.kind == "fetch" or fx in ("tutor", "fetch")):

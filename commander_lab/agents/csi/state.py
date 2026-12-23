@@ -68,7 +68,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         if p.is_creature:
             creatures += 1
             tapped_bodies += 1 if p.tapped else 0
-        if "Artifact" in types:
+        if "Artifact" in types or p.name in ARTIFACT_TOKENS:
             artifacts += 1
         if not p.is_land:
             devotion += blue_pips(p.name, ctx.catalogue)
@@ -151,6 +151,10 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                   devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches),
                   tithe_rate=_tithe(ctx, bf), teferi=teferi)
 
+
+# the predefined artifact tokens by the names the engine shows: no printed card gives their types (tr-r14 gf-fresh-04 row 49:
+# with two Treasures and Sol Ring the Mox Opal was off in the model)
+ARTIFACT_TOKENS = frozenset(n + x for n in ("Treasure", "Clue", "Food", "Blood", "Gold", "Map", "Powerstone", "Junk") for x in ("", " Token"))
 
 TITHE_PRIOR = 0.5           # Treasures per opponent draw before three draws are seen with Smothering Tithe out
 

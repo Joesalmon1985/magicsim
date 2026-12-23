@@ -20,11 +20,13 @@ from .castable import ways
 from .knowledge import knowledge
 from . import bf_station, model
 from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
-                    STATION, ANY, Act, AState, Src, card_cost, max_mana, parse, pay, pile_splits, replace, tutor_can_find)
+                    STATION, ANY, Act, AState, Src, card_cost, max_mana, any_split, parse, pay, pile_splits, replace, tutor_can_find)
 
 PETAL = "Lotus Petal"
 OPAL = "Mox Opal"
 MAX_PILES = 16
+BESEECH = "Beseech the Mirror"
+FREE_PILES = ("Gifts Ungiven", "Intuition")
 TO_HAND = ("Demonic Tutor", "Diabolic Intent", "Gamble")      # sorcery-speed tutors to hand, cheapest use first
 
 
@@ -87,6 +89,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
         acts += _named(s, relevant) + _dug_for(s) + _escaped_tutors(s, catalogue, relevant, acts)
         if s.breach and s.sorcery and STATION in s.graveyard and len(s.graveyard) >= 4:
             acts.append(Act("escape", STATION))
+        if not s.later and any(a.card == BESEECH and "free" in a.extra for a in acts):
+            acts += _free_piles(s, catalogue)
     names = () if s.deck else dict.fromkeys(a.card for a in acts if a.target == "pile")
     if not names:
         return acts
@@ -99,6 +103,20 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
         if not got:
             got = [a.extra for a in acts if a.target == "pile" and a.card == n]       # what the model could still build
         out += [Act("cast", n, "pile", p) for p in got]
+    return out
+
+
+def _free_piles(s: AState, catalogue: Any) -> list[Act]:
+    """Beseech the Mirror, bargained, finds a pile tutor and casts it for nothing: the mana left then plays what the opponent
+    leaves us (tr-r14 gf-fresh-04 row 49: Gifts Ungiven went to hand, and the win of that turn came two turns later). Only in the turn
+    we are in: that win is found by the search's second pass, whose nodes run out after two or three of the plays compared by the next
+    turn (tr-r12 fresh-12 row 46: City of Brass read 9.75 beside Mana Confluence's 8.3)."""
+    out = []
+    for n in FREE_PILES:
+        k = knowledge(n)
+        if n in s.library and card_cost(n, catalogue).total <= 4:
+            size = int(k.params.get("pile", 3))
+            out += [Act("cast", BESEECH, n, ("free", *p)) for p in piles(s, size, lambda c: c != n and tutor_can_find(n, c, catalogue))[:MAX_PILES // 2]]
     return out
 
 
@@ -145,7 +163,7 @@ def _escaped_tutors(s: AState, catalogue: Any, relevant: set[str] | None, have: 
 
 def splits(s: AState, a: Act, catalogue: Any) -> list[AState]:
     """The states an opponent can leave us with once the pile tutor `a` has resolved; empty when it cannot be paid."""
-    nxt = apply(s, _dc_replace(a, target="pile_any"), catalogue)
+    nxt = apply(s, any_split(a), catalogue)
     return pile_splits(s, a, nxt) if nxt is not None else []
 
 

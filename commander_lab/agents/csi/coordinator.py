@@ -136,6 +136,7 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
     question, a copy of Sevinne's Reclamation, an X tutor's X, the colour of a Lion's Eye Diamond, a tutor's pick). Keyed
     by (objective ``turn_plan``, the issued step); None, "" when the plan has no answer and the advisers play."""
     from ..generalist.core import choice_key
+    from .model import pile_in
     from .turnplan import prompt_pick
     msg = (ctx.req.message or "").lower()
     kept = ctx.memory.__dict__.get("csi_beseech")
@@ -197,7 +198,7 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
                 # value comparison kept the planned '[free] Underworld Breach' in hand and Wheel discarded it)
                 ctx.memory.__dict__["csi_beseech"] = (ctx.view.turn, plan.picking)
             if plan.picking is not None and plan.picking.target != "pile":
-                plan.picking = None             # one search, one pick
+                plan.picking = pile_in(plan.picking)     # one search, one pick; then the pile Beseech casts free
             return player.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: plan "
                                 f"{label} picks {pick}",
                                 csi_level=1), f"picked {pick}"

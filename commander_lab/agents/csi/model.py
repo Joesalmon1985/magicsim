@@ -167,6 +167,7 @@ class AState:
     maybe: frozenset = frozenset()    # cards that may still be in the library after our Tainted Pact dug
                                       # to a named card: with it, `library` is empty and `gone` counts what was exiled on average
     gone: int = 0
+    later: bool = False               # a turn of ours after this one, looked at to value this one (next_turn)
     teferi: bool = False              # a living opponent controls Teferi, Time Raveler: we cast spells only when we could
                                       # cast a sorcery (empty stack, our main phase); no response to our own spell or trigger
 
@@ -183,7 +184,7 @@ class AState:
     def key(self) -> tuple:
         return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=Src.order)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
-                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + ((self.maybe,) if self.gone else ())
+                self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -692,10 +693,25 @@ def piles(cands: list[str], size: int) -> list[tuple[str, ...]]:
     return out
 
 
+def pile_in(a: Act) -> Act | None:
+    """The pile tutor's cast that `a` is, or that it makes for nothing (Beseech the Mirror, bargained): the pile in ``extra``."""
+    if a.target == "pile":
+        return a
+    if a.card == "Beseech the Mirror" and len(a.extra) > 1:
+        return Act("cast", a.target, "pile", a.extra[1:])
+    return None
+
+
+def any_split(a: Act) -> Act:
+    """`a` for a caller that looks at every split itself (`pile_splits`)."""
+    return replace(a, target="pile_any") if a.target == "pile" else replace(a, extra=("free", "pile_any", *a.extra[1:]))
+
+
 def pile_splits(s: AState, a: Act, nxt: AState) -> list[AState]:
     """Every split the opponent may choose for the pile tutor `a`, given `nxt` (the state apply() made, one split):
     the pile's cards in hand in each other combination, the rest binned. planner.search_win proves a pile against
     all of them (research note 1: the inert seat is treated as adversarial)."""
+    a = pile_in(a) or a
     k = knowledge(a.card)
     pile = list(a.extra)
     get = int(k.params.get("get", 1))
@@ -1059,7 +1075,7 @@ def _tithe_treasures(s: AState, draws: int) -> AState:
     if TITHE not in s.battlefield or s.tithe_rate <= 0:
         return s
     n = int(round(draws * s.tithe_rate))
-    return replace(s, sources=s.sources + tuple(Src("Treasure", ANY, one_shot=True) for _ in range(n)))
+    return replace(s, artifacts=s.artifacts + n, sources=s.sources + tuple(Src("Treasure", ANY, one_shot=True) for _ in range(n)))
     return s
 
 
@@ -1198,7 +1214,10 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
     if kind == "beseech":
         s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
         if "free" in a.extra and can_bargain(s) and card_cost(a.target, catalogue).total <= 4:
-            return beseech_free(bargained(s2), a.target, catalogue)
+            pile = a.extra[1:]
+            if pile[:1] == ("pile_any",):
+                return beseech_free(bargained(s2), a.target, catalogue, *pile[:1], pile[1:])
+            return beseech_free(bargained(s2), a.target, catalogue, "pile" if pile else None, pile)
         return s2
     s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
     return found_at_random(s2, a.target) if kind == "random" else s2
@@ -1303,19 +1322,19 @@ def bargained(s: AState) -> AState:
         return tuple(out)
     out = replace(s, battlefield=s.battlefield - {v}, tapped=drop(s.tapped) if v in {x.name for x in s.tapped}
                    else s.tapped, sources=s.sources if v in {x.name for x in s.tapped} else drop(s.sources),
-                   artifacts=max(0, s.artifacts - (1 if v in BARGAIN else 0)),
+                   artifacts=max(0, s.artifacts - (1 if v in BARGAIN or v in TREASURES else 0)),
                    graveyard=s.graveyard if v.endswith("Token") else s.graveyard | {v})
     # an artifact fewer: Mox Opal may lose metalcraft (tr-r05 g01-5b74)
-    return metalcraft(out) if v in BARGAIN else out
+    return metalcraft(out) if v in BARGAIN or v in TREASURES else out
 
 
-def beseech_free(s: AState, card: str, catalogue: Any, target: str | None = None) -> AState | None:
+def beseech_free(s: AState, card: str, catalogue: Any, target: str | None = None, extra: tuple[str, ...] = ()) -> AState | None:
     """Beseech the Mirror cast `card` (already in hand in `s`) without paying its mana cost: the stack is not
     empty while it resolves, so the free spell is cast at instant speed. A tutor cast free needs its `target`. Once
     it has resolved the stack is as before: sorcery speed comes back in our main phase (lel-dev40a g20: a free
     Demonic Consultation left Thassa's Oracle uncastable in the model for the rest of the turn, so the bargain was
     declined and the win waited a turn)."""
-    out = _resolve_cast(replace(s, sorcery=False), Act("cast", card, target), catalogue, s.trail)
+    out = _resolve_cast(replace(s, sorcery=False), Act("cast", card, target, extra), catalogue, s.trail)
     return replace(out, sorcery=s.sorcery) if out is not None and not out.oracle_trigger else out
 
 
@@ -1641,7 +1660,7 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
     nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True,
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
-                   library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=())
+                   library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=(), later=True)
     # the opponents' three draw steps before our turn
     return nxt if extra_turn else _tithe_treasures(nxt, 3)
 

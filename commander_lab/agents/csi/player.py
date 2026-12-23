@@ -44,7 +44,7 @@ from .interact import Interaction
 from .strategy import choose as choose_strategy
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
-from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, pay
+from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, pay, pile_in
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
@@ -944,6 +944,8 @@ class CsiPlayer(CompetitivePlayer):
             pend.pop(a.card, None)                     # this step's target, not one an earlier look at the turn wanted
             if a.target:
                 pend[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
+                if (pile := pile_in(a)) is not None:   # and the pile Beseech the Mirror casts for nothing
+                    pend[pile.card] = (ctx.view.turn, "pile", tuple(pile.extra))
             plan.issued = a
             plan.issued_gy = len(s.graveyard)
             plan.picking = a if a.target else None
