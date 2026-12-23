@@ -41,6 +41,7 @@ from .planner import Params, Valuer
 from .resources import own_haste
 from .payment import same_payment
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
+from .handcost import ours_only
 from .interact import Interaction
 from .strategy import choose as choose_strategy
 from .decks import new_deck_of
@@ -326,6 +327,7 @@ class CsiPlayer(CompetitivePlayer):
 
     def decide(self, req: DecisionRequest) -> Decision:
         t0 = time.perf_counter()
+        req = ours_only(req)
         view = build_view(req, self.catalogue)
         view.stack = list(reversed(view.stack or []))
         me = next((pl for pl in (req.observation or {}).get("board") or [] if pl.get("is_you")), None)
