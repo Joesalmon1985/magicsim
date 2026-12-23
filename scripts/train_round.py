@@ -101,8 +101,8 @@ AGENT = {("ia", "BlueFarm"): "configs/agents/csi-001.toml", ("ia", "Kinnan"): "c
          ("gf", "BlueFarm"): "configs/agents/csi-001-goldfish.toml", ("gf", "Kinnan"): "configs/agents/csi-001-goldfish.toml",
          ("gf", "RogThras"): "configs/agents/csi-001-basic-goldfish.toml",
          ("gf", "Sisay"): "configs/agents/csi-001-basic-goldfish.toml",
-         # the six-deck brief: the generic specialist (card model off) until their own pilots are in
-         ("ia", "RogSi"): "configs/agents/csi-001-basic.toml", ("gf", "RogSi"): "configs/agents/csi-001-basic-goldfish.toml",
+         # RogSi's lines are found by the card model (csi/turbo.py), Hashaton's by its own module without it
+         ("ia", "RogSi"): "configs/agents/csi-001.toml", ("gf", "RogSi"): "configs/agents/csi-001-goldfish.toml",
          ("ia", "Hashaton"): "configs/agents/csi-001-basic.toml",
          ("gf", "Hashaton"): "configs/agents/csi-001-basic-goldfish.toml"}
 BASE_ORDER = ["BlueFarm", "Kinnan", "RogThras", "Sisay"]   # = configs/cedh/pod-csi-v1.toml = runs/pod-r5-A.toml

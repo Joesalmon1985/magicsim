@@ -53,7 +53,7 @@ PILOT = dict(GATE_PILOT, rogsi="RogSi", hashaton="Hashaton")
 PY = sys.executable
 MAX_SHARDS = 4
 PORT_BASE = 18600            # clear of the goldfish gate (17600+) and the lab default (17171)
-AGENT = {"bluefarm": "configs/agents/csi-001.toml", "rogsi": "configs/agents/csi-001-basic-goldfish.toml",
+AGENT = {"bluefarm": "configs/agents/csi-001.toml", "rogsi": "configs/agents/csi-001-goldfish.toml",
          "hashaton": "configs/agents/csi-001-basic-goldfish.toml"}
 SEAT_ORDER = ("bluefarm", "kinnan", "sisay", "rogthras", "rogsi", "hashaton")
 

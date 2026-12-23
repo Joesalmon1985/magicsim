@@ -162,8 +162,8 @@ def test_haste_for_abilities_does_not_attack(monkeypatch):
     old = ch.hitters(ch.start)
     st = ch.play(ch.start, C.Move("search", "Derevi, Empyrial Tactician"))
     assert "~Derevi, Empyrial Tactician" not in st.sick and ch.hitters(st) == old and len(old) == 2
-    monkeypatch.setattr(C, "_all_haste", lambda info: True)      # haste itself does
     ch = C.Chain(p)
+    ch.start.info.all_haste = True      # haste itself does
     assert "~Derevi, Empyrial Tactician" in ch.hitters(ch.play(ch.start, C.Move("search", "Derevi, Empyrial Tactician")))
 
 

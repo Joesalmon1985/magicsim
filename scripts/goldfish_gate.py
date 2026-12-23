@@ -38,7 +38,7 @@ BENCH_GAMES = 12        # --benchmark: fixed deals a deck (run seed SEEDS[deck])
 CSI_GOLDFISH = {"bluefarm": "configs/agents/csi-001-goldfish.toml", "kinnan": "configs/agents/csi-001-goldfish.toml",
                 "rogthras": "configs/agents/csi-001-basic-goldfish.toml",
                 "sisay": "configs/agents/csi-001-basic-goldfish.toml",
-                "rogsi": "configs/agents/csi-001-basic-goldfish.toml",        # as train_round.AGENT (tests)
+                "rogsi": "configs/agents/csi-001-goldfish.toml",        # as train_round.AGENT (tests)
                 "hashaton": "configs/agents/csi-001-basic-goldfish.toml"}
 MAX_SHARDS = 4               # parallel XMage sessions at once (about 2.5 GB each)
 PORT_BASE = 17600            # 17600, 17640, ...: clear of the lab default (17171) and cedh_iterate (17400+)
