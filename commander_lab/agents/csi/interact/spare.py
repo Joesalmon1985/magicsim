@@ -1,0 +1,117 @@
+"""An answer spent as something else: discarded, exiled for a free spell, imprinted, played as a land or cast as a mere creature.
+
+What each card is worth to us is counted in turns by one clock: what our own win loses without it, and what it takes from the
+opponent nearest to winning, by the chance that they win on their next turn at all. The part does not say what to give up: when the
+pick is an answer it leaves only the cards that cost less and that nobody asks to keep, and the planners' order stands among them.
+A redirect is never offered instead: the clock has no price for it. Opening hands, a verified win and a planned payment are none of its business.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from ...competitive.combo import hand_cost_prompt
+from ...generalist.core import Context, Recommendation, choice_key
+from ...generalist.specialists import pending_source, target_intent
+from ..arbiter import level_of
+from ..cardfacts import REDIRECTS, stops_spells
+from ..specialist import _name
+from . import clock
+from .aim import card_effect
+from .answers import price
+from .lines import clean
+
+SPARE = "keep the answer card"
+LIKE = 0.05                      # turns by which another answer must cost less: there the clock compares like with like
+LESS = 0.1                      # turns by which another card must cost less
+ANY = 0.5                       # turns, for each unit of its price (answers.py), that a counterspell is worth while nobody is near: some win is stopped with it
+AGAIN = 0.5                      # a second answer to the same win is worth half of the first, and so on
+
+
+def is_answer(name: str, cat: Any) -> bool:
+    return stops_spells(name) or card_effect(name, cat, hand=True) is not None
+
+
+def makes(name: str, cat: Any) -> frozenset[str] | None:
+    """The colours a land in the hand taps for at once; None when it enters tapped, needs a condition or is no plain mana land."""
+    card = (cat.get(name) if cat is not None else None) or {}
+    text = " | ".join(clean(tuple(str(r) for r in card.get("rules") or ())))
+    if "Land" not in (card.get("types") or []) or "Creature" in card["types"] or "tapped" in text:
+        return None
+    got = frozenset(x for x in "wubrg" for r in text.split(" | ") if r.startswith("{t}: add") and "{" + x + "}" in r.split("add", 1)[1])
+    return got or None
+
+
+class Sparing:
+    def _untapped(self, ctx: Any) -> Any:
+        """Our mana with every source of ours up again."""
+        s = self.player._plan_state(ctx)
+        return None if s is None else replace(s, sources=(*s.sources, *(x for x in s.tapped if not x.one_shot)), tapped=(), pool=())
+
+    def _answer_worth(self, ctx: Any, names: list[str], race: list) -> dict[str, float]:
+        """The turns each answer in the hand takes from the nearest win, by its chance: the best in full, the next for half."""
+        if not race:
+            return {}
+        state, odds = self._untapped(ctx), clock.chance(race[0][2].turns)
+        got = sorted(((self._works(ctx, n, race), n) for n in names if is_answer(n, ctx.catalogue) and self._payable(ctx, state, n)),
+                     key=lambda x: (-x[0], x[1]))
+        return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) else 0.0)) > 0}
+
+    def _our_loss(self, ctx: Any, name: str) -> float:
+        """The turns our own win moves away without this card in the hand."""
+        seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
+        gone = replace(seat, known=seat.known - {name}, hand=max(0, seat.hand - 1))
+        return max(0.0, clock.read_seat(gone, ctx.catalogue, locked).turns - clock.read_seat(seat, ctx.catalogue, locked).turns)
+
+    def spare_answer(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A card of ours has to go."""
+        if self.player.goldfish or ctx.kind != "target" or int(ctx.view.turn or 0) < 1 or not ctx.view.step:
+            return []
+        hand = {str(h.id): h.name for h in ctx.view.hand}
+        keys, source = [choice_key(c) for c in ctx.choices], pending_source(ctx)
+        if not keys or not all(k in hand for k in keys) or not (
+                target_intent(ctx)[0] == "discard" or hand_cost_prompt(ctx, set(hand)) or source == "Mox Diamond"):
+            return []
+        never = {str(r.action.get("choice")) for r in recs if r.score <= -100}
+        said = {k: [r for r in recs if str(r.action.get("choice")) == k] for k in keys if k not in never}
+        liked = {k: (min(level_of(r) for r in rs if r.score > 0), -sum(r.score for r in rs)) for k, rs in said.items() if any(r.score > 0 for r in rs)}
+        pick = min(liked, key=liked.get, default=None)       # as the arbiter weighs them: the sum of what is said for a card
+        if pick is None or liked[pick][0] <= 3:
+            return []
+        name, also = hand[pick], {r.specialist: r.score for r in recs if str(r.action.get("choice")) == pick}
+        kept = {str(r.action.get("choice")) for r in recs if r.score < min(0.0, also.get(r.specialist, 0.0))}      # rather than the pick
+        race = self._race(ctx)
+        worth = self._answer_worth(ctx, sorted(hand.values()), race)
+        if worth.get(name, 0.0) <= LIKE:
+            return []
+        price = {k: worth.get(hand[k], 0.0) + self._our_loss(ctx, hand[k]) for k in keys if k not in never}
+        cost = price[pick]
+        less = {k for k, p in price.items() if k not in kept and hand[k] not in REDIRECTS
+                and p < cost - (LIKE if is_answer(hand[k], ctx.catalogue) else LESS)}
+        if not less:
+            return []
+        return [self.rec({"choice": k}, -150.0, f"keep {hand[k]}: worth {p:.2f} turns, {race[0][0].name} wins in {race[0][2].turns:.1f}",
+                         purpose=SPARE, csi_level=4) for k, p in price.items() if k not in less]
+
+    def spare_land(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """The land drop: an answer that is also a land waits while another land in the hand taps for the same mana, and that one
+        takes over what was said for it."""
+        if self.player.goldfish or ctx.kind != "priority":
+            return []
+        cat = ctx.catalogue
+        lands = [(c, makes(_name(c), cat)) for c in ctx.choices if c.get("action") == "land"]
+        out = []
+        for c, m in lands:
+            other = next((d for d, k in lands if m and k and k >= m and card_effect(_name(d), cat, hand=True) is None), None)
+            if other is None or card_effect(_name(c), cat, hand=True) is None:
+                continue
+            said = [r for r in recs if r.action.get("choice") == choice_key(c)]
+            if any(level_of(r) <= 3 for r in said) or any(r.score <= -100 for r in recs if r.action.get("choice") == choice_key(other)):
+                continue                                 # a step of a win, or a land that must not be played
+            why = f"{_name(c)} is an answer too: {_name(other)} makes the same mana"
+            out.append(self.rec({"choice": choice_key(c)}, -150.0, why, purpose=SPARE, csi_level=4))
+            best = min((r for r in said if r.score > 0), key=lambda r: (level_of(r), -r.score), default=None)
+            if best is not None:
+                out.append(self.rec({"choice": choice_key(other)}, best.score, why, purpose=SPARE, csi_level=level_of(best)))
+        return out

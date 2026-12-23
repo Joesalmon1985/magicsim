@@ -39,6 +39,12 @@ def without_floating(state: Any) -> Any:
 
 
 class Keeping:
+    def _works(self, ctx: Any, name: str, race: list) -> float:
+        """The turns this answer takes from the nearest win. While an engine runs, what wins with it is often a spell."""
+        buys, now = self._buys(ctx, name, race), race[0][2]
+        endless = now.turns < 0 and any(ln.id == now.line and ln.outcome != "win" for ln in lines(ctx.catalogue))
+        return max(buys, WORKS) if endless and stops_spells(name) and name not in REDIRECTS else buys
+
     def _held(self, ctx: Any, state: Any) -> tuple[list[tuple[float, str]], list]:
         """((turns bought, answer) of what we hold, can pay and need the mana for, the best first; the opponents by their clocks).
         Nothing when no opponent is about to win, or an answer that works needs no mana."""
@@ -46,14 +52,11 @@ class Keeping:
         if not race or race[0][2].turns >= clock.NEAR or state is None:
             return [], race
         state = without_floating(state)                  # what floats now is gone by their turn
-        got, now = [], race[0][2]
-        endless = now.turns < 0 and any(ln.id == now.line and ln.outcome != "win" for ln in lines(ctx.catalogue))
+        got = []
         for n in sorted({h.name for h in ctx.view.hand}):
             if not stops_spells(n) and card_effect(n, ctx.catalogue, hand=True) is None:
                 continue
-            buys = self._buys(ctx, n, race)
-            if endless and stops_spells(n) and n not in REDIRECTS:
-                buys = max(buys, WORKS)                  # the engine runs, and what wins with it is often a spell
+            buys = self._works(ctx, n, race)
             if buys < WORKS or not self._payable(ctx, state, n):
                 continue
             if pay(state, card_cost(n, ctx.catalogue)) is None:

@@ -30,6 +30,7 @@ master controller that balances which aspect is in charge at any point.
 | `moment.py` | removal on the turn an opponent wins, once every piece of its line is there |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
+| `spare.py` | an answer discarded, exiled for a free spell or played as a land |
 | `locks.py` | what a lock on the table costs a spell of ours |
 | `seen.py` | what an opponent's spells have shown: a searched card still held, a commander cast before |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
@@ -134,6 +135,12 @@ at 1; on rounds 12 and 13 22 of 50 such looks were followed by the win, and none
 answer that works is free, or when we win first. `port.keeps` names the answers for the payment. Mana kept against an attack is still
 `conserve`'s. A veto marked `any_payment` holds for every payment of the cast (`arbiter.py`); one
 without the mark leaves the paid cast open to a plan that has a use of its own for the card.
+
+**The answer as a card.** When a card has to go (a discard, a free spell's price, an imprint), every card in the hand has a price in
+turns by the same clock: what our own win loses without it, and what it takes from the nearest opposing win by the chance that it comes,
+a second answer for half. The planners' pick stands unless it is an answer and another card costs less (`spare.py`: `LESS` 0.1 turns, `LIKE` 0.05 between two answers), is no redirect and nobody asks to keep it.
+A planned payment, a win and opening hands are left alone. Boseiju and Otawara wait as the land drop while another land in the hand taps
+at once for the same colours; that land takes over the proposal. A creature or planeswalker cast that also answers is not weighed.
 
 What it does not see: a win from the hand
 (Thassa's Oracle with Demonic Consultation shows as a waiting time only). What wins at once still goes by `threats.py`.

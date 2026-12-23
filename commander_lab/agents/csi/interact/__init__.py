@@ -17,6 +17,7 @@
   locks.py     what a lock on the table costs a spell of ours
   keep.py      mana for an answer we hold while an opponent is about to win
   hold.py      keeping an answer payable, and answers not worth what they cost
+  spare.py     an answer discarded, exiled for a free spell or played as a land
 
 The winning and developing modules never import this package (tests/test_interact_separate.py). They see ``port.NoInteraction``,
 whose every answer is "nothing", until the pilot (player.py) puts ``Interaction`` in its place; csi/strategy.py weighs what it
@@ -42,11 +43,12 @@ from .locks import Locks
 from .moment import Moment
 from .protect import Protection
 from .seen import Ledger, Shown
+from .spare import Sparing
 
 PART = "interact"
 
 
-class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Keeping, Moment, NoInteraction):
+class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Keeping, Sparing, Moment, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

@@ -175,4 +175,5 @@ class Holding:
         no part has called a win."""
         out = pact_vetoes(self.player, ctx, self.rec, recs) if kind == "priority" else []
         return out if self.player.goldfish else out + (evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.keep_mana(ctx, recs) + self.keep_home(ctx, recs))
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.keep_mana(ctx, recs) + self.keep_home(ctx, recs)
+                      + self.spare_answer(ctx, recs) + self.spare_land(ctx, recs))

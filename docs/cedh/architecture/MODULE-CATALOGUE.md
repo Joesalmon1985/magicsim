@@ -218,6 +218,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
   it costs besides mana, one table for the six decks, held against the rules texts by `tests/test_counter_table.py`.
 * **`abilities.ability_worth(ctx, item)`**: what an ability on the stack brings its controller, in the clock's pressure, read from its words;
   `graves.grave_answer(ctx, case)`: the card in a graveyard without which a spell does not win.
+* **`spare.Sparing`**: `_answer_worth` (the turns each held answer takes from the nearest win) and `_our_loss` (the turns our own win loses
+  without a card): one price for any prompt that takes a card out of the hand; `spare.makes(name, catalogue)`: the colours a land taps for at once.
 * **`handcost.ours_only(req)`** (for goldfish games too, called first in `CsiPlayer.decide`): the prompt without the hidden cards the engine
   lists beside our hand (Chrome Mox). All 100 such prompts of rounds 13 to 16 were for that card.
 * **`port.keeps(ctx)`** (`keep.py`): the held answers whose cost a payment should leave payable, while the clock has an opponent winning
