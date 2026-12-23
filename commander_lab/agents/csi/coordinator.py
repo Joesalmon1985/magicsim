@@ -245,12 +245,12 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
                     ("sisay_convert", "sisay_convert", spec._sisay_convert, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False)]
         if kind in ("target", "choose_choice") and ctx.choices:
-            return [("answer", "answer_target", spec._answer_target, True),
+            return [("answer", "answer_target", spec.interact.answer_target, True),
                     ("sisay_convert", "sisay_convert", spec._sisay_convert, False),
                     ("sisay_dev", "sisay_dev", spec._sisay_dev, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False),
-                    ("opponent", "opp_choice", spec._opp_choice, True),
-                    ("stop", "stop_target", spec._stop_target, True)]
+                    ("opponent", "opp_choice", spec.interact.opp_choice, True),
+                    ("stop", "stop_target", spec.interact.stop_target, True)]
         if kind in ("amount", "choose_ability"):
             return [("sisay_dev", "sisay_dev", spec._sisay_dev, False),
                     ("rogthras", "rog_lines", spec._rog_lines, False)]
@@ -410,7 +410,7 @@ def _end_win(ctx: Any, plan: WinPlan, reason: str, kind: str = "abandoned") -> s
 
 def _covered(ctx: Any) -> bool:
     """The opposing spell aimed at a step of ours has an answer of ours above it: let that resolve."""
-    from .turnplan import win_spell_defence
+    from .stackread import win_spell_defence
     v = ctx.view
     wc = ctx.memory.__dict__.get("csi_win_casts")
     names = set(wc[1]) if wc and wc[0] == v.turn else set()

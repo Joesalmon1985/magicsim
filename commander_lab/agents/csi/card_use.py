@@ -12,7 +12,7 @@ so both pilot configs (csi-001, csi-001-basic) get them and no frozen reference 
       needs it. tr-r02 ia g01-ca4a Sisay rows 58-63: Otawara, the only land in hand, bounced an opposing Voice of
       Victory in Sisay's own upkeep with two lands out, and Sisay was never cast.
   B4  Pact of Negation cast when its next-upkeep cost {3}{U}{U} cannot be paid and no win of ours follows. The
-      stop-a-win and protect-our-win recommendations return before specialist._pact_guard is reached, so the guard
+      stop-a-win and protect-our-win recommendations return before pact_guard is reached, so the guard
       never saw the cast (tr-r02 ia g06-a67a Kinnan row 140). This is a level-2 veto on the recommendations
       themselves.
   B2b Endurance and Subtlety evoked (two cards for a 2/1 or a 3/3 whose enter trigger has no target worth it)
@@ -25,13 +25,11 @@ the same action; the level-2 vetoes (channel, Pact) override level-2 support too
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import strategy as strat
 from .arbiter import level_of
-from .model import SACRIFICE, card_cost, card_types, parse, pay, replace
+from .model import SACRIFICE, card_cost, card_types, parse, pay
 
 RAIN = "Rain of Filth"
 PACT = "Pact of Negation"
@@ -165,120 +163,11 @@ def json_key(action: dict[str, Any]) -> str:
 
 
 # ---- B4: Pact of Negation --------------------------------------------------------------------------------------
-def _upkeep_payable(player, ctx) -> bool | None:
-    """Whether {3}{U}{U} can be paid at our next upkeep, with every permanent untapped again. None: unknown."""
-    cost = parse(UPKEEP_COST)
-    try:
-        s = player._plan_state(ctx)
-    except Exception:  # noqa: BLE001
-        s = None
-    if s is not None and (s.sources or s.tapped):
-        # the model's sources, all untapped; Rain's sacrifice mana ends with the turn, a spent one-shot does not return
-        srcs = tuple(x for x in s.sources if not x.name.endswith(SACRIFICE)) + \
-            tuple(x for x in s.tapped if not x.one_shot and not x.name.endswith(SACRIFICE))
-        up = replace(s, sources=srcs, tapped=(), pool=())
-        try:
-            return pay(up, cost) is not None
-        except Exception:  # noqa: BLE001
-            pass
-    return None
-
-
-def pact_vetoes(player, ctx, recs: list[Recommendation]) -> list[Recommendation]:
-    pacts = [c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT]
-    if not pacts:
-        return []
-    csi = getattr(ctx, "csi", None)
-    if csi is not None and csi.base.win_now.won:
-        return []                                  # our win completes this turn: there is no next upkeep
-    ok = _upkeep_payable(player, ctx)
-    if ok is None or ok:
-        return []
-    out = []
-    for c in pacts:
-        key = {"choice": choice_key(c)}
-        if "protect our win" in _reasons(recs, json_key(key)):
-            continue                               # our own Oracle / line resolves over a counter: the win ends it
-        out.append(player.csi.rec(key, -1000.0, "Pact of Negation: its next-upkeep cost {3}{U}{U} cannot be paid "
-                                  "from our sources, and no win of ours follows", csi_level=2))
-    return out
-
-
 # ---- B2b: Endurance and Subtlety evoked in the interactive configs ---------------------------------------------
-def _alt_cost_prompt(ctx) -> bool:
-    return ctx.kind == "choose_choice" and "alternative cost" in (ctx.req.message or "").lower()
-
-
-def _evoke_choice(c: dict[str, Any]) -> str | None:
-    d = str(c.get("description") or "")
-    if "evoke" not in d.lower():
-        return None
-    m = re.search(r"\(source: ([^)]+)\)", d)
-    src = m.group(1) if m else ""
-    return src if src in PITCH_CREATURES else None
-
-
-def evoke_reason(ctx, name: str) -> str | None:
-    """A reason, from public information, to pay two cards for Endurance's or Subtlety's enter trigger."""
-    view = ctx.view
-    if name == "Endurance":
-        for o in view.opponents:
-            if not getattr(o, "alive", True):
-                continue
-            gy = {str(g.get("name")) for g in o.graveyard or []}
-            bf = {p.name for p in o.battlefield}
-            if strat.ORACLE in gy or ("Underworld Breach" in bf and gy):
-                return f"{o.name}'s graveyard feeds a win"
-        return None
-    # Subtlety: an opposing creature or planeswalker spell that matters, on the stack now
-    me = view.me.name
-    cat = ctx.catalogue
-    spells = [it for it in view.stack or [] if str(it.get("controller") or it.get("owner") or "") not in ("", me)
-              and not it.get("ability_text")
-              and card_types(str(it.get("name")), cat) & {"Creature", "Planeswalker"}]
-    if spells and any(t.on_stack for t in strat.stack_threats(view)):
-        return f"{spells[0].get('name')} completes an opposing line"
-    return None
-
-
-def evoke_vetoes(player, ctx, recs: list[Recommendation]) -> list[Recommendation]:
-    sp = player.csi
-    out: list[Recommendation] = []
-    if _alt_cost_prompt(ctx):
-        normal = next((c for c in ctx.choices if "no alternative cost" in str(c.get("description", "")).lower()), None)
-        vetoed = False
-        for c in ctx.choices:
-            src = _evoke_choice(c)
-            if src is None or evoke_reason(ctx, src):
-                continue
-            vetoed = True
-            out.append(sp.rec({"choice": choice_key(c)}, -1000.0, f"{src} evoked for nothing: no target worth two "
-                              "cards", csi_level=2))
-        if vetoed and normal is not None:
-            out.append(sp.rec({"choice": choice_key(normal)}, 5.0, "pay the normal cost", csi_level=6))
-        return out
-    if ctx.kind != "priority":
-        return []
-    s = player._plan_state(ctx)
-    for c in ctx.choices:
-        if c.get("action") == "cast" and _name(c) in PITCH_CREATURES and not evoke_reason(ctx, _name(c)):
-            try:
-                payable = pay(s, card_cost(_name(c), ctx.catalogue)) is not None
-            except Exception:  # noqa: BLE001
-                continue
-            if not payable:
-                out.append(sp.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} could only be evoked, and nothing "
-                                  "needs it", csi_level=4))
-    return out
-
-
 def card_use_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[Recommendation]:
-    """All four guards; each is a list of vetoes (and, for a prompt, the normal-cost answer to fall back on)."""
+    """Rain of Filth and the channel lands. Pact of Negation and evoke are the interaction part's (interact/hold.py), asked right after."""
     out: list[Recommendation] = []
     if kind == "priority":
         out += rain_vetoes(player, ctx, recs)
         out += channel_vetoes(player, ctx, recs)
-        out += pact_vetoes(player, ctx, recs)
-    if not player.goldfish:
-        out += evoke_vetoes(player, ctx, recs)
     return out

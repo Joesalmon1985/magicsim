@@ -1,0 +1,404 @@
+"""Answers: what of ours stops an opposing spell, engine or attack, and what our answer is aimed at."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ...generalist.core import Context, Recommendation, choice_key
+from ..cardfacts import (COMBAT_ANSWERS, COMMANDER_FREE, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LIBRARY_EXILERS, ORACLE, SHIELDS,
+                         can_counter, combo_lines)
+from ..model import card_types
+from ..specialist import _name, _ours_item
+from .threats import _power, opposing_combo_on_stack
+
+# how an answer is paid, best first: free alternatives keep the mana a verified win still needs (Pact of Negation's
+# place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
+_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "mana": 5}
+
+
+def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict, str, str]]:
+    """(choice, card, how) for every offered cast that answers the opposing stack `item`, best first: counters whose
+    scope covers it, bounce-as-counter (Sink into Stupor), theft (Commandeer) and redirects of a spell with a single
+    target (Misdirection, Deflecting Swat). Card knowledge is the competitive role table (roles.COUNTERS and
+    REDIRECTS: scope, free alternative, cost) and its payability check (counter_castable: the seat's untapped mana,
+    a pitch card, the commander out, life); the engine's offer is the legality check. Pact of Negation only when the
+    win completes this turn or its upkeep is payable now (the competitive rule)."""
+    from ...competitive.mana import parse_cost
+    from ...competitive.roles import role_of
+    from ...competitive.specialists import counter_applies, counter_castable
+    st = getattr(ctx, "cedh", None)
+    if st is None:
+        return []
+    cat = getattr(ctx, "catalogue", None)
+    out = []
+    for c in ctx.choices:
+        if c.get("action") != "cast":
+            continue
+        cn = str(c.get("name") or "")
+        role = role_of(cn, cat)
+        if role.adviser == "counterspell":
+            if not counter_applies(ctx, cn, item):
+                continue
+        elif role.adviser == "redirect":
+            if role.get("body") or len(item.get("targets") or []) != 1:
+                continue                    # Spellskite's cast is a body; a redirect needs a single-target spell
+        else:
+            continue
+        ok, how = counter_castable(ctx, st, cn)
+        if not ok:
+            continue
+        if how == "pact" and not win_this_turn and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))):
+            continue
+        cost = float(parse_cost(role.get("cost", "")).total) if how == "mana" else 0.0
+        out.append((_HOW_ORDER.get(how, 9), cost, cn, c, how))
+    out.sort(key=lambda t: (t[0], t[1], t[2]))
+    return [(c, cn, how) for _o, _cost, cn, c, how in out]
+
+
+def held_answers(view: Any) -> list[str]:
+    return sorted({h.name for h in view.hand if h.name in COUNTERS or h.name in ENGINE_ANSWERS
+                   or h.name in COMMANDER_FREE or h.name in COMBAT_ANSWERS})
+
+
+def mana_answers(view: Any) -> list[str]:
+    """Held answers that need mana now: those conserve keeps mana up for. Free ones (Pact, a commander-free card with
+    our commander out, Force of Will with another blue card to pitch) need none."""
+    names = [h.name for h in view.hand]
+    commander_out = any(p.is_commander for p in view.me.battlefield) or any(
+        p.name in (view.me.commanders or []) for p in view.me.battlefield)
+    out = []
+    for n in held_answers(view):
+        if n in FREE_ANSWERS or (n in COMMANDER_FREE and commander_out):
+            return []                 # a free answer is held: no mana needs keeping
+        if n == "Force of Will" and sum(1 for x in names if x != n and _blue(x, view)) >= 1:
+            return []
+        if n in COUNTERS:
+            out.append(n)
+    return out
+
+
+def _blue(name: str, view: Any) -> bool:
+    for h in view.hand:
+        if h.name == name:
+            return "U" in str(h.mana_cost or "")
+    return False
+
+
+# what a recommendation is for (the controller's record)
+STOP, DISRUPT, AIM = "stop a win", "disrupt", "aim an answer"
+
+
+class Answers:
+    """The part's answers; ``self.rec`` is Interaction's."""
+
+    def stop_win(self, ctx: Context) -> list[Recommendation]:
+        """Stop a win: counter the opposing spell on the stack that wins or completes a known line (level 2: above
+        the staple layer's reservation of the counter for our own line). Pact of Negation last: its upkeep cost
+        loses us the game unless paid. With an opposing engine assembled on the battlefield (Kinnan and Basalt
+        Monolith), bounce or remove a piece."""
+        st = getattr(ctx, "csi_strategy", None)
+        if st is None or st.name not in ("disrupt", "conserve"):
+            return self.stop_combo(ctx)
+        cat = getattr(ctx, "catalogue", None)
+        out: list[Recommendation] = []
+        if st.name == "disrupt" and st.expert == "combat":
+            return self.stop_combat(ctx, st)
+        if st.name == "disrupt":
+            t = st.threats[0]
+            ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
+                             and can_counter(_name(c), t.target, cat)),
+                            key=lambda c: (_name(c) == "Pact of Negation", _name(c) == "Force of Will", _name(c)))
+            for i, c in enumerate(ranked):
+                out.append(self.rec({"choice": choice_key(c)}, 500.0 - i, f"stop a win: {t.opponent}'s {t.why}: counter "
+                                    f"{t.target} with {_name(c)}", purpose=STOP, csi_level=2, target=t.target))
+            if out:
+                ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, t.target)
+                return out
+            return self.stop_combo(ctx)
+        shield = next((t for t in st.threats if t.why.startswith("shield:") and t.score >= 0.8), None)
+        if shield is not None and str(ctx.view.active_player or "") != shield.opponent:
+            # bounce or remove the shield now: on its owner's turn nothing of ours can be cast
+            for c in ctx.choices:
+                if c.get("action") in ("cast", "activate") and (_name(c) in ENGINE_ANSWERS
+                                                                or _name(c) in COMBAT_ANSWERS):
+                    ctx.memory.__dict__["csi_shield_target"] = (ctx.view.turn, shield.opponent, shield.target)
+                    out.append(self.rec({"choice": choice_key(c)}, 380.0, f"disrupt: {shield.opponent}'s {shield.why}: "
+                                        f"{_name(c)} at {shield.target} before their turn", purpose=STOP, csi_level=2))
+                    break
+            if out:
+                return out
+        engine = next((t for t in st.threats if t.score >= 1.0 and not t.on_stack), None)
+        if engine is not None:
+            for c in ctx.choices:
+                if c.get("action") in ("cast", "activate") and _name(c) in ENGINE_ANSWERS:
+                    ctx.memory.__dict__["csi_engine_target"] = (ctx.view.turn, engine.opponent, engine.why)
+                    out.append(self.rec({"choice": choice_key(c)}, 400.0, f"stop a win: {engine.opponent}'s {engine.why}: "
+                                        f"{_name(c)} at a piece", purpose=STOP, csi_level=2))
+                    break
+        return out
+
+    def stop_combat(self, ctx: Context, st) -> list[Recommendation]:
+        """Combat lethal at us: cast or activate an answer to a creature (Chain of Vapor, Snapback, Otawara, Pongify,
+        Dismember, Cyclonic Rift ...), level 2, aimed (by stop_target) at the biggest attacker. Cast once the
+        attack is declared where we can (the attacker leaves combat); before combat only when the threat is the
+        board (0.9)."""
+        t = st.threats[0]
+        if t.score < 1.0 and not ctx.view.precombat:
+            return []
+        out = []
+        for c in ctx.choices:
+            if c.get("action") in ("cast", "activate") and _name(c) in COMBAT_ANSWERS:
+                ctx.memory.__dict__["csi_combat_target"] = (ctx.view.turn, t.opponent)
+                out.append(self.rec({"choice": choice_key(c)}, 400.0 - len(out), f"stop a win: {t.opponent}'s {t.why}: "
+                                    f"{_name(c)} at {t.target}", purpose=STOP, csi_level=2))
+        return out
+
+    def stop_combo(self, ctx: Context) -> list[Recommendation]:
+        """Counter an opposing spell that completes a visible combination (interaction.py). Level 2: it overrides
+        the staple layer's reservation of the counter for our own line and the guard on pitching a combo piece."""
+        found = opposing_combo_on_stack(ctx.view)
+        if not found:
+            return []
+        spell, owner, lid = found
+        cat = getattr(ctx, "catalogue", None)
+        out = []
+        for c in ctx.choices:
+            n = _name(c)
+            if n in COUNTERS and can_counter(n, spell, cat):
+                out.append(self.rec({"choice": choice_key(c)}, 500.0 - len(out),
+                                    f"stop {owner}'s {lid}: counter {spell} with {n}", purpose=STOP, csi_level=2, target=spell))
+        if out:
+            ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, spell)
+        return out
+
+    # how much a card helps an opponent's win when it reaches their hand (an opponent's Intuition makes us choose)
+    TUTORS = frozenset({"Demonic Tutor", "Vampiric Tutor", "Imperial Seal", "Diabolic Intent", "Mystical Tutor",
+                        "Gamble", "Intuition", "Gifts Ungiven", "Beseech the Mirror", "Tainted Pact", "Wishclaw Talisman",
+                        "Green Sun's Zenith", "Chord of Calling", "Eladamri's Call", "Worldly Tutor", "Enlightened Tutor"})
+
+    def danger(self, name: str) -> int:
+        if name == ORACLE:
+            return 10
+        if name in LIBRARY_EXILERS or name in ("Underworld Breach", "Brain Freeze"):
+            return 9
+        if name in SHIELDS or any(name in pc for _i, pc, _o in combo_lines()):
+            return 8
+        if name in self.TUTORS or name == "Lion's Eye Diamond":
+            return 6
+        if name in COUNTERS:
+            return 5
+        return 1
+
+    def opp_choice(self, ctx: Context) -> list[Recommendation]:
+        """An opponent's Intuition on the stack makes us choose the card that goes to their hand: hand over the least
+        dangerous one (Joe's human pod game 2, 17 Dec 21:30: Sisay handed over Voice of Victory, which then shielded
+        Joe's Oracle win, out of Diabolic Intent, Into the Flood Maw and Voice of Victory)."""
+        stack = ctx.view.stack or []
+        if not any(str(it.get("name")) == "Intuition" and not _ours_item(ctx, it) for it in stack):
+            return []
+        cards = [c for c in ctx.choices if _name(c)]
+        if len(cards) < 2:
+            return []
+        c = min(cards, key=lambda c: (self.danger(_name(c)), _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 650.0, f"disrupt: give {_name(c)} to the Intuition's caster (least "
+                         f"dangerous of {', '.join(sorted(_name(x) for x in cards))})", purpose=DISRUPT, csi_level=2)]
+
+    # -- targets ----------------------------------------------------------------------------------------
+    def answer_target(self, ctx: Context) -> list[Recommendation]:
+        """The target of an answer cast for a stack object (note_answer): that object (tr-r02 g01-3c87
+        row 323: Sink into Stupor cast at Commandeer took Kinnan, Bonder Prodigy, a battlefield permanent, from the
+        reference's danger ranking). Every pilot (csi-001 and csi-001-basic), counters, bounce-as-counter and theft
+        alike. A redirect (Misdirection, Deflecting Swat) takes the spell first, then, at its resolution prompt, a new
+        target that is neither ours nor that spell's old one. A choice another answer of ours already covers is left
+        to counter_target."""
+        mem = ctx.memory.__dict__.get("csi_answer_intent")
+        if not mem or mem.get("turn") != ctx.view.turn:
+            return []
+        stack = list(ctx.view.stack or [])         # top last
+        top = next((it for it in reversed(stack) if _ours_item(ctx, it) and str(it.get("name")) == mem["card"]), None)
+        if top is None:
+            return []
+        mine = {str(p.id) for p in ctx.view.me.battlefield}
+        tname = mem["target"]
+        if not top.get("targets") and not mem.get("picked"):
+            covered = {str(tg.get("id")) for it in stack if it is not top and _ours_item(ctx, it)
+                       for tg in it.get("targets") or []}
+            cands = [c for c in ctx.choices if _name(c) == tname and str(choice_key(c)) not in covered
+                     and str(choice_key(c)) not in mine]
+            if not cands:
+                return []
+            # the stack object over a permanent of the same name (a spell is offered as 'card' or 'spell')
+            c = min(cands, key=lambda c: (c.get("target_type") == "permanent", ctx.choices.index(c)))
+            mem["picked"] = True
+            return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']} at {tname}: the stack object it was "
+                             "cast for", purpose=AIM, csi_level=2)]
+        if mem.get("redirect") and mem.get("picked"):
+            # the redirect's new target: never ours, never the old target (our spell), an opponent's object first
+            ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
+            cands = [c for c in ctx.choices if str(choice_key(c)) not in mine and _name(c) not in ours
+                     and _name(c) != tname and not str(_name(c)).endswith("(you)") and _name(c) != ctx.view.me.name]
+            if not cands:
+                return []
+            c = cands[0]
+            return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (not ours)",
+                             purpose=AIM, csi_level=2)]
+        return []
+
+    def stop_target(self, ctx: Context) -> list[Recommendation]:
+        """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:
+        either stops the loop, and the artifact costs them a recast)."""
+        aim = self.counter_target(ctx) or self.combat_target(ctx) or self.shield_target(ctx)
+        if aim:
+            return aim
+        mem = ctx.memory.__dict__.get("csi_engine_target")
+        if not mem or mem[0] != ctx.view.turn:
+            return []
+        if not any(_ours_item(ctx, it) and str(it.get("name")) in ENGINE_ANSWERS for it in ctx.view.stack or []):
+            return []
+        opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
+        if opp is None:
+            return []
+        theirs = {str(p.id): p for p in opp.battlefield}
+        lid = mem[2].split()[0]
+        pieces = next((pc for i, pc, _o in combo_lines() if i == lid), ())
+        cands = [c for c in ctx.choices if str(choice_key(c)) in theirs and _name(c) in pieces]
+        if not cands:
+            return []
+        c = min(cands, key=lambda c: (not theirs[str(choice_key(c))].is_land,
+                                      "Creature" in card_types(_name(c), getattr(ctx, "catalogue", None)), _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s {lid})",
+                         purpose=AIM, csi_level=2)]
+
+    def counter_target(self, ctx: Context) -> list[Recommendation]:
+        """A second counter of ours never aims at what our first already answers (pod round 4 g11-63d4, Kinnan:
+        Sisay's and RogThras's Pacts of Negation both over our Basalt Monolith; Dispel took one, then our Pact of
+        Negation took the same one, by name, and the other countered the Monolith). With a counter of ours awaiting
+        its target and another of ours already on a stack object, aim at an opposing object of the same name over
+        one of ours that nothing of ours covers yet."""
+        stack = list(ctx.view.stack or [])         # top last
+        if len(stack) < 2:
+            return []
+        top = stack[-1]
+        if not _ours_item(ctx, top) or str(top.get("name")) not in COUNTERS or top.get("targets"):
+            return []
+        covered = {str(tg.get("id")) for it in stack[:-1] if _ours_item(ctx, it) for tg in it.get("targets") or []}
+        free = [c for c in ctx.choices if str(choice_key(c)) not in covered]
+        if len(free) == len(ctx.choices):
+            return []                               # nothing of ours is answered yet: the other rules aim
+        ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
+        threats = [it for it in stack[:-1] if not _ours_item(ctx, it) and not it.get("ability_text")
+                   and any(str(tg.get("name")) in ours for tg in it.get("targets") or [])]
+        names = {str(it.get("name")) for it in threats}
+        pick = [c for c in free if _name(c) in names]
+        if not pick:
+            return []
+        c = pick[0]
+        return [self.rec({"choice": choice_key(c)}, 700.0, f"aim at the {_name(c)} our other counter does not "
+                         f"cover yet", purpose=AIM, csi_level=2)]
+
+    def combat_target(self, ctx: Context) -> list[Recommendation]:
+        """Our creature answer's target: the opponent's biggest creature, attacking ones first."""
+        mem = ctx.memory.__dict__.get("csi_combat_target")
+        if not mem or mem[0] != ctx.view.turn:
+            return []
+        if not any(_ours_item(ctx, it) and str(it.get("name")) in COMBAT_ANSWERS for it in ctx.view.stack or []):
+            return []
+        opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
+        if opp is None:
+            return []
+        theirs = {str(p.id): p for p in opp.battlefield if p.is_creature}
+        attackers = {str(a.get("id")) for g in (ctx.view.combat or []) for a in g.get("attackers") or []}
+        cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
+        if not cands:
+            return []
+        c = max(cands, key=lambda c: (str(choice_key(c)) in attackers, _power(theirs[str(choice_key(c))]),
+                                      _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s attack)",
+                         purpose=AIM, csi_level=2)]
+
+    def shield_target(self, ctx: Context) -> list[Recommendation]:
+        """Our answer's target: the opponent's shield (Voice of Victory, Grand Abolisher) the strategy named."""
+        mem = ctx.memory.__dict__.get("csi_shield_target")
+        if not mem or mem[0] != ctx.view.turn:
+            return []
+        answers = set(ENGINE_ANSWERS) | set(COMBAT_ANSWERS)
+        if not any(_ours_item(ctx, it) and str(it.get("name")) in answers for it in ctx.view.stack or []):
+            return []
+        opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
+        if opp is None:
+            return []
+        theirs = {str(p.id) for p in opp.battlefield if p.name == mem[2]}
+        cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
+        if not cands:
+            return []
+        return [self.rec({"choice": choice_key(cands[0])}, 600.0, f"disrupt: hit {mem[2]} ({mem[1]}'s shield)",
+                         purpose=AIM, csi_level=2)]
+
+    def lock_target(self, ctx: Context) -> list[Recommendation]:
+        """Our removal or bounce aimed at an opposing artifact lock (Collector Ouphe, Null Rod, Stony Silence): with it
+        in play our rocks, Lotus Petal, Lion's Eye Diamond and Kinnan's monoliths make nothing (pod round 1 g06: Pongify
+        took RogThras's Thrasios while Collector Ouphe held Kinnan's Basalt Monolith win off for three turns)."""
+        from ..state import ARTIFACT_LOCKS
+        stack = ctx.view.stack or []
+        top = next((it for it in stack if _ours_item(ctx, it) and not it.get("ability_text")), None)
+        if top is None:
+            return []
+        rules = " ".join(str(r) for r in (((getattr(ctx, "catalogue", None) or {}).get(str(top.get("name"))) or {})
+                                          .get("rules") or [])).lower()
+        if not any(w in rules for w in ("destroy target", "exile target", "return target", "destroy up to")):
+            return []
+        mine = {str(p.id) for p in ctx.view.me.battlefield}
+        locks = [c for c in ctx.choices if _name(c) in ARTIFACT_LOCKS and str(choice_key(c)) not in mine]
+        if not locks:
+            return []
+        c = locks[0]
+        return [self.rec({"choice": choice_key(c)}, 600.0, f"{top.get('name')} at {_name(c)}: it stops our artifacts' "
+                         "mana", purpose=AIM, csi_level=2)]
+
+    def note_answer(self, ctx: Context, verdict) -> None:
+        """A counter, bounce-as-counter, theft or redirect cast while an opposing spell is on the stack: remember the
+        stack object it was cast for, so its target prompt(s) choose that object (tr-r02 g01-3c87 row 323: Sink into
+        Stupor was cast to 'counter Commandeer (danger 9.0)', and the target prompt that followed took Kinnan, Bonder
+        Prodigy, the reference's most dangerous permanent). The object is the one the deciding recommendation names
+        (a 'target' feature: the stack specialist, the protect / stop-win experts), else the defended threat, else
+        the topmost opposing spell the card can answer. Seat-visible stack only; kept for this turn."""
+        from ...competitive.roles import role_of
+        from ...competitive.specialists import counter_applies
+        mem = ctx.memory.__dict__
+        ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
+        if ch is None or ch.get("action") != "cast":
+            return
+        card = str(ch.get("name") or "")
+        role = role_of(card, ctx.catalogue)
+        if role.adviser not in ("counterspell", "redirect"):
+            return
+        stack = list(ctx.view.stack or [])          # top last
+        theirs = [it for it in stack if not _ours_item(ctx, it)]
+        if not theirs:
+            return
+        named = [str(c.get("features", {}).get("target")) for c in verdict.contributions
+                 if isinstance(c.get("features"), dict) and c["features"].get("target")]
+        d = mem.get("csi_defend")
+        if d and d[0] == ctx.view.turn:
+            named.append(str(d[2].get("name")))
+        for key in ("csi_counter_target",):
+            m = mem.get(key)
+            if m and m[0] == ctx.view.turn:
+                named.append(str(m[1]))
+        m = (mem.get("cedh_counter_target") or {}).get(ctx.view.turn)
+        if m:
+            named.append(str(m))
+        target = None
+        for n in named:
+            target = next((it for it in reversed(theirs) if str(it.get("name")) == n), None)
+            if target is not None:
+                break
+        if target is None and not named:
+            redirect = role.adviser == "redirect"
+            target = next((it for it in reversed(theirs) if (len(it.get("targets") or []) == 1 if redirect
+                                                             else counter_applies(ctx, card, it))), None)
+        if target is None:
+            mem.pop("csi_answer_intent", None)
+            return
+        mem["csi_answer_intent"] = {"turn": ctx.view.turn, "card": card, "target": str(target.get("name")),
+                                    "redirect": role.adviser == "redirect", "picked": False}

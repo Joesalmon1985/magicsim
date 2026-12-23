@@ -29,6 +29,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .model import ORACLE, Act, AState, apply
+from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
 # the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
 SCRIPTABLE = ("land", "cast", "crack", "escape", "fetch", "flashback")
@@ -151,29 +152,6 @@ class Move:
     fallback: str = ""                  # defend: the abandon reason if no answer can be cast
 
 
-# opposing permanents whose abilities on the stack do interfere with a plan (a trigger or ability from any other
-# permanent, Mystic Remora, Rhystic Study, The Queen of Dale ..., only taxes or draws: the plan waits for it)
-DISRUPTIVE_ABILITIES = frozenset({"Ranger-Captain of Eos", "Spellskite", "Orcish Bowmasters"})
-
-
-def _harmless_trigger(it: dict, opp_permanents: frozenset[str], players: frozenset[str] = frozenset()) -> bool:
-    """An opponent's triggered or activated ability that cannot stop our line: a tax or draw trigger (Rhystic Study,
-    Mystic Remora, Esper Sentinel ...). Abilities carry ability_text or source_card in the live engine (pod round 3:
-    every Rhystic Study trigger did, and still dropped the plan); a nameless trigger is recognised by its source on
-    an opponent's battlefield. Not harmless: a known disruptive source, or an ability that targets anything but a
-    player (Spellskite's redirect, a counter of an ability, a bounce of our permanent)."""
-    name = str(it.get("source_card") or it.get("name"))
-    is_ability = it.get("ability_text") is not None or it.get("source_card") is not None or name in opp_permanents
-    if not is_ability or name in DISRUPTIVE_ABILITIES:
-        return False
-    for tg in it.get("targets") or []:
-        n = str(tg.get("name") or "")
-        # its controller's own permanent (Emiel's counter on Sisay's token; tr-r05 g06-4db9 rows 163, 235)
-        if not (n.endswith("(you)") or n in players or n.endswith(f"({it.get('owner')}'s)")):
-            return False
-    return True
-
-
 def _defence(plan: TurnPlan, stack: list[dict], ours: list[dict], threats: list[dict]):
     """A victory plan's spell on the stack with opposing spells aimed at it (tr-r02 g04-2cec: Flare of Denial on
     our Green Sun's Zenith for Thrasios; g01-3c87: Commandeer on our Basalt Monolith; the plan was abandoned with
@@ -185,44 +163,7 @@ def _defence(plan: TurnPlan, stack: list[dict], ours: list[dict], threats: list[
     if plan.kind != "victory" or not threats:
         return None
     issued = {st.act.card for st in plan.steps[:plan.idx] if st.act.kind in ("cast", "escape", "flashback")}
-    return _defence_of(issued, stack, ours, threats)
-
-
-def win_spell_defence(stack: list[dict], me: str, issued: set[str], opp_permanents: frozenset[str] = frozenset(),
-                      players: frozenset[str] = frozenset()):
-    """_defence for a win step cast outside a turn plan (the Kinnan loop executor's Finale of Devastation, tr-r01
-    g01-997c row 854: An Offer You Can't Refuse on it with Pact of Negation and Sink into Stupor offered, and the
-    pilot passed). `issued`: the names of our spells cast this turn as a win step; stack top last."""
-    ours = [it for it in stack if (it.get("controller") or it.get("owner")) in (None, me)]
-    theirs = [it for it in stack if not any(it is o for o in ours)]
-    threats = [it for it in theirs if not _harmless_trigger(it, opp_permanents, players)]
-    if not threats:
-        return None
-    return _defence_of(issued, stack, ours, threats)
-
-
-def _defence_of(issued: set[str], stack: list[dict], ours: list[dict], threats: list[dict]):
-    from .interaction import names_target
-    mine = {id(it) for it in ours}
-    pos = [i for i, it in enumerate(stack) if id(it) in mine and not it.get("ability_text")
-           and str(it.get("name")) in issued]
-    if not pos:
-        return None
-    guarded = [str(it.get("name")) for i, it in enumerate(stack) if i >= min(pos) and id(it) in mine
-               and not it.get("ability_text")]
-    idx = {id(it): i for i, it in enumerate(stack)}
-    open_ = []
-    for it in threats:
-        if not any(names_target(it, n) for n in guarded):
-            return None
-        i = idx.get(id(it), -1)
-        if not any(j > i and id(stack[j]) in mine and names_target(stack[j], str(it.get("name")))
-                   for j in range(len(stack))):
-            open_.append(it)
-    if not open_:
-        return "covered", threats[-1], ""
-    t = max(open_, key=lambda it: idx.get(id(it), -1))   # the topmost resolves first
-    return "open", t, next(n for n in guarded if names_target(t, n))
+    return defence_of(issued, stack, ours, threats)
 
 
 def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict], me: str, catalogue: Any,

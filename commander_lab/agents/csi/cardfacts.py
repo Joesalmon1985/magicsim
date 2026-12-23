@@ -1,0 +1,75 @@
+"""Facts about cards that more than one part reads: what each answer can hit, the shields, the known combinations.
+
+Data and look-ups only. The winning and developing modules read them (to leave an answer in hand uncast in a goldfish game, or to
+know their own finisher), and so does csi/interact/; nothing here weighs an opponent or chooses a play.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+_LINES = Path(__file__).resolve().parents[3] / "data" / "cedh" / "lines.toml"
+
+ORACLE = "Thassa's Oracle"
+LIBRARY_EXILERS = ("Demonic Consultation", "Tainted Pact")
+# bounce and removal that stop an assembled engine (Kinnan + Basalt Monolith, a Breach loop's artifact)
+ENGINE_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Boseiju, Who Endures",
+                  "Abrupt Decay", "Assassin's Trophy", "Nature's Claim")
+# answers castable without mana in the right conditions: conserving mana does not help them
+FREE_ANSWERS = ("Pact of Negation", "Force of Negation", "Mental Misstep", "Mindbreak Trap")
+COMMANDER_FREE = ("Fierce Guardianship", "Deflecting Swat")
+# "opponents can't cast spells during your turn" permanents: with one in play our counters are dead on its owner's
+# turn (Joe's human pod game 17 Dec 21:20: Voice of Victory, then Thassa's Oracle and Consultation through Blue Farm's
+# Force of Negation). It is answered before its owner's turn, when it can still be answered
+SHIELDS = frozenset({"Voice of Victory", "Grand Abolisher", "Myrel, Shield of Argive", "Dosan the Falling Leaf"})
+# answers to a creature (pod round 1: most losses were combat: an 18-creature Kinnan swing, RogThras's squirrels)
+COMBAT_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclonic Rift", "Pongify", "Dismember",
+                  "Abrupt Decay", "Assassin's Trophy", "Swords to Plowshares", "Path to Exile", "Rapid Hybridization")
+# one-turn protection SPELLS (a shield for the turn it is cast, not a permanent like SHIELDS): cast before an all-in win
+# so no response comes (bf9e BlueFarm2 T6, 19 Dec: Underworld Breach cast with Silence in hand, Pact of Negation on it).
+# Silence: opponents can't cast spells this turn. Veil of Summer: our spells can't be countered by blue or black
+# spells (the colours of every free counter in the pod lists). Deafening Silence only limits spells: not a shield
+PROTECT_SPELLS = frozenset({"Silence", "Veil of Summer"})
+ALL_IN_LINES = ("oracle", "consultation", "pact", "tainted")      # a failed attempt exiles the library: no retry
+# counter: which spells it can target (by card type; "any" = every spell; "mv1" = mana value 1; "blue" = blue spell)
+COUNTERS: dict[str, tuple[str, ...]] = {
+    "Force of Will": ("any",), "Pact of Negation": ("any",), "Mindbreak Trap": ("any",),
+    "Force of Negation": ("noncreature",), "Fierce Guardianship": ("noncreature",),
+    "Swan Song": ("Instant", "Sorcery", "Enchantment"), "Flusterstorm": ("Instant", "Sorcery"),
+    "Dispel": ("Instant",), "Mental Misstep": ("mv1",), "Red Elemental Blast": ("blue",),
+    "An Offer You Can't Refuse": ("noncreature",), "Mana Drain": ("any",), "Counterspell": ("any",),
+}
+
+
+@lru_cache(maxsize=1)
+def combo_lines() -> tuple[tuple[str, tuple[str, ...], str], ...]:
+    with _LINES.open("rb") as f:
+        data = tomllib.load(f)
+    out = []
+    for line in data.get("lines", []):
+        if line.get("outcome") in ("win", "engine"):
+            out.append((str(line["id"]), tuple(line.get("pieces", [])), str(line.get("outcome"))))
+    return tuple(out)
+
+
+def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
+    kinds = COUNTERS.get(counter)
+    if not kinds:
+        return False
+    card = catalogue.get(spell) if catalogue is not None else None
+    types = set((card or {}).get("types") or [])
+    for k in kinds:
+        if k == "any":
+            return True
+        if k == "noncreature" and "Creature" not in types:
+            return True
+        if k == "mv1" and int((card or {}).get("mana_value") or 0) == 1:
+            return True
+        if k == "blue" and "U" in ((card or {}).get("color_identity") or []):
+            return True
+        if k in types:
+            return True
+    return False

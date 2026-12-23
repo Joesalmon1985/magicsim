@@ -70,9 +70,8 @@ ACTIONS = ("cast", "activate")
 @lru_cache(maxsize=1)
 def interaction_cards() -> frozenset[str]:
     from ..staple import build_registry
-    from .interaction import COUNTERS
+    from .cardfacts import COMBAT_ANSWERS, COUNTERS, ENGINE_ANSWERS
     from .knowledge import table
-    from .strategy import COMBAT_ANSWERS, ENGINE_ANSWERS
     names: set[str] = set(SUPPLEMENT) | set(COUNTERS) | set(COMBAT_ANSWERS) | set(ENGINE_ANSWERS)
     reg = build_registry()
     for n in reg.names():
@@ -86,7 +85,7 @@ def interaction_cards() -> frozenset[str]:
 
 
 def shield_cards() -> frozenset[str]:
-    from .strategy import PROTECT_SPELLS, SHIELDS
+    from .cardfacts import PROTECT_SPELLS, SHIELDS
     return frozenset(SHIELDS) | frozenset(PROTECT_SPELLS)      # Veil of Summer was cast 'for card advantage' (tr-r09 e53f)
 
 

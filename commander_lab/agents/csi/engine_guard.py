@@ -9,7 +9,7 @@ The rule, shared by every deck: a creature that is an engine or a win-line piece
 creature of the defender that could block it, untapped, can kill it (deathtouch, or the blockers that may block it
 together deal its toughness in damage: a double block counts), unless
 
-  * the attack is lethal for the table (strategy.table_lethal over the creatures the prompt offers: an assignment
+  * the attack is lethal for the table (combat.table_lethal over the creatures the prompt offers: an assignment
     that kills every living opponent after blocks), or
   * the piece has indestructible, or no opponent's blocker can block it (flying, shadow, can't be blocked), or
   * the deck's own plan has retired the piece as an engine (``retired``: Sisay once Mount Doom and the Derevi/Emiel
@@ -101,7 +101,7 @@ def guard_on(spec: Any, ctx: Context) -> bool:
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     from ..generalist.combat import fighter_from, plan_attack
     from ..generalist.specialists import PASS, AttackSpecialist
-    from . import strategy
+    from . import combat
     view = ctx.view
     if ctx.kind != "attackers" or not view.my_turn or not guard_on(spec, ctx):
         return []
@@ -138,7 +138,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         defenders = dict(full.defender_by_attacker)
         lethal_plan, planned = bool(full.lethal), False
     risky = {i for i in pieces if i in order and can_kill(ctx, pieces[i], defenders.get(i))}
-    if not risky or (lethal_plan and risky <= set(full.attackers)) or strategy.table_lethal(view, keys):
+    if not risky or (lethal_plan and risky <= set(full.attackers)) or combat.table_lethal(view, keys):
         return []
     allx = not planned and set(order) == keys and len(set(defenders.values())) == 1 and len(keys) > 1
     ref = [{"attackers": "all" if allx else ",".join(order)}]

@@ -1965,7 +1965,7 @@ def protect_step(b: Board, plan: Plan) -> Step | None:
     eline = plan.line or engine_line(b)
     if not eline or (b.locks or {}).get("deafening"):
         return None
-    from .strategy import PROTECT_SPELLS
+    from .cardfacts import PROTECT_SPELLS
     for name in sorted(PROTECT_SPELLS):
         if name not in b.hand or noncreature_ok(b, name):
             continue

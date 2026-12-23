@@ -496,3 +496,35 @@ def assign_damage(spec, ctx) -> list[Recommendation]:
     why = (f"combat damage: lethal to each blocker ({', '.join(str(a) for a in amounts)}), "
            + (f"{through_} tramples through to the player" if trample else "the rest on the first blocker"))
     return [spec.rec({"amounts": amounts}, 450.0, why, csi_level=2)]
+
+
+def our_lethal_attack(view: Any) -> tuple[str, int, int] | None:
+    """Before our combat: our untapped creatures able to attack now kill EVERY opponent still alive, so the attack
+    wins the game. Lethal across a table means each opponent takes at least its own life from attackers assigned to
+    it (an attacker attacks one player and its damage is not split), after that opponent's untapped blockers stop the
+    biggest attackers they legally can. The assignment is the lethal split allocation (the same one that
+    declares the attack), so the guard and the declaration agree. Killing only some of the opponents is not a win and
+    does not hold the turn's plays (pod round 5 review: Sisay's g15 loop would have been held for an attack on
+    RogThras with Kinnan at 34; scenario runs selvala-s2/-s3: "16 through against life 15" summed three lives of 5,
+    the split killed two and the third survived). (opponents, damage assigned, total life) or None."""
+    if not getattr(view, "my_turn", False) or not getattr(view, "precombat", False):
+        return None
+    return table_lethal(view)
+
+
+def table_lethal(view: Any, only: set[str] | None = None) -> tuple[str, int, int] | None:
+    """The phase-free core of our_lethal_attack: ``only`` (permanent ids) restricts the attackers to the ones the
+    declare-attackers prompt offers; None takes every untapped creature able to attack."""
+    ready = [p for p in view.me.battlefield if getattr(p, "is_creature", False) and not p.tapped
+             and "defender" not in getattr(p, "keywords", set())
+             and (not getattr(p, "summoning_sick", False) or "haste" in getattr(p, "keywords", set()))
+             and _dmg(p) > 0 and (only is None or str(p.id) in only)]
+    alive = [o for o in view.opponents if getattr(o, "alive", True) and int(getattr(o, "life", 0) or 0) > 0]
+    if not ready or not alive or len(alive) > MAX_OPPONENTS:
+        return None
+    ready.sort(key=_dmg, reverse=True)
+    alloc = _allocate(ready, tuple(sorted(alive, key=lambda o: o.life)))
+    if alloc is None:
+        return None
+    dmg = sum(_dmg(p) for o in alive for p in alloc[o.name])
+    return (", ".join(o.name for o in alive), dmg, sum(int(o.life) for o in alive))

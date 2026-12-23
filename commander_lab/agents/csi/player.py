@@ -39,6 +39,7 @@ from .knowledge import knowledge
 from .planner import Params, Valuer
 from .resources import own_haste
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
+from .interact import Interaction
 from .strategy import choose as choose_strategy
 from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
@@ -104,6 +105,7 @@ class CsiPlayer(CompetitivePlayer):
         self._override_params()
         self.csi_params = Params.from_config(self._param)
         self.csi = CsiSpecialist(self._param)
+        self.csi.interact = Interaction(self)
         self.specialists = list(self.specialists) + [self.csi]
         from .goldfish import install_goldfish_staple
         install_goldfish_staple(self)             # M3: the goldfish configs' staple specialist (interaction off)
@@ -347,7 +349,7 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority" and plan_rec is None and not plan_event:
             plan_rec, plan_event = self._loop_wait(ctx)
         if kind == "priority" and plan_rec is None and "csi_defend" not in self.memory.__dict__:
-            self._loop_defence(ctx)
+            self.csi.interact.loop_defence(ctx)
         if self.csi_valuer is not None:
             self.csi_valuer.start_decision()
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
@@ -423,8 +425,8 @@ class CsiPlayer(CompetitivePlayer):
             from .goldfish import goldfish_channel_vetoes
             recs = recs + goldfish_channel_vetoes(self, ctx, recs, kind)
         if plan_rec is None:
-            from .card_use import card_use_vetoes       # Rain of Filth, channel lands, Pact of Negation, evoke (card_use.py)
-            recs = recs + card_use_vetoes(self, ctx, recs, kind)
+            from .card_use import card_use_vetoes       # Rain of Filth, channel lands (card_use.py); Pact, evoke (interact)
+            recs = recs + card_use_vetoes(self, ctx, recs, kind) + self.csi.interact.hold_back(ctx, recs, kind)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
@@ -451,7 +453,7 @@ class CsiPlayer(CompetitivePlayer):
             lead = next((k for k, words in (("kinnan", "Kinnan loop"), ("station", "Station loop"), ("mill", "mill loop"))
                          if verdict.lead == "csi" and words in str(verdict.reason)[:40]), None)
             self.memory.__dict__["csi_loop_lead"] = (view.turn, lead) if lead else None
-            self._note_answer_intent(ctx, verdict)
+            self.csi.interact.note_answer(ctx, verdict)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
             if ch is not None and ch.get("action") == "cast" and decided_level(verdict) == 1 and verdict.lead == "csi":
                 # a win step's cast (a plan step, the Kinnan loop's Finale ...): defended if an opponent aims at it
@@ -772,73 +774,6 @@ class CsiPlayer(CompetitivePlayer):
             nc = mem.get("csi_noncreature") or (None, 0)
             mem["csi_noncreature"] = (turn, (nc[1] if nc[0] == turn else 0) + 1)
 
-    def _loop_defence(self, ctx: Context) -> None:
-        """A win step cast this turn outside a turn plan (the Kinnan loop executor's Finale of Devastation) with an
-        opposing spell aimed at it: the same defence as a plan's (turnplan.win_spell_defence), for the protect
-        executioner. Never in goldfish mode."""
-        wc = self.memory.__dict__.get("csi_win_casts")
-        if self.goldfish or not wc or wc[0] != ctx.view.turn or not ctx.view.stack:
-            return
-        from .interaction import answer_options
-        from .turnplan import win_spell_defence
-        opp_perms = frozenset(p.name for o in ctx.view.opponents for p in o.battlefield)
-        g = win_spell_defence(list(ctx.view.stack), ctx.view.me.name, set(wc[1]), opp_perms,
-                              frozenset([ctx.view.me.name] + [o.name for o in ctx.view.opponents]))
-        if g is None or g[0] != "open":
-            return
-        opts = answer_options(ctx, g[1], True)
-        if opts:
-            self.memory.__dict__["csi_defend"] = (ctx.view.turn, g[2], dict(g[1]), [cn for _c, cn, _h in opts])
-
-    def _note_answer_intent(self, ctx: Context, verdict) -> None:
-        """A counter, bounce-as-counter, theft or redirect cast while an opposing spell is on the stack: remember the
-        stack object it was cast for, so its target prompt(s) choose that object (tr-r02 g01-3c87 row 323: Sink into
-        Stupor was cast to 'counter Commandeer (danger 9.0)', and the target prompt that followed took Kinnan, Bonder
-        Prodigy, the reference's most dangerous permanent). The object is the one the deciding recommendation names
-        (a 'target' feature: the stack specialist, the protect / stop-win experts), else the defended threat, else
-        the topmost opposing spell the card can answer. Seat-visible stack only; kept for this turn."""
-        from ..competitive.roles import role_of
-        from ..competitive.specialists import counter_applies
-        from .specialist import _ours_item
-        mem = self.memory.__dict__
-        ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
-        if ch is None or ch.get("action") != "cast":
-            return
-        card = str(ch.get("name") or "")
-        role = role_of(card, self.catalogue)
-        if role.adviser not in ("counterspell", "redirect"):
-            return
-        stack = list(ctx.view.stack or [])          # top last
-        theirs = [it for it in stack if not _ours_item(ctx, it)]
-        if not theirs:
-            return
-        named = [str(c.get("features", {}).get("target")) for c in verdict.contributions
-                 if isinstance(c.get("features"), dict) and c["features"].get("target")]
-        d = mem.get("csi_defend")
-        if d and d[0] == ctx.view.turn:
-            named.append(str(d[2].get("name")))
-        for key in ("csi_counter_target",):
-            m = mem.get(key)
-            if m and m[0] == ctx.view.turn:
-                named.append(str(m[1]))
-        m = (mem.get("cedh_counter_target") or {}).get(ctx.view.turn)
-        if m:
-            named.append(str(m))
-        target = None
-        for n in named:
-            target = next((it for it in reversed(theirs) if str(it.get("name")) == n), None)
-            if target is not None:
-                break
-        if target is None and not named:
-            redirect = role.adviser == "redirect"
-            target = next((it for it in reversed(theirs) if (len(it.get("targets") or []) == 1 if redirect
-                                                             else counter_applies(ctx, card, it))), None)
-        if target is None:
-            mem.pop("csi_answer_intent", None)
-            return
-        mem["csi_answer_intent"] = {"turn": ctx.view.turn, "card": card, "target": str(target.get("name")),
-                                    "redirect": role.adviser == "redirect", "picked": False}
-
     # -- the committed turn plan (turnplan.py) -----------------------------------------------------------------------
     def _plan_state(self, ctx: Context):
         return build_state(ctx, self.deck_cards, self.commander_names, tuple(self.csi_top), pool(ctx))
@@ -881,7 +816,7 @@ class CsiPlayer(CompetitivePlayer):
             return None, ""
         acts = tuple(res.acts)
         self.win_mode_note = ""
-        shielded = self._shield_first(ctx, csi, acts)
+        shielded = self.csi.interact.shield_first(ctx, csi, acts)
         if shielded is not None:
             acts, res = shielded
         plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn,
@@ -893,68 +828,6 @@ class CsiPlayer(CompetitivePlayer):
         plan.log.append(f"T{ctx.view.turn} planned {plan.objective}: " + " ; ".join(plan.labels()))
         rec, event = self._plan_execute(ctx, "priority")
         return rec, (f"planned {plan.objective}; " + event) if event else f"planned {plan.objective}"
-
-    def _shield_first(self, ctx: Context, csi: StrategicContext, acts: tuple):
-        """Speed win or protected win (Joe, 17 Dec 21:50; strategy.win_mode): with Voice of Victory or Grand
-        Abolisher castable, decide from public information whether to go now, cast the shield first (when the win
-        still verifies after it), or cast the shield and win next turn. Returns (acts, result) for a changed plan,
-        or None to go now; the mode is logged in the plan's objective and counted in csi_stats['win_mode']."""
-        from .model import Act, apply
-        from .planner import SearchResult
-        from .strategy import ALL_IN_LINES, PROTECT_SPELLS, SHIELDS, responders, win_mode
-        view = ctx.view
-        res = csi.base.win_now
-        if self.goldfish:
-            return None                       # goldfish mode: always the speed win
-        if not view.my_turn or any(p.name in SHIELDS for p in view.me.battlefield) or any(a.card in SHIELDS | PROTECT_SPELLS for a in acts):
-            return None
-        shield, after = None, None
-        for c in ctx.choices:
-            if c.get("action") != "cast" or str(c.get("name")) not in SHIELDS | PROTECT_SPELLS:
-                continue
-            first = Act("cast", str(c.get("name")))
-            s2 = apply(csi.state, first, self.catalogue)
-            if s2 is None:
-                continue
-            r2 = self.csi_valuer.win(s2)
-            if shield is None or (r2.won and r2.risk <= 0 and after is None):
-                shield = first
-            if r2.won and r2.risk <= 0:
-                shield, after = first, r2
-                break
-        if shield is None:
-            return None
-        # a one-turn spell (Silence) shields only the turn it is cast: no 'protect now, win next turn'
-        temporary = shield.card in PROTECT_SPELLS
-        # all-in: the attempt cannot be retried (Final Fortune's extra turn loses at its end; a library-exiling line)
-        seen = self.memory.__dict__.get("csi_opp_spells")
-        extra_turn = "Final Fortune" in csi.state.graveyard
-        all_in = extra_turn or any(x in str(res.won) for x in ALL_IN_LINES)
-        resp = responders(view, seen)
-        deck = self.deck or "any"
-        weights = {m: float(self._param(f"sw_{deck}_{m}", 1.0)) for m in ("speed", "protected", "wait")}
-        forced = ""
-        if after is not None and (all_in or (resp and weights["speed"] <= weights["protected"])):
-            forced = "protected"
-        mode, info = win_mode(view, str(res.won), after is not None, after is None and not temporary,
-                              seen, weights, forced)
-        modes = self.csi_stats.setdefault("win_mode", {})
-        modes[mode] = modes.get(mode, 0) + 1
-        why = ""
-        if forced:
-            why = " forced: " + ("all-in" + (" (extra turn)" if extra_turn else "") if all_in else "responders " + ",".join(resp))
-        elif after is None and mode == "speed" and (all_in or resp):
-            # the mana (or the line) cannot take the protection as well: the choice is kept and recorded
-            why = f" {shield.card} unaffordable with the line" + (" (all-in)" if all_in else "")
-            pu = self.csi_stats.setdefault("protect_unaffordable", {})
-            pu[shield.card] = pu.get(shield.card, 0) + 1
-        self.win_mode_note = f"[{mode} r={info['risk']:.2f} " + " ".join(f"{k}={v:.2f}" for k, v in info["utilities"].items()) + why + "]"
-        if mode == "protected":
-            return (shield,) + tuple(after.acts), after
-        if mode == "wait":
-            # the shield now; the win is planned afresh next turn under it
-            return (shield,), SearchResult(won=f"protection first, win next turn ({res.won})")
-        return None
 
     def _plan_development(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
         from .planner import _tutor_relevance
@@ -993,15 +866,13 @@ class CsiPlayer(CompetitivePlayer):
                              frozenset([ctx.view.me.name] + [o.name for o in ctx.view.opponents]))
             if mv.kind == "defend":
                 # an opposing spell aimed at the plan's spell: the plan is kept while an answer can be cast now, and
-                # the protect executioner (strategy.our_win_under_counter, specialist._protect_win) casts it; the
+                # the protect executioner (strategy.our_win_under_counter, interact/protect.py) casts it; the
                 # plan resumes when our spell resolves. Goldfish mode never defends (its opponents cast nothing:
                 # the plan is abandoned as before, and the goldfish veto on counters is untouched)
-                from .interaction import answer_options
-                opts = [] if self.goldfish else answer_options(ctx, mv.threat or {}, plan.kind == "victory")
-                if not opts:
+                names = self.csi.interact.castable_answers(ctx, mv.threat or {}, plan.kind == "victory")
+                if not names:
                     plan.log.append(mv.fallback)
                     return None, self._plan_abandon(mv.fallback)
-                names = [cn for _c, cn, _how in opts]
                 self.memory.__dict__["csi_defend"] = (ctx.view.turn, mv.guarded, dict(mv.threat or {}), names)
                 tp["defended"] = tp.get("defended", 0) + 1
                 plan.log.append(f"defend: {mv.reason}")
@@ -1132,8 +1003,7 @@ class CsiPlayer(CompetitivePlayer):
         cost_p = parse_cost(cost)
         if cost_p.x or cost_p.phyrexian or not cost_p.total or dict(pool(ctx)):
             return None
-        from .interaction import COUNTERS
-        from .strategy import COMBAT_ANSWERS
+        from .cardfacts import COMBAT_ANSWERS, COUNTERS
         answer = str(c.get("name") or "") in COUNTERS or str(c.get("name") or "") in COMBAT_ANSWERS
         # an answer always goes with an explicit plan: the auto-tap simulation judged the Force of Will above payable
         # (it used Mox Diamond and Loki's Scepter); the engine's auto-pay did not

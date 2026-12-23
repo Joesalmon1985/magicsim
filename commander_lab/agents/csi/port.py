@@ -1,0 +1,66 @@
+"""What the rest of the pilot may ask the interaction part, and the part that is not there.
+
+The winning and developing modules know only this file. ``NoInteraction`` answers "nothing" to every question, so the pilot
+plays its own game without an interaction part; player.py puts csi/interact's ``Interaction`` in its place.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+class NoInteraction:
+    # -- recommendations, in the places the specialist and the stack coordinator ask for them
+    def protect_win(self, ctx: Any) -> list:
+        """Answers to what is aimed at our own win."""
+        return []
+
+    def stop_win(self, ctx: Any) -> list:
+        """Answers to an opposing win: on the stack, on the board, in combat."""
+        return []
+
+    def pact_guard(self, ctx: Any) -> list:
+        """Vetoes on Pact of Negation for anything but a win."""
+        return []
+
+    def conserve(self, ctx: Any, csi: Any) -> list:
+        """Vetoes on casts that would leave a needed answer unpayable."""
+        return []
+
+    def answer_target(self, ctx: Any) -> list:
+        """The target of an answer: the stack object it was cast for."""
+        return []
+
+    def opp_choice(self, ctx: Any) -> list:
+        """What we hand an opponent who makes us choose."""
+        return []
+
+    def stop_target(self, ctx: Any) -> list:
+        """The target of an answer cast to stop a win."""
+        return []
+
+    def lock_target(self, ctx: Any) -> list:
+        """An opposing artifact lock for our removal."""
+        return []
+
+    # -- what the pilot itself asks
+    def castable_answers(self, ctx: Any, item: dict, win_this_turn: bool) -> list[str]:
+        """The answers to an opposing stack item we can cast now, best first."""
+        return []
+
+    def loop_defence(self, ctx: Any) -> None:
+        """Notes an opposing spell aimed at a win step cast outside a turn plan."""
+
+    def shield_first(self, ctx: Any, csi: Any, acts: tuple):
+        """(acts, result) of a verified win changed to put a shield first, or None: go now."""
+        return None
+
+    def hold_back(self, ctx: Any, recs: list, kind: str) -> list:
+        """Vetoes on what any part recommended."""
+        return []
+
+    def note_answer(self, ctx: Any, verdict: Any) -> None:
+        """Remembers what the answer just cast was cast for."""
+
+
+NOBODY = NoInteraction()

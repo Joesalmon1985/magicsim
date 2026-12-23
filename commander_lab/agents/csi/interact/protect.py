@@ -1,0 +1,201 @@
+"""Protecting our own win: an answer to what is aimed at it, and going now against waiting for a shield."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ...generalist.core import Context, Recommendation, choice_key
+from ..cardfacts import (ALL_IN_LINES, COUNTERS, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines)
+from ..specialist import _name, _ours_item
+from ..stackread import win_spell_defence
+from .answers import answer_options
+from .threats import answer_risk, board_threats, combat_threats, responders
+
+
+def _wins_now(spell: str, battlefield: set[str]) -> bool:
+    """Our spell wins (Thassa's Oracle; Consultation or Tainted Pact with the Oracle in play) or completes a known line
+    with the other pieces on our battlefield: worth a counter war."""
+    if spell == ORACLE or (spell in LIBRARY_EXILERS and ORACLE in battlefield):
+        return True
+    return any(spell in pc and len(pc) >= 2 and all(p in battlefield for p in pc if p != spell)
+               for _i, pc, _o in combo_lines())
+
+
+def our_win_under_counter(view: Any, choices: list[dict[str, Any]], catalogue: Any = None, defend: Any = None):
+    """(our spell, their counter, castable counters) when one of our line's spells is on the stack under an opposing
+    counterspell, else None. `defend`: the plan monitor's (turn, our spell, their stack item, castable answers) for
+    this decision: a verified-win plan's spell on the stack with an opposing spell aimed at it (stackread.defence_of).
+    Round tr-r02 g04-2cec: Flare of Denial on the plan's Green Sun's Zenith matched neither test below (a tutor is
+    no line piece, Flare is not in the counters table) and the plan was abandoned to 'conserve'."""
+    if defend and defend[0] == getattr(view, "turn", None):
+        return str(defend[1]), str((defend[2] or {}).get("name")), sorted(defend[3])
+    me = view.me.name
+    stack = list(view.stack or [])    # the pilot's view: top LAST (player.decide reverses the observation's order)
+    pieces = {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
+    bf = {p.name for p in view.me.battlefield}
+    ours = [it for it in stack if str(it.get("owner") or it.get("controller") or "") == me
+            and not it.get("ability_text") and str(it.get("name")) in pieces and _wins_now(str(it.get("name")), bf)]
+    theirs = [it for it in stack if str(it.get("owner") or it.get("controller") or "") not in ("", me)
+              and not it.get("ability_text") and str(it.get("name")) in COUNTERS]
+    if not ours:
+        return None
+    above = [it for it in theirs if stack.index(it) > stack.index(ours[-1])]
+    if not above:
+        return None
+    target = str(above[-1].get("name"))           # the top one resolves first
+    castable = sorted({str(c.get("name")) for c in choices if c.get("action") == "cast"
+                       and str(c.get("name")) in COUNTERS and can_counter(str(c.get("name")), target, catalogue)})
+    return str(ours[0].get("name")), target, castable
+
+
+# --- speed win or protected win (Joe, 17 Dec 21:50: "we have to have an AI player who can decide when it is safe to go
+# for the win without protection vs waiting until there is protection") ---
+WIN_MODES = ("speed", "protected", "wait")
+WIN_MODE_WEIGHTS = {"speed": 1.0, "protected": 1.0, "wait": 1.0}
+SHIELD_RESIDUAL = 0.15                # risk a shield leaves: abilities, a creature removal on the shield in response
+SHIELD_COST = 0.05                    # a card and its mana spent on protection
+WAIT_COST = 0.10                      # a turn given away (the hand may be broken up, a tax piece may land)
+
+
+def win_mode(view: Any, line: str, shield_with_win: bool, shield_alone: bool, seen: set | None = None,
+             weights: dict[str, float] | None = None, forced: str = "") -> tuple[str, dict[str, Any]]:
+    """Speed (go now), protected (a shield first, the win this turn) or wait (the shield now, the win next turn),
+    each valued as weight x chance the win lands - chance it is answered x what a failed attempt costs, less what
+    protection or waiting costs (waiting: the win is worth less by the opponents' clock). `line`: the verified win's line (an attempt that exiles our library and fails
+    loses the game: cost 1.0; others 0.5)."""
+    w = dict(WIN_MODE_WEIGHTS)
+    w.update(weights or {})
+    r, per = answer_risk(view, seen)
+    cost = 1.0 if any(x in line for x in ("oracle", "consultation", "pact", "tainted")) else 0.5
+    rp = r * SHIELD_RESIDUAL
+    clock = max([t.score for t in board_threats(view) + combat_threats(view)] or [0.0])
+    u = {"speed": w["speed"] * (1 - r) - r * cost}
+    if shield_with_win:
+        u["protected"] = w["protected"] * (1 - rp) - rp * cost - SHIELD_COST
+    if shield_alone and not shield_with_win:
+        u["wait"] = w["wait"] * (1 - rp) * (1 - 0.8 * clock) - rp * cost - WAIT_COST
+    mode = max(u, key=lambda k: (round(u[k], 6), -WIN_MODES.index(k)))
+    if forced and forced in u:
+        mode = forced             # protection first is mandatory (an all-in attempt, or responders with the weights neutral)
+    return mode, {"risk": r, "per_opponent": per, "fail_cost": cost, "clock": round(clock, 2),
+                  "utilities": {k: round(v, 3) for k, v in u.items()}}
+
+
+PROTECT = "protect our win"
+
+
+class Protection:
+    """The part's protection; ``self.rec`` is Interaction's."""
+
+    def protect_win(self, ctx: Context) -> list[Recommendation]:
+        """Protect our win: an opposing counterspell on the stack over one of our line's spells (Thassa's Oracle,
+        Consultation, Breach, Brain Freeze, Basalt Monolith ...) is countered in turn (level 2). Pact of Negation
+        last."""
+        st = getattr(ctx, "csi_strategy", None)
+        if st is not None and st.name != "protect":
+            return []                 # the selector chose another executioner (its weights)
+        d = ctx.memory.__dict__.get("csi_defend")
+        if d and d[0] == ctx.view.turn:
+            # the plan monitor kept a verified-win plan whose spell an opposing spell is aimed at (stackread;
+            # tr-r02 g04-2cec row 216: Flare of Denial on Green Sun's Zenith, Pact of Negation and Force of Negation
+            # in hand, the plan abandoned and 'conserve' cast Into the Flood Maw at Kraum). Any counter, bounce,
+            # theft or redirect the card knowledge says answers it (answers.answer_options), free ones first:
+            # the win completes this turn, so Pact of Negation's upkeep never comes. Level 2 above conserve and
+            # development; the target prompt follows the same object (answer_target)
+            threat = d[2] or {}
+            tname = str(threat.get("name"))
+            return [self.rec({"choice": choice_key(c)}, 900.0 - i, f"protect our win: {cn} ({how}) at {tname} (aimed at "
+                             f"our {d[1]}; the win resumes when it resolves)", purpose=PROTECT, csi_level=2, target=tname)
+                    for i, (c, cn, how) in enumerate(answer_options(ctx, threat, True))]
+        stack = ctx.view.stack or []
+        pieces = {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
+        ours = [it for it in stack if _ours_item(ctx, it) and not it.get("ability_text") and str(it.get("name")) in pieces]
+        theirs = [it for it in stack if not _ours_item(ctx, it) and not it.get("ability_text")
+                  and str(it.get("name")) in COUNTERS]
+        if not ours or not theirs:
+            return []
+        cat = getattr(ctx, "catalogue", None)
+        target = str(theirs[-1].get("name"))      # the topmost resolves first (stack top last)
+        ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
+                         and can_counter(_name(c), target, cat)),
+                        key=lambda c: (_name(c) == "Pact of Negation", _name(c) == "Force of Will", _name(c)))
+        return [self.rec({"choice": choice_key(c)}, 450.0 - i, f"protect our win: counter {target} over our "
+                         f"{ours[0].get('name')} with {_name(c)}", purpose=PROTECT, csi_level=2, target=target)
+                for i, c in enumerate(ranked)]
+
+    def loop_defence(self, ctx: Context) -> None:
+        """A win step cast this turn outside a turn plan (the Kinnan loop executor's Finale of Devastation) with an
+        opposing spell aimed at it: the same defence as a plan's (stackread.win_spell_defence), for the protect
+        executioner. Never in goldfish mode."""
+        wc = ctx.memory.__dict__.get("csi_win_casts")
+        if self.player.goldfish or not wc or wc[0] != ctx.view.turn or not ctx.view.stack:
+            return
+        opp_perms = frozenset(p.name for o in ctx.view.opponents for p in o.battlefield)
+        g = win_spell_defence(list(ctx.view.stack), ctx.view.me.name, set(wc[1]), opp_perms,
+                              frozenset([ctx.view.me.name] + [o.name for o in ctx.view.opponents]))
+        if g is None or g[0] != "open":
+            return
+        opts = answer_options(ctx, g[1], True)
+        if opts:
+            ctx.memory.__dict__["csi_defend"] = (ctx.view.turn, g[2], dict(g[1]), [cn for _c, cn, _h in opts])
+
+    def shield_first(self, ctx: Context, csi: Any, acts: tuple):
+        """Speed win or protected win (Joe, 17 Dec 21:50; win_mode): with Voice of Victory or Grand
+        Abolisher castable, decide from public information whether to go now, cast the shield first (when the win
+        still verifies after it), or cast the shield and win next turn. Returns (acts, result) for a changed plan,
+        or None to go now; the mode is logged in the plan's objective and counted in csi_stats['win_mode']."""
+        from ..model import Act, apply
+        from ..planner import SearchResult
+        view = ctx.view
+        res = csi.base.win_now
+        if self.player.goldfish:
+            return None                       # goldfish mode: always the speed win
+        if not view.my_turn or any(p.name in SHIELDS for p in view.me.battlefield) or any(a.card in SHIELDS | PROTECT_SPELLS for a in acts):
+            return None
+        shield, after = None, None
+        for c in ctx.choices:
+            if c.get("action") != "cast" or str(c.get("name")) not in SHIELDS | PROTECT_SPELLS:
+                continue
+            first = Act("cast", str(c.get("name")))
+            s2 = apply(csi.state, first, self.player.catalogue)
+            if s2 is None:
+                continue
+            r2 = self.player.csi_valuer.win(s2)
+            if shield is None or (r2.won and r2.risk <= 0 and after is None):
+                shield = first
+            if r2.won and r2.risk <= 0:
+                shield, after = first, r2
+                break
+        if shield is None:
+            return None
+        # a one-turn spell (Silence) shields only the turn it is cast: no 'protect now, win next turn'
+        temporary = shield.card in PROTECT_SPELLS
+        # all-in: the attempt cannot be retried (Final Fortune's extra turn loses at its end; a library-exiling line)
+        seen = ctx.memory.__dict__.get("csi_opp_spells")
+        extra_turn = "Final Fortune" in csi.state.graveyard
+        all_in = extra_turn or any(x in str(res.won) for x in ALL_IN_LINES)
+        resp = responders(view, seen)
+        deck = self.player.deck or "any"
+        weights = {m: float(self.player._param(f"sw_{deck}_{m}", 1.0)) for m in ("speed", "protected", "wait")}
+        forced = ""
+        if after is not None and (all_in or (resp and weights["speed"] <= weights["protected"])):
+            forced = "protected"
+        mode, info = win_mode(view, str(res.won), after is not None, after is None and not temporary,
+                              seen, weights, forced)
+        modes = self.player.csi_stats.setdefault("win_mode", {})
+        modes[mode] = modes.get(mode, 0) + 1
+        why = ""
+        if forced:
+            why = " forced: " + ("all-in" + (" (extra turn)" if extra_turn else "") if all_in else "responders " + ",".join(resp))
+        elif after is None and mode == "speed" and (all_in or resp):
+            # the mana (or the line) cannot take the protection as well: the choice is kept and recorded
+            why = f" {shield.card} unaffordable with the line" + (" (all-in)" if all_in else "")
+            pu = self.player.csi_stats.setdefault("protect_unaffordable", {})
+            pu[shield.card] = pu.get(shield.card, 0) + 1
+        self.player.win_mode_note = f"[{mode} r={info['risk']:.2f} " + " ".join(f"{k}={v:.2f}" for k, v in info["utilities"].items()) + why + "]"
+        if mode == "protected":
+            return (shield,) + tuple(after.acts), after
+        if mode == "wait":
+            # the shield now; the win is planned afresh next turn under it
+            return (shield,), SearchResult(won=f"protection first, win next turn ({res.won})")
+        return None
