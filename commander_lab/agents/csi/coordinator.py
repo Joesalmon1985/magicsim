@@ -364,6 +364,7 @@ class WinPlan:
         self.first = list(route.labels())       # as committed, for the record
         self.act: Any = None                    # the last action issued (win_exec.Act)
         self.act_sig: Any = None                # the position it was issued in
+        self.over: Any = None                   # the top of the stack it was issued over (stack_top); None: any other priority since
         self.live: Any = None                   # the route's live step while the engine runs towards it
         self.colours: list = []
         self.seen: set = set()
@@ -461,6 +462,12 @@ def free_target(player: Any, ctx: Any, action: dict, why: str) -> tuple[dict, st
     return (action, why) if best is None or best.action == action else (best.action, f"committed set-up: any target will do, {best.reason}")
 
 
+def stack_top(view: Any) -> tuple:
+    """What lies on top of the stack, and how deep (the view names no ids there)."""
+    st = view.stack or []
+    return (len(st), str(st[-1].get("name")), str(st[-1].get("ability_text"))) if st else ()
+
+
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
@@ -508,14 +515,22 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     if kind != "priority":
         if plan is None or plan.act is None or kind in ("attackers", "attack_target", "blockers", "mulligan"):
             return None, event, None
-        if view.stack and not any(_ours_item(ctx, it) for it in view.stack[-1:]) and not _passive(view.stack[-1]):
-            return None, event, None
+        if view.stack and not _ours_item(ctx, view.stack[-1]):
+            # an opponent's object asks as it resolves; a mana ability of ours, tapped over it, asks at once for the plan's colour
+            # (tr-r15 ia-fresh-01: Mox Amber over Ioreth's activation gave green 163 times, and the draw needed blue)
+            if win_exec.MANA_COLOUR.search(ctx.req.message or ""):
+                got = win_exec.mana_colour(ctx, plan.act, plan.colours) if plan.over == stack_top(view) else None
+                return (got[0], f"{plan.word}: {got[1]}", record()) if got is not None else (None, event, None)
+            if not _passive(view.stack[-1]):
+                return None, event, None
         got = win_exec.answer(ctx, plan.act, position(), plan.colours)
         if got is None:
             _bump(mem.setdefault("csi_win_prompts", {}), f"{kind}: {_reason(ctx.req.message)[:80]}")
             return None, event, None
         return got[0], f"{plan.word}: {got[1]}", record()
 
+    if plan is not None:
+        plan.over = None
     loops = win_loops.deck_can(player.deck_cards, player.catalogue)     # its wins are abilities: any step will do
     if not view.my_turn and not loops and not away:
         return None, event, None
@@ -639,6 +654,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     if act is None:
         return None, _end_win(ctx, plan, why or "no route is left"), None
     plan.act, plan.act_sig, plan.colours = act, sig, list(act.colours)
+    plan.over = stack_top(view)
     if act.step is not None and act.step.kind == "draw" and "each player draws" in (act.step.text or "").lower():
         sd = mem.get("csi_shared_draws") or (None, 0)
         mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)

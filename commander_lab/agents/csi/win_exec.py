@@ -43,6 +43,7 @@ class Act:
     ability: str = ""                               # text of the ability to pick when the permanent offers several
     need: int = 0                                   # colourless mana the step waits for (the engine runs until then)
     spared: frozenset = frozenset()                 # permanents the payment taps for their own mana: Springleaf Drum taps another
+    bonus: list = field(default_factory=list)       # the colours named for Kinnan's extra mana in this payment
 
 
 def _norm(s: Any) -> str:
@@ -720,6 +721,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
             if c is not None:
                 return {"choice": choice_key(c)}, "return a permanent"
         return None
+    if "type of mana" in low:
+        return mana_colour(ctx, act, colours)
     if re.search(r"mana color|color of mana|which mana to produce|choose a? ?color", low):
         want = colours.pop(0) if colours else "G"
         for c in ctx.choices:
@@ -806,7 +809,29 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
     return None
 
 
-MANA_COLOUR = re.compile(r"mana color|color of mana|which mana to produce", re.I)
+MANA_COLOUR = re.compile(r"mana color|color of mana|type of mana|which mana to produce", re.I)
+
+
+def _short_colour(ctx: Any, act: Act) -> str:
+    """The colour for Kinnan's extra mana where a source made two (Simic Signet): one the step's cost asks for and nothing else in its
+    payment makes, else "" (the choice is free, and the general rule looks at our hand). It is none of the payment's own colours: those
+    answer the sources that ask."""
+    pay = getattr(act.step, "pay", None)
+    if pay is None:
+        return ""
+    made = Counter(R.WORD_COLOUR.get(w, w) for w in pay.words) + Counter(act.bonus)
+    for s, col in pay.taps:
+        for u in s.units:
+            made[col if col in u else next(iter(u)) if len(u) == 1 else ""] += 1
+        made.subtract(Counter(sorted(p)[0] for p in s.cost.pips if len(p) == 1))
+    for p in sorted(R.parse(act.step.cost or "", act.step.x or 0).pips, key=len):
+        c = next((c for c in sorted(p) if made[c] > 0), None)
+        if c is not None:
+            made[c] -= 1
+        elif got := next((c for c in sorted(p) if any(COLOUR.get(c, "?") in _text(x) for x in ctx.choices)), None):
+            act.bonus.append(got)
+            return got
+    return ""
 
 
 def mana_colour(ctx: Any, act: Act | None, colours: list) -> tuple[dict, str] | None:
@@ -815,7 +840,12 @@ def mana_colour(ctx: Any, act: Act | None, colours: list) -> tuple[dict, str] | 
     if act is None or not ctx.choices or not MANA_COLOUR.search(ctx.req.message or ""):
         return None
     tap = getattr(act.step, "act", None) if act.step is not None else None
-    want = tap.colour if tap is not None and tap.kind == "tap" else colours.pop(0) if colours else ""
+    if tap is not None and tap.colour:
+        want = tap.colour
+    elif "type of mana" in (ctx.req.message or "").lower():
+        want = _short_colour(ctx, act)
+    else:
+        want = colours.pop(0) if colours else ""
     c = next((c for c in ctx.choices if want in COLOUR and (COLOUR[want] in _text(c) or "{" + want.lower() + "}" in _text(c))), None)
     return ({"choice": choice_key(c)}, f"colour {COLOUR[want]}") if c is not None else None
 

@@ -784,12 +784,6 @@ def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
     copied = _what_to_copy(spec, ctx)
     if copied:
         return copied
-    from . import win_exec
-    from .coordinator import win_plan
-    won = win_plan(ctx.memory)          # its executor is not asked while an opponent's ability is on top of the stack
-    colour = win_exec.mana_colour(ctx, won.act, won.colours) if won is not None else None
-    if colour is not None:
-        return [spec.rec(colour[0], 1000.0, f"kinnan dev: {won.word}: {colour[1]}", csi_level=1)]
     m = _mem(ctx)
     msg = ctx.req.message or ""
     low = msg.lower()
