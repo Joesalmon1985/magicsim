@@ -441,12 +441,22 @@ def untap_rock(rules: Iterable[Any]) -> Rock | None:
 
 def tap_bonus(rules: Iterable[Any]) -> int:
     """Mana added each time we tap a nonland permanent for mana (Kinnan)."""
+    return _tap_bonus(tuple(rules or ()))
+
+
+@_lru_cache(maxsize=4096)
+def _tap_bonus(rules: tuple) -> int:
     return sum(1 for r in rules or () if _re.search(
         r"whenever you tap a (nonland )?permanent for mana, add (one|an additional) mana", _clean(r).lower()))
 
 
 def tap_multiplier(rules: Iterable[Any]) -> int:
     """What our taps for mana are multiplied by: 3 for 'it produces three times as much', else 1."""
+    return _tap_multiplier(tuple(rules or ()))
+
+
+@_lru_cache(maxsize=4096)
+def _tap_multiplier(rules: tuple) -> int:
     for r in rules or ():
         low = _clean(r).lower()
         if _re.search(r"if you tap a permanent for mana, it produces three times as much", low):
@@ -582,9 +592,14 @@ class Tutor:
 
 def card_colours(card: dict[str, Any] | None) -> frozenset:
     """A card's colours: its mana cost's, none for devoid."""
-    if any(_clean(r).lower().startswith("devoid") for r in (card or {}).get("rules") or []):
+    return _card_colours(str((card or {}).get("mana_cost") or ""), tuple((card or {}).get("rules") or ()))
+
+
+@_lru_cache(maxsize=4096)
+def _card_colours(cost: str, rules: tuple) -> frozenset:
+    if any(_clean(r).lower().startswith("devoid") for r in rules):
         return frozenset()
-    return frozenset(c for c in "WUBRG" if _re.search(r"\{[^}]*" + c + r"[^}]*\}", str((card or {}).get("mana_cost") or "")))
+    return frozenset(c for c in "WUBRG" if _re.search(r"\{[^}]*" + c + r"[^}]*\}", cost))
 
 
 _COLOUR_NAMES = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}

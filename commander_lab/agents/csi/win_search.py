@@ -35,7 +35,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import win_deckout, win_loops
+from . import win_deckout, win_loops, work
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
 FULL_HAND = 12                  # cards in hand up to which a proof gets all of them (34 cards took 10 s and found nothing)
@@ -215,9 +215,11 @@ class Pos:
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
         self._cards: dict = {}                  # the catalogue's entries asked for so far, shared by every copy
+        self._seen: dict = {}                   # what the boards met so far make and pay (sources, pays), shared alike
         self._copied: dict = {}                 # what a clone is worth most as (best_copy), shared alike
 
     def copy(self) -> "Pos":
+        work.spend(work.BOARD)
         p = Pos.__new__(Pos)
         p.__dict__.update(self.__dict__)
         p.bf = list(self.bf)
@@ -278,20 +280,35 @@ class Pos:
                 return p
         return None
 
+    def _board(self) -> tuple:
+        """What the sources are read from, permanents by identity: a search changes one by putting another in its place."""
+        return (tuple(map(id, self.bf)), self.rock, id(self.opps), self.hate.artifacts_off, self.hate.creatures_off, id(self.cat),
+                tuple(self.ids.get(n) for n in R.HAND_GUIDES if n in self.hand))
+
     def sources(self) -> list:
         if self._src is None:
-            v = SimpleNamespace(me=SimpleNamespace(battlefield=self.bf, name=self.name), opponents=self.opps)
-            got = R.read(SimpleNamespace(view=v, catalogue=self.cat, cedh=None),
-                         exclude=[self.rock] if self.rock else (), skip=self.off)
-            m = self.multiplier
-            if m > 1:
-                got = [s if s.cost.total else replace(s, units=s.units[:len(s.units) - s.plus] * m + s.units[len(s.units) - s.plus:]) for s in got]
+            key = self._board()
+            got = self._seen.get(key)
+            if got is not None:
+                self._src = got[0]
+                return self._src
+            got = self._read(self.off)
             for n, c in R.HAND_GUIDES.items():
                 if n in self.hand and n in self.ids:
                     got.append(R.Source(id=self.ids[n], name=n, entry=self.ids[n], units=(frozenset(c),),
                                         group=self.ids[n], sac=True, rank=(9,)))
             self._src = got
+            self._seen[key] = (got, self.bf[:], self.opps)       # held, so that no other object takes over an id of the key
         return self._src
+
+    def _read(self, skip: Any) -> list:
+        """The sources of our permanents but those of ``skip``."""
+        v = SimpleNamespace(me=SimpleNamespace(battlefield=self.bf, name=self.name), opponents=self.opps)
+        got = R.read(SimpleNamespace(view=v, catalogue=self.cat, cedh=None), exclude=[self.rock] if self.rock else (), skip=skip, memo=self._seen)
+        m = self.multiplier
+        if m > 1:
+            got = [s if s.cost.total else replace(s, units=s.units[:len(s.units) - s.plus] * m + s.units[len(s.units) - s.plus:]) for s in got]
+        return got
 
     def key(self) -> tuple:
         return (tuple(sorted((p.name, p.tapped) for p in self.bf)), tuple(sorted(self.hand)),
@@ -382,6 +399,7 @@ class Pos:
 def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, commander_cost=None, goldfish: bool = False) -> Pos:
     """The position in front of the seat, from its own view only."""
     v = ctx.view
+    work.begin(v)
     mem = getattr(getattr(ctx, "memory", None), "__dict__", {})
     nc, al = mem.get("csi_noncreature") or (None, 0), mem.get("csi_casts") or (None, 0)
     p = Pos()
@@ -506,8 +524,8 @@ def _rock_mana(pos: Pos, name: str, without: tuple = ()) -> tuple[int, frozenset
     q.rock = ""
     if without:
         q.bf = [p for p in q.bf if p.name not in without]
-    pid = str(q.add(name).id)
-    got = [s for s in q.sources() if s.key == pid and not s.cost.total and not s.sac and not s.life and not s.spend]
+    new = q.add(name)
+    got = [s for s in q._read(lambda p: p is not new or q.off(p)) if not s.cost.total and not s.sac and not s.life and not s.spend]
     if not got:
         return 0, frozenset()
     n = max(s.amount for s in got)
@@ -524,6 +542,8 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
             pos.hate.spells_left < 90 or pos.hate.artifacts_off:
         return None
     key = (pos.hand, tuple((p.name, p.is_creature) for p in pos.bf))
+    if ("loop", key) in pos._seen:
+        return pos._seen["loop", key]
     if pos._loop is not None and pos._loop[0] == key:
         return pos._loop[1]
     made, asks = {}, set()
@@ -553,6 +573,7 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
                 t = (len((ca | cb) & set("GU")), ya + yb - pa - pb, a, b, ca | cb)
                 best = max(best, t, key=lambda t: t[:4]) if best else t
     pos._loop = (key, (best[2], best[3], best[4]) if best else None)
+    pos._seen["loop", key] = pos._loop[1]
     return pos._loop[1]
 
 
@@ -607,6 +628,22 @@ _KEEPS = ("", "{G}{G}", "{U}{U}", "{G}{U}", "{U}", "{G}", "{G}{G}{G}")
 def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps: Iterable[str] | None = None,
          ability: bool = False, legendary: bool = False, prefer: Iterable[str] = (), maker: bool = False,
          creature: bool = False) -> list:
+    """``_pays``, each question once: a tutor asks the same payment for every card it could find, and boards alike are met on
+    several ways. The answer is a new list of the same payments, which nobody changes."""
+    exclude, keeps, prefer = tuple(exclude), None if keeps is None else tuple(keeps), tuple(prefer)
+    src = pos.sources()
+    key = (id(src), cost, x, exclude, keeps, ability, legendary, prefer, maker, creature, pos.inf, pos.any, pos.life, frozenset(pos.pool.items()),
+           frozenset(pos.held().items()) if not creature else (), not pos.inf and any("untap_all" in roles(pos.card(n)) for n in set(pos.hand)))
+    got = pos._seen.get(key)
+    if got is None or got[1] is not src:
+        got = pos._seen[key] = (_pays(pos, cost, x=x, exclude=exclude, keeps=keeps, ability=ability, legendary=legendary, prefer=prefer,
+                                      maker=maker, creature=creature), src)
+    return list(got[0])
+
+
+def _pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps: Iterable[str] | None = None,
+          ability: bool = False, legendary: bool = False, prefer: Iterable[str] = (), maker: bool = False,
+          creature: bool = False) -> list:
     """Distinct payments of ``cost`` now: with an engine live generic mana is free and only the pips are paid from
     sources (none at all under a colour maker). Phyrexian pips may be paid with life. Mana held for creatures' abilities
     pays only for one (``creature``: the ability is a creature's)."""
@@ -1917,7 +1954,7 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
     heap: list = [(0.0, 0, pos, [], 0)]
     seen: set = set()
     n = pushed = 0
-    while heap and n < max_nodes:
+    while heap and n < max_nodes and not work.out():
         _f, _i, p, steps, h = heapq.heappop(heap)
         k = p.key()
         if k in seen:

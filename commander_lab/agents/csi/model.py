@@ -594,6 +594,26 @@ def tutor_can_find(tutor: str, card: str, catalogue: Any) -> bool:
     """Whether `tutor` can legally find `card`: its type restriction and mana-value cap (held-out g56: the
     dependency notes listed Enlightened Tutor for Demonic Consultation, a sorcery; g66 Ranger-Captain of Eos for
     Thassa's Oracle, mana value 2)."""
+    return _can_find(tutor, card, _Same(catalogue))
+
+
+class _Same:
+    """The catalogue as a part of a question: this very object (it has no hash of its own), held, so that no other takes its id."""
+    __slots__ = ("of",)
+
+    def __init__(self, of: Any) -> None:
+        self.of = of
+
+    def __hash__(self) -> int:
+        return id(self.of)
+
+    def __eq__(self, other: Any) -> bool:
+        return self.of is other.of
+
+
+@lru_cache(maxsize=1 << 14)                 # a search asks it for every card of every position
+def _can_find(tutor: str, card: str, same: _Same) -> bool:
+    catalogue = same.of
     k = knowledge(tutor)
     if k is None or k.fx not in ("tutor", "pile_tutor"):
         return False
@@ -608,16 +628,17 @@ def tutor_can_find(tutor: str, card: str, catalogue: Any) -> bool:
     return max_mv is None or card_cost(card, catalogue).total <= max_mv
 
 
+@lru_cache(maxsize=1 << 14)
+def _in_library(tutor: str, library: frozenset, same: _Same) -> tuple[str, ...]:
+    """What the tutor can find in this library, by name."""
+    return tuple(c for c in sorted(library) if _can_find(tutor, c, same))
+
+
 def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | None) -> list[Act]:
     fx = k.fx
     if fx == "tutor":
-        cands = []
-        for c in sorted(s.library):
-            if relevant is not None and c not in relevant and not (c == RECLAIM and k.params.get("kind") == "pile"):
-                continue
-            if not tutor_can_find(name, c, catalogue):
-                continue
-            cands.append(c)
+        pile = k.params.get("kind") == "pile"
+        cands = [c for c in _in_library(name, s.library, _Same(catalogue)) if relevant is None or c in relevant or c == RECLAIM and pile]
         if k.params.get("kind") == "pile":
             out = [Act("cast", name, "pile", tuple(p)) for p in piles(cands, int(k.params.get("pile", 3)))]
             if k.params.get("bin"):

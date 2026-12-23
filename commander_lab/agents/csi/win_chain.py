@@ -528,7 +528,8 @@ def fund(st: State, pips: tuple, generic: int, big: bool, must: tuple = (), busy
 # ---- the search ------------------------------------------------------------------------------------------------------
 
 class Chain:
-    def __init__(self, pos: Any, banned: Iterable[tuple] = ()) -> None:
+    def __init__(self, pos: Any, banned: Iterable[tuple] = (), info: "Info | None" = None) -> None:
+        """``info``: the board as another search from the same permanents has read it; hand and library may differ."""
         from . import win_loops as L
         self.L = L
         self.pos = pos
@@ -536,7 +537,7 @@ class Chain:
         self.lib = frozenset(pos.lib)
         self.memo: dict = {}
         s = self.start = State.__new__(State)
-        s.info = Info(pos)
+        s.info = info if info is not None else Info(pos)
         s.tapped = frozenset(str(p.id) for p in pos.bf if p.tapped)
         s.sick = frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not _hasty(p)) if not s.info.b.haste else frozenset()
         # creatures that cannot attack: haste for abilities only (Tyvar) is no help there

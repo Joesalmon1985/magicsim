@@ -42,6 +42,8 @@ from functools import lru_cache
 from itertools import product
 from typing import Any, Callable, Iterable
 
+from . import work
+
 WUBRG = "WUBRG"
 ANY = frozenset(WUBRG)
 COLOURLESS = frozenset("C")
@@ -211,7 +213,12 @@ def _types(ctx: Any, p: Any) -> list[str]:
 
 
 def restricted(p: Any) -> bool:
-    return any("can't use activated abilities" in r.lower() or "can't be activated" in r.lower() for r in _rules(p))
+    return _restricted(tuple(_rules(p)))
+
+
+@lru_cache(maxsize=4096)
+def _restricted(rules: tuple) -> bool:
+    return any("can't use activated abilities" in r.lower() or "can't be activated" in r.lower() for r in rules)
 
 
 def ouphe_out(view: Any) -> bool:
@@ -236,6 +243,7 @@ def haste_for_abilities(view: Any) -> bool:
 def own_haste(view: Any) -> None:
     """Takes "haste" from the keywords of a creature that has it only in a reminder text or gives it to others: Badgermole Cub's
     earthbend, Ragavan's dash (tr-r11b fresh-03: a sick Cub was counted as mana and the engine undid the cast twice)."""
+    work.begin(view)                    # a decision starts with this
     for p in view.me.battlefield:
         if p.is_creature and p.has("haste"):
             lines = [re.sub(r"\([^)]*\)", "", str(r)).lower() for r in p.rules or []]
@@ -325,7 +333,8 @@ def opposing_land_colours(view: Any) -> frozenset:
     return frozenset(out)
 
 
-def _life(cost: str, eff: str, rules: list[str]) -> int:
+@lru_cache(maxsize=4096)
+def _life(cost: str, eff: str, rules: tuple) -> int:
     m = re.search(r"pay (\d+) life", cost)
     n = int(m.group(1)) if m else 0
     m = re.search(r"deals (\d+) damage to you", eff)
@@ -403,9 +412,14 @@ def _spend(eff: str) -> str:
 CUB_RE = re.compile(r"whenever you tap a creature for mana, add an additional \{g\}")
 
 
+def _cubs(view: Any) -> int:
+    return sum(CUB_RE.search(" ".join(_rules(q)).lower()) is not None for q in view.me.battlefield)
+
+
 def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool | None = None,
-                 ouphe: bool | None = None, check_tap: bool = True) -> list[Source]:
+                 ouphe: bool | None = None, check_tap: bool = True, cubs: int | None = None) -> list[Source]:
     """Every mana ability of our permanent ``p`` as a Source (tapped or not; empty when it makes no usable mana)."""
+    work.spend(work.READ)
     view = ctx.view
     rules = _rules(p)
     if restricted(p):
@@ -429,7 +443,10 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
     # an ability granted to others (Cryptolith Rite's own text) is none of this permanent's, and the engine does not count it
     granted = ['"' in line and line.index('"') < line.index(":") for line in lines]
     creature = bool(getattr(p, "is_creature", False))
-    cubs = sum(CUB_RE.search(" ".join(_rules(q)).lower()) is not None for q in view.me.battlefield) if creature else 0
+    if not creature:
+        cubs = 0
+    elif cubs is None:
+        cubs = _cubs(view)
     out: list[Source] = []
     for i, line in enumerate(lines):
         cost_part, eff = line.split(":", 1)
@@ -450,7 +467,7 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
         pips = [s for s in re.findall(r"\{([^}]+)\}", cost_part) if s.upper() != "T"]
         cost = parse("".join("{" + s + "}" for s in pips))
         out.append(Source(id=str(p.id), name=p.name, entry=f"{p.id}:{i - sum(granted[:i])}" if len(lines) - sum(granted) > 1 else str(p.id),
-                          units=units, group=str(p.id), cost=cost, life=_life(cl, eff.lower(), rules),
+                          units=units, group=str(p.id), cost=cost, life=_life(cl, eff.lower(), tuple(rules)),
                           sac="sacrifice" in cl, spend=_spend(eff), prompt=prompt, extra=kinnan and not land,
                           land=land, creature=bool(getattr(p, "is_creature", False)), artifact=artifact,
                           index=i, rank=(1,) if crew else (), crew=crew, one=prompt,        # Drum: its crew last
@@ -522,23 +539,40 @@ def hand_sources(ctx: Any, exclude: Iterable[str] = ()) -> list[Source]:
             and h.name not in ex]
 
 
+@lru_cache(maxsize=4096)
+def _alone(name: str, rules: tuple) -> bool:
+    """What it makes does not depend on the other permanents (but for Kinnan, Badgermole Cub and what forbids or hastens)."""
+    return name != "Mox Opal" and not any(re.search(
+        r"for each|among|greatest|opponent|number of|tap an untapped|exiled card|x mana", line.lower()) for line in mana_lines(rules))
+
+
 def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: bool = False,
-         fetch: bool = False, skip: Callable[[Any], bool] | None = None, hand: bool = False) -> list[Source]:
+         fetch: bool = False, skip: Callable[[Any], bool] | None = None, hand: bool = False, memo: dict | None = None) -> list[Source]:
     """Our usable mana sources now: untapped permanents (``tapped``: tapped ones too, for next-turn counts), the
     facts above applied. ``exclude``: permanent ids or names left out (the permanent being paid for). ``hand``:
-    spirit guides in hand too (hand_sources)."""
+    spirit guides in hand too (hand_sources). ``memo``: a search's own: a permanent that makes the same whatever else is in play
+    is read once there."""
     view = ctx.view
     ex = {str(x) for x in exclude}
     creatures = sum(1 for q in view.me.battlefield if q.is_creature)
     kinnan = kinnan_out(view)
     ouphe = ouphe_out(view)
+    cubs = _cubs(view)
+    haste = memo is not None and haste_for_abilities(view)
     out: list[Source] = []
     for p in view.me.battlefield:
         if (p.tapped and not tapped) or str(p.id) in ex or p.name in ex:
             continue
         if skip is not None and skip(p):
             continue
-        got = perm_sources(ctx, p, creatures=creatures, kinnan=kinnan, ouphe=ouphe, check_tap=not tapped)
+        key = ("perm", id(p), kinnan, ouphe, cubs, haste, tapped)
+        kept = memo.get(key) if memo is not None else None
+        if kept is not None:
+            out += kept[0]
+            continue
+        got = perm_sources(ctx, p, creatures=creatures, kinnan=kinnan, ouphe=ouphe, check_tap=not tapped, cubs=cubs)
+        if memo is not None and not fetch and _alone(p.name, tuple(_rules(p))):
+            memo[key] = (got, p)                # ``p`` is held, so that no other object takes over its id
         if not got and fetch and not restricted(p):
             f = fetch_source(ctx, p)
             got = [f] if f is not None else []
@@ -586,13 +620,20 @@ class Payment:
 @dataclass
 class _St:
     pool: Counter                   # spendable floating mana by colour (pool and taps' surplus)
-    words: Counter                  # of which: mana that was floating before (paid with words)
+    words: Counter                  # of which: mana that was floating before (paid with words); never changed, shared by every copy
     used: set
     taps: list                      # (Source, colour)
     extras: list                    # surplus units from taps not yet spent (frozensets)
     life: int
     unb: Counter
     seq: list = field(default_factory=list)     # as the engine pays: ("word", colour), ("tap", i), ("out", i) when tap i's mana is made
+
+
+def _dup(c: Counter) -> Counter:
+    """``Counter(c)`` without its general constructor: a payment copies its pool at every choice, millions of times a decision."""
+    out = Counter.__new__(Counter)
+    dict.update(out, c)
+    return out
 
 
 def _allowed(s: Source, ability: bool, legendary: bool, creature_ability: bool) -> bool:
@@ -641,6 +682,7 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
     in order, from what is left; otherwise the next assignment is tried (None when none keeps them). ``fresh``: mana
     in the pool from taps already in the plan (spent like floating mana, but paid by those taps' entries: no words).
     ``gone``: permanents an earlier payment tapped, a crewed source's own among them."""
+    work.spend(work.PAY)
     c = parse(cost, x)
     ex = {str(e) for e in exclude}
     pref = {str(p) for p in prefer}
@@ -680,6 +722,15 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
         return (s.key not in pref and s.id not in pref, s.life > 0, s.sac, s.cost.total > 0, best,
                 len(s.units) > 1 if pip is not None else 0, s.rank, s.index)
 
+    _able: dict = {}
+
+    def able(pip: frozenset) -> list[Source]:
+        """The sources that can pay ``pip``, in the order they are tried."""
+        got = _able.get(pip)
+        if got is None:
+            got = _able[pip] = sorted((s for s in srcs if any(ok(u, pip) for u in s.units)), key=lambda s: src_key(s, pip))
+        return got
+
     def life_ok(st: _St, s: Source) -> bool:
         if not s.life or floor is None:
             return True
@@ -691,14 +742,14 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
 
     def tapped(st: _St, s: Source) -> _St:
         """``s`` tapped, nothing made yet: what it costs is paid from everything but itself."""
-        st2 = _St(Counter(st.pool), Counter(st.words), set(st.used) | {s.key}, list(st.taps), list(st.extras),
-                  st.life + s.life, Counter(st.unb), list(st.seq))
+        st2 = _St(_dup(st.pool), st.words, set(st.used) | {s.key}, list(st.taps), list(st.extras),
+                  st.life + s.life, st.unb, list(st.seq))
         st2.taps.append([s, ""])
         st2.seq.append(("tap", len(st2.taps) - 1))
         return st2
 
     def made(st: _St, s: Source) -> _St:
-        st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps], list(st.extras), st.life, Counter(st.unb),
+        st2 = _St(_dup(st.pool), st.words, set(st.used), [list(t) for t in st.taps], list(st.extras), st.life, st.unb,
                   list(st.seq))
         at = next(i for i, t in enumerate(st2.taps) if t[0] is s)
         st2.seq.append(("out", at))
@@ -734,8 +785,8 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                 u2 = u
                 if pip is not None and not ok(u2, pip):
                     continue
-            st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps],
-                      st.extras[:i] + st.extras[i + 1:], st.life, Counter(st.unb), list(st.seq))
+            st2 = _St(_dup(st.pool), st.words, set(st.used), [list(t) for t in st.taps],
+                      st.extras[:i] + st.extras[i + 1:], st.life, st.unb, list(st.seq))
             if not isinstance(u, tuple) and pip is not None:
                 # the tap that made this unit is answered with the pip's colour when it prompts
                 for t in reversed(st2.taps):
@@ -748,8 +799,8 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
     def from_pool(st: _St, pip: frozenset) -> _St | None:
         for col in sorted(st.pool, key=lambda k: (k not in pip, len(pip), k)):
             if st.pool[col] > 0 and ok(frozenset(col), pip):
-                st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps],
-                          list(st.extras), st.life, Counter(st.unb), list(st.seq))
+                st2 = _St(_dup(st.pool), st.words, set(st.used), [list(t) for t in st.taps],
+                          list(st.extras), st.life, st.unb, list(st.seq))
                 st2.pool[col] -= 1
                 st2.seq.append(("word", col))
                 return st2
@@ -761,15 +812,15 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                 continue
             u = COLOURLESS if kind == "C" else (frozenset("G") if kind == "G" else ANY)
             if pip is None or ok(u, pip) or (kind == "FLEX" and pip == COLOURLESS):
-                st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps],
-                          list(st.extras), st.life, Counter(st.unb), list(st.seq))
+                st2 = _St(_dup(st.pool), st.words, set(st.used), [list(t) for t in st.taps],
+                          list(st.extras), st.life, st.unb, list(st.seq))
+                st2.unb = _dup(st.unb)
                 st2.unb[kind] += 1
                 return st2
         return None
 
     def candidates(st: _St, pip: frozenset) -> list[Source]:
-        out = [s for s in srcs if s.key not in st.used and any(ok(u, pip) for u in s.units) and life_ok(st, s) and manned(st, s)]
-        return sorted(out, key=lambda s: src_key(s, pip))
+        return [s for s in able(pip) if s.key not in st.used and life_ok(st, s) and manned(st, s)]
 
     def feed(st: _St, s: Source, then: Callable[[_St], _St | None]) -> _St | None:
         """``s`` tapped for mana that costs mana (Simic Signet, Selvala): its cost first, from the pool, other taps' surplus and other
@@ -784,8 +835,8 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
         if got is not None or not gen:
             return got
         for col in [k for k in gen_order(st) if st.pool[k] > 0]:
-            st2 = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps], list(st.extras), st.life,
-                      Counter(st.unb), list(st.seq))
+            st2 = _St(_dup(st.pool), st.words, set(st.used), [list(t) for t in st.taps], list(st.extras), st.life,
+                      st.unb, list(st.seq))
             st2.pool[col] -= 1
             st2.seq.append(("word", col))
             st2 = pay_generic(st2, gen - 1)
@@ -811,37 +862,29 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
             return None
         if not pips:
             return leaf(st, gen) if then is None else fed(st, gen, then)
-        pips = sorted(pips, key=lambda p: (len([s for s in srcs if s.key not in st.used
-                                                 and any(ok(u, p) for u in s.units)]), len(p)))
+        if len(pips) > 1:
+            pips = sorted(pips, key=lambda p: (sum(s.key not in st.used for s in able(p)), len(p)))
         pip, rest = pips[0], pips[1:]
-        tries: list[_St] = []
-        e = take_extra(st, pip)
-        if e is not None:
-            tries.append(e)
-        if pool_first:
-            q = from_pool(st, pip)
-            if q is not None:
-                tries.append(q)
-            q = from_unbounded(st, pip)
-            if q is not None:
-                tries.append(q)
-        for s in candidates(st, pip):
-            if s.cost.total:
-                tries.append((None, s))     # type: ignore[arg-type]
-                continue
-            st2 = activate(st, s)
-            st3 = take_extra(st2, pip)
-            if st3 is None:
-                continue
-            tries.append((st3, s))      # type: ignore[arg-type]
-        if not pool_first:
-            q = from_pool(st, pip)
-            if q is not None:
-                tries.append(q)
-            q = from_unbounded(st, pip)
-            if q is not None:
-                tries.append(q)
-        for t in tries:
+
+        def floats() -> Iterable[Any]:
+            for q in (from_pool(st, pip), from_unbounded(st, pip)):
+                if q is not None:
+                    yield q
+
+        def ways() -> Iterable[Any]:
+            """Each way to pay ``pip``, made when its turn comes: most often the first one stands."""
+            e = take_extra(st, pip)
+            if e is not None:
+                yield e
+            if pool_first:
+                yield from floats()
+            for s in candidates(st, pip):
+                st3 = take_extra(activate(st, s), pip) if not s.cost.total else None
+                if st3 is not None or s.cost.total:
+                    yield st3, s
+            if not pool_first:
+                yield from floats()
+        for t in ways():
             if isinstance(t, tuple):
                 st3, s = t
 
@@ -909,15 +952,15 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                         return got
                     continue
                 for col in [k for k in gen_order(st1) if st1.pool[k] > 0]:
-                    st2 = _St(Counter(st1.pool), Counter(st1.words), set(st1.used), [list(t) for t in st1.taps], list(st1.extras),
-                              st1.life, Counter(st1.unb), list(st1.seq))
+                    st2 = _St(_dup(st1.pool), st1.words, set(st1.used), [list(t) for t in st1.taps], list(st1.extras),
+                              st1.life, st1.unb, list(st1.seq))
                     st2.pool[col] -= 1
                     st2.seq.append(("word", col))
                     after.append((st2, need - 1))
                 for i, u in enumerate(st1.extras):
                     if u not in st1.extras[:i]:
-                        after.append((_St(Counter(st1.pool), Counter(st1.words), set(st1.used), [list(t) for t in st1.taps],
-                                          st1.extras[:i] + st1.extras[i + 1:], st1.life, Counter(st1.unb), list(st1.seq)), need - 1))
+                        after.append((_St(_dup(st1.pool), st1.words, set(st1.used), [list(t) for t in st1.taps],
+                                          st1.extras[:i] + st1.extras[i + 1:], st1.life, st1.unb, list(st1.seq)), need - 1))
                 q = from_unbounded(st1, None)
                 if q is not None:
                     after.append((q, need - 1))
@@ -926,8 +969,8 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                         st2 = activate(st1, s)
                         for i in range(len(st2.extras)):
                             if st2.extras[i] not in st2.extras[:i] and st2.extras[i] not in st1.extras:
-                                after.append((_St(Counter(st2.pool), Counter(st2.words), set(st2.used), [list(t) for t in st2.taps],
-                                                  st2.extras[:i] + st2.extras[i + 1:], st2.life, Counter(st2.unb)), need - 1))
+                                after.append((_St(_dup(st2.pool), st2.words, set(st2.used), [list(t) for t in st2.taps],
+                                                  st2.extras[:i] + st2.extras[i + 1:], st2.life, st2.unb), need - 1))
             level = after
         return None
 
@@ -948,8 +991,8 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
         return None
 
     def plain_first(st: _St, gen: int, avoid_keep: bool = False) -> _St | None:
-        st = _St(Counter(st.pool), Counter(st.words), set(st.used), [list(t) for t in st.taps], list(st.extras),
-                 st.life, Counter(st.unb), list(st.seq))
+        st = _St(_dup(st.pool), st.words, set(st.used), [list(t) for t in st.taps], list(st.extras),
+                 st.life, st.unb, list(st.seq))
         need = gen
         dead: set = set()                       # sources whose own cost nothing else pays
         while need > 0:
@@ -1017,7 +1060,7 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
 
     def keeps_paid(st: _St) -> bool:
         left_srcs = [s for s in srcs if s.key not in st.used]
-        left_pool = Counter(st.pool)
+        left_pool = _dup(st.pool)
         for u in st.extras:
             if isinstance(u, tuple):
                 src, col = st.taps[u[1]]

@@ -19,7 +19,7 @@ from dataclasses import replace
 from typing import Any
 
 from ..generalist.core import Context, choice_key
-from . import win_chain, win_loops
+from . import win_chain, win_loops, work
 
 MEM = "sis_ahead"
 TURNS = 3                       # how many turns after this one are looked at
@@ -415,20 +415,44 @@ def sampled(pos: Any, names: list, top: bool) -> dict:
     lib = sorted(pos.lib)
     deals = _deals(lib, min(TURNS + 2, len(lib)), pos.lib_size * 1009 + len(lib))
 
+    board: list = []                        # what a set of our permanents can do is read once for all of them
+
     def turns(n: str, deal: list) -> int:
         draws = [x for x in deal if x != n][:TURNS]
         q = pos.copy()
         q.lib = frozenset(pos.lib) - {n} - set(draws)
         if not top:
             q.hand = tuple(pos.hand) + (n,)
-        ch = win_chain.Chain(q)
+        ch = win_chain.Chain(q, info=board[0] if board else None)
+        if not board:
+            board.append(ch.start.info)
+        for x in (board[0], *board[0].met.values()):
+            x.b.memo.clear()                # what depends on the library is asked anew
         ch.draws = ((n,) if top else ()) + tuple(draws)
         line = ch.ahead(TURNS + 1, BRIEF)
         return turns_of(line) if line is not None else TURNS + 3
+    was = work.NOW.spent
     got = {n: [turns(n, d) for d in deals[:1]] for n in names}
-    for n in sorted(names, key=lambda n: (sum(got[n]), n))[:max(4, len(names) // 4)]:
-        got[n] += [turns(n, d) for d in deals[1:]]
-    return {n: sum(t) / len(t) for n, t in got.items() if len(t) == DEALS}
+    each = (work.NOW.spent - was) / max(1, len(names))
+    again = sorted(names, key=lambda n: (sum(got[n]), n))[:max(4, len(names) // 4)]
+    for i, d in enumerate(deals[1:]):       # deal by deal: whenever it ends, those still compared have seen the same draws
+        if work.out():
+            break
+        fit = int((work.NOW.limit - work.NOW.spent) / max(1e-9, each * (DEALS - 1 - i)))
+        if i > 1 and fit < len(again):      # the decision's work does not last for all of them: the best over three deals go on
+            again = sorted(again, key=lambda n: (sum(got[n]), n))[:max(2, fit)]
+        was = work.NOW.spent
+        more = {}
+        for n in again:
+            if work.out():
+                break
+            more[n] = turns(n, d)
+        if len(more) < len(again):          # a deal that only some of them have met says nothing
+            break
+        for n in again:
+            got[n].append(more[n])
+        each = max(each, (work.NOW.spent - was) / max(1, len(again)))
+    return {n: sum(got[n]) / len(got[n]) for n in again}
 
 
 def _worth_finding(ch: win_chain.Chain, offered: Any) -> list:
@@ -479,7 +503,7 @@ def tutor_pick(spec: Any, ctx: Context) -> list:
         worth = sampled(pos, _worth_finding(ch, offered), top is not None)
         n = min(worth, key=lambda n: (worth[n], ch.price_of(n), n), default=None)
         if n is not None and worth[n] <= TURNS + 2.5:        # a win was in sight in some of them
-            best, why = n, f"wins in {worth[n]:.1f} turns over {DEALS} sampled draws"
+            best, why = n, f"wins in {worth[n]:.1f} turns over sampled draws"
     if not why:
         base = _reach(pos, "Sol Ring") if pos.card("Sol Ring") else 0
         reach = {n: _reach(pos, n) for n in mana}

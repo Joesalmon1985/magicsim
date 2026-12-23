@@ -34,7 +34,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from . import bf_dig, kinnan as kn
+from . import bf_dig, kinnan as kn, work
 from .model import (replace, discards, pending, random_discard, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
@@ -140,6 +140,8 @@ class _Chances:
         self.left = DISCARD_NODES if deep else 0
         self.lines = DISCARD_LINES
         self.nodes = 0
+        # (state, act) -> the state after it: the lines weighed share most of their steps, and so do a decision's searches
+        self.played: dict = self.memo.setdefault(("played", frozenset(rel)), {})
 
     def after(self, s: AState, acts: tuple[Act, ...], depth: int) -> float:
         return sum(q * (self.line(x, acts, depth) or self.other(x, depth)) for q, x in discards(s))
@@ -203,7 +205,11 @@ class _Chances:
 
     def _play(self, s: AState, a: Act) -> AState | None:
         """`a` applied, or None when it is not to be had any more (its card, or the card it imprints, was discarded)."""
-        return apply(s, a, self.catalogue) if a in actions(s, self.catalogue, self.rel) else None
+        k = (s, a)
+        if k not in self.played:
+            work.spend(work.STATE)
+            self.played[k] = apply(s, a, self.catalogue) if a in actions(s, self.catalogue, self.rel) else None
+        return self.played[k]
 
 
 RISKY = 0.35                 # a win this turn that fails more often is weighed against waiting (`Valuer._better_later`)
@@ -260,6 +266,7 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
         if nodes >= budget or found and nodes >= found + LOOP_LOOK:
             return
         nodes += 1
+        work.spend(work.STATE)
         if gated and not st.won and depth < p.depth and not may_win(st, catalogue):
             return
         if st.won:
@@ -473,7 +480,7 @@ class Valuer:
             cap = self.p.decision_nodes if self.strict else 2 * self.p.decision_nodes
             # wall time cuts only next-turn searches: a win this turn can need seconds (csi-dev40a g09 row 331: the
             # Flash Photography win took 2.9 s, and a 1.5 s cut lost it)
-            if (budget is not None and (used > self.p.decision_nodes or self.late())) or used > cap:
+            if (budget is not None and (used > self.p.decision_nodes or self.late() or work.out())) or used > cap:
                 # next-turn searches once the decision's node budget is spent get a token budget (not cached); a
                 # search for a win this turn keeps its full budget up to four times the decision budget
                 self.exhausted += 1
@@ -570,7 +577,7 @@ class Valuer:
         rel = sorted(relevant_cards(s, self.catalogue))
         blank = self.win(next_turn(s, None), self.p.draw_budget)
         p_blank = 1.0 - blank.risk if blank.won else 0.0
-        if not p_blank and (self.nodes - self.mark > self.p.decision_nodes or self.late()):
+        if not p_blank and (self.nodes - self.mark > self.p.decision_nodes or self.late() or work.out()):
             # the decision's budget is spent: no per-draw enumeration (a lower bound, not cached)
             self.exhausted += 1
             if self.nodes - self.mark <= self.p.decision_nodes:

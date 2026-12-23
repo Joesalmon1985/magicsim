@@ -41,7 +41,7 @@ from dataclasses import replace
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
-from . import kinnan as kn
+from . import kinnan as kn, work
 
 TEZZERET = "Tezzeret the Seeker"
 PACKBEAST = "Stonework Packbeast"
@@ -736,7 +736,9 @@ def _vault_offer(spec: Any, ctx: Context) -> list[Recommendation]:
 
     def worth(q: Any) -> float:
         return 2 * WIN_NEXT if W.prove(q, max_nodes=SETUP_PROOF_NODES) is not None else setup(q)[0]
-    kept, spent = worth(pos), worth(paid)
+    with work.share(2):                 # as much work for the one answer as for the other
+        kept = worth(pos)
+    spent = worth(paid)
     # the same plays either way: more mana for the card about to be drawn
     if spent <= kept + 0.3 and not (more > 1 and spent >= kept):
         return []
@@ -1080,8 +1082,8 @@ def _setup_moves(pos: Any, ramp: set[str], find: set[str]) -> list[tuple[Any, An
     return out + _look_moves(pos) + W._land_moves(pos)
 
 
-_MEMO: list = [None, None]          # the last position compared and its answer (all that the comparison reads is in the key):
-                                    # one decision asks more than once
+_MEMO: list = [None, None, 0.0]     # the last position compared, its answer (all that the comparison reads is in the key) and the
+                                    # work it took: one decision asks more than once, and so does the next with the same board
 
 
 def setup(pos: Any) -> tuple[float, float, list, Any]:
@@ -1089,8 +1091,16 @@ def setup(pos: Any) -> tuple[float, float, list, Any]:
     key = (pos.key(), pos.hand, tuple(sorted(pos.lib)), tuple(sorted(pos.command.items())), str(pos.hate), pos.goldfish,
            tuple((str(p.id), p.name, p.tapped, p.summoning_sick, tuple(p.rules), tuple(sorted(p.counters.items()))) for p in pos.bf),
            tuple((o.name, o.life, tuple((p.name, p.tapped, p.toughness) for p in o.battlefield)) for o in pos.opps))
-    if _MEMO[0] != key:
-        _MEMO[:] = [key, _setup(pos)]
+    new = not work.met(key)
+    if _MEMO[0] != key or new and _MEMO[2] > work.NOW.limit - work.NOW.spent:
+        was = work.NOW.spent
+        got = _setup(pos)
+        if work.out():                  # cut short: the next decision, with work of its own, looks again
+            _MEMO[:] = [None, None, 0.0]
+            return got
+        _MEMO[:] = [key, got, work.NOW.spent - was]
+    elif new:
+        work.spend(_MEMO[2])            # a decision's own work does not depend on what the one before it left here
     return _MEMO[1]
 
 
@@ -1103,7 +1113,7 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
     boards: dict = {}
     n = pushed = 0
     idle: Any = None
-    while heap and n < SETUP_NODES and pushed < SETUP_MOVES:
+    while heap and n < SETUP_NODES and pushed < SETUP_MOVES and not (n and work.out()):
         _f, _i, p, steps, early = heapq.heappop(heap)
         k = (p.key(), getattr(p, "looked", 0.0))
         if k in seen:
@@ -1183,7 +1193,7 @@ def _by_next(best: tuple, boards: list) -> tuple:
         seen: set = set()
         n = pushed = 0
         v = w
-        while heap and n < NEXT_NODES:
+        while heap and n < NEXT_NODES and not work.out():
             _f, _i, p = heapq.heappop(heap)
             k = (p.key(), getattr(p, "looked", 0.0))
             if k in seen:
@@ -1217,7 +1227,7 @@ def _by_draws(pos: Any, best: tuple, base: float, boards: list) -> tuple:
         got = 0
         most = left[0] // max(1, len(top) - len(share))
         for n, k in draws:
-            if most <= 0:
+            if most <= 0 or work.out():
                 break
             q = nxt.copy()
             q.hand, q.lib, q.lib_size = q.hand + (n,), q.lib - {n}, q.lib_size - 1
@@ -1258,12 +1268,14 @@ def best_creature(pos: Any, names: list[str]) -> str | None:
     """The creature a dig should put into play: a win this turn first, then the best set-up it leaves."""
     from . import win_search as W
     best = None
-    for n in names:
+    names = list(dict.fromkeys(names))
+    for i, n in enumerate(names):
         q = pos.copy()
         q.lib, q.lib_size = q.lib - {n}, max(0, q.lib_size - 1)
         if W._entered(q, n) is None:
             continue
-        v = 2 * WIN_NEXT if W.prove(q, max_nodes=SETUP_PROOF_NODES) is not None else setup(q)[0]
+        with work.share(len(names) - i):        # none of them is left without a look because the first took it all
+            v = 2 * WIN_NEXT if W.prove(q, max_nodes=SETUP_PROOF_NODES) is not None else setup(q)[0]
         if best is None or v > best[0]:
             best = (v, n)
     return best[1] if best else None

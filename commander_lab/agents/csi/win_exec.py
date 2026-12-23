@@ -525,6 +525,10 @@ def _best_find(ctx: Any, pos: W.Pos) -> dict | None:
     order (an engine runs, or nothing here is a set-up)."""
     if pos.inf or W.engines(pos) or not {"maker", "digger"} <= W._commander_roles(pos):
         return None
+    if any(c.get("target_type") == "permanent" for c in ctx.choices):
+        # a clone the dig found asks what to be: ranked by the board it makes, each name once, and no search for each of them
+        t = W.best_copy(pos, M.Clone(), (), {str(c.get("name")) for c in ctx.choices})
+        return _by_name(ctx, [t.name]) if t is not None else None
     from . import kinnan_dev
     names = sorted({str(c.get("name")) for c in ctx.choices if "Creature" in (pos.card(str(c.get("name"))).get("types") or [])
                     and (W._enters_as_copy(pos.card(str(c.get("name")))) or not W._no_body(pos.card(str(c.get("name")))))})
