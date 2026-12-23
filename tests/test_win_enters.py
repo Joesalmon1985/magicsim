@@ -254,3 +254,9 @@ def test_the_win_check_goes_under_what_empties_the_library():
     assert trigger_order.answer(ask(ORACLE, "Mystic Remora")) is None           # no known reason: the callers' own answer
     assert trigger_order.answer(ask("", "")) is None and trigger_order.unknown(ask("", ""))
     assert trigger_order.answer(ask(LEVELER, ORACLE, message="Select a card")) is None
+
+
+def test_a_cards_role_follows_its_text_not_its_name():
+    text = ["Discard your hand, Sacrifice {this}: Add three mana of any one color."]
+    assert E.role({"name": "Same", "types": ["Artifact"], "rules": text}).kind == "diamond"
+    assert E.role({"name": "Same", "types": ["Artifact"], "rules": []}).kind == ""

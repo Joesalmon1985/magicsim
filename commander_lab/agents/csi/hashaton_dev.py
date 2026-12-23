@@ -104,6 +104,15 @@ def evaluate(spec: Any, ctx: Any) -> list:
         return _keep(spec, ctx, player)
     if ctx.kind == "priority":
         return _priority(spec, ctx, player)
+    low = (ctx.req.message or "").lower()
+    if ctx.kind == "ask":
+        if low.startswith("pay 1 life and look at the next"):
+            # the question does not show the five cards (they are named only while they are put in order), and the engine asks it
+            # at 1 life as well: no life for a pile nobody sees
+            return [spec.rec({"choice": "no"}, 1000.0, "these cards stay: the question does not show them", csi_level=1)]
+        return []
+    if low.startswith("choose mode"):
+        return _modes(spec, ctx) if ctx.choices else []
     if ctx.kind in ("target", "choose_choice") and ctx.choices:
         return _pick(spec, ctx, player)
     return []
@@ -142,6 +151,8 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
         if r.enters:
             if c.get("action") != "activate":
                 out.append(spec.rec(act, VETO, f"{name} waits for the line that wins with it", csi_level=3))
+        elif r.shield and gold:
+            out.append(spec.rec(act, VETO, f"{name} protects a win: nobody answers at this table", csi_level=3))
         elif r.kind == "diamond" and c.get("action") == "cast":
             out.append(spec.rec(act, 9.0, f"{name}: an outlet that pays for its token", csi_level=4))
         elif r.kind in KEEP or r.kind == "outlet" and c.get("action") == "activate":
@@ -175,6 +186,17 @@ def _say(d: float) -> str:
     return "no line yet" if d >= FAR else "a win next turn" if d < 0.5 else f"{d:.0f} mana short" if d >= 1 else "a colour short"
 
 
+def _modes(spec: Any, ctx: Any) -> list:
+    """Black Market Connections: the Treasure and the card while our life is no issue (the shared pilot stopped at the Treasure)."""
+    def text(c: dict) -> str:
+        return str(c.get("description") or c.get("name") or "").lower()
+    for want, floor in (("draw a card. you lose 2 life", 15), ("create a treasure token. you lose 1 life", 8)):
+        c = next((c for c in ctx.choices if want in " ".join(text(c).split())), None)
+        if c is not None and ctx.view.me.life > floor:
+            return [spec.rec({"choice": choice_key(c)}, 1000.0, f"{want}: life {ctx.view.me.life}", csi_level=1)]
+    return []
+
+
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
     """The card a search takes: the one that leaves the win nearest."""
     low = (ctx.req.message or "").lower()
@@ -184,12 +206,22 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
     pos = _now(player, ctx)
     if not names <= pos.lib:
+        if low.startswith("select a card") and names <= {h.name for h in ctx.view.hand} and not names & pos.lib:
+            # a card from the hand as a cost (Gemstone Caverns, Chrome Mox): never the piece of a line
+            c = min(ctx.choices, key=lambda c: enters_exec.junk(ctx.catalogue, str(c.get("name"))))
+            return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]
         return []
     top = (ctx.view.stack or [None])[-1]
     kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
     if all("Land" in ((ctx.catalogue.get(n) or {}).get("types") or []) for n in names):
         return []                           # a fetch land's choice is the shared pilot's
     got = ranked(pos, names, buried=kind == "bury")
+    if "order to put on the bottom" in low:
+        return []                           # no line of ours reads the bottom
+    if "order to put on the top" in low:    # the last one chosen is the next card drawn: the least useful first
+        near = {n: i for i, (_, _, n) in enumerate(got)}
+        c = min(ctx.choices, key=lambda c: (-near.get(str(c.get("name")), len(near)), enters_exec.junk(ctx.catalogue, str(c.get("name")))))
+        return [spec.rec({"choice": choice_key(c)}, 1000.0, f"puts {c.get('name')} under the cards still to come", csi_level=1)]
     if not got or got[0][0] >= FAR:
         want = [n for n in ("reveal", "diamond", "outlet") for n in [next((x for x in sorted(names) if (E.role(ctx.catalogue.get(x)).enters or
                                                                             E.role(ctx.catalogue.get(x)).kind) == n), None)] if n]

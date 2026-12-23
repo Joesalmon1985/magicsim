@@ -140,6 +140,41 @@ def test_opening_hands():
     assert got.params == {"choice": "yes"} and "no part of a win" in got.rationale
 
 
+def prompted(kind, message, legal, hand=(DACK,), life=40):
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    row.update(decision_type=kind, message=message, legal=legal)
+    m = me(row)
+    m.update(life=life, hand_size=len(hand), hand=[{"name": n, "id": f"p{i}", "is_land": "Land" in p.catalogue.get(n)["types"],
+                                                    "mana_cost": p.catalogue.get(n).get("mana_cost")} for i, n in enumerate(hand)])
+    return ask(p, row)
+
+
+def test_black_market_connections_takes_the_card_too():
+    modes = {"response_type": "index", "choices": [{"index": 0, "description": "Create a Treasure token. You lose 1 life."},
+                                                    {"index": 1, "description": "Draw a card. You lose 2 life."}, {"index": 3, "description": "Cancel"}]}
+    message = "Choose mode (selected 0 of 3, min 1): Black Market Connections"
+    assert prompted("GAME_CHOOSE_ABILITY", message, modes).params == {"choice": "1"}
+    assert prompted("GAME_CHOOSE_ABILITY", message, modes, life=12).params == {"choice": "0"}
+
+
+def test_vault_pays_no_life_blind_and_leaves_the_best_card_on_top():
+    got = prompted("GAME_ASK", "Pay 1 life and look at the next 5 cards?", {"response_type": "boolean"})
+    assert got.params == {"choice": "no"}
+    left = [LED, "Swan Song", "Dispel"]
+    for _ in range(2):
+        legal = {"response_type": "index", "required": True, "choices": [{"name": n, "id": f"x{n}", "index": i, "target_type": "card"} for i, n in enumerate(left)]}
+        got = prompted("GAME_TARGET", "Select a card ORDER to put on the TOP of your library (last one chosen will be topmost)", legal)
+        left.remove(got.params["choice"][1:])
+    assert left == [LED]
+
+
+def test_gemstone_caverns_never_exiles_the_piece_of_a_line():
+    hand = [DACK, LED, "Reanimate", "Rhystic Study"]
+    legal = {"response_type": "index", "required": True, "choices": [{"name": n, "id": f"p{i}", "index": i, "target_type": "card"} for i, n in enumerate(hand)]}
+    assert prompted("GAME_TARGET", "Select a card", legal, hand).params == {"choice": "p3"}
+
+
 # ---- development -----------------------------------------------------------------------------------------------------------
 
 def test_the_missing_piece_is_the_one_that_shortens_the_line():

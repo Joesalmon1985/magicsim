@@ -37,10 +37,10 @@ def fresh_process_state() -> None:
     whoever asked first. tests/test_pool.py fails when a module gains an empty module-level dict that is in neither list.
     """
     from .agents.competitive import roles
-    from .agents.csi import handplan, model, win_loops, win_search
+    from .agents.csi import handplan, model, win_enters, win_loops, win_search
 
     for cache in (roles._CACHE, model._CARD_INFO, model._LAND_RANK, model._PAID, handplan._PLANS,
-                  win_loops._ROLES, win_loops._DECKS, win_search._ROLES):
+                  win_loops._ROLES, win_loops._DECKS, win_search._ROLES, win_enters._CACHE):
         cache.clear()
 
 

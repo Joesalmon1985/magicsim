@@ -18,7 +18,7 @@ from commander_lab import pool  # noqa: E402
 # module-level dicts that start empty and are filled at import from the repository, never from a game
 FILLED_AT_IMPORT = {("competitive/roles.py", "BESPOKE"), ("csi/advisers.py", "ADVISERS"), ("staple/combos.py", "BY_PIECE")}
 RESET = {("competitive/roles.py", "_CACHE"), ("csi/model.py", "_CARD_INFO"), ("csi/model.py", "_LAND_RANK"), ("csi/model.py", "_PAID"),
-         ("csi/handplan.py", "_PLANS"),
+         ("csi/handplan.py", "_PLANS"), ("csi/win_enters.py", "_CACHE"),
          ("csi/win_loops.py", "_ROLES"), ("csi/win_loops.py", "_DECKS"), ("csi/win_search.py", "_ROLES")}
 
 
@@ -40,13 +40,14 @@ def test_every_module_level_cache_is_known():
 
 def test_fresh_process_state_empties_the_caches():
     from commander_lab.agents.competitive import roles
-    from commander_lab.agents.csi import win_search
+    from commander_lab.agents.csi import win_enters, win_search
 
     roles.role_of("Sol Ring", None)
     win_search._ROLES["Sol Ring"] = frozenset({"rock"})
-    assert roles._CACHE
+    win_enters.role({"name": "Leveler", "types": ["Artifact", "Creature"], "rules": ["x"]})
+    assert roles._CACHE and win_enters._CACHE
     pool.fresh_process_state()
-    assert not roles._CACHE and not win_search._ROLES
+    assert not roles._CACHE and not win_search._ROLES and not win_enters._CACHE
 
 
 class FakeSession:

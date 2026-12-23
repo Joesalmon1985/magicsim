@@ -244,7 +244,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
         if kind == "ask":
             return [("sisay_dev", "sisay_dev", spec._sisay_dev, False),
                     ("sisay_convert", "sisay_convert", spec._sisay_convert, False),
-                    ("rogthras", "rog_lines", spec._rog_lines, False)]
+                    ("rogthras", "rog_lines", spec._rog_lines, False),
+                    ("enters", "enters_dev", spec._enters_dev, False)]
         if kind in ("target", "choose_choice") and ctx.choices:
             return [("answer", "answer_target", spec.interact.answer_target, True),
                     ("sisay_convert", "sisay_convert", spec._sisay_convert, False),
@@ -256,7 +257,8 @@ def _chain(spec: Any, ctx: Any) -> list[tuple[str, str, Callable[[Any], Any], bo
                     ("aim", "aim", spec.interact.aim, True)]
         if kind in ("amount", "choose_ability"):
             return [("sisay_dev", "sisay_dev", spec._sisay_dev, False),
-                    ("rogthras", "rog_lines", spec._rog_lines, False)]
+                    ("rogthras", "rog_lines", spec._rog_lines, False),
+                    ("enters", "enters_dev", spec._enters_dev, False)]
         if kind == "blockers":
             return [("rogthras", "rog_lines", spec._rog_lines, False)]
         if kind == "multi_amount":

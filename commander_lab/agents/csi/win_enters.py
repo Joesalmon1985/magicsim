@@ -54,9 +54,9 @@ def role(card: dict | None) -> SimpleNamespace:
     """What the card does here. ``enters``: '', 'reveal', 'empty', 'check'. ``kind`` for the rest, with its numbers."""
     if not card:
         return _NONE
-    name = card.get("name")
-    if name in _CACHE:
-        return _CACHE[name]
+    key = (tuple(map(str, card.get("rules") or ())), tuple(card.get("types") or ()), card.get("mana_value"))      # all that is read below
+    if key in _CACHE:
+        return _CACHE[key]
     r = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(x)).replace("&bull", " ")).strip() for x in card.get("rules") or []]
     low = " ".join(r).lower()
     types = set(card.get("types") or [])
@@ -114,8 +114,7 @@ def role(card: dict | None) -> SimpleNamespace:
         o.kind, o.cost, o.mv, o.text = "transmute", m[1].upper(), int(card.get("mana_value") or 0), "transmute"
     if not types & {"Creature", "Land"} and not spell and any("{T}" in a.text and a.effect.lower().startswith("add ") for a in M.abilities(r)):
         o.mana = 1
-    if name:
-        _CACHE[name] = o
+    _CACHE[key] = o
     return o
 
 
@@ -467,7 +466,9 @@ class Search:
             return [q] if q is not None else []
         if r.kind == "bury":
             return [self.step(k0, st, gy=k.gy + (target,), top_known=True, lib=k.lib - {target}, left=k.left - 1, known=(), chance=k.chance * self.present(k))]
-        if r.kind == "tutor":
+        if r.kind in ("tutor", "wish", "walker", "transmute"):
+            if target not in k.lib:
+                return []
             return [self.step(k0, st, hand=k.hand + (target,), lib=k.lib - {target}, left=k.left - 1, known=(), life=k.life - r.life,
                               chance=k.chance * self.present(k))]
         if r.kind == "top":
@@ -787,7 +788,7 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
                     n.stack = n.stack + (("raised",),)
                     if k == "raise" and s.picks:
                         n.life -= int(q.card(s.picks[0]).get("mana_value") or 0)
-                elif k == "tutor":
+                elif k in ("tutor", "wish", "walker", "transmute"):
                     n.hand += s.picks
                     n.life -= r.life
                 elif k == "top":
@@ -801,7 +802,8 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
                         n.gy = n.gy | {x}
                         if any(role(b.card).kind == "tokens" for b in n.bf):
                             n.stack = n.stack + (("token", x),)
-                n.gy = n.gy | {s.name}
+                if {"Instant", "Sorcery"} & set(q.card(s.name).get("types") or []):
+                    n.gy = n.gy | {s.name}
             out.append((replace(s, pay=pay), n))
         return out
 

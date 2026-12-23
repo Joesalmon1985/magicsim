@@ -80,6 +80,9 @@ def our_stack(ctx: Any, pos: W.Pos) -> tuple:
                     used.add(cards[0])
                     out.append(("token", cards[0]))
                     continue
+            if r.kind in ("wish", "walker", "transmute") and "search your library" in low:       # our own search waits: what it is for
+                out.append(("spell", src, (ctx.memory.__dict__.get("csi_enters_pick") or {}).get(src, "")))
+                continue
             out.append((r.enters,) if r.enters and ("enters" in low or "exile all cards" in low) else ("other", ""))
             continue
         r = E.role(ctx.catalogue.get(name))
@@ -365,7 +368,7 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
     if got is None or got.action is None:
         return None, C._end_win(ctx, plan, why or "no line is left"), None
     plan.act, plan.act_sig = got, sig
-    if got.step is not None and got.step.kind == "cast" and got.step.picks:
+    if got.step is not None and got.step.kind in ("cast", "activate", "transmute") and got.step.picks:
         mem.setdefault("csi_enters_pick", {})[got.step.name] = got.step.picks[0]
     return got.action, (f"{event}; " if event else "") + f"committed win: {got.why}", record()
 
