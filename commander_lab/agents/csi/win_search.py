@@ -161,7 +161,7 @@ class Step:
         if self.act is not None:
             return self.act.label()
         pick = f" -> {self.picks[0]}" if self.picks and self.picks[0] else ""
-        pick += " (returns a permanent)" if self.clear and self.clear != win_deckout.NOTHING else ""
+        pick += " (returns a permanent)" if self.clear and not pick and self.clear != win_deckout.NOTHING else ""
         return f"{self.kind} {self.name}" + (f" X={self.x}" if self.x else "") + pick
 
 
@@ -1596,24 +1596,39 @@ def can_draw_out(pos: Pos) -> bool:
     return not pos.hate.no_draw and pos.lib_size > 0 and pos.hate.draw_pain * pos.lib_size < pos.life
 
 
-def _draw_hurters(pos: Pos) -> list[tuple[Perm, Pos]]:
-    """An opponent's permanent that stops us from drawing the library (Orcish Bowmasters, a draw limit), and the board without it;
-    the one whose leaving helps most first."""
-    if can_draw_out(pos) or pos.lib_size <= 0:
+def _bars_finish(pos: Pos, hate: Hate | None = None) -> bool:
+    """A finisher in hand that a restriction keeps from being cast at its size: Lavinia's land count, a spell limit used up."""
+    q = replace(pos, hate=hate) if hate is not None else pos
+    fins = [(n, f) for n in pos.hand for f in (M.finisher(pos.card(n)),) if f]
+    return bool(fins) and not any(castable_now(q, n, f.min_x + X_MARGIN) for n, f in fins)
+
+
+def _forbidders(pos: Pos) -> list[tuple[Perm, Pos]]:
+    """An opponent's permanent that forbids what the win needs next, drawing the library (Orcish Bowmasters, a draw limit) or casting
+    the finisher (Lavinia, Azorius Renegade), and the board without it; the one whose leaving helps most first."""
+    draws, bars = pos.lib_size > 0 and not can_draw_out(pos), _bars_finish(pos)
+    if not draws and not bars:
         return []
     out = []
     for i, o in enumerate(pos.opps):
         for p in o.battlefield:
             if p.is_land or {"hexproof", "shroud"} & set(p.keywords or []) or not re.search(
-                    r"draws? a card|draw more than", " ".join(str(r) for r in p.rules or (p.card or {}).get("rules") or ()).lower()):
+                    r"draws? a card|draw more than|can't cast|can't be cast", " ".join(
+                        str(r) for r in p.rules or (p.card or {}).get("rules") or ()).lower()):
                 continue
             q = pos.copy()
             q.opps = tuple(replace(x, battlefield=[b for b in x.battlefield if b is not p]) if j == i else x for j, x in enumerate(pos.opps))
-            h = read_hate(SimpleNamespace(me=SimpleNamespace(battlefield=pos.bf), opponents=q.opps))
-            if (h.no_draw, h.draw_pain) < (pos.hate.no_draw, pos.hate.draw_pain):
-                q.hate = replace(pos.hate, no_draw=h.no_draw, draw_pain=h.draw_pain, draw_tax=h.draw_tax)
+            _reread(q)
+            if draws and (q.hate.no_draw, q.hate.draw_pain) < (pos.hate.no_draw, pos.hate.draw_pain) or bars and not _bars_finish(q):
                 out.append((p, q))
-    return sorted(out, key=lambda t: (t[1].hate.no_draw, t[1].hate.draw_pain, t[0].name, str(t[0].id)))
+    return sorted(out, key=lambda t: (draws and t[1].hate.no_draw, draws and t[1].hate.draw_pain, t[0].name, str(t[0].id)))
+
+
+def _reread(q: Pos) -> None:
+    """The restrictions of the board as it is now; a spell limit that is still there keeps its count."""
+    h = read_hate(SimpleNamespace(me=SimpleNamespace(battlefield=q.bf), opponents=q.opps))
+    q.hate = replace(h, noncreature_left=q.hate.noncreature_left if h.noncreature_left < 90 else 99,
+                     spells_left=q.hate.spells_left if h.spells_left < 90 else 99)
 
 
 def _return_spells(pos: Pos) -> list[str]:
@@ -1627,16 +1642,56 @@ def _return_spells(pos: Pos) -> list[str]:
     return sorted({n for n in pos.hand if ok(n)}, key=lambda n: (int(pos.card(n).get("mana_value") or 0), n))
 
 
-def _clear_for_draws(pos: Pos) -> list[tuple[Step, Pos]]:
-    """A spell whose bounce trigger (Hullbreaker Horror) returns what stops us from drawing the library: tr-r13 fresh-06, 78 cards
-    under Orcish Bowmasters at 40 life."""
-    if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
-        return []
-    for p, free in _draw_hurters(pos)[:1]:
-        for n in _return_spells(pos):
+def _exchanger(card: dict[str, Any] | None) -> bool:
+    """A creature that enters and is exchanged for a target creature of an opponent (Gilded Drake)."""
+    return bool(card) and "Creature" in (card.get("types") or []) and any(re.search(
+        r"when \{this\} enters, exchange control of \{this\} and (up to one )?target creature an opponent controls", M._clean(x).lower())
+        for x in card.get("rules") or [])
+
+
+def _removes(card: dict[str, Any] | None, p: Perm) -> bool:
+    """An instant or sorcery that returns or destroys one target nonland permanent of an opponent like ``p``, with
+    nothing else to pay and nothing given for it."""
+    if not card or not {"Instant", "Sorcery"} & set(card.get("types") or []) or "{X}" in str(card.get("mana_cost") or ""):
+        return False
+    text = " ".join(M._clean(x) for x in card.get("rules") or []).lower()
+    if re.search(r"additional cost|create|gift|choose|search|you lose|copy", text):
+        return False
+    m = re.match(r"(return|destroy|exile) target ([^.]*)", text)
+    if not m or "you control" in m[2].replace("you don't control", ""):
+        return False
+    if m[1] == "destroy" and "indestructible" in (p.keywords or []):
+        return False
+    what = re.sub(r"^spell or (?=(nonland )?permanent)", "", m[2])
+    return what.startswith(("nonland permanent", "permanent")) or p.is_creature and re.match(r"creature( an opponent controls| you don't control)?($| to its owner)", what) is not None
+
+
+def _clear_the_way(pos: Pos) -> list[tuple[Step, Pos]]:
+    """One spell that takes away what forbids the win's next part, once the engine pays for it: the bounce trigger of a permanent of
+    ours returns it (Hullbreaker Horror: tr-r13 fresh-06, 78 cards under Orcish Bowmasters at 40 life), a creature is exchanged for
+    it (Gilded Drake: tr-r13 ia-fresh-03, Finale of Devastation over Lavinia's land count), or a spell returns or destroys it."""
+    trigger = any(M.spell_bounce(pos.rules(p)) for p in pos.bf)
+    for p, free in _forbidders(pos)[:2]:
+        for n in _return_spells(pos) if trigger else ():
             spell = {"Instant", "Sorcery"} & set(pos.card(n).get("types") or [])
             for st, q in (_cast(pos, n) if spell else _permanent(pos, n))[:1]:
-                st.clear, q.opps, q.hate = str(p.id), free.opps, free.hate
+                st.clear, q.opps = str(p.id), free.opps
+                _reread(q)
+                return [(st, q)]
+        for n in sorted(pos.hand, key=lambda n: (int(pos.card(n).get("mana_value") or 0), n)):
+            swap = p.is_creature and _exchanger(pos.card(n))
+            if swap and any(b.name == p.name for b in pos.bf) and "Legendary" in ((p.card or {}).get("supertypes") or []) or \
+                    not swap and not _removes(pos.card(n), p):
+                continue
+            for st, q in _cast(pos, n)[:1]:
+                st.clear, st.picks, q.opps = str(p.id), (p.name,), free.opps
+                if swap:                        # theirs from now on: a blocker
+                    body = q.add(n)
+                    q.bf = [b for b in q.bf if b is not body] + [replace(p, summoning_sick=True)]
+                    q.opps = tuple(replace(x, battlefield=list(x.battlefield) + [replace(body, summoning_sick=False)])
+                                   if any(b is p for b in o.battlefield) else x for o, x in zip(pos.opps, free.opps))
+                    q._src = None
+                _reread(q)
                 return [(st, q)]
     return []
 
@@ -1705,7 +1760,7 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
                 if "bounce" in roles(pos.card(n)):
                     out += _permanent(pos, n)[:2]
     if not draws:
-        clear = _clear_for_draws(pos)
+        clear = _clear_the_way(pos)
         if clear:
             return clear
     if draws:
@@ -1727,6 +1782,10 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
             return [(Step("draw", p.name, pid=str(p.id), cost=d.cost, text=d.text), drawn(pos.copy())) for _k, p, d in got]
         if out and any_:
             return [min(out, key=lambda m: (R.parse(m[0].cost).total, m[0].name))]
+    if draws and _bars_finish(pos):
+        clear = _clear_the_way(pos)
+        if clear:
+            return clear
     # coloured mana and a digger: any creature it may take is as good as in play
     if any_ and pos.lib and not pos.hate.cage:
         for p in pos.bf:
@@ -1737,8 +1796,9 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
             want = [n for n in take if "converter" in roles(pos.card(n)) and pos.converter() is None]
             want += [n for n in take if draws and (o := M.draw_outlet(pos.card(n).get("rules"))) and not o.x_per_card
                      and not o.everyone]
-            if not want and not draws and _return_spells(pos) and _draw_hurters(pos):
-                want = [n for n in take if M.spell_bounce(pos.card(n).get("rules"))]
+            if not want and not draws:
+                bad = [p for p, _q in _forbidders(pos)[:1]]
+                want = [n for n in take if bad and M.spell_bounce(pos.card(n).get("rules")) and _return_spells(pos)]
             step = Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=tuple(want), text=d.text)
             q = pos.copy()
             if want:

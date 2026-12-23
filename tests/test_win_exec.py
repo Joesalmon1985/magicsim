@@ -156,7 +156,7 @@ def test_deck_can(name, can):
 
 # ---- the search -------------------------------------------------------------------------------------------------------
 
-WON = [p for p in sorted(BOARDS.glob("kp*.toml")) if "offturn" not in p.stem] + [ROOT / "scenarios" / "kinnan" / f"{n}.toml" for n in
+WON = [p for p in sorted(BOARDS.glob("kp*.toml")) if "offturn" not in p.stem] + [BOARDS / "kn06-lavinia.toml"] + [ROOT / "scenarios" / "kinnan" / f"{n}.toml" for n in
                                          ("hg3-g1-t6-prophet", "hg3-g1-t8-prophet", "hg3-g2-t5-blockers")]
 
 
@@ -165,7 +165,8 @@ def test_every_certain_win_is_proved(path):
     assert W.prove(scenario(path)) is not None
 
 
-@pytest.mark.parametrize("path", [p for p in sorted(BOARDS.glob("kn*.toml")) if "offturn" not in p.stem], ids=lambda p: p.stem)
+# kn06 was made as no win; Gilded Drake, drawn with the library, takes Lavinia (test_kin_clear_way.py has it without the Drake)
+@pytest.mark.parametrize("path", [p for p in sorted(BOARDS.glob("kn*.toml")) if "offturn" not in p.stem and p.stem != "kn06-lavinia"], ids=lambda p: p.stem)
 def test_no_false_claim(path):
     assert W.prove(scenario(path)) is None
 

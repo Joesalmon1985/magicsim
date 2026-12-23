@@ -1,0 +1,15 @@
+id = "drake-takes-lavinia"
+line = "basalt_kinnan"
+level = 0
+expect = "win"
+own_turns = 1
+note = "tr-r13 ia-fresh-03 T6: Lavinia holds Finale at our land count; Gilded Drake takes her once Packbeast makes the engine's mana blue"
+
+[position.Kinnan]
+hand = ["Gilded Drake", "Copy Enchantment", "Mystic Remora"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Prophet of Distortion", "Breeding Pool", "Waterlogged Grove", "Shifting Woodland", "Gaea's Cradle"]
+life = 31
+
+[position.Sisay]
+battlefield = ["Lavinia, Azorius Renegade", "Bloom Tender", "Tundra", "Tropical Island"]
+life = 35

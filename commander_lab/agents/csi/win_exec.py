@@ -684,7 +684,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
                   and not W._no_body(pos.card(str(c.get("name")))) and not W._enters_as_copy(pos.card(str(c.get("name"))))]
         bodies.sort(key=lambda c: (not W._has(pos, str(c.get("name")), "trample"), str(c.get("name"))))
         return ({"choice": choice_key(bodies[0])}, f"dig takes {bodies[0].get('name')}") if bodies else ({"choice": "no"}, "dig takes nothing")
-    c = _by_name(ctx, step.picks)
+    own = step.clear and not W._enters_as_copy(pos.card(step.name))         # a clone's choice is what to copy
+    c = next((c for c in ctx.choices if own and str(c.get("id")) == step.clear), None) or _by_name(ctx, step.picks)
     if c is not None:
         return {"choice": choice_key(c)}, f"{step.kind} takes {c.get('name')}"
     if step.kind == "finish":
