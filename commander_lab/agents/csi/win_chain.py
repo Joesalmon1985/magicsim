@@ -321,6 +321,9 @@ def _open(u: int) -> int:
     if u.kin and int(u) & RES:
         k = u.kin[0]
         return BIT[k.made[0]] | RES if k.made[0] else ANY | RES | (0 if k.gone else ECHO)
+    spent = [k for k in u.kin if k.gone]
+    if spent:                       # they paid already: their colours are settled, or free to be what the echo needs
+        return _or(_open(k) & ~ECHO for k in spent)
     return _or(_open(k) for k in u.kin) | ECHO if u.kin else int(u)
 
 
@@ -464,7 +467,17 @@ class Payer:
                     j = next((j for j in range(n) if pool[j] == y and j not in done), None)
                     if j is not None:
                         pool[j] = (_low(x & p) if p else x & 63) | RES
-            elif x & RES and self.log is not None:
+            elif self.log is None and not x & (ECHO | RES) and _SIZE[x] > 1:
+                # what Kinnan added to that tap stays, of the colour just paid (tr-r13 gf-fresh-01: Sisay's second activation was
+                # one colour short beside two of these): the echoes of such taps that no unit in the pool can still be twin to
+                echoes = [j for j, y in enumerate(self.st.pool) if y == x | ECHO]
+                if len(echoes) > sum(1 for y in self.st.pool if y == x):
+                    old, new = self.st.pool[echoes[0]], _low(x & p) if p else x
+                    self.st.pool[echoes[0]] = new
+                    j = next((j for j in range(n) if pool[j] == old and j not in done), None)
+                    if j is not None:
+                        pool[j] = new
+            elif self.log is not None:
                 x.gone = True
             if self.log is not None and p and not any(_settle(x, c) for c in _COLS[_open(x) & p]):
                 return False

@@ -263,6 +263,11 @@ class CsiSpecialist(Specialist):
             # our attackers' damage among blockers, every deck: lethal to each blocker, trample over (tr-r08 59fb)
             from . import combat
             return combat.assign_damage(self, ctx)
+        if ctx.kind in ("ask", "target"):
+            from . import textswap
+            swap = textswap.evaluate(self, ctx)       # an exchange of text boxes, every deck
+            if swap:
+                return swap
         if ctx.kind == "ask":
             # shared by every deck, with or without the card model
             from . import cushion as _cushion
