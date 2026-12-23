@@ -2,7 +2,8 @@ line = "dack_token"
 level = 4
 expect = "win"
 own_turns = 2
-note = "two mana for a trigger that asks three: Dack waits on the first turn, and the land drawn on the second pays (a draw of this seed)"
+note = "two mana for a trigger that asks three: Dack waits on the first turn, and the land drawn on the second pays"
 [position.Hashaton]
 hand = ["Dack Fayden, Helping Hand"]
 battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Scrubland"]
+library_top = ["Vault of Champions"]
