@@ -39,6 +39,24 @@ def replayed(rows: list) -> list:
     return out
 
 
+# ---- Treasure Vault as the one artifact -----------------------------------------------------------------------------------
+
+def test_the_only_artifact_is_given_up_for_the_engine():
+    (name, d), = replayed(ROWS["vault"])
+    assert name == "Reshape" and "X=3 -> Basalt Monolith" in d.rationale
+
+
+def test_treasure_vault_goes_last():
+    p = board([KINNAN, "Treasure Vault", "Arcane Signet", "Forest"], ("Reshape",))
+    ids = {str(b.id): b.name for b in p.bf}
+    assert [ids[i] for i in W._sacrifices(p, "artifact")] == ["Arcane Signet"]
+    p = board([KINNAN, "Treasure Vault", "Forest"], ("Reshape",))
+    ids = {str(b.id): b.name for b in p.bf}
+    assert [ids[i] for i in W._sacrifices(p, "artifact")] == ["Treasure Vault"]
+    p = board([KINNAN, BASALT, "Forest"], ("Reshape",))
+    assert not W._sacrifices(p, "artifact")                                         # the engine itself never
+
+
 # ---- mana that a filter costs ---------------------------------------------------------------------------------------------
 
 def test_a_win_is_not_promised_on_mana_counted_twice():

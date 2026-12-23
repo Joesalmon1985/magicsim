@@ -1513,15 +1513,17 @@ def tutor_ways(pos: Pos, name: str, target: str = "") -> list[Step]:
 
 def _sacrifices(pos: Pos, what: str) -> list[str]:
     """What a tutor's cost may take: nothing with a part in the win, tapped first; an artifact by mana value (Transmute
-    Artifact pays the difference)."""
-    out = []
+    Artifact pays the difference). Treasure Vault only makes colours, which other sources may make: it goes when nothing else can
+    (tr-r15 ia-fresh-03: the Vault was the one artifact, and Reshape for Basalt Monolith stayed in hand)."""
+    out, last = [], []
     for p in pos.bf:
         if what.capitalize() not in pos.types(p) and not (what == "land" and p.is_land):
             continue
-        if str(p.id) == pos.rock or roles(p.card) & {"rock", "converter", "outlet", "maker", "treasures", "bounce"}:
+        part = roles(p.card) & {"rock", "converter", "outlet", "maker", "treasures", "bounce"}
+        if str(p.id) == pos.rock or part - {"treasures"}:
             continue
-        out.append((not p.tapped, -p.mana_value, p.name, str(p.id)))
-    return [x[3] for x in sorted(out)]
+        (last if part else out).append((not p.tapped, -p.mana_value, p.name, str(p.id)))
+    return [x[3] for x in sorted(out) or sorted(last)]
 
 
 def _copies(pos: Pos, wanted: set, colours: bool = False) -> list[tuple[Step, Pos]]:
