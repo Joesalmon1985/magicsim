@@ -8,7 +8,7 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ..bf_model import actions, apply
 from ..card_use import PACT, PITCH_CREATURES, UPKEEP_COST, _name, _reasons, json_key
-from ..cardfacts import COMBAT_ANSWERS, COUNTERS, ENGINE_ANSWERS, ORACLE
+from ..cardfacts import COMBAT_ANSWERS, ENGINE_ANSWERS, ORACLE, stops_spells
 from ..model import SACRIFICE, AState, card_cost, card_types, parse, pay, replace
 from ..specialist import _acts_for_choice
 from .answers import held_answers, mana_answers
@@ -146,7 +146,7 @@ class Holding:
         opts = actions(s, cat, _tutor_relevance(s, cat))
         out = []
         for c in ctx.choices:
-            if c.get("action") not in ("cast", "activate") or _name(c) in COUNTERS or _name(c) in ENGINE_ANSWERS \
+            if c.get("action") not in ("cast", "activate") or stops_spells(_name(c)) or _name(c) in ENGINE_ANSWERS \
                     or _name(c) in COMBAT_ANSWERS:
                 continue
             nexts = [apply(s, a, cat) for a in _acts_for_choice(c, opts, s)]

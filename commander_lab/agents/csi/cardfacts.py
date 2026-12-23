@@ -34,14 +34,26 @@ COMBAT_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclon
 # spells (the colours of every free counter in the pod lists). Deafening Silence only limits spells: not a shield
 PROTECT_SPELLS = frozenset({"Silence", "Veil of Summer"})
 ALL_IN_LINES = ("oracle", "consultation", "pact", "tainted")      # a failed attempt exiles the library: no retry
-# counter: which spells it can target (by card type; "any" = every spell; "mv1" = mana value 1; "blue" = blue spell)
+# What stops a spell on the stack: the one table for our answers and for what an opponent answers us with
+# (tests/test_counter_table.py reads every card's own words against it). Which spells it can target, by card type; "any" = every
+# spell; "mv1" = mana value 1; "blue" = blue spell. A counter, an exile, a theft (Commandeer) and a return to the hand alike
 COUNTERS: dict[str, tuple[str, ...]] = {
     "Force of Will": ("any",), "Pact of Negation": ("any",), "Mindbreak Trap": ("any",),
     "Force of Negation": ("noncreature",), "Fierce Guardianship": ("noncreature",),
     "Swan Song": ("Instant", "Sorcery", "Enchantment"), "Flusterstorm": ("Instant", "Sorcery"),
     "Dispel": ("Instant",), "Mental Misstep": ("mv1",), "Red Elemental Blast": ("blue",),
     "An Offer You Can't Refuse": ("noncreature",), "Mana Drain": ("any",), "Counterspell": ("any",),
+    "Flare of Denial": ("any",), "Commandeer": ("noncreature",), "Louisoix's Sacrifice": ("noncreature",), "Sink into Stupor": ("any",),
 }
+# creatures that do it as they enter: cast as a body too, so never read as interaction in a goldfish game
+COUNTER_BODIES: dict[str, tuple[str, ...]] = {"Ertai Resurrected": ("any",), "Subtlety": ("Creature", "Planeswalker")}
+# a new target for a spell that has one
+REDIRECTS = ("Misdirection", "Deflecting Swat", "Redirect Lightning")
+
+
+def stops_spells(name: str) -> bool:
+    """The card stops, takes or turns away a spell on the stack, whoever casts it."""
+    return name in COUNTERS or name in COUNTER_BODIES or name in REDIRECTS
 
 
 @lru_cache(maxsize=1)
@@ -60,7 +72,7 @@ def _text(card: Any) -> str:
 
 
 def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
-    kinds = COUNTERS.get(counter)
+    kinds = COUNTERS.get(counter) or COUNTER_BODIES.get(counter)
     if not kinds:
         return False
     card = catalogue.get(spell) if catalogue is not None else None

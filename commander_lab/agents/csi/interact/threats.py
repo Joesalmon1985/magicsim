@@ -7,7 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
-from ..cardfacts import COUNTERS, LIBRARY_EXILERS, ORACLE, SHIELDS, combo_lines
+from ..cardfacts import LIBRARY_EXILERS, ORACLE, SHIELDS, combo_lines, stops_spells
 
 
 @dataclass
@@ -209,7 +209,7 @@ def opposing_combo_on_stack(view: Any) -> tuple[str, str, str] | None:
 def responders(view: Any, seen: set | None = None) -> list[str]:
     """Opponents who could respond to a spell now, from public information: a card in hand and either an untapped mana
     source or a counter shown this game (free spells: Force of Will, Pact of Negation, Mindbreak Trap ...)."""
-    shown = {owner for _t, name, owner in seen or () if name in COUNTERS}
+    shown = {owner for _t, name, owner in seen or () if stops_spells(name)}
     return [o.name for o in view.opponents if getattr(o, "alive", True) and o.hand_size > 0
             and (_untapped_mana(o) >= 1 or o.name in shown)]
 
@@ -220,7 +220,7 @@ def answer_risk(view: Any, seen: set | None = None) -> tuple[float, dict[str, fl
     per: dict[str, float] = {}
     shown = defaultdict(int)
     for _t, name, owner in seen or ():
-        if name in COUNTERS:
+        if stops_spells(name):
             shown[owner] += 1
     for o in view.opponents:
         if not getattr(o, "alive", True) or o.hand_size <= 0:

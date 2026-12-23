@@ -6,7 +6,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ..cardfacts import (COMBAT_ANSWERS, COMMANDER_FREE, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LIBRARY_EXILERS, ORACLE, SHIELDS,
-                         can_counter, combo_lines)
+                         can_counter, combo_lines, stops_spells)
 from ..model import card_types
 from ..specialist import _name, _ours_item
 from .threats import _power, opposing_combo_on_stack
@@ -54,7 +54,7 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         cn = str(c.get("name") or "")
         role = role_of(cn, cat)
         if role.adviser == "counterspell":
-            if not counter_applies(ctx, cn, item) or cn in COUNTERS and "spell can't be countered" in _text(cat, item) \
+            if not counter_applies(ctx, cn, item) or "spell can't be countered" in _text(cat, item) \
                     and not can_counter(cn, str(item.get("name")), cat):
                 continue
         elif role.adviser == "redirect":
@@ -76,7 +76,7 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
 
 
 def held_answers(view: Any) -> list[str]:
-    return sorted({h.name for h in view.hand if h.name in COUNTERS or h.name in ENGINE_ANSWERS
+    return sorted({h.name for h in view.hand if stops_spells(h.name) or h.name in ENGINE_ANSWERS
                    or h.name in COMMANDER_FREE or h.name in COMBAT_ANSWERS})
 
 
@@ -90,7 +90,10 @@ def mana_answers(view: Any) -> list[str]:
     for n in held_answers(view):
         if n in FREE_ANSWERS or (n in COMMANDER_FREE and commander_out):
             return []                 # a free answer is held: no mana needs keeping
-        if n == "Force of Will" and sum(1 for x in names if x != n and _blue(x, view)) >= 1:
+        if sum(1 for x in names if x != n and _blue(x, view)) >= {"Force of Will": 1, "Commandeer": 2}.get(n, 99):
+            return []
+        if n == "Flare of Denial" and any(p.is_creature and not p.is_token and not p.is_commander
+                                          and "U" in ((p.card or {}).get("color_identity") or []) for p in view.me.battlefield):
             return []
         if n in COUNTERS:
             out.append(n)
@@ -125,8 +128,7 @@ class Answers:
             return self.stop_combat(ctx, st)
         if st.name == "disrupt":
             t = st.threats[0]
-            ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
-                             and can_counter(_name(c), t.target, cat)),
+            ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and can_counter(_name(c), t.target, cat)),
                             key=lambda c: (_name(c) == "Pact of Negation", _name(c) == "Force of Will", _name(c)))
             for i, c in enumerate(ranked):
                 out.append(self.rec({"choice": choice_key(c)}, 500.0 - i, f"stop a win: {t.opponent}'s {t.why}: counter "
@@ -184,7 +186,7 @@ class Answers:
         out = []
         for c in ctx.choices:
             n = _name(c)
-            if n in COUNTERS and can_counter(n, spell, cat):
+            if can_counter(n, spell, cat):
                 out.append(self.rec({"choice": choice_key(c)}, 500.0 - len(out),
                                     f"stop {owner}'s {lid}: counter {spell} with {n}", purpose=STOP, csi_level=2, target=spell))
         if out:
@@ -205,7 +207,7 @@ class Answers:
             return 8
         if name in self.TUTORS or name == "Lion's Eye Diamond":
             return 6
-        if name in COUNTERS:
+        if stops_spells(name):
             return 5
         return 1
 
@@ -261,7 +263,7 @@ class Answers:
             cands = [c for c in ctx.choices if str(choice_key(c)) not in mine and _name(c) not in ours | old
                      and _name(c) != tname and not str(_name(c)).endswith("(you)") and _name(c) != ctx.view.me.name]
             if not cands:
-                spare = [mem["card"]] + sorted(n for n in ours if n in COUNTERS and n != mem["card"])
+                spare = [mem["card"]] + sorted(n for n in ours if stops_spells(n) and n != mem["card"])
                 own = sorted((c for c in ctx.choices if _name(c) in spare and _name(c) not in old and str(choice_key(c)) not in mine),
                              key=lambda c: spare.index(_name(c)))
                 return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (ours, nothing is lost)",
@@ -306,7 +308,7 @@ class Answers:
         if len(stack) < 2:
             return []
         top = stack[-1]
-        if not _ours_item(ctx, top) or str(top.get("name")) not in COUNTERS or top.get("targets"):
+        if not _ours_item(ctx, top) or not stops_spells(str(top.get("name"))) or top.get("targets"):
             return []
         covered = {str(tg.get("id")) for it in stack[:-1] if _ours_item(ctx, it) for tg in it.get("targets") or []}
         free = [c for c in ctx.choices if str(choice_key(c)) not in covered]

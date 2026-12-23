@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import (ALL_IN_LINES, COUNTERS, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines)
+from ..cardfacts import (ALL_IN_LINES, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..specialist import _name, _ours_item
 from ..stackread import aimed_elsewhere, answered, open_threats, win_spell_defence
 from .answers import answer_options, free_now
@@ -35,7 +35,7 @@ def our_win_under_counter(view: Any, choices: list[dict[str, Any]], catalogue: A
     bf = {p.name for p in view.me.battlefield}
     ours = [it for it in stack if str(it.get("owner") or it.get("controller") or "") == me
             and not it.get("ability_text") and str(it.get("name")) in pieces and _wins_now(str(it.get("name")), bf)]
-    theirs = [it for it in open_threats(stack, me) if str(it.get("name")) in COUNTERS]
+    theirs = [it for it in open_threats(stack, me) if stops_spells(str(it.get("name")))]
     if not ours:
         return None
     above = [it for it in theirs if stack.index(it) > stack.index(ours[-1])]
@@ -43,7 +43,7 @@ def our_win_under_counter(view: Any, choices: list[dict[str, Any]], catalogue: A
         return None
     target = str(above[-1].get("name"))           # the top one resolves first
     castable = sorted({str(c.get("name")) for c in choices if c.get("action") == "cast"
-                       and str(c.get("name")) in COUNTERS and can_counter(str(c.get("name")), target, catalogue)})
+                       and can_counter(str(c.get("name")), target, catalogue)})
     return str(ours[0].get("name")), target, castable
 
 
@@ -110,15 +110,14 @@ class Protection:
         pieces = {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
         ours = [it for it in stack if _ours_item(ctx, it) and not it.get("ability_text") and str(it.get("name")) in pieces]
         # aimed at a spell of ours, and not answered yet: while an answer of ours stands, it is let resolve
-        theirs = [it for it in open_threats(list(stack), ctx.view.me.name) if str(it.get("name")) in COUNTERS]
+        theirs = [it for it in open_threats(list(stack), ctx.view.me.name) if stops_spells(str(it.get("name")))]
         if not ours or not theirs:
             return []
         cat = getattr(ctx, "catalogue", None)
         wc = ctx.memory.__dict__.get("csi_win_casts")
         going = bool(wc and wc[0] == ctx.view.turn)     # a win under way still needs its mana: free answers first
         target = str(theirs[-1].get("name"))      # the topmost resolves first (stack top last)
-        ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTERS
-                         and can_counter(_name(c), target, cat)),
+        ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and can_counter(_name(c), target, cat)),
                         key=lambda c: (_name(c) == "Pact of Negation", going and not free_now(ctx, _name(c)),
                                        _name(c) == "Force of Will", _name(c)))
         return [self.rec({"choice": choice_key(c)}, 450.0 - i, f"protect our win: counter {target} over our "

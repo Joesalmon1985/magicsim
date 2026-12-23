@@ -47,9 +47,9 @@ def open_threats(stack: list[dict], me: str) -> list[dict]:
 def aimed_elsewhere(it: dict, stack: list[dict], me: str) -> bool:
     """An opposing counterspell whose target is nothing of ours: it resolves, whatever we do (an engine lists the target of every
     counterspell; one without any has lost it)."""
-    from .cardfacts import COUNTERS
+    from .cardfacts import stops_spells
     ours = {str(o.get("name")) for o in stack if (o.get("controller") or o.get("owner")) in (None, me)}
-    return not it.get("ability_text") and str(it.get("name")) in COUNTERS and not any(names_target(it, n) for n in ours)
+    return not it.get("ability_text") and stops_spells(str(it.get("name"))) and not any(names_target(it, n) for n in ours)
 
 
 def harmless_trigger(it: dict, opp_permanents: frozenset[str], players: frozenset[str] = frozenset()) -> bool:

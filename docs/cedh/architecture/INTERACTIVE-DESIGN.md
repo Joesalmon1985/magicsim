@@ -38,12 +38,15 @@ An instant or a channelled land waits when nothing it can hit is worth it (`aim.
 
 On round 13 (12 interactive games) and one older game the clock said "about to win" before the winning turn in 10 of 13 and was wrong
 12 of the 29 times it said so; the score in `threats.py` (0.5 and over): 6 of 13, wrong 41 of 51. The numbers in it were set on
-these same games: they need new ones.
+these same games. On round 14, the first games it had not seen: 5 of 12, wrong 12 of 21 times; the score 8 of 12, wrong 38 of 52.
 
 **One answer to one threat.** `stackread.open_threats` names the opposing spells aimed at a spell of ours that no answer of ours
 stands against; an answer that is itself countered does not stand. Only those are answered, a win under way with free answers
 first; else the answers wait (`Protection.covered_vetoes`, level 4) and a committed win waits too. A redirect takes a target of
 theirs, else one whose loss costs nothing, such as the redirect itself.
+
+**What stops a spell.** One table (`cardfacts.COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`) for our answers and for what opponents answer
+us with, checked against every card's own words (`tests/test_counter_table.py`).
 
 What it does not see: cards an opponent has shown and still holds, tax on commanders already recast, and a win from the hand
 (Thassa's Oracle with Demonic Consultation shows as a waiting time only). When to answer still goes by `threats.py`.

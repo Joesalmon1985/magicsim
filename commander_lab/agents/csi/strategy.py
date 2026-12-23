@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .cardfacts import (ALL_IN_LINES, COMBAT_ANSWERS, COMMANDER_FREE, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS,      # noqa: F401
-                        LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, combo_lines)                               # (old names)
+                        LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines)                          # (old names)
 from .combat import our_lethal_attack, table_lethal                                                 # noqa: F401
 from .interact.answers import held_answers, mana_answers                                            # noqa: F401
 from .interact.protect import WIN_MODES, WIN_MODE_WEIGHTS, _wins_now, our_win_under_counter, win_mode         # noqa: F401
@@ -75,7 +75,7 @@ def signals(view: Any, kind: str, csi: Any | None, choices: list[dict[str, Any]]
     if threats and threats[0].score >= STACK_FLOOR:
         t = threats[0]
         castable = sorted({str(c.get("name")) for c in choices if c.get("action") == "cast"
-                           and str(c.get("name")) in COUNTERS})
+                           and can_counter(str(c.get("name")), t.target, catalogue)})
         why = f"{t.opponent}: {t.why}" + (f"; answers castable: {', '.join(castable)}" if castable
                                          else "; no answer castable")
         out["disrupt"] = Strategy("disrupt", why, "stack" if castable else "none", threats, answers, signal=t.score)
