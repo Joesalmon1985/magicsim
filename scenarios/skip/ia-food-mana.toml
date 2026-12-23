@@ -1,0 +1,24 @@
+# The Cabbage Merchant: "Tap two untapped Foods you control: Add one mana of any color." is Sisay's only mana when Blue Farm goes for it.
+# Tokens cannot be placed, so Blue Farm makes them: the win needs Lotus Petal and Chrome Mox first, and each gives Sisay a Food.
+# Proved only if the window shows "used", Demonic Consultation is countered and two Foods are tapped in the record.
+pilot = "BlueFarm"
+mode = "ia"
+expect = "window"
+max_turns = 2
+note = "interactive: An Offer You Can't Refuse is paid with two Foods, every land of Sisay's tapped"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Lotus Petal", "Chrome Mox", "Gifts Ungiven"]
+battlefield = ["Underground Sea"]
+[position.Sisay]
+hand = ["An Offer You Can't Refuse"]
+battlefield = ["The Cabbage Merchant", "Savannah"]
+tapped = ["Savannah"]
+[position.Kinnan]
+hand = ["Forest"]
+battlefield = []
+[position.RogThras]
+hand = ["Forest"]
+battlefield = []
+[window]
+seat = "Sisay"
+card = "An Offer You Can't Refuse"

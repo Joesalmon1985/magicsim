@@ -71,11 +71,35 @@ def free_now(ctx: Any, name: str) -> bool:
         or how == "pitch2" and blue >= 2
 
 
+GROUP = re.compile(r"^tap (two|three|four|five|six) (?:other )?untapped (\w+?)s? you control: add (?:one mana of any (color)|((?:\{[wubrgc]\})+))\.?$")
+COUNT = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def crowd_mana(view: Any) -> list[Any]:
+    """The mana of abilities that tap several other permanents of ours and nothing of their own (The Cabbage Merchant: two Foods). The frozen
+    mana plan reads only a cost of {T} or of one permanent. Each permanent pays once, and summoning sickness does not matter."""
+    from ...competitive.mana import Unit
+    out, used = [], set()
+    for p in view.me.battlefield:
+        for rule in p.rules or (p.card or {}).get("rules") or ():
+            m = GROUP.match(re.sub(r"<[^>]+>", "", str(rule)).strip().lower())
+            if not m:
+                continue
+            kind = m.group(2)
+            free = [q.id for q in view.me.battlefield if not q.tapped and q.id not in used and (kind == "creature" and q.is_creature
+                    or kind in {t.lower() for t in q.subtypes} or q.name.lower() in (kind, f"{kind} token"))]
+            made = [frozenset("WUBRG")] if m.group(3) else [frozenset(c.upper()) for c in re.findall(r"\{(\w)\}", m.group(4))]
+            for i in range(len(free) // COUNT[m.group(1)]):
+                used.update(free[i * COUNT[m.group(1)]:(i + 1) * COUNT[m.group(1)]])
+                out += [Unit(p.id, c) for c in made]
+    return out
+
+
 def pool_pays(ctx: Any, st: Any, cost: str) -> bool:
-    """The mana floating in our pool pays it, with the sources still untapped (the frozen mana plan reads those alone)."""
+    """What the frozen mana plan leaves out pays it, with the sources still untapped: the mana floating in our pool and ``crowd_mana``."""
     from ...competitive.mana import _pay_from, _symbols_to_units, parse_cost
     pool = Counter(next((b.get("mana_pool") for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == ctx.view.me.name), None) or {})
-    units = [u for k, n in pool.items() for u in _symbols_to_units("pool", f"{{{k}}}" * int(n or 0))]
+    units = [u for k, n in pool.items() for u in _symbols_to_units("pool", f"{{{k}}}" * int(n or 0))] + crowd_mana(ctx.view)
     return bool(units) and _pay_from(st.mana.units() + units, parse_cost(cost)) is not None
 
 

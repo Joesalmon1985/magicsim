@@ -224,6 +224,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
   without a card): one price for any prompt that takes a card out of the hand; `spare.makes(name, catalogue)`: the colours a land taps for at once.
 * **`handcost.ours_only(req)`** (for goldfish games too, called first in `CsiPlayer.decide`): the prompt without the hidden cards the engine
   lists beside our hand (Chrome Mox). All 100 such prompts of rounds 13 to 16 were for that card.
+* **`answers.crowd_mana(view)`**: the mana of abilities that tap several other permanents of ours, read from their words; the frozen mana
+  plan does not count it.
 * **`port.keeps(ctx)`** (`keep.py`): the held answers whose cost a payment should leave payable, while the clock has an opponent winning
   on their next turn; `any_payment=True` on a veto (`arbiter.py`) makes it hold however the cast is paid for.
 

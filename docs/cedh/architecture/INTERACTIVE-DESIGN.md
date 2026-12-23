@@ -143,6 +143,10 @@ A committed plan or set-up of ours is not interrupted. A permanent of ours that 
 that removes something as it enters; whether we win this turn without it is read from the mana left after its price. X searches (Green
 Sun's Zenith, Chord of Calling) are not weighed.
 
+**What pays for an answer.** The frozen mana plan, and beside it (`answers.pool_pays`) the mana in our pool and the abilities that tap several
+other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine paying a cast from the Foods is not yet seen in
+a game: `scenarios/skip/ia-food-mana.toml`.
+
 **Mana for an answer we hold.** A cast or an ability that would leave no useful answer payable waits, or an attack goes without the
 creatures whose mana it needs, when the clock has an opponent winning on their next turn. Both sides are counted in turns: what the play
 brings our own win nearer (a step of the deck's own plan: at least the turn it would lose), against what the answer takes from theirs times the chance that their win comes (a half at 0 turns, a quarter
