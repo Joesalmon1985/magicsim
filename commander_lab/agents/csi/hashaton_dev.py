@@ -8,17 +8,22 @@ spent outside one. Mana, lands and the draw engines stay with the shared pilot.
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.core import choice_key
-from . import enters_exec
+from . import enters_exec, vault
 from . import win_enters as E
 
 FAR = 20.0
 SPARE = 7                       # mana beyond the next turn's that a line may ask for and still be a direction
 VETO = -300.0
-KEEP = ("raise", "raise_top", "exiler", "diamond")         # used by a line or not at all
+KEEP = ("raise", "raise_top", "exiler", "diamond", "copy")     # used by a line or not at all
+FINDS = ("diamond", "outlet", "raise", "raise_top", "exiler", "bury", "tutor", "draw")      # what a line can still lack beside its creatures
+_SAGA = re.compile(r"III - search your library for an artifact card with mana cost \{0\} or \{1\}, put it onto the battlefield", re.I)
+_LIFE_CARDS = re.compile(r"pay 1 life: exile the top card of your library face down", re.I)
 
 
 def next_turn(pos: E.Table) -> E.Table:
@@ -27,11 +32,23 @@ def next_turn(pos: E.Table) -> E.Table:
     t.bf = [replace(p, tapped=p.tapped and p.name == "Mana Vault") for p in pos.bf]
     t.pool = type(pos.pool)()
     t.main, t.land_drop, t.stack, t.casts_now, t.flash_now, t._src = True, True, (), 0, False, None
+    chapter = next((p for p in pos.bf if _SAGA.search(" ".join(map(str, pos.rules(p)))) and p.counters.get("lore", 0) >= 2), None)
+    if chapter is not None:                 # Urza's Saga: its last chapter puts the piece into play as that turn begins
+        t.saga = tuple(n for n in sorted(pos.lib) if E.role(pos.card(n)).kind in ("diamond", "outlet") and "Artifact" in (pos.card(n).get("types") or [])
+                       and str(pos.card(n).get("mana_cost")) in ("{0}", "{1}"))
     return t
 
 
 def distance(pos: E.Table) -> float:
     """Mana the cheapest complete line lacks on that turn (0: it is there, 0.5: its colours are not)."""
+    if getattr(pos, "saga", ()):
+        out = []
+        for n in pos.saga:
+            q = with_card(pos, n)
+            q.hand, q.saga = pos.hand, ()
+            q.add(n)
+            out.append(distance(q))
+        return min(out)
     # one search and no digging: every further tutor or draw in hand multiplies the ways, and none changes the direction
     kinds = {n: E.role(pos.card(n)).kind for n in set(pos.hand)}
     finds = sorted((n for n, k in kinds.items() if k in ("tutor", "top")), key=lambda n: (kinds[n] != "tutor", pos.card(n).get("mana_value") or 0, n))
@@ -65,6 +82,25 @@ def _nearest(s: E.Search, pos: E.Table) -> float:
     return best
 
 
+def _kind(r: Any, mv: Any) -> tuple:
+    return (r.enters, r.kind, bool(r.drop), mv)
+
+
+def reach(pos: E.Table) -> float:
+    """``distance``; where no line is in reach, ``FAR`` plus how few of the library's cards would open one: with two pieces missing
+    the first to look for is the one that the most cards can complete."""
+    d = distance(pos)
+    if d < FAR or not pos.lib:
+        return d
+    same: dict = {}
+    for n in sorted(pos.lib):
+        r = E.role(pos.card(n))
+        if r.enters in ("reveal", "check") or r.kind in FINDS:
+            same.setdefault(_kind(r, pos.card(n).get("mana_value")), []).append(n)
+    outs = sum(len(v) for v in same.values() if distance(with_card(pos, v[0])) < FAR)
+    return FAR + 10.0 * (1 - outs / len(pos.lib))
+
+
 def with_card(pos: E.Table, name: str, instead: str = "", buried: bool = False) -> E.Table:
     """The position once ``name`` was found in the library (with ``instead`` spent for it)."""
     q = pos.copy()
@@ -88,6 +124,13 @@ def ranked(pos: E.Table, names: Iterable[str], instead: str = "", buried: bool =
             continue
         order = {"reveal": 0, "diamond": 1, "outlet": 2, "raise": 3, "check": 4}.get(r.enters or r.kind, 5)
         out.append((distance(with_card(pos, n, instead, buried)), order, n))
+    if out and min(out)[0] >= FAR:          # two pieces are missing
+        like: dict = {}
+        for _, order, n in out:
+            r = E.role(pos.card(n))
+            if r.enters or r.kind in FINDS:
+                like.setdefault(_kind(r, pos.card(n).get("mana_value")), (order, n))
+        out = [(reach(with_card(pos, n, instead, buried)), order, n) for order, n in like.values()]
     return sorted(out)
 
 
@@ -106,10 +149,8 @@ def evaluate(spec: Any, ctx: Any) -> list:
         return _priority(spec, ctx, player)
     low = (ctx.req.message or "").lower()
     if ctx.kind == "ask":
-        if low.startswith("pay 1 life and look at the next"):
-            # the question does not show the five cards (they are named only while they are put in order), and the engine asks it
-            # at 1 life as well: no life for a pile nobody sees
-            return [spec.rec({"choice": "no"}, 1000.0, "these cards stay: the question does not show them", csi_level=1)]
+        if vault.asks(ctx):
+            return _next_five(spec, ctx, player)
         return []
     if low.startswith("choose mode"):
         return _modes(spec, ctx) if ctx.choices else []
@@ -153,6 +194,23 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 out.append(spec.rec(act, VETO, f"{name} waits for the line that wins with it", csi_level=3))
         elif r.shield and gold:
             out.append(spec.rec(act, VETO, f"{name} protects a win: nobody answers at this table", csi_level=3))
+        elif r.shield and (not view.stack or enters_exec._ours(ctx, view.stack[-1])):
+            out.append(spec.rec(act, VETO, f"{name} waits for a win, ours to cover or theirs to stop", csi_level=3))
+        elif c.get("action") == "activate" and _LIFE_CARDS.search(" ".join(map(str, (cat.get(name) or {}).get("rules") or []))):
+            out += _life_cards(spec, ctx, player)
+        elif r.kind == "grasp":
+            if pos is None:
+                pos = _now(player, ctx)
+                base = reach(pos)
+            near = view.stack or base < 1 or not _with_our_colours(ctx)
+            out.append(spec.rec(act, VETO if near else 6.5, f"{name}: a piece from an opponent's library, now {_say(base)}", csi_level=3 if near else 4))
+        elif r.kind == "pile":
+            got = _pile(ctx, player, name) if not view.stack else None
+            if got is None:
+                out.append(spec.rec(act, VETO, f"{name}: no three cards bring the win nearer whichever is given", csi_level=3))
+            else:
+                ctx.memory.__dict__["csi_enters_pile"] = got[1]
+                out.append(spec.rec(act, 7.0, f"{name} for {', '.join(got[1])}: at worst {_say(got[0])}", csi_level=4))
         elif r.kind == "diamond" and c.get("action") == "cast":
             out.append(spec.rec(act, 9.0, f"{name}: an outlet that pays for its token", csi_level=4))
         elif r.kind in KEEP or r.kind == "outlet" and c.get("action") == "activate":
@@ -166,13 +224,19 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 continue                    # the permanent itself: the shared pilot's
             if pos is None:
                 pos = _now(player, ctx)
-                base = distance(pos)
+                base = reach(pos)
             lib = [n for n in pos.lib if (not r.types or set(r.types) & set((cat.get(n) or {}).get("types") or []))
                    and (r.mv is None or int((cat.get(n) or {}).get("mana_value") or 0) == r.mv or r.kind == "walker" and int((cat.get(n) or {}).get("mana_value") or 0) <= r.mv)]
             if r.kind == "bury":
                 lib = [n for n in lib if E.role(cat.get(n)).enters == "reveal"]
-            got = ranked(pos, lib, name if r.kind not in ("wish", "walker") else "", r.kind == "bury")
-            if view.stack or not got or got[0][0] >= base - 0.4:
+            asked = ctx.memory.__dict__.setdefault("csi_enters_ranked", {})
+            sig = (name, view.turn, pos.key())
+            if sig not in asked:
+                asked.clear() if len(asked) > 40 else None
+                asked[sig] = ranked(pos, lib, name if r.kind not in ("wish", "walker") else "", r.kind == "bury")
+            got = asked[sig]
+            # two pieces missing: at equal odds the search is made now, its mana is then paid before the turn that wins
+            if view.stack or not got or got[0][0] >= FAR + 10 or got[0][0] >= base - 0.4 and not base >= got[0][0] >= FAR:
                 out.append(spec.rec(act, VETO, f"{name}: no card it finds brings the win nearer", csi_level=3))
             elif view.my_turn or r.kind in ("top", "bury"):
                 out.append(spec.rec(act, 7.0 + min(4.0, base - got[0][0]) / 2, f"{name} for {got[0][2]}: {_say(got[0][0])}, now {_say(base)}", csi_level=4))
@@ -182,8 +246,55 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
     return out
 
 
+def _life_cards(spec: Any, ctx: Any, player: Any) -> list:
+    """Necropotence outside the card model: the same size of payment as every deck (specialist._necro). Left to the staple module its
+    floor rises with every creature in play, and nothing was paid for in three turns at 29 to 21 life."""
+    v = ctx.view
+    hand = tuple("" if h.name in ("Borne Upon a Wind", "Valley Floodcaller") else h.name for h in v.hand)    # no end-step window is counted on
+    seen = SimpleNamespace(state=SimpleNamespace(hand=hand, life=v.me.life, battlefield=()),
+                           base=SimpleNamespace(win_now=SimpleNamespace(won=False)))
+    return spec._necro(ctx, seen)
+
+
+def _with_our_colours(ctx: Any) -> list[str]:
+    """The opponents by how many of our colours their commanders have, most first: whose library may hold a card of ours."""
+    cat = ctx.catalogue
+    mine = set().union(*(set((cat.get(c) or {}).get("color_identity") or []) for c in ctx.csi_player.commander_names or [])) or set("WUB")
+
+    def shared(o: Any) -> int:
+        names = [c if isinstance(c, str) else str(c.get("name")) for c in o.commanders or []] + [p.name for p in o.battlefield if getattr(p, "is_commander", False)]
+        return len(mine & set().union(set(), *(set((cat.get(n) or {}).get("color_identity") or []) for n in names)))
+    return [o.name for o in sorted((o for o in ctx.view.opponents if o.alive), key=lambda o: -shared(o))]
+
+
+def _pile(ctx: Any, player: Any, name: str) -> tuple[float, tuple] | None:
+    """The three cards that leave the win nearest whichever the opponent gives; None when the worst of them is no step forward."""
+    pos = _now(player, ctx)
+    if pos.lib_size < 3:
+        return None                         # the search finds nothing (engine, 23 Dec 2026)
+    mem = ctx.memory.__dict__.setdefault("csi_enters_piles", {})
+    key = (pos.hand, len(pos.lib), pos.gy, tuple(p.name for p in pos.bf))
+    if key not in mem:
+        mem.clear()
+        pos.drop(name)
+        mem[key] = (distance(pos), E.piles(pos, name, distance, 0.4))
+    base, got = mem[key]
+    return got if got is not None and got[0] < base - 0.4 else None
+
+
 def _say(d: float) -> str:
-    return "no line yet" if d >= FAR else "a win next turn" if d < 0.5 else f"{d:.0f} mana short" if d >= 1 else "a colour short"
+    return f"{round((1 - (d - FAR) / 10) * 100)}% of the library completes it" if FAR < d < FAR + 10 else "no line yet" if d >= FAR else "a win next turn" if d < 0.5 else f"{d:.0f} mana short" if d >= 1 else "a colour short"
+
+
+def _next_five(spec: Any, ctx: Any, player: Any) -> list:
+    """Lim-Dul's Vault (vault.py): a pile is good that holds a card with which we win next turn, or one much nearer to it."""
+    pos = _now(player, ctx)
+    near: dict = {}
+    if vault.looked_at(ctx):
+        base = reach(pos)
+        near = {n: d for d, _, n in ranked(pos, pos.lib) if d < 0.5 or base < FAR and d <= base - 2}
+    act, why = vault.answer(ctx, pos.lib, near.__contains__)
+    return [spec.rec(act, 1000.0, why, csi_level=1)]
 
 
 def _modes(spec: Any, ctx: Any) -> list:
@@ -207,7 +318,21 @@ def _missed(ctx: Any, name: str) -> tuple:
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
     """The card a search takes: the one that leaves the win nearest."""
     low = (ctx.req.message or "").lower()
+    top = (ctx.view.stack or [None])[-1]
+    if isinstance(top, dict) and E.role(ctx.catalogue.get(str(top.get("name") or ""))).kind == "pile" and "discard" not in low:
+        got = enters_exec.pile_pick(ctx, low)
+        if got is not None:
+            return [spec.rec(got[0], 1000.0, got[1], csi_level=1)]
     names = {str(c.get("name")) for c in ctx.choices if c.get("name")}
+    if isinstance(top, dict) and E.role(ctx.catalogue.get(str(top.get("name") or ""))).kind == "grasp" or "opponent's library" in low:
+        who = next((n for n in _with_our_colours(ctx) if n in names), None)
+        if who is not None:
+            return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == who)}, 1000.0, f"{who}: most of our colours", csi_level=1)]
+        got = ranked(_now(player, ctx), names)
+        if got:
+            ctx.memory.__dict__.setdefault("csi_enters_away", set()).add(got[0][2])
+            return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == got[0][2])}, 1000.0, f"takes {got[0][2]}: {_say(got[0][0])}", csi_level=1)]
+        return []
     if "discard" in low:
         c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
@@ -218,7 +343,6 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
             c = min(ctx.choices, key=lambda c: _missed(ctx, str(c.get("name"))))
             return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]
         return []
-    top = (ctx.view.stack or [None])[-1]
     kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
     if all("Land" in ((ctx.catalogue.get(n) or {}).get("types") or []) for n in names):
         return []                           # a fetch land's choice is the shared pilot's
@@ -229,7 +353,7 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
         near = {n: i for i, (_, _, n) in enumerate(got)}
         c = min(ctx.choices, key=lambda c: (-near.get(str(c.get("name")), len(near)), enters_exec.junk(ctx.catalogue, str(c.get("name")))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"puts {c.get('name')} under the cards still to come", csi_level=1)]
-    if not got or got[0][0] >= FAR:
+    if not got or got[0][0] >= FAR + 10:
         want = [n for n in ("reveal", "diamond", "outlet") for n in [next((x for x in sorted(names) if (E.role(ctx.catalogue.get(x)).enters or
                                                                             E.role(ctx.catalogue.get(x)).kind) == n), None)] if n]
         if not want:
@@ -241,4 +365,4 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     return [spec.rec({"choice": choice_key(c)}, 1000.0, f"takes {name}: {why}", csi_level=1)]
 
 
-__all__ = ["distance", "evaluate", "next_turn", "ranked", "with_card"]
+__all__ = ["distance", "evaluate", "next_turn", "ranked", "reach", "with_card"]

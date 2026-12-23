@@ -1,0 +1,8 @@
+line = "dack_token"
+level = 2
+expect = "win"
+own_turns = 1
+note = "Dack in hand, no outlet: three cards of which each is one"
+[position.Hashaton]
+hand = ["Intuition", "Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Tundra", "Watery Grave", "Morphic Pool", "Otawara, Soaring City", "Ancient Tomb"]

@@ -28,6 +28,7 @@ import heapq
 import re
 from collections import Counter
 from dataclasses import dataclass, replace
+from itertools import combinations
 from math import comb
 from types import SimpleNamespace
 from typing import Any, Iterable
@@ -45,7 +46,7 @@ MAX_STEPS = 13
 
 # ---- what a card is ------------------------------------------------------------------------------------------------
 
-_NONE = SimpleNamespace(kind="", enters="", mana=0, shield="", flash=False)
+_NONE = SimpleNamespace(kind="", enters="", mana=0, shield="", aim="", flash=False, drop=0)
 _CACHE: dict = {}
 _COST = r"((?:\{[^}]+\})+)"
 
@@ -63,7 +64,10 @@ def role(card: dict | None) -> SimpleNamespace:
     o = SimpleNamespace(kind="", enters="", mana=0, cost="", life=0, types=(), draw=0, back=0, drop=0, gain="", colours="",
                         split="split second" in low, instant="Instant" in types, fast="Instant" in types or any(x.lower() == "flash" for x in r),
                         flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="")
-    o.shield = ("split" if o.split else "quiet" if "opponents can't cast spells this turn" in low else "") if o.instant and "target" not in low else ""
+    # a shield keeps opponents from answering; what one of them must be aimed at: a card in a graveyard, an ability on the stack
+    o.aim = "grave" if "target card in a graveyard" in low else "ability" if "target activated or triggered ability" in low else ""
+    o.shield = ("split" if o.split and (o.aim or "target" not in low) else
+                "quiet" if "opponents can't cast spells this turn" in low and "target" not in low else "") if o.instant else ""
     life = re.search(r"you lose (\d+) life", low)
     o.life = int(life[1]) if life else 0
     spell = bool({"Instant", "Sorcery"} & types)
@@ -110,6 +114,12 @@ def role(card: dict | None) -> SimpleNamespace:
         o.back = 2 if "then put two cards from your hand on top of your library" in low else 0
         if not (o.drop or o.back or o.flash):
             o.kind = ""
+    elif spell and "search your library for three cards and reveal them. target opponent chooses one. put that card into your hand and the rest into your graveyard" in low:
+        o.kind = "pile"
+    elif spell and "search target opponent's library for a card and exile it face down" in low and "you may look at and play that card" in low:
+        o.kind = "grasp"
+    elif spell and low.startswith("copy target instant or sorcery spell"):
+        o.kind = "copy"
     if (m := re.search(r"transmute " + _COST, low)):
         o.kind, o.cost, o.mv, o.text = "transmute", m[1].upper(), int(card.get("mana_value") or 0), "transmute"
     if not types & {"Creature", "Land"} and not spell and any("{T}" in a.text and a.effect.lower().startswith("add ") for a in M.abilities(r)):
@@ -135,6 +145,7 @@ def can_be_forced(cat: Any, name: str) -> bool:
 
 _SPHERE = re.compile(r"if a land is tapped for two or more mana, it produces \{c\} instead", re.I)
 _PER_SPELL = re.compile(r"each spell a player casts costs \{1\} more to cast for each other spell that player has cast this turn", re.I)
+_DISCARD_OFF = re.compile(r"whenever you discard a card, exile that card from your graveyard", re.I)
 _GRAVE_OFF = re.compile(r"(?:card|creature) would (?:be put into a[^.]*graveyard|die)[^.]*exile it instead", re.I)
 
 
@@ -148,8 +159,10 @@ class Table(W.Pos):
         self.top_creature: str | None = None    # the top creature card of our graveyard, when known
         self.flash_now = False              # spells as though they had flash this turn
         self.theirs: frozenset = frozenset()    # creature cards in opponents' graveyards
-        self.sphere = self.per_spell = self.no_graves = self.no_enter = False
+        self.sphere = self.per_spell = self.no_graves = self.no_enter = self.no_discards = False
         self.known_top: tuple = ()          # cards we put on top of the library ourselves
+        self.away: frozenset = frozenset()  # cards counted with the hand that we may play from exile: never discarded
+        self.saga: tuple = ()               # artifacts of which one is put into play as our next turn begins
         self.ordered = True                 # the engine names triggers when it asks for their order
 
     def _read(self, skip: Any) -> list:
@@ -179,6 +192,7 @@ def from_pos(p: W.Pos) -> Table:
             t.per_spell |= bool(_PER_SPELL.search(text))
             t.no_graves |= bool(_GRAVE_OFF.search(text)) and (owner or "you" not in text.lower() or "opponent" in text.lower())
             t.no_enter |= M.no_enter_triggers([text])
+            t.no_discards |= owner and bool(_DISCARD_OFF.search(text))       # Necropotence: a token of the card still comes
     t._src = None
     return t
 
@@ -358,6 +372,12 @@ class Search:
                 for t in self.wanted(k):
                     if t != n and (not r.types or set(r.types) & set(self.cat(t).get("types") or [])):
                         out.append(self.step(k, W.Step("cast", n, picks=(t,)), cost, hand=hand, stack=k.stack + (("spell", n, t),), found=k.found + 1))
+            elif r.kind == "copy":
+                # over a search of ours: the copy finds the other piece
+                if top is not None and top[0] == "spell" and self.role(top[1]).kind in ("tutor", "bury") and not hate.no_search:
+                    for t in self.wanted(k):
+                        if t != top[2] and (self.role(top[1]).kind == "tutor" or self.role(t).enters):
+                            out.append(self.step(k, W.Step("cast", n, picks=(t,)), cost, hand=hand, stack=k.stack + (("spell", n, t),), found=k.found + 1))
             elif r.kind == "draw":
                 if hate.no_draw or k.left <= r.draw or (k.stack and not r.flash):
                     continue
@@ -368,17 +388,17 @@ class Search:
         for n in sorted(k.bf):
             r = self.role(n)
             if r.kind == "outlet" and not hate.artifacts_off:
-                for c in sorted(set(k.hand)):
+                for c in sorted(set(k.hand) - pos.away):
                     if self.role(c).enters:
                         q = self.step(k, W.Step("activate", n, picks=(c,), text=r.text), "", hand=_less(k.hand, c), bf=k.bf - {n} | {n + " used"})
                         out.append(self.discarded(q, (c,), maker))
             elif r.kind == "diamond" and not hate.artifacts_off:
-                got = tuple(sorted(c for c in k.hand if self.role(c).enters))
+                got = tuple(sorted(c for c in k.hand if self.role(c).enters and c not in pos.away))
                 if not got and not k.stack and k.need <= self.bound:
                     continue
                 orders = [got] if len(got) < 2 or not maker else [got, got[::-1]]
                 for o in orders:
-                    q = self.step(k, W.Step("diamond", n), "", hand=(), bf=k.bf - {n}, gain=k.gain + 3)
+                    q = self.step(k, W.Step("diamond", n), "", hand=tuple(c for c in k.hand if c in pos.away), bf=k.bf - {n}, gain=k.gain + 3)
                     out.append(self.discarded(q, o, maker))
             elif r.kind == "wish" and sorc and not hate.no_search and not hate.artifacts_off:
                 for t in self.wanted(k):
@@ -393,7 +413,7 @@ class Search:
 
     def discarded(self, k: K, cards: tuple, maker: str) -> K:
         """Creature cards went from the hand to the graveyard: the token maker's triggers wait, one for each."""
-        gy = k.gy if self.pos.no_graves else k.gy + cards
+        gy = k.gy if self.pos.no_graves or self.pos.no_discards else k.gy + cards
         return replace(k, gy=gy, top_known=k.top_known if not cards else len(cards) == 1,
                        stack=k.stack + (tuple(("token", c) for c in cards) if maker else ()))
 
@@ -453,6 +473,8 @@ class Search:
         name, target = top[1], top[2]
         r = self.role(name)
         st = W.Step("resolve", name, picks=(target,) if target else (), text="spell")
+        if r.kind == "copy":
+            return [self.step(k0, st, stack=rest + (("spell", rest[-1][1], target),))] if rest and rest[-1][0] == "spell" else []
         if r.kind == "exiler":
             return [self.step(k0, st, lib=frozenset(), left=0, known=())]
         if r.kind == "raise":
@@ -479,7 +501,7 @@ class Search:
                           unseen=k.unseen + r.draw - len(got), flash=k.flash or r.flash)
             if r.drop:
                 maker = next((n for n in k.bf if self.role(n).kind == "tokens"), "")
-                mine = sorted(set(c for c in q.hand if self.role(c).enters))
+                mine = sorted(set(c for c in q.hand if self.role(c).enters and c not in self.pos.away))
                 out = []
                 for c in [(a,) for a in mine] + [(a, b) for a in mine for b in mine if a != b]:
                     d = replace(q, hand=_less(q.hand, *c), steps=q.steps[:-1] + (W.Step("resolve", name, picks=c, text="spell"),))
@@ -522,7 +544,7 @@ class Search:
             return False
         hot = [n for n in set(pos.hand) | {p.name for p in pos.bf}
                if self.role(n).enters or self.role(n).kind in ("outlet", "diamond", "raise", "raise_top", "bury", "tutor", "wish", "draw", "top", "transmute",
-                                                              "exiler", "walker")]
+                                                              "exiler", "walker", "copy", "pile")]
         return bool(hot or pos.stack)
 
     def ways(self, most: int = MAX_WAYS) -> Iterable[K]:
@@ -751,9 +773,9 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
             for c in dict.fromkeys([c for c in after if c in "UBW"] or ["U"]):
                 n = q.copy()
                 n.leave(str(p.id))
-                gone = [x for x in n.hand if role(q.card(x)).enters]
-                n.gy = n.gy | set(n.hand) | {p.name}
-                n.hand = ()
+                gone = [x for x in n.hand if role(q.card(x)).enters and x not in q.away]
+                n.gy = n.gy | (set(n.hand) - q.away) | {p.name}
+                n.hand = tuple(x for x in n.hand if x in q.away)
                 n.pool = n.pool + Counter({c: 3})
                 if any(role(b.card).kind == "tokens" for b in n.bf):
                     n.stack = n.stack + tuple(("token", x) for x in gone)
@@ -793,6 +815,8 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
                     n.life -= r.life
                 elif k == "top":
                     n.life -= r.life
+                elif k == "copy":
+                    n.stack = n.stack + (("spell", n.stack[-1][1] if n.stack else "", s.picks[0]),)
                 elif k == "exiler":
                     n.lib, n.lib_size = frozenset(), 0
                 elif k == "draw":
@@ -822,7 +846,71 @@ def solve(pos: Table, banned: Iterable[tuple] = (), note: dict | None = None) ->
         if got is not None and got[0] >= 1:
             return got[1]
         best = max(best, got, key=lambda g: g[0] if g else 0.0)
+    if best is None and not pos.stack:
+        return piled(pos, banned)
     return best[1] if best else None
+
+
+# ---- three cards, of which an opponent gives us one (Intuition) ------------------------------------------------------
+
+def given(q: Table, spell: str, card: str, rest: Iterable[str]) -> Table:
+    """The position once an opponent chose ``card``: it is in hand, the others are in our graveyard."""
+    t, rest = q.copy(), tuple(rest)
+    t.lib, t.lib_size = q.lib - {card} - set(rest), q.lib_size - 1 - len(rest)
+    t.hand, t.gy, t.known_top, t._src = tuple(q.hand) + (card,), q.gy | set(rest) | {spell}, (), None
+    bodies = [n for n in rest if "Creature" in (q.card(n).get("types") or [])]
+    if bodies:
+        t.top_creature = bodies[0] if len(bodies) == 1 else None
+    return t
+
+
+def piles(q: Table, spell: str, worth: Any, good: float) -> tuple[float, tuple] | None:
+    """The three cards whose worst gift is best, by ``worth`` (less is better); the first pile at ``good`` or better is taken."""
+    cards = [n for n in sorted(q.lib) if (r := role(q.card(n))).enters in ("reveal", "check")
+             or r.kind in ("outlet", "diamond", "raise", "raise_top", "exiler", "tutor") or r.kind == "draw" and r.drop]
+    if len(cards) < 3 or q.lib_size < 3:
+        return None
+    known: dict = {}
+
+    def value(card: str, rest: tuple) -> float:
+        # what else lies in the graveyard counts by its creatures alone; the pile that is taken is asked again as it is
+        bodies = tuple(n for n in rest if role(q.card(n)).enters)
+        if (card, bodies) not in known:
+            known[card, bodies] = worth(given(q, spell, card, bodies))
+        return known[card, bodies]
+
+    best: tuple | None = None
+    for trio in combinations(cards, 3):
+        worst = 0.0
+        for c in trio:
+            worst = max(worst, value(c, tuple(n for n in trio if n != c)))
+            if best is not None and worst >= best[0]:
+                break
+        else:
+            worst = max(worth(given(q, spell, c, [n for n in trio if n != c])) for c in trio)
+            if best is None or worst < best[0]:
+                best = (worst, trio)
+                if worst <= good:
+                    break
+    return best
+
+
+def piled(pos: Table, banned: Iterable[tuple] = ()) -> W.Route | None:
+    """Three cards that win this turn whichever of them the opponent gives us."""
+    n = next((x for x in sorted(set(pos.hand)) if role(pos.card(x)).kind == "pile"), None)
+    if n is None or pos.hate.no_search or not W.castable_now(pos, n):
+        return None
+
+    def worth(t: Table) -> float:
+        got = _solve(Search(t, 1), t, set(banned), None) if Search(t).possible() else None
+        return 1.0 - got[0] if got is not None else 1.0
+
+    for st, q in _cast(pos, n)[:2]:
+        got = piles(q, n, worth, 0.0)
+        if got is not None and got[0] <= 1 - LEAST and (st.kind, st.name, got[1][:1]) not in set(banned):
+            st.picks = got[1]
+            return W.Route([st, W.Step("resolve", n, picks=got[1], text="pile")], why="whichever card they give")
+    return None
 
 
 def _solve(s: Search, pos: Table, banned: set, note: dict | None) -> tuple[float, W.Route] | None:
@@ -851,16 +939,36 @@ def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = ()) -> W.Rout
     """The same win behind a spell of ours that keeps opponents from answering it, when the mana reaches for both: a split second
     spell held on the stack while a mana ability is the outlet (nothing but mana abilities can be played above it), or one that
     stops their spells, resolved first."""
-    if pos.stack:
+    waits = bool(pos.stack) and all(s == ("other", "") for s in pos.stack)          # an ability on its way: something to aim at
+    if pos.stack and not waits:
         return None
+    first = role(pos.card(route.steps[0].name)).kind if route.steps else ""
+    aims = {role(pos.card(n)).aim for n in pos.hand}
+    if "ability" in aims and not waits and first == "diamond":
+        # Trickbind counters an ability: a fetch land the line does not need gives one
+        for p in pos.bf:
+            if p.is_land and not p.tapped and R.FETCH_RE.search(" ".join(map(str, pos.rules(p))).lower()) and not pos.hate.no_search and pos.life > 2:
+                q = pos.copy()
+                q.leave(str(p.id))
+                q.life -= 1
+                q.stack = (("other", ""),)
+                got = shielded(q, route, banned)
+                land = next((n for n in sorted(pos.lib) if "Land" in (pos.card(n).get("types") or [])
+                             and any(k in " ".join(map(str, pos.rules(p))) for k in pos.card(n).get("subtypes") or [])), "")
+                if got is not None and land:
+                    return W.Route([W.Step("crack", p.name, pid=str(p.id), picks=(land,), text="Search your library")] + got.steps, why=got.why)
     for n in sorted(set(pos.hand), key=lambda n: (role(pos.card(n)).shield != "split", n)):
-        kind = role(pos.card(n)).shield
+        kind, aim = role(pos.card(n)).shield, role(pos.card(n)).aim
+        grave = sorted((c for c in pos.graves if "Basic" not in (pos.card(c).get("supertypes") or [])), key=lambda c: (c in pos.gy, bool(role(pos.card(c)).enters), c))
+        if aim == "grave" and not grave or aim == "ability" and not waits or kind == "quiet" and waits:
+            continue
         if not kind or not W.castable_now(pos, n) or kind == "split" and route.steps[0].kind != "diamond":
             continue
         for st, q in _cast(pos, n, _later(tuple(route.steps)))[:3]:
             if st.key in banned:
                 continue
-            q.stack = (("other", n),) if kind == "split" else ()
+            q.stack = pos.stack + (("other", n),) if kind == "split" else ()
+            st.picks = (grave[0],) if aim == "grave" else ()
             got = solve(q, banned)
             if got is not None and (kind != "split" or got.steps[0].kind == "diamond"):
                 rest = got.steps if kind == "split" else [W.Step("resolve", n, text="other")] + got.steps
@@ -868,4 +976,4 @@ def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = ()) -> W.Rout
     return None
 
 
-__all__ = ["K", "Search", "Table", "alive", "deck_can", "from_pos", "role", "shielded", "solve"]
+__all__ = ["K", "Search", "Table", "alive", "deck_can", "from_pos", "given", "piled", "piles", "role", "shielded", "solve"]

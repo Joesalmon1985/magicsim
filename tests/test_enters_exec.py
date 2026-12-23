@@ -6,6 +6,7 @@ import copy
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -191,3 +192,72 @@ def test_the_missing_piece_is_the_one_that_shortens_the_line():
     pos = hashaton_dev.next_turn(table([HASH, SEA, SCRUB, TUNDRA, "The Underworld Cookbook"], []))
     assert hashaton_dev.ranked(pos, pos.lib)[0][2] == DACK
     assert win_enters.solve(pos) is None and hashaton_dev.distance(pos) >= hashaton_dev.FAR
+
+
+def necro(life, bf=("Necropotence", "Memnite", "Memnite", "Memnite"), config=""):
+    p = pilot(config)
+    row = copy.deepcopy(ROWS[0])
+    row.update(message="Play spells and abilities", legal={"response_type": "select", "choices": [
+        {"name": "Necropotence", "id": "pN", "index": 0, "action": "activate", "playable_abilities": ["Pay 1 life: Exile the top card of your library fa..."]}]})
+    m = me(row)
+    m.update(life=life, hand_size=1, hand=[{"name": "Commandeer", "id": "h1"}], graveyard=[],
+             battlefield=[{"name": n, "id": f"b{i}", "rules": (p.catalogue.get(n) or {}).get("rules") or []} for i, n in enumerate(bf)])
+    return ask(p, row).params
+
+
+def test_vault_looks_on_until_it_sees_the_piece():
+    def asked(names, life=40):
+        p = pilot()
+        row = copy.deepcopy(ROWS[0])
+        row.update(decision_type="GAME_ASK", message="Pay 1 life and look at the next 5 cards?", legal={"response_type": "boolean"})
+        me(row).update(life=life, hand_size=1, hand=[{"name": DACK, "id": "p1", "mana_cost": "{4}{W}{W}"}])
+        req = request_from_row(row)
+        req.observation["looked_at"] = [{"name": n} for n in names]
+        p.on_prompt(req)
+        return p.decide(req).params["choice"]
+    assert asked([LED, "Swan Song", "Dispel"]) == "no"
+    assert asked(["Commandeer", "Swan Song", "Dispel"]) == "yes"
+    assert asked(["Commandeer", "Swan Song", "Dispel"], life=10) == "no" and asked(["Dispel"], life=1) == "no"
+    assert asked([]) == "no"                                          # an engine without patch 0022
+
+
+def test_the_looked_at_key_changes_no_row_that_lacks_it():
+    from commander_lab.decisions import _OBS_KEYS
+    assert "looked_at" in _OBS_KEYS
+    for row in ROWS:
+        assert "looked_at" not in (request_from_row(row).observation or {})
+
+
+def test_no_life_for_a_pile_that_likely_holds_nothing():
+    from commander_lab.agents.csi import vault
+    library = [f"card {i}" for i in range(60)]
+    assert vault.chance(library, (), lambda n: n == "card 1") == pytest.approx(5 / 60)
+
+    def asked(good, life):
+        ctx = SimpleNamespace(req=SimpleNamespace(observation={"looked_at": [{"name": "card 5"}]}), memory=SimpleNamespace(),
+                              view=SimpleNamespace(turn=1, me=SimpleNamespace(life=life)))
+        return vault.answer(ctx, library, lambda n: n in good)[0]["choice"]
+    assert asked(("card 1",), 40) == "yes" and asked(("card 1",), 13) == "no"
+    assert asked(("card 1", "card 2", "card 3", "card 4"), 13) == "yes" and asked((), 40) == "no"
+
+
+def test_necropotence_is_paid_for_down_to_the_floor():
+    assert necro(29) == {"choice": "pN"} or necro(29).get("choice") == "pN"
+    assert necro(10)["choice"] == "no"
+
+
+def test_a_card_in_face_down_exile_is_offered_by_its_name():
+    """Praetor's Grasp: "Face Down" with "Cast <name>" is that card's cast, and the engine's offer to look at it is declined."""
+    offer = [{"name": "Face Down", "index": 0, "action": "activate", "playable_abilities": [f"Cast {LED}"], "id": "p91"}]
+    import dataclasses
+
+    from commander_lab.decisions import LegalSpec
+    row = copy.deepcopy(ROWS[0])
+    req = dataclasses.replace(request_from_row(row), legal=LegalSpec(response_type="select", choices=offer))
+    ctx = SimpleNamespace(req=req, choices=offer)
+    enters_exec.face_up(ctx)
+    assert (ctx.req.legal.choices[0]["name"], ctx.req.legal.choices[0]["action"], ctx.req.legal.choices[0]["id"]) == (LED, "cast", "p91")
+    assert req.legal.choices[0]["name"] == "Face Down"
+    p = pilot()
+    row.update(decision_type="GAME_ASK", message=f"Look at {LED}", legal={"response_type": "boolean"})
+    assert ask(p, row).params["choice"] == "no"

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from commander_lab.agents.csi import hashaton_dev as D
 from commander_lab.agents.csi import trigger_order
 from commander_lab.agents.csi import win_enters as E
 from commander_lab.agents.csi import win_search as W
@@ -260,3 +261,65 @@ def test_a_cards_role_follows_its_text_not_its_name():
     text = ["Discard your hand, Sacrifice {this}: Add three mana of any one color."]
     assert E.role({"name": "Same", "types": ["Artifact"], "rules": text}).kind == "diamond"
     assert E.role({"name": "Same", "types": ["Artifact"], "rules": []}).kind == ""
+
+
+# ---- the lines of 23 December, second part --------------------------------------------------------------------------
+
+LANDS = [SEA, TUNDRA, SCRUB, GRAVELAND, "Hallowed Fountain", "Morphic Pool", "Godless Shrine"]
+
+
+def given_all(t, route):
+    """After every gift the opponent can make the search still wins."""
+    st, trio = route.steps[0], route.steps[0].picks
+    q = t.copy()
+    q.paid(st.pay)
+    q.drop(st.name)
+    return all(E.solve(E.given(q, st.name, c, [n for n in trio if n != c])) is not None for c in trio)
+
+
+def test_intuition_wins_whichever_card_is_given():
+    for hand, bf in ((["Intuition", REANIMATE], [HASH, LED, *LANDS[:4]]), (["Intuition", DACK], [HASH, SEA, TUNDRA, GRAVELAND, "Morphic Pool", "Otawara, Soaring City", "Ancient Tomb"])):
+        t = table(bf, hand)
+        r = E.solve(t)
+        assert r.steps[0].name == "Intuition" and len(set(r.steps[0].picks)) == 3 and given_all(t, r)
+
+
+def test_intuition_is_no_line_when_one_gift_leaves_nothing():
+    assert E.solve(table([HASH, *LANDS[:6]], ["Intuition"])) is None
+
+
+def test_twincast_over_a_tutor_finds_both_pieces():
+    r = kinds(table([HASH, *LANDS[:4]], ["Twincast", "Demonic Tutor"]))
+    assert r[:3] == [("cast", "Demonic Tutor"), ("cast", "Twincast"), ("resolve", "Twincast")]
+    assert kinds(table([HASH, *LANDS[:3]], ["Twincast", "Demonic Tutor"])) is None
+
+
+def test_necropotence_exiles_the_discard_but_not_the_token():
+    assert kinds(table([HASH, BOOK, "Necropotence", *LANDS[:3]], [DACK]))
+    assert kinds(table([HASH, BOOK, "Necropotence", SCRUB], [DACK, REANIMATE])) is None
+    assert kinds(table([HASH, BOOK, SCRUB], [DACK, REANIMATE]))
+
+
+def test_split_second_needs_something_to_aim_at():
+    def shield(bf, hand, graves=()):
+        t = table(bf, hand, gy=graves)
+        t.graves = tuple(graves)
+        got = E.shielded(t, E.solve(t))
+        return got and [s.name for s in got.steps[:3]]
+    assert shield([HASH, LED, SCRUB], [DACK, "Extirpate"], ["Swan Song"])[:2] == ["Extirpate", LED]
+    assert shield([HASH, LED, SCRUB], [DACK, "Extirpate"]) is None
+    assert shield([HASH, LED, SEA, TUNDRA, "Polluted Delta"], [DACK, "Trickbind"]) == ["Polluted Delta", "Trickbind", LED]
+    assert shield([HASH, LED, SEA, TUNDRA], [DACK, "Trickbind"]) is None
+
+
+def test_two_pieces_missing_the_tutor_takes_the_one_most_cards_complete():
+    t = D.next_turn(table([HASH, *LANDS[:6]], ["Demonic Tutor", LED, REANIMATE], exile=[DACK]))
+    got = D.ranked(t, t.lib, "Demonic Tutor")
+    assert D.FAR < got[0][0] <= D.reach(t) and got[0][2] == ORACLE
+
+
+def test_the_sagas_last_chapter_counts_for_the_next_turn():
+    t = table([HASH, "Urza's Saga"], [DACK])
+    assert D.distance(D.next_turn(t)) >= 1
+    next(p for p in t.bf if p.name == "Urza's Saga").counters["lore"] = 2
+    assert D.distance(D.next_turn(t)) < 0.5

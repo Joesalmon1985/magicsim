@@ -149,6 +149,7 @@ _OBS_KEYS = (
     "recent_chat",
     "note",
     "cancelled",        # patch 0016: the spell or ability our last action started that the bridge undid, and why
+    "looked_at",        # patch 0022: the cards we are looking at while a yes/no question about them waits; absent otherwise
 )
 
 

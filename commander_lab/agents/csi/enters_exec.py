@@ -9,6 +9,7 @@ payment is ours and not the bridge's; then the trigger is let through.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any
 
 from ..generalist.core import choice_key
@@ -86,9 +87,11 @@ def our_stack(ctx: Any, pos: W.Pos) -> tuple:
             out.append((r.enters,) if r.enters and ("enters" in low or "exile all cards" in low) else ("other", ""))
             continue
         r = E.role(ctx.catalogue.get(name))
-        if r.kind in ("exiler", "raise", "raise_top", "bury", "tutor", "top", "draw"):
-            t = next(iter(_targets(it)), "")
+        if r.kind in ("exiler", "raise", "raise_top", "bury", "tutor", "top", "draw", "copy"):
+            t = next(iter(_targets(it)), "") if r.kind != "copy" else ""
             plan = ctx.memory.__dict__.get("csi_enters_pick") or {}
+            if any(s[:2] == ("spell", name) for s in out):      # a copy of the spell under it: it looks for the copier's card
+                plan = {name: next((plan[n] for n in plan if E.role(ctx.catalogue.get(n)).kind == "copy"), "")}
             out.append(("spell", name, t or plan.get(name, "")))
         elif r.enters:
             out.append(("cast", name))
@@ -107,6 +110,12 @@ def position(player: Any, ctx: Any) -> E.Table:
     t.stack = our_stack(ctx, p)
     t.flash_now, t.top_creature = m["flash"], m["top"]
     t.theirs = frozenset(str(c.get("name")) for o in v.opponents if o.alive for c in o.graveyard if isinstance(c, dict))
+    # a card we may play from exile (Praetor's Grasp) counts with the hand until it is seen anywhere else
+    kept = ctx.memory.__dict__.get("csi_enters_away") or set()
+    seen = {q.name for q in v.me.battlefield} | set(p.gy) | {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")}
+    kept -= seen
+    t.away = frozenset(kept - set(p.hand))
+    t.hand = tuple(p.hand) + tuple(sorted(t.away))
     t.known_top = tuple(n for n in getattr(player, "csi_top", None) or () if n in p.lib)
     return t
 
@@ -224,6 +233,10 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
         gone = [p.name for p in ctx.view.me.battlefield] + [str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)] + list(player.commander_names or [])
         c = _pick(ctx, [n for n in gone if n in set(player.deck_cards) | set(player.commander_names or [])])
         return ({"choice": choice_key(c)}, "a card that is not in the library: all of it goes") if c is not None else None
+    if src.kind == "pile" and kind == "target":
+        got = pile_pick(ctx, low)
+        if got is not None:
+            return got
     if src.enters == "reveal" and ("gain control" in low or "opponent" in low):
         return opponent(ctx, low, cat)
     if step is None:
@@ -246,10 +259,25 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
         # Brainstorm: a drawn Leveler or Oracle goes back into the library for Dack, else what is missed least
         c = min(ctx.choices, key=lambda c: (E.role(cat.get(str(c.get("name")))).enters not in ("empty", "check"), junk(cat, str(c.get("name")))))
         return {"choice": choice_key(c)}, f"puts {c.get('name')} back"
+    if step.kind == "cast" and E.role(cat.get(step.name)).aim == "ability":
+        return {"choice": choice_key(ctx.choices[-1])}, f"{step.name} at what waits on the stack: the win is above it"
+    if step.kind == "cast" and E.role(cat.get(step.name)).kind == "copy" and "target" in low:
+        c = _pick(ctx, _targets(top) + [str(top.get("name"))]) or ctx.choices[-1]
+        return {"choice": choice_key(c)}, f"{step.name} copies {c.get('name')}"
     c = _pick(ctx, step.picks)
     if c is not None:
         return {"choice": choice_key(c)}, f"{step.kind} {step.name} takes {c.get('name')}"
     return None
+
+
+def pile_pick(ctx: Any, low: str) -> tuple[dict, str] | None:
+    """Intuition's prompts, from the pile that was planned: who chooses, then the three cards one after another."""
+    trio = ctx.memory.__dict__.get("csi_enters_pile") or ()
+    if "opponent" in low or "player" in low:
+        return {"choice": choice_key(ctx.choices[0])}, "whichever of the three they give will do"
+    m = re.search(r"selected (\d+) of", low)
+    c = _pick(ctx, trio[int(m[1]):] if m else trio)
+    return ({"choice": choice_key(c)}, f"pile {', '.join(trio)}: {c.get('name')}") if c is not None else None
 
 
 def no_token(ctx: Any) -> tuple[dict, str] | None:
@@ -285,12 +313,26 @@ def _named(low: str, cat: Any) -> list[str]:
 
 # ---- the coordinator's call --------------------------------------------------------------------------------------------
 
+def face_up(ctx: Any) -> None:
+    """A card we may play from exile face down (Praetor's Grasp) is offered as "Face Down" with "Cast <name>": here it goes by its
+    name, as a cast. The request itself stays as the engine sent it."""
+    def named(c: dict) -> dict:
+        text = next((str(t) for t in c.get("playable_abilities") or [] if str(t).startswith("Cast ")), "")
+        return {**c, "name": text[5:], "action": "cast"} if c.get("name") == "Face Down" and text else c
+    if any(c.get("name") == "Face Down" for c in ctx.choices or []):
+        ctx.req = replace(ctx.req, legal=replace(ctx.req.legal, choices=[named(c) for c in ctx.choices]))
+
+
 def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(action, why, record), the coordinator's contract: None leaves the decision to the rest."""
     from . import coordinator as C
     mem, view = ctx.memory.__dict__, ctx.view
     ctx.csi_player = player                     # the deck's development module asks the same search (hashaton_dev)
     note(ctx)
+    if kind == "priority":
+        face_up(ctx)
+    elif kind == "ask" and (ctx.req.message or "").startswith("Look at "):
+        return {"choice": "no"}, "we know the card: it is played, not looked at", None
     plan = mem.get(C.WIN)
     event = ""
     if plan is not None and plan.turn != view.turn:
@@ -329,7 +371,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         if plan.refused[key] >= C.REFUSED:
             plan.banned.add(key)
             plan.log.append(f"refused: {key}")
-    route = find(pos, _mem(ctx)["blind"], banned)
+    pile = pos.stack and pos.stack[-1][0] == "other" and E.role(ctx.catalogue.get(pos.stack[-1][-1])).kind == "pile" and plan is not None
+    route = W.Route([W.Step("resolve", pos.stack[-1][-1], text="pile")], why="whichever card they give") if pile else find(pos, _mem(ctx)["blind"], banned)
     if route is None:
         _mem(ctx)["no"] = (view.turn, sig)
         return None, (C._end_win(ctx, plan, f"no line is left after {plan.act.why if plan.act else 'the start'}") if plan is not None else event), None
@@ -370,6 +413,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
     plan.act, plan.act_sig = got, sig
     if got.step is not None and got.step.kind in ("cast", "activate", "transmute") and got.step.picks:
         mem.setdefault("csi_enters_pick", {})[got.step.name] = got.step.picks[0]
+        if len(got.step.picks) == 3:
+            mem["csi_enters_pile"] = got.step.picks
     return got.action, (f"{event}; " if event else "") + f"committed win: {got.why}", record()
 
 

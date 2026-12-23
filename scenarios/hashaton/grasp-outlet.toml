@@ -1,0 +1,8 @@
+line = "dack_token"
+level = 3
+expect = "win"
+own_turns = 2
+note = "Praetor's Grasp takes an outlet from an opponent; it is played from exile"
+[position.Hashaton]
+hand = ["Praetor's Grasp", "Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Morphic Pool", "Watery Grave"]
