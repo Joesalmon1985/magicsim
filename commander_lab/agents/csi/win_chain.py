@@ -1157,7 +1157,8 @@ class Chain:
             sim.add(Counter({c: 1}))
             sim.hand, sim.tapped = z.hand, set(z.tapped)
             sim.record(L.LoopAct("food", m.pid, m.name, text="tap two untapped foods", colour=c, targets=two) if two else
-                       L.LoopAct("tap", self.pos.ids[m.name], m.name, colour=c, split={c: 1}), sig)
+                       # the card can be cast too: the engine asks which of the two is meant
+                       L.LoopAct("tap", self.pos.ids[m.name], m.name, text="from your hand: add", colour=c, split={c: 1}), sig)
             return True
         if not all(_tap(L, sim, t) for t in log[:-1]):
             return False

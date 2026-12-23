@@ -227,6 +227,13 @@ def test_elvish_spirit_guide_is_one_green_mana(base):
     assert m in ch.moves(ch.start)
     acts = ch.acts([m, C.Move("cast", "Birds of Paradise")])
     assert [(a.kind, a.pid, a.words) for a in acts] == [("tap", "p900", []), ("cast", "", ["G"])]
+    # perf-base seen-10, Sisay round 3: the engine asked which ability, nobody answered for the win, and the Guide was cast for the mana
+    # that was to win
+    ask = SimpleNamespace(kind="choose_ability", req=SimpleNamespace(message="Choose spell or ability to play: Elvish Spirit Guide"), choices=[
+        {"index": 0, "description": "Cast Elvish Spirit Guide"},
+        {"index": 1, "description": "Exile Elvish Spirit Guide from your hand: Add {G}."}])
+    assert str(L.answer(ask, acts[0], p)[0]["choice"]) == "1"
+    assert str(L.answer(ask, L.LoopAct("cast", "", "Elvish Spirit Guide"), p)[0]["choice"]) == "0"     # cast as a creature it still is
     q = ch.play(ch.start, m)
     assert "Elvish Spirit Guide" not in q.hand and ch.play(q, m) is None
     assert ch.acts([m, C.Move("cast", "Ragavan, Nimble Pilferer")]) == []
