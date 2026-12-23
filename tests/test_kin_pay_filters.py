@@ -193,3 +193,16 @@ def test_the_attack_that_kills_everyone_comes_before_any_step():
     assert W.prove(p) is not None
     p.kill = True
     assert W.prove(p) is None and W.look(p) is None
+
+
+def test_a_spell_returns_what_stops_us_from_drawing_the_library():
+    up = [KINNAN, BASALT, "Thrasios, Triton Hero", "Stonework Packbeast", "Breeding Pool", "Hullbreaker Horror"]
+
+    def route(up, hand, theirs):
+        r = W.prove(board(up, hand=hand, theirs=theirs, land_drop=False))
+        return None if r is None else [(s.kind, s.name, bool(s.clear)) for s in r.steps]
+    got = route(up, ["Spellskite"], ["Orcish Bowmasters"])
+    assert ("cast", "Spellskite", True) in got and got[-1][1] == "Finale of Devastation"
+    assert not any(clear for _k, _n, clear in route(up, ["Spellskite"], []))                   # nothing hurts: drawn at once
+    assert route(up, [], ["Orcish Bowmasters"]) is None                                        # no spell to set the trigger off
+    assert ("dig", KINNAN, False) in route(up[:-1], ["Spellskite"], ["Orcish Bowmasters"])      # the dig finds the Horror first

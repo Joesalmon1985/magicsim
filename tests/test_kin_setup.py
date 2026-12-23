@@ -102,6 +102,7 @@ def test_a_rock_loop_goes_on_when_one_rock_makes_nothing():
 
 @pytest.mark.parametrize("key,wins", [("untap-all-starts-the-rocks", True), ("key-is-the-third-artifact", True), ("colourless-rocks", True),
                                       ("battle-finds-the-horror", True),
+                                      ("bowmasters-stop-the-draw", True),       # Hullbreaker Horror's trigger returns them first
                                       ("tezzeret-takes-all-mana", False),       # five mana, Treasure Vault's among them
                                       ("reshape-one-short", False),             # after Kinnan four mana are left, Reshape for three asks five
                                       ("transmute-takes-all-mana", False),      # nothing coloured and no Treasure Vault left

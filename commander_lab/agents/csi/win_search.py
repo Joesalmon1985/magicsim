@@ -161,7 +161,7 @@ class Step:
         if self.act is not None:
             return self.act.label()
         pick = f" -> {self.picks[0]}" if self.picks and self.picks[0] else ""
-        pick += " (returns a blocker)" if self.clear and self.clear != win_deckout.NOTHING else ""
+        pick += " (returns a permanent)" if self.clear and self.clear != win_deckout.NOTHING else ""
         return f"{self.kind} {self.name}" + (f" X={self.x}" if self.x else "") + pick
 
 
@@ -1596,6 +1596,51 @@ def can_draw_out(pos: Pos) -> bool:
     return not pos.hate.no_draw and pos.lib_size > 0 and pos.hate.draw_pain * pos.lib_size < pos.life
 
 
+def _draw_hurters(pos: Pos) -> list[tuple[Perm, Pos]]:
+    """An opponent's permanent that stops us from drawing the library (Orcish Bowmasters, a draw limit), and the board without it;
+    the one whose leaving helps most first."""
+    if can_draw_out(pos) or pos.lib_size <= 0:
+        return []
+    out = []
+    for i, o in enumerate(pos.opps):
+        for p in o.battlefield:
+            if p.is_land or {"hexproof", "shroud"} & set(p.keywords or []) or not re.search(
+                    r"draws? a card|draw more than", " ".join(str(r) for r in p.rules or (p.card or {}).get("rules") or ()).lower()):
+                continue
+            q = pos.copy()
+            q.opps = tuple(replace(x, battlefield=[b for b in x.battlefield if b is not p]) if j == i else x for j, x in enumerate(pos.opps))
+            h = read_hate(SimpleNamespace(me=SimpleNamespace(battlefield=pos.bf), opponents=q.opps))
+            if (h.no_draw, h.draw_pain) < (pos.hate.no_draw, pos.hate.draw_pain):
+                q.hate = replace(pos.hate, no_draw=h.no_draw, draw_pain=h.draw_pain, draw_tax=h.draw_tax)
+                out.append((p, q))
+    return sorted(out, key=lambda t: (t[1].hate.no_draw, t[1].hate.draw_pain, t[0].name, str(t[0].id)))
+
+
+def _return_spells(pos: Pos) -> list[str]:
+    """Spells in hand cast for their cast alone, the cheapest first."""
+    def ok(n: str) -> bool:
+        c = pos.card(n)
+        types = set(c.get("types") or [])
+        if "Land" in types or M.finisher(c) or _enters_as_copy(c) or not castable_now(pos, n):
+            return False
+        return bool(types & {"Creature", "Artifact", "Enchantment", "Planeswalker"}) or _plain_spell(pos, n)
+    return sorted({n for n in pos.hand if ok(n)}, key=lambda n: (int(pos.card(n).get("mana_value") or 0), n))
+
+
+def _clear_for_draws(pos: Pos) -> list[tuple[Step, Pos]]:
+    """A spell whose bounce trigger (Hullbreaker Horror) returns what stops us from drawing the library: tr-r13 fresh-06, 78 cards
+    under Orcish Bowmasters at 40 life."""
+    if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
+        return []
+    for p, free in _draw_hurters(pos)[:1]:
+        for n in _return_spells(pos):
+            spell = {"Instant", "Sorcery"} & set(pos.card(n).get("types") or [])
+            for st, q in (_cast(pos, n) if spell else _permanent(pos, n))[:1]:
+                st.clear, q.opps, q.hate = str(p.id), free.opps, free.hate
+                return [(st, q)]
+    return []
+
+
 def dig_takes(pos: Pos, d: M.Digger) -> list[str]:
     return [n for n in sorted(pos.lib) if "Creature" in (pos.card(n).get("types") or [])
             and d.not_subtype not in (pos.card(n).get("subtypes") or [])]
@@ -1659,6 +1704,10 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
             for n in sorted(names):
                 if "bounce" in roles(pos.card(n)):
                     out += _permanent(pos, n)[:2]
+    if not draws:
+        clear = _clear_for_draws(pos)
+        if clear:
+            return clear
     if draws:
         for n in sorted(names):
             d = M.draw_outlet(pos.card(n).get("rules"))
@@ -1688,6 +1737,8 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
             want = [n for n in take if "converter" in roles(pos.card(n)) and pos.converter() is None]
             want += [n for n in take if draws and (o := M.draw_outlet(pos.card(n).get("rules"))) and not o.x_per_card
                      and not o.everyone]
+            if not want and not draws and _return_spells(pos) and _draw_hurters(pos):
+                want = [n for n in take if M.spell_bounce(pos.card(n).get("rules"))]
             step = Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=tuple(want), text=d.text)
             q = pos.copy()
             if want:
