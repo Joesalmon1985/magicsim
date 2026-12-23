@@ -23,7 +23,7 @@ def when(text: str | None) -> int:
 
 
 def asks(ctx: Any) -> bool:
-    return str(getattr(ctx.req, "message", "") or "").lower().startswith(PROMPT)
+    return str(getattr(getattr(ctx, "req", None), "message", "") or "").lower().startswith(PROMPT)
 
 
 def _text(c: dict) -> str:
