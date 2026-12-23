@@ -697,6 +697,9 @@ class CsiPlayer(CompetitivePlayer):
             return True
         if not self._executes(req):
             return False
+        if coordinator.enters_deck(self):
+            from .enters_exec import wants
+            return wants(self, req)
         if self.memory.__dict__.get(coordinator.WIN) is not None and req.active_player == req.player_name:
             return True                     # a committed plan of any deck: its next step may float what the engine does not count
         from . import win_loops
@@ -709,9 +712,6 @@ class CsiPlayer(CompetitivePlayer):
 
     def _petal_waits(self, req: DecisionRequest) -> bool:
         """The Lotus Petal loop runs this turn and an untapped Petal is in play: its mana is the next step, and a mana source is
-        if coordinator.enters_deck(self):
-            from .enters_exec import wants
-            return wants(self, req)
         never listed (bench bp03)."""
         mem = self.memory.__dict__.get("csi_petal") or {}
         if not mem or mem.get("turn") != req.turn:

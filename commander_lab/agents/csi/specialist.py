@@ -815,11 +815,6 @@ class CsiSpecialist(Specialist):
         from . import rogthras
         return rogthras.evaluate(self, ctx)
 
-    def _sisay_convert(self, ctx: Context) -> list[Recommendation]:
-        """A running Derevi + Emiel loop converted to a Mount Doom kill with the arithmetic done first
-        (sisay_convert.py; training round 1, Sisay 29ce, c617, 7e00, 3ac3)."""
-        from . import sisay_convert
-        return sisay_convert.evaluate(self, ctx)
     def _enters_dev(self, ctx: Context) -> list[Recommendation]:
         """The development of a deck that wins by entering creatures (hashaton_dev.py); nothing for the other decks."""
         if getattr(ctx, "csi_player", None) is None:
@@ -827,6 +822,11 @@ class CsiSpecialist(Specialist):
         from . import hashaton_dev
         return hashaton_dev.evaluate(self, ctx)
 
+    def _sisay_convert(self, ctx: Context) -> list[Recommendation]:
+        """A running Derevi + Emiel loop converted to a Mount Doom kill with the arithmetic done first
+        (sisay_convert.py; training round 1, Sisay 29ce, c617, 7e00, 3ac3)."""
+        from . import sisay_convert
+        return sisay_convert.evaluate(self, ctx)
 
     def _engine_guard(self, ctx: Context) -> list[Recommendation]:
         """Engine and win-line pieces do not attack into blockers that kill them (engine_guard.py, F-087)."""
