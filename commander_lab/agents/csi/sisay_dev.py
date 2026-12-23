@@ -988,9 +988,15 @@ def check_failed_search(ctx: Context) -> bool:
     return True
 
 
+def _failed(mem: dict, plan: str) -> bool:
+    """The same sources failed before, in whatever order they were named."""
+    from .payment import same_payment
+    return any(same_payment(plan, b) for b in mem.get("bad_plans") or [])
+
+
 def bad_plan(ctx: Context, action: dict[str, Any], plan: str | None) -> bool:
     """A payment for Sisay's search that already failed once this game: the bridge pays instead."""
-    return bool(plan) and plan in ((ctx.memory.__dict__.get(MEM) or {}).get("bad_plans") or []) \
+    return bool(plan) and _failed(ctx.memory.__dict__.get(MEM) or {}, plan) \
         and _search_choice(ctx, action)
 
 
@@ -1414,7 +1420,7 @@ def _fetch_rec(spec: Any, ctx: Context, b: Board, c: dict[str, Any], want: str, 
     action = {"choice": choice_key(c)}
     payment = search_payment(ctx, b)
     mem["colours"] = []
-    if payment is not None and payment[0] not in (mem.get("bad_plans") or []):
+    if payment is not None and not _failed(mem, payment[0]):
         action["mana_plan"], mem["colours"] = payment
     elif not b.cauldron:
         mem["pay_step"] -= 1

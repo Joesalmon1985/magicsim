@@ -215,9 +215,9 @@ def _direct(ctx: Context, pos: Any, act: Any, taps: list) -> tuple[dict, list] |
     plan = resources.plan_of(p)
     if not plan:
         return None
-    bad = (ctx.memory.__dict__.get("sisay_dev") or {}).get("bad_plans") or []
+    from .sisay_dev import MEM as DEV, _failed
     action = win_loops.action(ctx, act)
-    if action is None or plan in bad:
+    if action is None or _failed(ctx.memory.__dict__.get(DEV) or {}, plan):
         return None
     return {"choice": action["choice"], "mana_plan": plan}, colours
 
