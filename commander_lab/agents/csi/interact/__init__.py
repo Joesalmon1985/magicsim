@@ -4,6 +4,8 @@
   lines.py     the known winning lines as slots, and which card fills one by its rules text
   clock.py     how many turns each opponent is from winning, and which permanent makes it so
   answers.py   stopping an opposing win, and where an answer of ours is aimed
+  resolve.py   what a spell on the stack is worth to its caster when it resolves
+  counters.py  which of those spells is worth an answer of ours, and which answer
   aim.py       our removal, bounce, theft and damage at what slows the nearest win the most, or kept for it
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   hold.py      keeping an answer payable, and answers not worth what they cost
@@ -21,13 +23,14 @@ from ..port import NoInteraction
 from . import clock
 from .aim import Aiming
 from .answers import Answers, answer_options
+from .counters import Countering
 from .hold import Holding
 from .protect import Protection
 
 PART = "interact"
 
 
-class Interaction(Answers, Aiming, Protection, Holding, NoInteraction):
+class Interaction(Answers, Aiming, Countering, Protection, Holding, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

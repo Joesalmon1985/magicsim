@@ -433,6 +433,22 @@ def _optional_payment(message: str | None) -> bool:
     return low.startswith("pay {") and not any(w in low for w in ("lose", "sacrifice", "unless", "counter it", "counter that"))
 
 
+def free_target(player: Any, ctx: Any, action: dict, why: str) -> tuple[dict, str]:
+    """(action, why) of a committed set-up's choice of a target: the interaction part's, where the set-up needs none of its own."""
+    from ..generalist.core import choice_key
+    act = getattr(ctx.memory.__dict__.get(WIN), "act", None)
+    step = getattr(act, "step", None)
+    took = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
+    if step is None or step.clear or took is not None and took.get("name") in step.picks:
+        return action, why
+    try:
+        best = next(iter(player.csi.interact.aim(ctx)), None)
+    except Exception as e:  # noqa: BLE001 - the set-up goes on with its own choice
+        ctx.memory.unsupported[f"aim_error:{type(e).__name__}"] += 1
+        best = None
+    return (action, why) if best is None or best.action == action else (best.action, f"committed set-up: any target will do, {best.reason}")
+
+
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""

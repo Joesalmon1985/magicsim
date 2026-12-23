@@ -170,7 +170,8 @@ class Holding:
                 for c in ctx.choices if c.get("action") == "cast" and _name(c) == "Pact of Negation"]
 
     def hold_back(self, ctx: Context, recs: list[Recommendation], kind: str) -> list[Recommendation]:
-        """Vetoes on what any part recommended, after the card-use guards and outside a turn plan."""
+        """Vetoes on what any part recommended, after the card-use guards and outside a turn plan, and the answer to a spell that
+        no part has called a win."""
         out = pact_vetoes(self.player, ctx, self.rec, recs) if kind == "priority" else []
         return out + ([] if self.player.goldfish else evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx))
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx))

@@ -203,6 +203,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
 * **`lines.lines(catalogue)`**: the lines of `data/cedh/lines.toml` and `data/csi/rogthras-lines.toml` as slots; a slot takes the named
   card or one that does its job.
 * **`aim.effect_of(text)`**: what a line of rules text does to an opposing permanent (gone, back in hand, ours, damage) and what it may hit.
+* **`resolve.read_spell(rules)`**: the search a spell brings (its words, whether straight into play) and the cards it draws;
+  `resolve.worth(player, spell, ...)` is what it adds to its caster's clock, for an opponent's spell and for one of ours.
 
 ## Observed duplications and conflicts (inventory, for the architecture audit)
 

@@ -701,6 +701,8 @@ class CsiPlayer(CompetitivePlayer):
             return None
         try:
             action, why, record = coordinator.win_step(self, ctx, kind)
+            if action is not None and kind == "target" and "committed set-up" in why:
+                action, why = coordinator.free_target(self, ctx, action, why)
         except Exception as e:  # noqa: BLE001 - the ordinary pilot still plays if the executor breaks
             self.memory.unsupported[f"win_exec_error:{type(e).__name__}:{str(e)[:80]}"] += 1
             self.memory.__dict__[coordinator.WIN] = None

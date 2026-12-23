@@ -70,6 +70,7 @@ class Seat:
     deck: str = ""                   # the known deck of these commanders, "" for others
     known: frozenset[str] = frozenset()      # cards we know to be in the hand (we have just returned them)
     debt: int = 0                    # mana they need first, to play a source again
+    found: tuple[tuple[Any, bool], ...] = ()      # cards of their choice a search brings: (which, whether straight into play)
 
 
 def _mv(card: Any) -> int:
@@ -171,6 +172,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
     diggers = [p for p in seat.pieces + seat.command if p.card.dig]
     cost, wait, how, unknown, fetched = 0.0, 0.0, [], 0, []
     fetcher = None
+    searched = list(seat.found)
     for s in left:
         cmd = next((p for p in seat.command if s.fits(p.name, p.card)), None)
         if cmd is not None:
@@ -191,6 +193,15 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             fetcher = best[0]
             fetched.append(best[1])
             how.append(f"{fetcher.name} fetches {best[2]}")
+            continue
+        hit = next(((w, free, c) for w, free in searched for _n, c in [(s.name, catalogue.get(s.name) if catalogue is not None else None),
+                                                                      *fillers(catalogue, s, seat.colours)] if w.finds(c)), None)
+        if hit is not None:
+            searched.remove(hit[:2])
+            if seat.deck and ln.deck != seat.deck:
+                wait += OTHER_DECK
+            cost += 0 if hit[1] else _mv(hit[2])
+            how.append(f"{s.name} searched for")
             continue
         unknown += 1
         cost += _mv(catalogue.get(s.name) if catalogue is not None else None) + FIND_COST

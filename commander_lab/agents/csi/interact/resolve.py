@@ -1,0 +1,135 @@
+"""What a spell on the stack is worth when it resolves: the clock (clock.py) with it against the clock without it.
+
+The same question for an opponent's spell (is it worth an answer) and for one of ours that an opponent answers (is it worth
+defending), in the same unit: the pressure of the lines it brings nearer. The spell is read by its words: a permanent joins the
+board, a search brings a card of its caster's choice, cards drawn make the pieces likelier. Mana for this turn only counts nothing.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, replace
+from functools import lru_cache
+from typing import Any
+
+from . import clock
+from .lines import WORDS, Card, clean, read
+
+ANY = "a card"
+COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+WHOLE = 10                       # cards from an engine that turns life into cards (Necropotence, Ad Nauseam)
+TAXED = 4                        # from one that draws whenever an opponent casts (Rhystic Study, Mystic Remora)
+SET_BACK = 0.5                   # turns: from here on the pressure counts in full
+SOURCE = 2                       # mana from the best source a search can find instead of a piece
+TRICKLE = 2                      # from any other repeated draw
+NUMBERS = WORDS | {"a": 1, "six": 6, "seven": 7}
+
+
+@dataclass(frozen=True)
+class Search:
+    """A search of the library, once. ``what``: its words for the card; ``most``: the greatest mana value it can find."""
+    what: str
+    most: int = 99
+
+    def finds(self, card: dict[str, Any] | None) -> bool:
+        if not card:
+            return False
+        kinds = {t.lower() for t in card.get("types") or []}
+        if "legendary" in self.what and "Legendary" not in (card.get("supertypes") or []):
+            return False
+        if int(card.get("mana_value") or 0) > self.most:
+            return False
+        colours = [s for w, s in COLOURS.items() if re.search(rf"\b{w}\b", self.what)]
+        if colours and not any(s in str(card.get("mana_cost") or "") for s in colours):
+            return False
+        words = [w for w in ("artifact", "creature", "enchantment", "land", "instant", "sorcery", "planeswalker") if w in self.what]
+        return not words or bool(kinds & set(words))
+
+
+    def brings_mana(self) -> bool:
+        return self.most >= 1 and not any(w in self.what for w in ("enchantment", "instant", "sorcery", "legendary")) or "artifact" in self.what
+
+
+@dataclass(frozen=True)
+class Spell:
+    found: tuple[tuple[Search, bool], ...] = ()
+    cards: int = 0
+    refill: bool = False         # a new hand of seven
+
+
+@lru_cache(maxsize=2048)
+def read_spell(rules: tuple[str, ...], permanent: bool) -> Spell:
+    rules = clean(rules)
+    text = " | ".join(rules)
+    found, cards, refill = [], 0, False
+    m = re.search(r"search your library(?: and/or graveyard)? for (.+?)(?:,|\.| and put| and reveal|$)", text)
+    if m and not re.search(r"\bland|\bplains|\bforest|\bisland", m.group(1)) and not (permanent and not re.search(r"when \{this\} enters[^|]*search your library", text)):
+        found.append((Search(m.group(1)), "onto the battlefield" in text[m.start():m.start() + 220]))
+    elif re.search(r"(choose|name) a card(?: name)?\b|exile the top card of your library\. you may put that card into your hand", text) and "into your hand" in text:
+        found.append((Search(ANY), False))
+    if re.search(r"each player (discards their hand|shuffles their hand)[^|]*draws seven", text):
+        refill = True
+    elif re.search(r"pay \d+ life: exile the top card|you may repeat this process any number of times|you lose life equal to its mana value", text):
+        cards = WHOLE
+    elif re.search(r"whenever an? (?:opponent|player) casts[^|]*draw a card", text):
+        cards = TAXED
+    elif permanent and re.search(r"whenever [^|]*draw (a card|two cards|that many cards)", text):
+        cards = TRICKLE
+    else:
+        m = re.search(r"\bdraw (\w+) cards?\b", text)
+        if m and not permanent:
+            cards = NUMBERS.get(m.group(1), 0)
+    return Spell(tuple(found), cards, refill)
+
+
+def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
+    """The seat with the spell resolved."""
+    card = (catalogue.get(name) if catalogue is not None else None) or {}
+    rules = tuple(str(r) for r in card.get("rules") or ())
+    types = set(card.get("types") or [])
+    permanent = bool(types) and not types & {"Instant", "Sorcery"}
+    s = read_spell(rules, permanent)
+    pieces, zone = list(seat.pieces), list(seat.command)
+    most = int(clock.mana(seat)) if "{X}" in str(card.get("mana_cost") or "") else 99
+    found = tuple((replace(w, most=min(most, int(m.group(1)) if (m := re.search(r"mana value (\d+)", w.what)) else 99)), free) for w, free in s.found)
+    if permanent:
+        power = int(card.get("power") or 0) if str(card.get("power") or "0").isdigit() else 0
+        mine = next((p for p in zone if p.name == name), None)
+        pieces.append(clock.Piece(f"stack:{name}", name, read(rules), power, int(card.get("mana_value") or 0), mine is not None,
+                                  "Artifact" in types, "Creature" in types, "Land" in types))
+        zone = [p for p in zone if p is not mine]
+    return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found)
+
+
+def stopped(seat: clock.Seat, name: str) -> clock.Seat:
+    """The seat with the spell countered: a commander goes back to the command zone and costs more."""
+    return replace(seat, command=[replace(p, mana_value=p.mana_value + clock.RECAST) if p.name == name else p for p in seat.command])
+
+
+@dataclass(frozen=True)
+class Worth:
+    gain: float                  # the pressure it brings
+    turns: float                 # the seat's clock once it resolves
+    before: float                # and if it does not
+    line: str = ""
+
+
+def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False) -> Worth:
+    """``player``: the caster as the view shows it; ``known``: the hand, where it is ours."""
+    seat = clock.seat_of(player, catalogue, commanders)
+    if known:
+        seat = replace(seat, known=known)
+    no, there = clock.read_seat(stopped(seat, name), catalogue, locked), arrive(seat, name, catalogue)
+    yes = clock.read_seat(there, catalogue, locked)
+    if any(w.brings_mana() for w, _free in there.found):         # a mana source instead of a piece, when that is nearer
+        source = clock.Piece("stack:source", "a mana source", Card(frozenset(), output=str(SOURCE)), 0, 1, False, False, False, False)
+        yes = min(yes, clock.read_seat(replace(there, found=(), pieces=there.pieces + [source]), catalogue, locked), key=lambda c: (c.turns, -c.pressure))
+    gain = yes.pressure - no.pressure
+    c = read(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
+    if c.output and not c.jobs and not c.fetch and not c.dig and not yes.turns < 0 <= no.turns:
+        gain *= clock.JUST_MANA
+    # stopping it is worth what it sets them back: more lines at the same distance leave them as near as they were
+    back = no.turns - yes.turns
+    if not yes.turns < 0 <= no.turns:
+        gain *= min(1.0, max(0.0, back) / SET_BACK)
+    return Worth(round(gain, 3), yes.turns, no.turns, yes.line)

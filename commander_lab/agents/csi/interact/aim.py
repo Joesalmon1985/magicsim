@@ -13,6 +13,7 @@ from functools import lru_cache
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from ..cardfacts import stops_spells
 from ..specialist import _name, _ours_item
 from . import clock
 from .clock import GONE, HAND, TAKEN
@@ -32,6 +33,9 @@ DAMAGE = re.compile(r"deals (\d+) damage to (?:any target|up to one target creat
 SHRINK = re.compile(r"target creature gets -\d+/-(\d+)")
 STOPS = re.compile(r"\b(?:your opponents|opponents|each player|players) (?:can't|can cast)|can't cast (?:spells|more than one)|"
                    r"activated abilities of (?:artifacts|creatures|\w+) can't be activated")
+
+
+HELPS = re.compile(r"target (?:creature|permanent)[^|]*\bgains? [^|.]*\b(?:hexproof|indestructible|shroud|protection from)")
 
 
 @dataclass(frozen=True)
@@ -148,7 +152,8 @@ class Aiming:
         and the chance the trigger comes again."""
         mem = ctx.memory.__dict__
         turn, dealt, times, seq = mem.get("csi_damage") or (None, {}, 0, None)
-        if turn != ctx.view.turn:
+        now_turn = (ctx.view.turn, ctx.view.active_player)          # the view's turn is the round; damage wears off with each player's
+        if turn != now_turn:
             dealt, times, seq = {}, 0, None
         waiting = [it for it in ctx.view.stack or [] if _ours_item(ctx, it) and it.get("ability_text") == top.get("ability_text")
                    and not it.get("targets")] if e.again else [top]
@@ -169,7 +174,7 @@ class Aiming:
         key, now = str(choice_key(c)), getattr(ctx.req, "seq", None)
         if now is None or now != seq:                # the same prompt asked twice is one hit
             dealt = {**dealt, key: dealt.get(key, 0) + e.damage}
-            mem["csi_damage"] = (ctx.view.turn, dealt, times + 1, now)
+            mem["csi_damage"] = (now_turn, dealt, times + 1, now)
         o, _p = theirs[key]
         return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): {hits} hit(s) to go, "
                          f"danger {worth.get(key, 0.0):.2f}", purpose=AIM, csi_level=2, danger=round(v, 3))]
@@ -190,10 +195,15 @@ class Aiming:
                 continue
             if c["action"] == "activate" and not any("hannel" in str(a) for a in c.get("playable_abilities") or []):
                 continue
+            if HELPS.search(self._rules(ctx, name)) and card_effect(name, ctx.catalogue) is None:
+                if all(r.specialist in ("removal", "sequencing") for r in asks):
+                    out.append(self.rec({"choice": key}, -1000.0, f"{name} protects the creature it targets: it removes nothing",
+                                        purpose="keep an answer", csi_level=4))
+                continue
             e = card_effect(name, ctx.catalogue, hand=True)
             if e is None or "overload" in self._rules(ctx, name) and ctx.view.available_mana() >= 7:
                 continue
-            if any("counter target" in r for r in [self._rules(ctx, name)]) and any(not _ours_item(ctx, it) for it in ctx.view.stack or []):
+            if (stops_spells(name) or "counter target" in self._rules(ctx, name)) and any(not _ours_item(ctx, it) for it in ctx.view.stack or []):
                 continue                            # it may be meant for the stack
             if e.to not in cache:
                 cache[e.to] = self._values(ctx, e.to)

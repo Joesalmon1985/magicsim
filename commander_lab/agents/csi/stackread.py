@@ -29,6 +29,12 @@ def answered(i: int, stack: list[dict], mine: set[int]) -> bool:
     return bool(hit) and len(hit) >= len(same)
 
 
+def handled(i: int, stack: list[dict]) -> bool:
+    """Someone's answer, ours or another player's, is aimed at ``stack[i]`` and stands against all its caster has above it."""
+    who = stack[i].get("controller") or stack[i].get("owner")
+    return answered(i, stack, {j for j, it in enumerate(stack) if (it.get("controller") or it.get("owner")) != who})
+
+
 def stands(j: int, stack: list[dict], mine: set[int]) -> bool:
     """No opposing item above our ``stack[j]`` is aimed at it, or each that is has a standing answer of its own."""
     name = str(stack[j].get("name"))

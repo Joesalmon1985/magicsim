@@ -61,7 +61,20 @@ def _decide(row, cfg_name, goldfish=None, components=True):
 KEYS = sorted(ROWS)
 # instant answers recorded at Rograkh, a mana creature, a Signet or a Kinnan far from a win on turns 1 and 2: interactive play keeps
 # them now for what is close to a win
-WAITS = {"bluefarm-chain-of-vapor", "bluefarm-snapback", "kinnan-pongify", "rogthras-cyclonic-rift", "sisay-dismember"}
+WAITS = {"bluefarm-chain-of-vapor", "bluefarm-snapback", "kinnan-pongify", "rogthras-cyclonic-rift", "sisay-dismember",
+         # it removes nothing: it protects the creature it targets
+         "kinnan-legolas-s-quick-reflexes", "sisay-legolas-s-quick-reflexes",
+         # counters recorded at a Mystic Remora on turn 1 and at Kinnan on turn 2: worth less by the clock than the answer (interact/counters.py)
+         "bluefarm-force-of-will", "kinnan-swan-song", "rogthras-mental-misstep"}
+
+
+def _without_the_waiting(monkeypatch):
+    """Without the interaction part's own rules that an instant answer waits for a target worth it (interact/aim.py) and that the
+    clock, not a fixed danger for each card, says which spell is worth a counter (interact/counters.py)."""
+    from commander_lab.agents.csi.interact import Interaction
+    monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
+    monkeypatch.setattr(Interaction, "replaces", lambda *a: frozenset(), raising=False)
+    monkeypatch.setattr(Interaction, "counter_by_clock", lambda *a: [])
 
 
 def test_fixture_covers_all_four_decks_and_all_kinds():
@@ -75,9 +88,7 @@ def test_fixture_covers_all_four_decks_and_all_kinds():
 
 @pytest.mark.parametrize("key", KEYS)
 def test_the_unguarded_pilot_chose_the_interaction_card_as_recorded(key, monkeypatch):
-    from commander_lab.agents.csi.interact import Interaction
-    # without the interaction part's own rule that an instant answer waits for a target worth it (interact/aim.py)
-    monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
+    _without_the_waiting(monkeypatch)
     r = ROWS[key]
     picked, d = _decide(r, GOLDFISH[r["deck"]], goldfish=0)
     assert picked == r["card"], d.rationale
@@ -93,12 +104,10 @@ def test_the_goldfish_pilot_does_not_choose_it(key, components):
 
 @pytest.mark.parametrize("key", KEYS)
 def test_the_interactive_pilot_still_chooses_it(key, monkeypatch):
-    from commander_lab.agents.csi.interact import Interaction
     r = ROWS[key]
     if key in WAITS:
         assert _decide(r, INTERACTIVE[r["deck"]])[0] != r["card"]
-        # without the interaction part's own rule that an instant answer waits for a target worth it (interact/aim.py)
-        monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
+        _without_the_waiting(monkeypatch)
     picked, d = _decide(r, INTERACTIVE[r["deck"]])
     assert picked == r["card"], d.rationale
 

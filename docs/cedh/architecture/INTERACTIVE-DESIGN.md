@@ -21,6 +21,8 @@ master controller that balances which aspect is in charge at any point.
 | `lines.py` | the known winning lines of both tables as slots, and which card fills a slot by its rules text |
 | `clock.py` | how many turns each opponent is from winning, and what the loss of each permanent costs them |
 | `aim.py` | where our removal, bounce, theft and damage go, and an instant answer kept while nothing it can hit matters |
+| `resolve.py` | what a spell on the stack brings its caster when it resolves, in the clock's pressure |
+| `counters.py` | which of those spells is worth an answer, and which answer |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
 | `answers.py` | which card stops a win, and its target |
 | `protect.py`, `hold.py` | protecting our win; answers kept payable |
@@ -34,6 +36,7 @@ record holds it (`plan["controller"]["clock"]`). `scripts/threat_clock.py` measu
 **Aim.** A win named by the strategy, an artifact lock or a shield names the target first. Otherwise the answer goes to the permanent
 with the greatest danger for what it does: a bounced artifact that makes mana only costs its price again, a stolen commander does not
 come back, a Mana Vault back in hand is mana for them, damage counts by the hits still needed and the chance they come. Below a small danger the reference advisers still choose.
+Damage counts within one player's turn. A committed set-up leaves its target to `aim` unless its step names one.
 An instant or a channelled land waits when nothing it can hit is worth it (`aim.WORTH`), unless a line of ours or the defence asks.
 
 On round 13 (12 interactive games) and one older game the clock said "about to win" before the winning turn in 10 of 13 and was wrong
@@ -48,8 +51,17 @@ theirs, else one whose loss costs nothing, such as the redirect itself.
 **What stops a spell.** One table (`cardfacts.COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`) for our answers and for what opponents answer
 us with, checked against every card's own words (`tests/test_counter_table.py`).
 
+**Which spell to answer.** The clock is read twice, with the spell resolved and with it countered; the difference in pressure is what
+an answer buys. A search brings the card of its caster's choice, cards drawn make the pieces likelier, mana alone counts half (a search may bring mana instead). A spell
+that sets them back by less than half a turn counts only in that part. A spell
+aimed at ours counts by what we would lose. The price of the answer: how much it could still stop, the cards or the upkeep paid for it,
+Treasures given away, and for our last broad answer a part of the nearest other opponent's pressure. An answer waits when the spell is
+worth less, when another player's answer stands against it, or when its tax can be paid. Reserved for our own line, it stays so only
+while that line wins no later than theirs. A spell that wins or completes a line is `stop_win`'s: one answer too, and a second only for
+a spell that wins as it resolves while an opponent could counter our first. An attack to come is never answered with a counterspell.
+
 What it does not see: cards an opponent has shown and still holds, tax on commanders already recast, and a win from the hand
-(Thassa's Oracle with Demonic Consultation shows as a waiting time only). When to answer still goes by `threats.py`.
+(Thassa's Oracle with Demonic Consultation shows as a waiting time only). What wins at once still goes by `threats.py`.
 
 ## Target
 

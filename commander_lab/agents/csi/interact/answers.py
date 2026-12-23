@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import (COMBAT_ANSWERS, COMMANDER_FREE, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LIBRARY_EXILERS, ORACLE, SHIELDS,
+from ..cardfacts import (COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LIBRARY_EXILERS, ORACLE, SHIELDS,
                          can_counter, combo_lines, stops_spells)
 from ..model import card_types
 from ..specialist import _name, _ours_item
-from .threats import _power, opposing_combo_on_stack
+from ..stackread import handled
+from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
 
+PRICE = 0.5                      # the pressure an answer of ours that hits nearly everything is worth
+NARROW = {"mv1": 0.15, "Instant": 0.3, "blue": 0.3}      # one that hits little finds few better targets later
+PITCHED = 0.25                   # each further card it takes from our hand
+GIFT = 0.25                      # two Treasures for the caster (An Offer You Can't Refuse)
+UPKEEP = 0.5                     # Pact of Negation: most of the next turn's mana
 # how an answer is paid, best first: free alternatives keep the mana a verified win still needs (Pact of Negation's
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
 _HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "pitch": 4, "free": 4, "mana": 5}
@@ -63,6 +70,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         else:
             continue
         ok, how = counter_castable(ctx, st, cn)
+        if not ok and role.get("free") == "trap":
+            ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
         if not ok:
             continue
         if how == "pact" and not win_this_turn and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))):
@@ -73,6 +82,27 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
         out.append((_HOW_ORDER.get(how, 9), cost, cn, c, how))
     out.sort(key=lambda t: (t[0], t[1], t[2]))
     return [(c, cn, how) for _o, _cost, cn, c, how in out]
+
+
+def price(name: str, how: str, rules: str = "") -> float:
+    """What spending this answer costs us, in the clock's pressure: what it could still stop, and what else is paid for it."""
+    kinds = COUNTERS.get(name) or COUNTER_BODIES.get(name) or ()
+    narrow = [NARROW[k] for k in kinds if k in NARROW]
+    cards = 2 if "exile two blue cards" in rules else 1 if "exile a blue card" in rules else 0
+    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free")) + UPKEEP * (how == "pact") \
+        + GIFT * ("its controller creates two treasure" in rules)
+
+
+def payable_tax(ctx: Any, name: str, item: dict) -> bool:
+    """The answer only taxes, and the spell's caster has the mana for it now (Flusterstorm: once more for every spell before it)."""
+    m = re.search(r"unless its controller pays \{(\d+)\}", _text(ctx.catalogue, {"name": name}))
+    who = item.get("controller") or item.get("owner")
+    opp = next((o for o in ctx.view.opponents if o.name == who), None)
+    if m is None or opp is None:
+        return False
+    storm = "storm" in _text(ctx.catalogue, {"name": name}).lower()
+    copies = 1 + (sum(1 for it in ctx.view.stack or [] if not it.get("ability_text")) if storm else 0)
+    return _untapped_mana(opp) >= int(m.group(1)) * copies
 
 
 def held_answers(view: Any) -> list[str]:
@@ -124,12 +154,17 @@ class Answers:
             return self.stop_combo(ctx)
         cat = getattr(ctx, "catalogue", None)
         out: list[Recommendation] = []
-        if st.name == "disrupt" and st.expert == "combat":
-            return self.stop_combat(ctx, st)
+        if st.name == "disrupt" and not st.threats[0].on_stack:
+            return self.stop_combat(ctx, st) or self.stop_combo(ctx)         # an attack: no counter at a spell changes it
         if st.name == "disrupt":
             t = st.threats[0]
+            if self.enough(ctx, t.target, t.score >= 1.0):
+                return []
+            item = next((it for it in ctx.view.stack or [] if str(it.get("name")) == t.target and not _ours_item(ctx, it)), {})
+            hows = {cn: how for _c, cn, how in answer_options(ctx, item, False)} if item else {}
             ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and can_counter(_name(c), t.target, cat)),
-                            key=lambda c: (_name(c) == "Pact of Negation", _name(c) == "Force of Will", _name(c)))
+                            key=lambda c: (_name(c) == "Pact of Negation", payable_tax(ctx, _name(c), item),
+                                           price(_name(c), hows.get(_name(c), "mana"), _text(cat, c)), _name(c)))
             for i, c in enumerate(ranked):
                 out.append(self.rec({"choice": choice_key(c)}, 500.0 - i, f"stop a win: {t.opponent}'s {t.why}: counter "
                                     f"{t.target} with {_name(c)}", purpose=STOP, csi_level=2, target=t.target))
@@ -159,6 +194,16 @@ class Answers:
                     break
         return out
 
+    def enough(self, ctx: Context, spell: str, wins: bool) -> bool:
+        """An answer already stands against every such spell. One that wins as it resolves gets a second while an opponent
+        can still answer our first."""
+        stack = list(ctx.view.stack or [])
+        mine = {i for i, it in enumerate(stack) if _ours_item(ctx, it)}
+        at = [i for i, it in enumerate(stack) if i not in mine and not it.get("ability_text") and str(it.get("name")) == spell]
+        if not at or not all(handled(i, stack) for i in at):
+            return False
+        return not (wins and responders(ctx.view, ctx.memory.__dict__.get("csi_opp_spells")))
+
     def stop_combat(self, ctx: Context, st) -> list[Recommendation]:
         """Combat lethal at us: cast or activate an answer to a creature (Chain of Vapor, Snapback, Otawara, Pongify,
         Dismember, Cyclonic Rift ...), level 2, aimed (by stop_target) at the biggest attacker. Cast once the
@@ -182,6 +227,8 @@ class Answers:
         if not found:
             return []
         spell, owner, lid = found
+        if self.enough(ctx, spell, False):
+            return []
         cat = getattr(ctx, "catalogue", None)
         out = []
         for c in ctx.choices:
