@@ -467,11 +467,13 @@ class Payer:
                     j = next((j for j in range(n) if pool[j] == y and j not in done), None)
                     if j is not None:
                         pool[j] = (_low(x & p) if p else x & 63) | RES
-            elif self.log is None and not x & (ECHO | RES) and _SIZE[x] > 1:
+            elif self.log is None and not x & (ECHO | RES) and _SIZE[x] > 1 and (i < n or len(singles[i - n].units) > 1):
                 # what Kinnan added to that tap stays, of the colour just paid (tr-r13 gf-fresh-01: Sisay's second activation was
-                # one colour short beside two of these): the echoes of such taps that no unit in the pool can still be twin to
+                # one colour short beside two of these): the echoes of such taps that no unit in the pool can still be twin to.
+                # A legend tapped for Relic of Legends has none, and what is added to Shang-Chi's mana is no twin of this unit
                 echoes = [j for j, y in enumerate(self.st.pool) if y == x | ECHO]
-                if len(echoes) > sum(1 for y in self.st.pool if y == x):
+                other = sum(1 for s in self.st.info.limited if s.gid in self.st.tapped and s.units[-1] == x | ECHO)
+                if len(echoes) > other + sum(1 for y in self.st.pool if y == x):
                     old, new = self.st.pool[echoes[0]], _low(x & p) if p else x
                     self.st.pool[echoes[0]] = new
                     j = next((j for j in range(n) if pool[j] == old and j not in done), None)
@@ -992,17 +994,23 @@ class Chain:
     def run(self, max_states: int) -> tuple[Any, list] | None:
         heap: list = [(self.far(self.start), 0, self.start)]
         seen: set = set()
+        dead: set = set()                   # states whose payments cannot be written down: nothing after them is possible either
         pushed = 0
         while heap and self.nodes < max_states:
             _f, _i, st = heapq.heappop(heap)
             k = st.key()
-            if k in seen:
+            if k in seen or dead and any(x in dead for x in _back(st)):
                 continue
             seen.add(k)
             self.nodes += 1
             if self.proofs < MAX_PROOFS and self.engine_ready(st):
-                self.proofs += 1
                 line = _line(st)
+                if self.write(line) is None:    # no board to prove: the kill's proofs are kept for lines that can be paid
+                    after = _back(st)[:len(line) - self.wrote]
+                    dead.add(after[-1])
+                    seen.difference_update(x.key() for x in after)      # another way there may be payable
+                    continue
+                self.proofs += 1
                 got = self.prove(line)
                 if got is not None:
                     return got, line
@@ -1089,10 +1097,12 @@ class Chain:
 
     # -- the proof
     def write(self, line: list) -> tuple[list, list] | None:
-        """The line's payments with every unit's colour settled by what it pays, or None when a play is not possible."""
+        """The line's payments with every unit's colour settled by what it pays, or None when a play is not possible (``wrote``:
+        how many plays before it are)."""
         st = self.start.copy()
         st.steps, st.pool = 0, [_old(u) for u in st.pool]
         logs, states = [], [st]
+        self.wrote = 0
         for m in line:
             log: list = []
             st = self.play(st, m, log)
@@ -1100,6 +1110,7 @@ class Chain:
                 return None
             logs.append(log)
             states.append(st)
+            self.wrote += 1
         return logs, states
 
     def prove(self, line: list) -> Any:
@@ -1203,6 +1214,15 @@ def _line(st: State) -> list:
         out.append(st.log)
         st = st.up
     return out[::-1]
+
+
+def _back(st: State) -> list:
+    """A state and those it came from, the start last."""
+    out = []
+    while st is not None:
+        out.append(st)
+        st = st.up
+    return out
 
 
 def _tap(L: Any, sim: Any, t: Tap) -> bool:

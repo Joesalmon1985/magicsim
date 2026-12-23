@@ -251,8 +251,8 @@ class Board:
         self.engines = self._engines()
 
     def crewed(self, i: str) -> R.Source:
-        return R.Source(id=self.crew, name=self.names[i], entry="crew", units=(R.ANY,), group=i, prompt=True, rank=(2,),
-                        extra=self.bonus)
+        """The legend is tapped as a cost, no permanent is tapped for mana: Kinnan adds nothing."""
+        return R.Source(id=self.crew, name=self.names[i], entry="crew", units=(R.ANY,), group=i, prompt=True, rank=(2,))
 
     @staticmethod
     def _rules(pos: Any, p: Any) -> list[str]:
@@ -287,7 +287,7 @@ class Board:
             if self.crew:
                 c = next((i for i in self.legends if i not in pair and not any(t.id == i for t in self.tappers)), None)
                 if c is not None:
-                    out.append((1 + int(self.bonus), "twiddle", None, pair, c))
+                    out.append((1, "twiddle", None, pair, c))      # the crew ability has no {T}: one mana, Kinnan or not
         return sorted(out, key=lambda e: (-e[0], e[1], e[2].name if e[2] else "", str(e[4])))
 
     def pair(self) -> tuple | None:
