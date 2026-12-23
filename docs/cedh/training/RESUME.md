@@ -14,7 +14,7 @@ This section replaces the older ones below where they differ.
 * **Six decks:** Blue Farm, Kinnan, Sisay, RogThras, RogSi, Hashaton. Brief: `docs/briefs/six-deck-training-v7.md`; round layout: `PROGRAMME.md`
   "Round layout v7" (`train_round.py --layout six24`, seeds in `../seeds.md`). No six-deck round has been played.
 * **Registered:** RogSi and Hashaton are named everywhere a deck is looked up and play the basic pilot until their own pilots are in. The card
-  catalogue has their cards except Dack Fayden, Helping Hand (engine patch 0020; `tests/test_catalogue_six.py` expects it missing until added).
+  catalogue has every card of the six lists (Dack Fayden, Helping Hand: engine patch 0020, added in `f5dba9e`).
 * **Rounds so far:** `ROUND-09.md` to `ROUND-15.md`; the last mixed round is tr-r15 (seed 1732, build `db002b8`). Numbers: `SCOREBOARD.md` (i);
   open faults: `ISSUES.md` I-052 on. Fixes after `db002b8` have not been played in a round.
 * **Before a round:** commit (no dirty build), install the engine only when no `commander_lab play` or `race.py` process exists, about five games at
