@@ -2854,7 +2854,6 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     _set_stuck_aside(mem, b)
     if not ctx.p("csi_cushion", 1):
         b.cushion = {"off": True}
-    b.storm += int(mem.get("harmonized", 0))            # casts from the graveyard, which the shared count leaves out
     b.protected = bool(mem.get("protected")) or not ctx.p("rog_protect", 1)
     if ctx.p("rog_draw_deck", 1):
         b.dig = mem.setdefault("dig", {"draws": 0})
@@ -3028,7 +3027,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["xcast"] = {"card": step.choice["name"], "x": step.x, "target": (step.names or ["its own body"])[0], "tries": 1,
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "min_x": step.x, "by": "setup"}
     if step.kind == "harmonize":
-        mem["harmonized"] = int(mem.get("harmonized", 0)) + 1
+        count_spell(ctx, str((step.choice or {}).get("name") or ""))
     if step.kind == "crack":
         mem["tutor"] = {"by": mem["step"]["card"], "want": list(step.names), "line": "the set-up", "turn": view.turn}
     if step.kind == "untap":
@@ -3624,6 +3623,17 @@ def _scry(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] 
 
 
 # ---- X-cost tutors: a rolled-back cast is retried once ------------------------------------------------------------------
+
+def count_spell(ctx: Context, name: str) -> None:
+    """A spell cast from the graveyard is one of the turn's spells: the engine offers it as an ability, which the player's own count of
+    casts (player._count_cast) leaves out. tr-r15 ia-seen-06 rows 249-265: Nature's Rhythm, harmonized, was Deafening Silence's one
+    noncreature spell, and the turn's mana floated for a Chord of Calling that could not be cast."""
+    types = ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or []
+    mem, turn = ctx.memory.__dict__, ctx.view.turn
+    for key in ("csi_casts",) + (() if "Creature" in types else ("csi_noncreature",)):
+        was = mem.get(key) or (None, 0)
+        mem[key] = (turn, (was[1] if was[0] == turn else 0) + 1)
+
 
 def _note_cast(ctx: Context) -> None:
     """Priority with our announced X spell on the stack: it is cast and paid for. Back in hand after that, an opponent returned it,
