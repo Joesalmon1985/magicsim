@@ -235,10 +235,14 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
         want = X._norm(last.ability)
         c = next((c for c in ctx.choices if want and want[:40] in X._norm(X._text(c))), None)
         return ({"choice": choice_key(c)}, f"ability: {want[:40]}") if c is not None else None
-    if "discard" in low and src.drop:
+    if "discard" in low and getattr(src, "drop", 0):
         cards = [n for s in (route.steps if route else []) if s.kind == "resolve" and s.name == str(top.get("name")) for n in s.picks]
         c = _pick(ctx, cards) or min(ctx.choices, key=lambda c: junk(cat, str(c.get("name"))))
         return {"choice": choice_key(c)}, f"discards {c.get('name')}"
+    if getattr(src, "back", 0) and all(str(c.get("name")) in {h.name for h in ctx.view.hand} for c in ctx.choices):
+        # Brainstorm: a drawn Leveler or Oracle goes back into the library for Dack, else what is missed least
+        c = min(ctx.choices, key=lambda c: (E.role(cat.get(str(c.get("name")))).enters not in ("empty", "check"), junk(cat, str(c.get("name")))))
+        return {"choice": choice_key(c)}, f"puts {c.get('name')} back"
     c = _pick(ctx, step.picks)
     if c is not None:
         return {"choice": choice_key(c)}, f"{step.kind} {step.name} takes {c.get('name')}"

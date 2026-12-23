@@ -32,13 +32,29 @@ def next_turn(pos: E.Table) -> E.Table:
 
 def distance(pos: E.Table) -> float:
     """Mana the cheapest complete line lacks on that turn (0: it is there, 0.5: its colours are not)."""
-    s = E.Search(pos)
-    if not s.possible():
-        return FAR
-    have = s.bound
-    s.bound = have + SPARE
+    # one search and no digging: every further tutor or draw in hand multiplies the ways, and none changes the direction
+    kinds = {n: E.role(pos.card(n)).kind for n in set(pos.hand)}
+    finds = sorted((n for n, k in kinds.items() if k in ("tutor", "top")), key=lambda n: (kinds[n] != "tutor", pos.card(n).get("mana_value") or 0, n))
+    drop = set(finds[1:]) if finds and kinds[finds[0]] == "tutor" else set()
+    drop |= {n for n, k in kinds.items() if k == "draw" and not E.role(pos.card(n)).drop and (drop or not finds)}
+    if drop:
+        pos = pos.copy()
+        pos.hand = tuple(n for n in pos.hand if n not in drop)
     best = FAR
-    for i, k in enumerate(s.ways()):
+    for tutors in (0, 1):                   # what a second tutor would find is too far off to steer by
+        s = E.Search(pos, tutors)
+        if not s.possible():
+            return FAR
+        best = min(best, _nearest(s, pos))
+        if best < 1:
+            break
+    return best
+
+
+def _nearest(s: E.Search, pos: E.Table) -> float:
+    have, best = s.bound, FAR
+    s.bound = have + SPARE
+    for i, k in enumerate(s.ways(250)):
         short = max(0.0, k.need - k.gain - have) if k.need > have + k.gain else 0.0
         short += 2 * (1 - k.chance)
         if short < 1 and E._fund(pos, k.steps, set()) is None:

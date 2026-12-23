@@ -37,7 +37,7 @@ from . import resources as R
 from . import win_search as W
 
 LEAST = 0.85                    # a line that rests on unseen cards is played from this chance on
-MAX_WAYS = 1500                 # sets of steps looked at
+MAX_WAYS = 700                  # sets of steps looked at
 MAX_FUND = 40                   # ways handed to the mana search
 MAX_TRIES = 250                 # positions of one mana search
 MAX_STEPS = 13
@@ -205,13 +205,14 @@ class K:
     known: tuple = ()               # known top cards of the library
     unseen: int = 0                 # cards that left the library unseen
     chance: float = 1.0
+    found: int = 0                  # searches made for a card (tutors, transmute, Wishclaw, Tezzeret)
     need: int = 0                   # mana the steps cost
     gain: int = 0                   # mana Lion's Eye Diamond gave
     odd: int = 0                    # times the library was given up with no win check on the stack yet
     steps: tuple = ()
 
     def sig(self) -> tuple:
-        return (self.hand, self.lib, self.gy, self.bf, self.stack, self.flash, self.known, self.gain, self.unseen, self.left == 0, self.odd)
+        return (self.hand, self.lib, self.gy, self.bf, self.stack, self.flash, self.known, self.gain, self.unseen, self.left == 0, self.odd, self.found)
 
 
 def _total(cost: str) -> int:
@@ -227,8 +228,8 @@ def _less(hand: tuple, *names: str) -> tuple:
 
 
 class Search:
-    def __init__(self, pos: Table) -> None:
-        self.pos = pos
+    def __init__(self, pos: Table, tutors: int = 2) -> None:
+        self.pos, self.tutors = pos, tutors
         self.n_opp = alive(pos)
         self.cat = pos.card
         self.bodies = {n for n in pos.lib if "Creature" in (pos.card(n).get("types") or [])}
@@ -317,7 +318,7 @@ class Search:
                     for t in self.wanted(k):
                         if int(self.cat(t).get("mana_value") or 0) == r.mv and t != n:
                             out.append(self.step(k, W.Step("transmute", n, picks=(t,), text="transmute"), r.cost, hand=_less(k.hand, n) + (t,),
-                                                 lib=k.lib - {t}, left=k.left - 1, known=(), chance=k.chance * self.present(k)))
+                                                 lib=k.lib - {t}, left=k.left - 1, known=(), chance=k.chance * self.present(k), found=k.found + 1))
                 continue
             if not when or not self.may_cast(k, n, casts):
                 continue
@@ -357,7 +358,7 @@ class Search:
                     continue
                 for t in self.wanted(k):
                     if t != n and (not r.types or set(r.types) & set(self.cat(t).get("types") or [])):
-                        out.append(self.step(k, W.Step("cast", n, picks=(t,)), cost, hand=hand, stack=k.stack + (("spell", n, t),)))
+                        out.append(self.step(k, W.Step("cast", n, picks=(t,)), cost, hand=hand, stack=k.stack + (("spell", n, t),), found=k.found + 1))
             elif r.kind == "draw":
                 if hate.no_draw or k.left <= r.draw or (k.stack and not r.flash):
                     continue
@@ -383,12 +384,12 @@ class Search:
             elif r.kind == "wish" and sorc and not hate.no_search and not hate.artifacts_off:
                 for t in self.wanted(k):
                     out.append(self.step(k, W.Step("activate", n, picks=(t,), text=r.text), r.cost, hand=k.hand + (t,), lib=k.lib - {t}, left=k.left - 1,
-                                         known=(), bf=k.bf - {n}, chance=k.chance * self.present(k)))
+                                         known=(), bf=k.bf - {n}, chance=k.chance * self.present(k), found=k.found + 1))
             elif r.kind == "walker" and sorc and not hate.no_search:
                 for t in self.wanted(k):
                     if "Artifact" in (self.cat(t).get("types") or []) and int(self.cat(t).get("mana_value") or 0) <= r.mv:
                         out.append(self.step(k, W.Step("activate", n, picks=(t,), text=r.text), "", hand=k.hand + (t,), lib=k.lib - {t}, left=k.left - 1,
-                                             known=(), bf=k.bf - {n} | {n + " used"}, chance=k.chance * self.present(k)))
+                                             known=(), bf=k.bf - {n} | {n + " used"}, chance=k.chance * self.present(k), found=k.found + 1))
         return out
 
     def discarded(self, k: K, cards: tuple, maker: str) -> K:
@@ -399,6 +400,8 @@ class Search:
 
     def wanted(self, k: K) -> list[str]:
         """Library cards a search may be made for: a part of a line that we do not hold yet."""
+        if k.found >= self.tutors:
+            return []
         have = {self.role(n).kind for n in k.hand} | {self.role(n).kind for n in k.bf}
         ent = {self.role(n).enters for n in k.hand}
         out = []
@@ -521,12 +524,12 @@ class Search:
                                                               "exiler", "walker")]
         return bool(hot or pos.stack)
 
-    def ways(self) -> Iterable[K]:
+    def ways(self, most: int = MAX_WAYS) -> Iterable[K]:
         """Complete lines, the cheapest first."""
         heap = [(0.0, 0, self.start())]
         seen: dict = {}
         n = i = 0
-        while heap and n < MAX_WAYS:
+        while heap and n < most:
             _c, _i, k = heapq.heappop(heap)
             s = k.sig()
             if seen.get(s, 99) <= k.need:
@@ -809,10 +812,18 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
 
 def solve(pos: Table, banned: Iterable[tuple] = (), note: dict | None = None) -> W.Route | None:
     """The cheapest line that wins from here, paid to the last mana, or None."""
-    s = Search(pos)
-    if not s.possible():
+    if not Search(pos).possible():
         return None
-    banned = set(banned)
+    banned, best = set(banned), None
+    for tutors in (0, 1, 2):                # a line with fewer searches first: many tutors in hand multiply the ways
+        got = _solve(Search(pos, tutors), pos, banned, note)
+        if got is not None and got[0] >= 1:
+            return got[1]
+        best = max(best, got, key=lambda g: g[0] if g else 0.0)
+    return best[1] if best else None
+
+
+def _solve(s: Search, pos: Table, banned: set, note: dict | None) -> tuple[float, W.Route] | None:
     tried, best = 0, None
     for k in s.ways():
         if any(x.key in banned for x in k.steps):
@@ -828,10 +839,10 @@ def solve(pos: Table, banned: Iterable[tuple] = (), note: dict | None = None) ->
         if got is None:
             continue
         route = W.Route(got, why="" if k.chance >= 1 else f"{k.chance:.0%}: unseen cards leave the library on the way", nodes=tried)
-        if k.chance >= 1:
-            return route
         best = (k.chance, route)
-    return best[1] if best else None
+        if k.chance >= 1:
+            break
+    return best
 
 
 def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = ()) -> W.Route | None:
