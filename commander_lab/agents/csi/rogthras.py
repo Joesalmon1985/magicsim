@@ -2695,7 +2695,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         never = empty_library(spec, ctx)
         recs = never if ctx.kind == "ask" and never else list(recs) + never
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
-        recs = list(recs) + x_vetoes(spec, ctx) + unpaid_vetoes(spec, ctx, recs) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx)
+        recs = list(recs) + x_vetoes(spec, ctx) + unpaid_vetoes(spec, ctx, recs) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx) + \
+            clone_vetoes(spec, ctx, recs)
     return recs
 
 
@@ -2791,6 +2792,31 @@ def legend_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
             continue
         if resources.pay(cost, srcs, pool) is None and resources.pay(cost, srcs, pool, legendary=True) is not None:
             out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"rog lines: only legendary mana would complete {c.get('name')}'s cost",
+                                csi_level=2))
+    return out
+
+
+CLONE = re.compile(r"enter as a copy of any creature on the battlefield", re.I)
+
+
+def copy_worth(bf: Any, opps: Any, cat: Any) -> bool:
+    """Whether a clone has a creature to copy that the legend rule does not take from us at once."""
+    def legend(p):
+        return "Legendary" in ((p.card or (cat.get(p.name) if cat is not None else None) or {}).get("supertypes") or [])
+    ours = {p.name for p in bf if legend(p)}
+    return any(p.is_creature and p.name not in ours for p in [*bf, *(q for o in opps for q in o.battlefield)])
+
+
+def clone_vetoes(spec: Any, ctx: Context, recs: list) -> list[Recommendation]:
+    """A clone waits while all it could copy is a legend of ours: one of the two would go to the graveyard (tr-r16 gf-seen-06 row 8:
+    Phantasmal Image as a second Rograkh, a card and two mana on turn 1). What the planner itself sends has its copy."""
+    ours = {str(r.action.get("choice")) for r in recs if r.score > 0}
+    out = []
+    for c in ctx.choices or []:
+        e = (ctx.catalogue.get(str(c.get("name") or "")) if ctx.catalogue is not None else None) or {}
+        if c.get("action") == "cast" and str(choice_key(c)) not in ours and any(CLONE.search(str(r)) for r in e.get("rules") or []) and \
+                not copy_worth(ctx.view.me.battlefield, ctx.view.opponents, ctx.catalogue):
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"rog lines: {c.get('name')} waits: all it could copy is a legend of ours",
                                 csi_level=2))
     return out
 
@@ -2936,6 +2962,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 from . import rog_setup
                 from .specialist import _commander_cost as cost_of
                 setup = rog_setup.later(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+            if setup is None and not recs and not plan.line and not _answers_held(ctx):
+                setup = earth_dig(b)
             if setup is None:
                 return with_finale_veto(spec, ctx, b, recs or land_order(spec, ctx, b))
         plan = Plan("setup", "", "", "a mana source from now on" if "[mana:" in step_text(setup) else
@@ -3400,11 +3428,13 @@ def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] |
             text = " ".join(str(r) for r in p.rules or []).lower()
             if OWN_AURAS[name] == "land":           # a basic Earthcraft untaps, then a land that makes mana and stays
                 super_ = (cat.get(p.name) or {}).get("supertypes") or []
-                return "Basic" in super_, "add" in text and "sacrifice" not in text, not p.tapped, p.name
+                return "Basic" in super_, "add" in text and "sacrifice" not in text, not p.tapped, not p.is_creature, p.name
             # Springheart Nantuko copies what it is on at each landfall: a creature that searches or makes mana, no legend
             legend = "Legendary" in ((cat.get(p.name) or {}).get("supertypes") or [])
             return not legend, bool(CUB_TAP.search(text)), "search your library" in text, "add" in text, p.name
         planned = (mem.get("step") or {}).get("targets") or [] if (mem.get("step") or {}).get("kind") == "bestow" else []
+        if OWN_AURAS[name] == "land":
+            planned = [mem.get("grows")]           # the land ``growth`` left untapped to make the Aura's cost again
         best = next((c for c in own if str(c.get("id")) in planned), None) or max(own, key=fit)
         if name == NANTUKO:
             mem["nantuko"] = str(best.get("id"))
@@ -3974,6 +4004,8 @@ def body_actions(b: Board, exclude: set[str] = frozenset()) -> list[tuple]:
         e = (b.catalogue.get(h) if b.catalogue is not None else None) or {}
         if any("exchange control" in str(r).lower() for r in e.get("rules") or []):
             continue                        # Gilded Drake leaves our side as it enters
+        if any(CLONE.search(str(r)) for r in e.get("rules") or []) and not copy_worth(b.perms.values(), b.opps, b.catalogue):
+            continue
         c = b.castable(h)
         p = pay(b, _cost_of(b, h)) if c is not None else None
         if p is not None:
@@ -4018,6 +4050,23 @@ def earth_cast(b: Board) -> Step | None:
         if c is not None:
             return Step("setup", c, p, f"cast {h} [mana: {h}]")
     return None
+
+
+def earth_dig(b: Board) -> Step | None:
+    """Earthcraft's {G} for each idle creature counted for a Thrasios draw nothing else uses the mana for (tr-r16 gf-fresh-04 row 61:
+    a Forest and three creatures were {4}, and two of them attacked for 1). One step at a time, until the pool pays."""
+    thrasios = b.perm(THRASIOS)
+    n = earth_mana(b)
+    if thrasios is None or not n or b.library_size < 1 or any("can't use activated abilities" in str(r).lower() for r in thrasios.rules or []):
+        return None
+    cost = draw_ability(b)
+    more = replace(b, pool=b.pool + Counter({"G": n}))
+    if pay(b, cost, creature_ability=True, by=THRASIOS) is not None or pay(more, cost, creature_ability=True, by=THRASIOS) is None:
+        return None
+    step = earth_step(b)
+    if step is not None:
+        step.text += " for Thrasios' draw"
+    return step
 
 
 def _in_place(b: Board, line: Line, piece: str) -> bool:
@@ -4363,6 +4412,7 @@ def land_colours(b: Board, name: str) -> set[str]:
     for r in e.get("rules") or []:
         r = str(r)
         if "Add" in r:
+            r = r.split("If {this} has a luck counter")[0]      # Gemstone Caverns played from the hand makes {C}
             if "any color" in r or "any one color" in r:
                 out |= set("WUBRG")
             out |= set(re.findall(r"\{([WUBRGC])\}", r.split("Add", 1)[1]))
@@ -4380,6 +4430,8 @@ def new_colours(b: Board, name: str) -> int:
             h for h in b.hand if "Land" in (((b.catalogue.get(h) if b.catalogue is not None else None) or {})
                                             .get("types") or [])]:
         have |= set(land_colours(b, land))
+    if any(v for ps in b.bf.values() for p in ps if p.is_land for n, v in (p.counters or {}).items() if "luck" in str(n).lower()):
+        have |= set("WUBRG")
     deck = set(re.findall(r"\{([WUBRG])\}", " ".join(_cost_of(b, c) for c in (*b.hand, *b.library))))
     asked = Counter(col for h in b.hand for col in set(re.findall(r"\{([WUBRG])\}", _cost_of(b, h))))
     return sum(1 + asked[col] for col in (set(land_colours(b, name)) & deck) - have)
@@ -4458,7 +4510,39 @@ def mana_card(b: Board, name: str) -> str:
 
 LAND_FOR_IT = "you may discard a land card instead"          # Mox Diamond
 UNTAPS_ON_ENTER = re.compile(r"when \{this\} enters, untap up to (one|two|three) lands?")
+RETURNS = re.compile(r"when \{this\} enters, (you may )?return target card from your graveyard")
 CREATURE_MANA = re.compile(r"creatures you control have \"\{t\}: add one mana")
+
+
+GROWS = re.compile(r"whenever enchanted land is tapped for mana, its controller adds an additional \{g\}")
+
+
+def growth(b: Board) -> tuple | None:
+    """(card, choice, payment, host id) of an Aura for a land that costs {G} and makes it again this turn: it goes on a land still untapped after
+    its cost is paid, and every spell in hand payable before stays payable (tr-r16 gf-fresh-05 row 12: Dryad Arbor and Minamo paid for
+    Badgermole Cub, and Wild Growth stayed in hand; Arbor pays for it, and Minamo, enchanted, for the Cub)."""
+    for h in sorted(b.hand):
+        if not GROWS.search(_rules(b, h)) or noncreature_ok(b, h) or (b.locks or {}).get("noncreature_left", 99) < 2 or \
+                (b.locks or {}).get("spells_left", 99) < 2:
+            continue
+        c = b.castable(h)
+        host = growth_host(b.perms.values(), b.taps) if c is not None else None
+        p = pay(b, _cost_of(b, h), avoid={str(host.id)}) if host is not None else None
+        if p is None or str(host.id) in p.used:
+            continue
+        # after it: the host's mana still to come, and one {G} more with it
+        rest = replace(b, taps={sid: t for sid, t in b.taps.items() if sid not in p.used}, pool=Counter(p.pool) + Counter({"G": 1}))
+        costs = [_cost_of(b, x) for x in b.hand if x != h and _cost_of(b, x) and "{X}" not in _cost_of(b, x)]
+        costs += [_commander_cost(b, n) for n in (THRASIOS,) if n in b.command]
+        if all(pay(rest, k) is not None for k in costs if pay(b, k) is not None):
+            return h, c, p, str(host.id)
+    return None
+
+
+def growth_host(perms: Any, taps: dict) -> Any:
+    """The untapped land of ours a mana Aura goes on: a basic (Earthcraft), then one that stays; it taps for mana again this turn."""
+    lands = [p for p in perms if p.is_land and str(p.id) in taps and not any("sacrifice" in str(r).lower() for r in p.rules or [])]
+    return max(lands, key=lambda p: ("Basic" in ((p.card or {}).get("supertypes") or []), not p.is_creature, p.name), default=None)
 
 
 def _rules(b: Board, name: str) -> str:
@@ -4773,6 +4857,10 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             p = pay(b, _cost_of(b, h)) if c is not None else None
             if p is not None:
                 return done(act_of(c, p), f"cast {h} (mana now, nothing lost this turn)", f"cast {h}")
+    aura = growth(b)
+    if aura is not None:
+        mem["grows"] = aura[3]
+        return done(act_of(aura[1], aura[2]), f"cast {aura[0]}: the land it goes on makes its cost again this turn", f"cast {aura[0]}")
     free = untap_body(b)
     if free is not None:
         return done(act_of(free[1], free[2]), f"cast {free[0]}: the lands it untaps make {free[3]} more than it costs", f"cast {free[0]}")
@@ -4906,8 +4994,14 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         lines_ = table()[0]
         keep = {x for ln in lines_.values() for pc in ln.pieces for x in ln.slot_cards(pc)} | set(table()[1])
 
+        draw = c is not None and pay(b, draw_ability(b), creature_ability=True, by=THRASIOS) is not None
+
         def useful(x):
             n = str(x.get("name"))
+            if draw and not b.gy and x.get("action") == "cast" and RETURNS.search(_rules(b, n)):
+                return False        # nothing to return yet: the draw first (tr-r16 gf-seen-03 row 29: Eternal Witness as a bare 2/1)
+            if draw and not acts and n in X_TUTORS and n != FINALE:
+                return False        # no X we can pay finds anything a line asks for (same row: Chord of Calling at X=1 held the draw back)
             e = (b.catalogue.get(n) if b.catalogue is not None else None) or {}
             # lasting mana only: Elvish Spirit Guide's 'Exile ... from your hand: Add {G}' is one-shot (c11b T5); a
             # land's own mana ability is not ramp when the offer is its channel (Boseiju, e91e RogThras2 row 251)
@@ -4959,6 +5053,9 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         # payer's narrow-first order tapped Island, the Witness loop's only blue land, with Snap cast seven rows later)
         p = pay_outside(b, best.line, draw_ability(b), creature_ability=True, by=THRASIOS) if best is not None else \
             pay(b, draw_ability(b), creature_ability=True, by=THRASIOS)
+        if p is None and best is not None and best.deficit > 0:
+            # short of creatures, the loop does not run this turn whatever is drawn: its blue land pays too (tr-r16 gf-seen-03 row 29)
+            p = pay(b, draw_ability(b), creature_ability=True, by=THRASIOS)
         if p is not None:
             return done(act_of(c, p), "Thrasios: dig for the missing pieces with spare mana", "Thrasios draw")
     _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next="nothing in hand advances a line")))
