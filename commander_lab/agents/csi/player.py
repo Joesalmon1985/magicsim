@@ -38,6 +38,7 @@ from .controller import Controller, add_record
 from .knowledge import knowledge
 from .planner import Params, Valuer
 from .resources import own_haste
+from .payment import same_payment
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
 from .interact import Interaction
 from .strategy import choose as choose_strategy
@@ -743,7 +744,7 @@ class CsiPlayer(CompetitivePlayer):
             return None
         plan, last = retry[str(ch.get("name"))]
         cost = str(((self_cat.get(str(ch.get("name"))) if self_cat is not None else None) or {}).get("mana_cost") or "")
-        if str(action.get("mana_plan") or "") != last or ("{X}" in cost and action.get("mana_plan")):
+        if not same_payment(action.get("mana_plan"), last) or ("{X}" in cost and action.get("mana_plan")):
             return None                                 # its own guard already pays it another way
         out = {k: v for k, v in action.items() if k not in ("mana_plan", "auto_tap")}
         return dict(out, mana_plan=plan) if plan else dict(out, auto_tap=True)
