@@ -4,8 +4,7 @@
 ia-seen-06 are round 14's gf-seen-01 and ia-seen-01. r14c had replayed all of them with a later build, so the seen games are not independent
 evidence: count the 12 fresh deals as the new ones.
 Sources:
-`runs/tr-r15/{stats,audit,verdicts}`. 23 games won, 1 unfinished (ia-fresh-01: a Kinnan loop that could not progress ran until the server ended
-the game; `2c7e097` leaves such an engine). Verdicts exist for gf-fresh-01 to -06, ia-fresh-02 to -06 and ia-seen-01 to -06.
+`runs/tr-r15/{stats,audit,verdicts}`. 23 games won, 1 unfinished (ia-fresh-01, explained below). Verdicts exist for gf-fresh-01 to -06, ia-fresh-02 to -06 and ia-seen-01 to -06.
 
 ## Figures
 
@@ -22,9 +21,17 @@ the game; `2c7e097` leaves such an engine). Verdicts exist for gf-fresh-01 to -0
   not (below), so the audit's 0 is not proof that none was missed.
 * Seen goldfish deals against round 14: 3 sooner, 3 the same, none later; against r14c: 2 sooner, 4 the same.
 * Interactive: 1 attempt stopped (Mindbreak Trap); promises 11 / 4 broken / 3 stopped; undone casts 6; mean player turns 17.91.
-* Interactive missed wins: the audit reports 6 certain (Kinnan 4, RogThras 2). Two are false (ia-fresh-03 Kinnan uses Treasure Vault twice;
-  ia-seen-06 row 240 RogThras ignores Deafening Silence), so at most 4.
+* Interactive missed wins: the audit reports 6 certain (Kinnan 4, RogThras 2). Five of these were not certain wins: ia-fresh-01 rows 444 and
+  462, ia-fresh-03 row 178 (Treasure Vault used twice), ia-seen-04 rows 135/147 and ia-seen-06 row 240 (Deafening Silence). That leaves at
+  most 1 (RogThras, ia-fresh-02). The real win lost in ia-fresh-01 (below) is not one of the audit's rows.
 * Missed disruption candidates 4, all against the winning turn (Deflecting Swat 1, Misdirection 1, Pact of Negation 2).
+
+## The unfinished game (ia-fresh-01)
+
+Kinnan had the loop on Sisay's turn and should have won by drawing the table out. A mana-colour prompt under another player's ability was
+answered green instead of blue for 163 turns of the loop; the server slowed to 7.8 s a decision and all connections were lost. Fixed by
+`dc49c94`, `5bfc3b3` and `2c7e097`. In the replay Kinnan won on turn 38. Separately, Blue Farm milled itself out (row 253): a self-inflicted
+loss, open.
 
 ## Goldfish: the three misses the audit did not report
 
@@ -32,7 +39,7 @@ the game; `2c7e097` leaves such an engine). Verdicts exist for gf-fresh-01 to -0
 |---|---|---|---|
 | gf-fresh-01 | Blue Farm | certain: round 12 instead of 15; Gifts Ungiven was paid with the wrong lands, leaving Underworld Breach uncastable | open |
 | gf-fresh-06 | Blue Farm | near certain: turn 13 instead of 19; Necropotence vetoed as if the skipped draw lost the tutored card (it takes it at the end step) | open |
-| gf-fresh-06 | Kinnan | certain: turn 16 instead of 19; Hullbreaker Horror, a mana rock and Valley Floodcaller under Enduring Vitality loop | `ef2162d`, not yet played |
+| gf-fresh-06 | Kinnan | certain: turn 16 instead of 19; Hullbreaker Horror, a mana rock and Valley Floodcaller under Enduring Vitality loop | `ef2162d`; replayed: Kinnan wins on turn 16 (RogThras had won on 19) |
 
 gf-fresh-02 to -05: nothing found. The reviewers' search also missed RogThras's own winning line in gf-fresh-06: a "none" from the search alone is weak.
 
@@ -47,4 +54,4 @@ gf-fresh-02 to -05: nothing found. The reviewers' search also missed RogThras's 
   differs from the announced one (Boseiju, Dismember; ia-seen-06), mana floated for a spell that Deafening Silence forbids.
 
 Fixes committed after this build (`f3f0684`, `ef2162d`, `2c7e097`, `5bfc3b3`, `dc49c94`, `e7ef1c9`, `d551cec`, `d45f6ce`, `0ed1aff`, `4a9a7e5`, `c0f96b9`)
-have not been played in a round.
+have not been played in a round; `ef2162d`, `dc49c94`, `5bfc3b3` and `2c7e097` have been checked by replaying the two games above.

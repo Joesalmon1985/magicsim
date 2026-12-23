@@ -433,15 +433,15 @@ Fixed in tp-b8, merged and not yet played: F-081 (3), F-114 (3), F-119 (3), F-09
 
 ## 20. Mixed rounds tr-r13 to tr-r15
 
-Figures: `SCOREBOARD.md` (i). Status of each fault: `ISSUES.md` I-052 to I-084. Games: `ROUND-13.md` to `ROUND-15.md`, `runs/<round>/verdicts/`.
+Figures: `SCOREBOARD.md` (i). Status of each fault: `ISSUES.md` I-052 to I-085. Games: `ROUND-13.md` to `ROUND-15.md`, `runs/<round>/verdicts/`.
 
 * **Goldfish.** Broken promises and undone casts went from common (r13: 4 and 8) to none in r15. The faults left are recognition and planning
   faults that the pilots' own search and the audit share: three wins of r15 were found by hand reading only (I-073 to I-075).
 * **Interactive.** The losses still come from disruption not used or not available, not from wins not taken. In order: no payable answer at the
   moment it was needed (I-064, I-079, I-080); the answer used on the wrong thing or vetoed (I-066, I-067, I-070, I-078); the threat not
   recognised (I-053, I-068, I-071). Most of the threat x losing-seat rows are "no answer held".
-* **The audit is not a ground truth.** Checked by reviewers: r15 ia-fresh-03 (Kinnan, Treasure Vault used twice) and ia-seen-06 row 240
-  (RogThras, Deafening Silence) are not wins; r14 ia-fresh-05 rows 197 and 238 are not certain. The other way, r15 gf-fresh-01 and gf-fresh-06 held
+* **The audit is not a ground truth.** Checked by reviewers: r15 ia-fresh-01 rows 444 and 462, ia-fresh-03 row 178, ia-seen-04 rows
+  135/147 and ia-seen-06 row 240 were not certain wins; r14 ia-fresh-05 rows 197 and 238 are not certain. The other way, r15 gf-fresh-01 and gf-fresh-06 held
   wins the audit did not report. Quote audit counts with the verdicts' corrections.
 * **Evidence strength.** Round to round, deals differ and twelve games a mode is small; only the replay of the same goldfish deals measures a
   fix. In interactive replays all four seats change, so winners are not comparable.

@@ -1236,7 +1236,7 @@ Winning round is median (mean); wins are Blue Farm / Kinnan / RogThras / Sisay. 
 | r13b | 1/4/0/7 | 5.5 (5.75) | 5.5 (5.5) | 5.5 (6.0) | 2 | 3 / 2 | 3 | 5 |
 | r14 | 3/3/3/3 | 5.5 (5.58) | 5 (5.17) | 6.5 (6.0) | 5 (upper bound) | 3 / 5 | 4 | 6 |
 | r14c | 2/2/1/7 | 5 (5.42) | 5 (4.67) | 7 (6.17) | 3 | 1 / 4 | 3 | 4 |
-| r15 (11 of 12 won) | 3/3/2/3 | 5 (4.82) | 5 (4.8) | 5 (4.83) | 6 (at most 4) | 4 / 3 | 1 | 4 |
+| r15 (11 of 12 won) | 3/3/2/3 | 5 (4.82) | 5 (4.8) | 5 (4.83) | 6 (at most 1) | 4 / 3 | 1 | 4 |
 
 Distinct deals: r13, r14 and r15 are 72 games on 48 distinct deals; r13b and r14c add none.
 

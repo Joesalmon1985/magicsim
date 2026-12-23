@@ -92,13 +92,14 @@ or round played the same deal and the fault did not recur). A passing test is no
 | I-072 | all | Gifts and Necropotence choose by generic rank: answers discarded, 9 to 12 cards bought | r14 ia-seen-01 and others | card choice | open |
 | I-073 | Blue Farm | Gifts Ungiven paid with the wrong lands, Breach left uncastable | r15 gf-fresh-01 | payment | open |
 | I-074 | Blue Farm | Necropotence vetoed as if the skipped draw lost the card tutored to the top | r15 gf-fresh-06 | plan value | open |
-| I-075 | Kinnan | Hullbreaker + rock + Valley Floodcaller loop not found | r15 gf-fresh-06 | win planning | fixed `ef2162d`, not yet played |
-| I-076 | Kinnan | An engine that cannot progress ran until the server ended the game | r15 ia-fresh-01 | execution | fixed `2c7e097`, not yet played |
+| I-075 | Kinnan | Hullbreaker + rock + Valley Floodcaller loop not found | r15 gf-fresh-06 | win planning | fixed `ef2162d`, proved (replay of r15 gf-fresh-06: Kinnan wins on turn 16) |
+| I-076 | Kinnan | The mana colour under another player's ability answered green for blue: the loop ran 163 turns until all connections were lost | r15 ia-fresh-01 | execution | fixed `dc49c94`, `5bfc3b3`, `2c7e097`, proved (replay of r15 ia-fresh-01: Kinnan wins on turn 38) |
 | I-077 | RogThras | Eternal Witness and Snap loop in the wrong order; Witness/Snap not an engine when unpaid | r15 ia-fresh-02 | execution | fixed `0ed1aff`, not yet played |
 | I-078 | all | Redirects unused in a counter war; creature counters missing from the clock; no reserve for cheap counters | r15 ia-fresh-02, -03, -05, -06 | interaction | partly fixed `f3f0684`, not yet played; reserve open |
 | I-079 | all | Mana reachable through an untapper or mana creature not counted, so instants not offered | r15 ia-seen-03 | payment | open |
 | I-080 | RogThras | This Town and other answers unpayable under a targeting tax | r15 ia-seen-04 | payment | fixed `d45f6ce`, not yet played |
 | I-081 | Kinnan and others | Announced target differs from the chosen one (Boseiju, Dismember) | r15 ia-seen-06 | execution | open |
 | I-082 | Blue Farm | Rain of Filth with Necropotence sacrifices the mana base | r15 ia-fresh-02 | execution | open |
-| I-083 | tooling | The audit reports illegal or unpayable lines as certain wins, and misses real ones | r14 ia-fresh-05, ia-seen-01; r15 ia-fresh-03, ia-seen-06, gf-fresh-01, -06 | audit | open |
+| I-083 | tooling | The audit reports illegal or unpayable lines as certain wins, and misses real ones | r14 ia-fresh-05, ia-seen-01; r15 ia-fresh-01, -03, ia-seen-04, -06, gf-fresh-01, -06 | audit | open |
 | I-084 | all | Damage triggers spent on a creature they cannot kill: damage remembered across players' turns | r14 ia (Orcish Bowmasters at Kinnan) | targeting | fixed `180cacf`, not yet proved |
+| I-085 | Blue Farm | Milled itself out: a self-inflicted loss | r15 ia-fresh-01 row 253 | execution | open |

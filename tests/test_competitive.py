@@ -531,12 +531,23 @@ def test_loop_outlet_thrasios_is_used_beyond_the_generic_activation_cap():
     assert "loop outlet" not in d.rationale             # never paid from lands
 
 
+# every config under configs/cedh by name, so that a lost one and an unknown one both show
+CEDH_CONFIGS = {
+    "cedh-mixed-a", "cedh-mixed-b", "cedh-pod-gca", "cedh-pod-v1", "goldfish-bluefarm", "goldfish-hashaton",
+    "goldfish-kinnan", "goldfish-rogsi", "goldfish-rogthras", "goldfish-sisay", "human-goldfish-bluefarm",
+    "human-goldfish-kinnan", "human-goldfish-rogthras", "human-goldfish-sisay", "mirror-bluefarm", "mixed-power",
+    "pod-csi-v1", "pod-six-v1",
+} | {f"ablation/{n}" for n in (
+    "mixed-a-no-assembly", "mixed-a-no-card_adviser", "mixed-a-no-cedh_target", "mixed-a-no-stack",
+    "mixed-a-no-win_planner", "mixed-b-no-assembly", "mixed-b-no-card_adviser", "mixed-b-no-cedh_target",
+    "mixed-b-no-stack", "mixed-b-no-win_planner",)}
+
+
 def test_cedh_configs_load_and_name_existing_decks_and_agents():
     from commander_lab.config import load_config, validate_config
 
     paths = sorted((ROOT / "configs/cedh").rglob("*.toml"))
-    assert len(paths) == 25       # 4 pods, 4 goldfish, 4 human goldfish, mixed power, Blue Farm mirror, 10 ablations,
-    #                               the CSI pod (pod-csi-v1, b2f1103)
+    assert {p.relative_to(ROOT / "configs/cedh").with_suffix("").as_posix() for p in paths} == CEDH_CONFIGS
     for p in paths:
         cfg = load_config(p)
         validate_config(cfg)
