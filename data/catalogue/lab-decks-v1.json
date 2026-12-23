@@ -9586,6 +9586,62 @@
    "enters_tapped_conditional": false,
    "target_intent": "harmful_opposing_permanent"
   },
+  "dack fayden, helping hand": {
+   "name": "Dack Fayden, Helping Hand",
+   "engine_name": "Dack Fayden, Helping Hand",
+   "mana_cost": "{4}{W}{W}",
+   "mana_value": 6,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Advisor"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": "4",
+   "toughness": "6",
+   "loyalty": null,
+   "rules": [
+    "When {this} enters, reveal cards from the top of your library until you reveal X creature cards, where X is the number of opponents you have. Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game. For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen."
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "pips": {
+    "W": 2,
+    "U": 0,
+    "B": 0,
+    "R": 0,
+    "G": 0,
+    "generic": 4
+   },
+   "classes": [
+    "creature",
+    "creature_development",
+    "etb_trigger",
+    "goad"
+   ],
+   "abilities": [
+    {
+     "text": "When {this} enters, reveal cards from the top of your library until you reveal X creature cards, where X is the number of opponents you have. Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game. For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen.",
+     "kind": "triggered",
+     "classes": [
+      "etb_trigger",
+      "goad"
+     ],
+     "target_intents": [],
+     "tribes": []
+    }
+   ],
+   "keywords": [],
+   "produces": [],
+   "enters_tapped": false,
+   "enters_tapped_conditional": false,
+   "target_intent": null
+  },
   "damping sphere": {
    "name": "Damping Sphere",
    "engine_name": "Damping Sphere",

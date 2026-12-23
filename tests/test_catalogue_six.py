@@ -12,8 +12,8 @@ from commander_lab.decks import parse_deck_file
 ROOT = Path(__file__).resolve().parents[1]
 PATH = ROOT / "data/catalogue/lab-decks-v1.json"
 CAT = Catalogue.load(PATH)
-# not in the engine yet (engine patch under way): delete this line's entry and the test turns strict for it
-EXPECTED_MISSING = {"Dack Fayden, Helping Hand"}
+# cards of the lists the engine does not have; none: a card without its text fails
+EXPECTED_MISSING: set[str] = set()
 
 
 def test_every_earlier_entry_is_unchanged():
