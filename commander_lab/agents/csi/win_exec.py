@@ -346,7 +346,10 @@ def _going_nowhere(ctx: Any, pos: W.Pos, route: W.Route, act: Act) -> bool:
     """The engine turns and the step it turns for comes no nearer: something in the game does not do what the plan counts on. The
     pool grows at every turn, so no position repeats, and only this sees it (tr-r15 ia-fresh-01: Mox Amber gave green, the draw
     asked for blue, 163 turns until the server gave up). Counted once a turn, so the same plan is not begun again either."""
-    mem = ctx.memory.__dict__.setdefault("csi_engine_turns", {})
+    memory = getattr(ctx, "memory", None)
+    if memory is None:                      # asked outside a game: nothing to count
+        return False
+    mem = memory.__dict__.setdefault("csi_engine_turns", {})
     if act.step is not None and act.step.kind not in ("engine", "bounce", "loop"):
         mem.clear()                         # the step is made: a dig that misses leaves the library as large as it was
         return False
