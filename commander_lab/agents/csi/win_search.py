@@ -396,6 +396,15 @@ class Pos:
         return {str(p.id) for p in self.bf if p.is_creature and kinds & {str(t).lower() for t in p.subtypes}} if kinds else set()
 
 
+def unseen_stack(ctx: Any) -> bool:
+    """Something is on the stack that our view leaves out. The engine offers our own main phase "spells and abilities" when the
+    stack is empty and "instants and activated abilities" when it is not (GameImpl.firePriorityEvent); it shows us no ability
+    whose source has left the game with its owner (mage.view.GameView). Then no spell is offered until that has resolved."""
+    v = ctx.view
+    return bool(v.my_turn and v.is_main_phase and not v.stack
+                and (getattr(getattr(ctx, "req", None), "message", None) or "").strip().lower() == "play instants and activated abilities")
+
+
 def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, commander_cost=None, goldfish: bool = False) -> Pos:
     """The position in front of the seat, from its own view only."""
     v = ctx.view
@@ -427,7 +436,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     p.land_drop = v.land_drops_used == 0 and v.my_turn
     p.opps = tuple(v.opponents)
     p.graves = tuple(str(c.get("name")) for pl in [v.me] + list(v.opponents) for c in pl.graveyard if isinstance(c, dict))
-    p.main = bool(v.my_turn and v.is_main_phase and not v.stack)
+    p.main = bool(v.my_turn and v.is_main_phase and not v.stack and not unseen_stack(ctx))
     p.loops = win_loops.deck_can(deck, ctx.catalogue)
     if p.loops:
         from .sisay_convert import protected_opponents

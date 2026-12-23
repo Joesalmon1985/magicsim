@@ -261,3 +261,23 @@ def test_with_work_enough_every_deal_is_looked_at(monkeypatch):
 def test_when_it_does_not_last_for_all_the_best_go_on(monkeypatch):
     got = _sampled(monkeypatch, work.LIMIT / 22, ring=3, vault=2, elves=4, birds=4)
     assert set(got) == {"Sol Ring", "Mana Vault"} and len(_Chain.seen) <= 22
+
+
+# ---- an ability the view leaves out ----------------------------------------------------------------------------------------
+
+def test_what_the_view_leaves_out_resolves_first():
+    got, d = decided("unseen-stack")
+    assert got == "no" and "resolves first" in d.rationale
+    assert decided("dig-many-draws")[0] == KINNAN           # the engine offers spells: the stack is empty
+
+
+@pytest.mark.parametrize("mine,main,stack,message,unseen", [
+    (True, True, [], "Play instants and activated abilities", True),
+    (True, True, [], "Play spells and abilities", False),
+    (True, True, [{"name": "Sol Ring"}], "Play instants and activated abilities", False),      # we see it: as ever
+    (False, True, [], "Play instants and activated abilities", False),                         # not our turn: always so
+    (True, False, [], "Play instants and activated abilities", False),                         # upkeep, combat: always so
+])
+def test_only_our_empty_main_phase_says_so(mine, main, stack, message, unseen):
+    ctx = SimpleNamespace(view=SimpleNamespace(my_turn=mine, is_main_phase=main, stack=stack), req=SimpleNamespace(message=message))
+    assert W.unseen_stack(ctx) is unseen

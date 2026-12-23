@@ -326,6 +326,9 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     untap (rules 6, 7)."""
     if not is_kinnan(ctx) or ctx.kind != "priority":
         return []
+    waits = _let_it_resolve(spec, ctx)
+    if waits:
+        return waits
     s = _state(ctx)
     out: list[Recommendation] = []
     out += _silence(spec, ctx, s)
@@ -340,6 +343,17 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     out += _nothing_to_copy(spec, ctx)
     out += _kill_on_the_board(spec, ctx)
     return out
+
+
+def _let_it_resolve(spec: Any, ctx: Context) -> list[Recommendation]:
+    """An ability our view does not show keeps every spell and land from us (the owner's race of 23 Dec: a player conceded, their
+    Selvala under our control went with them, and her trigger stayed on the stack below one dig after another while Finale for 38
+    waited in hand): one pass, and it resolves."""
+    from .win_search import unseen_stack
+    if not unseen_stack(ctx):
+        return []
+    ctx.memory.__dict__.pop("csi_win_no", None)         # the same board with an empty stack is another question
+    return [spec.rec({"choice": "no"}, 900.0, "kinnan dev: an ability we are not shown is on the stack: it resolves first", csi_level=1)]
 
 
 def kill_on_the_board(ctx: Any) -> tuple[str, int, int] | None:
