@@ -43,8 +43,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import combo_reader as cr                                                       # noqa: E402
 
-DECKS = ("kinnan", "sisay", "bluefarm", "rogthras")
-DECK_OF = (("kinnan", "kinnan"), ("sisay", "sisay"), ("tymna", "bluefarm"), ("kraum", "bluefarm"), ("rograkh", "rogthras"), ("thrasios", "rogthras"))
+# the decks with a combo catalogue (data/combos/<deck>.json) are audited; the others are named but not measured
+DECKS = tuple(d for d in ("kinnan", "sisay", "bluefarm", "rogthras", "rogsi", "hashaton") if (cr.DATA / f"{d}.json").exists())
+# Silas Renn before Rograkh: RogSi and RogThras share him
+DECK_OF = (("silas renn", "rogsi"), ("hashaton", "hashaton"), ("kinnan", "kinnan"), ("sisay", "sisay"), ("tymna", "bluefarm"), ("kraum", "bluefarm"), ("rograkh", "rogthras"), ("thrasios", "rogthras"))
 MAIN_STEPS = ("PRECOMBAT_MAIN", "POSTCOMBAT_MAIN")
 CAP_OWN, CAP_OTHER = 60, 8
 # What the pilot's own rationale says when it is running a committed plan. "rog lines: ... (no piece of a line)" and "towards ..." are development,
@@ -70,7 +72,7 @@ def deck_of(commander):
 def evaluate_row(row, cats):
     """Catalogue verdict for one decision row. Returns None for a seat whose deck has no catalogue."""
     deck = deck_of(row.get("commander"))
-    if deck is None: return None
+    if deck is None or deck not in cats: return None
     me, opp, turn = cr.from_row(row)
     if me is None: return None
     r = cr.solve(cats[deck], me, opp, turn)
@@ -328,7 +330,7 @@ def audit_game(gdir, cats_loaded=None, fed=None):
     per_seat = {}
     for s in gj["seats"]:
         deck = deck_of(s["commander"])
-        if deck is None: continue
+        if deck is None or deck not in cats: continue
         t0 = time.time()
         a = (fed or {}).get(s["seat"])
         if a is None:

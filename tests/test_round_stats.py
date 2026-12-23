@@ -58,8 +58,10 @@ def decision(player, query="SELECT", response=None, hands=None, step="PRECOMBAT_
 
 
 def build(tmp_path: Path, monkeypatch) -> tuple[dict, list]:
-    monkeypatch.setattr(rs.win_audit, "audit_game", lambda d, cats=None, fed=None: dict(seats=[dict(deck="kinnan", records=[
-        dict(round=2, certain=True, failure="recognition", weak=False)])]))
+    monkeypatch.setattr(rs.win_audit, "audit_game", lambda d, cats=None, fed=None: dict(seats=[dict(
+        deck="kinnan", won=False, records=[dict(round=2, certain=True, failure="recognition", weak=False, own_turn=True,
+                                                 engine=[], outlets=[], win=True, near=False, capped=False, taken=False,
+                                                 instant_only=False)])]))
     cast = dict(id="p1", name="Mana Vault", action="cast")
     kinnan = [row("Kinnan", ["Mana Vault"], choices=[cast], choice="p1"),
               dict(row("Kinnan", ["Mana Vault"]), message="Spell cancelled"),
@@ -181,3 +183,22 @@ def test_a_promise_an_opponent_broke_is_split_from_ours(tmp_path, monkeypatch):
     s, _games = rs.summarise("t2", tmp_path, Cards())
     p = s["modes"]["gf"]["all"]["promises"]
     assert (p["broken"], p["stopped"], p["stopped_by"]) == (1, 1, {"Swan Song": 1})
+
+
+def test_each_deck_is_reported_apart_and_nothing_unmeasured_is_a_zero(tmp_path, monkeypatch):
+    s, _games = build(tmp_path, monkeypatch)
+    gf = s["modes"]["gf"]["all"]["by_deck"]
+    kinnan, other = gf["Kinnan"], gf["BlueFarm"]
+    assert kinnan["played"] == 1 and kinnan["available_wins"] == dict(certain=1, likely=0)
+    assert kinnan["missed_wins"] == dict(certain=1, likely=0) and kinnan["conversion_certain"] == 0.0
+    assert other["available_wins"] == other["missed_wins"] == other["failed_executions"] == rs.NOT_MEASURED
+    assert other["self_inflicted_losses"] == rs.NOT_MEASURED
+    ia = s["modes"]["ia"]["all"]["by_deck"]["BlueFarm"]
+    assert ia["played"] == 2 and "missed_disruption_candidates" in ia and "missed_disruption_candidates" not in other
+    assert "### Interactive: BlueFarm" in rs.markdown(s) and "not measured" in rs.markdown(s)
+
+
+def test_rogsi_is_not_audited_as_rogthras():
+    name = "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"
+    assert rs.win_audit.deck_of(name) == "rogsi" and rs.DECK_NAMES["rogsi"] == "RogSi"
+    assert rs.win_audit.deck_of("Rograkh, Son of Rohgahh + Thrasios, Triton Hero") == "rogthras"

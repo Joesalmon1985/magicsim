@@ -17,6 +17,7 @@ import collections
 import csv
 import json
 import re
+import statistics
 import sys
 import time
 import tomllib
@@ -39,7 +40,10 @@ from commander_lab.agents.csi import interaction                            # no
 from commander_lab.catalogue import Catalogue                               # noqa: E402
 
 MODES = {"gf": "goldfish", "ia": "interactive"}
-DECK_NAMES = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "rogthras": "RogThras", "sisay": "Sisay"}
+DECK_NAMES = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "rogthras": "RogThras", "sisay": "Sisay", "rogsi": "RogSi",
+              "hashaton": "Hashaton"}
+NOT_MEASURED = "not measured"
+TOP = 8         # cards listed per deck under most cast / tutored / activated
 ANSWERS = tuple(dict.fromkeys([*interaction.COUNTERS, *roles.COUNTERS, *roles.REDIRECTS]))
 STAYS_TAPPED = ("Mana Vault", "Grim Monolith", "Basalt Monolith")           # do not untap in the untap step
 SEARCH = re.compile(r"^(.+?) searches their library \(source: (.+?)(?: \[[0-9a-f]+\])?\)")
@@ -283,7 +287,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
     """Everything the report needs from one game."""
     r = dict(cell=g["cell"], mode=g["mode"], seeds=g["seeds"], game_seed=g["game_seed"], k=g["k"], finished=False, winner=None,
              round=None, turns=None, position=None, missed=[], stopped=[], broken=[], stopped_promises=[], kept=0, undone=[],
-             disruption=[], cards={}, notes=[])
+             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False)
     d = g["dir"]
     if d is None:
         r["notes"].append("not played")
@@ -306,6 +310,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
 
     events = d / "privileged" / "server_game_events.jsonl"
     ev = scan_events(events) if events.exists() else None
+    r["events"] = ev is not None
     if ev is None:
         r["notes"].append("no server events: no card counts")
     elif winner in ev["order"]:
@@ -344,7 +349,14 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
             r["disruption"] += [dict(e, deck=decks[name], owner_deck=decks.get(e["owner"])) for e in answers.result()]
 
     if fed:
-        for seat in win_audit.audit_game(str(d), cats, fed)["seats"]:
+        audited = win_audit.audit_game(str(d), cats, fed)
+        counts = win_audit.build_summary([audited])
+        for seat in audited["seats"]:
+            r["audit"][DECK_NAMES[seat["deck"]]] = {k: counts[seat["deck"]][k] for k in AUDIT_COUNTS}
+            for rec in seat["records"]:
+                if seat["won"] and rec.get("taken") and rec.get("win"):
+                    line = rec["first_win"].get("line") or ()
+                    r["win_line"] = line if isinstance(line, str) else " + ".join(map(str, line)) or None
             for rec in seat["records"]:
                 if not rec.get("failure"):
                     continue
@@ -379,6 +391,54 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
     return r
 
 
+AUDIT_COUNTS = ("certain_available", "certain_taken", "likely_available", "likely_taken")
+
+
+def by_deck(games: list[dict], interactive: bool) -> dict:
+    """Each deck's own figures over one group of games of one mode (six-deck brief, section 9). A figure nothing measures
+    is the words "not measured", never a zero."""
+    out = {}
+    for deck in sorted({x for g in games for x in g.get("decks", [])}):
+        mine = [g for g in games if deck in g.get("decks", [])]            # games played: the folder is there
+        won = [g for g in mine if g["finished"] and g["winner"] == deck]
+        rounds = sorted(g["round"] for g in won)
+        audited = [g["audit"][deck] for g in mine if deck in g["audit"]]
+        cards: dict = {}
+        for g in mine:
+            for (d, card), x in g["cards"].items():
+                if d == deck:
+                    t = cards.setdefault(card, collections.Counter())
+                    t.update({c: x[c] for c in ("casts", "tutored", "activations")})
+        top = lambda col: (NOT_MEASURED if not any(g["events"] for g in mine) else
+                           [[c, n] for c, n in sorted(((c, x[col]) for c, x in cards.items() if x[col]),
+                                                      key=lambda t: (-t[1], t[0]))[:TOP]])
+        e = dict(played=len(mine), wins=len(won), win_pct=round(100 * len(won) / len(mine), 1),
+                 earliest_winning_turn=rounds[0] if rounds else None,
+                 median_winning_turn=statistics.median(rounds) if rounds else None, mean_winning_turn=mean(rounds),
+                 games_audited=len(audited), most_cast=top("casts"), most_tutored=top("tutored"),
+                 most_activated=top("activations"), self_inflicted_losses=NOT_MEASURED)
+        if audited:
+            s = {k: sum(a[k] for a in audited) for k in AUDIT_COUNTS}
+            missed = [m for g in mine for m in g["missed"] if m["deck"] == deck]
+            e.update(available_wins=dict(certain=s["certain_available"], likely=s["likely_available"]),
+                     conversion_certain=round(s["certain_taken"] / s["certain_available"], 3) if s["certain_available"]
+                     else "no certain win was available",
+                     missed_wins=dict(certain=sum(m["certain"] for m in missed), likely=sum(not m["certain"] for m in missed)),
+                     failed_executions=dict(missed_while_executing=sum(m["failure"] in ("execution", "engine") for m in missed),
+                                            broken_promises=sum(b["deck"] == deck for g in mine for b in g["broken"])))
+            lines = collections.Counter(g["win_line"] for g in won if g["win_line"])
+            e["winning_combos"] = [[k, n] for k, n in lines.most_common()]
+            e["wins_without_a_catalogue_line"] = sum(not g["win_line"] for g in won)
+        else:
+            e.update(available_wins=NOT_MEASURED, conversion_certain=NOT_MEASURED, missed_wins=NOT_MEASURED,
+                     failed_executions=NOT_MEASURED, winning_combos=NOT_MEASURED, wins_without_a_catalogue_line=NOT_MEASURED)
+        if interactive:
+            e["missed_disruption_candidates"] = sum(x["status"] == "passed" and x["deck"] == deck
+                                                    for g in mine for x in g["disruption"])
+        out[deck] = e
+    return out
+
+
 def mean(xs: list) -> float | None:
     return round(sum(xs) / len(xs), 2) if xs else None
 
@@ -408,6 +468,7 @@ def tally(games: list[dict], interactive: bool) -> dict:
             by_card=dict(collections.Counter(m["stopper"] for g in games for m in g["stopped"]))),
         undone_casts=dict(total=sum(len(g["undone"]) for g in games),
                           by_card=dict(collections.Counter(f"{u['deck']}: {u['card']}" for g in games for u in g["undone"]))),
+        by_deck=by_deck(games, interactive),
     )
     if interactive:
         es = [e for g in games for e in g["disruption"]]
@@ -493,6 +554,9 @@ LIMITS = """## What this report cannot see
   would have worked (a counter in reply, an uncounterable spell, a second line), nor that using it was right.
   One seat passing on several pieces of one line counts several (see seat-turns). A redirect against an ability, and a Pact whose
   upkeep the seat's permanents could not pay, are counted apart ("not usable"); the upkeep sum ignores a later land drop.
+- A deck without a combo catalogue (data/combos/) has no win audit, and a deck without lines in data/cedh/lines.toml is not
+  recognised as a threat: its wins pass no candidate to the seats that could have answered. Answers are the reference
+  pilot's lists of counters and redirects; a newer card of RogSi or Hashaton outside them is not counted as held.
 - Only counters and redirects are counted. Removal, bounce, stax pieces, graveyard hate and fog effects are not.
 - Threats are stack objects that complete a line of data/cedh/lines.toml, or a card of one of the winner's lines in the winning round. A win
   through cards outside those lines, combat damage and triggers that never put a line card on the stack are missed. A seat that got no
@@ -542,6 +606,7 @@ def markdown(s: dict) -> str:
             row("offered but not usable (not candidates)", lambda t: kv(t["disruption"]["not_usable_by_reason"]))
             row("candidates by deck", lambda t: kv(t["disruption"]["missed_by_deck"]))
             row("answers passed on", lambda t: kv(t["disruption"]["missed_by_answer"]))
+        out += ["", *deck_markdown(mode, groups)]
         all_ = groups["all"]
         out += ["", f"Broken promises by deck: {kv(all_['promises']['broken_by_deck'])}.",
                 f"Undone casts: {kv(all_['undone_casts']['by_card'])}.",
@@ -555,6 +620,42 @@ def markdown(s: dict) -> str:
     if notes:
         out += ["## Gaps in the data", ""] + [f"- {n}" for n in notes] + [""]
     return "\n".join(out) + "\n" + LIMITS
+
+
+def shown(v) -> str:
+    """A figure of by_deck as a table cell."""
+    if v is None:
+        return "-"
+    if isinstance(v, dict):
+        return ", ".join(f"{k.replace('_', ' ')} {x}" for k, x in v.items())
+    if isinstance(v, list):
+        return "; ".join(f"{k} x{n}" for k, n in v) or "none"
+    return str(v)
+
+
+DECK_ROWS = (("games played", "played"), ("wins", "wins"), ("win %", "win_pct"), ("earliest winning turn", "earliest_winning_turn"),
+             ("median winning turn", "median_winning_turn"), ("mean winning turn", "mean_winning_turn"),
+             ("games audited for wins", "games_audited"), ("available wins (audit)", "available_wins"),
+             ("conversion (certain)", "conversion_certain"), ("missed wins", "missed_wins"),
+             ("failed executions", "failed_executions"), ("missed disruption candidates", "missed_disruption_candidates"),
+             ("self-inflicted losses", "self_inflicted_losses"), ("winning combos", "winning_combos"),
+             ("wins without a catalogue line", "wins_without_a_catalogue_line"), ("most cast", "most_cast"),
+             ("most tutored", "most_tutored"), ("most activated", "most_activated"))
+
+
+def deck_markdown(mode: str, groups: dict) -> list[str]:
+    names = list(groups)
+    out = []
+    for deck in groups["all"]["by_deck"]:
+        out += [f"### {MODES.get(mode, mode).capitalize()}: {deck}", "", "| | " + " | ".join(names) + " |",
+                "|---|" + "---|" * len(names)]
+        for label, key in DECK_ROWS:
+            if mode != "ia" and key == "missed_disruption_candidates":
+                continue
+            cells = [shown(groups[n]["by_deck"][deck][key]) if deck in groups[n]["by_deck"] else "not played" for n in names]
+            out.append(f"| {label} | " + " | ".join(cells) + " |")
+        out.append("")
+    return out
 
 
 def cards_markdown(round_id: str, rows: list[dict]) -> str:
