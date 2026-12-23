@@ -123,11 +123,15 @@ def test_a_tutor_that_finds_a_tutor_is_a_step_of_the_committed_line():
     assert dev["next"] == "tutor Invasion of Ikoria -> Formidable Speaker"
 
 
-def test_the_dig_comes_before_casts_that_serve_no_line_when_every_missing_piece_is_a_draw():
+def test_the_dig_comes_before_casts_that_serve_no_line_when_every_missing_piece_is_a_draw(monkeypatch):
     """1264 seat 1 row 100 (T4): the Squirrel line misses pieces no tutor in hand finds; the recorded pilot cast
-    Mockingbird (serves no line). Now Thrasios digs."""
+    Mockingbird (serves no line). Now Thrasios digs. Cloud of Faeries comes before the dig since round 13: the two lands it
+    untaps pay for it, so the four mana of the dig are still there."""
     row = ROWS["1264-100"]
     assert row["decision"]["choice"] == _legal(row, "Mockingbird")
+    row, d, _ = _decide("1264-100")
+    assert _name(row, d) == "Cloud of Faeries" and "0 more than it costs" in d.rationale, d.rationale
+    monkeypatch.setattr(rog, "untap_body", lambda b: None)
     row, d, _ = _decide("1264-100")
     assert _name(row, d) == "Thrasios, Triton Hero", d.rationale
     dev = _plan(d)["develop"]

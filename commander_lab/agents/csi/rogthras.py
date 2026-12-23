@@ -3363,6 +3363,19 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
             if c is not None:
                 un["done"] = True
                 return _pick(ctx, spec, c, f"{un.get('card')} untaps Gaea's Cradle")
+    # Mox Diamond's land, settled before the cast (tr-r13 fresh-05 row 20: declined, and the Mox was gone)
+    mox, st = mem.get("mox") or {}, mem.get("step") or {}
+    if "discard land?" in msg and kind == "ask" and st.get("kind") == "setup" and str(st.get("card")).lower() in msg and mem.get("active"):
+        mox = mem["mox"] = {"turn": ctx.view.turn, "card": st["card"],            # the land the set-up's model gave up
+                            "land": min((h.name for h in ctx.view.hand if h.is_land), default="")}
+    if mox.get("turn") == ctx.view.turn and mox.get("land"):
+        if kind == "ask" and "discard land?" in msg and mox["card"].lower() in msg:
+            return [spec.rec({"choice": "yes"}, 1000.0, f"rog lines: {mox['land']} for {mox['card']}, as planned", csi_level=2)]
+        if kind == "target" and msg.startswith("select a land card"):
+            c = next((c for c in ctx.choices or [] if str(c.get("name")) == mox["land"]), None)
+            if c is not None:
+                mem["mox"] = None
+                return _pick(ctx, spec, c, f"{mox['land']} is given up for {mox['card']}, as planned")
     # X-cost tutors: the X planned at the cast
     xc = mem.get("xcast")
     if kind == "amount" and xc and xc.get("turn") == ctx.view.turn and xc.get("x") is not None \
@@ -4257,6 +4270,77 @@ def mana_card(b: Board, name: str) -> str:
     return "dork" if "Creature" in types else "rock"
 
 
+LAND_FOR_IT = "you may discard a land card instead"          # Mox Diamond
+UNTAPS_ON_ENTER = re.compile(r"when \{this\} enters, untap up to (one|two|three) lands?")
+CREATURE_MANA = re.compile(r"creatures you control have \"\{t\}: add one mana")
+
+
+def _rules(b: Board, name: str) -> str:
+    e = (b.catalogue.get(name) if b.catalogue is not None else None) or {}
+    return " ".join(str(r) for r in e.get("rules") or []).lower()
+
+
+def _types(b: Board, name: str) -> set[str]:
+    return set(((b.catalogue.get(name) if b.catalogue is not None else None) or {}).get("types") or [])
+
+
+def discard_land(b: Board) -> str | None:
+    """The land a Mox Diamond takes, settled before it is cast: None when none can be spared (it stays in hand: cast, it would go to
+    the graveyard), "" when several can (the usual choice). The last land in hand goes when it is no Cradle or Talon Gates and the mana
+    casts a piece, a tutor, a mana card or Thrasios this turn that is out of reach without it: the Mox then makes the mana that land
+    would have made next turn, one turn sooner."""
+    lands = sorted(h for h in b.hand if "Land" in _types(b, h))
+    mine = sum(p.is_land for p in b.perms.values())
+    if len(lands) >= 2 or lands and (mine >= 5 or not b.land_drop and mine >= 3):
+        return ""
+    if not lands or lands[0] in (CRADLE, TALON):
+        return None
+    known = set(table()[1]) | {pc for ln in table()[0].values() for pc in ln.pieces} | set(REDUCERS)
+    costs = [(_cost_of(b, h), False) for h in sorted(b.hand) if (h in known or mana_card(b, h)) and h not in (FINALE, SNAP)
+             and "Land" not in _types(b, h)]
+    if not b.has(THRASIOS) and b.castable(THRASIOS) is None and THRASIOS in b.command:
+        costs.append((_commander_cost(b, THRASIOS), True))
+    for cost, legend in costs:
+        if cost and "{X}" not in cost and pay(b, cost, legendary=legend) is None and any(
+                pay(replace(b, pool=b.pool + Counter({c: 1})), cost, legendary=legend) is not None for c in "WUBRG"):
+            return lands[0]
+    return None
+
+
+def untap_body(b: Board) -> tuple[str, dict, "Payment", int] | None:
+    """A creature in hand that untaps lands as it enters (Cloud of Faeries) and so gives back at least what it costs: tapped
+    for it are the lands it untaps, Gaea's Cradle then counting one more creature. (card, choice, payment, mana gained)."""
+    best = None
+    for h in sorted(b.hand):
+        m = UNTAPS_ON_ENTER.search(_rules(b, h))
+        c = b.castable(h) if m else None
+        if c is None:
+            continue
+        lands = {i: p for i, p in b.perms.items() if p.is_land}
+        makes = {i: (max((len(t.units) for t in b.taps.get(i, [])), default=0) or _land_makes(p, b.creatures)) + (p.name == CRADLE)
+                 for i, p in lands.items()}                              # untapped with this creature in play
+        for best_first in (True, False):
+            order = tuple(sorted((i for i in b.taps if i in lands), key=lambda i: (-makes[i], i))) if best_first else ()
+            p = pay(b, _cost_of(b, h), prefer=order)
+            if p is None:
+                continue
+            again = sorted((makes[i] for i in lands if lands[i].tapped or i in p.used), reverse=True)
+            left = sum(p.pool.values()) + sum(max((len(t.units) for t in ts), default=0) + (i in lands and lands[i].name == CRADLE)
+                                              for i, ts in b.taps.items() if i not in p.used)
+            gain = left + sum(again[:("", "one", "two", "three").index(m.group(1))]) - b.mana_total(creature_ability=True)
+            if gain >= 0 and (best is None or gain > best[3]):
+                best = (h, c, p, gain)
+    return best
+
+
+def _land_makes(p: Any, creatures: int) -> int:
+    """What a tapped land makes once untapped."""
+    adds = [str(r).split("Add", 1)[1] for r in p.rules or [] if re.match(r"^\{T\}: Add", str(r))]
+    if p.name == CRADLE:
+        return creatures
+    return max((len(re.findall(r"\{[WUBRGC]\}(?! or|,)", a)) or 1 for a in adds), default=0)
+
+
 KIND_ORDER = {"land": 0, "cast": 1, "tutor": 2, "body": 3}
 
 
@@ -4481,9 +4565,17 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     for h in sorted(b.hand):
         if mana_card(b, h) == "free":
             c = b.castable(h)
+            if c is not None and LAND_FOR_IT in _rules(b, h):
+                land = discard_land(b)
+                if land is None:
+                    continue
+                mem["mox"] = {"turn": ctx.view.turn, "card": h, "land": land}
             p = pay(b, _cost_of(b, h)) if c is not None else None
             if p is not None:
                 return done(act_of(c, p), f"cast {h} (mana now, nothing lost this turn)", f"cast {h}")
+    free = untap_body(b)
+    if free is not None:
+        return done(act_of(free[1], free[2]), f"cast {free[0]}: the lands it untaps make {free[3]} more than it costs", f"cast {free[0]}")
     cub_card = next((h for h in sorted(b.hand) if CUB_TAP.search(" ".join(str(r) for r in ((b.catalogue.get(h) if b.catalogue is not None
                      else None) or {}).get("rules") or []).lower())), None) if NANTUKO in b.hand and cub is None else None
     c = b.castable(cub_card) if cub_card and ctx.p("rog_copies", 1) else None
@@ -4576,6 +4668,13 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 return done(act_of(c, p), f"nothing castable for {best.line} this turn: {card} for {target} "
                                           f"({d2.line})" + (f" (X={a[5]})" if card in X_TUTORS else ""),
                             f"side tutor {card} -> {target}")
+    # 4c. creatures that make mana: before Thrasios, who they then help to pay for
+    if not b.has(THRASIOS) and b.creatures >= 2:
+        for h in sorted(b.hand):
+            c = b.castable(h) if CREATURE_MANA.search(_rules(b, h)) else None
+            p = pay_kindly(b, h, _cost_of(b, h)) if c is not None else None
+            if p is not None:
+                return done(act_of(c, p), f"cast {h} (our {b.creatures} creatures make mana)", f"cast {h}")
     # 5. Thrasios onto the battlefield, then a Thrasios draw with mana no other spell of ours uses
     c = b.castable(THRASIOS)
     if c is not None and not b.has(THRASIOS):

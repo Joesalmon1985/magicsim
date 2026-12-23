@@ -135,3 +135,62 @@ def test_really_different_sources_are_guarded_as_before(monkeypatch):
     monkeypatch.setattr(rog, "guard_x_cast", guard)
     play("r12-fresh-05-79")
     assert seen and seen[-1] == "reference"
+
+
+# ---- development: Mox Diamond's land, creatures that untap lands (round 13 fresh-05, fresh-06) --------------------------------
+
+def test_mox_diamond_is_cast_for_a_land_settled_first_and_the_prompt_follows():
+    out = play("r13-fresh-05-18")
+    assert out[0][0] == "Mox Diamond"
+    assert out[2][1].params["choice"] == "yes" and "Deserted Temple" in out[2][1].rationale
+
+
+def test_mox_diamond_stays_in_hand_when_its_land_is_a_piece():
+    name, d = play("r13-fresh-06-11")[0]                                  # Talon Gates is the only land in hand
+    assert name != "Mox Diamond", d.rationale
+
+
+def test_the_land_a_mox_takes(monkeypatch):
+    b = boards("r13-fresh-05-18", monkeypatch)
+    assert rog.discard_land(b) == "Deserted Temple"
+    no = {h: i for h, i in b.hand.items() if h != "Deserted Temple"}
+    assert rog.discard_land(replace(b, hand=no)) is None
+    assert rog.discard_land(replace(b, hand={**no, rog.CRADLE: "c"})) is None
+    assert rog.discard_land(replace(b, hand={**b.hand, "Command Tower": "t"})) == ""
+    idle = {"Deserted Temple": "d", "Mox Diamond": "m", "Force of Will": "f"}
+    assert rog.discard_land(replace(b, hand=idle, command=set())) is None                  # its mana casts nothing this turn
+
+
+def test_cloud_of_faeries_counts_as_the_mana_it_untaps(monkeypatch):
+    name, d = play("r13-fresh-05-253")[0]
+    assert name == "Cloud of Faeries", d.rationale
+    b = boards("r13-fresh-05-253", monkeypatch)
+    card, _, p, gain = rog.untap_body(b)
+    assert card == name and gain == 1                                     # and Gaea's Cradle counts one creature more
+    # lands that would be untapped make less than it costs: only one of ours can be
+    tower = next(i for i, q in b.perms.items() if q.name == "Tropical Island")
+    rock = replace(b.perms[tower], id="r", name="Rock", is_land=False)
+    few = replace(b, perms={"r": rock, tower: b.perms[tower]}, taps={"r": b.taps[tower], tower: b.taps[tower]})
+    assert rog.untap_body(few) is None
+
+
+def test_creature_mana_comes_before_thrasios(monkeypatch):
+    from tests.test_rogthras_lines_3 import _name
+    rows = ROWS["r13-fresh-05-253"]
+    import copy
+    x = copy.deepcopy(rows[0])
+    me = next(s for s in x["observation"]["board"] if s.get("is_you"))
+    cloud = next(c for c in me["hand"] if c["name"] == "Cloud of Faeries")
+    me["hand"].remove(cloud)
+    rog_ = next(c for c in me["battlefield"] if c["name"] == rog.ROGRAKH)
+    me["battlefield"].append(dict(rog_, **{**cloud, "id": "p160", "summoning_sick": True}))
+    cradle = next(c for c in me["battlefield"] if c["name"] == rog.CRADLE)
+    cradle["rules"] = [r.replace("you control: 1", "you control: 2") for r in cradle["rules"]]       # its own count
+    x["legal"]["choices"] = [c for c in x["legal"]["choices"] if c["name"] != "Cloud of Faeries"]
+    ag = CsiPlayer(config=AgentConfig.load("configs/agents/csi-001-basic-goldfish.toml"))
+    cmd, dl = deck_lines("rogthras")
+    ag.on_game_start(SeatInfo(game_id="t", seat=x["seat"], name="RogThras", commander=" + ".join(cmd), decklist=dl))
+    q = _replay(x)
+    q.player_name, q.seq = "RogThras", 0
+    d = ag.decide(q)
+    assert _name(x, d) == "Enduring Vitality", d.rationale
