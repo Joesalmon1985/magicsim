@@ -9,7 +9,9 @@ decks do not move. Nothing in it names a deal, a seed or a turn.
 
 ## Winning lines
 
-"XMage" gives the scenario in `scenarios/rogsi/` (run with `scripts/line_bench.py --deck rogsi`).
+"XMage" gives the scenario in `scenarios/rogsi/` and how its one game ended (`scripts/line_bench.py --deck rogsi --agent-config
+configs/agents/csi-001-goldfish.toml`, three opponents that do nothing). A game with a set hand proves that the line is carried out to
+the end, not how often the deck wins: `adn-l1` and `reversal-adn` depend on what Ad Nauseam finds.
 
 | Line | Needs | Stopped by | Plans | Runs | XMage |
 |---|---|---|---|---|---|
@@ -39,7 +41,7 @@ decks do not move. Nothing in it names a deal, a seed or a turn.
 | Birgi | {R} for each spell after her | `birgi`: won on own turn 1 |
 | Flashback | a binned partner cast again at its own cost | `flashback`: won on own turn 1 |
 | Mystical Tutor (Vampiric Tutor, Imperial Seal), then Gitaxian Probe or Borne Upon a Wind | the card on top is drawn this turn | `mystical-probe`: won on own turn 1 |
-| Dramatic Reversal | untaps Mana Vault, Grim Monolith and the other rocks | `reversal-adn`: not won yet by own turn 2 (see below) |
+| Dramatic Reversal | untaps Mana Vault, Grim Monolith and the other rocks | `reversal-adn`: won on own turn 1 |
 | Beseech the Mirror, bargained | Blue Farm's rules; the card found is cast free up to mana value 4 | none for this deck |
 
 **Positions that must not lose or must adapt:** `neg-short` (two mana: Consultation is not cast alone): did not lose.
