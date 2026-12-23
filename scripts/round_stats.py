@@ -33,6 +33,7 @@ import combo_reader                                                         # no
 import kept_promises                                                        # noqa: E402
 import round_table                                                          # noqa: E402
 import undone_casts                                                         # noqa: E402
+import self_losses                                                              # noqa: E402
 import win_audit                                                            # noqa: E402
 from commander_lab.agents.competitive import roles                          # noqa: E402
 from commander_lab.agents.competitive.specialists import counter_applies    # noqa: E402
@@ -287,7 +288,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
     """Everything the report needs from one game."""
     r = dict(cell=g["cell"], mode=g["mode"], seeds=g["seeds"], game_seed=g["game_seed"], k=g["k"], finished=False, winner=None,
              round=None, turns=None, position=None, missed=[], stopped=[], broken=[], stopped_promises=[], kept=0, undone=[],
-             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False)
+             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False, losses=None)
     d = g["dir"]
     if d is None:
         r["notes"].append("not played")
@@ -315,6 +316,10 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         r["notes"].append("no server events: no card counts")
     elif winner in ev["order"]:
         r["position"] = ev["order"].index(winner) + 1
+
+    if ev is not None:
+        r["losses"] = [dict(deck=decks[e["player"]], cls=e["cls"], cause=e["cause"], row=e["row"])
+                       for e in self_losses.game_losses(d) or [] if e["cls"] != self_losses.OPPONENT and e["player"] in decks]
 
     undone, fed = [], {}
     for n, log in logs.items():
@@ -394,6 +399,18 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
 AUDIT_COUNTS = ("certain_available", "certain_taken", "likely_available", "likely_taken")
 
 
+def self_inflicted(games: list[dict], deck: str):
+    """How often `deck` left a game by its own doing (self_losses.py); "cannot tell" is counted apart."""
+    if not any(g.get("losses") is not None for g in games):
+        return NOT_MEASURED
+    mine = [e for g in games for e in g.get("losses") or [] if e["deck"] == deck]
+    own = collections.Counter(e["cause"] for e in mine if e["cls"] == self_losses.OWN)
+    out = dict(own=sum(own.values()), cannot_tell=sum(e["cls"] == self_losses.UNKNOWN for e in mine))
+    if own:
+        out["causes"] = "; ".join(f"{c} x{n}" for c, n in own.most_common())
+    return out
+
+
 def by_deck(games: list[dict], interactive: bool) -> dict:
     """Each deck's own figures over one group of games of one mode (six-deck brief, section 9). A figure nothing measures
     is the words "not measured", never a zero."""
@@ -416,7 +433,7 @@ def by_deck(games: list[dict], interactive: bool) -> dict:
                  earliest_winning_turn=rounds[0] if rounds else None,
                  median_winning_turn=statistics.median(rounds) if rounds else None, mean_winning_turn=mean(rounds),
                  games_audited=len(audited), most_cast=top("casts"), most_tutored=top("tutored"),
-                 most_activated=top("activations"), self_inflicted_losses=NOT_MEASURED)
+                 most_activated=top("activations"), self_inflicted_losses=self_inflicted(mine, deck))
         if audited:
             s = {k: sum(a[k] for a in audited) for k in AUDIT_COUNTS}
             missed = [m for g in mine for m in g["missed"] if m["deck"] == deck]
@@ -547,6 +564,21 @@ def kv(d: dict) -> str:
     return ", ".join(f"{k} {v}" for k, v in sorted(d.items(), key=lambda t: str(t[0]))) or "none"
 
 
+# what the win audit's card catalogues do not read: its "no win" is weak evidence
+AUDIT_BLIND = {
+    "all": "finite mana is counted once per source (no filtering, no life for mana); lines that rest on odds (large draws, wheels) "
+           "are not judged; a loop or outlet missing from data/combos/ is not seen",
+    "RogSi": "Ad Nauseam, wheels, Final Fortune and end-step wins; Rograkh cast only to be sacrificed; Phyrexian Tower, Jeska's Will, "
+             "a tutor under Lion's Eye Diamond, Dramatic Reversal",
+    "Hashaton": "split-second outlets, Borne Upon a Wind, top-of-library tutors, Tolaria West, Tezzeret, wins that need a draw",
+}
+
+
+def blind_note(decks) -> list[str]:
+    return ["", "**The missed-win figures are a lower bound; a low number is not proof that nothing was missed.** The audit's limits: "
+            + AUDIT_BLIND["all"] + "."] + [f"- {d}: {AUDIT_BLIND[d]}." for d in sorted(decks) if d in AUDIT_BLIND]
+
+
 LIMITS = """## What this report cannot see
 
 - A missed win is what the combo catalogues find for a goldfish table (win_audit). In an interactive game the win might have been stopped.
@@ -606,7 +638,7 @@ def markdown(s: dict) -> str:
             row("offered but not usable (not candidates)", lambda t: kv(t["disruption"]["not_usable_by_reason"]))
             row("candidates by deck", lambda t: kv(t["disruption"]["missed_by_deck"]))
             row("answers passed on", lambda t: kv(t["disruption"]["missed_by_answer"]))
-        out += ["", *deck_markdown(mode, groups)]
+        out += [*blind_note(groups["all"]["by_deck"]), "", *deck_markdown(mode, groups)]
         all_ = groups["all"]
         out += ["", f"Broken promises by deck: {kv(all_['promises']['broken_by_deck'])}.",
                 f"Undone casts: {kv(all_['undone_casts']['by_card'])}.",

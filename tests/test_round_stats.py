@@ -192,7 +192,7 @@ def test_each_deck_is_reported_apart_and_nothing_unmeasured_is_a_zero(tmp_path, 
     assert kinnan["played"] == 1 and kinnan["available_wins"] == dict(certain=1, likely=0)
     assert kinnan["missed_wins"] == dict(certain=1, likely=0) and kinnan["conversion_certain"] == 0.0
     assert other["available_wins"] == other["missed_wins"] == other["failed_executions"] == rs.NOT_MEASURED
-    assert other["self_inflicted_losses"] == rs.NOT_MEASURED
+    assert other["self_inflicted_losses"] == dict(own=0, cannot_tell=0)          # measured: the log shows no such loss
     ia = s["modes"]["ia"]["all"]["by_deck"]["BlueFarm"]
     assert ia["played"] == 2 and "missed_disruption_candidates" in ia and "missed_disruption_candidates" not in other
     assert "### Interactive: BlueFarm" in rs.markdown(s) and "not measured" in rs.markdown(s)
