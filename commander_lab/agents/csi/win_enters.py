@@ -45,7 +45,7 @@ MAX_STEPS = 13
 
 # ---- what a card is ------------------------------------------------------------------------------------------------
 
-_NONE = SimpleNamespace(kind="", enters="", mana=0)
+_NONE = SimpleNamespace(kind="", enters="", mana=0, shield="", flash=False)
 _CACHE: dict = {}
 _COST = r"((?:\{[^}]+\})+)"
 
@@ -63,6 +63,7 @@ def role(card: dict | None) -> SimpleNamespace:
     o = SimpleNamespace(kind="", enters="", mana=0, cost="", life=0, types=(), draw=0, back=0, drop=0, gain="", colours="",
                         split="split second" in low, instant="Instant" in types, fast="Instant" in types or any(x.lower() == "flash" for x in r),
                         flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="")
+    o.shield = ("split" if o.split else "quiet" if "opponents can't cast spells this turn" in low else "") if o.instant and "target" not in low else ""
     life = re.search(r"you lose (\d+) life", low)
     o.life = int(life[1]) if life else 0
     spell = bool({"Instant", "Sorcery"} & types)
@@ -833,4 +834,25 @@ def solve(pos: Table, banned: Iterable[tuple] = (), note: dict | None = None) ->
     return best[1] if best else None
 
 
-__all__ = ["K", "Search", "Table", "alive", "deck_can", "from_pos", "role", "solve"]
+def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = ()) -> W.Route | None:
+    """The same win behind a spell of ours that keeps opponents from answering it, when the mana reaches for both: a split second
+    spell held on the stack while a mana ability is the outlet (nothing but mana abilities can be played above it), or one that
+    stops their spells, resolved first."""
+    if pos.stack:
+        return None
+    for n in sorted(set(pos.hand), key=lambda n: (role(pos.card(n)).shield != "split", n)):
+        kind = role(pos.card(n)).shield
+        if not kind or not W.castable_now(pos, n) or kind == "split" and route.steps[0].kind != "diamond":
+            continue
+        for st, q in _cast(pos, n, _later(tuple(route.steps)))[:3]:
+            if st.key in banned:
+                continue
+            q.stack = (("other", n),) if kind == "split" else ()
+            got = solve(q, banned)
+            if got is not None and (kind != "split" or got.steps[0].kind == "diamond"):
+                rest = got.steps if kind == "split" else [W.Step("resolve", n, text="other")] + got.steps
+                return W.Route([st] + rest, why=got.why, nodes=route.nodes + got.nodes)
+    return None
+
+
+__all__ = ["K", "Search", "Table", "alive", "deck_can", "from_pos", "role", "shielded", "solve"]

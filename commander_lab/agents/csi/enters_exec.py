@@ -326,6 +326,12 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
     if route is None:
         _mem(ctx)["no"] = (view.turn, sig)
         return None, (C._end_win(ctx, plan, f"no line is left after {plan.act.why if plan.act else 'the start'}") if plan is not None else event), None
+    if not player.goldfish:
+        shield = pos.stack and pos.stack[-1][0] == "other" and E.role(ctx.catalogue.get(pos.stack[-1][-1])).shield
+        if shield == "quiet":                   # it resolves before the win starts
+            route = W.Route([W.Step("resolve", pos.stack[-1][-1], text="other")] + [s for s in route.steps if s.text != "other"], why=route.why)
+        else:
+            route = E.shielded(pos, route, banned) or route
     if plan is None:
         plan = mem[C.WIN] = C.WinPlan(view.turn, route)
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})

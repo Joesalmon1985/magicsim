@@ -295,7 +295,7 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "mulligan":
             # the opening-hand keep rule (keep.py): all four decks, with or without the card model; in goldfish the
             # deck's development plan on the shared resource model (MK, handplan.py)
-            kept = self._keep_plan(ctx) or self._keep_rule(ctx)
+            kept = self._enters_dev(ctx) or self._keep_plan(ctx) or self._keep_rule(ctx)
             if kept:
                 return kept
         if ctx.kind == "target" and ctx.view.turn <= 1:

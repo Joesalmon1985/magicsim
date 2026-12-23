@@ -227,6 +227,19 @@ def test_tutors_find_the_missing_piece():
     assert E.solve(table([HASH, SEA], ["Demonic Tutor", DACK])) is None
 
 
+def test_a_shield_goes_first_when_the_mana_reaches():
+    """Angel's Grace has split second: the Diamond is a mana ability, so nothing answers the line under it."""
+    def steps(bf, hand):
+        t = table(bf, hand)
+        got = E.shielded(t, E.solve(t))
+        return got and [(s.kind, s.name) for s in got.steps]
+    assert steps([HASH, LED, SCRUB], [DACK, "Angel's Grace"])[:2] == [("cast", "Angel's Grace"), ("diamond", LED)]
+    assert steps([HASH, LED, SEA], [DACK, "Angel's Grace"]) is None                                  # no white mana
+    assert steps([HASH, BOOK, SEA, TUNDRA, SCRUB, GRAVELAND], [DACK, "Angel's Grace"]) is None       # the Cookbook waits for it to resolve
+    assert steps([HASH, BOOK, SEA, TUNDRA, SCRUB, GRAVELAND], [DACK, "Silence"])[:2] == [("cast", "Silence"), ("resolve", "Silence")]
+    assert steps([HASH, BOOK, SEA, TUNDRA, SCRUB], [DACK, "Silence"]) is None                        # its mana is the trigger's
+
+
 # ---- trigger order (shared) -----------------------------------------------------------------------------------------------
 
 def ask(*cards, message="Pick triggered ability (goes to the stack first)"):

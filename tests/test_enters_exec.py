@@ -120,6 +120,26 @@ def test_no_token_that_only_costs_the_library():
     assert ask(pilot(), row).params == {"choice": "no"}
 
 
+def opening(hand):
+    p = pilot()
+    row = copy.deepcopy(ROWS[0])
+    row.update(decision_type="GAME_ASK", message="Mulligan for free, draw another 7 cards?", step=None, active_player=None,
+               legal={"response_type": "boolean"})
+    m = me(row)
+    m.update(battlefield=[], graveyard=[], hand_size=len(hand), library_size=99 - len(hand),
+             hand=[{"name": n, "id": f"p{i}", "is_land": "Land" in p.catalogue.get(n)["types"], "mana_cost": p.catalogue.get(n).get("mana_cost"),
+                    "rules": p.catalogue.get(n).get("rules")} for i, n in enumerate(hand)])
+    return ask(p, row)
+
+
+def test_opening_hands():
+    free = ["Fierce Guardianship", "Misdirection", "Commandeer"]
+    got = opening([LED, DACK, "Scrubland", "Lotus Petal"] + free)
+    assert got.params == {"choice": "no"} and "a win next turn" in got.rationale          # one land, and it wins on turn 1
+    got = opening(["Tundra", "Watery Grave", "Polluted Delta", "Swan Song"] + free)
+    assert got.params == {"choice": "yes"} and "no part of a win" in got.rationale
+
+
 # ---- development -----------------------------------------------------------------------------------------------------------
 
 def test_the_missing_piece_is_the_one_that_shortens_the_line():

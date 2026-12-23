@@ -84,10 +84,34 @@ def evaluate(spec: Any, ctx: Any) -> list:
     player = getattr(ctx, "csi_player", None)
     if player is None:
         return []
+    if ctx.kind == "mulligan":
+        return _keep(spec, ctx, player)
     if ctx.kind == "priority":
         return _priority(spec, ctx, player)
     if ctx.kind in ("target", "choose_choice") and ctx.choices:
         return _pick(spec, ctx, player)
+    return []
+
+
+def _keep(spec: Any, ctx: Any, player: Any) -> list:
+    """The shared keep rule (keep.py) with this deck's facts: a hand that wins on its first turn is kept whatever its lands; one
+    with no line, no card that finds one and no draw engine goes back while that is free."""
+    from .keep import KeepRule
+    hand = [h.name for h in ctx.view.hand]
+    d = distance(_now(player, ctx))
+    if d < 0.5:
+        return [spec.rec({"choice": "no"}, 460.0, f"keep: {_say(d)}", csi_level=4)]
+    rule = KeepRule(ctx.catalogue, player.deck_cards, player.commander_names, spec.params)
+    free = (ctx.req.message or "").startswith("Mulligan for free")
+    if rule.decide(hand, free) is not None:
+        return []                           # the shared rule decides
+    finds = [n for n in hand if E.role(ctx.catalogue.get(n)).kind in ("tutor", "top", "transmute", "bury", "wish")]
+    engines = rule.analyse(hand).engines or [n for n in hand if "Enchantment" in ((ctx.catalogue.get(n) or {}).get("types") or [])
+                                             and "draw a card" in " ".join(map(str, ctx.catalogue.get(n).get("rules") or [])).lower()]
+    if d <= 4:
+        return [spec.rec({"choice": "no"}, 430.0, f"keep: the win is {_say(d)} from the first turn's mana", csi_level=4)]
+    if len(hand) >= 7 and free and not finds and not engines:
+        return [spec.rec({"choice": "yes"}, 430.0, "mulligan: no part of a win, no tutor, no draw engine (free)", csi_level=4)]
     return []
 
 
