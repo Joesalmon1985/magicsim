@@ -582,7 +582,7 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
     if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf) or pos.hate.noncreature_left < 90 or \
             pos.hate.spells_left < 90 or pos.hate.artifacts_off:
         return None
-    key = (pos.hand, tuple((p.name, p.is_creature) for p in pos.bf))
+    key = (pos.hand, tuple((p.name, p.is_creature, p.is_creature and p.summoning_sick) for p in pos.bf))
     if ("loop", key) in pos._seen:
         return pos._seen["loop", key]
     if pos._loop is not None and pos._loop[0] == key:
@@ -613,9 +613,80 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
             if (ya >= pb or yb >= pa) and ya + yb > pa + pb:
                 t = (len((ca | cb) & set("GU")), ya + yb - pa - pb, a, b, ca | cb)
                 best = max(best, t, key=lambda t: t[:4]) if best else t
-    pos._loop = (key, (best[2], best[3], best[4]) if best else None)
+    if best is None or not _pips(pos) <= best[4]:
+        best = _cast_loop(pos, made, asks) or best
+    pos._loop = (key, best[2:] if best else None)
     pos._seen["loop", key] = pos._loop[1]
     return pos._loop[1]
+
+
+def cast_mana(pos: Pos) -> tuple[int, frozenset]:
+    """What the creatures that untap whenever we cast a noncreature spell make each time, tapped now or not (Valley Floodcaller under
+    Enduring Vitality), and the colours of it."""
+    up = {i for i in pos.untapped_by_spells()} if pos.bf else set()
+    if not up:
+        return 0, frozenset()
+    q = pos.copy()
+    q.bf = [replace(p, tapped=False) if str(p.id) in up else p for p in q.bf]
+    q._src, q.rock = None, ""
+    best: dict = {}
+    for s in q.sources():
+        if s.key in up and free_tap(s) and s.amount > (best[s.key].amount if s.key in best else 0):
+            best[s.key] = s
+    return sum(s.amount for s in best.values()), frozenset().union(*(s.colours for s in best.values()))
+
+
+def free_tap(s: Any) -> bool:
+    """A source whose tap costs nothing but itself."""
+    return not (s.cost.total or s.sac or s.life or s.spend) and s.crew is None
+
+
+_ACTS = re.compile(r"whenever|you control|enters|as long as|\bcopy\b|dies|other ", re.I)
+
+
+def _goes_round(pos: Pos, name: str) -> bool:
+    """A cheap permanent whose text is its own mana or nothing: cast again and again it asks for no choice, and nothing is lost
+    while it is in hand."""
+    c = pos.card(name)
+    types = set(c.get("types") or [])
+    return bool({"Creature", "Artifact", "Enchantment"} & types) and "Land" not in types and "Legendary" not in (c.get("supertypes") or []) \
+        and int(c.get("mana_value") or 0) <= 2 and "{X}" not in str(c.get("mana_cost")) and not roles(c) - {"mana"} \
+        and not _ACTS.search(" ".join(str(r) for r in c.get("rules") or []))
+
+
+def _cast_loop(pos: Pos, made: dict, asks: set) -> tuple | None:
+    """The loop when casting itself makes mana: each noncreature spell untaps creatures that tap for mana, so one of the two may be a
+    rock that makes less than it costs, or any cheap permanent that only returns the other (tr-r15 gf-fresh-06: Mana Vault and
+    Elvish Mystic, with two Floodcallers under Enduring Vitality). (..., one, the other, the colours, the mana of a cast)."""
+    more, colours = cast_mana(pos)
+    if not more:
+        return None
+    up = pos.untapped_by_spells()
+    tokens = {p.name for p in pos.bf if p.card is None or not (p.card or {}).get("mana_cost") or str(p.id) in up or p.is_commander}
+    best = None
+    can = {}
+    for n in sorted(set(pos.hand) | {p.name for p in pos.bf}):
+        if n in asks or n in tokens and n not in made or n not in made and not _goes_round(pos, n):
+            continue
+        quick = "Creature" not in (pos.card(n).get("types") or [])
+        y, _p, cols = made.get(n, (0, 0, frozenset()))
+        k = R.parse(cost_of(pos, n))
+        can[n] = (y + more * quick, k.total, cols | (colours if quick else frozenset()), k.pips, quick)
+    for a in can:
+        for b in can:
+            if a >= b:
+                continue
+            (ya, pa, ca, ka, qa), (yb, pb, cb, kb, qb) = can[a], can[b]
+            cols = ca | cb
+            if (qa or qb) and (ya >= pb or yb >= pa) and ya + yb > pa + pb and all(k & cols for k in ka + kb):
+                t = (len(cols & set("GU")), ya + yb - pa - pb, a, b, cols, more)
+                best = max(best, t, key=lambda t: t[:4]) if best else t
+    return best
+
+
+def loop_yield(pos: Pos, name: str, loop: tuple) -> int:
+    """What casting ``name`` in ``loop`` and tapping for it makes."""
+    return _rock_mana(pos, name, loop[:2])[0] + (loop[3] if len(loop) > 3 and "Creature" not in (pos.card(name).get("types") or []) else 0)
 
 
 def colour_pair(pos: Pos) -> tuple[str, str, frozenset] | None:
@@ -1171,7 +1242,7 @@ def worth_searching(pos: Pos) -> bool:
     if "finisher" not in have and not any("finisher" in roles(pos.card(n)) for n in pos.lib) \
             and not (_used_finishers(pos) and any(gives_back(pos.card(n)) for n in set(pos.hand) | pos.lib)):
         return False
-    if "bounce" in have and (bounce_pair(pos) or _rocks(pos) >= 2):
+    if "bounce" in have and (bounce_pair(pos) or _rocks(pos) >= 2 or rock_loop(pos)):
         return True
     find = ("tutor" in have and not pos.hate.no_search) or "clone" in have
     return ("maker" in have or find) and ("rock" in have or find)
@@ -1316,7 +1387,7 @@ def _live(pos: Pos) -> list[tuple[Step, Pos]]:
             q0.tap(str(up.id))
             q0.pool = q0.pool + Counter({"G" if "G" in loop[2] else min(loop[2]): most})
         both = cost_of(pos, a)
-        if _rock_mana(pos, a, (a, b))[0] < R.parse(cost_of(pos, b)).total:     # its own tap does not pay for the other one
+        if loop_yield(pos, a, loop) < R.parse(cost_of(pos, b)).total:     # its own tap does not pay for the other one
             both += cost_of(pos, b)
         for pay in pays(q0, both, keeps=("",))[:1]:
             q = pos.copy()
@@ -1373,6 +1444,31 @@ def waits_for_a_spell(pos: Pos) -> bool:
     return not pos.inf and _pair_in_play(pos) is not None and not any(starts_loop(pos, n) for n in pos.hand)
 
 
+_EVOKE = re.compile(r"^evoke\W+(?:mdash;)?exile an? (white|blue|black|red|green) card from your hand", re.I)
+
+
+def _evoked(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
+    """An incarnation cast for a card of its colour instead of mana: the cast is all we want, it is sacrificed as it enters."""
+    m = next((m for r in pos.card(name).get("rules") or [] if (m := _EVOKE.match(str(r)))), None)
+    if m is None or not castable_now(pos, name) or pos.hate.free_off or pos.hate.spell_tax:
+        return []
+    rest = list(pos.hand)
+    rest.remove(name)
+    give = [n for n in sorted(set(rest)) if R.COLOUR_WORDS[m[1].lower()] in M.card_colours(pos.card(n)) and "finisher" not in roles(pos.card(n))]
+    if not give:
+        return []
+    lost = min(give, key=lambda n: (len(roles(pos.card(n))), n))
+    q = pos.copy()
+    q.drop(name)
+    q.drop(lost)
+    q.spent(name)
+    q.gy = q.gy | {name}
+    return [(Step("cast", name, cost="{0}", picks=(lost,), text=EVOKE), q)]
+
+
+EVOKE = "evoke"
+
+
 def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
     """Both rocks of a loop in play: any spell of ours returns one of them to hand, and the loop runs from there. A spell that
     untaps our permanents does it too, and the rock that stays is untapped (tr-r10c fresh-07: Dramatic Reversal)."""
@@ -1389,8 +1485,10 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
         if "Land" in types or cl and cl.cost or not (
                 untap or _plain_spell(pos, n) if spell else {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types)):
             continue
-        for st, q in (_rock_copies(pos, n, cl) if cl else _untaps(pos, n) if untap else _cast(pos, n) if spell else _permanent(pos, n))[:2]:
+        paid = (_rock_copies(pos, n, cl) if cl else _untaps(pos, n) if untap else _cast(pos, n) if spell else _permanent(pos, n))[:2]
+        for st, q in paid or _evoked(pos, n):               # a second card only when mana does not do it
             back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (
+                p.is_creature,                      # the one whose cast untaps the others first
                 _rock_mana(pos, p.name, got)[0] if untap else not next(b.tapped for b in q.bf if b.id == p.id), p.mana_value, p.name))
             st.clear = str(back.id)
             q.leave(str(back.id))

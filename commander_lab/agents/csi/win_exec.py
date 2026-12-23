@@ -130,6 +130,14 @@ def _pool_pay(pos: W.Pos, generic: int, pips: list, loop: tuple, reserve: int) -
     green of Fellwar Stone and Mox Opal, and nothing cast the Stone again)."""
     left = Counter({c: n for c, n in pos.pool.items() if n > 0})
     words, short = [], ""
+    if reserve and len(loop) > 3:           # the next cast may ask for a colour (a creature that only returns the other card)
+        for p in sorted(R.parse(W.cost_of(pos, loop[0] if loop[0] in pos.hand else loop[1])).pips, key=len):
+            have = max((s for s in sorted(p) if left[s] > sum(q == p for q in pips)), key=lambda s: left[s], default=None)
+            if have is None:
+                short = short or next((s for s in sorted(p) if s in loop[2]), "")
+                continue
+            left[have] -= 1
+            reserve -= 1
     for p in sorted(pips, key=len):
         have = max((s for s in sorted(p) if left[s] > 0), key=lambda s: left[s], default=None)
         if have is None:
@@ -160,6 +168,16 @@ def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
         return None
     a, b = loop[:2] if loop[0] in pos.hand else (loop[1], loop[0])
     up = next((p for p in pos.bf if p.name == b), None)
+    k = R.parse(W.cost_of(pos, a))
+    if len(loop) > 3:                       # what the last cast untapped makes its mana before the next one untaps it again
+        want = next((c for p in sorted(k.pips, key=len) if not any(pos.pool.get(c, 0) > 0 for c in p) for c in sorted(p)), "") or colour
+        ids = pos.untapped_by_spells()
+        got = sorted((s for s in pos.sources() if s.key in ids and W.free_tap(s) and s.colours),
+                     key=lambda s: (want not in s.colours, -s.amount, s.key, s.index))
+        if got:
+            tap = win_deckout._tap(pos, got[0], want if want in got[0].colours else min(got[0].colours))
+            action = win_loops.action(ctx, tap.act)
+            return Act(action, f"engine: {tap.label()}", tap) if action is not None else None
     if up is not None and not up.tapped:
         got = [s for s in pos.sources() if s.key == str(up.id) and not s.cost.total and not s.sac and not s.life and not s.spend and s.crew is None]
         got.sort(key=lambda s: (colour not in s.colours, -s.amount, s.index))
@@ -175,8 +193,8 @@ def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
     ch = _choice(ctx, name=a, actions=("cast",))
     if ch is None:
         return None
-    k = R.parse(W.cost_of(pos, a))
-    pay = _pool_pay(pos, k.generic + len(k.pips), [], loop, 0)
+    pay = _pool_pay(pos, k.generic, [p for p in k.pips if p != R.COLOURLESS], loop, 0) if len(loop) > 3 else \
+        _pool_pay(pos, k.generic + len(k.pips), [], loop, 0)
     if pay.need:
         got = R.pay(k, pos.sources(), pos.pool, life=pos.life, floor=1)
         if got is None or not R.plan_of(got):
@@ -708,6 +726,13 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return None
     if kind not in ("target", "choose_choice"):
         return None
+    if step is not None and step.text == W.EVOKE:
+        if "alternative cost" in low:
+            c = next((c for c in ctx.choices if W.EVOKE in _text(c)), None)
+            return ({"choice": choice_key(c)}, f"evoke: {step.picks[0]} is exiled") if c is not None else None
+        if "card from your hand" in low:
+            c = _by_name(ctx, step.picks)
+            return ({"choice": choice_key(c)}, f"exiles {step.picks[0]}") if c is not None else None
     if "bottom" in low and "library" in low:
         if len(ctx.choices) == 1 and W.waits_for_a_spell(pos) and not W.starts_loop(pos, str(ctx.choices[0].get("name"))):
             return {"choice": choice_key(ctx.choices[0])}, f"{ctx.choices[0].get('name')} does not start the loop"
