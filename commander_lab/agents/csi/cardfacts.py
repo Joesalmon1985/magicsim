@@ -62,6 +62,12 @@ REDIRECTS = ("Misdirection", "Deflecting Swat", "Redirect Lightning")
 COPIES = frozenset({"Flare of Duplication", "Twincast"})
 
 
+def hushes(rules: Any) -> bool:
+    """A cast or a sacrifice after which our opponents, or the player it is aimed at, cast no (noncreature) spells this turn: Silence, Orim's
+    Chant, Ranger-Captain of Eos. A permanent that says it of its own turns is no answer."""
+    return any(re.search(r"\b(?:opponents|target player) can't cast (?:noncreature )?spells this turn", str(r).lower()) for r in rules or ())
+
+
 def stops_spells(name: str) -> bool:
     """The card stops, takes or turns away a spell on the stack, whoever casts it."""
     return name in COUNTERS or name in COUNTER_BODIES or name in REDIRECTS

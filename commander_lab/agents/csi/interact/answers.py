@@ -396,7 +396,7 @@ class Answers:
     def stop_target(self, ctx: Context) -> list[Recommendation]:
         """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:
         either stops the loop, and the artifact costs them a recast)."""
-        aim = self.counter_target(ctx) or self.combat_target(ctx) or self.shield_target(ctx)
+        aim = self.hush_target(ctx) or self.counter_target(ctx) or self.combat_target(ctx) or self.shield_target(ctx)
         if aim:
             return aim
         mem = ctx.memory.__dict__.get("csi_engine_target")

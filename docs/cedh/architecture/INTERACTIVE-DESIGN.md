@@ -27,7 +27,7 @@ master controller that balances which aspect is in charge at any point.
 | `abilities.py` | the same for an ability on the stack, and which one our answer is aimed at |
 | `graves.py` | a card exiled from a graveyard in answer to the spell that wins with it |
 | `tonight.py` | the clock for the turn under way: what its player still wins with, from the mana that is left |
-| `moment.py` | removal on the turn an opponent wins, once every piece of its line is there |
+| `moment.py` | removal on the turn an opponent wins, once every piece of its line is there; Silence while a spell is still to come |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `spare.py` | an answer discarded, exiled for a free spell or played as a land |
@@ -122,6 +122,10 @@ cast that piece again, or have another way, it waits.
 own words (`abilities.py`): does its win condition hold now (Thassa's Oracle), what does its search find, which creature does it bring
 (Hashaton's trigger, and only if the mana it asks for is there), is it a step of a line in play. Trickbind also shuts the permanent's
 abilities for the turn. An instant that exiles a card from a graveyard waits for the spell that wins with that card (`graves.py`).
+
+**Silence.** Silence, Orim's Chant and Ranger-Captain's sacrifice stop nothing that is on the stack. They are cast in the active
+opponent's main phase when the clock says it wins this turn with the spells it can still cast, and does not with what is in play
+and on the stack (`moment.hush`). In 56 recorded turns with one of them at hand it fires in 3: one is the win it would have stopped.
 
 **One spell a turn.** Deafening Silence taxes nothing: its price is the turn's one noncreature spell, which goes to the one that
 brings our win nearest. While a line of ours runs (`coordinator.live_step`) it is the line's own: an answer takes it only when a spell
