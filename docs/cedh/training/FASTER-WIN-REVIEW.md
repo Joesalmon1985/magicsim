@@ -23,6 +23,11 @@ Lines: docs/cedh/combination-catalogue.md, data/cedh/lines.toml.
    moves and more; mana makers and untappers the search does not know; clones and stolen creatures, on either side of the table; a
    payment that spends the colour a later card needs; what cleanup throws away; what a mulligan puts on the bottom.
 6. Use the committed code of the round's build for every search (its snapshot checkout), not a tree somebody is editing.
+7. Run the pilots' own win search offline on every seat's last turn or two before the game ended, with its quick gate open as well as
+   shut (`may_win`, `near`). In round 12 three of four certain misses were wins the search finds once the gate lets it look.
+8. An odd play is a finding, even when it cost no certain win: a copy card on a poor target, a card cast with nothing to do, mana
+   thrown away. Compare it with the better play over the same shuffled libraries and give the odds. Round 12 fresh-09: a reviewer
+   noted Metamorph copying Rograkh and dropped it; over 707 paired deals Sol Ring won by turn 4 in 110, the play made in 27.
 
 Check every faster line step by step before you claim it: every cost by named source and colour, summoning sickness, tapped state,
 land drop, timing, legend rule, life, One Ring protection, symmetrical effects. Then sort it:
