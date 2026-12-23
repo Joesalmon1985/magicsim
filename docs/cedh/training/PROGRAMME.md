@@ -125,6 +125,26 @@ no duplicate pods: every game has one BlueFarm, Kinnan, RogThras and Sisay. Run 
 - Layouts v3 (`--size 48`), v4 (default) and `--eval` are unchanged; rounds 1-8 regenerate identically.
   Tests: `tests/test_rounds_v5.py`.
 
+## Round layout v6 (current: goldfish and interactive)
+
+Owner brief `docs/briefs/mixed-rounds-v6.md`, from round 13 on. It replaces v5 and its rule that interactive training
+waits for perfect goldfish play. Run with `scripts/train_round.py --round tr-r13 --seed R --number 13 --layout mix24`.
+
+- **Games.** 24 one-game cells, one of each deck: `gf-seen`, `gf-fresh`, `ia-seen`, `ia-fresh`, six each, taken in turn so
+  that a partial round stays balanced.
+- **Seats.** Six games cannot use four seat rotations equally. The unseen six of a mode take two rotations twice and the
+  seen six the other two, so in each mode every deck sits in each seat 3 times (`seat_balance` in the manifest).
+- **Unseen deals.** `Random(R*100 + 60)`: draws 0-5 goldfish, 6-11 interactive. The script refuses a deal whose game seed is
+  in any other manifest under `runs/`.
+- **Seen deals.** Rounds newest first, that round's unseen deals first. Interactive ones come from earlier interactive
+  deals, then from goldfish deals. No deal is played twice in a round.
+- **Goldfish review.** Every seat, the winner included: `FASTER-WIN-REVIEW.md` (mulligans paused, 22 Dec 2026).
+- **Interactive review.** Every losing seat: the five questions of the brief.
+- **Results.** The two modes are never added together: `scripts/round_stats.py`.
+- **Speed check.** The goldfish deals of rounds 10 and 11 are replayed after changes that can touch development or winning;
+  a slower deal is explained (draws changed by another seat's play) or fixed.
+  Tests: `tests/test_rounds_v6.py`.
+
 ## The cycle
 
 1. Tag the validated build `tp-bN`.

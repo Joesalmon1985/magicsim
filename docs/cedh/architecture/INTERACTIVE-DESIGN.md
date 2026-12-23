@@ -1,7 +1,7 @@
 # Interactive play: design
 
-Status: plan, not built. Work starts only when a whole goldfish round, unseen deals included, has no
-game that any seat could have won faster.
+Status: being built. The owner's brief of 23 Dec 2026 (`docs/briefs/mixed-rounds-v6.md`) starts interactive training
+alongside goldfish training, without waiting for a goldfish round with nothing faster.
 
 The owner's rule (22 Dec 2026): keep the interaction logic almost siloed from the winning and developing logic, with a
 master controller that balances which aspect is in charge at any point.
