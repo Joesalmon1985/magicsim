@@ -22,6 +22,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.view import Perm
@@ -135,6 +136,20 @@ class Src:
     first: int = 0                  # the order among equals
 
 
+@lru_cache(maxsize=8192)
+def _marks(rules: tuple) -> SimpleNamespace:
+    """What this search asks of a permanent's text, asked once for each text."""
+    text = " ".join(rules).lower()
+    lines = [re.sub(r"<[^>]+>", "", x).strip() for x in rules]
+
+    def has(rx: Any) -> bool:
+        return any(rx.search(x) for x in lines)
+    return SimpleNamespace(
+        stays="{this} doesn't untap during your untap step" in text or "sacrifice {this}: search your library for a" in text or "{t}, sacrifice {this}: add" in text,
+        second=has(_SECOND), dwarf=has(_DWARF), raid=has(_RAID), foods=has(_FOODS), hoped=tuple(has(rx) for rx, _kind in _HOPED), hit=bool(_HIT.search(" ".join(rules))),
+        haste=any(re.match(r"creatures you control have haste", x.lower()) for x in lines), uses=[u for u in _untaps(rules, False) if u.how in ("tap", "loyalty")])
+
+
 class Info:
     """What a set of permanents can do; made once for each set."""
 
@@ -147,30 +162,36 @@ class Info:
         self.kind: dict = {}
         self.uses: list = []                    # (permanent, Untap) of the {T} and loyalty kind
         self.stays: set = set()                 # tapped permanents that our untap step does not bring back
+        marks = self.marks = {i: _marks(tuple(r)) for i, r in b.rules.items()}
+        seen = pos._seen
         for p in pos.bf:
             i = str(p.id)
-            types = pos.types(p)
-            self.kind[i] = {"permanent"} | ({"creature"} if p.is_creature else set()) | ({"artifact"} if "Artifact" in types else set()) \
-                | ({"land"} if p.is_land or "Land" in types else set()) | ({"legend"} if i in b.legends else set())
-            text = " ".join(b.rules[i]).lower()
-            if "{this} doesn't untap during your untap step" in text or "sacrifice {this}: search your library for a" in text \
-                    or p.name.startswith("Treasure") or "{t}, sacrifice {this}: add" in text:
+            k = ("kind", id(p))
+            if k not in seen:
+                types = pos.types(p)
+                seen[k] = (frozenset({"permanent"} | ({"creature"} if p.is_creature else set()) | ({"artifact"} if "Artifact" in types else set())
+                                     | ({"land"} if p.is_land or "Land" in types else set()) | ({"legend"} if i in b.legends else set())), p)
+            self.kind[i] = seen[k][0]
+            if marks[i].stays or p.name.startswith("Treasure"):
                 self.stays.add(i)
-            if not pos.off(p):
-                self.uses += [(i, u) for u in _untaps(tuple(b.rules[i]), False) if u.how in ("tap", "loyalty")]
+            if marks[i].uses and not pos.off(p):
+                self.uses += [(i, u) for u in marks[i].uses]
         self.src: dict = {}
         by: dict = {}
         for s in b.ones:
             by.setdefault(s.group, []).append(s)
         for g, ss in by.items():
-            m = 0
-            for s in ss:
-                for u in s.units:
-                    m |= _mask(u)
-            units = (m,) if len(ss[0].units) == 1 else tuple(_mask(u) for u in ss[0].units)
-            self.src[g] = Src(g, units + ((_echo(units),) if ss[0].extra else ()), life=max(s.life for s in ss), sac=ss[0].sac,
+            k = ("src", *map(id, ss))
+            if k not in seen:
+                m = 0
+                for s in ss:
+                    for u in s.units:
+                        m |= _mask(u)
+                units = (m,) if len(ss[0].units) == 1 else tuple(_mask(u) for u in ss[0].units)
+                seen[k] = Src(g, units + ((_echo(units),) if ss[0].extra else ()), life=max(s.life for s in ss), sac=ss[0].sac,
                               creature=any(s.creature for s in ss), ones=tuple(ss), net=ss[0].amount,
                               first=(4 if ss[0].entry == "crew" else 3 if ss[0].rank == (5,) else 2 if ss[0].sac else 1 if ss[0].creature else 0))
+            self.src[g] = seen[k]
         for t in b.tappers:
             u = tuple(_mask(x) for x in t.src.units)
             if t.src.extra:
@@ -187,17 +208,15 @@ class Info:
         self.bigs = sorted((s for s in self.order if s.big is not None and not s.units[0] & RES), key=lambda s: (-s.net, _SIZE[_or(s.units)], s.gid))
         self.singles = [s for s in self.order if s.big is None]
 
-        texts = {i: [re.sub(r"<[^>]+>", "", str(x)).strip() for x in b.rules[i]] for i in b.rules}
-
-        def having(rx: Any) -> list:
-            return [i for i, rs in texts.items() if any(rx.search(x) for x in rs)]
-        self.second = len(having(_SECOND))
+        self.second = sum(m.second for m in marks.values())
         self.dwarves = frozenset(str(p.id) for p in pos.bf if p.is_creature and "dwarf" in {str(x).lower() for x in (p.subtypes or (p.card or {}).get("subtypes") or ())}) \
-            if having(_DWARF) else frozenset()
-        self.raiders = frozenset(having(_RAID))
-        self.cook = next(iter(having(_FOODS)), "")
+            if any(m.dwarf for m in marks.values()) else frozenset()
+        self.raiders = frozenset(i for i, m in marks.items() if m.raid)
+        self.cook = next((i for i, m in marks.items() if m.foods), "")
         self.foods = tuple(sorted(str(p.id) for p in pos.bf if p.name.startswith("Food"))) if self.cook else ()
-        self.hoped = [kind for rx, kind in _HOPED for _ in having(rx)]
+        self.hoped = [kind for j, (_rx, kind) in enumerate(_HOPED) for m in marks.values() if m.hoped[j]]
+        self.hits = any(m.hit for m in marks.values())
+        self.all_haste = any(m.haste for m in marks.values())       # our creatures have haste itself, not only for their abilities
 
     def coin(self, kind: str) -> tuple["Info", str]:
         """(the board with one more such token of ours, its id)."""
@@ -541,7 +560,7 @@ class Chain:
         s.tapped = frozenset(str(p.id) for p in pos.bf if p.tapped)
         s.sick = frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not _hasty(p)) if not s.info.b.haste else frozenset()
         # creatures that cannot attack: haste for abilities only (Tyvar) is no help there
-        s.new = frozenset() if _all_haste(s.info) else frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not _hasty(p))
+        s.new = frozenset() if s.info.all_haste else frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not _hasty(p))
         s.new |= frozenset(str(p.id) for p in pos.bf if p.tapped and p.name.startswith("Treasure"))      # they untap: Tataru Taru's
         s.used = frozenset()
         held = getattr(pos.items, "held", None) or Counter()
@@ -657,9 +676,9 @@ class Chain:
     def attack(self, st: State) -> list:
         """The attack whose sure connections each untap a permanent (Derevi), once the mana before combat is spent."""
         coins = (st.info.dwarves | st.info.raiders) & set(self.hitters(st))
-        if coins and not any(_HIT.search(" ".join(rs)) for rs in st.info.b.rules.values()):
+        if coins and not st.info.hits:
             return [Move("attack", "")]
-        if not any(_HIT.search(" ".join(st.info.b.rules[str(p.id)])) for p in st.info.pos.bf if str(p.id) in st.info.b.rules):
+        if not st.info.hits:
             return []
         n = len(self.hitters(st))
         spent = sorted((s for s in st.info.order if s.gid in st.tapped and not s.sac and not (s.creature and s.gid in st.sick)), key=lambda s: (-s.net, s.gid))
@@ -942,7 +961,7 @@ class Chain:
             q.sick = frozenset()
         elif "creature" in q.info.kind[new]:
             q.sick = q.sick | {new}
-        if _all_haste(q.info):
+        if q.info.all_haste:
             q.new = frozenset()
         elif "creature" in q.info.kind[new] and not _hasty(next(p for p in q.info.pos.bf if str(p.id) == new)):
             q.new = q.new | {new}
@@ -964,13 +983,14 @@ class Chain:
                 if role in f[0]:
                     best = min(best, self.price_of(n))
                 tutor = tutor or any(t.mode == "spell" for t in f[7])
-            for n in self.lib - st.gone:
-                f = self.fact(n)
-                if role in f[0]:
-                    if f[4] and p:
-                        best = min(best, 5.0 if p > f[3] else 7.0)
+            if ("having", role) not in self.memo:
+                self.memo[("having", role)] = [(n, f[3], f[4]) for n in self.lib for f in (self.fact(n),) if role in f[0]]
+            for n, mv, legend in self.memo[("having", role)]:
+                if n not in st.gone:
+                    if legend and p:
+                        best = min(best, 5.0 if p > mv else 7.0)
                     if tutor:
-                        best = min(best, f[3] + 2.0)
+                        best = min(best, mv + 2.0)
             self.memo[k] = best
         return self.memo[k]
 
@@ -1203,11 +1223,6 @@ class Chain:
             sim.items = [sim.tot]
         sim.record(act, sig)
         return True
-
-
-def _all_haste(info: Info) -> bool:
-    """Our creatures have haste itself, not only for their abilities."""
-    return any(re.match(r"creatures you control have haste", re.sub(r"<[^>]+>", "", str(r)).strip().lower()) for rs in info.b.rules.values() for r in rs)
 
 
 def _hasty(p: Any) -> bool:

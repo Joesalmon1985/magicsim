@@ -33,6 +33,7 @@ from typing import Any, Iterable
 
 from . import modules as M
 from . import resources as R
+from . import work
 
 ORDER = "BUGRWC"                # the engine's order of colours within one mana when any may be spent (Cauldron)
 LIFE_FLOOR = 3                  # our life stays above this through painful taps
@@ -170,6 +171,23 @@ def _does(rules: tuple) -> SimpleNamespace:
                            lines=R.mana_lines(rules))
 
 
+@lru_cache(maxsize=4096)
+def _parse(cost: str) -> R.Cost:
+    return R.parse(cost)
+
+
+def face(pos: Any, p: Any) -> SimpleNamespace:
+    """What a permanent is by itself, read once in a search however many boards it is on (``pos._seen`` is shared by them all)."""
+    seen, k = pos._seen, ("face", id(p))
+    got = seen.get(k)
+    if got is None:
+        rules = [str(x) for x in pos.rules(p)]
+        does = _does(tuple(rules))
+        got = seen[k] = SimpleNamespace(p=p, id=str(p.id), rules=rules, does=does, borrows=M.borrows_abilities(rules), legend=_legend(p.card) and p.is_creature,
+                                        cub=R.CUB_RE.search(" ".join(rules).lower()) is not None, alone=R._alone(p.name, tuple(R._rules(p))))     # ``p`` held: its id is its own
+    return got
+
+
 class Board:
     """What stays the same while the engine turns: who does what."""
 
@@ -177,10 +195,11 @@ class Board:
         self.pos = pos
         bf = pos.bf
         self.memo: dict = {}
-        self.names = {str(p.id): p.name for p in bf}
-        self.creatures = {str(p.id) for p in bf if p.is_creature}
-        self.rules = {str(p.id): self._rules(pos, p) for p in bf}
-        does = {i: _does(tuple(r)) for i, r in self.rules.items()}
+        faces = [face(pos, p) for p in bf]
+        self.names = {f.id: f.p.name for f in faces}
+        self.creatures = {f.id for f in faces if f.p.is_creature}
+        self.rules = {f.id: self._rules(pos, f.p) if f.borrows else f.rules for f in faces}
+        does = {f.id: _does(tuple(self.rules[f.id])) if f.borrows else f.does for f in faces}
         self.haste = any(d.haste for d in does.values())
         self.wild = any(d.wild for d in does.values())
         self.bonus = any(d.bonus for d in does.values())
@@ -197,58 +216,76 @@ class Board:
         self.twiddlers: list = []
         self.grave: list = []
         self.legends: list = []             # legendary creatures (they crew, and are untapped by a twiddler)
-        lands = sum(1 for n in pos.graves if "Land" in (pos.card(n).get("types") or []))
         view = SimpleNamespace(me=SimpleNamespace(battlefield=bf, name=pos.name), opponents=pos.opps)
         ctx = SimpleNamespace(view=view, catalogue=pos.cat, cedh=None)
-        orb = any(d.orb for d in does.values()) or \
-            any(_does(tuple(str(x) for x in p.rules or (p.card or {}).get("rules") or ())).orb for o in pos.opps for p in o.battlefield)
-        for p in bf:
-            i, r = str(p.id), self.rules[str(p.id)]
-            d = does[i]
-            legend = _legend(p.card) and p.is_creature
-            if legend:
+        theirs = ("opps", id(pos.opps))
+        if theirs not in pos._seen:
+            pos._seen[theirs] = (any(_does(tuple(str(x) for x in p.rules or (p.card or {}).get("rules") or ())).orb for o in pos.opps for p in o.battlefield),
+                                 any(p.name == R.OUPHE for o in pos.opps for p in o.battlefield), pos.opps)
+        orb, ouphe = pos._seen[theirs][:2]
+        orb = orb or any(d.orb for d in does.values())
+        ouphe = ouphe or R.OUPHE in self.names.values()
+        like = (self.bonus, ouphe, sum(f.cub for f in faces), pos.hate.artifacts_off, pos.hate.creatures_off)      # what others change about a permanent's mana
+        for f in faces:
+            p, i, d = f.p, f.id, does[f.id]
+            if f.legend:
                 self.legends.append(i)
             if p.is_creature and d.untapper and not orb and not p.is_token:
                 self.untappers.append(i)
-            if pos.off(p):
+            k = ("mana", id(p), like)
+            got = pos._seen.get(k)
+            if got is not None:
+                work.spend(work.READ)           # a decision's count does not depend on what is remembered
+            elif pos.off(p):
                 continue
             c = d.blinker
             if c and not pos.hate.cage:
-                self.blinkers.append((i, R.parse(c)))
+                self.blinkers.append((i, _parse(c)))
             o = d.outlet
             if o is not None and (o.damage or not pos.hate.no_draw):
                 self.outlets.append((i, o))
             c = d.search
             if c and not pos.hate.no_search and (self.search is None or int(p.power or 0) > self.search[2]):
-                self.search = (i, R.parse(c), int(p.power or 0))
+                self.search = (i, _parse(c), int(p.power or 0))
             if d.twiddler:
                 self.twiddlers.append(i)
             if d.crew:
                 self.crew = i
-            if d.grave and lands > len(self.grave):
+            if d.grave and sum(1 for n in pos.graves if "Land" in (pos.card(n).get("types") or [])) > len(self.grave):
                 self.grave.append(i)
-            lines = d.lines
-            every = R.perm_sources(ctx, replace(p, rules=r), check_tap=False, kinnan=self.bonus)
-            got = [s for s in every if not s.spend and s.rank != (1,)]
-            only = next((s for s in every if s.spend == "creature_ability" and s.prompt and not s.cost.total and not s.sac), None)
-            if only is not None and not got:
-                self.limited.append(Tapper(i, p.name, only, False, p.is_creature, legend, lines[only.index]))
-            for s in got:
-                self.lines[(i, s.index)] = lines[s.index]
-            big = max((s for s in got if not s.sac), key=lambda s: s.amount - s.cost.total, default=None)
-            if big is not None and big.amount - big.cost.total >= 2:
-                free = len(big.units) > 1 and all(u == R.ANY for u in big.units) and not big.prompt
-                self.tappers.append(Tapper(i, p.name, big, free, p.is_creature, legend, lines[big.index]))
-            else:
-                big = None
-            late = (5,) if o is not None and o.tap else (3,) if big is not None else ()
-            self.ones += [replace(s, rank=late) for s in got if s is not big and not s.cost.total]
+            if got is None:
+                got = self._mana(p if not f.borrows else replace(p, rules=self.rules[i]), f.legend, d, R.perm_sources(
+                    ctx, p if not f.borrows else replace(p, rules=self.rules[i]), creatures=len(self.creatures), check_tap=False, kinnan=self.bonus, ouphe=ouphe, cubs=like[2]))
+                if f.alone and not f.borrows:
+                    pos._seen[k] = got
+            limited, lines, big, ones = got
+            self.limited += limited
+            self.lines.update(lines)
+            self.tappers += big
+            self.ones += ones
         for i in self.grave:
             self.ones.append(R.Source(id=i, name=self.names[i], entry="grave", units=(R.ANY,), group=i, prompt=True, creature=True))
         if self.crew:
             busy = {t.id for t in self.tappers} | set(self.twiddlers) | {s.group for s in self.ones}
             self.ones += [self.crewed(i) for i in self.legends if i not in busy]
         self.engines = self._engines()
+
+    @staticmethod
+    def _mana(p: Any, legend: bool, d: Any, every: list) -> tuple:
+        """(what pays for creatures' abilities alone, the texts of its mana abilities, what taps for several, its other taps)."""
+        i, lines = str(p.id), d.lines
+        got = [s for s in every if not s.spend and s.rank != (1,)]
+        only = next((s for s in every if s.spend == "creature_ability" and s.prompt and not s.cost.total and not s.sac), None)
+        limited = [Tapper(i, p.name, only, False, p.is_creature, legend, lines[only.index])] if only is not None and not got else []
+        big = max((s for s in got if not s.sac), key=lambda s: s.amount - s.cost.total, default=None)
+        several = []
+        if big is not None and big.amount - big.cost.total >= 2:
+            free = len(big.units) > 1 and all(u == R.ANY for u in big.units) and not big.prompt
+            several.append(Tapper(i, p.name, big, free, p.is_creature, legend, lines[big.index]))
+        else:
+            big = None
+        late = (5,) if d.outlet is not None and d.outlet.tap else (3,) if big is not None else ()
+        return limited, {(i, s.index): lines[s.index] for s in got}, several, [replace(s, rank=late) for s in got if s is not big and not s.cost.total]
 
     def crewed(self, i: str) -> R.Source:
         """The legend is tapped as a cost, no permanent is tapped for mana: Kinnan adds nothing."""
@@ -362,8 +399,15 @@ def _legendary(p: Any) -> bool:
     return "Legendary" in ((p.card or {}).get("supertypes") or [])
 
 
+@lru_cache(maxsize=8192)
+def _counts(rules: tuple) -> tuple:
+    """(its power counts colours, it shows a count of the engine's, it gives our creatures a mana ability)."""
+    return (any("gets +1/+1 for each color among other legendary permanents you control" in x.lower() for x in rules), any(HINT.search(x) for x in rules),
+            any(f'creatures you control have "{GRANT.lower()}' in x.lower() for x in rules))
+
+
 def _by_colours(p: Any) -> bool:
-    return any("gets +1/+1 for each color among other legendary permanents you control" in str(x).lower() for x in p.rules or [])
+    return _counts(tuple(str(x) for x in p.rules or []))[0]
 
 
 HINT = re.compile(r"greatest power among creatures you control:|colors among permanents you control:", re.I)
@@ -373,15 +417,17 @@ GRANT = "{T}: Add one mana of any color."
 def refresh(q: Any, was: dict) -> None:
     """The engine's counts on our cards are of the board before: powers that count colours grow (``was``: how many each
     counted), the hints are dropped, and creatures have the mana ability a permanent of ours gives them (Cryptolith Rite)."""
-    grant = any(f'creatures you control have "{GRANT.lower()}' in str(x).lower() for p in q.bf for x in p.rules or [])
+    texts = [tuple(str(x) for x in p.rules or []) for p in q.bf]
+    grant = any(_counts(r)[2] for r in texts)
     bf = []
-    for p in q.bf:
-        r = [str(x) for x in p.rules or []]
-        if _by_colours(p):
+    for p, r in zip(q.bf, texts):
+        by, hint, _g = _counts(r)
+        r = list(r)
+        if by:
             new = len(other_colours(q, str(p.id))) - was.get(str(p.id), 0)
             if new:
                 p = replace(p, power=int(p.power or 0) + new, toughness=int(p.toughness or 0) + new)
-        if any(HINT.search(x) for x in r):
+        if hint:
             r = [x for x in r if not HINT.search(x)]
             p = replace(p, rules=r)
         if grant and p.is_creature and GRANT not in r:
