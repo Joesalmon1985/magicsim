@@ -1,6 +1,6 @@
 """Extract one finished game as a turn-by-turn record, for writing up how each AI decided.
 
-    python scripts/game_story.py <game folder or run folder> --out <file.md>
+    python scripts/game_story.py <game folder or run folder> --out <file.md> [--brief <short file.md>]
 
 Read only; no engine. It reads ``decisions/seat*.jsonl``, ``game.json`` and ``privileged/server_game_events.jsonl``
 (all four hands), and refuses any folder under ``runs/human-*`` (games the owner has not played).
@@ -21,6 +21,10 @@ NOISE = re.compile(r"has started watching|has stopped watching|library is shuffl
 MAX_OPTIONS = 14
 #: plan keys written out by their own code; every other dictionary a pilot logs is printed as it stands
 OWN_HANDLING = {"controller", "strategy", "csi", "m0", "contributions", "rejected"}
+#: card types of every catalogued deck card; the engine events type only some permanents
+CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "catalogue" / "lab-decks-v1.json"
+COMMAND_CAST = re.compile(r"^(\w+) casts (.+?)(?: using .*?| without paying .*?)?(?: targeting .*?)? from command")
+BRIEF_LINES = 250
 
 
 def refuse_human(path: Path) -> None:
@@ -149,14 +153,58 @@ def permanent(p: dict) -> str:
     return p.get("name", "?") + (f" ({', '.join(notes)})" if notes else "")
 
 
+def catalogue_lands(path: Path = CATALOGUE) -> set[str]:
+    if not path.is_file():
+        return set()
+    cards = json.loads(path.read_text(encoding="utf-8")).get("cards", {}).values()
+    return {n for c in cards if "Land" in (c.get("types") or []) for n in (c.get("name"), c.get("engine_name")) if n}
+
+
 def is_land(p: dict, lands: set[str]) -> bool:
-    """By the engine's type line, or for an event without one: a basic, or a name the game typed as a land."""
+    """By the engine's type line, or for an event without one: a basic, or a name the catalogue types as a land."""
     name = str(p.get("name"))
     return ("Land" in str(p.get("typeLine", "")) or name in lands or name.startswith("Snow-Covered ")
             or name in ("Plains", "Island", "Swamp", "Mountain", "Forest"))
 
 
-def board_lines(state: dict, rules: dict[str, list[str]], shown: dict, lands: set[str] = frozenset()) -> list[str]:
+def commanders_at(state: dict, player: dict, casts: Counter) -> str:
+    """The commanders in the zone now. The engine lists a commander there even while it is elsewhere."""
+    away = {str(c) for p in state.get("players", []) for zone in ("battlefield", "hand", "graveyard", "exile")
+            for c in card_names(p.get(zone))}
+    away |= {str(x.get("name")) for x in state.get("stack") or []}
+    here, gone = [], []
+    for name in card_names(player.get("command_zone")):
+        n = casts[(player.get("name"), name)]
+        taxed = f"{name} (cast from there {n}x, so tax {{{2 * n}}})" if n else name
+        (gone if name in away else here).append(taxed)
+    text = f"command zone now: {', '.join(here) or 'empty'}"
+    return text + (f"; out of it: {', '.join(gone)}" if gone else "")
+
+
+def opening_state(timeline: list) -> dict | None:
+    """The state once every hand is kept, before the first draw: that of the last mulligan prompt, without the card
+    that the prompt itself then put on the bottom."""
+    last = None
+    for _kind, e, row in timeline:
+        message = str(e.get("message", ""))
+        if (e.get("state") or {}).get("players") and ("ulligan" in message or "bottom of your library" in message):
+            last = (e, row)
+    if last is None:
+        return None
+    e, row = last
+    state = json.loads(json.dumps(e["state"]))
+    if "bottom of your library" in str(e.get("message")):
+        put = (e.get("response") or {}).get("name")
+        for p in state["players"]:
+            if p.get("name") == e.get("player"):
+                i = next((i for i, c in enumerate(p.get("hand") or []) if c.get("name") == put), None)
+                if i is not None:
+                    p["hand"].pop(i)
+    return state
+
+
+def board_lines(state: dict, rules: dict[str, list[str]], shown: dict, lands: set[str] = frozenset(),
+                casts: Counter | None = None) -> list[str]:
     """Each player at the start of a turn. Graveyard and exile print only when they changed."""
     out = []
     for p in state.get("players", []):
@@ -166,7 +214,8 @@ def board_lines(state: dict, rules: dict[str, list[str]], shown: dict, lands: se
         other = [x for x in field if not is_land(x, lands)]
         untapped = [x for x in field if not x.get("tapped") and mana_source(x.get("name", ""), rules)]
         out.append(f"- **{name}**: life {p.get('life')}, library {p.get('library_size')}, "
-                   f"command zone {counted(card_names(p.get('command_zone')))}; untapped mana permanents {len(untapped)}")
+                   f"{commanders_at(state, p, casts if casts is not None else Counter())}; "
+                   f"untapped mana permanents {len(untapped)}")
         out.append(f"  - hand ({len(p.get('hand') or [])}): {counted(card_names(p.get('hand')))}")
         out.append(f"  - lands: {', '.join(permanent(x) for x in land) or 'none'}")
         out.append(f"  - other permanents: {', '.join(permanent(x) for x in other) or 'none'}")
@@ -391,6 +440,8 @@ def story(game: dict, timeline: list, rows: list[dict], rules: dict, lands: set[
            "mana taps are left out and counted per turn."]
     shown: dict = {}
     zones: dict = {}
+    casts: Counter = Counter()
+    opening = opening_state(timeline)
     turn, idle, held_seen, again = None, 0, set(), Repeats(out)
     life: dict[str, int] = {}
 
@@ -407,8 +458,17 @@ def story(game: dict, timeline: list, rows: list[dict], rules: dict, lands: set[
             close_turn()
             turn = state.get("turn")
             held_seen, shown, again = set(), {}, Repeats(out)
-            out += ["", f"## Turn {turn} (round {round_of.get(turn, 'not logged')}): {state.get('active_player')}", ""]
-            out += board_lines(state, rules, zones, lands)
+            head = state
+            if turn == 1:
+                head = opening or state
+                active = next((x["state"].get("active_player") for _k, x, _r in timeline
+                               if (x.get("state") or {}).get("turn") == 1 and x["state"].get("active_player")), None)
+            else:
+                active = state.get("active_player")
+            out += ["", f"## Turn {turn} (round {round_of.get(turn, 'not logged')}): {active or 'not logged'}", ""]
+            if turn == 1 and opening:
+                out.append("Hands here are the kept opening hands, after mulligans and before the first draw.")
+            out += board_lines(head, rules, zones, lands, casts)
             out += ["", "### What happened", ""]
             life = {p["name"]: p.get("life") for p in state["players"]}
         for p in (state.get("players", []) if kind != "game_end" else []):
@@ -418,6 +478,9 @@ def story(game: dict, timeline: list, rows: list[dict], rules: dict, lands: set[
                     life[p["name"]] = p.get("life")
         if kind == "game_action":
             text = clean(e.get("message"))
+            cast = COMMAND_CAST.match(text)
+            if cast:
+                casts[cast.groups()] += 1
             if text and not NOISE.search(text):
                 again.engine(f"{text} (#{e.get('seq')})")
         elif row is not None:
@@ -451,9 +514,9 @@ def ending(game: dict, timeline: list, rows: list[dict]) -> list[str]:
         if "ulligan" in str(r.get("message")) or "bottom of your library" in str(r.get("message")):
             out.append(f"- [{r['row']}] {r.get('player')}: \"{clean(r.get('message'))}\" -> {chosen(r)}; "
                        f"{clean(r.get('rationale'))}")
-    for p in first.get("players", []):
-        out.append(f"- hand of {p['name']} at the first logged decision of turn {first.get('turn')}: "
-                   f"{counted(card_names(p.get('hand')))}")
+    kept = opening_state(timeline) or first
+    for p in kept.get("players", []):
+        out.append(f"- kept opening hand of {p['name']}: {counted(card_names(p.get('hand')))}")
     out += ["", "## Winner and how", "", f"Winner: {game.get('winner')} (termination: {game.get('termination_reason')}).",
             "Engine lines about losing or winning, then its last 25 lines:", ""]
     out += [f"- {a}" for a in actions if re.search(r"has lost|lost the game|wins the game|you win|is the winner", a, re.I)]
@@ -477,30 +540,160 @@ def ending(game: dict, timeline: list, rows: list[dict]) -> list[str]:
     return out
 
 
-def run(folder: Path, out_path: Path) -> dict:
+# ------------------------------------------------------------------ the short file
+
+def plays(actions: list[str]) -> list[str]:
+    """What resolved or was countered, from the engine's lines."""
+    out, countered = [], set()
+    for text in actions:
+        hit = re.match(r"^(.+?) is countered by (.+)$", text)
+        if hit:
+            countered.add(hit.group(1))
+            out.append(f"{hit.group(1)} COUNTERED by {hit.group(2)}")
+            continue
+        hit = re.match(r"^(\w+) puts (.+?) from (?:hand|stack) (?:onto the Battlefield|into (?:their )?graveyard)", text)
+        if hit and hit.group(2) not in countered:
+            out.append(f"{hit.group(1)}: {hit.group(2)}")
+        elif re.search(r"has lost the game|wins the game", text):
+            out.append(text)
+    return [f"{x} x{n}" if n > 1 else x for x, n in Counter(out).items()]
+
+
+def notable(row: dict, what: str) -> tuple[int, str] | None:
+    """(priority, label) for a decision the short file keeps: smaller is kept first."""
+    p = row.get("plan") or {}
+    ctl = p.get("controller") or {}
+    pick = chosen(row)
+    held = (p.get("strategy") or {}).get("answers") or []
+    if pick.endswith("[cast]") and pick[:-len(" [cast]")] in held:
+        return 0, "ANSWER USED"
+    dropped = re.search(r"(?:abandoned|switched from)[^\"\]}]{0,100}", clean(row.get("rationale")) + " " + json.dumps(p))
+    if dropped:
+        return 1, f"PLAN DROPPED ({dropped.group(0)})"
+    if str(ctl.get("chose")) == "win":
+        return 2, "WIN TRIED"
+    parts = {x.get("part"): x.get("action") for x in ctl.get("proposals") or []}
+    split = "develop" in parts and "interact" in parts and parts["develop"] != parts["interact"]
+    vetoes = [named(row, (v.get("action") or {}).get("choice")) for v in ctl.get("vetoes") or []
+              if v.get("part") == "interact"]
+    if ctl.get("chose") == "interact" or split or vetoes:
+        said = [f"interact vetoed {', '.join(vetoes[:3])}"] if vetoes else []
+        if split:
+            said.append(f"interact proposed {named(row, (parts['interact'] or {}).get('choice'))}")
+        said.append(f"{ctl.get('chose')} decided")
+        return 3, f"DEVELOP/INTERACT DISAGREED ({'; '.join(said)})"
+    if what == "held":
+        return 4, f"ANSWER HELD BACK ({', '.join(held_answers(row))})"
+    return None
+
+
+def brief_lines(game: dict, timeline: list, lands: set[str], limit: int = BRIEF_LINES) -> list[str]:
+    turns: list[dict] = []
+    casts: Counter = Counter()
+    seen: set = set()
+    opening = opening_state(timeline)
+    for _kind, e, row in timeline:
+        state = e.get("state") or {}
+        if state.get("players") and e.get("type") != "game_end" and (not turns or state.get("turn") != turns[-1]["turn"]):
+            head = opening if state.get("turn") == 1 and opening else state
+            board = []
+            for p in head.get("players", []):
+                field = p.get("battlefield") or []
+                land = [x.get("name") for x in field if is_land(x, lands)]
+                other = [x.get("name") for x in field if not is_land(x, lands)]
+                zone = commanders_at(head, p, casts).replace("command zone now", "zone").replace("cast from there ", "")
+                board.append(f"- {p.get('name')} {p.get('life')} | hand: {counted(card_names(p.get('hand')))} | lands: "
+                             f"{counted(land)} | other: {counted(other)} | {zone}")
+            turns.append({"turn": state.get("turn"), "round": None, "active": None, "board": board,
+                          "actions": [], "picks": [], "also": []})
+        if not turns:
+            continue
+        now = turns[-1]
+        now["active"] = now["active"] or state.get("active_player")
+        if e.get("type") == "game_action":
+            text = clean(e.get("message"))
+            cast = COMMAND_CAST.match(text)
+            if cast:
+                casts[cast.groups()] += 1
+            now["actions"].append(text)
+        if row is not None:
+            now["round"] = now["round"] or row.get("turn")
+            what = keep(row)
+            hit = notable(row, what) if what else None
+            if hit:
+                pri, label = hit
+                # one win attempt a seat a turn; held and disputed choices once per card
+                key = (now["turn"], row.get("player"), pri) + (() if pri == 2 else (chosen(row), label))
+                if key not in seen:
+                    seen.add(key)
+                    if pri >= 3:
+                        now["also"].append(f"[{row['row']}] {row.get('player')} {label}: {chosen(row)}")
+                    else:
+                        why = clean(row.get("rationale"))[:110]
+                        now["picks"].append((pri, row["row"],
+                                             f"  * [{row['row']}] {row.get('player')} {label}: {chosen(row)} -- {why}"))
+    head = [f"# Brief: {game.get('game_id')} - winner {game.get('winner')}; out in order: "
+            f"{', '.join(game.get('elimination_order') or []) or 'none'}",
+            "Board lines are at the start of each turn (turn 1: kept opening hands). [s<seat>:<line>] is the decision row."]
+    fixed = len(head) + 1 + sum(1 + len(t["board"]) + bool(plays(t["actions"])) + bool(t["also"]) for t in turns)
+    ranked = sorted((pri, i, j) for i, t in enumerate(turns) for j, (pri, _r, _l) in enumerate(t["picks"]))
+    chosen_picks = {(i, j) for _p, i, j in ranked[:max(0, limit - fixed)]}
+    out = head
+    left = []
+    for i, t in enumerate(turns):
+        out.append(f"## T{t['turn']} r{t['round'] or '?'} {t['active'] or 'not logged'}")
+        out += t["board"]
+        done = plays(t["actions"])
+        if done:
+            text = "; ".join(done)
+            out.append("- plays: " + (text if len(text) <= 500 else text[:500] + " ..."))
+        for j, (_pri, ref, line) in enumerate(t["picks"]):
+            if (i, j) in chosen_picks:
+                out.append(line)
+            else:
+                left.append(ref)
+        if t["also"]:       # held back, and develop against interact: one line a turn, so that none crowds out
+            text = "; ".join(t["also"])
+            out.append("  * held or disputed: " + (text if len(text) <= 600 else
+                       f"{text[:600]} ... ({len(t['also'])} in this turn, see the full story)"))
+    if left:
+        out.append(f"Left out for length, {len(left)} more such decisions: {', '.join(left[:80])}"
+                   f"{' ...' if len(left) > 80 else ''}")
+    return out
+
+
+def run(folder: Path, out_path: Path, brief_path: Path | None = None) -> dict:
     folder = game_dir(folder)
     refuse_human(out_path)
     rules: dict[str, list[str]] = {}
     game = json.loads((folder / "game.json").read_text(encoding="utf-8"))
     rows = load_rows(folder, rules)
     events = load_events(folder)
-    lands = {str(c.get("name")) for e in events for p in (e.get("state") or {}).get("players", [])
-             for c in p.get("battlefield") or [] if "Land" in str(c.get("typeLine", ""))}
+    lands = catalogue_lands() | {str(c.get("name")) for e in events for p in (e.get("state") or {}).get("players", [])
+                                 for c in p.get("battlefield") or [] if "Land" in str(c.get("typeLine", ""))}
     timeline, orphans = merge(events, rows)
     text = "\n".join(story(game, timeline, rows, rules, lands)) + "\n"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(text, encoding="utf-8")
+    brief_count = None
+    if brief_path:
+        refuse_human(brief_path)
+        brief = brief_lines(game, timeline, lands)
+        brief_path.parent.mkdir(parents=True, exist_ok=True)
+        brief_path.write_text("\n".join(brief) + "\n", encoding="utf-8")
+        brief_count = len(brief)
     kept = Counter(keep(r) for r in rows)
     return {"rows": len(rows), "kept": kept["decision"], "held_passes": kept["held"], "left_out": kept[None],
-            "rows_without_event": len(orphans), "lines": text.count("\n"), "bytes": len(text.encode("utf-8"))}
+            "rows_without_event": len(orphans), "lines": text.count("\n"), "bytes": len(text.encode("utf-8")), "brief_lines": brief_count}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("folder", type=Path)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--brief", type=Path, help=f"also write a short file of at most about {BRIEF_LINES} lines")
     a = ap.parse_args()
-    print(json.dumps(run(a.folder, a.out)))
+    print(json.dumps(run(a.folder, a.out, a.brief)))
 
 
 if __name__ == "__main__":

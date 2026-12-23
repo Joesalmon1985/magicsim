@@ -60,6 +60,55 @@ def test_board_reading_splits_lands_counts_mana_and_prints_zones_only_on_change(
     assert "graveyard now" not in "\n".join(gs.board_lines(state, rules, shown, {"Taiga"}))
 
 
+def test_dual_and_artifact_lands_are_lands_without_a_type_line():
+    lands = gs.catalogue_lands()
+    for name in ("Mana Confluence", "Underground Sea", "Tropical Island", "Ancient Tomb", "City of Traitors"):
+        assert gs.is_land({"name": name}, lands), name
+    assert gs.is_land({"name": "Seat of the Synod", "typeLine": "Artifact Land"}, set())
+    assert not gs.is_land({"name": "Mox Diamond"}, lands)
+
+
+def test_a_commander_in_play_is_not_in_the_zone_and_shows_its_tax():
+    sisay = {"name": "Sisay", "command_zone": [{"name": "Sisay, Weatherlight Captain"}], "battlefield": []}
+    thief = {"name": "Kinnan", "command_zone": [], "battlefield": [{"name": "Sisay, Weatherlight Captain"}]}
+    casts = gs.Counter()
+    casts[gs.COMMAND_CAST.match("Sisay casts Sisay, Weatherlight Captain from command").groups()] += 1
+    text = gs.commanders_at({"players": [sisay, thief]}, sisay, casts)
+    assert text == ("command zone now: empty; out of it: Sisay, Weatherlight Captain "
+                    "(cast from there 1x, so tax {2})")
+    assert "now: Sisay" in gs.commanders_at({"players": [sisay]}, sisay, gs.Counter())
+
+
+def test_turn_one_shows_kept_hands_and_who_is_on_turn():
+    def state(hand, active):
+        return {"turn": 1, "active_player": active, "players": [{"name": "Sisay", "hand": [{"name": n} for n in hand]}]}
+    bottom = {"seq": 2, "type": "decision", "player": "Sisay", "message": "Select a card to put on the bottom of your library",
+              "response": {"name": "Island"}, "state": state(["Island", "Taiga"], None)}
+    play = {**event(3), "state": state(["Taiga", "Mox Diamond"], "Sisay")}
+    timeline, _ = gs.merge([bottom, play], [])
+    assert [c["name"] for c in gs.opening_state(timeline)["players"][0]["hand"]] == ["Taiga"]
+    text = "\n".join(gs.story({"seats": []}, timeline, [], {}, set()))
+    assert "## Turn 1 (round not logged): Sisay" in text and "hand (1): Taiga" in text
+
+
+def test_brief_keeps_plays_and_the_disputed_decisions_within_its_limit():
+    assert gs.plays(["Kinnan casts Sol Ring from hand", "Sol Ring is countered by Swan Song",
+                     "Kinnan puts Sol Ring from stack into their graveyard",
+                     "Sisay puts Taiga from hand onto the Battlefield"]) == [
+        "Sol Ring COUNTERED by Swan Song", "Sisay: Taiga"]
+    assert gs.notable(row(), "decision") is None
+    assert gs.notable(row(is_pass=True, pick="no", answers=["X"]), "held")[0] == 4
+    used = row(choices=[{"id": "p1", "name": "Swan Song", "action": "cast"}], answers=["Swan Song"])
+    assert gs.notable(used, "decision") == (0, "ANSWER USED")
+    assert gs.notable(row(rationale="committed win abandoned: no route is left"), "decision")[0] == 1
+    events = [{**event(n), "state": {"turn": n, "active_player": "Sisay", "players": [{"name": "Sisay", "life": 40}]}}
+              for n in range(1, 41)]
+    rows = [row(seq=n, choices=used["legal"]["choices"], answers=["Swan Song"], number=n) for n in range(1, 41)]
+    timeline, _ = gs.merge(events, rows)
+    brief = gs.brief_lines({}, timeline, set(), limit=100)
+    assert len(brief) <= 101 and brief[-1].startswith("Left out for length") and "s0:40" in "\n".join(brief)
+
+
 def test_idle_pass_filter():
     swat = [{"id": "p2", "name": "Deflecting Swat", "action": "cast"}]
     assert gs.keep(row()) == "decision"
@@ -105,7 +154,8 @@ def test_whole_story_from_a_small_game(tmp_path):
         "".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
     (folder / "game.json").write_text(json.dumps({"game_id": "g", "winner": "Sisay", "seats": [
         {"name": "Sisay", "decklist": ["1 Taiga"], "deck_path": "secret/path"}]}), encoding="utf-8")
-    stats = gs.run(folder, tmp_path / "story.md")
+    stats = gs.run(folder, tmp_path / "story.md", tmp_path / "brief.md")
+    assert "winner Sisay" in (tmp_path / "brief.md").read_text(encoding="utf-8")
     text = (tmp_path / "story.md").read_text(encoding="utf-8")
     assert stats["kept"] == 1 and stats["rows_without_event"] == 0
     assert "chose **Taiga [land]**" in text and "plan's next step: cast Magda" in text
