@@ -108,14 +108,14 @@ if (-not (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-client-br
 }
 if ($patched -and (Test-Path (Join-Path $Engine "Mage.Client.Bridge\target\mage-client-bridge.jar"))) {
     # Patches touch the engine and server (0004, 0005, 0006, 0008, 0010, 0013, 0014, 0015, 0016, 0017, 0018, 0019), the human player plugin (0015, 0016), Mage.Common (0003), Mage.Client (0002, 0004),
-    # the observer (0004, 0018) and the bridge (0001, 0010, 0015, 0016, 0017, 0018); rebuild those modules (the card sets below, when a patch changes them).
+    # the observer (0004, 0018) and the bridge (0001, 0010, 0015, 0016, 0017, 0018, 0021); rebuild those modules (the card sets below, when a patch changes them).
     Step "Rebuilding the patched modules (a few minutes)"
     $env:MAVEN_OPTS = "-Xmx3g"
     Push-Location $Engine
     & $mvn -B -q -o -DskipTests -pl Mage,Mage.Common,Mage.Server.Plugins/Mage.Player.Human,Mage.Server,Mage.Client,Mage.Client.Bridge,Mage.Client.Observer install
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Patched module rebuild failed." }
     if ($patchedSets) {
-        # 0007 adds cards (cEDH benchmark decks) and 0013 changes three: the card sets must be rebuilt too (10-25 minutes). The servers
+        # 0007 and 0020 add cards (cEDH benchmark decks) and 0013 changes three: the card sets must be rebuilt too (10-25 minutes). The servers
         # add the new cards to their card database on their next start.
         Step "Rebuilding the card sets (Mage.Sets, 10-25 minutes)"
         & $mvn -B -q -o -DskipTests -pl Mage.Sets install

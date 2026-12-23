@@ -1,0 +1,99 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCardFormatter.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCardFormatter.java
+index d23469e..9ef7bc0 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCardFormatter.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCardFormatter.java
+@@ -1,5 +1,6 @@
+ package mage.client.bridge;
+ 
++import mage.view.AbilityView;
+ import mage.view.CardView;
+ import mage.view.CardsView;
+ import mage.view.GameView;
+@@ -132,6 +133,10 @@ public final class BridgeCardFormatter {
+                 }
+             } else {
+                 entry.put("target_type", "card");
++                if (cv instanceof AbilityView av) {
++                    // commander-lab patch 0021: "Pick triggered ability" offers abilities all named "Ability"
++                    addAbilityContext(entry, av.getSourceCard(), av);
++                }
+             }
+             if (gameView != null) {
+                 for (PlayerView player : gameView.getPlayers()) {
+@@ -218,7 +223,10 @@ public final class BridgeCardFormatter {
+         if (!(card instanceof StackAbilityView sav)) {
+             return;
+         }
+-        CardView sourceCard = sav.getSourceCard();
++        addAbilityContext(item, sav.getSourceCard(), card);
++    }
++
++    private void addAbilityContext(Map<String, Object> item, CardView sourceCard, CardView card) {
+         if (sourceCard != null) {
+             item.put("source_card", safeDisplayName(sourceCard));
+         }
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index acb2ada..d9ae388 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -47,6 +47,7 @@ import mage.util.MultiAmountMessage;
+ import mage.util.ShortIdRegistry;
+ import mage.util.SubTypes;
+ import mage.view.AbilityPickerView;
++import mage.view.AbilityView;
+ import mage.view.CardView;
+ import mage.view.CardsView;
+ import mage.view.GameClientMessage;
+@@ -1005,6 +1006,35 @@ class BridgeCallbackHandlerTest {
+         );
+     }
+ 
++    @Test
++    void triggerOrderChoicesNameTheirSourceAndText() throws Exception {
++        UUID levelerTrigger = UUID.randomUUID();
++        UUID unknownTrigger = UUID.randomUUID();
++        UUID plainCard = UUID.randomUUID();
++        CardsView offered = new CardsView();
++        offered.put(levelerTrigger, abilityView(levelerTrigger, cardView(UUID.randomUUID(), "p11", "Leveler"),
++            "When <i>Leveler</i> enters, exile all cards from your library.", "<i>Related objects: x</i>"));
++        offered.put(unknownTrigger, abilityView(unknownTrigger, null));
++        offered.put(plainCard, cardView(plainCard, "p12", "Forest"));
++
++        Map<String, Object> leveler = new HashMap<>();
++        cardFormatter().buildTargetInfo(leveler, levelerTrigger, offered, null, UUID.randomUUID());
++        assertThat(leveler).containsExactlyInAnyOrderEntriesOf(Map.of(
++            "name", "Ability",
++            "target_type", "card",
++            "source_card", "Leveler",
++            "ability_text", "When Leveler enters, exile all cards from your library."
++        ));
++
++        Map<String, Object> unknown = new HashMap<>();
++        cardFormatter().buildTargetInfo(unknown, unknownTrigger, offered, null, UUID.randomUUID());
++        assertThat(unknown).containsOnlyKeys("name", "target_type");
++
++        Map<String, Object> card = new HashMap<>();
++        cardFormatter().buildTargetInfo(card, plainCard, offered, null, UUID.randomUUID());
++        assertThat(card).containsOnlyKeys("name", "target_type");
++    }
++
+     @Test
+     void gameChooseChoiceReturnsStructuredErrorForNamedChoiceParam() throws Exception {
+         BridgeMageClient client = new BridgeMageClient("TestPlayer");
+@@ -5322,6 +5352,16 @@ class BridgeCallbackHandlerTest {
+         return view;
+     }
+ 
++    private static AbilityView abilityView(UUID id, CardView sourceCard, String... rules) throws Exception {
++        AbilityView view = (AbilityView) UNSAFE.allocateInstance(AbilityView.class);
++        setField(view, "id", id);
++        setField(view, "name", "Ability");
++        setField(view, "displayName", "Ability");
++        setField(view, "sourceCard", sourceCard);
++        setField(view, "rules", List.of(rules));
++        return view;
++    }
++
+     private static BridgeCardFormatter cardFormatter() {
+         ShortIdRegistry shortIds = new ShortIdRegistry("l");
+         BridgeViewLocator viewLocator = new BridgeViewLocator(shortIds, ignored -> {
