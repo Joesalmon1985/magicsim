@@ -122,30 +122,150 @@ def ability_plan(ctx: Any, st: Any, cost: str, payer: Any) -> str | None:
                                    creature_ability=bool(getattr(payer, "is_creature", False)), any_colour=cauldron)
 
 
-def cast_plan(ctx: Any, action: dict[str, Any], plan: str) -> str | None:
-    """``plan`` for a spell, replaced when it taps mana that only activates abilities (Shang-Chi's: the cast was undone,
-    tr-r11 fresh-12); None when nothing else pays the spell."""
-    from ..generalist.core import choice_key
-    from . import resources
-    c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
-    if c is None or c.get("action") != "cast":
-        return plan
-    perms = {str(p.id): p for p in ctx.view.me.battlefield}
-
-    def ability_only(entry: str) -> bool:
-        sid, _, idx = entry.partition(":")
-        lines = _mana_lines(list(perms[sid].rules or [])) if sid in perms else []
-        i = int(idx) if idx.isdigit() else 0
-        return i < len(lines) and bool(re.search(r"spend this mana only to activate", lines[i], re.I))
-    if not any(ability_only(e) for e in plan.split(",")):
-        return plan
-    cost = str(c.get("mana_cost") or "")
-    p = parse_cost(cost) if cost else None
-    if p is None or p.x or p.phyrexian or not p.total:
-        return plan
+def _card(ctx: Any, name: str) -> dict:
     cat = getattr(ctx, "catalogue", None)
-    card = (cat.get(str(c.get("name") or "")) if cat else None) or {}
-    return resources.explicit_plan(ctx, cost, legendary="Legendary" in (card.get("supertypes") or []))
+    return (cat.get(name) if cat is not None else None) or {}
+
+
+def pays_for(line: str, rules: list[str], card: dict) -> bool:
+    """Whether the mana of this ability may be spent on casting ``card``: its own words ("Spend this mana only to cast a creature
+    spell of the chosen type ...") against the card's types. Words we cannot read pay nothing."""
+    m = re.search(r"spend this mana only to (.*)", line.replace("\n", " "), re.I)
+    if not m:
+        return True
+    kinds = {str(t).lower() for k in ("types", "subtypes", "supertypes") for t in card.get(k) or []}
+    chosen = next((str(r).split(":", 1)[1].strip().lower() for r in rules if str(r).lower().startswith("chosen type:")), "")
+    for what, typed in re.findall(r"\bcast (?:an? )?([a-z ]*?)spells?\b( of the chosen type)?", m[1], re.I):
+        if typed and (not chosen or chosen not in kinds and not any("changeling" in str(r).lower() for r in card.get("rules") or [])):
+            continue
+        words = [w for w in what.lower().split() if w not in ("or", "and")]
+        if any(w[3:] not in kinds if w.startswith("non") else w in kinds for w in words):
+            return True
+    return False
+
+
+def legal_sources(ctx: Any, card: dict, sources: list | None = None) -> list:
+    """Our sources as they pay for casting ``card``: restricted mana that may be spent on it is mana like any other, the rest is left
+    out (resources.read has the colours each makes now: Mox Amber those of our legends)."""
+    from dataclasses import replace
+    from . import resources
+    perms = {str(p.id): p for p in ctx.view.me.battlefield}
+    out = []
+    for s in sources if sources is not None else resources.read(ctx, hand=True):
+        if s.spend and s.id in perms:
+            p = perms[s.id]
+            rules = [str(x) for x in list(p.rules or []) or list((p.card or {}).get("rules") or [])]
+            lines = resources.mana_lines(rules)
+            if s.index >= len(lines) or not pays_for(lines[s.index], rules, card):
+                continue
+            s = replace(s, spend="")
+        out.append(s)
+    return out
+
+
+def spell_pool(ctx: Any) -> Any:
+    """The floating mana that pays for a spell: all of it but what is known to be for creatures' abilities (win_loops.Pool)."""
+    from . import resources, win_loops
+    pool = resources.floating(ctx)
+    where, items = getattr(getattr(ctx, "memory", None), "__dict__", {}).get("csi_pool_items") or (None, None)
+    v = ctx.view
+    if items is None or where != (v.turn, v.step, v.me.name):
+        return pool
+    return pool - win_loops.track(items, pool).held
+
+
+def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
+    """(name, mana cost) when ``action`` casts a card from hand or our commander, its tax counted."""
+    from ..generalist.core import choice_key
+    c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
+    if c is None:
+        return None
+    name = str(c.get("name") or "")
+    if c.get("action") == "cast":
+        return name, str(c.get("mana_cost") or "")
+    if c.get("action") in ("activate", "commander") and any(str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or []):
+        from .specialist import _commander_cost
+        return name, _commander_cost(ctx, name)
+    return None
+
+
+def _written(ctx: Any, p: Any) -> str | None:
+    """The payment as a plan. The engine puts a source's mana wherever something is still owed, and takes a painless {C} ability of
+    the same source while generic is: pool words, then what makes one colour, then what asks for one, such a source last."""
+    from . import resources
+    plan = resources.plan_of(p)
+    if not plan or getattr(p, "order", None):
+        return plan
+    lands: dict[str, list] = {}
+    for s in resources.read(ctx, hand=True):
+        lands.setdefault(s.id, []).append(s)
+    taps = {s.entry: s for s, _c in p.taps}
+
+    def rank(e: str) -> tuple:
+        s = taps.get(e)
+        if s is None:
+            return (0,)
+        twin = s.life and any(o is not s and not o.life and o.colours <= {"C"} for o in lands.get(s.id, []))
+        return (4 if twin else 3 if s.sac else 2 if s.prompt else 1,)
+    return ",".join(sorted(plan.split(","), key=rank))
+
+
+def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """``plan`` for a spell, replaced when it cannot pay it: it taps mana that is not for this spell (Shang-Chi's, tr-r11 fresh-12;
+    Cavern of Souls' for a sorcery, tr-r13 gf-fresh-04), or as many units as the cost has and not its colours (Mox Amber read as
+    any colour, Starting Town's {C} ability for {U}: tr-r13 ia-fresh-05, one spell undone eight times). Without a plan, one is made while a
+    source stands untapped whose mana is not for this spell: the engine's own payment taps it. None when nothing pays it exactly."""
+    from . import resources
+    sent = spell_sent(ctx, action)
+    if sent is None or not sent[1]:
+        return plan
+    name, cost = sent
+    c = parse_cost(cost)
+    if c.x or c.phyrexian or not c.total:
+        return plan
+    have = resources.read(ctx, exclude=[name], hand=True)
+    legal = legal_sources(ctx, _card(ctx, name), have)
+    barred = {s.entry for s in have} - {s.entry for s in legal}
+    pool = spell_pool(ctx)
+    wrong = False
+    if plan:
+        entries = [e for e in plan.split(",") if e]
+        named = [s for s in have if s.entry in entries or s.id in entries]
+        wrong = any(e in barred or all(s.entry in barred for s in have if s.id == e) and any(s.id == e for s in have) for e in entries)
+        if not wrong:
+            units = resources.plan_units(plan, legal)
+            if units is None or any(s.extra or s.cost.total or s.crew is not None for s in named):
+                return plan
+            if not any(e.isupper() for e in entries):
+                units = units + resources.pool_units(pool)
+            k = resources.parse(cost)
+            if len(units) < k.total or resources.pay_units(units, k.pips, k.generic) is not None:
+                return plan                             # the bridge pays what a short plan leaves
+    elif not barred:
+        return None
+    p = resources.pay(cost, legal, pool)
+    new = _written(ctx, p) if p is not None else None
+    return new or (None if wrong else plan)
+
+
+def barred_mana(ctx: Any, c: dict[str, Any]) -> bool:
+    """The cast the engine offers is paid only with mana that is not for it, so its payment would be undone."""
+    from dataclasses import replace
+    from . import resources
+    cost = str(c.get("mana_cost") or "")
+    k = parse_cost(cost)
+    name = str(c.get("name") or "")
+    card = _card(ctx, name)
+    text = " ".join(str(r) for r in card.get("rules") or []).lower()
+    if c.get("action") != "cast" or not k.total or k.x or k.phyrexian or not card or \
+            re.search(r"rather than pay|convoke|delve|improvise|affinity|without paying|costs? \{?\w+\}? less", text):
+        return False
+    have = resources.read(ctx, exclude=[name], hand=True, relic=True)
+    legal = legal_sources(ctx, card, have)
+    pool, mine = resources.floating(ctx), spell_pool(ctx)
+    if len(legal) == len(have) and pool == mine or resources.pay(cost, legal, mine) is not None:
+        return False
+    return resources.pay(cost, [replace(s, spend="") for s in have], pool) is not None
 
 
 def filter_plan(ctx: Any, action: dict[str, Any]) -> str | None:
@@ -199,7 +319,7 @@ def _repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str 
     """``plan`` for the chosen action, replaced when it taps the permanent being activated or spell-only mana for an
     ability (None when the ability cannot then be paid by a plan: the bridge's own payment goes ahead)."""
     if not plan:
-        return filter_plan(ctx, action)
+        return filter_plan(ctx, action) or cast_plan(ctx, action, None)
     if not re.search(r"\d", plan):
         return plan
     act = activated(ctx, action)

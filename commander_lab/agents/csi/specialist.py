@@ -108,25 +108,31 @@ def rolled_back_vetoes(ctx: Context, rec: Any) -> list:
     """See Specialist._rollback_guard."""
     mem = ctx.memory.__dict__
     here = cast_state(ctx)
+    paid_here = ("payment",) + here[:2]             # a payment that failed fails again whatever is on the stack
+    undone = (ctx.req.observation or {}).get("cancelled") if isinstance(ctx.req.observation, dict) else None
     tried = mem.pop("csi_cast_try", None)
     failed = mem.setdefault("csi_rolled_back", {})
     turn = ctx.view.turn
     stack_ours = {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
-    if tried and tried[0] in {h.name for h in ctx.view.hand} and tried[0] not in stack_ours and tried[1] == here:
+    told = bool(tried and undone and str(undone.get("id")) == tried[3])         # the bridge says so, and why
+    if told or tried and tried[0] in {h.name for h in ctx.view.hand} and tried[0] not in stack_ours and tried[1] == here:
         f = failed.get(tried[0])
         if not f or f["turn"] != turn:
             f = failed[tried[0]] = {"turn": turn, "n": 0, "at": {}}
         f["n"] += 1
-        f["at"].setdefault(here, []).append(tried[2])
+        for at in {here, *([paid_here, ("payment",) + tried[1][:2]] if told else [])}:
+            f["at"].setdefault(at, []).append(tried[2])
         from .metrics import rolled_back
         rolled_back(tried[0])                       # M0 counter (metrics.py)
     out, retry = [], {}
     for c in ctx.choices:
         n = _name(c)
         f = failed.get(n)
-        if c.get("action") != "cast" or not f or f["turn"] != turn or here not in f["at"]:
+        if not (c.get("action") == "cast" or _casts_commander(c)) or not f or f["turn"] != turn:
             continue
-        ways = f["at"][here]
+        ways = max((f["at"][k] for k in (here, paid_here) if k in f["at"]), key=len, default=None)
+        if ways is None:
+            continue
         other = retry_payment(ctx, n, ways[-1]) if len(ways) < CAST_FAILS_SAME and f["n"] < CAST_FAILS_TURN else None
         if other is not None:
             retry[n] = (other, ways[-1])
@@ -160,8 +166,35 @@ def hand_ability_vetoes(ctx: Context, rec: Any) -> list:
 def note_cast_try(ctx: Context, action: dict) -> None:
     """The cast sent at this priority decision with its payment, read at the next one (cast_rollback_guard)."""
     ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
-    if ch is not None and ch.get("action") == "cast":
-        ctx.memory.__dict__["csi_cast_try"] = (str(ch.get("name")), cast_state(ctx), str(action.get("mana_plan") or ""))
+    if ch is not None and (ch.get("action") == "cast" or _casts_commander(ch)):
+        ctx.memory.__dict__["csi_cast_try"] = (str(ch.get("name")), cast_state(ctx), str(action.get("mana_plan") or ""), choice_key(ch))
+    if ctx.req.action_type == "GAME_PLAY_MANA":
+        asked = _owed(ctx)
+        last = ctx.memory.__dict__.get("csi_pay_tries")
+        ctx.memory.__dict__["csi_pay_tries"] = (asked, (last[1] if last and last[0] == asked else frozenset()) | {str(action.get("choice"))})
+
+
+def _casts_commander(c: dict) -> bool:
+    return c.get("action") in ("activate", "commander") and any(
+        str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or [])
+
+
+def _owed(ctx: Context) -> tuple:
+    """What is still asked for, and the mana it is asked of."""
+    return (str(ctx.req.message), mana_fingerprint(ctx), len(ctx.view.stack or []))
+
+
+def refused_mana(ctx: Context, rec: Any) -> list:
+    """'Pay {1}' asked again as it was: the mana we named does not pay it (tr-r12 fresh-02: Shang-Chi's white, for abilities of creatures
+    alone, named for Cryptolith Rite until the bridge gave up, with a green beside it). The next of what is offered, then the cast is given up."""
+    last = ctx.memory.__dict__.get("csi_pay_tries")
+    if ctx.req.action_type != "GAME_PLAY_MANA" or not last or last[0] != _owed(ctx):
+        return []
+    left = [c for c in ctx.choices if choice_key(c) not in last[1]]
+    if not left:
+        return [rec({"choice": "no"}, 1000.0, "nothing offered pays what is asked: the spell is given up", csi_level=2)]
+    c = min(left, key=lambda c: (c.get("choice_type") != "pool_mana", -int(c.get("count") or 0)))
+    return [rec({"choice": choice_key(c)}, 1000.0, f"the mana named did not pay it: {c.get('name')} instead", csi_level=2)]
 
 
 
@@ -196,6 +229,10 @@ class CsiSpecialist(Specialist):
             alt = payment.alternative_cost(self, ctx)
             if alt:
                 return alt
+        if ctx.req.action_type == "GAME_PLAY_MANA":
+            again = refused_mana(ctx, self.rec)
+            if again:
+                return again
         if ctx.kind == "choose_ability":
             # every deck: a dual's colour that keeps the rest of the cost payable (colour_pay.py, hg2 game 3)
             from . import colour_pay
@@ -965,6 +1002,12 @@ class CsiSpecialist(Specialist):
 
     PITCHES = {"pitch": 1, "pitch2": 2, "pitch_off_turn": 1}
 
+    def _barred_guard(self, ctx: Context) -> list[Recommendation]:
+        """A spell only mana that is not for it could pay is not cast (payment.barred_mana): for every deck and restriction."""
+        from . import payment
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only mana that may not be spent on it could pay its cost",
+                         csi_level=2) for c in ctx.choices if payment.barred_mana(ctx, c)]
+
     def _pitch_guard(self, ctx: Context, casts: list[dict]) -> list[Recommendation]:
         """A pitch spell (Force of Will, Force of Negation, Commandeer ...) with no blue card to exile and its mana
         cost unpayable is not cast: the engine rolls it back (tr-r05 g01-ea30 seat 3 row 196: Force of Negation at
@@ -1004,7 +1047,7 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._loop_reserve(ctx)
+        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._loop_reserve(ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:
