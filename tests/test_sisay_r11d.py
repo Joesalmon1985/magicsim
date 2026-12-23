@@ -162,9 +162,18 @@ def test_haste_for_abilities_does_not_attack(monkeypatch):
     old = ch.hitters(ch.start)
     st = ch.play(ch.start, C.Move("search", "Derevi, Empyrial Tactician"))
     assert "~Derevi, Empyrial Tactician" not in st.sick and ch.hitters(st) == old and len(old) == 2
+    # haste itself does: Samut in play before the search, and Samut found, for herself and for those that came before her
+    samut = "Samut, Hazoret's Champion"
+    st = ch.play(ch.start, C.Move("search", samut))
+    assert st.info.all_haste and not st.new and set(ch.hitters(st)) == set(old) | {"~" + samut}
+    row = _row("0a8b-144")
+    next(x for x in row["observation"]["board"] if x.get("is_you"))["battlefield"].append(
+        {"name": samut, "id": "p998", "tapped": False, "power": 3, "toughness": 3, "summoning_sick": True, "types": ["Creature"],
+         "rules": ["Flash", "Double strike, vigilance, haste", "Creatures you control have haste."]})
+    p = position(row, monkeypatch)
+    p.partial = p.precombat = True
     ch = C.Chain(p)
-    ch.start.info.all_haste = True      # haste itself does
-    assert "~Derevi, Empyrial Tactician" in ch.hitters(ch.play(ch.start, C.Move("search", "Derevi, Empyrial Tactician")))
+    assert set(ch.hitters(ch.play(ch.start, C.Move("search", "Derevi, Empyrial Tactician")))) == set(old) | {"~Derevi, Empyrial Tactician", "p998"}
 
 
 def test_the_attack_that_wins_uses_the_creatures_that_can_attack():
