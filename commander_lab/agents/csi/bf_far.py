@@ -41,7 +41,7 @@ class Far:
             if self.left <= 0:
                 self.fair = False
                 return 0.0
-            r = search_win(s, self.V.catalogue, self.V.p, SEARCH)
+            r = search_win(s, self.V.catalogue, self.V.p, SEARCH, sure=True)
             self.left -= r.nodes
             self.memo[k] = 1.0 - r.risk if r.won else 0.0
         return self.memo[k]

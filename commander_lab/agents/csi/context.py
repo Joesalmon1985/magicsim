@@ -159,7 +159,7 @@ def tutor_targets(s: AState, valuer: Valuer, catalogue: Any, *, horizon: bool, l
     out = []
     cands = sorted(relevant_cards(s, catalogue))
     for c in cands:
-        v = valuer.value(_to_hand(s, c), horizon=horizon).value
+        v = valuer.value(_to_hand(s, c), horizon=horizon, sure=True).value
         out.append((c, round(v - base, 3)))
     out.sort(key=lambda t: (-t[1], t[0]))
     return out[:limit] if limit else out

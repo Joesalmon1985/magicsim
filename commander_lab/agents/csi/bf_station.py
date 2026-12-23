@@ -12,9 +12,11 @@ order we do not, and the executor (specialist._station_step) plays the same step
 whatever their order, so from there ``_finish`` searches every sequence."""
 from __future__ import annotations
 
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any
+from typing import Any, Iterator
 
 from .model import LED, ORACLE, STATION, AState, parse, pay, replace
 
@@ -349,7 +351,8 @@ def _chance_dug(key: tuple) -> float:
 
 
 @lru_cache(maxsize=2048)
-def _chance(key: tuple, first: tuple[str, ...]) -> float:
+def _chance(key: tuple, first: tuple[str, ...], few: int = 0) -> float:
+    """``few``: that many orders, all won, and the ends below with them, are enough (one hand of many dealt out)."""
     size, lib = key[0], key[1]
     names = sorted(lib - set(first))
     seed = size * 1009 + len(names)
@@ -357,17 +360,39 @@ def _chance(key: tuple, first: tuple[str, ...]) -> float:
     lo = len(first)
     if size < len(names) + lo:
         return 0.0
-    won = 0
+    won, played = 0, SAMPLES
     for i in range(SAMPLES):
         seed, order = _order(names, lo, size, seed)
         won += play(_pos(key), {**known, **order})
         if i == 19 and won < 6:
             return won / 20
-    p = won / SAMPLES
+        if won == i + 1 == few:
+            played = few
+            break
+    p = won / played
     # the orders a sample seldom shows: the Oracle on top or at the bottom, the rest at the other end
     ends = [{**known, **{x: lo + i for i, x in enumerate(o)}} for o in ([ORACLE, *names], names)] if ORACLE in names else []
     ends += [{x: size - 1 - i if x != ORACLE else lo for i, x in enumerate(names)} | known]
     return p if p < 1 or all(play(_pos(key), {x: o[x] for x in {*names, *first}}) for o in ends) else 0.99
+
+
+class _Few(threading.local):
+    orders = 0
+
+
+FEW = _Few()
+
+
+@contextmanager
+def glance() -> Iterator[None]:
+    """A win is only weighed here, not started: next turn's, that of a card we might find, of one hand of the many Ad Nauseam may
+    deal. Ten orders and the worst ones are enough where the loop wins them all (754 of the 755 positions one choice asked for,
+    twenty seconds: tr-r15 ia-fresh-05 row 148); one that loses any is played in full. The win we start is always proved in full."""
+    was, FEW.orders = FEW.orders, 10
+    try:
+        yield
+    finally:
+        FEW.orders = was
 
 
 def chance(s: AState) -> float:
@@ -376,13 +401,13 @@ def chance(s: AState) -> float:
     if p is None:
         return 0.0
     if p.gone:
-        return _chance_dug(p.key())
+        return _chance_dug(p.key())            # seldom certain: ten orders read 0.7 where forty read 0.45
     ours = {*p.field, *p.hand, *p.grave}
     held = p.u + sum(CRACK[a] for a in CRACK if a in ours) + 2 * (OPAL in ours) + \
         sum(1 for x in s.sources if x.name in ARTS and x.name not in CRACK and "U" in x.colours)
     first = tuple(t if t in p.lib else f"?{i}" for i, t in enumerate(s.top))
     # without the Oracle's {U}{U} in reach already it has to be milled, and may lie at the very bottom: likely, never certain
-    return min(_chance(p.key(), first), 1.0 if held >= 2 else 0.995)
+    return min(_chance(p.key(), first, FEW.orders), 1.0 if held >= 2 else 0.995)
 
 
-__all__ = ["ARTS", "LEAST", "LEAST_DUG", "Pos", "chance", "exiled", "from_state", "keep_worth", "play", "step"]
+__all__ = ["ARTS", "LEAST", "LEAST_DUG", "Pos", "chance", "exiled", "from_state", "glance", "keep_worth", "play", "step"]

@@ -53,7 +53,7 @@ class Env:
     def value_with(self, s2: AState) -> float:
         k = s2.key()
         if k not in self.cache:
-            self.cache[k] = self.valuer.value(s2, horizon=self.what_if_horizon).value
+            self.cache[k] = self.valuer.value(s2, horizon=self.what_if_horizon, sure=True).value
         return self.cache[k]
 
     @property

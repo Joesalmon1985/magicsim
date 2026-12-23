@@ -22,6 +22,8 @@ def _plan(key, change=None, agent=None):
 def _more_red(row):
     land = next(p for p in _me(row)["battlefield"] if p["id"] == "p14")
     _me(row)["battlefield"] += [dict(copy.deepcopy(land), id=i) for i in ("p996", "p997", "p998")]
+    # the payment is asked for, not the play: with three lands more Kraum is a play of its own, and as good
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["id"] != "p5"]
 
 
 def test_one_blue_mana_is_named_when_a_held_answer_needs_the_other_land():
