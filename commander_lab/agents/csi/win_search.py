@@ -409,6 +409,15 @@ def unseen_stack(ctx: Any) -> bool:
                 and (getattr(getattr(ctx, "req", None), "message", None) or "").strip().lower() == "play instants and activated abilities")
 
 
+def _in_command_zone(name: str, board: dict, opponents: Iterable[Any]) -> bool:
+    """Our commander that we see nowhere else of ours. The engine lists a seat's command zone by name ("commanders") while there is
+    something in it; without the list, an opponent who controls the card itself has it (tr-r14 ia-fresh-04: Gilded Drake had taken
+    Kinnan, and the committed win began with casting Kinnan)."""
+    if "commanders" in board:
+        return name in (board["commanders"] or [])
+    return not any(q.name == name and q.is_commander and not q.is_token for o in opponents for q in o.battlefield)
+
+
 def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, commander_cost=None, goldfish: bool = False) -> Pos:
     """The position in front of the seat, from its own view only."""
     v = ctx.view
@@ -432,7 +441,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     stack = {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")}
     commanders = set(commanders)
     for c in sorted(commanders):
-        if c not in out and c not in p.hand and c not in p.gy and c not in exile and c not in stack:
+        if c not in out and c not in p.hand and c not in p.gy and c not in exile and c not in stack and _in_command_zone(c, board, v.opponents):
             p.command[c] = commander_cost(ctx, c) if commander_cost else str(p.card(c).get("mana_cost") or "")
     seen = set(p.hand) | out | p.gy | exile | commanders | stack
     p.lib = frozenset(n for n in deck if n not in seen) if p.lib_size else frozenset()

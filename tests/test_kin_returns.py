@@ -163,3 +163,22 @@ def test_another_payment_is_offered_that_leaves_the_counting_land():
     p = board([CRADLE, "Forest", "Island", "Llanowar Elves"], ["Birds of Paradise"])
     land = next(iter(W._counted(p)))
     assert any(land not in s.pay.used for s, _q in W._permanent(p, "Birds of Paradise"))
+
+
+# ---- a commander somebody else controls ----------------------------------------------------------------------------------
+
+def test_no_win_begins_with_a_commander_an_opponent_controls():
+    (_name, d), = replayed("stolen")
+    assert "cast Kinnan" not in d.rationale and "[win]" not in d.rationale
+
+
+def theirs(name=KINNAN, commander=True, token=False):
+    return [SimpleNamespace(battlefield=[SimpleNamespace(name=name, is_commander=commander, is_token=token)])]
+
+
+def test_the_command_zone_is_what_the_engine_lists():
+    assert W._in_command_zone(KINNAN, {"commanders": [KINNAN]}, theirs())           # theirs is another player's own, or a copy
+    assert not W._in_command_zone(KINNAN, {"commanders": [THRASIOS]}, [])
+    assert not W._in_command_zone(KINNAN, {}, theirs())
+    assert W._in_command_zone(KINNAN, {}, theirs(commander=False)) and W._in_command_zone(KINNAN, {}, theirs(token=True))
+    assert W._in_command_zone(KINNAN, {}, theirs(THRASIOS)) and W._in_command_zone(KINNAN, {}, [])
