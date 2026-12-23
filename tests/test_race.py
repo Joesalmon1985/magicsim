@@ -30,6 +30,22 @@ def test_the_table_is_you_and_the_three_fastest_pilots_racing(tmp_path):
                 assert (ROOT / s["agent_config"]).exists() and ("goldfish" in s["agent_config"]) != interactive
 
 
+def test_a_recorded_deal_again_with_you_in_one_seat(tmp_path):
+    order = ["Sisay", "BlueFarm", "Hashaton", "RogThras"]
+    for run, gold in (("tr-x-ia-seen-01", False), ("tr-x-gf-seen-01", True)):
+        g = tmp_path / run / "2026-g01"
+        g.mkdir(parents=True)
+        (g / "game.json").write_text(json.dumps({"game_seed": 123456789, "seats": [{"name": n} for n in order], "winner": "RogThras"}), encoding="utf-8")
+        text, seed = race.deal_text(run, "sisay", tmp_path, tmp_path)
+        cfg = tomllib.loads(text)
+        assert seed == cfg["sim"]["seed"] == 123456789 and cfg["game"]["engine_seed"]
+        assert [s["name"] for s in cfg["seats"]] == ["Joe", "BlueFarm", "Hashaton", "RogThras"]
+        assert cfg["seats"][0]["type"] == "human" and cfg["seats"][0]["deck"].endswith("sisay.txt") and "RogThras wins" not in text
+        for s in cfg["seats"]:
+            assert (ROOT / s["deck"]).exists()
+        assert all((ROOT / s["agent_config"]).exists() and ("goldfish" in s["agent_config"]) == gold for s in cfg["seats"][1:])
+
+
 def test_the_next_players_first_moves_leave_the_turn_before():
     got = race.split_late(["Joe attacks Kinnan", "Kinnan loses 2 life", "Kinnan puts Command Tower from hand", "Kinnan casts Sol Ring"], "Joe", "Kinnan")
     assert got == (["Joe attacks Kinnan", "Kinnan loses 2 life"], ["Kinnan puts Command Tower from hand", "Kinnan casts Sol Ring"])

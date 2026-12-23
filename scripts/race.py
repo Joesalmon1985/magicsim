@@ -1,6 +1,7 @@
 """Joe against the three pilots that win fastest, on a deal nobody has played, with every action recorded.
 
     python scripts/race.py play rogthras [--interactive]
+    python scripts/race.py deal tr-r14-ia-seen-05 sisay     # a recorded training game again, you in that deck's seat
     python scripts/race.py review [game folder]      # default: the newest game
     python scripts/race.py list
 
@@ -50,11 +51,31 @@ def config_text(deck: str, seed: int, interactive: bool, out: Path) -> str:
     seats = [(YOU, "human", deck, None)]
     seats += [(name, "competitive", d, f"configs/agents/{cfg}{'' if interactive else '-goldfish'}.toml") for name, d, cfg in PILOTS]
     random.Random(seed).shuffle(seats)
+    return table_text([(n, k, f"decks/benchmark/cedh-pod-v1/{d}.txt", c) for n, k, d, c in seats], seed, out)
+
+
+def deal_text(run: str, deck: str, runs: Path, out: Path) -> tuple[str, int]:
+    """The recorded game of ``run`` again: its seed, seats and decks, the pilots as the rounds use them now, you in ``deck``'s seat.
+    Every seat draws from its own random stream, so you get the cards that deck was dealt."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from train_round import AGENT, DECKS as FILES
+    found = sorted((runs / run).glob("*/game.json"))
+    if not found:
+        raise SystemExit(f"no game recorded in {runs / run}")
+    game = json.loads(found[-1].read_text(encoding="utf-8"))
+    order, mode = [s["name"] for s in game["seats"]], "gf" if "-gf-" in run else "ia"
+    if deck not in [n.lower() for n in order]:
+        raise SystemExit(f"{deck} is not in that game: {', '.join(order)}")
+    seats = [(YOU, "human", FILES[n], None) if n.lower() == deck else (n, "competitive", FILES[n], AGENT[(mode, n)]) for n in order]
+    return table_text(seats, game["game_seed"], out), game["game_seed"]
+
+
+def table_text(seats: list[tuple], seed: int, out: Path) -> str:
     head = (f'[game]\nmax_runtime_minutes = 240\nstall_minutes = 120\nengine_seed = true\nmax_decisions_per_seat = 20000\n'
             f'bridge_max_interactions_per_turn = 6000\n\n[sim]\ngames = 1\nconcurrency = 1\nseed = {seed}\nrotate_seats = false\n'
             f'output_dir = "{out.as_posix()}"\n\n[perf]\nrecording = "full"\n')
     for name, kind, d, cfg in seats:
-        head += f'\n[[seats]]\nname = "{name}"\ntype = "{kind}"\ndeck = "decks/benchmark/cedh-pod-v1/{d}.txt"\n'
+        head += f'\n[[seats]]\nname = "{name}"\ntype = "{kind}"\ndeck = "{d}"\n'
         head += f'agent_config = "{cfg}"\n' if cfg else ""
     return head
 
@@ -67,16 +88,21 @@ def take_notes(path: Path, lines) -> None:
             print("   (noted)", flush=True)
 
 
-def play(deck: str, interactive: bool) -> int:
+def play(deck: str, interactive: bool, run: str | None = None) -> int:
     from commander_lab.cli import main as lab
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (OUT / "configs").mkdir(parents=True, exist_ok=True)
-    seed = new_seed(ROOT / "runs")
+    if run:
+        text, seed = deal_text(run, deck, ROOT / "runs", OUT.resolve())
+        interactive = "-gf-" not in run
+    else:
+        seed = new_seed(ROOT / "runs")
+        text = config_text(deck, seed, interactive, OUT.resolve())
     cfg = OUT / "configs" / f"{stamp}.toml"
-    cfg.write_text(config_text(deck, seed, interactive, OUT.resolve()), encoding="utf-8")
-    (OUT / "configs" / f"{stamp}.json").write_text(json.dumps({"seed": seed, "deck": deck, "interactive": interactive}), encoding="utf-8")
+    cfg.write_text(text, encoding="utf-8")
+    (OUT / "configs" / f"{stamp}.json").write_text(json.dumps({"seed": seed, "deck": deck, "interactive": interactive, "deal_of": run}), encoding="utf-8")
     before, notes = set(games()), OUT / "configs" / f"{stamp}-notes.jsonl"
-    print("A new deal. Type a remark here at any time and press Enter: it is kept with the time and shows up in the review.\n", flush=True)
+    print(("A recorded deal, you in the seat of " + deck if run else "A new deal") + ". Type a remark here at any time and press Enter: it is kept with the time and shows up in the review.\n", flush=True)
     threading.Thread(target=take_notes, args=(notes, sys.stdin), daemon=True).start()
     os.environ.setdefault("COMMANDER_LAB_PORT_BASE", "33171")
     code = lab(["play", "--config", str(cfg)]) or 0
@@ -218,12 +244,17 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("play")
     p.add_argument("deck", choices=DECKS)
     p.add_argument("--interactive", action="store_true")
+    p = sub.add_parser("deal")
+    p.add_argument("run")
+    p.add_argument("deck")
     p = sub.add_parser("review")
     p.add_argument("game", nargs="?")
     sub.add_parser("list")
     a = ap.parse_args(argv)
     if a.cmd == "play":
         return play(a.deck, a.interactive)
+    if a.cmd == "deal":
+        return play(a.deck.lower(), True, a.run)
     if a.cmd == "list":
         for g in games():
             j = json.loads((g / "game.json").read_text(encoding="utf-8"))
