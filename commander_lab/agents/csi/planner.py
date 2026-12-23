@@ -37,7 +37,7 @@ def _rock_in_hand(name: str) -> int:
 from . import kinnan as kn
 from .model import (replace, discards, pending, random_discard, cast_from_command, parse, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
-from .bf_model import actions, apply, may_win
+from .bf_model import actions, apply, in_reach, may_win
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
     "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
@@ -105,6 +105,8 @@ class SearchResult:
     risk: float = 0.0
     nodes: int = 0
     exhausted: bool = False
+    wide: int = 0            # of the nodes, those of the second search, without the cheap gate
+    partial: bool = False    # the second search was due and had no nodes left
     fail_next: float = 0.0
     length: int = 0          # steps including a pile's proven continuation (tr-r05 g01-3222: a two-step Gifts pile
                              # whose worst split needs four more casts beat the three-step Oracle + Tainted Pact in hand)
@@ -165,7 +167,7 @@ class _Chances:
             if self.left <= 0:
                 return 0.0
             out = search_win(s, self.catalogue, replace(self.p, depth=depth), min(DISCARD_LOOK, self.left), self.rel, self.memo,
-                             look=False, deep=False)
+                             look=False, deep=False, wide=0)
             self.left -= out.nodes
             self.nodes += out.nodes
             r = self.memo[k] = 1.0 - out.risk if out.won else 0.0
@@ -204,16 +206,36 @@ class _Chances:
         return apply(s, a, self.catalogue) if a in actions(s, self.catalogue, self.rel) else None
 
 
-def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
-               relevant: set[str] | None = None, memo: dict | None = None, look: bool = True, deep: bool = True) -> SearchResult:
+# nodes each allowance may spend on second searches (`search_win`), beside its own: for a win this turn (True), for the next
+# turn's, asked for every card we might draw (False)
+WIDE_NODES = {True: 5000, False: 1000}
+
+
+def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, relevant: set[str] | None = None,
+               memo: dict | None = None, look: bool = True, deep: bool = True, wide: int | None = None) -> SearchResult:
+    """A winning sequence this turn. First with the cheap gate (`may_win`) at every step, which finds the usual lines in few nodes;
+    when that finds none and the pieces are in reach all the same (`in_reach`: a tutor cast again from the graveyard, a piece
+    Beseech the Mirror casts free), once more without it, for what is left of the budget, at most ``wide`` nodes."""
+    budget = p.budget if budget is None else budget
+    first = _search(s, catalogue, p, budget, relevant, memo, look, deep)
+    left = budget - first.nodes if wide is None else min(wide, budget - first.nodes)
+    if first.won or s.deck or left <= 1 or not in_reach(s, catalogue):
+        return first
+    out = _search(s, catalogue, p, left, relevant, memo, look, deep, gated=False)
+    out.wide = out.nodes
+    out.nodes += first.nodes
+    return out
+
+
+def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str] | None = None, memo: dict | None = None,
+            look: bool = True, deep: bool = True, gated: bool = True) -> SearchResult:
     """Depth-first search for a winning sequence this turn; the safest (lowest risk), then shortest, wins. ``look``: once the
     Station loop is a sure win, search a little further for a shorter one.
     ``deep``: after a random discard, look for another win than the line's own.
     Bounded by depth and node budget; repeated states are skipped (no cycles)."""
-    budget = p.budget if budget is None else budget
     if s.deck == "kinnan" and not s.won:
         s = kn.check_win_cached(s, catalogue)   # an engine and outlet already in place
-    if not may_win(s, catalogue):
+    if gated and not may_win(s, catalogue):
         return SearchResult(nodes=1)
     rel = relevant if relevant is not None else _tutor_relevance(s, catalogue)
     best = SearchResult()
@@ -229,7 +251,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
         if nodes >= budget or found and nodes >= found + LOOP_LOOK:
             return
         nodes += 1
-        if not st.won and depth < p.depth and not may_win(st, catalogue):
+        if gated and not st.won and depth < p.depth and not may_win(st, catalogue):
             return
         if st.won:
             n = len(path) + tails.get(id(st), 0)
@@ -266,7 +288,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                 # next decision plays the split the opponent chose (research note 1). The likeliest failing split
                 # (the opponent's static ranking) first, and a few piles per position: each costs searches
                 splits = [replace(x, at_risk="") for x in pile_splits(st, a, nxt)]
-                if not all(may_win(x, catalogue) for x in splits):
+                if not all((may_win if gated else in_reach)(x, catalogue) for x in splits):
                     continue
                 proved += 1
                 splits.sort(key=lambda x: sum(_piece_rank(c, st) for c in x.hand if c in a.extra))
@@ -275,11 +297,11 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                     if nodes >= budget:
                         worst = None
                         break
-                    mk = ("pile", x.key(), x.library_size // 10, depth)
+                    mk = ("pile", x.key(), x.library_size // 10, depth, gated)
                     sub_r = memo.get(mk) if memo is not None else None
                     if sub_r is None:
                         sub_r = search_win(x, catalogue, replace(p, depth=depth - 1),
-                                           min(200, max(1, budget - nodes)), rel, memo, look=False, deep=False)
+                                           min(200, max(1, budget - nodes)), rel, memo, look=False, deep=False, wide=None if not gated else 0)
                         nodes += sub_r.nodes
                         if memo is not None:
                             memo[mk] = sub_r
@@ -308,9 +330,38 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None,
                 return
 
     dfs(s, (), p.depth)
+    if best.won and best.risk > s.risk and not s.deck and not now and not any(random_discard(a) or a.target == "pile" for a in best.acts):
+        acts = _chance_first(s, best.acts, best.risk, catalogue, rel)
+        best.acts, best.sequence = acts, tuple(a.label() for a in acts)
     best.nodes = nodes + chances.nodes
     best.exhausted = nodes >= budget
     return best
+
+
+def _chance_first(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any, rel: set[str]) -> tuple[Act, ...]:
+    """`acts` with the step that may fail as early as it can be played: what does not depend on it is still in hand if it fails
+    (Demonic Consultation for Lion's Eye Diamond before Underworld Breach, not after it)."""
+    st = s
+    for i, a in enumerate(acts):
+        nxt = apply(st, a, catalogue)
+        if nxt is None or nxt.won:
+            return acts
+        if nxt.risk > st.risk:
+            break
+        st = nxt
+    else:
+        return acts
+    for j in range(i):
+        new = (*acts[:j], acts[i], *acts[j:i], *acts[i + 1:])
+        st = s
+        for a in new:
+            # (a card a later step finds cannot come before it)
+            st = apply(st, a, catalogue) if a in actions(st, catalogue, rel) else None
+            if st is None or st.won:
+                break
+        if st is not None and st.won and st.risk <= risk:
+            return new
+    return acts
 
 
 def _ordered(acts: list[Act], s: AState) -> list[Act]:
@@ -379,6 +430,7 @@ class Valuer:
         self.nodes = 0
         self.mark = 0                  # nodes at the start of the current allowance (evaluations, then actions)
         self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
+        self.wide = dict(WIDE_NODES)   # nodes left for second searches, without the cheap gate
         self.exhausted = 0             # searches cut short by the decision budget
         self.late_cuts = 0             # of those, cut by wall time alone (the node budget not yet spent)
         self.t0 = time.perf_counter()
@@ -389,6 +441,7 @@ class Valuer:
         allowance, after the card evaluations)."""
         self.mark = self.nodes
         self.strict = whole
+        self.wide = dict(WIDE_NODES)
         if whole:
             self.t_mark = time.perf_counter()
 
@@ -402,7 +455,7 @@ class Valuer:
     def win(self, s: AState, budget: int | None = None) -> SearchResult:
         k = ("w", s.key(), s.library_size // 10, budget, s.risk, pending(s))
         r = self.cache.get(k)
-        if r is None:
+        if r is None or r.partial and self.wide[budget is None] > 0:
             used = self.nodes - self.mark
             # while the cards are evaluated a win-now search also stops at one allowance (csi-dev40c g04: with
             # stacked Necropotence activations each priority took 5-9 s, evaluations searching up to four)
@@ -415,19 +468,26 @@ class Valuer:
                 self.exhausted += 1
                 if used <= self.p.decision_nodes and used <= cap:
                     self.late_cuts += 1
-                r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget), memo=self.cache)
+                r = search_win(s, self.catalogue, self.p, min(budget or self.p.budget, self.p.spent_budget), memo=self.cache, wide=0)
                 self.nodes += r.nodes
                 return r
             if self.strict:
                 # an evaluation's search ends with the allowance (not cached: a later search may go deeper)
                 left = max(self.p.spent_budget, cap - used)
                 if left < (budget or self.p.budget):
-                    r = search_win(s, self.catalogue, self.p, left, memo=self.cache)
-                    self.nodes += r.nodes
+                    r = self._search(s, left)
                     return r
-            r = search_win(s, self.catalogue, self.p, budget, memo=self.cache)
-            self.nodes += r.nodes
+            r = self._search(s, budget)
             self.cache[k] = r
+        return r
+
+    def _search(self, s: AState, budget: int | None) -> SearchResult:
+        """A search, its second pass (without the cheap gate) paid from an allowance of its own: the lines found before are
+        found as before, with as many nodes left for the next."""
+        r = search_win(s, self.catalogue, self.p, budget, memo=self.cache, wide=max(0, self.wide[budget is None]))
+        r.partial = not r.won and self.wide[budget is None] <= 0 and in_reach(s, self.catalogue)
+        self.nodes += r.nodes - r.wide
+        self.wide[budget is None] -= r.wide
         return r
 
     def p_next(self, s: AState) -> tuple[float, dict[str, Any]]:

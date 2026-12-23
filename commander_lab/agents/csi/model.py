@@ -1226,14 +1226,17 @@ BARGAIN_ENCHANTMENTS = ("Smothering Tithe",)
 
 
 def bargain_victim(s: AState, allowed: frozenset[str] | None = None) -> str | None:
-    """The permanent Beseech the Mirror's bargain sacrifices: a token, else a tapped mana artifact (spent this turn),
-    else an expendable enchantment, else an untapped mana artifact. Never a piece of a route (Underworld Breach)."""
+    """The permanent Beseech the Mirror's bargain sacrifices, what the rest of the turn misses least first: a token that makes no
+    mana, a mana artifact already tapped (Beseech's mana is paid before the sacrifice), an expendable enchantment, and only then what
+    can still pay for something: a Treasure (tr-r12 fresh-05: the second Treasure was Demonic Consultation's {B}, and the tapped
+    Mox Diamond the bargain), an untapped mana artifact. Never a piece of a route (Underworld Breach)."""
     names = [n for n in sorted(s.battlefield) if allowed is None or n in allowed]
-    tapped = {x.name for x in s.tapped}
+    tapped, ready = {x.name for x in s.tapped}, {x.name for x in s.sources}
     tiers = (
-        [n for n in names if n.endswith("Token")],
+        [n for n in names if n.endswith("Token") and n not in ready],
         [n for n in names if n in BARGAIN and n in tapped],
         [n for n in names if n in BARGAIN_ENCHANTMENTS],
+        [n for n in names if n.endswith("Token")],
         [n for n in names if n in BARGAIN],
     )
     return next((t[0] for t in tiers if t), None)
@@ -1247,7 +1250,7 @@ def cast_preference(s: AState, a: Act, catalogue: Any) -> frozenset[str]:
     if a.card != "Beseech the Mirror" or "free" not in a.extra or "Mox Opal" not in s.battlefield \
             or not any(x.name == "Mox Opal" for x in s.sources):
         return frozenset()
-    v = bargain_victim(s)
+    v = bargain_victim(replace(s, tapped=s.tapped + s.sources))     # Beseech's mana is paid before the sacrifice
     if v is None or v not in BARGAIN or card_cost(a.target, catalogue).total > 4 or s.artifacts - 1 >= 3:
         return frozenset()
     return frozenset({"Mox Opal"})

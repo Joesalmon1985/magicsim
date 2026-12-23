@@ -12,13 +12,15 @@ the Oracle in hand or graveyard before the first mill, the executor (competitive
 from __future__ import annotations
 
 from dataclasses import replace as _dc_replace
+from functools import lru_cache
 from itertools import combinations, zip_longest
 from typing import Any, Iterator
 
+from .castable import ways
 from .knowledge import knowledge
 from . import bf_station, model
-from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM,
-                    STATION, ANY, Act, AState, Src, max_mana, parse, pay, pile_splits, replace, tutor_can_find)
+from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
+                    STATION, ANY, Act, AState, Src, card_cost, max_mana, parse, pay, pile_splits, replace, tutor_can_find)
 
 PETAL = "Lotus Petal"
 OPAL = "Mox Opal"
@@ -123,7 +125,7 @@ def _escaped_tutors(s: AState, catalogue: Any, relevant: set[str] | None, have: 
                and "sacrifice" not in k.params]
     if not to_hand:
         return []
-    t = min(to_hand, key=lambda g: (model.card_cost(g, catalogue).total, knowledge(g).params["kind"] != "direct", g))
+    t = min(to_hand, key=lambda g: (card_cost(g, catalogue).total, knowledge(g).params["kind"] != "direct", g))
     old = {(a.card, a.target) for a in have if a.kind == "escape"}
     return [Act("escape", t, c) for c in (ORACLE, CONSULT, PACT, LED, FREEZE, STATION)
             if c in s.library and c not in s.hand and (relevant is None or c in relevant) and (t, c) not in old
@@ -252,7 +254,8 @@ def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None
 
 def may_win(s: AState, catalogue: Any) -> bool:
     """The model's cheap necessary condition, and two it leaves out: the Breach loop whose Oracle is still in the library,
-    and the Station route one tutor away (the model wants Underworld Breach and Grinding Station in hand already)."""
+    and the Station route one tutor away (the model wants Underworld Breach and Grinding Station in hand already). Both are cheap and can say no to a turn that
+    wins; a search they leave empty is asked again with `in_reach` (planner.search_win)."""
     if model.may_win(s, catalogue):
         return True
     if s.deck or ORACLE in s.exile or ORACLE in s.battlefield:
@@ -276,5 +279,119 @@ def may_win(s: AState, catalogue: Any) -> bool:
     return mana >= breach + (0 if STATION in s.battlefield else 2) and \
         near((*pieces, STATION), any(a in reach for a in LOOP_ARTIFACTS))
 
+# the finishes, as (pieces, mana to cast those not yet in play, whether Underworld Breach has to be there)
+FINISHES = (((ORACLE, CONSULT), 3, False), ((ORACLE, PACT), 4, False), (("Ad Nauseam",), 5, False), ((LED, FREEZE), 0, True),
+            (("Lotus Petal", FREEZE), 0, True), ((STATION,), 2, True))
+TUTORED_MANA = {"Lion's Eye Diamond": 3, "Culling the Weak": 3, "Dark Ritual": 2, "Mana Vault": 2, "Cabal Ritual": 3, "Lotus Petal": 1,
+                "Sol Ring": 1, "Rite of Flame": 1}          # what the search may fetch or escape for mana, its own cost taken off
+TOP = "Borne Upon a Wind"                                   # draws the card a tutor put on top, this turn
+UNLIMITED = 99
+IN_PLAY = frozenset({ORACLE, STATION, BREACH, *TUTORED_MANA, *(c for f in FINISHES for c in f[0])})
 
-__all__ = ["actions", "apply", "led_loop", "may_win", "packages", "piles", "resolve_stack", "splits", "station_ready"]
+
+def tutors_at_hand(hand: tuple[str, ...], graveyard: frozenset[str], catalogue: Any, breach: bool) -> dict[str, tuple[int, int]]:
+    """Every tutor we could cast this turn from where it lies: {name: (mana, times)}. In hand once; in the graveyard by its own words
+    or, with Underworld Breach, for three other cards each time (castable.py). A cast tutor is in the graveyard afterwards, so with
+    Breach one in hand is cast again too."""
+    out: dict[str, tuple[int, int]] = {}
+    size, held = len(graveyard), (BREACH,) if breach else ()
+    for n in dict.fromkeys((*hand, *graveyard)):
+        k = knowledge(n)
+        if k is None or not (k.fx in ("tutor", "pile_tutor") or n in (CONSULT, PACT) and n in hand):
+            continue
+        cost = card_cost(n, catalogue).total
+        if k.params.get("kind") == "top":
+            if TOP not in hand:
+                continue
+            cost += 2
+        if n in hand:
+            out[n] = (cost, 1 + (size // 3 if breach else 0))
+        elif w := [x for x in ways(n, catalogue, held) if x.exile < size]:
+            out[n] = (cost, max(1, size // 3) if any(x.kind == "escape" for x in w) else 1)
+    return out
+
+
+def _finds(tutor: str, card: str, library: frozenset[str], catalogue: Any) -> bool:
+    """What `actions` lets this tutor find: Tainted Pact stops at Thassa's Oracle, Demonic Consultation names a card once the
+    Oracle has left the library."""
+    if tutor == PACT:
+        return card == ORACLE
+    if tutor == CONSULT:
+        return card in NAMED and ORACLE not in library
+    return tutor_can_find(tutor, card, catalogue)
+
+
+def in_reach(s: AState, catalogue: Any) -> bool:
+    """A necessary condition for a win this turn: whether the pieces of some finish could all be cast, counted generously
+    (`mana_short_of`). It may say yes to a turn that does not win and never no to one that does (scripts/bf_gate_check.py)."""
+    if may_win(s, catalogue):
+        return True
+    if s.deck or ORACLE in s.exile:
+        return False
+    need = mana_short_of(s.hand, s.graveyard, s.library, s.battlefield & IN_PLAY, s.breach, s.oracle_trigger, _Same(catalogue))
+    return need < UNLIMITED and max_mana(s, catalogue) >= need
+
+
+class _Same:
+    """A catalogue as a cache key: the same object is the same catalogue."""
+    __slots__ = ("it",)
+
+    def __init__(self, it: Any) -> None:
+        self.it = it
+
+    def __hash__(self) -> int:
+        return id(self.it)
+
+    def __eq__(self, other: Any) -> bool:
+        return isinstance(other, _Same) and self.it is other.it
+
+
+@lru_cache(maxsize=20000)
+def mana_short_of(hand: tuple[str, ...], gy: frozenset[str], library: frozenset[str], play: frozenset[str], in_play: bool, trigger: bool,
+                  cat: _Same) -> int:
+    """The least mana (as `max_mana` counts it) with which some finish could be cast: a piece in hand, in play, or castable from the
+    graveyard; a missing one for a tutor, as often as tutors can be cast; every source as if it paid any colour, less what tutors and
+    escapes could still add. A piece Beseech the Mirror casts free costs only the Beseech. UNLIMITED when none could."""
+    catalogue = cat.it
+    best = UNLIMITED
+    back = frozenset(RECLAIM_TARGETS) if RECLAIM in hand or RECLAIM in gy else frozenset()      # what it returns to play for {2}{W}
+    for breach in (False, True):
+        if breach and not (in_play or BREACH in hand or BREACH in library or BREACH in gy & back):
+            continue
+        tutors = tutors_at_hand(hand, gy, catalogue, breach)
+        near = play | set(hand) | (gy if breach else frozenset())
+        here = near | (gy & back)
+        more = 2 if "Cabal Ritual" in hand else 0
+        if breach:
+            more += len(gy) // 3 * max((v for c, v in TUTORED_MANA.items() if c in here), default=0)
+        need_breach = breach and not in_play
+        # each cast of a tutor: (its mana, what a mana card it finds would add, the tutor)
+        casts = [(c, max(0, max((v for m, v in TUTORED_MANA.items() if m in library and _finds(t, m, library, catalogue)), default=0) - c), t)
+                 for t, (c, n) in tutors.items() for _ in range(min(n, 4))]
+        for pieces, cost, wants in FINISHES:
+            if wants and not breach:
+                continue
+            if ORACLE in pieces and (trigger or ORACLE in play):
+                pieces, cost = pieces[1:], cost - 2
+            if STATION in pieces and STATION in play:
+                cost = 0
+            missing = [c for c in pieces if c not in here] + ([BREACH] if need_breach and BREACH not in here else [])
+            finders = {t: [c for c in missing if _finds(t, c, library, catalogue)] for t in tutors if t not in pieces}
+            if any(c not in library or not any(c in f for f in finders.values()) for c in missing):
+                continue
+            pile = any(finders[t] and (knowledge(t).fx == "pile_tutor" or knowledge(t).params.get("kind") == "pile") for t in finders)
+            n = max(1, len(missing) - 2) if missing and pile else len(missing)
+            # a cast that finds a piece costs its mana, and the mana it could have found instead
+            for_pieces = sorted(c + v for c, v, t in casts if finders.get(t))
+            if n > len(for_pieces):
+                continue
+            free = max((m for c in missing if (m := card_cost(c, catalogue).total) <= 4), default=0) \
+                if "Beseech the Mirror" in tutors else 0
+            returned = [c for c in (*pieces, *((BREACH,) if need_breach else ())) if c in here and c not in (near if c != BREACH else hand)]
+            if returned:                                            # one piece comes back for three mana, not for its own cost
+                cost += 3 - max(card_cost(c, catalogue).total for c in returned)
+            best = min(best, cost + (2 if need_breach else 0) + sum(for_pieces[:n]) - free - more - sum(v for _c, v, _t in casts))
+    return best
+
+
+__all__ = ["actions", "apply", "in_reach", "led_loop", "may_win", "packages", "piles", "resolve_stack", "splits", "station_ready"]

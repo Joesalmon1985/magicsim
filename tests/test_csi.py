@@ -177,9 +177,10 @@ def _g01(key: str):
 def test_nothing_at_sorcery_speed_while_the_oracle_trigger_waits():
     # csi-dev10b g01 round 6: the 'verified win' cast Beseech the Mirror -> Thassa's Oracle (free), then Mox Diamond
     # for the black mana, with the Oracle trigger on the stack; Demonic Consultation was never castable
+    # with the Mox cast first it does win: the Mox is the black mana, Arcane Signet, tapped for Beseech, the bargain
     r, req = _g01("135")
     d = csi_agent().decide(req)
-    assert "verified win" not in d.rationale, d.rationale
+    assert _pick(r, d) == "Mox Diamond" and "verified win" in d.rationale, d.rationale
     # csi-dev10b g04 round 5: cast Oracle, then play Bloodstained Mire for Consultation's black: the land drop is
     # not available with the trigger on the stack. The land first, then Oracle, then Consultation
     r, req = _row("csi-dev10b-g04.json", "69")
