@@ -65,6 +65,7 @@ class Hate:
     no_attack: bool = False             # an attack tax or ban on us
     spell_tax: int = 0
     noncreature_tax: int = 0
+    cast_asks: tuple = ()               # (mana, noncreature spells alone) asked for each spell we cast, or its owner draws (Rhystic Study)
     free_off: bool = False              # a spell no mana was spent on is countered (Lavinia, Vexing Bauble)
     unknown: str = ""                   # a restriction this reader does not model
 
@@ -115,6 +116,8 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
                     h.draw_pain += int(m.group(1) or m.group(2))
                 elif "whenever an opponent draws a card" in low and re.search(r"pays? \{2\}", low):
                     h.draw_tax += 1
+                elif (m := re.search(r"whenever an opponent casts (?:a|their first)( noncreature)? spell[^.]* unless that player pays \{(\d+)\}", low)):
+                    h.cast_asks += ((int(m.group(2)), bool(m.group(1))),)
                 elif re.search(r"creature cards in graveyards and libraries can't enter|"
                                r"nontoken creature would enter .*wasn't cast", low):
                     h.cage = True
@@ -466,6 +469,12 @@ def engines(pos: Pos) -> list[tuple[int, Perm, M.Rock]]:
         if n > 0:
             out.append((n, p, r))
     return sorted(out, key=lambda t: (-t[0], t[1].tapped, str(t[1].id)))
+
+
+def cast_asks(pos: Pos, name: str) -> int:
+    """What the opponents' permanents ask us to pay when we cast this, their owner drawing a card if we do not."""
+    creature = "Creature" in (pos.card(name).get("types") or [])
+    return sum(n for n, noncreature in pos.hate.cast_asks if not (noncreature and creature))
 
 
 def tap_yield(pos: Pos, name: str) -> int:

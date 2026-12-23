@@ -91,3 +91,42 @@ def test_it_needs_its_green_and_something_that_draws():
     q.bf = [x for x in q.bf if x.name not in (THRASIOS, KINNAN)]
     q._src = None
     assert W._again(q) == []
+
+
+# ---- a loop keeps what its next turn costs -------------------------------------------------------------------------------
+
+def test_a_draw_does_not_take_what_the_loop_casts_next():
+    (name, d), = replayed("draw-or-cast")
+    assert name == "Fellwar Stone" and d.params["mana_plan"] == "GREEN,GREEN"
+
+
+def test_the_engine_untaps_before_a_spell_that_is_taxed_and_the_tax_leaves_the_untap():
+    got = replayed("tax-asked")
+    assert got[0][0] == BASALT                      # the untap, not Phyrexian Metamorph with nothing left over
+    assert got[-1][0] == "no"                       # {1} for Rhystic Study would leave two of the untap's three
+
+
+def test_the_tax_is_read_from_the_card():
+    p = board([KINNAN, BASALT], ["Phyrexian Metamorph", "Sol Ring"], theirs=[STUDY], goldfish=False)
+    assert W.cast_asks(p, "Sol Ring") == 1
+    assert W.cast_asks(board([KINNAN, BASALT], ["Sol Ring"], goldfish=False), "Sol Ring") == 0
+    p.hate.cast_asks = ((4, True),)                 # a tax on noncreature spells alone
+    assert W.cast_asks(p, "Sol Ring") == 4 and W.cast_asks(p, KINNAN) == 0
+
+
+@pytest.mark.parametrize("pool,tapped,goldfish,want", [
+    (4, True, False, "yes"), (3, True, False, "no"), (1, False, False, "yes"), (0, False, False, "no"), (9, True, True, "no")])
+def test_the_tax_is_paid_from_what_the_engine_does_not_need(pool, tapped, goldfish, want):
+    p = board([KINNAN, BASALT, "Island"], [], tapped=[BASALT] if tapped else [], pool={"C": pool}, goldfish=goldfish, theirs=[STUDY])
+    ctx = SimpleNamespace(kind="ask", choices=[], req=SimpleNamespace(message="Pay {1}?"))
+    got = E.answer(ctx, E.Act({}, "", W.Step("cast", "Sol Ring")), p, [])
+    assert got[0]["choice"] == want
+
+
+def test_what_is_kept_has_a_colour_only_in_a_loop_of_rocks():
+    p = board([KINNAN, BASALT], [], pool={"G": 4, "C": 0})
+    p.rock = "bounce"
+    assert E._pool_pay(p, 4, [], (), 2).need > 0                    # all four would go: the loop turns first
+    assert E._pool_pay(p, 2, [], (), 2).need == 0
+    p.rock = "x"
+    assert E._pool_pay(p, 4, [], (), 2).need == 0                   # an untap of generic mana is counted in colourless as before

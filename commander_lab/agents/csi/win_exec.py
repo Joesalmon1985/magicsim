@@ -126,7 +126,8 @@ def live_pay(pos: W.Pos, cost: str, x: int = 0, step: W.Step | None = None, rese
 
 def _pool_pay(pos: W.Pos, generic: int, pips: list, loop: tuple, reserve: int) -> LivePay:
     """A cost paid from the pool alone while two rocks return each other: each pip by its colour, the rest by what is left.
-    ``reserve`` stays colourless (the next untap of a tapped engine)."""
+    ``reserve`` stays: colourless for the next untap of a tapped engine; for the loop's own next cast whatever colour is left (tr-r14 ia-fresh-03: a draw took all four
+    green of Fellwar Stone and Mox Opal, and nothing cast the Stone again)."""
     left = Counter({c: n for c, n in pos.pool.items() if n > 0})
     words, short = [], ""
     for p in sorted(pips, key=len):
@@ -137,12 +138,17 @@ def _pool_pay(pos: W.Pos, generic: int, pips: list, loop: tuple, reserve: int) -
         left[have] -= 1
         words.append(R.POOL_WORDS[have])
     spare = Counter(left)
-    spare["C"] = max(0, spare["C"] - reserve)
+    for c in ("C", *(sorted("WUBRG", key=lambda c: -spare[c]) if pos.rock == "bounce" else ())):
+        k = min(reserve, spare[c])
+        spare[c] -= k
+        reserve -= k
     for c in ("C", *sorted("WUBRG", key=lambda c: -spare[c])):
         k = min(generic, spare[c])
         words += [R.POOL_WORDS[c]] * k
         generic -= k
-    need = max(1, pos.pool.get("C", 0) + generic) if generic or short else 0
+    if pos.rock != "bounce":
+        reserve = 0
+    need = max(1, pos.pool.get("C", 0) + generic) if generic or short or reserve else 0
     return LivePay(",".join(words), need, [], short, True)
 
 
@@ -370,9 +376,15 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         return None, f"{step.label()}: its coloured cost cannot be paid"
     if step.kind == "draw" and not q.goldfish:
         pay.need += 2 * q.hate.draw_tax         # Smothering Tithe's tax is paid, so the table gets no mana to answer with
+    elif kind in ("cast", "copy", "drawx") and pay.need and not pay.mixed and not q.goldfish:
+        pay.need += W.cast_asks(q, step.name)   # Rhystic Study's as well, on top of what the engine keeps for its next untap
     if pay.mixed and pay.need and (pay.short or q.rock == "bounce"):
         a = _pair_tick(ctx, q, pay.short or "G")
-        return (a, "") if a is not None else (None, "the rock loop cannot be turned over")
+        if a is not None:
+            return a, ""
+        pay = live_pay(q, step.cost, x, step) if keep else pay      # it has stopped: the pool may still pay for this step
+        if pay is None or pay.need:
+            return None, "the rock loop cannot be turned over"
     if q.pool.get("C", 0) < pay.need:
         a = tick(ctx, q, pay.need, first)
         return (a, "") if a is not None else (None, "the engine cannot be turned over")
@@ -397,6 +409,14 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
 
 def _used(step: W.Step) -> frozenset:
     return frozenset(step.pay.used) if step.pay is not None else frozenset()
+
+
+def _turns_over(pos: W.Pos) -> int:
+    """What a running engine needs in the pool to go on: the untap of a rock already tapped, the next cast of a loop."""
+    got = W.engines(pos)
+    if got:
+        return 0 if any(not p.tapped for _n, p, _r in got) else min(r.untap for _n, _p, r in got)
+    return _next_cast(pos)
 
 
 def _next_cast(pos: W.Pos) -> int:
@@ -594,7 +614,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         if re.match(r"pay \{(\d+)\}", low):
             n = int(re.match(r"pay \{(\d+)\}", low).group(1))
             # an inert table's Treasures answer nothing, and paying doubles the length of the draw
-            yes = pos.pool.get("C", 0) >= n and not pos.goldfish
+            # and what turns the engine over next is not for it (tr-r14 ia-seen-03: Rhystic Study's {1} left two for Basalt Monolith)
+            yes = pos.pool.get("C", 0) >= n + _turns_over(pos) and not pos.goldfish
             return {"choice": "yes" if yes else "no"}, f"tax {{{n}}} {'paid from the engine' if yes else 'declined'}"
         if "pay {x}" in low and step is not None and step.give:
             n = re.search(r"\{(\d+)\}$", step.cost)          # the last part of its cost is the difference (_tutor_moves)
