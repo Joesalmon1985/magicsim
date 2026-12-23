@@ -41,7 +41,7 @@ the end, not how often the deck wins: `adn-l1` and `reversal-adn` depend on what
 | Birgi | {R} for each spell after her | `birgi`: won on own turn 1 |
 | Flashback | a binned partner cast again at its own cost | `flashback`: won on own turn 1 |
 | Mystical Tutor (Vampiric Tutor, Imperial Seal), then Gitaxian Probe or Borne Upon a Wind | the card on top is drawn this turn | `mystical-probe`: won on own turn 1 |
-| Dramatic Reversal | untaps Mana Vault, Grim Monolith and the other rocks | `reversal-adn`: won on own turn 1 |
+| Dramatic Reversal | untaps Mana Vault, Grim Monolith and the other rocks | `reversal-adn`: won on own turn 1 or 2, by the library dealt |
 | Beseech the Mirror, bargained | Blue Farm's rules; the card found is cast free up to mana value 4 | none for this deck |
 
 **Positions that must not lose or must adapt:** `low-life-fetch` (one life: a fetch land would be the last of it) and `low-life-probe`
