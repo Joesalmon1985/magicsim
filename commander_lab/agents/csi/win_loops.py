@@ -473,6 +473,7 @@ class Sim:
         self.made = 0
         self.plain = False                  # no more searches that only speed the engine up
         self.saving = False                 # colours for such a search are being put together
+        self.asked = False                  # a colour for ``enrich`` itself is being looked for
         self.busy: frozenset = frozenset()  # permanents the engine needs untapped: no mana from them
         self.acts: list = []
         self.sigs: list = []
@@ -1070,6 +1071,8 @@ class Sim:
             res = s.reserve(o)
             if any(s.tap(t, res, 0) for t in s.b.tappers if s.ready(t)):
                 continue
+            if s.painful(i, o) and s.enrich(res):
+                continue
             if not o.tap or i not in s.tapped:
                 if not s.use(i, o, res) and not s.colour(R.parse(o.cost), res, i):
                     return None
@@ -1102,7 +1105,7 @@ class Sim:
             if more is not None:
                 return self.blink(pair[0], pair[1], more.id, res, more.src.cost)
             if not srcs:
-                return self.enrich(p, res)
+                return self.enrich(res)
             s = min(srcs, key=lambda s: (s.life, len(s.colours), s.name))
             if not self.blink(pair[0], pair[1], s.group, res):
                 return False
@@ -1110,14 +1113,25 @@ class Sim:
             return True
         return False
 
-    def enrich(self, p: frozenset, res: Counter) -> bool:
-        """The engine makes mana without end but not this colour, and any mana pays the searcher: she finds haste, then a
-        legend that taps for every colour, and that one takes the engine's untaps when a colour is wanted."""
-        if not (self.b.wild and self.b.search):
+    def painful(self, i: str, o: M.Outlet) -> bool:
+        """The colours of the uses still to come cost more life than we have: every tap of a painful land is one
+        (tr-r15b ia-fresh-02: Starting Town was to give the {B}{R} of 26 activations at 32 life)."""
+        each = 0
+        for p in R.parse(o.cost).pips:
+            free = any(t.src.life == 0 and any(p & u for u in t.src.units) and t.id not in self.sick for t in self.b.tappers)
+            each += 0 if free else min((s.life for s in self.b.ones if s.colours & p and not s.sac and s.entry not in ("crew", "grave") and s.group != i
+                                        and s.group not in self.sick), default=0)
+        return each > 0 and self.life - each * self.uses(o) <= LIFE_FLOOR
+
+    def enrich(self, res: Counter) -> bool:
+        """The engine makes mana without end but not a colour the kill asks for, or only for life we do not have: the searcher
+        finds haste (or we cast it), then a legend that taps for every colour, and that one takes the engine's untaps when a
+        colour is wanted."""
+        if not self.b.search or self.asked:
             return False
         if not self.b.haste:
             m = self.find("haste")
-            return bool(m and m.how == "search" and self.get(m, res))
+            return bool(m and m.how in (("search",) if self.b.wild else ("search", "cast")) and self.paid(m, res))
         key = ("rich", len(self.lib))
         if key not in self.b.memo:
             self.b.memo[key] = ""
@@ -1130,7 +1144,18 @@ class Sim:
                         self.b.memo[key] = n
                         break
         n = self.b.memo[key]
-        return bool(n) and self.get(Piece("several", "search", n, self.b.search[1], True), res)
+        return bool(n) and self.paid(Piece("several", "search", n, self.b.search[1], True), res)
+
+    def paid(self, m: Piece, res: Counter) -> bool:
+        """``m`` enters, or one step is made towards a colour it costs."""
+        if self.get(m, res):
+            return True
+        if self.b.wild:
+            return False
+        self.asked = True                       # what gives the colours is not itself looked for with them
+        got = self.colour(m.cost, res)
+        self.asked = False
+        return got
 
     # -- growing
     def grow(self) -> bool:
@@ -1167,6 +1192,8 @@ class Sim:
             return True
         if t.id in self.sick:
             return False
+        if not self.b.wild and self.mana >= 25 and o is not None and self.painful(_i, o) and self.enrich(res):
+            return True                                 # the kill waits for it, and it makes more than what we have
         if t.id not in self.tapped:                     # untapped, and its own cost has no colour to pay it
             return self.colour(t.src.cost, res)
         if n and self.mana >= 5 + who[1].total + t.src.cost.total and self.faster(n, t, res):

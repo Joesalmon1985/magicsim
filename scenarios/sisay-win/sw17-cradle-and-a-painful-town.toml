@@ -1,0 +1,11 @@
+line = "win_loops"
+level = 1
+expect = "win"
+own_turns = 1
+note = "The engine makes green alone and the only black and red cost a life each (Starting Town): haste and Selvala come first (tr-r15b ia-fresh-02)"
+
+[position.Sisay]
+life = 32
+hand = ["Deflecting Swat", "Samut, Hazoret's Champion"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Lotho, Corrupt Shirriff", "Gaea's Cradle", "Savannah", "Starting Town", "Tropical Island"]
+tapped = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Lotho, Corrupt Shirriff", "Savannah", "Starting Town"]

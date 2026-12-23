@@ -217,3 +217,28 @@ def test_a_source_of_one_colour_at_a_time_makes_the_colour_that_is_missing():
     (Kinnan). The colours for the search and the outlet are made one after another; before, green was picked on a tie."""
     why = _ask(ROWS["sisay-cradle-vitality:si2-087"], 1)
     assert "[win] committed" in why and "(33 times " in why, why
+
+
+def test_colours_that_would_cost_the_last_life_come_from_a_legend_instead():
+    """tr-r15b ia-fresh-02 rows 157 and 223: Gaea's Cradle, Emiel and Derevi made green without end, and the {B}{R} of every
+    activation was to come from Starting Town, a life each: "does not kill"."""
+    path = ROOT / "scenarios" / "sisay-win" / "sw17-cradle-and-a-painful-town.toml"
+    route = W.prove(position(path))
+    acts = [s.act for s in route.steps]
+    assert {"Samut, Hazoret's Champion", "Selvala, Heart of the Wilds"} <= {a.name for a in acts} | {a.picks[0] for a in acts if a.picks}
+    assert sum(a.kind == "tap" and a.name == "Starting Town" for a in acts) < 10
+    # at instant speed Samut cannot be cast: the search finds haste too
+    pos = position(path)
+    pos.main = pos.land_drop = False
+    assert W.prove(pos) is not None
+    # near misses: no legend that taps for every colour is left, or no source of red at all to begin with
+    pos = position(path)
+    pos.lib -= {n for n in pos.lib if "several" in L.roles(pos.card(n))}
+    assert W.prove(pos) is None
+    pos = position(path)
+    pos.bf = [p for p in pos.bf if p.name != "Starting Town"]
+    assert W.prove(pos) is None
+    # a life each is no trouble when the opponents have few: nothing more is looked for
+    pos = position(path)
+    pos.opps = tuple(replace(o, life=5) for o in pos.opps)
+    assert not any(s.act.picks[:1] == ("Selvala, Heart of the Wilds",) for s in W.prove(pos).steps)
