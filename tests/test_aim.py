@@ -94,6 +94,17 @@ def test_a_bounce_is_not_spent_on_an_artifact_that_is_played_again():
     assert back[vault] < gone[vault] / 2 and back[vault] < 0.25
 
 
+def test_a_vault_back_in_hand_brings_mana():
+    """fresh-05 replayed, Kinnan 52: Sisay just cast from Mana Vault, few lands. The tapped Vault in hand is three mana again."""
+    from commander_lab.agents.csi.interact import clock
+    part, ctx = position({"Sisay": [(SISAY, 3, 3), "Mana Vault", "Sol Ring", "Taiga", "Savannah"]}, ["Into the Flood Maw"])
+    worth = clock.dangers(ctx.view, CAT, "hand", part.commanders())
+    by = {p.name: worth[p.id] for p in ctx.view.opponents[0].battlefield}
+    assert by["Mana Vault"] <= 0 < by[SISAY]
+    gone = clock.dangers(ctx.view, CAT, "gone", part.commanders())                             # the near miss: destroyed, it is a loss
+    assert gone[next(p.id for p in ctx.view.opponents[0].battlefield if p.name == "Mana Vault")] > 0
+
+
 def test_the_engine_goes_before_the_mana_that_feeds_it():
     """seen-01 Sisay 70: Cyclonic Rift with Kinnan, Llanowar Elves and Tymna legal."""
     part, ctx = position({"Kinnan": [KINNAN, "Llanowar Elves", *LANDS[:2]], "BlueFarm": [TYMNA, *LANDS[:3]]}, ["Cyclonic Rift"])

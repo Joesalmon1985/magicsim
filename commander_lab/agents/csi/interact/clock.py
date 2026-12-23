@@ -124,8 +124,9 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
     yard = seat.graveyard if to == HAND else seat.graveyard | {p.name}
     debt = 0
     if to == HAND and p.card.output and not p.land and not p.creature:
-        # an artifact that makes mana is played again and tapped at once: all it costs them is its price
-        rest.append(Piece("", "", Card(frozenset(), output=p.card.output, burst=p.card.burst)))
+        # an artifact that makes mana is played again and tapped at once: all it costs them is its price, and one that does not
+        # untap by itself (Mana Vault) comes back untapped
+        rest.append(Piece("", "", Card(frozenset(), output=p.card.output)))
         debt = p.mana_value
     return Seat(seat.name, rest, seat.command, yard, seat.hand + (to == HAND), seat.library, seat.colours, seat.deck, known, debt)
 
