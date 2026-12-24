@@ -59,6 +59,11 @@ def asked(ctx: Any, name: str) -> set:
     return {frozenset(p) for p in parts if not p & {"P", "2", "C"}}
 
 
+def goal(ctx: Any) -> set:
+    """What our commanders' abilities cost, wherever the commanders are: the view lists them only while they are in the command zone."""
+    return set().union(*(asked(ctx, c) for c in ctx.csi_deck[1]))
+
+
 class Need:
     """What our hand and the commanders still to be cast ask for, and what makes it without the land searched for."""
 
@@ -67,7 +72,7 @@ class Need:
         spells = [h.name for h in view.hand if not h.is_land]
         here = {p.name for p in view.me.battlefield}
         self.wanted = set().union(*(pips(ctx, n) for n in spells + [c for c in view.me.commanders or [] if c not in here]))
-        self.goal = set().union(*(asked(ctx, c) for c in view.me.commanders or []))     # after what is to be cast: the commander's own ability
+        self.goal = goal(ctx)                       # after what is to be cast: the commander's own ability
         self.have: set = set()
         for p in view.me.battlefield:
             self.have |= _colours(ctx, p)
@@ -97,8 +102,7 @@ class Need:
 
 def switch(spec: Any, ctx: Any) -> float:
     """The parameter where it is given, else on for a commander whose ability asks for MANY colours."""
-    goal = set().union(*(asked(ctx, c) for c in ctx.view.me.commanders or []))
-    return spec.p("csi_fetch_near", ON if len(goal) >= MANY else NEAR)
+    return spec.p("csi_fetch_near", ON if len(goal(ctx)) >= MANY else NEAR)
 
 
 def lands_only(ctx: Any, names: Iterable[str]) -> bool:

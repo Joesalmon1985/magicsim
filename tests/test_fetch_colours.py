@@ -91,6 +91,7 @@ def _sisay_out(*hand):
         me["hand"] = [c for c in me["hand"] if c["name"] == "Tropical Island"] + [{"name": n, "id": f"p99{i}"} for i, n in enumerate(hand)]
         me.setdefault("battlefield", []).append({"name": "Sisay, Weatherlight Captain", "id": "p998", "tapped": False, "types": ["Creature"],
                                                  "power": 2, "toughness": 2, "rules": []})
+        me["commanders"] = None                         # the engine lists a commander only while it is in the command zone
     return change
 
 
