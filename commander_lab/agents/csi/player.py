@@ -34,6 +34,7 @@ from ..generalist.view import build_view
 from . import turbo
 from . import coordinator
 from .arbiter import decided_level
+from . import copies
 from .context import StrategicContext, build_context
 from .controller import Controller, add_record
 from .knowledge import knowledge
@@ -348,6 +349,7 @@ class CsiPlayer(CompetitivePlayer):
             if forced is not None:
                 return Decision(params={"choice": forced}, source=SOURCE, latency_ms=(time.perf_counter() - t0) * 1000,
                                 rationale=f"mulligan trial: answer '{forced}' set by {FORCED_HANDS}")
+        copies.put_right(view, req, self.catalogue)
         own_haste(view)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)
@@ -688,6 +690,7 @@ class CsiPlayer(CompetitivePlayer):
         if not view.my_turn or not view.is_main_phase or view.stack:
             return False
         from . import resources
+        copies.put_right(view, req, self.catalogue)
         own_haste(view)
         ctx = SimpleNamespace(view=view, catalogue=self.catalogue, req=req, cedh=None)
         full = [s for s in resources.read(ctx) if s.units]
