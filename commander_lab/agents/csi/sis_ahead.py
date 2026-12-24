@@ -27,6 +27,7 @@ MAX_STATES = 1000               # positions a search may look at (a count, so re
 DEALS = 8                       # sampled draws a blind tutor's targets are compared on
 BRIEF = 120                     # positions for each of them (tr-trysis: 250 took two minutes with a full table running)
 EACH = 250                      # each card Chrome Mox may exile
+EARLY = ("UPKEEP", "DRAW", "PRECOMBAT_MAIN")        # our steps before this turn's win would be played
 SCORE = 62.0                    # just above sisay_dev's own steps
 
 
@@ -46,6 +47,69 @@ def position(ctx: Context) -> Any:
     p.precombat = bool(ctx.view.my_turn and ctx.view.is_main_phase and ctx.view.precombat)
     p.used = _walkers_used(ctx, p)
     return p
+
+
+REMOVES = re.compile(r"\b(return|destroy|exile) (up to one )?(other |another )?target (?!card|player|opponent)", re.I)
+MARK = re.compile(r"ICON_RESTRICT.*\((.+)\)")     # what the engine writes on a permanent of ours an opponent's card restricts
+
+
+def _bill(ctx: Context, top: dict, text: str) -> int:
+    """The mana still to be paid for the spell or ability whose target is asked: targets are chosen before the cost is paid."""
+    cost = text.split(":")[0] if re.search(r"\{[^}]+\}[^:]*:", text) else "" if text else \
+        str(((ctx.catalogue.get(str(top.get("name"))) if ctx.catalogue else None) or {}).get("mana_cost") or "")
+    n = sum(int(s) if s.isdigit() else s not in "TQX" for s in re.findall(r"\{([^}]+)\}", cost))
+    if "less to activate for each legendary creature you control" in text:
+        n -= sum(1 for p in ctx.view.me.battlefield if p.is_creature and "Legendary" in ((p.card or {}).get("supertypes") or []))
+    return max(n, len(re.findall(r"\{[WUBRG]\}", cost)))
+
+
+def unlock(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The target of our bounce or removal: an opponent's permanent that alone keeps our win of this turn from us. (tr-r16 ia-seen-03 row
+    323: Otawara took Earthcraft in our upkeep, and Hashaton's Cursed Totem went on switching off Sisay's search and every mana creature.)
+    An answer sent to stop an opponent who wins this turn keeps the target it was sent for."""
+    from types import SimpleNamespace
+
+    from . import win_search
+    from .specialist import _ours_item
+    if not ctx.view.my_turn or ctx.view.step not in EARLY or (ctx.memory.__dict__.get("csi_moment") or (None,))[0] == ctx.view.turn:
+        return []
+    top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
+    text = str((top or {}).get("ability_text") or "")
+    if top is None or not REMOVES.search(text or " ".join(str(r) for r in ((ctx.catalogue.get(str(top.get("name"))) if ctx.catalogue else None)
+                                                                          or {}).get("rules") or [])):
+        return []
+    pos = position(ctx)
+    if pos is None:
+        return []
+    offered = {choice_key(c): c for c in ctx.choices}
+    marks = {m.group(1) for p in pos.bf for r in p.rules or () if (m := MARK.match(str(r)))}
+
+    def hate(mine: list, opps: Any) -> Any:
+        return win_search.read_hate(SimpleNamespace(me=SimpleNamespace(battlefield=mine), opponents=opps))
+    ours = vars(hate(pos.bf, []))
+    lock = [(i, p) for i, o in enumerate(pos.opps) for p in o.battlefield if str(p.id) in offered
+            and (p.name in marks or vars(hate(pos.bf, [SimpleNamespace(battlefield=[p])])) != ours)]
+    lands = [p for p in pos.bf if p.is_land and not p.tapped][:_bill(ctx, top, text)]
+    if not lock or len(lands) < _bill(ctx, top, text):
+        return []
+    paid = {str(p.id) for p in lands} | {str(top.get("source_id"))}
+    pos.main, pos.bf = True, [replace(p, tapped=True) if str(p.id) in paid else p for p in pos.bf]
+    if text and "discard this card" in text.lower():
+        pos.hand = tuple(n for n in pos.hand if n != str(top.get("name")))
+    if win_loops.solve(pos.copy()) is not None:
+        return []                                       # nothing keeps it from us
+    for i, p in lock[:4]:
+        q = pos.copy()
+        q.opps = tuple(replace(o, battlefield=[x for x in o.battlefield if x is not p]) if j == i else o for j, o in enumerate(pos.opps))
+        if not any(x.name == p.name for o in q.opps for x in o.battlefield):
+            q.bf = [replace(x, rules=[r for r in x.rules if not ((m := MARK.match(str(r))) and m.group(1) == p.name)]) if x.rules else x
+                    for x in pos.bf]
+        q.hate = hate(q.bf, q.opps)
+        got = win_loops.solve(q)
+        if got is not None:
+            return [spec.rec({"choice": choice_key(offered[str(p.id)])}, 600.0, f"sisay dev: {top.get('name')} at {p.name}: without it we win this turn "
+                             f"({got.why})", csi_level=2)]
+    return []
 
 
 def _walkers_used(ctx: Context, p: Any) -> frozenset:

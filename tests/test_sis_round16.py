@@ -177,3 +177,63 @@ def test_mana_without_end_searches_before_it_digs():
     left = [n for n in win_loops.Sim(pos, True).lib if win_loops.useful(pos.card(n))]
     assert left and win_loops.stock(_ia(_exiled(IORETH, *left))[1]) is None
     assert win_loops.useful(pos.card("Mox Amber")) is None and win_loops.useful(pos.card("Command Tower")) is None
+
+
+# ---- a loot in the middle of the win ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("hand,gold,went", [
+    (["Chord of Calling", "Deflecting Swat", "Mental Misstep", "Silence", "The Queen of Dale"], 0, {"The Queen of Dale"}),
+    (["Chord of Calling", "Silence", "Mox Diamond"], 0, {"Mox Diamond"}),                     # the win's guard after the free mana
+    (["Chord of Calling", "Silence"], 0, {"Silence"}),                                        # and the line's own card last of all
+    (["Chord of Calling", "Silence", "The Queen of Dale"], 1, {"Silence", "The Queen of Dale"}),   # goldfish: nobody stops the win
+])
+def test_a_loot_in_the_middle_of_the_win_spares_what_it_needs(hand, gold, went):
+    """Silence and Mox Diamond were looted away while Sisay's engine ran, and Force of Will met the win."""
+    from types import SimpleNamespace as NS
+
+    from commander_lab.agents.csi import sisay_dev
+    plan = NS(turn=4, route=NS(steps=[NS(name="Relic of Legends"), NS(name="Chord of Calling")]))
+
+    def kept(turn):
+        ctx = NS(memory=NS(csi_win=plan), catalogue=_agent(ROWS["vault-fresh"]).catalogue, p=lambda _k, _d: gold,
+                 view=NS(turn=turn, hand=[NS(name=n) for n in hand]), choices=[{"name": n, "id": f"p{i}"} for i, n in enumerate(hand)])
+        spec = NS(rec=lambda action, score, why, **_k: hand[int(action["choice"][1:])])
+        return set(sisay_dev._loot_in_a_win(spec, ctx))
+    assert set(hand) - kept(4) == went
+    assert not kept(5)                              # near miss: no win under way this turn
+
+
+# ---- a bounce that opens our own win -------------------------------------------------------------------------------------------------
+
+TOTEM, EARTHCRAFT = "p273", "p28"
+
+
+def _untapped_land_gone(row):
+    for p in _me(row)["battlefield"]:
+        if p["name"] in ("Bayou", "Exotic Orchard", "Savannah", "Taiga", "Volcanic Island"):
+            p["tapped"] = True
+
+
+def _second_totem(row):
+    mine = _me(row)
+    lock = next(p for q in row["observation"]["board"] for p in q["battlefield"] if p["name"] == "Cursed Totem")
+    next(q for q in row["observation"]["board"] if q is not mine and lock not in q["battlefield"])["battlefield"].append(dict(lock, id="p998"))
+
+
+@pytest.mark.parametrize("change,took", [(None, True), (_second_totem, False), (_untapped_land_gone, False)])
+def test_a_bounce_takes_the_lock_that_alone_keeps_our_win_from_us(change, took):
+    """Otawara took Earthcraft and Cursed Totem went on switching off Sisay's search and every mana creature. Near misses: a second Totem
+    stays behind; no land pays for the bounce, so nothing is proved."""
+    got = _asks("totem", change)
+    assert (got.params["choice"] == TOTEM and "without it we win this turn" in got.rationale) is took
+
+
+def test_a_bounce_sent_to_stop_a_win_keeps_its_target(monkeypatch):
+    from commander_lab.agents.csi import sis_ahead
+    seen, was = [], sis_ahead.unlock
+    monkeypatch.setattr(sis_ahead, "unlock", lambda spec, ctx: seen.append((spec, ctx)) or was(spec, ctx))
+    _asks("totem")
+    spec, ctx = seen[-1]
+    assert [r.action["choice"] for r in was(spec, ctx)] == [TOTEM]
+    ctx.memory.__dict__["csi_moment"] = (ctx.view.turn, "Otawara, Soaring City", EARTHCRAFT)
+    assert was(spec, ctx) == []

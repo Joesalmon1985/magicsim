@@ -1119,7 +1119,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.kind == "target" and "discard" in (ctx.req.message or "").lower():
         return _discard_guard(spec, ctx)            # any turn: loots, cleanup, opposing discard effects
     if ctx.kind == "target" and SEARCH_PROMPT not in (ctx.req.message or "").lower():
-        out = (sis_ahead.answer(spec, ctx) if view.my_turn else []) or sis_ahead.imprint(spec, ctx) or sis_ahead.tutor_pick(spec, ctx)
+        out = (sis_ahead.answer(spec, ctx) if view.my_turn else []) or sis_ahead.imprint(spec, ctx) or sis_ahead.tutor_pick(spec, ctx) or sis_ahead.unlock(spec, ctx)
         if out:
             return out
     if not view.my_turn:
@@ -1413,10 +1413,40 @@ def _plan_pieces(ctx: Context) -> set[str]:
     return keep - {SISAY}
 
 
+def _loot_in_a_win(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A loot in the middle of our committed win (Gran-Gran tapped for the engine): last of all go the cards the rest of the line plays,
+    then what keeps the win from being stopped where opponents play, then mana that costs nothing. (tr-r16 ia-seen-02 rows 116-194:
+    Mental Misstep, Mox Diamond, Silence and Lotus Petal went and The Queen of Dale stayed; Force of Will stopped the win.)"""
+    from .coordinator import win_plan
+    plan = win_plan(ctx.memory)
+    names = [str(c.get("name") or "") for c in ctx.choices]
+    if plan is None or plan.turn != ctx.view.turn or not all(n in {h.name for h in ctx.view.hand} for n in names):
+        return []
+    line = {str(s.name) for s in plan.route.steps}
+    gold = bool(ctx.p("csi_goldfish", 0))
+
+    def worth(n: str) -> int:
+        card = (ctx.catalogue.get(n) if ctx.catalogue else None) or {}
+        text = " ".join(str(r) for r in card.get("rules") or []).lower()
+        if n in line:
+            return 3
+        if not gold and re.search(r"counter target|opponents can't cast|can't be countered|(change the|choose) (new )?targets? (of|for) target", text):
+            return 2
+        free = "Artifact" in (card.get("types") or []) and int(card.get("mana_value") or 0) == 0
+        return 1 if free and re.search(r"\{t\}[^:]*: add ", text) else 0
+    least = min(map(worth, names))
+    why = ("", "free mana in the middle of our win", "it guards the win under way", "the win under way plays it")
+    return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: keep {n}: {why[worth(n)]}", csi_level=4)
+            for c, n in zip(ctx.choices, names) if worth(n) > least]
+
+
 def _discard_guard(spec: Any, ctx: Context) -> list[Recommendation]:
     """A discard prompt: plan pieces in hand (Derevi, Emiel, Gaea's Cradle, Bloom Tender, Mount Doom while it is not
     on the battlefield, the plan's named steps) are vetoed while anything else can go (ia g05-ad8b row 232: 'Mount
     Doom is the least useful (0.5)')."""
+    during = _loot_in_a_win(spec, ctx)
+    if during:
+        return during
     keep = _plan_pieces(ctx)
     pieces = [c for c in ctx.choices if str(c.get("name") or "") in keep]
     if not pieces or len(pieces) == len(ctx.choices):
