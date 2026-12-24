@@ -199,10 +199,12 @@ def table_of(ctx: Any) -> Table | None:
 
 
 def _regrown(ctx: Any, s: Any) -> frozenset:
-    """Cards in our graveyard the engine offers with flashback now, by a spell that gave it to them."""
+    """Cards in our graveyard the engine offers with flashback now, by a spell that gave it to them: not at the cost printed on the card
+    (tr-r18 gf-fresh-01 row 218: Strike It Rich's {2}{R} was counted as {R})."""
     out = set()
     for c in ctx.choices or [] if hasattr(ctx, "choices") else []:
-        if any(str(t).lower().startswith("flashback") for t in c.get("playable_abilities") or []) and c.get("name") in s.graveyard:
+        own = f"flashback {flashback_cost(str(c.get('name') or '')) or '-'}".lower()
+        if c.get("name") in s.graveyard and any(str(t).lower().startswith("flashback") and str(t).lower() != own for t in c.get("playable_abilities") or []):
             out.add(str(c["name"]))
     return frozenset(out)
 

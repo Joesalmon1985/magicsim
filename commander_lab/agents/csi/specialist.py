@@ -4141,8 +4141,9 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
         # Sevinne's Reclamation's flashback {4}{W}, as the model pays it (pod round 4 g24: no plan was sent, the
         # engine paid with City of Brass, Underground Sea, Badlands and Tundra, and the plan's Demonic Consultation
         # had no {B} left; Ancient Tomb's second {C} went unused)
-        from .model import RECLAIM_FLASHBACK
-        cost = parse(RECLAIM_FLASHBACK)
+        from .model import RECLAIM, RECLAIM_FLASHBACK
+        printed = RECLAIM_FLASHBACK if a.card == RECLAIM else turbo.flashback_cost(a.card) if a.card not in s.regrown else ""
+        cost = parse(printed) if printed else cost                  # (Strike It Rich {2}{R}; its own mana cost where a card gives it flashback)
     k = knowledge(a.card)
     if k is not None and k.params.get("kind") == "x_battlefield" and a.target and not k.params.get("sacrifice"):
         # an X tutor pays X (its target's mana value) with the cast: the plan pays all of it (bench k5
