@@ -26,7 +26,7 @@ def test_the_table_is_you_and_the_three_fastest_pilots_racing(tmp_path):
     for interactive in (False, True):
         cfg = tomllib.loads(race.config_text("rogthras", 123456789, interactive, tmp_path))
         seats = {s["name"]: s for s in cfg["seats"]}
-        assert set(seats) == {"Joe", "Kinnan", "BlueFarm", "Sisay"} and seats["Joe"]["type"] == "human"
+        assert set(seats) == {"Joe", "Hashaton", "Kinnan", "Sisay"} and seats["Joe"]["type"] == "human"
         assert cfg["sim"]["seed"] == 123456789 and cfg["game"]["engine_seed"] and cfg["perf"]["recording"] == "full"
         for s in seats.values():
             assert (ROOT / s["deck"]).exists()

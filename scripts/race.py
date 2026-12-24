@@ -24,10 +24,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "runs" / "human-race"
-# by games won in the last replays of rounds 10 and 11 (48 games, build f6a730f): Kinnan 27, Blue Farm 10, Sisay 7, RogThras 4
-PILOTS = [("Kinnan", "kinnan", "csi-001"), ("BlueFarm", "bluefarm", "csi-001"), ("Sisay", "sisay", "csi-001-basic"),
-          ("RogThras", "rogthras", "csi-001-basic")]
-DECKS = ("rogthras", "sisay", "bluefarm", "kinnan")
+# by interactive games won in rounds 17 to 19 (36 games): Hashaton 12, Kinnan 11, Sisay 10, RogSi 5, Blue Farm 3, RogThras 1
+PILOTS = [("Hashaton", "hashaton", "csi-001-basic"), ("Kinnan", "kinnan", "csi-001"), ("Sisay", "sisay", "csi-001-basic"),
+          ("RogSi", "rogsi", "csi-001"), ("BlueFarm", "bluefarm", "csi-001"), ("RogThras", "rogthras", "csi-001-basic")]
+DECKS = ("rogthras", "sisay", "bluefarm", "kinnan", "rogsi", "hashaton")
+SIX = ("rogsi", "hashaton")   # their lists are in cedh-six-v1
 YOU = "Joe"
 TAG = re.compile(r"<[^>]+>")
 SEED = re.compile(r'"(?:game_|engine_|run_)?seeds?":\s*\[?\s*(\d{4,})')
@@ -52,7 +53,7 @@ def config_text(deck: str, seed: int, interactive: bool, out: Path) -> str:
     seats = [(YOU, "human", deck, None)]
     seats += [(name, "competitive", d, f"configs/agents/{cfg}{'' if interactive else '-goldfish'}.toml") for name, d, cfg in [p for p in PILOTS if p[1] != deck][:3]]
     random.Random(seed).shuffle(seats)
-    return table_text([(n, k, f"decks/benchmark/cedh-pod-v1/{d}.txt", c) for n, k, d, c in seats], seed, out)
+    return table_text([(n, k, f"decks/benchmark/cedh-{'six' if d in SIX else 'pod'}-v1/{d}.txt", c) for n, k, d, c in seats], seed, out)
 
 
 def deal_text(run: str, deck: str, runs: Path, out: Path) -> tuple[str, int]:
