@@ -304,9 +304,10 @@ def no_token(ctx: Any) -> tuple[dict, str] | None:
     low = re.sub(r"<[^>]+>", " ", ctx.req.message or "").lower()
     if ctx.kind != "ask" or "create a tapped token" not in low and not low.startswith("pay "):
         return None
-    waits = next((s for s in reversed(our_stack(ctx, None)) if s[0] == "token"), None)
-    e = E.role(ctx.catalogue.get(waits[1])).enters if waits else ""
-    return ({"choice": "no"}, f"no token of {waits[1]}: it would only cost us the library") if e in ("empty", "reveal") else None
+    said = re.search(r"\(discarded card: ([^<)]+)\)", ctx.req.message or "", re.I)      # the question names it: no guess from our graveyard
+    name = said[1].strip() if said else next((s[1] for s in reversed(our_stack(ctx, None)) if s[0] == "token"), "")
+    e = E.role(ctx.catalogue.get(name)).enters
+    return ({"choice": "no"}, f"no token of {name}: it would only cost us the library") if e in ("empty", "reveal") else None
 
 
 def to_hand_size(player: Any, ctx: Any) -> tuple[dict, W.Route, tuple] | None:

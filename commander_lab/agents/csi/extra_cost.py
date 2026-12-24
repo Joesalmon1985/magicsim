@@ -74,7 +74,7 @@ def kicker(spec: Any, ctx: Any) -> list:
 def plan(ctx: Any, action: dict, given: str | None) -> str | None:
     """``given``, or the payment of the spell with the kicker its reason needs: the plan is made before the engine asks for it."""
     from . import pact, payment, resources
-    if ctx.kind != "priority" or not ctx.memory.__dict__.get(NEEDED):
+    if getattr(ctx, "kind", "") != "priority" or not ctx.memory.__dict__.get(NEEDED):
         return given
     sent = payment.spell_sent(ctx, action)
     if sent is None or not sent[1] or _needed(ctx, sent[0]) is not True:

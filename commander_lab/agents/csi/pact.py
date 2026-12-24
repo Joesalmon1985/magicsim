@@ -235,7 +235,7 @@ def vetoes(spec: Any, ctx: Any) -> list:
 def spare(ctx: Any, action: dict, plan: str | None) -> str | None:
     """``plan``, or the exact payment that leaves the debt payable."""
     from . import payment, resources
-    if ctx.kind != "priority" or (h := hold(ctx)) is None:
+    if getattr(ctx, "kind", "") != "priority" or (h := hold(ctx)) is None:
         return plan
     sent, act = payment.spell_sent(ctx, action), payment.activated(ctx, action)
     if act is not None:

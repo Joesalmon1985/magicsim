@@ -54,3 +54,27 @@ def test_the_general_rule_stands_where_it_counts_right():
     row["observation"]["untapped_lands"] = 3
     p = _pilot("Hashaton")
     assert offered_pay.answer(p.csi, _ctx(p, row)) == []
+
+
+def _offered(name):
+    row = _row()
+    row["message"] = row["message"].split(" (Discarded card")[0] + f" (Discarded card: {name})"
+    return row
+
+
+def test_the_module_that_knows_the_card_may_still_say_no():
+    """A payable copy that exiles our library, or hands our pieces out, is declined by the card the question names, whatever else
+    lies in our graveyard or in exile; a body is still wanted there."""
+    for name, want in (("Leveler", "no"), ("Dack Fayden, Helping Hand", "no"), ("Grand Abolisher", "yes")):
+        for other in ("Leveler", "Thassa's Oracle"):
+            row = _offered(name)
+            _me(row)["graveyard"] = [{"name": other, "id": "g1"}]
+            _me(row)["exile"] = [{"name": "Thassa's Oracle", "id": "g2"}]
+            assert _answer(row) == want, (name, other)
+
+
+def test_a_counter_is_left_to_the_general_rule():
+    row = _row()
+    row["message"] = "Pay {G/W} and put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead?"
+    p = _pilot("Hashaton")
+    assert offered_pay.answer(p.csi, _ctx(p, row)) == []
