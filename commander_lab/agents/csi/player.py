@@ -459,13 +459,14 @@ class CsiPlayer(CompetitivePlayer):
             from .goldfish import goldfish_channel_vetoes
             recs = recs + goldfish_channel_vetoes(self, ctx, recs, kind)
         if plan_rec is None:
-            from . import ability_named, convoke, own_pieces, pact
+            from . import ability_named, convoke, own_pieces, pact, waiting
             from .card_use import card_use_vetoes       # Rain of Filth, channel lands (card_use.py); Pact, evoke (interact)
             wrong = {id(r) for r in self.csi.interact.misread(ctx, recs) + ability_named.misread(self, ctx, recs) + convoke.misread(ctx, recs)
                      + coordinator.void_reserves(self, ctx, recs) + pact.misread(ctx, recs)}
             recs = ([r for r in recs if id(r) not in wrong] if wrong else recs) + convoke.answer(ctx)
             recs = recs + card_use_vetoes(self, ctx, recs, kind)
             recs = recs + own_pieces.guard(self, ctx, kind)     # no card of a win of ours that is near pays for something smaller
+            recs = recs + waiting.guard(self, ctx, kind)        # mana waits for the card our own draw or search on the stack brings
             recs = recs + self.csi.interact.hold_back(ctx, recs, kind)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
