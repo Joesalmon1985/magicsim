@@ -562,7 +562,7 @@ class Chain:
         # creatures that cannot attack: haste for abilities only (Tyvar) is no help there
         s.new = frozenset() if s.info.all_haste else frozenset(str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not _hasty(p))
         s.new |= frozenset(str(p.id) for p in pos.bf if p.tapped and p.name.startswith("Treasure"))      # they untap: Tataru Taru's
-        s.used = frozenset()
+        s.used = getattr(pos, "used", frozenset())      # planeswalkers activated this turn
         held = getattr(pos.items, "held", None) or Counter()
         s.pool = _sort([BIT[c] for c, n in (pos.pool - held).items() for _ in range(n) if c in BIT]
                        + [BIT[c] | RES for c, n in held.items() for _ in range(n)])
@@ -1124,7 +1124,7 @@ class Chain:
         p = st.info.pos.copy()
         p.bf = [replace(x, tapped=str(x.id) in st.tapped, summoning_sick=str(x.id) in st.sick | st.new) for x in p.bf]
         p._src = None
-        p.pool, p.items, p.hand, p.lib = Counter(), [], st.hand, self.lib - st.gone
+        p.pool, p.items, p.hand, p.lib, p.used = Counter(), [], st.hand, self.lib - st.gone, st.used
         p.casts_now = st.casts[0] if st.turn else None if self.cast0 is None else self.cast0 + st.casts[0]
         p.lib_size, p.life, p.land_drop, p.main = self.pos.lib_size - len(st.gone), st.life, st.drop, True
         p.command = {n: c for n, c in self.pos.command.items() if n in st.command}

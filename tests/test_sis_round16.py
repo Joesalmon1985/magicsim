@@ -78,3 +78,17 @@ def test_another_exact_payment_after_an_undone_commander(monkeypatch):
     assert other and not payment.same_payment(other, first)
     first, other = again(None)                      # near miss: three sources for three mana, there is no other way
     assert payment.same_payment(other, first)
+
+
+def test_a_used_planeswalker_does_not_begin_the_line_again():
+    """Tyvar untapped the Hierarch, the line still began with that, and Worldly Tutor behind it was not cast."""
+    a = pilot(ROWS["tyvar-24"])
+    assert _asks("tyvar-24", agent=a).params["choice"] == "p156"
+    got = _asks("tyvar28", agent=a)
+    assert got.params["choice"] == "p45" and "Worldly Tutor" in got.rationale
+
+    def offered(row):                               # near miss: his ability is offered, so it is still to come
+        row["legal"]["choices"].append(copy.deepcopy(next(c for c in ROWS["tyvar-24"]["legal"]["choices"] if c["id"] == "p156")))
+    again = pilot(ROWS["tyvar28"])
+    _asks("tyvar28", offered, again)
+    assert not (again.memory.__dict__["csi_walkers_used"][1] if hasattr(again, "memory") else frozenset())
