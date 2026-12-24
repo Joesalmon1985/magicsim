@@ -219,7 +219,7 @@ class Game:
         return dict(reply="held, not payable" if held and seen else "nothing held" if seen else "cannot tell", reply_cards=sorted(held), reply_row=None)
 
     def guard(self, a: dict) -> tuple[str, list[str]]:
-        """What protected the attempt: a permanent, a spell cast first, or a counter kept payable while its own spells were on the stack."""
+        """What protected the attempt: a permanent, a spell cast first, or a counter payable while its first spell was on the stack (not one drawn on the way)."""
         me = a["name"]
         rows = [r for r in self.w[me].rows if a["turn_start"] <= r["seq"] <= a["end"] and r["turn"] == a["round"]]
         go = next((r for r in rows if r["seq"] >= a["start"]), rows[-1])
@@ -229,8 +229,9 @@ class Game:
         cast = [e[3] for e in self.events if e[1] == "cast" and e[2] == me and a["turn_start"] <= e[0] <= a["end"]]
         if on := sorted({c for c in cast if shield(c) or c in COUNTER_CARDS or c in roles.REDIRECTS}):
             return "cast", on
-        ours = [r for r in rows if r["seq"] >= a["start"] and any(x.get("owner") == me and not x.get("ability_text") for x in r["stack"])]
-        if up := sorted({c for r in ours for c in r["casts"] if c in COUNTER_CARDS or c in roles.REDIRECTS}):
+        ours = next((r for r in rows if r["seq"] >= a["start"] and r["select"] and any(
+            x.get("owner") == me and not x.get("ability_text") for x in r["stack"])), dict(casts=()))
+        if up := sorted(c for c in ours["casts"] if c in COUNTER_CARDS or c in roles.REDIRECTS):
             return "held up", up
         if idle := sorted({c for r in rows for c in r["casts"] if shield(c)}):
             return "payable, not cast", idle

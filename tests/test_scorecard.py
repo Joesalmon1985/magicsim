@@ -238,6 +238,10 @@ def test_what_guarded_an_attempt():
     assert attempt(guard=["Silence"])["attempts"][0]["guard"] == "payable, not cast"
     assert attempt("Swan Song")["attempts"][0]["guard"] == "held up"
     assert attempt("Swan Song", use=True)["attempts"][0]["guard"] == "cast"
+    drawn = win("Force of Will")                                              # a counter drawn after the first spell guarded nothing
+    drawn.stack = [dict(owner="Me", name=CONSULT, targets=[])]
+    drawn.look("Me", ["Swan Song"])
+    assert drawn.score()["attempts"][0]["guard"] == "nothing held"
     assert win("Force of Will", before=["Hexing Squelcher"]).score()["attempts"][0]["guard"] == "in play"
 
 
