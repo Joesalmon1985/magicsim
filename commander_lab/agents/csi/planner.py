@@ -478,6 +478,7 @@ class Valuer:
     def __init__(self, catalogue: Any, p: Params):
         self.catalogue = catalogue
         self.p = p
+        self.led = False               # the Station loop runs under a tax: its executor, not a committed plan, takes each step
         self.cache: dict = {}
         self.next_cache: dict = {}
         self.nodes = 0
@@ -775,6 +776,8 @@ class Valuer:
 
     def value(self, s: AState, *, horizon: bool = True, sure: bool = False) -> Valuation:
         w = self.win(s, sure=sure)
+        if self.led and w.won == "breach_grinding_station":
+            w = replace(w, acts=())
         if not w.won and s.library_size == 0 and not s.top:
             # the library is gone and no win this turn: we lose at our next draw
             return Valuation(-self.p.win_now / 2, w, 0.0, 0.0, {"loses": "draw from an empty library"})

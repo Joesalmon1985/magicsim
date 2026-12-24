@@ -210,6 +210,22 @@ def pool_mana_plan_safe(ctx, generic: int):
     from ..competitive.combo import pool_mana_plan
     return pool_mana_plan(ctx, "{%d}" % generic)
 
+CAST_TAX = re.compile(r"whenever an opponent casts a (?:noncreature )?spell,[^.]*unless that player pays \{(\d)\}", re.I)
+
+
+def _cast_tax(ctx: Any) -> int:
+    """What the opponents' permanents ask for each spell of ours, or a card for them (Rhystic Study); none in goldfish."""
+    if getattr(ctx, "csi_goldfish", False):
+        return 0
+    cat = getattr(ctx, "catalogue", None)
+    out = 0
+    for o in ctx.view.opponents:
+        for p in o.battlefield if getattr(o, "alive", True) else ():
+            m = CAST_TAX.search(" ".join(((cat.get(p.name) if cat is not None else None) or {}).get("rules") or ()))
+            out += int(m.group(1)) if m else 0
+    return out
+
+
 class CsiSpecialist(Specialist):
     id = "csi"
 
@@ -290,7 +306,7 @@ class CsiSpecialist(Specialist):
             keep = pact.optional(self, ctx)           # a debt that loses the game is paid before anything asked over it
             if keep:
                 return keep
-            tax = _cushion.tax_answer(self, ctx)      # opposing 'pay {N}' taxes while our loop runs (c145)
+            tax = self._station_tax(ctx) or _cushion.tax_answer(self, ctx)      # opposing 'pay {N}' taxes while our loop runs (c145)
             if tax:
                 return tax
             from . import optional_pay
@@ -2286,8 +2302,10 @@ class CsiSpecialist(Specialist):
                                  "above it)", csi_level=1)]
             return []
         up = any(p.name == STATION and not p.tapped for p in ctx.view.me.battlefield)
-        pos = bf_station.from_state(s, running=True, up=up)
+        pos = bf_station.under_tax(s, up, _cast_tax(ctx))
         nxt = bf_station.step(pos) if pos is not None else None
+        if getattr(ctx, "csi_valuer", None) is not None:
+            ctx.csi_valuer.led = bool(nxt and pos.tax)
         if nxt is None:
             return []
         how, card = nxt
@@ -2295,7 +2313,7 @@ class CsiSpecialist(Specialist):
         from .win_loops import MANA_TAP
         say = {"tap": f"{card}'s mana before it is sacrificed", "crack": f"crack {card} for the Oracle's blue",
                "mill": f"Grinding Station sacrifices {'itself' if card == STATION else card}, mill ourselves 3",
-               "cast": f"cast {card}: it enters and untaps Station", "escape": f"escape {card}: it enters and untaps Station",
+               "cast": f"cast {card}: it enters and untaps Station", "freeze": "Brain Freeze for storm mills the rest", "escape": f"escape {card}: it enters and untaps Station",
                "oracle": f"Thassa's Oracle wins: library {s.library_size} <= devotion {s.devotion + 2}"}[how]
         act: dict[str, Any] | None = None
         if how == "tap" or how == "crack" and card != LED:
@@ -2306,14 +2324,18 @@ class CsiSpecialist(Specialist):
             name = STATION if how == "mill" else card
             c = next((c for c in ctx.choices if _name(c) == name and (
                 (how in ("mill", "crack") and c.get("action") == "activate" and not _escape(c))
-                or (how in ("cast", "oracle") and c.get("action") == "cast") or (how in ("escape", "oracle") and _escape(c)))), None)
+                or (how in ("cast", "oracle", "freeze") and c.get("action") == "cast")
+                or (how in ("escape", "oracle", "freeze") and _escape(c)))), None)
             if c is not None:
                 act = {"choice": choice_key(c)}
-                if how in ("cast", "escape") and bf_station.ARTS[card][0] and _float(ctx).get("C", 0) >= bf_station.ARTS[card][0]:
+                if how == "freeze":
+                    if _float(ctx).get("C", 0):
+                        act["mana_plan"] = "COLORLESS"
+                elif how in ("cast", "escape") and bf_station.ARTS[card][0] and _float(ctx).get("C", 0) >= bf_station.ARTS[card][0]:
                     act["mana_plan"] = "COLORLESS"          # the loop's own mana, never the Oracle's {U}{U}
         if act is None:
             return []
-        mem.update(turn=ctx.view.turn, art=card if how != "oracle" else mem.get("art"), sacrifice=card if how == "mill" else None,
+        mem.update(turn=ctx.view.turn, art=card if how not in ("oracle", "freeze") else mem.get("art"), sacrifice=card if how == "mill" else None,
                    colour="blue", worth=bf_station.keep_worth(pos))
         return [self.rec(act, 1000.0, f"Station loop: {say} ({s.library_size} cards left)", csi_level=1)]
 
@@ -2474,6 +2496,21 @@ class CsiSpecialist(Specialist):
             return out
         return []
 
+    def _station_tax(self, ctx: Context) -> list[Recommendation]:
+        """An opponent's tax on a spell of the running loop: paid from the floating mana while the finish keeps its own, never with
+        the Treasure that keeps Mox Opal making mana (the shared rule paid the first {1} with it, and the next dozen casts of the
+        loop had nothing to pay with)."""
+        from .cushion import tax_amount
+        mem = ctx.memory.__dict__.get("csi_station") or {}
+        s = getattr(getattr(ctx, "csi", None), "state", None)
+        n = tax_amount(ctx) if mem.get("turn") == ctx.view.turn and s is not None and s.breach else None
+        ours = [str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it) and not it.get("ability_text")]
+        if not n or not ours:
+            return []
+        yes = bf_station.pay_tax(s, ours[-1], n)
+        return [self.rec({"choice": "yes" if yes else "no"}, 1000.0, f"Station loop: {{{n}}} for {ours[-1]} " + (
+            "paid from the loop's own mana" if yes else "not paid: the loop needs what it has to win"), csi_level=1)]
+
     def _station_prompt(self, ctx: Context) -> list[Recommendation]:
         """The loop's prompts: untap Station (yes), Station's target player (ourselves), the artifact to sacrifice
         (the loop artifact, never Station), Chrome Mox's imprint (none)."""
@@ -2482,6 +2519,11 @@ class CsiSpecialist(Specialist):
             return []
         msg = (ctx.req.message or "")
         low = msg.lower()
+        if ctx.kind == "ask" and low.startswith("change this") and "target:" in low and any(
+                str(it.get("name")) == FREEZE_CARD and _ours_item(ctx, it) for it in ctx.view.stack or []):
+            at = low[low.index("target:") + 7:].strip().rstrip("?").strip()
+            return [self.rec({"choice": "no" if at == str(ctx.view.me.name).lower() else "yes"}, 1000.0,
+                             "Station loop: Brain Freeze's copies mill us", csi_level=1)]
         if ctx.kind == "ask" and "grinding station" in low and "untap" in low:
             return [self.rec({"choice": "yes"}, 1000.0, "Station loop: untap Grinding Station", csi_level=1)]
         if ctx.kind == "ask" and "imprint" in low:
