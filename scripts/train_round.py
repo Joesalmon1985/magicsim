@@ -1023,15 +1023,54 @@ class PoolWorker:
         self.err.close()
 
 
-def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, round_dir: Path) -> None:
-    """The round's cells on `max_games` long-lived workers (commander_lab/pool.py), each reusing its engine processes."""
-    from commander_lab.pool import workers_that_fit
+FROZEN_GB = {"RogSi": 1.0}   # committed at its peak by the process of a frozen seat, measured offline (scripts/frozen_check.py; in a
+FROZEN_GB_OTHER = 0.15       # game: agents.json, peak_mb): RogSi's search keeps much, every other deck 56 to 123 MB
 
+
+def frozen_gb(cell: dict) -> float:
+    """What the old pilots of a cell need beside its engine."""
+    return sum(FROZEN_GB.get(d, FROZEN_GB_OTHER) for d, b in zip(cell.get("seat_decks") or [], cell.get("seat_builds") or []) if b)
+
+
+def fitting_workers(want: int, extra_gb: float, commit: tuple[float, float] | None = None) -> int:
+    """pool.workers_that_fit, with ``extra_gb`` more for each worker (the processes of old pilots)."""
+    from commander_lab.pool import commit_gb, workers_that_fit
+
+    commit = commit or commit_gb()
+    if not extra_gb or commit is None:
+        return workers_that_fit(want, commit)
+    for n in range(want, 1, -1):
+        if workers_that_fit(n, (commit[0] + n * extra_gb, commit[1])) >= n:
+            return n
+    return 1
+
+
+YOUNG_S = 300.0           # a worker this young has not committed its memory yet: all of it is counted as still to come
+
+
+def room_for_one_more(young: int, extra_gb: float) -> bool:
+    """Whether the machine can promise memory to one more worker now, with what ``young`` running ones will still take."""
+    from commander_lab.pool import RESERVE_GB, WORKER_GB, commit_gb
+
+    commit = commit_gb()
+    return commit is None or commit[1] - commit[0] - RESERVE_GB >= (young + 1) * (WORKER_GB + extra_gb)
+
+
+def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, round_dir: Path) -> None:
+    """The round's cells on `max_games` long-lived workers (commander_lab/pool.py), each reusing its engine processes. With
+    too little memory for that many it begins with fewer, looks again after every game and adds one when there is room."""
     (round_dir / "logs").mkdir(exist_ok=True)
     pending = longest_first(cells)
     tries: dict[str, int] = {}
     answers: queue.Queue = queue.Queue()
     workers: list[PoolWorker] = []
+    born: dict[int, float] = {}                            # worker number -> when its processes were started
+    extra_gb = max((frozen_gb(c) for c in cells), default=0.0)
+
+    def start(idx: int) -> PoolWorker:
+        born[idx] = time.monotonic()
+        workers.append(PoolWorker(idx, port_base, round_dir, answers))
+        return workers[-1]
 
     def next_job(w: PoolWorker) -> bool:
         if not pending:
@@ -1048,12 +1087,11 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
 
     try:
         want = min(max_games, MAX_WORKERS, len(pending))
-        fit = workers_that_fit(want)
+        fit = fitting_workers(want, extra_gb)
         if fit < want:
             stamp(f"memory: {fit} workers fit, not {want} (commander_lab/pool.py, workers_that_fit)")
         for i in range(fit):
-            workers.append(PoolWorker(i, port_base, round_dir, answers))
-            next_job(workers[-1])
+            next_job(start(i))
         while any(w.job for w in workers):
             w, res = answers.get()
             if w not in workers:
@@ -1073,13 +1111,17 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
                 w.finish()
                 workers.remove(w)
                 if pending:
-                    w = PoolWorker(w.idx, port_base, round_dir, answers)
-                    workers.append(w)
+                    w = start(w.idx)
                 else:
                     continue
             if not next_job(w):
                 threading.Thread(target=w.finish).start()  # frees its memory and cores for the games still running
                 workers.remove(w)
+            young = sum(time.monotonic() - born[x.idx] < YOUNG_S for x in workers)
+            if pending and len(workers) < min(max_games, MAX_WORKERS) and room_for_one_more(young, extra_gb):
+                new = start(next(i for i in range(MAX_WORKERS) if i not in {x.idx for x in workers}))
+                stamp(f"memory: room for one more now, worker {new.idx} added: {len(workers)} games at once")
+                next_job(new)
     except KeyboardInterrupt:
         for w in workers:
             stamp(f"interrupted: stopping worker {w.idx} (pid {w.proc.pid}, started by this script)")

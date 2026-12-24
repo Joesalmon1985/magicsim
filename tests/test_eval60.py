@@ -67,6 +67,13 @@ def test_a_config_names_a_build_only_for_an_old_seat():
     assert tr.config_text(c).count('build = "r18"') == 1 and "build =" not in tr.config_text(CELLS[0])
 
 
+def test_old_pilots_count_in_the_memory_a_round_may_take():
+    free = (10.0, 10.0 + 3.0 + 3 * 3.8 + 0.1)                             # room for three workers and little more
+    assert tr.fitting_workers(4, 0, free) == 3 and tr.fitting_workers(4, 1.3, free) == 2 and tr.fitting_workers(1, 1.3, (30.0, 31.0)) == 1
+    cells = tr.with_builds(CELLS, "r18", None)
+    assert {round(tr.frozen_gb(c), 2) for c in cells} == {0.6, 1.45} and tr.frozen_gb(CELLS[0]) == 0
+
+
 def test_the_register_closes_the_tournaments_and_nothing_already_played():
     closed = H.closed_deals()
     assert {c["game_seed"] for c in CELLS} <= set(closed)                 # holds until 1761 is marked spent
