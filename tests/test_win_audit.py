@@ -390,6 +390,17 @@ def test_a_countered_ability_is_a_stop_although_the_engine_does_not_name_it():
     assert stops(logged(0, [bind, theirs, search], on), logged(1, board=on)) == []                           # whose ability it met is not known
 
 
+def test_removal_stops_the_permanent_it_removes_and_not_a_trigger_of_that_name():
+    """tr-r16-ia-seen-04, round 6: Snuff Out on Hullbreaker Horror was countered while a trigger of the Horror resolved."""
+    trigger = dict(owner="me", name="Hullbreaker Horror", ability_text="Whenever you cast a spell, choose up to one")
+    snuff = dict(owner="them", name="Snuff Out", targets=[dict(name="Hullbreaker Horror (7/8) [tapped] (yours)")])
+    on = ["Hullbreaker Horror"]
+    assert stops(logged(0, [trigger, snuff], on), logged(1, [snuff], on), logged(2, board=on)) == []
+    assert [(e["card"], e["kind"]) for e in stops(logged(0, [trigger, snuff], on), logged(1, [trigger]))] == [("Hullbreaker Horror", "permanent")]
+    rift = dict(owner="them", name="Cyclonic Rift", targets=[dict(name="Sol Ring [tapped] (yours)")])
+    assert [e["card"] for e in stops(logged(0, [rift], ["Sol Ring"]), logged(1))] == ["Sol Ring"]
+
+
 def test_silence_stops_only_on_our_own_turn():
     silence = dict(owner="them", name="Silence", targets=[])
     assert [e["kind"] for e in stops(logged(0, [silence]), logged(1))] == ["lock"]

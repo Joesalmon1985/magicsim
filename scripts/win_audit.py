@@ -175,17 +175,20 @@ class Stops:
         theirs = {(x.get("owner"), x.get("name")) for x in stack if x.get("owner") and x.get("owner") != s.me}
         for key in [k for k in s.open if k[:2] not in theirs]:
             e = s.open.pop(key)
-            if e["kind"] == "lock" or e["card"] not in ours and (e["kind"] == "ability" or e["card"] not in board): s.found.append(e)
+            gone = dict(lock=True, ability=e["card"] not in ours, permanent=e["card"] not in board, spell=e["card"] not in ours and e["card"] not in board)
+            if gone[e["kind"]]: s.found.append(e)
         for x in stack:
             who, card = x.get("owner"), x.get("name")
             if not who or who == s.me: continue
             hit = []
             for t in x.get("targets") or []:
                 t = str(t.get("name") or "")
-                is_ = lambda n: t == n or t.startswith(f"{n} (")
+                is_ = lambda n: t == n or t.startswith((f"{n} (", f"{n} ["))
+                if t.endswith(("(yours)", f"({s.me}'s)")):          # a permanent; a trigger of the same name on the stack is another thing
+                    hit += [(n, "permanent") for n in board if is_(n)]
+                    continue
                 # the engine calls an ability on the stack "Ability" (Trickbind's target): with none but ours there, the one that goes was it
                 hit += [(n, k) for n, k in ours.items() if is_(n) or t == "Ability" and k == "ability" and only_ours]
-                if t.endswith(f"({s.me}'s)"): hit += [(n, "permanent") for n in board if n not in ours and is_(n)]
             if card in LOCK_SPELLS and not x.get("ability_text") and row.get("active_player") == s.me: hit.append((card, "lock"))
             for victim, kind in hit:
                 s.open.setdefault((who, card, victim), dict(round=row.get("turn"), i=i, card=victim, kind=kind, by=who, stopper=card))
