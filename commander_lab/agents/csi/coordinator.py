@@ -796,3 +796,43 @@ def reserve_vetoes(ctx: Any, pos: Any, rec: Callable, price_of: Callable) -> lis
         if not spend_ok(have + other, price, need):
             out.append(rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')}: {need} of the {have} floating is kept for {why}"))
     return out
+
+
+_KEPT = re.compile(r"would spend mana reserved for .*\(((?:\{[^}]+\})+)\)$")
+
+
+MANA_ORDERS = 80         # positions looked at for a way to pay
+MAKES_MANA = ("rock", "mox_opal", "mox_diamond", "mox_chrome", "petal", "guide", "led", "ritual", "ritual_cabal")
+
+
+def void_reserves(player: Any, ctx: Any, recs: list) -> list:
+    """The recommendations that keep mana for a line whose cost nothing of ours can pay, now or next turn: nothing is kept by them.
+    Counted for the line: every source untapped, Treasures and other mana spent once, the card known on top, and the lands and cheap
+    mana in hand. With a second tutor in hand, one may still find the missing source. (tr-r16 ia-seen-01 rows 72 to 186: Rhystic
+    Study, Faerie Mastermind and Opposition Agent waited four turns for {U}{U}, with one blue source, and were discarded.)"""
+    if ctx.kind != "priority":
+        return []
+    kept = [(r, m[1]) for r in recs if r.score < 0 and (m := _KEPT.search(str(r.reason)))]
+    if not kept:
+        return []
+    from .knowledge import knowledge
+    s = player._plan_state(ctx)
+    if sum(1 for h in s.hand if (k := knowledge(h)) is not None and k.fx == "tutor") > 1:
+        return []
+    return [r for r, cost in kept if not _ever_pays(s, cost, ctx.catalogue)]
+
+
+def _ever_pays(s: Any, cost: str, cat: Any) -> bool:
+    from .knowledge import knowledge
+    from .model import actions, apply, lasting, parse, pay, replace
+    todo = [replace(s, sources=lasting(s), tapped=(), pool=(), hand=s.hand + s.top[:1], top=s.top[1:], land_drop=True, my_turn=True,
+                    main=True, sorcery=True)]
+    for x in todo:                              # the list grows: every order of a few mana plays, bounded
+        if pay(x, parse(cost)) is not None:
+            return True
+        if len(todo) < MANA_ORDERS:
+            for a in actions(x, cat, set()):
+                k = knowledge(a.card)
+                if (a.kind in ("land", "fetch") or a.kind == "cast" and k is not None and k.fx in MAKES_MANA) and (n := apply(x, a, cat)) is not None:
+                    todo.append(n)
+    return False
