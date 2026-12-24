@@ -31,6 +31,7 @@ for p in (str(HERE), str(HERE.parent)):
 
 import combo_reader                                                         # noqa: E402
 import kept_promises                                                        # noqa: E402
+import scorecard                                                            # noqa: E402
 import round_table                                                          # noqa: E402
 import undone_casts                                                         # noqa: E402
 import self_losses                                                              # noqa: E402
@@ -48,7 +49,8 @@ TOP = 8         # cards listed per deck under most cast / tutored / activated
 ANSWERS = tuple(dict.fromkeys([*interaction.COUNTERS, *roles.COUNTERS, *roles.REDIRECTS]))
 STAYS_TAPPED = ("Mana Vault", "Grim Monolith", "Basalt Monolith")           # do not untap in the untap step
 SEARCH = re.compile(r"^(.+?) searches their library \(source: (.+?)(?: \[[0-9a-f]+\])?\)")
-CAST = re.compile(r"^(.+?) casts (.+?) \[[0-9a-f]+\] from ")
+# "... from hand", "... targeting X from hand", "... with Escape from graveyard", "... without paying its mana costs ..."
+CAST = re.compile(r"^(.+?) casts (.+?) \[[0-9a-f]+\](?: |$)")
 ACTIVATE = re.compile(r"^(.+?) activates: .* from (.+?) \[[0-9a-f]+\]")
 CARD_COLS = ("games_in_hand", "opening_hand", "casts", "cast_games", "won_when_cast", "activations", "tutored", "undone")
 
@@ -228,7 +230,8 @@ def scan_seat(path: Path, winner: str | None, win_round: int | None, lines: dict
 
 def scan_events(path: Path) -> dict:
     """casts / activations per (player, card), tutor choices per (player, card, tutor), cards seen in each hand, the hands
-    at the first decision with a step, and the turn order."""
+    at the first decision with a step, and the turn order. `messages`, `found`: the same with their place in the game, for the scorecard."""
+    messages, found = [], []
     casts, acts, tutored = collections.Counter(), collections.Counter(), collections.Counter()
     in_hand: dict[str, set] = collections.defaultdict(set)
     opening: dict[str, list] = {}
@@ -254,17 +257,19 @@ def scan_events(path: Path) -> dict:
                     name = (ev.get("response") or {}).get("name")
                     if name:
                         tutored[(search[0], name, search[1])] += 1
+                        found.append((ev.get("seq", 0), search[0], name, search[1]))
                 continue
             if kind != "game_action":
                 continue
             msg = ev.get("message") or ""
+            messages.append((ev.get("seq", 0), msg))
             m = SEARCH.match(msg)
             search = (m[1], m[2]) if m else None
             if m := CAST.match(msg):
                 casts[(m[1], m[2])] += 1
             elif m := ACTIVATE.match(msg):
                 acts[(m[1], m[2])] += 1
-    return dict(casts=casts, activations=acts, tutored=tutored, in_hand=in_hand, opening=opening, order=order)
+    return dict(casts=casts, activations=acts, tutored=tutored, in_hand=in_hand, opening=opening, order=order, messages=messages, found=found)
 
 
 # ---------------------------------------------------------------- one round
@@ -288,7 +293,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
     """Everything the report needs from one game."""
     r = dict(cell=g["cell"], mode=g["mode"], seeds=g["seeds"], game_seed=g["game_seed"], k=g["k"], finished=False, winner=None,
              round=None, turns=None, position=None, missed=[], stopped=[], broken=[], stopped_promises=[], kept=0, undone=[],
-             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False, losses=None)
+             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False, losses=None, score=None)
     d = g["dir"]
     if d is None:
         r["notes"].append("not played")
@@ -321,7 +326,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         r["losses"] = [dict(deck=decks[e["player"]], cls=e["cls"], cause=e["cause"], row=e["row"])
                        for e in self_losses.game_losses(d) or [] if e["cls"] != self_losses.OPPONENT and e["player"] in decks]
 
-    undone, fed = [], {}
+    undone, fed, watched, said_turns, halted = [], {}, {}, {}, collections.defaultdict(dict)
     for n, log in logs.items():
         if not log.exists():
             r["notes"].append(f"seat {n}: decision log missing")
@@ -329,6 +334,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         name = seats[n]["name"]
         audit = fed[n] = win_audit.SeatAudit(cats, {}, win_audit.seat_order(game), name)
         answers = Disruption(winner, r["round"], lines, decks, catalogue, cats) if g["mode"] == "ia" and name != winner else None
+        watch = scorecard.Watch(name, n, lambda row: pact_payable(row, cats)) if g["mode"] == "ia" and ev is not None else None
         said, cancelled = [], Undone()                             # said: what kept_promises needs of each row
         with open(log, "rb") as fh:
             for i, raw in enumerate(fh):
@@ -338,15 +344,20 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
                 said.append(dict(rationale=row.get("rationale"), turn=row.get("turn")))
                 if answers:
                     answers.see(row, i)
+                if watch:
+                    watch.see(row, i)
         for u in cancelled.found:
             undone.append((name, u["card"]))
             r["undone"].append(dict(deck=decks[name], **u))
+        if watch:
+            watched[name], said_turns[name] = watch, kept_promises.seat_turns(said)
         bad = kept_promises.broken(said, r["round"] if name == winner else None)
         r["kept"] += len(kept_promises.seat_turns(said)) - len(bad)
         for t, a, b, why in bad:
             entry = dict(deck=decks[name], turn=t, first_row=a, last_row=b)
             named = win_audit.plan_text(audit.rows, t) + " " + why
             if hit := win_audit.stop_of(audit.stops.all(), t, a, named, True):
+                halted[name][t] = dict(by=hit["by"], stopper=hit["stopper"], card=hit["card"], row=hit["i"])
                 r["stopped_promises"].append(dict(entry, by=hit["by"], stopper=hit["stopper"], card=hit["card"]))
             else:
                 r["broken"].append(entry)
@@ -370,8 +381,16 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
                 if rec["failure"] == "stopped":
                     det = rec["failure_detail"]
                     r["stopped"].append(dict(entry, by=det["by"], stopper=det["stopper"], card=det["card"]))
+                    halted[seats[seat["seat"]]["name"]].setdefault(rec["round"], dict(
+                        by=det["by"], stopper=det["stopper"], card=det["card"], row=det["rows"][0]["row"]))
                 else:
                     r["missed"].append(entry)
+
+    if watched:
+        audits = {seats[n]["name"]: a for n, a in fed.items()}
+        r["score"] = scorecard.Game(watched, decks, {s["name"]: cats.get(win_audit.deck_of(s.get("commander"))) for s in seats.values()},
+                                    catalogue, can_stop, scorecard.timeline(ev["messages"]), ev["found"], winner, r["round"], said_turns, halted,
+                                    {n: a.stops.all() for n, a in audits.items()}).result()
 
     if ev:
         cards: dict = collections.defaultdict(lambda: dict.fromkeys(CARD_COLS, 0) | {"tutored_by": collections.Counter()})
@@ -514,9 +533,12 @@ def summarise(round_id: str, runs: Path, catalogue=None) -> tuple[dict, list[dic
         mine = [g for g in games if g["mode"] == mode]
         groups = {"all": mine} | {s: [g for g in mine if g["seeds"] == s] for s in sorted({g["seeds"] for g in mine})}
         modes[mode] = {k: tally(v, mode == "ia") for k, v in groups.items()}
-    detail = [{k: g[k] for k in ("cell", "mode", "seeds", "game_seed", "finished", "winner", "round", "turns", "position",
-                                  "missed", "stopped", "broken", "stopped_promises", "undone", "disruption", "notes")} for g in games]
-    return dict(round=round_id, modes=modes, games=detail), games
+    detail = [{k: g[k] for k in ("cell", "mode", "seeds", "game_seed", "k", "finished", "winner", "round", "turns", "position",
+                                  "missed", "stopped", "broken", "stopped_promises", "undone", "disruption", "losses", "score", "notes")} for g in games]
+    ia, gf = ([g for g in games if g["mode"] == m] for m in ("ia", "gf"))
+    cards = {d: scorecard.of_deck(d, [g for g in ia if d in g.get("decks", [])], [g for g in gf if d in g.get("decks", [])])
+             for d in sorted({x for g in ia if g["score"] for x in g["decks"]})}
+    return dict(round=round_id, modes=modes, scorecard=cards, games=detail), games
 
 
 def card_rows(games: list[dict]) -> list[dict]:
@@ -581,6 +603,11 @@ def blind_note(decks) -> list[str]:
 
 LIMITS = """## What this report cannot see
 
+- The scorecard (scripts/scorecard.py) counts an attempt once a seat and round. A set-up for a later turn, and a line that resolved without
+  the pilot saying it wins, are no attempts; an answer given or missed in answer to them is not in its tables. It does not judge removal,
+  bounce, redirection, blockers or a permanent put down in time, nor an answer whose mana was spent earlier in the turn cycle ("held, not payable").
+  It calls an answer missed by what the winner then did, which the seat could not always know. The older table of disruption candidates
+  asks less (a fitting answer passed on, whatever came of it), so its rows are not to be added to these.
 - A missed win is what the combo catalogues find for a goldfish table (win_audit). In an interactive game the win might have been stopped.
 - A missed disruption is a **candidate**: the engine offered a fitting counter or redirect and the seat passed. It does not prove the answer
   would have worked (a counter in reply, an uncounterable spell, a second line), nor that using it was right.
@@ -607,6 +634,8 @@ LIMITS = """## What this report cannot see
 
 def markdown(s: dict) -> str:
     out = [f"# Round {s['round']}: statistics", ""]
+    if s.get("scorecard"):
+        out += scorecard.markdown(s["scorecard"], s["games"])
     for mode, groups in s["modes"].items():
         out += [f"## {MODES.get(mode, mode).capitalize()} games", ""]
         names = list(groups)

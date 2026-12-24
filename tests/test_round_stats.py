@@ -114,6 +114,16 @@ def test_tutor_selection_casts_and_activations(tmp_path, monkeypatch):
     assert cards["ia", "fresh", "Basalt Monolith"]["activations"] == 1
 
 
+def test_a_cast_counts_however_it_was_paid_or_aimed(tmp_path):
+    jsonl(tmp_path / "e.jsonl", [action(m) for m in (
+        "RogSi casts Mox Diamond [a4a] from hand", "Hashaton casts Fierce Guardianship [24f] without paying its mana costs targeting Imperial Seal [1e0] from hand",
+        "BlueFarm casts Brain Freeze [5f5] with Escape from graveyard targeting BlueFarm from graveyard",
+        "RogThras casts Mindbreak Trap [514] using alternative casting costs targeting Vampiric Tutor [0b7] Dispel [4db] from hand",
+        "RogSi - Ability triggers: Rhystic Study [78d] - Whenever an opponent casts a spell, you may draw a card")])
+    assert dict(rs.scan_events(tmp_path / "e.jsonl")["casts"]) == {
+        ("RogSi", "Mox Diamond"): 1, ("Hashaton", "Fierce Guardianship"): 1, ("BlueFarm", "Brain Freeze"): 1, ("RogThras", "Mindbreak Trap"): 1}
+
+
 def test_answer_held_with_and_without_mana(tmp_path, monkeypatch):
     s, _games = build(tmp_path, monkeypatch)
     ia = s["modes"]["ia"]
