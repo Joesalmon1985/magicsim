@@ -1,0 +1,5106 @@
+{
+"68": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 8,
+"graveyard": [
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": false,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": false,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Silas Renn, Seeker Adept",
+"modified": true,
+"rules": [
+"Deathtouch",
+"Whenever {this} deals combat damage to a player, choose target artifact card in your graveyard. You may cast that card this turn.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Hashaton."
+],
+"id": "p7",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"name": "RogSi",
+"library_size": 82,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173"
+},
+{
+"mana_cost": "{1}{B}{B}{B}",
+"name": "Beseech the Mirror",
+"rules": [
+"Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)",
+"Search your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way."
+],
+"id": "p178",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 0"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"name": "Otawara, Soaring City",
+"is_land": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 2"
+],
+"id": "p229",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257",
+"playable": true
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"untapped_lands": 2,
+"land_drops_used": 0
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{1}{B}{B}{B}",
+"name": "Beseech the Mirror",
+"index": 0,
+"action": "cast",
+"id": "p178"
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"index": 1,
+"action": "cast",
+"id": "p183"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"index": 2,
+"action": "cast",
+"id": "p228",
+"power": "1",
+"toughness": "1"
+},
+{
+"name": "Otawara, Soaring City",
+"index": 3,
+"action": "land",
+"playable_abilities": [
+"Channel &mdash; {3}{U}, Discard this card:..."
+],
+"id": "p229"
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"index": 4,
+"action": "cast",
+"id": "p237"
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"index": 5,
+"action": "cast",
+"id": "p257"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p229"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00068",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:03.856+00:00",
+"agent": "csi-001-goldfish"
+},
+"70": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 7,
+"graveyard": [
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": false,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": false,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": false,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 2"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Silas Renn, Seeker Adept",
+"modified": true,
+"rules": [
+"Deathtouch",
+"Whenever {this} deals combat damage to a player, choose target artifact card in your graveyard. You may cast that card this turn.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Hashaton."
+],
+"id": "p7",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"name": "RogSi",
+"library_size": 82,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173"
+},
+{
+"mana_cost": "{1}{B}{B}{B}",
+"name": "Beseech the Mirror",
+"rules": [
+"Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)",
+"Search your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way."
+],
+"id": "p178",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 0"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257",
+"playable": true
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"untapped_lands": 3,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{1}{B}{B}{B}",
+"name": "Beseech the Mirror",
+"index": 0,
+"action": "cast",
+"id": "p178"
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"index": 1,
+"action": "cast",
+"id": "p183"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"index": 2,
+"action": "cast",
+"id": "p228",
+"power": "1",
+"toughness": "1"
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"index": 3,
+"action": "cast",
+"id": "p237"
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"index": 4,
+"action": "cast",
+"id": "p257"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p178",
+"mana_plan": "p229,p249:1,p27,p28"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00070",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:04.021+00:00",
+"agent": "csi-001-goldfish"
+},
+"71": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_ASK",
+"message": "Bargain? (To Bargain, sacrifice an artifact, enchantment, or token)",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": false,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": false,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": false,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 2"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Silas Renn, Seeker Adept",
+"modified": true,
+"rules": [
+"Deathtouch",
+"Whenever {this} deals combat damage to a player, choose target artifact card in your graveyard. You may cast that card this turn.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Hashaton."
+],
+"id": "p7",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"name": "RogSi",
+"library_size": 82,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 0"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194",
+"playable": true
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"stack": [
+{
+"owner": "RogSi",
+"name": "Beseech the Mirror"
+}
+],
+"untapped_lands": 3,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "boolean",
+"respond_with": "choice=yes or choice=no"
+},
+"decision": {
+"choice": "yes"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00071",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:04.413+00:00",
+"agent": "csi-001-goldfish"
+},
+"72": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_TARGET",
+"message": "Select an artifact, enchantment, or token (to sacrifice)",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 2"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Silas Renn, Seeker Adept",
+"modified": true,
+"rules": [
+"Deathtouch",
+"Whenever {this} deals combat damage to a player, choose target artifact card in your graveyard. You may cast that card this turn.",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone.",
+"Commander did 2 combat damage to player Hashaton."
+],
+"id": "p7",
+"power": "2",
+"toughness": "2",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"name": "RogSi",
+"library_size": 82,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 0"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194",
+"playable": true
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"stack": [
+{
+"owner": "RogSi",
+"name": "Beseech the Mirror"
+}
+],
+"untapped_lands": 1,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "index",
+"choices": [
+{
+"name": "Lotus Petal",
+"target_type": "permanent",
+"index": 0,
+"id": "p216"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"target_type": "permanent",
+"index": 1,
+"id": "p27"
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"target_type": "permanent",
+"index": 2,
+"id": "p28"
+},
+{
+"name": "Silas Renn, Seeker Adept",
+"target_type": "permanent",
+"index": 3,
+"power": "2",
+"id": "p7",
+"toughness": "2"
+}
+],
+"required": false,
+"can_cancel": true,
+"respond_with": "choice=pN, or choice=no to cancel"
+},
+"decision": {
+"choice": "p7"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00072",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:05.694+00:00",
+"agent": "csi-001-goldfish"
+},
+"74": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_SELECT",
+"message": "Play instants and activated abilities",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 1"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"commanders": [
+"Silas Renn, Seeker Adept"
+],
+"name": "RogSi",
+"library_size": 82,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 1"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194",
+"playable": true
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"stack": [
+{
+"owner": "RogSi",
+"name": "Beseech the Mirror"
+}
+],
+"untapped_lands": 1,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"index": 0,
+"action": "cast",
+"id": "p173"
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"index": 1,
+"action": "cast",
+"id": "p183"
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"index": 2,
+"action": "cast",
+"id": "p194"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"index": 3,
+"action": "cast",
+"id": "p228",
+"power": "1",
+"toughness": "1"
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"index": 4,
+"action": "cast",
+"id": "p237"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "no"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00074",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:05.877+00:00",
+"agent": "csi-001-goldfish"
+},
+"75": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_TARGET",
+"message": "Select a card",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 1"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"commanders": [
+"Silas Renn, Seeker Adept"
+],
+"name": "RogSi",
+"library_size": 82,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 1"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194",
+"playable": true
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"stack": [
+{
+"owner": "RogSi",
+"name": "Beseech the Mirror"
+}
+],
+"untapped_lands": 1,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "index",
+"choices": [
+{
+"name": "Ad Nauseam",
+"target_type": "card",
+"index": 0,
+"id": "p172"
+},
+{
+"name": "Ancient Tomb",
+"target_type": "card",
+"index": 1,
+"id": "p174"
+},
+{
+"name": "Arcane Signet",
+"target_type": "card",
+"index": 2,
+"id": "p175"
+},
+{
+"name": "Arid Mesa",
+"target_type": "card",
+"index": 3,
+"id": "p176"
+},
+{
+"name": "Badlands",
+"target_type": "card",
+"index": 4,
+"id": "p177"
+},
+{
+"name": "Birgi, God of Storytelling",
+"target_type": "card",
+"index": 5,
+"id": "p179"
+},
+{
+"name": "Blood Crypt",
+"target_type": "card",
+"index": 6,
+"id": "p180"
+},
+{
+"name": "Bloodstained Mire",
+"target_type": "card",
+"index": 7,
+"id": "p181"
+},
+{
+"name": "Borne Upon a Wind",
+"target_type": "card",
+"index": 8,
+"id": "p182"
+},
+{
+"name": "Cabal Ritual",
+"target_type": "card",
+"index": 9,
+"id": "p184"
+},
+{
+"name": "Chain of Vapor",
+"target_type": "card",
+"index": 10,
+"id": "p185"
+},
+{
+"name": "Chrome Mox",
+"target_type": "card",
+"index": 11,
+"id": "p186"
+},
+{
+"name": "City of Brass",
+"target_type": "card",
+"index": 12,
+"id": "p25"
+},
+{
+"name": "City of Traitors",
+"target_type": "card",
+"index": 13,
+"id": "p165"
+},
+{
+"name": "Command Tower",
+"target_type": "card",
+"index": 14,
+"id": "p187"
+},
+{
+"name": "Commandeer",
+"target_type": "card",
+"index": 15,
+"id": "p188"
+},
+{
+"name": "Culling the Weak",
+"target_type": "card",
+"index": 16,
+"id": "p189"
+},
+{
+"name": "Dark Ritual",
+"target_type": "card",
+"index": 17,
+"id": "p190"
+},
+{
+"name": "Daze",
+"target_type": "card",
+"index": 18,
+"id": "p191"
+},
+{
+"name": "Deadly Rollick",
+"target_type": "card",
+"index": 19,
+"id": "p192"
+},
+{
+"name": "Defense Grid",
+"target_type": "card",
+"index": 20,
+"id": "p193"
+},
+{
+"name": "Demonic Consultation",
+"target_type": "card",
+"index": 21,
+"id": "p195"
+},
+{
+"name": "Demonic Counsel",
+"target_type": "card",
+"index": 22,
+"id": "p196"
+},
+{
+"name": "Demonic Tutor",
+"target_type": "card",
+"index": 23,
+"id": "p197"
+},
+{
+"name": "Diabolic Intent",
+"target_type": "card",
+"index": 24,
+"id": "p198"
+},
+{
+"name": "Dramatic Reversal",
+"target_type": "card",
+"index": 25,
+"id": "p199"
+},
+{
+"name": "Fierce Guardianship",
+"target_type": "card",
+"index": 26,
+"id": "p200"
+},
+{
+"name": "Final Fortune",
+"target_type": "card",
+"index": 27,
+"id": "p201"
+},
+{
+"name": "Flare of Duplication",
+"target_type": "card",
+"index": 28,
+"id": "p202"
+},
+{
+"name": "Flashback",
+"target_type": "card",
+"index": 29,
+"id": "p203"
+},
+{
+"name": "Flusterstorm",
+"target_type": "card",
+"index": 30,
+"id": "p204"
+},
+{
+"name": "Force of Will",
+"target_type": "card",
+"index": 31,
+"id": "p205"
+},
+{
+"name": "Gamble",
+"target_type": "card",
+"index": 32,
+"id": "p206"
+},
+{
+"name": "Gemstone Caverns",
+"target_type": "card",
+"index": 33,
+"id": "p207"
+},
+{
+"name": "Gitaxian Probe",
+"target_type": "card",
+"index": 34,
+"id": "p208"
+},
+{
+"name": "Grim Monolith",
+"target_type": "card",
+"index": 35,
+"id": "p209"
+},
+{
+"name": "Hexing Squelcher",
+"target_type": "card",
+"index": 36,
+"id": "p210"
+},
+{
+"name": "Infernal Plunge",
+"target_type": "card",
+"index": 37,
+"id": "p212"
+},
+{
+"name": "Jeska's Will",
+"target_type": "card",
+"index": 38,
+"id": "p213"
+},
+{
+"name": "Lim-Dul's Vault",
+"target_type": "card",
+"index": 39,
+"id": "p214"
+},
+{
+"name": "Lion's Eye Diamond",
+"target_type": "card",
+"index": 40,
+"id": "p215"
+},
+{
+"name": "Mana Confluence",
+"target_type": "card",
+"index": 41,
+"id": "p217"
+},
+{
+"name": "Mana Vault",
+"target_type": "card",
+"index": 42,
+"id": "p218"
+},
+{
+"name": "Marsh Flats",
+"target_type": "card",
+"index": 43,
+"id": "p219"
+},
+{
+"name": "Mental Misstep",
+"target_type": "card",
+"index": 44,
+"id": "p220"
+},
+{
+"name": "Mindbreak Trap",
+"target_type": "card",
+"index": 45,
+"id": "p221"
+},
+{
+"name": "Misdirection",
+"target_type": "card",
+"index": 46,
+"id": "p222"
+},
+{
+"name": "Misty Rainforest",
+"target_type": "card",
+"index": 47,
+"id": "p26"
+},
+{
+"name": "Mnemonic Betrayal",
+"target_type": "card",
+"index": 48,
+"id": "p223"
+},
+{
+"name": "Mox Opal",
+"target_type": "card",
+"index": 49,
+"id": "p224"
+},
+{
+"name": "Mystical Tutor",
+"target_type": "card",
+"index": 50,
+"id": "p226"
+},
+{
+"name": "Necropotence",
+"target_type": "card",
+"index": 51,
+"id": "p227"
+},
+{
+"name": "Pact of Negation",
+"target_type": "card",
+"index": 52,
+"id": "p230"
+},
+{
+"name": "Paradise Mantle",
+"target_type": "card",
+"index": 53,
+"id": "p231"
+},
+{
+"name": "Phyrexian Tower",
+"target_type": "card",
+"index": 54,
+"id": "p232"
+},
+{
+"name": "Polluted Delta",
+"target_type": "card",
+"index": 55,
+"id": "p233"
+},
+{
+"name": "Pyroblast",
+"target_type": "card",
+"index": 56,
+"id": "p234"
+},
+{
+"name": "Ragavan, Nimble Pilferer",
+"target_type": "card",
+"index": 57,
+"id": "p235"
+},
+{
+"name": "Rain of Filth",
+"target_type": "card",
+"index": 58,
+"id": "p236"
+},
+{
+"name": "Rhystic Study",
+"target_type": "card",
+"index": 59,
+"id": "p238"
+},
+{
+"name": "Rite of Flame",
+"target_type": "card",
+"index": 60,
+"id": "p239"
+},
+{
+"name": "Scalding Tarn",
+"target_type": "card",
+"index": 61,
+"id": "p240"
+},
+{
+"name": "Simian Spirit Guide",
+"target_type": "card",
+"index": 62,
+"id": "p241"
+},
+{
+"name": "Snap",
+"target_type": "card",
+"index": 63,
+"id": "p242"
+},
+{
+"name": "Sol Ring",
+"target_type": "card",
+"index": 64,
+"id": "p243"
+},
+{
+"name": "Springleaf Drum",
+"target_type": "card",
+"index": 65,
+"id": "p244"
+},
+{
+"name": "Starting Town",
+"target_type": "card",
+"index": 66,
+"id": "p245"
+},
+{
+"name": "Steam Vents",
+"target_type": "card",
+"index": 67,
+"id": "p29"
+},
+{
+"name": "Strike It Rich",
+"target_type": "card",
+"index": 68,
+"id": "p30"
+},
+{
+"name": "Tainted Pact",
+"target_type": "card",
+"index": 69,
+"id": "p246"
+},
+{
+"name": "Thassa's Oracle",
+"target_type": "card",
+"index": 70,
+"id": "p247"
+},
+{
+"name": "The One Ring",
+"target_type": "card",
+"index": 71,
+"id": "p248"
+},
+{
+"name": "Underworld Breach",
+"target_type": "card",
+"index": 72,
+"id": "p250"
+},
+{
+"name": "Valley Floodcaller",
+"target_type": "card",
+"index": 73,
+"id": "p251"
+},
+{
+"name": "Vampiric Tutor",
+"target_type": "card",
+"index": 74,
+"id": "p252"
+},
+{
+"name": "Verdant Catacombs",
+"target_type": "card",
+"index": 75,
+"id": "p253"
+},
+{
+"name": "Vexing Bauble",
+"target_type": "card",
+"index": 76,
+"id": "p254"
+},
+{
+"name": "Watery Grave",
+"target_type": "card",
+"index": 77,
+"id": "p256"
+},
+{
+"name": "Will of the Jeskai",
+"target_type": "card",
+"index": 78,
+"id": "p258"
+},
+{
+"name": "Windfall",
+"target_type": "card",
+"index": 79,
+"id": "p259"
+},
+{
+"name": "Wishclaw Talisman",
+"target_type": "card",
+"index": 80,
+"id": "p260"
+},
+{
+"name": "Wooded Foothills",
+"target_type": "card",
+"index": 81,
+"id": "p261"
+}
+],
+"required": true,
+"can_cancel": false,
+"respond_with": "choice=pN — must pick a target"
+},
+"decision": {
+"choice": "p250"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00075",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:05.926+00:00",
+"agent": "csi-001-goldfish"
+},
+"76": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_ASK",
+"message": "Cast spell without paying its mana cost (Underworld Breach)?",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 1"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"commanders": [
+"Silas Renn, Seeker Adept"
+],
+"name": "RogSi",
+"exile": [
+{
+"name": "Face Down: Underworld Breach",
+"id": "p250"
+}
+],
+"library_size": 81,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 1"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194",
+"playable": true
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"stack": [
+{
+"owner": "RogSi",
+"name": "Beseech the Mirror"
+}
+],
+"untapped_lands": 1,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "boolean",
+"respond_with": "choice=yes or choice=no"
+},
+"decision": {
+"choice": "yes"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00076",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:06.015+00:00",
+"agent": "csi-001-goldfish"
+},
+"77": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_SELECT",
+"message": "Play instants and activated abilities",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Beseech the Mirror",
+"rules": [
+"Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)",
+"Search your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way.",
+": ",
+"ICON_GOODBargained"
+],
+"id": "p178"
+},
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards."
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 1"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"commanders": [
+"Silas Renn, Seeker Adept"
+],
+"name": "RogSi",
+"library_size": 81,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173",
+"playable": true
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 2"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194",
+"playable": true
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"stack": [
+{
+"owner": "RogSi",
+"name": "Underworld Breach"
+}
+],
+"untapped_lands": 1,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"index": 0,
+"action": "cast",
+"id": "p173"
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"index": 1,
+"action": "cast",
+"id": "p183"
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"index": 2,
+"action": "cast",
+"id": "p194"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"index": 3,
+"action": "cast",
+"id": "p228",
+"power": "1",
+"toughness": "1"
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"index": 4,
+"action": "cast",
+"id": "p237"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "no"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00077",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:06.212+00:00",
+"agent": "csi-001-goldfish"
+},
+"78": {
+"seat": 3,
+"player": "RogSi",
+"commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept",
+"turn": 3,
+"step": "PRECOMBAT_MAIN",
+"active_player": "RogSi",
+"context": "T3 Precombat Main/Precombat Main (RogSi) YOUR_MAIN",
+"decision_type": "GAME_SELECT",
+"message": "Play spells and abilities",
+"observation": {
+"board": [
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Beseech the Mirror",
+"rules": [
+"Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)",
+"Search your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way.",
+"",
+"Escape&mdash;{1}{B}{B}{B}, Exile three other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)"
+],
+"id": "p178"
+},
+{
+"name": "Imperial Seal",
+"rules": [
+"Search your library for a card, then shuffle and put that card on top. You lose 2 life.",
+"",
+"Escape&mdash;{B}, Exile three other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)"
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"rules": [
+"Cumulative upkeep {1}",
+"Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}.",
+"",
+"Escape&mdash;{U}, Exile three other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)"
+],
+"id": "p225"
+},
+{
+"name": "Timetwister",
+"rules": [
+"Each player shuffles their hand and graveyard into their library, then draws seven cards.",
+"",
+"Escape&mdash;{2}{U}, Exile three other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)"
+],
+"id": "p31"
+}
+],
+"is_active": true,
+"is_you": true,
+"battlefield": [
+{
+"tapped": false,
+"name": "Lotus Petal",
+"rules": [
+"{T}, Sacrifice {this}: Add one mana of any color."
+],
+"id": "p216"
+},
+{
+"tapped": true,
+"name": "Mox Amber",
+"rules": [
+"{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+],
+"id": "p27"
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p28"
+},
+{
+"tapped": true,
+"name": "Otawara, Soaring City",
+"modified": true,
+"rules": [
+"{T}: Add {U}.",
+"Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+": ",
+"Legendary creatures you control: 1"
+],
+"id": "p229"
+},
+{
+"tapped": false,
+"name": "Rograkh, Son of Rohgahh",
+"modified": true,
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"Commander 1 time played from the command zone."
+],
+"id": "p8",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p249"
+},
+{
+"tapped": false,
+"name": "Underworld Breach",
+"rules": [
+"Each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard.",
+"At the beginning of the end step, sacrifice {this}."
+],
+"id": "p250"
+},
+{
+"tapped": false,
+"name": "Volcanic Island",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {R}."
+],
+"id": "p255"
+}
+],
+"commanders": [
+"Silas Renn, Seeker Adept"
+],
+"name": "RogSi",
+"library_size": 81,
+"life": 37,
+"hand": [
+{
+"mana_cost": "{U}",
+"name": "An Offer You Can't Refuse",
+"rules": [
+"Counter target noncreature spell. Its controller creates two Treasure tokens."
+],
+"id": "p173"
+},
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"rules": [
+"Target player mills three cards.",
+"Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+": ",
+"Spells cast this turn: 2"
+],
+"id": "p183",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Deflecting Swat",
+"rules": [
+"If you control a commander, you may cast this spell without paying its mana cost.",
+"You may choose new targets for target spell or ability.",
+": ",
+"ICON_GOODYou control a commander"
+],
+"id": "p194"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"rules": [
+"Flash",
+"When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target. Then amass Orcs 1."
+],
+"power": "1",
+"id": "p228",
+"toughness": "1",
+"playable": true
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"rules": [
+"Choose one &mdash;: &bull Counter target blue spell.: &bull Destroy target blue permanent.: "
+],
+"id": "p237",
+"playable": true
+},
+{
+"mana_cost": "{2}{R}",
+"name": "Wheel of Fortune",
+"rules": [
+"Each player discards their hand, then draws seven cards."
+],
+"id": "p257"
+}
+]
+},
+{
+"hand_size": 6,
+"graveyard": [
+{
+"name": "Bloodstained Mire",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+],
+"id": "p292"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Ancient Tomb",
+"rules": [
+"{T}: Add {C}{C}. {this} deals 2 damage to you."
+],
+"id": "p51"
+},
+{
+"tapped": false,
+"name": "Mana Vault",
+"rules": [
+"{this} doesn't untap during your untap step.",
+"At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+"At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+"{T}: Add {C}{C}{C}."
+],
+"id": "p274"
+},
+{
+"tapped": false,
+"name": "Underground Sea",
+"rules": [
+"{T}: Add {U}.",
+"{T}: Add {B}."
+],
+"id": "p364"
+}
+],
+"commanders": [
+"Hashaton, Scarab's Fist"
+],
+"name": "Hashaton",
+"library_size": 89,
+"life": 35
+},
+{
+"hand_size": 5,
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Chrome Mox",
+"rules": [
+"Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+"{T}: Add one mana of any of the exiled card's colors.",
+"[Imprinted card - Colossal Skyturtle]"
+],
+"id": "p278"
+},
+{
+"tapped": false,
+"name": "Emergence Zone",
+"rules": [
+"{T}: Add {C}.",
+"{1}, {T}, Sacrifice {this}: You may cast spells this turn as though they had flash."
+],
+"id": "p47"
+},
+{
+"tapped": true,
+"name": "Island",
+"rules": [
+"{T}: Add {U}."
+],
+"id": "p281"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Commander 1 time played from the command zone."
+],
+"id": "p6",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "Kinnan",
+"exile": [
+{
+"name": "Colossal Skyturtle",
+"rules": [
+"Flying",
+"Ward {2}",
+"Channel &mdash; {2}{G}, Discard this card: Return target card from your graveyard to your hand.",
+"Channel &mdash; {1}{U}, Discard this card: Return target creature to its owner's hand."
+],
+"id": "p280"
+}
+],
+"library_size": 90,
+"life": 39
+},
+{
+"hand_size": 2,
+"graveyard": [
+{
+"name": "Breeding Pool",
+"rules": [
+"As {this} enters, you may pay 2 life. If you don't, it enters tapped.",
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p79"
+},
+{
+"name": "Windswept Heath",
+"rules": [
+"{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle."
+],
+"id": "p37"
+}
+],
+"is_active": false,
+"is_you": false,
+"battlefield": [
+{
+"tapped": true,
+"name": "Birds of Paradise",
+"rules": [
+"Flying",
+"{T}: Add one mana of any color.",
+"{T}: Add one mana of any color."
+],
+"id": "p58",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Cryptolith Rite",
+"rules": [
+"Creatures you control have \"{T}: Add one mana of any color.\""
+],
+"id": "p32"
+},
+{
+"tapped": true,
+"name": "Forest",
+"rules": [
+"{T}: Add {G}."
+],
+"id": "p110"
+},
+{
+"tapped": false,
+"name": "Kinnan, Bonder Prodigy",
+"rules": [
+"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+"{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+"Flying",
+"{T}: Add one mana of any color."
+],
+"id": "p128",
+"power": "2",
+"copy": true,
+"toughness": "2",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Mox Diamond",
+"rules": [
+"If {this} would enter, you may discard a land card instead. If you do, put {this} onto the battlefield. If you don't, put it into its owner's graveyard.",
+"{T}: Add one mana of any color."
+],
+"id": "p130"
+},
+{
+"tapped": true,
+"name": "Rograkh, Son of Rohgahh",
+"rules": [
+"First strike",
+"Menace",
+"Trample",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone."
+],
+"id": "p10",
+"power": "0",
+"toughness": "1",
+"summoning_sick": false
+},
+{
+"tapped": false,
+"name": "Samut, Tyrant of Naktamun",
+"rules": [
+"Instant and sorcery spells you control have split second.",
+"{T}: Add one mana of any color."
+],
+"id": "p141",
+"power": "2",
+"toughness": "1",
+"summoning_sick": true
+},
+{
+"tapped": true,
+"name": "Taiga",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {R}."
+],
+"id": "p153"
+},
+{
+"tapped": true,
+"name": "Thrasios, Triton Hero",
+"rules": [
+"{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+"Partner (You can have two commanders if both have partner.)",
+"{T}: Add one mana of any color.",
+"Commander 1 time played from the command zone.",
+"Commander did 1 combat damage to player Kinnan."
+],
+"id": "p9",
+"power": "1",
+"toughness": "3",
+"summoning_sick": false
+},
+{
+"tapped": true,
+"name": "Tropical Island",
+"rules": [
+"{T}: Add {G}.",
+"{T}: Add {U}."
+],
+"id": "p158"
+},
+{
+"tapped": false,
+"name": "Valley Floodcaller",
+"rules": [
+"Flash",
+"You may cast noncreature spells as though they had flash.",
+"Whenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+"{T}: Add one mana of any color."
+],
+"id": "p159",
+"power": "2",
+"toughness": "2",
+"summoning_sick": true
+}
+],
+"name": "RogThras",
+"library_size": 85,
+"life": 37
+}
+],
+"untapped_lands": 1,
+"land_drops_used": 1
+},
+"legal": {
+"response_type": "select",
+"choices": [
+{
+"mana_cost": "{1}{U}",
+"name": "Brain Freeze",
+"index": 0,
+"action": "cast",
+"id": "p183"
+},
+{
+"name": "Imperial Seal",
+"index": 1,
+"action": "activate",
+"playable_abilities": [
+"Cast Imperial Seal with Escape"
+],
+"id": "p211"
+},
+{
+"name": "Mystic Remora",
+"index": 2,
+"action": "activate",
+"playable_abilities": [
+"Cast Mystic Remora with Escape"
+],
+"id": "p225"
+},
+{
+"mana_cost": "{1}{B}",
+"name": "Orcish Bowmasters",
+"index": 3,
+"action": "cast",
+"id": "p228",
+"power": "1",
+"toughness": "1"
+},
+{
+"mana_cost": "{R}",
+"name": "Red Elemental Blast",
+"index": 4,
+"action": "cast",
+"id": "p237"
+}
+],
+"respond_with": "choice=pN to play, or choice=no to pass"
+},
+"decision": {
+"choice": "p211",
+"mana_plan": "p216"
+},
+"game_id": "20261224-115855-g01-9662",
+"decision_id": "20261224-115855-g01-9662:s3:00078",
+"schema": "commander-lab/decision/v1",
+"ts": "2026-12-24T12:00:10.367+00:00",
+"agent": "csi-001-goldfish"
+}
+}

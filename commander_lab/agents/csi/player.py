@@ -106,6 +106,8 @@ ADDS_MANA = re.compile(r"whenever (?:you tap an? (?!\{this\})|enchanted \w+ is t
 TRIPLES = re.compile(r"if you tap a permanent for mana, it produces three times", re.I)
 ABILITY_COST = re.compile(r"^((?:\{[^}]+\}(?:, )?)+): ")
 
+FREE_CAST = re.compile(r"cast spell without paying its mana cost \((.+)\)\?", re.I)
+
 
 class CsiPlayer(CompetitivePlayer):
     kind = "csi"
@@ -363,6 +365,7 @@ class CsiPlayer(CompetitivePlayer):
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
         coordinator.begin(ctx, self.turn_plan)        # M4: the live (objective, step), nothing handled yet
         self._own_turn_counts(view)
+        self._count_free_cast(ctx)
         self._count_commanders(ctx)                   # before a committed win or set-up answers and nothing else is asked
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
@@ -506,6 +509,8 @@ class CsiPlayer(CompetitivePlayer):
             if ch is not None and _casts(ch):
                 # every spell of ours cast this turn: a floor for storm (rogthras.py: Chatterstorm's copies)
                 self._count_cast(ctx, str(ch.get("name")))
+        elif kind == "ask" and verdict.action.get("choice") == "yes" and (free := FREE_CAST.match(ctx.req.message or "")):
+            self.memory.__dict__["csi_free_cast"] = (view.turn, view.active_player, free[1])
         self._record(ctx, verdict)
         self.memory.specialist_counts[verdict.lead] += 1
         level = decided_level(verdict)
@@ -847,6 +852,22 @@ class CsiPlayer(CompetitivePlayer):
         if made and view.active_player and made != (view.turn, view.active_player):
             for k in ("csi_casts", "csi_noncreature", "csi_casts_in"):
                 mem.pop(k, None)
+
+    def _count_free_cast(self, ctx: Context) -> None:
+        """A spell that another spell let us cast for nothing (Beseech the Mirror's bargain) was not chosen at priority: counted once,
+        at the first decision that sees it cast, on the stack or past it. One the engine did not cast is in our hand."""
+        mem, v = self.memory.__dict__, ctx.view
+        turn, active, name = mem.get("csi_free_cast") or (None, None, "")
+        if turn is None:
+            return
+        cards = [*(v.me.graveyard or []), *(getattr(v, "my_exile", None) or [])]
+        seen = {str(it.get("name")) for it in v.stack or [] if (it.get("controller") or it.get("owner")) == v.me.name and not it.get("ability_text")}
+        seen |= {p.name for p in v.me.battlefield} | {str(c.get("name")) for c in cards if isinstance(c, dict)}
+        cast = (turn, active) == (v.turn, v.active_player) and name in seen and not any(h.name == name for h in v.hand)
+        if cast:
+            self._count_cast(ctx, name)
+        if cast or ctx.kind == "priority" or (turn, active) != (v.turn, v.active_player):
+            del mem["csi_free_cast"]                    # (a prompt of the cast itself may come before the spell is on the stack)
 
     def _count_cast(self, ctx: Context, name: str) -> None:
         """Our casts this turn: storm's floor (csi_casts) and Deafening Silence's noncreature count (csi_noncreature)."""
