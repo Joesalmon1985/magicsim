@@ -13,6 +13,7 @@ from functools import lru_cache
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from ...staple.combos import COMBOS
 from ..cardfacts import helps_target, stops_spells
 from ..specialist import _name, _ours_item
 from . import clock
@@ -147,11 +148,36 @@ class Aiming:
         floor = HOLDS_US if e.again and any(str(p.id) in {str(choice_key(c)) for c in ctx.choices} for p in ctx.view.me.battlefield) else SEEN
         c = max(cands, key=lambda c: (worth.get(str(choice_key(c)), 0.0), _name(c)))
         v = worth.get(str(choice_key(c)), 0.0)
-        if v < floor:
-            return []                               # nothing here is close to winning: the general value decides
+        if v < floor:                               # nothing here is close to winning: what the cast was for, else the general value decides
+            turn, card, said = ctx.memory.__dict__.get("csi_removal_for") or (None, "", "")
+            named = [c for c in cands if _name(c) == said] if turn == ctx.view.turn and card == top.get("name") and not text else []
+            if not named:
+                return []
+            c = min(named, key=lambda c: (theirs[str(choice_key(c))][1].tapped, str(choice_key(c))))
+            return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} was cast for {said}", purpose=AIM, csi_level=2)]
         o, _p = theirs[str(choice_key(c))]
         return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): it slows their win the most "
                          f"(danger {v:.2f})", purpose=AIM, csi_level=2, danger=round(v, 3))]
+
+    def note_removal(self, ctx: Any, ch: dict[str, Any], verdict: Any) -> None:
+        """Remember the opposing permanent our removal is cast for, as the reasons that decided it name it (tr-r16 ia-fresh-01 rows 325
+        and 326: Cyclonic Rift was cast to answer Birds of Paradise and took an Orc Army). Where the reason is a known engine, that is the
+        piece whose loss breaks it (Valley Floodcaller, not one Bird of two)."""
+        card = str(ch.get("name") or "")
+        e = card_effect(card, ctx.catalogue)
+        if self.player.goldfish or e is None:
+            return
+        theirs = {p.name for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)}
+        for c in verdict.contributions:
+            if c.get("score", 0) > 0:
+                said = str((c.get("features") or {}).get("target") or "")
+                hit = said if said in theirs else max((n for n in theirs if n in str(c.get("reason"))), key=len, default="")
+                broken = next((n for k in COMBOS if k.id in str(c.get("reason")) and hit in k.pieces for n in k.pieces
+                               if n in theirs and f"remove {n}" in k.interrupt), "") if hit else ""
+                if hit := broken or hit:
+                    ctx.memory.__dict__["csi_removal_for"] = (ctx.view.turn, card, hit)
+                    return
+        ctx.memory.__dict__.pop("csi_removal_for", None)
 
     def _ping(self, ctx: Any, top: dict, e: Effect, cands: list, theirs: dict, worth: dict[str, float]) -> list[Recommendation]:
         """Damage counts by whether its target can die: what it has taken from us this turn, what is on the stack to come,

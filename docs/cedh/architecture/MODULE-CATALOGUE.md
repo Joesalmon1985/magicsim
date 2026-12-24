@@ -220,6 +220,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
   prompt, for a card that does two things. Held against every card of the six lists by `tests/test_helps_target.py`.
 * **`abilities.ability_worth(ctx, item)`**: what an ability on the stack brings its controller, in the clock's pressure, read from its words;
   `graves.grave_answer(ctx, case)`: the card in a graveyard without which a spell does not win.
+* **What an answer was cast for**: `csi_answer_intent` (a spell on the stack, `answers.note_answer`) and `csi_removal_for` (a permanent,
+  `aim.note_removal`) are written when the cast is decided and read by its mode and target prompts.
 * **`spare.Sparing`**: `_answer_worth` (the turns each held answer takes from the nearest win) and `_our_loss` (the turns our own win loses
   without a card): one price for any prompt that takes a card out of the hand; `spare.makes(name, catalogue)`: the colours a land taps for at once.
 * **`handcost.ours_only(req)`** (for goldfish games too, called first in `CsiPlayer.decide`): the prompt without the hidden cards the engine

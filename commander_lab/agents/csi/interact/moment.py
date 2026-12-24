@@ -3,21 +3,27 @@ piece of its line is there; and for a Silence: that turn, while a spell it needs
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import hushes
+from ..cardfacts import LIBRARY_EXILERS, ORACLE, hushes
+from ..model import card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from . import clock, tonight
+from .abilities import _devotion
 from .aim import card_effect, may_hit
 from .answers import PRICE, STOP
 from .counters import WINS_NOW
+from .keep import both
 from .resolve import arrive
+from .threats import combat_threats
 
 
 HUSH = "no more spells"
+CALMS = "creatures can't attack this turn"
 
 
 class Moment:
@@ -35,6 +41,16 @@ class Moment:
         stack = list(v.stack or [])
         if any(_ours_item(ctx, it) and hushes([self._rules(ctx, str(it.get("name")))]) for it in stack):
             return []
+        c = min(cards, key=lambda c: (c["action"] != "cast", _name(c)))
+        theirs = {str(it.get("name")) for i, it in enumerate(stack) if (it.get("controller") or it.get("owner")) == opp.name and not handled(i, stack)}
+        if ORACLE in theirs:
+            # it wins with an empty library: the spell that exiles it is still to be cast, or already on the stack and past stopping by this
+            if theirs & set(LIBRARY_EXILERS) or int(opp.library_size or 0) <= _devotion(opp) + 2 or not (opp.hand_size or any(
+                    "escape" in clock._card(p.name, cat).jobs for p in opp.battlefield)):
+                return []
+            ctx.memory.__dict__["csi_hush"] = (v.turn, _name(c), opp.name)
+            return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name}'s {ORACLE} still needs a spell that exiles the library",
+                             purpose=HUSH, csi_level=2, target=opp.name)]
         locked = clock._locked(v)
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
         seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
@@ -58,10 +74,32 @@ class Moment:
         still = read(replace(seat, hand=0, command=[], found=tuple(f for f in seat.found if f[1])))
         if not digs and still.turns < 0 and not (still.missing and "to find" in still.why):
             return []
-        c = min(cards, key=lambda c: (c["action"] != "cast", _name(c)))
         ctx.memory.__dict__["csi_hush"] = (v.turn, _name(c), opp.name)
         return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name} wins this turn with {', '.join(wins.missing) or 'what it draws'} still to be cast "
                          f"({wins.line}; {wins.why})", purpose=HUSH, csi_level=2, target=opp.name)]
+
+    def calm(self, ctx: Context) -> list[Recommendation]:
+        """An instant that keeps every creature from attacking (Orim's Chant, kicked), at the last look before attackers are declared: the
+        active opponent's untapped creatures are lethal for us, the stack is empty, and the kicker can be paid too (tr-r16 ia-seen-05
+        row 392: 4 life, two white sources and five Treasures up, and the Chant stayed in the hand)."""
+        v, cat = ctx.view, ctx.catalogue
+        if self.player.goldfish or ctx.kind != "priority" or v.my_turn or v.stack or v.step not in ("PRECOMBAT_MAIN", "BEGIN_COMBAT"):
+            return []
+        cards = [c for c in ctx.choices if c.get("action") == "cast" and CALMS in self._rules(ctx, _name(c)).lower()]
+        t = next((t for t in combat_threats(v) if t.score >= 0.9 and t.opponent == v.active_player), None) if cards else None
+        if t is None:
+            return []
+        state = self.player._plan_state(ctx)
+        for c in cards:
+            text = self._rules(ctx, _name(c)).lower()
+            kick = re.search(r"\bkicker ((?:\{[^}]+\})+)", text) if "kicked" in text else None
+            cost = card_cost(_name(c), cat)
+            if state is None or pay(state, both(cost, parse(kick.group(1).upper())) if kick else cost) is None:
+                continue
+            ctx.memory.__dict__["csi_hush"] = (v.turn, _name(c), t.opponent)
+            return [self.rec({"choice": choice_key(c)}, 410.0, f"{_name(c)}: no creature attacks this turn, {t.opponent}'s {t.why}", purpose=STOP, csi_level=2,
+                             target=t.opponent)]
+        return []
 
     def hush_target(self, ctx: Context) -> list[Recommendation]:
         """Orim's Chant names its player."""

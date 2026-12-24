@@ -27,7 +27,7 @@ master controller that balances which aspect is in charge at any point.
 | `abilities.py` | the same for an ability on the stack, and which one our answer is aimed at |
 | `graves.py` | a card exiled from a graveyard in answer to the spell that wins with it |
 | `tonight.py` | the clock for the turn under way: what its player still wins with, from the mana that is left |
-| `moment.py` | removal on the turn an opponent wins, once every piece of its line is there; Silence while a spell is still to come |
+| `moment.py` | removal on the turn an opponent wins, once every piece of its line is there; Silence while a spell is still to come; no attack when it would kill us |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `spare.py` | an answer discarded, exiled for a free spell or played as a land |
@@ -62,7 +62,9 @@ What is good for its target by the card's own words (`cardfacts.helps_target`: a
 to a permanent of ours or to nobody, and is no removal.
 An instant or a channelled land waits when nothing it can hit is worth it (`aim.WORTH`), unless a line of ours or the defence asks.
 Announcement and aim agree: where an adviser names one target and our aim would take another, the cast has to be worth it at the
-one it gets (`aim.ELSEWHERE`). A permanent that draws counts for the cards it still brings, in its danger only: in `turns` they made
+one it gets (`aim.ELSEWHERE`). Where the clock names no target, removal goes to the permanent its reason named (`aim.note_removal`), or
+to the piece whose loss breaks the engine it named. The mode of an answer cast for a spell is the one that reaches a spell
+(`answers.answer_mode`): in round 16 three Red Elemental Blasts were cast at a spell and all three took "destroy". A permanent that draws counts for the cards it still brings, in its danger only: in `turns` they made
 the warnings of round 14 worse (16 wrong of 27 instead of 14 of 25; round 15 did not change).
 
 **The two new decks.** `data/csi/six-lines.toml` holds the lines of RogSi and Hashaton for the clock alone, each for its own deck, and
@@ -127,7 +129,11 @@ abilities for the turn. An instant that exiles a card from a graveyard waits for
 opponent's main phase when the clock says it wins this turn with the spells it can still cast, and does not with what is in play
 and on the stack (`moment.hush`). In 56 recorded turns with one of them at hand it fires in 3: one is the win it would have stopped. Endless mana that runs on
 abilities is met too, when its outlet only draws (Thrasios): the card that kills is still to be cast. An outlet that puts what it finds
-into play (Sisay), or creatures that may attack at once, needs no spell, and Silence stops nothing there (`tonight.quiet_outlet`).
+into play (Sisay), or creatures that may attack at once, needs no spell, and Silence stops nothing there (`tonight.quiet_outlet`). Seen
+in one played position (`scenarios/skip/ia-silence-dig.toml`): Silence on the first untap of the Monolith, Kinnan dug on, cast nothing
+more that turn and did not win by the limit two turns later. Thassa's Oracle on the stack is met before the spell that exiles the library; once that one is
+cast too, nothing is left to stop. Orim's Chant with its kicker is also cast when the active opponent's untapped creatures would kill
+us, at the last look before attackers (`moment.calm`).
 
 **What is still to come.** A spell that does not win this turn has to be worth more than the answer's price: 1.0 for one that hits nearly
 everything, 0.8 with four of them in the hand, 0.5 to 0.8 for a narrow one (`answers.still_to_come`). Read from every opposing spell of

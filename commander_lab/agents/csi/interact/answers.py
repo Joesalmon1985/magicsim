@@ -28,6 +28,8 @@ UPKEEP = 0.5                     # Pact of Negation: most of the next turn's man
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
 _HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "land": 4, "pitch": 4, "evoke": 4, "free": 4, "mana": 5}
 
+AT_A_SPELL = re.compile(r"\btarget (?:[\w-]+ )?spell\b", re.I)      # a mode that is aimed at the stack
+
 
 def _text(cat: Any, item: dict) -> str:
     return " ".join(str(r) for r in ((cat or {}).get(str(item.get("name"))) or {}).get("rules") or []).lower().replace("\u2019", "'")
@@ -429,6 +431,24 @@ class Answers:
                              purpose=AIM, csi_level=2)]
         return []
 
+    def answer_mode(self, ctx: Context) -> list[Recommendation]:
+        """The mode of an answer cast for a stack object is one that reaches a spell, read from the options' own words (tr-r16
+        ia-fresh-03 rows 71 and 72: Red Elemental Blast was cast to counter Kinnan, Bonder Prodigy, and the mode destroyed Thrasios:
+        our own spell is on top of the stack by then, so the card's general rule saw nothing to counter)."""
+        mem = ctx.memory.__dict__.get("csi_answer_intent")
+        if self.player.goldfish or ctx.kind != "choose_ability" or not mem or mem["turn"] != ctx.view.turn or len(ctx.choices) < 2:
+            return []
+        stack = list(ctx.view.stack or [])         # top last
+        if not stack or not _ours_item(ctx, stack[-1]) or str(stack[-1].get("name")) != mem["card"] or not any(
+                not _ours_item(ctx, it) and str(it.get("name")) == mem["target"] for it in stack):
+            return []
+        texts = [str(c.get("description") or c.get("text") or c.get("name") or "") for c in ctx.choices]
+        hits = [c for c, t in zip(ctx.choices, texts) if AT_A_SPELL.search(t)]
+        if not hits or len(hits) == len(ctx.choices):
+            return []
+        return [self.rec({"choice": choice_key(hits[0])}, 800.0, f"{mem['card']} was cast for {mem['target']}: the mode that reaches a spell",
+                         purpose=AIM, csi_level=2)]
+
     def stop_target(self, ctx: Context) -> list[Recommendation]:
         """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:
         either stops the loop, and the artifact costs them a recast)."""
@@ -553,6 +573,7 @@ class Answers:
         ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
         if ch is None or ch.get("action") != "cast":
             return
+        self.note_removal(ctx, ch, verdict)
         card = str(ch.get("name") or "")
         role = role_of(card, ctx.catalogue)
         if card not in COPIES and role.adviser != "redirect" and not is_counter(card, ctx.catalogue):
