@@ -2912,6 +2912,7 @@ class CsiSpecialist(Specialist):
             if v >= win_v and stack_wins and val.win_now.risk >= base.win_now.risk:
                 continue
             if v >= win_v:
+                ctx.__dict__.setdefault("csi_found", {}).setdefault(key["choice"], (a, val.win_now))       # committed when it is chosen (player._plan_found)
                 _note_payment(ctx, key["choice"], s, a)
                 first = win_first is not None and win_first.card == a.card and win_first.kind == a.kind
                 score = 300.0 + (20.0 if first else 0.0) - 0.5 * len(val.win_now.acts) - 50 * val.win_now.risk

@@ -28,7 +28,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from .model import LED, ORACLE, Act, AState, apply
+from .bf_model import apply as as_searched
+from .model import LED, ORACLE, Act, AState, apply, pile_in, random_discard
 from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
 # the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
@@ -66,6 +67,11 @@ class TurnPlan:
 
     def labels(self) -> list[str]:
         return [st.act.label() for st in self.steps]
+
+    @property
+    def unprotected(self) -> bool:
+        """A win whose Thassa's Oracle comes after the library is gone: the one risk a committed win may carry (committable)."""
+        return self.kind == "victory" and bool(self.steps) and self.steps[-1].after.risk > 0
 
     def reserved(self) -> set[str]:
         """Cards the remaining steps use: never exiled to an escape cost, discarded or sacrificed."""
@@ -108,6 +114,80 @@ def make_plan(s: AState, acts: tuple[Act, ...], catalogue: Any, turn: int, objec
             steps.append(Step(a, cur, nxt))
         cur = nxt
     return TurnPlan(turn=turn, objective=objective, kind=kind, steps=steps)
+
+
+def committable(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) -> bool:
+    """Whether the win `acts` make from `s` is planned to its end. A line that rests on a random outcome (Gamble's discard, Ad
+    Nauseam's dig, a Consultation for one card of an unknown library), or on an opponent's choice (the split of a pile), is not: every step after the reveal is planned afresh. The
+    one risk that is no dice is the fixed margin on Thassa's Oracle cast after the library is gone (model: it loses to a
+    counter); it kept every such win from being committed (tr-r16 ia-fresh-02 rows 148 to 199). With Underworld Breach in play
+    the turn is the loop executors': they know orders the search does not (a loop under way, the Oracle before the
+    Consultation out of floating mana), and no such plan takes it from them."""
+    if s.breach:
+        return False
+    cur = s
+    for a in acts:
+        if pile_in(a) is not None or a.kind == "cast" and a.card not in cur.hand:
+            return False                    # an opponent splits the pile: what comes after it is not there yet
+        nxt = as_searched(cur, a, catalogue)
+        if nxt is None:
+            return False
+        if nxt.risk > cur.risk and (random_discard(a) or nxt.at_risk or cur.library_gone or not nxt.library_gone):
+            return False
+        cur = nxt
+    return bool(cur.won) and risk <= cur.risk + 1e-3
+
+
+def _to_come(plan: "TurnPlan") -> list[Act]:
+    """The steps left as the model plays them: a fetch land's play and crack, a tutor and the Diamond under it, are one act each."""
+    out: list[Act] = []
+    for k, st in enumerate(plan.steps[plan.idx:]):
+        if k and st.engine_only and st.act.kind == "fetch":
+            out[-1] = replace(out[-1], target=st.act.target)
+        elif k and st.under:
+            out[-1] = replace(out[-1], extra=("led", st.act.target))
+        else:
+            out.append(st.act)
+    return out
+
+
+def library_goes(plan: "TurnPlan") -> tuple[str, ...]:
+    """The step just taken, where it exiles the whole library with no Oracle trigger waiting yet: when Demonic Consultation asks for
+    a name, the search that says so is over (specialist._consultation_name reads it from ``csi_stack_win``)."""
+    st = plan.steps[plan.idx - 1] if plan.idx else None
+    return (st.act.card,) if st is not None and st.after.library_gone and not st.before.library_gone \
+        and not st.before.oracle_trigger and not st.act.target else ()
+
+
+def still_wins(plan: "TurnPlan", s: AState, catalogue: Any) -> bool:
+    """Whether the steps left take `s` to the win, each paid from what the ones before leave."""
+    for a in _to_come(plan):
+        s = as_searched(s, a, catalogue)
+        if s is None:
+            return False
+    return bool(s.won)
+
+
+# "you may draw a card unless that player pays {1}", "that player creates a Treasure": what an optional tax gives when it is not paid
+GIVES = re.compile(r"\b(?:draws?|creates?)\b", re.I)
+COUNTERS = re.compile(r"\bcounter\b[^.]*\bunless\b", re.I)
+
+
+OFFER = re.compile(r"pay ((?:\{[^{}]+\})+) and (?:create|draw|put|return)", re.I)
+
+
+def optional_cost(message: str, top: dict, me: str) -> str:
+    """The mana cost of a question that takes nothing from us but a chance when it is not paid: an opponent's trigger that then only
+    gives them something, or an offer of ours ("Pay {2}{U} and create ...?"). "" for any other question, a counter unless we pay
+    and our own upkeep among them."""
+    msg = message.strip()
+    if (offer := OFFER.match(msg)) and "life" not in msg.lower():
+        return offer[1]
+    m = re.match(r"pay (\{\d+\})\?", msg, re.I)
+    text = str(top.get("ability_text") or "")
+    if m is None or (top.get("controller") or top.get("owner")) in (None, "", me) or COUNTERS.search(text) or not GIVES.search(text):
+        return ""
+    return m[1]
 
 
 # steps after which the rest of the turn is planned afresh: they bring unknown cards (a draw, a wheel, a dig)
@@ -262,6 +342,8 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         if alt_offered and (apply(s, alt, catalogue) is not None or plan.idx == len(plan.steps) - 1):
             return Move("choice", choice=alt_offered[0], act=alt,
                         reason=f"step {plan.idx + 1}/{len(plan.steps)} ({alt.kind}, not {st.act.kind})")
+    if plan.unprotected and not ours and not still_wins(plan, s, catalogue):
+        return Move("abandon", reason=f"the board no longer carries the win: {st.act.label()} and what follows it")
     if offered and st.engine_only:
         return Move("choice", choice=offered[0], act=st.act, reason=f"step {plan.idx + 1}/{len(plan.steps)}")
     if st.act.kind == "land" and not st.engine_only:
@@ -309,5 +391,5 @@ def prompt_pick(plan: TurnPlan, names: list[str], message: str) -> str | None:
     return None
 
 
-__all__ = ["Move", "REVEALS", "SCRIPTABLE", "Step", "TurnPlan", "make_plan", "next_action", "plan_development",
+__all__ = ["Move", "REVEALS", "committable", "library_goes", "optional_cost", "still_wins", "SCRIPTABLE", "Step", "TurnPlan", "make_plan", "next_action", "plan_development",
            "prompt_pick", "win_spell_defence", "ORACLE"]

@@ -45,9 +45,9 @@ from .handcost import ours_only
 from .interact import Interaction
 from .strategy import choose as choose_strategy
 from .decks import new_deck_of
-from .turnplan import TurnPlan, make_plan, next_action, plan_development, prompt_pick
+from .turnplan import TurnPlan, committable, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
-from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, pay, pile_in
+from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, resolve_stack
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
@@ -459,6 +459,8 @@ class CsiPlayer(CompetitivePlayer):
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
         verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
+        if kind == "priority" and csi is not None and plan_rec is None and self.turn_plan is None and self.turn_plans_enabled:
+            plan_event = "; ".join(x for x in (plan_event, self._plan_found(ctx, csi, verdict.action)) if x)
         if choice is not None:
             clock = self.csi.interact.read_clock(ctx)       # beside the decision: nothing reads it yet
             if clock:
@@ -881,10 +883,11 @@ class CsiPlayer(CompetitivePlayer):
 
     def _plan_start(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
         res = csi.base.win_now
-        if res.risk > 0:
+        lead = self.memory.__dict__.get("csi_loop_lead")
+        if res.risk > 0 and (lead and lead[0] == ctx.view.turn or not committable(csi.state, tuple(res.acts), res.risk, self.catalogue)):
             # a win that rests on a random outcome (Ad Nauseam's dig, Gamble's discard) is not committed to: each
-            # step after the reveal is planned afresh (csi-dev40h g10: an Ad Nauseam plan would have replaced the
-            # Breach loop already under way)
+            # step after the reveal is planned afresh, and no such plan replaces a loop under way (csi-dev40h g10: an
+            # Ad Nauseam plan would have replaced the Breach loop)
             return None, ""
         acts = tuple(res.acts)
         self.win_mode_note = ""
@@ -900,6 +903,44 @@ class CsiPlayer(CompetitivePlayer):
         plan.log.append(f"T{ctx.view.turn} planned {plan.objective}: " + " ; ".join(plan.labels()))
         rec, event = self._plan_execute(ctx, "priority")
         return rec, (f"planned {plan.objective}; " + event) if event else f"planned {plan.objective}"
+
+    def _plan_found(self, ctx: Context, csi: StrategicContext, action: dict[str, Any]) -> str:
+        """The play chosen is the first step of a win that only the look behind it found (the search of the position itself ran out
+        first): committed when the whole line, this play first, wins from the present state with the mana that is there."""
+        a, res = (getattr(ctx, "csi_found", None) or {}).get(str(action.get("choice")), (None, None))
+        if a is None or ctx.view.stack or not committable(csi.state, (a, *res.acts), res.risk, self.catalogue):
+            return ""
+        plan = make_plan(csi.state, (a, *res.acts), self.catalogue, ctx.view.turn, f"verified win ({res.won})")
+        if plan is None:
+            return ""
+        self.turn_plan = plan
+        self.csi_stats["turn_plans"]["made"] += 1
+        plan.log.append(f"T{ctx.view.turn} planned {plan.objective}: " + " ; ".join(plan.labels()))
+        _rec, event = self._plan_execute(ctx, "priority")
+        return f"planned {plan.objective}; {event}"
+
+    def _win_tax(self, ctx: Context, plan: TurnPlan | None) -> Recommendation | None:
+        """An optional payment (an opponent's tax, an offer of ours) on the turn of a verified win: declined when the win, planned
+        or found again once our spells on the stack resolve, needs that mana (tr-r16 ia-fresh-02 row 259: Esper Sentinel's {1}
+        was paid with the last land, and Wishclaw Talisman's {1}, the next step, was not)."""
+        v = ctx.view
+        top = (v.stack or [{}])[-1]
+        cost = optional_cost(ctx.req.message or "", top, v.me.name) if v.my_turn and v.is_main_phase and self.csi_valuer is not None else ""
+        if not cost:
+            return None
+        live = plan if plan is not None and plan.turn == v.turn and plan.kind == "victory" else None
+        self.csi_valuer.start_decision()            # this question comes before the decision's own reset: the last one's search is spent
+        names = [str(it.get("name")) for it in v.stack if (it.get("controller") or it.get("owner")) == v.me.name and not it.get("ability_text")]
+
+        def wins(x: Any) -> bool:
+            x = replace(resolve_stack(x, names, self.catalogue, {}, frozenset()), sorcery=True)
+            return live is not None and still_wins(live, x, self.catalogue) or bool(self.csi_valuer.win(x).won)
+        s = self._plan_state(ctx)
+        paid = pay(s, parse(cost))
+        if (paid is None or not wins(paid)) and wins(s):
+            return self.csi.rec({"choice": "no"}, 1000.0, f"tax: {top.get('name')}'s {cost} is not paid, the verified win needs that mana",
+                                csi_level=1)
+        return None
 
     def _plan_development(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
         from .planner import _tutor_relevance
@@ -920,11 +961,15 @@ class CsiPlayer(CompetitivePlayer):
     def _plan_execute(self, ctx: Context, kind: str) -> tuple[Recommendation | None, str]:
         """The executor and monitor: the script's answer to this decision, or None for the advisers."""
         plan = self.turn_plan
+        if kind == "ask" and (tax := self._win_tax(ctx, plan)) is not None:
+            return tax, "a tax the win cannot spare"
         if plan is None:
             return None, ""
         if plan.turn != ctx.view.turn:
             self.turn_plan = None
             return None, ""
+        if library_goes(plan):
+            self.memory.__dict__["csi_stack_win"] = (ctx.view.turn, "oracle (library exiled)", library_goes(plan))
         tp = self.csi_stats["turn_plans"]
         if ctx.req.action_type == "GAME_PLAY_MANA":
             # paying a step's cost from the pool is not a priority decision: a pass cancels the cast (csi-dev40n g04:

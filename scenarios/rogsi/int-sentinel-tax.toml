@@ -1,0 +1,11 @@
+line = "oracle_consultation"
+level = 6
+expect = "win"
+own_turns = 1
+note = "Esper Sentinel taxes Underworld Breach; the last mana belongs to Wishclaw Talisman's {1}, the next step of the win"
+[position.RogSi]
+hand = ["Underworld Breach", "Defense Grid"]
+battlefield = ["Mana Confluence", "Otawara, Soaring City", "Volcanic Island", "Wishclaw Talisman"]
+graveyard = ["Arid Mesa", "City of Traitors", "Deadly Rollick", "Demonic Counsel", "Demonic Tutor", "Fierce Guardianship", "Force of Will", "Imperial Seal", "Mindbreak Trap", "Red Elemental Blast", "Snap", "Thassa's Oracle", "Windfall"]
+[position.BlueFarm]
+battlefield = ["Esper Sentinel"]
