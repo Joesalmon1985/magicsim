@@ -407,30 +407,12 @@ class Board:
 
 
 def _sisay_plays(ctx: Context) -> int:
-    """Times Sisay has been cast from the command zone (the engine's 'Commander N time played' line, remembered). One seen on the
-    stack with priority passing is paid for and counts, countered or not. A cast from hand counts for nothing: a bounced Sisay stays there."""
+    """Times Sisay has been cast from the command zone: the count every deck shares (specialist.count_plays), countered casts included. A
+    cast from hand counts for nothing: a bounced Sisay stays there."""
+    from .specialist import count_plays
+    count_plays(ctx)
     mem = ctx.memory.__dict__.setdefault(MEM, {})
-    held = any(h.name == SISAY for h in ctx.view.hand)
-    if held:
-        mem["from_hand"] = True
-    elif SISAY in (getattr(ctx.view.me, "commanders", None) or []):
-        mem.pop("from_hand", None)
-    if ctx.kind == "priority" and not held:
-        up = next((i for i in ctx.view.stack or [] if i.get("name") == SISAY and not i.get("ability_text")
-                   and i.get("owner") in (None, ctx.view.me.name)), None)
-        if up is None:
-            mem.pop("play_seen", None)
-        elif not mem.get("play_seen"):
-            mem["play_seen"], mem["plays"] = True, int(mem.get("plays", 0)) + (not mem.get("from_hand"))
-    for p in ctx.view.me.battlefield:
-        if p.name == SISAY:
-            for r in p.rules or []:
-                m = re.search(r"Commander (\d+) times? played from the command zone", str(r))
-                if m:
-                    mem["plays"] = int(m.group(1))
-                    return mem["plays"]
-    # a cast that came and went between two decisions is known to the shared count alone (specialist.count_plays)
-    mem["plays"] = max(int(mem.get("plays", 0)), int((ctx.memory.__dict__.get("csi_cmd_tax") or {}).get(SISAY, 0)))
+    mem["plays"] = int((ctx.memory.__dict__.get("csi_cmd_tax") or {}).get(SISAY, 0))
     return mem["plays"]
 
 

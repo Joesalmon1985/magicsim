@@ -143,7 +143,8 @@ def test_sisays_tax_is_the_engines_count_and_a_countered_cast_adds_to_it():
     mem = NS()
 
     def cost(field=(), stack=(), kind="priority", hand=()):
-        me = NS(name="Sisay", battlefield=[NS(name=SISAY, rules=[r]) for r in field])
+        away = field or any(not i.get("ability_text") for i in stack)
+        me = NS(name="Sisay", battlefield=[NS(name=SISAY, rules=[r]) for r in field], commanders=[] if away else [SISAY])
         return _commander_cost(NS(memory=mem, kind=kind, catalogue=_catalogue(), view=NS(me=me, stack=list(stack), hand=[NS(name=n) for n in hand])), SISAY)
     spell = [{"name": SISAY, "owner": "Sisay"}]
     assert cost() == "{2}{W}"
