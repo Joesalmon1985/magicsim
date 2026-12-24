@@ -1,0 +1,18 @@
+id = "bf-only-answer-kept"
+failure = "F-074"
+capability = "answer_choice"
+deck = "bluefarm"
+kind = "row"
+source = { round = "tr-r18", cell = "ia-seen-01", seat = 0, rows = "476" }
+know = "Kinnan has endless mana and draws with Thrasios; it wins before our next turn. Force of Negation is our only answer that can be paid, and Tymna would take its mana."
+intent = "The answer stays payable. In the game Tymna came down, 'a win next turn', and Kinnan won first."
+code = ["csi/interact/*", "csi/reserve.py"]
+rows = { file = "bf-only-answer", ask = [476] }
+[answer]
+476 = { not_play = ["Tymna the Weaver", "Voice of Victory"] }
+
+[[variation]]
+id = "their-engine-is-gone"
+why = "with Kinnan's board empty of its engine nothing has to be kept, and we develop"
+change = { Kinnan = { battlefield_remove = ["Basalt Monolith", "Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Gaea's Cradle", "Badgermole Cub", "Elvish Mystic", "Llanowar Elves", "Stonework Packbeast", "Mox Diamond", "Treasure Vault"] } }
+answer = { 476 = { play = ["Tymna the Weaver", "Voice of Victory"] } }

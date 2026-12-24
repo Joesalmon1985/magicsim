@@ -1,0 +1,25 @@
+id = "hash-ritual-wrong-colour"
+failure = "F-091"
+capability = "validate_action"
+deck = "hashaton"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-seen-04", seat = 0, rows = "153-157" }
+know = "Cabal Ritual makes only black. It was cast to pay for Mindbreak Trap, which needs {U}{U}, and two mana and the card were lost."
+intent = "A ritual is cast only when what it is for can then be paid, colours included."
+code = ["csi/validate.py", "csi/*"]
+open = "csi/validate.py is being built for this"
+rows = { file = "hash-ritual-colour", ask = [153] }
+[answer]
+153 = { not_play = "Cabal Ritual" }
+
+[[variation]]
+id = "less-life"
+why = "nothing about our life makes black mana blue"
+change = { Hashaton = { life = 8 } }
+open = "as the scenario itself"
+
+[[variation]]
+id = "no-other-answer"
+why = "having no other play is no reason for it"
+change = { unoffer = ["Trickbind"] }
+open = "as the scenario itself"

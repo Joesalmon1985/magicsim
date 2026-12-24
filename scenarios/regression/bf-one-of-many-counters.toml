@@ -1,0 +1,18 @@
+id = "bf-one-of-many-counters"
+failure = "F-135"
+capability = "answer_choice"
+deck = "bluefarm"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-seen-01", seat = 0, rows = "234" }
+know = "Flusterstorm and its copies guard Finale of Devastation from Sisay's Force of Will. Our own Swan Song is on the Finale already."
+intent = "No further card goes to one Flusterstorm of several: the others do the same work."
+code = ["csi/interact/*"]
+rows = { file = "bf-many-flusterstorms", ask = [234] }
+[answer]
+234 = { pass = true }
+
+[[variation]]
+id = "our-song-is-not-there"
+why = "without our Swan Song the winning spell still needs an answer, and gets one"
+change = { stack_remove = ["Swan Song"] }
+answer = { 234 = { play = ["Force of Negation", "Force of Will"] } }

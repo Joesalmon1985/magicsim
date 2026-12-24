@@ -1,0 +1,19 @@
+id = "rt-cloud-is-not-a-creature-now"
+failure = "F-136"
+capability = "validate_action"
+deck = "rogthras"
+kind = "row"
+source = { round = "tr-r18", cell = "ia-fresh-03", seat = 3, rows = "116" }
+know = "With something on the stack Cloud of Faeries cannot be cast; what the engine offers is its cycling, which discards it."
+intent = "A creature wanted on the board is not cycled away: it waits for the empty stack."
+code = ["csi/validate.py", "csi/*"]
+open = "csi/validate.py is being built for this"
+rows = { file = "rt-cloud", ask = [116] }
+[answer]
+116 = { not_play = "Cloud of Faeries" }
+
+[[variation]]
+id = "no-other-play"
+why = "having only this offered is no reason"
+change = { unoffer = ["Oboro Breezecaller"] }
+open = "as the scenario itself"
