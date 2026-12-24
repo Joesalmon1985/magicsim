@@ -684,7 +684,7 @@ class Valuer:
 
     def _bought(self, s: AState) -> int:
         """The cards the specialist pays for this turn (specialist._necro), not every life point above the floor."""
-        return max(0, min(s.life - self.p.necro_life_floor, self.p.necro_hand - len(s.hand), s.library_size))
+        return max(0, min(s.life - (s.table.necro_floor if s.table is not None else self.p.necro_life_floor), self.p.necro_hand - len(s.hand), s.library_size))
 
     def _dig(self, s: AState) -> float | None:
         """Unknown cards coming: Necropotence on the battlefield (the cards paid for at our end step), or the
@@ -1059,7 +1059,7 @@ def rollout_turns(V: "Valuer", s: AState, library: list[str], samples: int = 24,
             n = 1 + (tymna_draws(e) if tymna_ready else 0)
             life = e.life
             if "Necropotence" in e.battlefield:
-                k = max(0, min(10, life - V.p.necro_life_floor))
+                k = max(0, min(10, life - (st.table.necro_floor if st.table is not None else V.p.necro_life_floor)))
                 n += k
                 life -= k
             drawn = order[pos:pos + n]

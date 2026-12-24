@@ -34,7 +34,7 @@ from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_model, bf_station, work
+from . import bf_board, bf_go, bf_model, bf_station, life, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -378,7 +378,7 @@ class CsiSpecialist(Specialist):
             if free:
                 return free
             wheel = self._wheel_escape(ctx, csi.state)
-            return guard + bf_go.too_few_spells(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx)
+            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -2642,6 +2642,11 @@ class CsiSpecialist(Specialist):
         the count the activation is held (csi-dev40m g27: Necropotence on the battlefield with the Oracle in hand
         and no partner, a full hand of dead cards: the staple paid for nothing on turn 9, then stacked 23
         activations on turn 10, each one seeing none resolved yet)."""
+        floor = life.floor(ctx)
+        spell = next((c for c in ctx.choices if _name(c) == "Necropotence" and c.get("action") == "cast"), None)
+        if spell is not None and not self.p("csi_goldfish", 0) and ctx.view.me.life - 1 < floor:
+            return [self.rec({"choice": choice_key(spell)}, -150.0, f"Necropotence: no card could be paid for (life {ctx.view.me.life}, "
+                             f"floor {floor}: {life.coming(ctx.view)} damage can come before our next turn)", csi_level=4)]
         c = next((c for c in ctx.choices if _name(c) == "Necropotence" and c.get("action") == "activate"), None)
         if c is None or not (ctx.view.my_turn and ctx.view.is_main_phase):
             return []
@@ -2667,7 +2672,6 @@ class CsiSpecialist(Specialist):
             cap = max(0, min(int(self.p("csi_necro_hand_open", 25)), NECRO_HAND_MAX) - len(s.hand))
         else:
             cap = max(0, min(int(self.p("csi_necro_hand", 15)) - len(s.hand), int(self.p("csi_necro_closed", 10))))
-        floor = self.p("csi_necro_life_floor", 10)
         key = {"choice": choice_key(c)}
         if paid >= cap or s.life - 1 < floor:
             return [self.rec(key, -150.0, f"Necropotence: hold ({paid} card(s) paid for this turn, at most {cap}; "
@@ -2681,6 +2685,16 @@ class CsiSpecialist(Specialist):
         window = f"end-step window: {enabler}" if enabler else "no end-step window: cleanup keeps seven"
         return [self.rec(key, 22.0, f"Necropotence: pay 1 life for card {paid + 1} of {cap} (life {s.life}, floor "
                          f"{floor:g}; {window}); no win this turn, the cards arrive at our end step", csi_level=5)]
+
+    def _pay_life(self, recs: list[Recommendation], ctx: Context) -> list[Recommendation]:
+        """The staple module holds Necropotence above a floor of its own, a level-4 veto that no progress answers. Against opponents
+        who play the limit is `life.floor`: a payment that is our best progress is made as a step of the turn."""
+        if self.p("csi_goldfish", 0):
+            return recs
+        best = max((r for r in recs if r.score > 0), key=lambda r: (-(r.features or {}).get("csi_level", 6), r.score), default=None)
+        if best is None or not best.reason.startswith("Necropotence: pay 1 life"):
+            return recs
+        return [_replace(r, features={**r.features, "csi_level": 3}) if r is best else r for r in recs]
 
     def _without_long_shot(self, V, s: AState, val, a: Act | None, horizon: bool):
         """A win this turn through Rain of Filth that fails too often is one the pilot will not play (_rain_long_shot): a step

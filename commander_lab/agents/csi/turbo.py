@@ -18,9 +18,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace as _dc
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from typing import Any
 
+from . import life
 from .decks import ROGSI, new_deck_of
 from .knowledge import Knowledge
 
@@ -150,6 +151,10 @@ class Table:
 
     def __init__(self, ctx: Any):
         self.ctx, self._read = ctx, None
+
+    @cached_property
+    def necro_floor(self) -> int:
+        return life.floor(self.ctx)
 
     def read(self) -> tuple[float, float, float]:
         """(the chance that one of them wins before our next turn; the power that comes at us in a round, each attacker as likely
