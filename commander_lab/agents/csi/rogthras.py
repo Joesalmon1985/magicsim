@@ -1159,6 +1159,9 @@ def _legendary(b: Board, p: Any) -> bool:
 
 # ---- the turn simulation ------------------------------------------------------------------------------------------------
 
+GATHERED = "all pieces this turn's mana finds"
+
+
 @dataclass
 class Plan:
     kind: str                               # "win", "dig" or "none"
@@ -1186,7 +1189,7 @@ class Plan:
             head = "prepares an attack for next turn"
         elif self.kind == "dig" and self.finisher == "assemble":
             head = "digs (not a verified win): assembles a finisher"
-        elif self.kind == "setup" and "mana source" in self.reason:
+        elif self.kind == "setup" and ("mana source" in self.reason or self.reason == GATHERED):
             head = "develops"
         elif self.kind == "setup" and "next turn" in self.reason:
             head = "prepares an engine for next turn"
@@ -3173,6 +3176,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 setup = rog_setup.ahead(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
                 if isinstance(setup, str):          # this turn's part is done: the draws keep the hand, nothing else is cast
                     return _idle(spec, ctx, b, setup)
+            if setup is None and ctx.p("rog_gather", 1):
+                setup = rog_setup.gather(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
         if setup is None and b.host and not plan.line and ctx.p("rog_setup", 1):
             from . import rog_setup
             from .specialist import _commander_cost as cost_of
@@ -3193,6 +3198,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 return with_finale_veto(spec, ctx, b, recs or land_order(spec, ctx, b))
         plan = Plan("setup", "", "", "a mana source from now on" if "[mana:" in step_text(setup) else
                     "another Badgermole Cub" if "[landfall]" in step_text(setup) else
+                    GATHERED if "[pieces this turn:" in step_text(setup) else
                     "every step of it is payable now" if "[next turn:" not in step_text(setup) else
                     "with the cards now in hand the engine runs next turn")
         mem["plan"] = plan.summary()
@@ -3261,7 +3267,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["step"]["copy"] = step.copy
     if plan.kind == "setup":
         mem["step"]["paying"] = [str(e).split(":")[0] for e in (step.payment.entries if step.payment else [])]
-    feats = {"csi_level": 3, "rog_lines": plan.summary()}
+    # pieces without an engine this turn or next are development: a veto that keeps an answer's mana (level 4) goes before them
+    feats = {"csi_level": 5 if plan.reason == GATHERED else 3, "rog_lines": plan.summary()}
     rec = {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line, "finisher": plan.finisher}
     if latched:
         rec["latched"] = latched

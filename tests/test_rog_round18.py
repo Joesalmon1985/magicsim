@@ -92,6 +92,46 @@ def test_a_bounce_spell_in_hand_does_not_hold_the_draws_back_but_a_creature_does
         assert ("more mana for Thrasios draws" in d.rationale) is draws, d.rationale
 
 
+def test_two_pieces_in_one_turn_with_the_land_that_untaps_the_cradle():
+    r = row("temple75")                          # Invasion of Ikoria and Sowing Mycospawn are payable only with Cradle's second tap
+    d = pilot().decide(_request(r))
+    assert d.params == {"choice": f"mana:{ours(r, CRADLE)['id']}", "auto_tap": True}
+    assert "[pieces this turn: untap Deserted Temple X=1; tutor Sowing Mycospawn -> Talon Gates of Madara; tutor Invasion of Ikoria X=2 " \
+           "-> Oboro Breezecaller]" in d.rationale
+
+
+@pytest.mark.parametrize("change", ["temple tapped", "one tutor", "an answer keeps the mana"])
+def test_one_piece_is_no_reason_to_plan_the_turn(change, monkeypatch):
+    r = row("temple75")
+    if change == "temple tapped":                # six mana for eight
+        tapped(r, "Deserted Temple")
+        r["legal"]["choices"] = [c for c in r["legal"]["choices"] if c["name"] != "Deserted Temple"]
+    if change == "one tutor":
+        _me(r)["hand"] = [c for c in _me(r)["hand"] if c["name"] != "Sowing Mycospawn"]
+        r["legal"]["choices"] = [c for c in r["legal"]["choices"] if c["name"] != "Sowing Mycospawn"]
+    if change == "an answer keeps the mana":
+        from commander_lab.agents.csi.interact import Interaction
+        real, float_ = Interaction.hold_back, f"mana:{ours(r, CRADLE)['id']}"
+        monkeypatch.setattr(Interaction, "hold_back", lambda self, ctx, recs, kind: real(self, ctx, recs, kind) + [
+            self.rec({"choice": float_}, -150.0, "an answer's mana", csi_level=4, any_payment=True)])
+    d = pilot().decide(_request(r))
+    assert not d.params["choice"].startswith("mana:")
+    assert "pieces this turn" not in d.rationale
+
+
+def test_the_land_drop_comes_first_in_a_turn_of_two_pieces():
+    r = row("rite76")
+    d = pilot().decide(_request(r))
+    assert "[pieces this turn: land Boseiju, Who Endures; cast Cryptolith Rite; tutor Nature's Rhythm X=2 -> Shang-Chi, Master of Kung Fu]" \
+        in d.rationale
+    assert d.params == {"choice": next(c["id"] for c in r["legal"]["choices"] if c["name"] == "Boseiju, Who Endures")}
+
+
+def test_a_chain_through_cards_that_are_no_pieces_is_not_begun():
+    d = pilot().decide(_request(row("rhythm92")))       # Badgermole Cub, Spellseeker, Snap, Crop Rotation ...: five spells for two pieces
+    assert "pieces this turn" not in d.rationale and "Nature's Rhythm for The Unbeatable Squirrel Girl (X=4)" in d.rationale
+
+
 def test_kinnans_extra_mana_is_a_trigger_and_goes_on_under_cursed_totem():
     from commander_lab.agents.csi import rog_setup
     p, r = pilot(), row("temple75")

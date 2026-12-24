@@ -1260,6 +1260,62 @@ def later(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
     return step
 
 
+GATHER = 2                      # pieces one turn's moves must bring for the turn to be planned as a whole
+SPELLS = {"cast", "tutor", "snap", "harmonize", "town", "chatter", "bestow"}
+
+
+def _walk(pos: Any, keys: Any) -> list:
+    """The moves with these keys, one after another from here, or [] when one of them cannot be made."""
+    out: list = []
+    for key in keys:
+        got = next(((m, s) for m, s in moves(pos) if m.key == key), None)
+        if got is None:
+            return []
+        out.append(got[0])
+        pos = got[1]
+    return out
+
+
+def gather(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
+    """No engine runs this turn or next: the next move (a rogthras.Step) of a turn that brings two or more missing pieces, or None. One
+    piece at a time, the first spell takes the mana of the second and a land untap is never seen (tr-r18 ia-seen-04 row 75: Invasion of
+    Ikoria for Oboro alone, with Deserted Temple, Gaea's Cradle and Sowing Mycospawn for Talon Gates beside it). Only positions that this
+    decision's set-up search already saw are looked at, so it costs no search."""
+    st = mem.setdefault("gather", {"moves": (), "bad": set()})        # (the executor's memory is this turn's)
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm, pos.host = b.storm, b.host
+    _grant(pos)
+    if pos.hate.unknown:
+        return None
+    pos.paid_for = {}
+    plan = _walk(pos, st["moves"])              # what is left of it, while every move can still be made
+    if not plan:
+        now = missing(pos)
+        ends = []
+        for n in getattr(ctx, "rog_seen", None) or []:
+            brought = now - missing(n.pos)
+            # every spell brings a piece itself: a chain through other cards ends with the first counterspell (tr-r17 ia-seen-05 row 91:
+            # Nature's Rhythm for Badgermole Cub and four more spells, where it finds The Unbeatable Squirrel Girl)
+            if n.moves and brought >= GATHER and sum(m.kind in SPELLS for m in n.moves) <= brought \
+                    and not any(p.name.startswith("~") for p in n.pos.bf):
+                ends.append(n)
+        end = min(ends, key=lambda n: (missing(n.pos), _worth(next_turn(n.pos, pos)), len(n.moves)), default=None)
+        plan = end.moves if end is not None else []
+        land = next((m for m in plan if m.kind == "land"), None)
+        if land is not None and plan[0] is not land:        # the land drop first, if the rest goes as well after it
+            plan = _walk(pos, [land.key, *(m.key for m in plan if m is not land)]) or plan
+    k = pos.key()
+    s = _as_step(b, plan[0], pos) if plan else None
+    if s is None or (plan[0].key, k) in st["bad"]:
+        st["moves"] = ()
+        return None
+    st["bad"].add((plan[0].key, k))
+    st["moves"] = tuple(m.key for m in (plan if s.kind in ("earth", "float") and plan[0].kind != "float" else plan[1:]))
+    s.text += " [pieces this turn: " + "; ".join(m.label() for m in plan) + "]"
+    return s
+
+
 def _draws(pos: Any, cost: str) -> bool:
     """Thrasios can draw now, and no land waits for its drop."""
     return any(p.name == rog.THRASIOS for p in pos.bf) and not (pos.land_drop and any(
