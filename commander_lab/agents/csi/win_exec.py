@@ -324,6 +324,12 @@ def next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
     return (tap, "") if tap is not None else (act, why)
 
 
+def reach_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
+    """``win_search.reach``'s step as an action now: the engine is only as far turned as this one step costs."""
+    first, step = route.steps
+    return _live_step(ctx, live(pos, first), step, first)
+
+
 TURNS = 24                      # engine actions in a row that leave the next step's cost as far away as it was
 
 
@@ -749,6 +755,9 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         if "card from your hand" in low:
             c = _by_name(ctx, step.picks)
             return ({"choice": choice_key(c)}, f"exiles {step.picks[0]}") if c is not None else None
+    if "bottom" in low and "library" in low and step is not None and step.kind == "draw" and step.picks:     # win_search.reach
+        c = next((c for c in ctx.choices if str(c.get("name")) not in step.picks and "finisher" not in W.roles(pos.card(str(c.get("name"))))), None)
+        return ({"choice": choice_key(c)}, f"{c.get('name')} is no answer") if c is not None else ({"choice": "no"}, "keep the top card: it answers")
     if "bottom" in low and "library" in low:
         if len(ctx.choices) == 1 and W.waits_for_a_spell(pos) and not W.starts_loop(pos, str(ctx.choices[0].get("name"))):
             return {"choice": choice_key(ctx.choices[0])}, f"{ctx.choices[0].get('name')} does not start the loop"

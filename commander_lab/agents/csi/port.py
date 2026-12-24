@@ -84,6 +84,11 @@ class NoInteraction:
         it, or None: go now. ``behind(card name)``: the route that casts that card first and still wins, or None."""
         return None
 
+    def wanted(self, ctx: Any) -> tuple | None:
+        """(the opposing object on top of the stack that is aimed at our win, the cards of our deck that counter it, whether one we hold
+        can be cast now), or None. Digging for one is the win part's (coordinator._reach)."""
+        return None
+
     def hold_back(self, ctx: Any, recs: list, kind: str) -> list:
         """Vetoes on what any part recommended."""
         return []

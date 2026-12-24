@@ -376,6 +376,9 @@ class WinPlan:
         self.refused: dict = {}
         self.banned: set = set()
         self.attacking = False
+        self.reaching = False                   # it digs for an answer above an opposing object (_reach)
+        self.stands: dict = {}                  # each such object: whether the win stands once it has resolved
+        self.met: set = set()                   # the positions met on the way to an answer
         self.hushed = ""                        # the ban on our spells the route was proved under (win_search.Hate.hushed)
         self.decisions = 0
         self.replans = 0
@@ -609,7 +612,13 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 (ours[-1] and _covered(ctx)) or \
                 all(o or _passive(it) or aimed_elsewhere(it, view.stack, view.me.name) for o, it in zip(ours, view.stack)):
             return {"choice": "no"}, f"{plan.word}: let our step resolve", record()
+        got = _reach(player, ctx, plan, position, ours[-1])
+        if got is not None:
+            return got[0], got[1], record()
         return None, event, None                # an opponent acts: protection and answers are weighed as ever
+    if plan is not None and plan.reaching:
+        plan.act = plan.live = None             # what the look was for is over: the win is proved again from here
+        plan.reaching = False
     if plan is not None and plan.attacking:
         if view.precombat or "COMBAT" in (view.step or "") and "POST" not in (view.step or "") or view.step in (
                 "DECLARE_ATTACKERS", "DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE", "COMBAT_DAMAGE", "END_COMBAT"):
@@ -711,6 +720,54 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"{plan.word}: {act.why}", record()
+
+
+REACH_BUDGET = 800              # interactions kept for the answer and the rest of the win
+
+
+def _reach(player: Any, ctx: Any, plan: WinPlan, position: Any, ours: bool) -> tuple[dict, str] | None:
+    """An opponent's object on the stack ends the committed win, and nothing we hold stops it: the engine under way goes on above it, one
+    look at a time, until an answer is in hand (win_search.reach). None: the win stands without one, the interaction part can answer it
+    now, or no look is worth it. ``ours``: the top of the stack is ours."""
+    from . import silenced, win_exec, win_search
+    from .specialist import _ours_item
+    from .stackread import names_target
+    view, mem = ctx.view, ctx.memory.__dict__
+    if player.goldfish or not (view.my_turn and view.is_main_phase) or plan.word != "committed win":
+        return None
+    if ours:
+        return ({"choice": "no"}, f"{plan.word}: let our step resolve") if plan.reaching else None
+    got = player.csi.interact.wanted(ctx)
+    if got is None:
+        return None
+    item, names, ready = got
+    key = str(item.get("id") or f"{item.get('controller') or item.get('owner')}:{item['name']}:{view.turn}")
+    pos = position()
+    if key not in plan.stands:
+        below = [it for it in view.stack[:-1] if _ours_item(ctx, it)]
+        step = plan.act.step if plan.act is not None else None
+        cast = step is not None and step.kind == "finish" and any(str(it.get("name")) == step.name for it in below) and not names_target(item, step.name)
+        after = win_search.without(pos, item, silenced.reaches(item, view.me.name, ctx.catalogue), below)
+        plan.stands[key] = cast or win_search.prove(after) is not None          # a finisher that is cast already wins as it resolves
+    if plan.stands[key]:
+        return None
+    mem["csi_win_stopped"] = (view.turn, key)
+    met = (_position_key(view, _floating(ctx)), len(view.stack))
+    if ready or met in plan.met or budget_left(ctx, "kill_turn_budget", 5990) < REACH_BUDGET:
+        return None
+    while True:
+        route = win_search.reach(pos, names, str(item["name"]))
+        act = win_exec.reach_action(ctx, pos, route)[0] if route is not None else None
+        if act is not None:
+            break
+        if route is None or route.steps[1].kind != "cast":
+            return None
+        names -= {route.steps[1].name}      # in hand, and the engine does not let us cast it: on to another
+    plan.met.add(met)
+    plan.reaching, plan.act, plan.act_sig, plan.live, plan.waiting = True, act, None, None, None
+    plan.colours, plan.over = list(act.colours), stack_top(view)
+    plan.decisions += 1
+    return act.action, f"{plan.word}: {item['name']} would end it, {route.why}: {act.why}"
 
 
 def enters_deck(player: Any) -> bool:

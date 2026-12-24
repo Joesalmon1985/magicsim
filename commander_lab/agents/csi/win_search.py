@@ -36,6 +36,7 @@ from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
 from . import silenced, win_deckout, win_loops, work
+from .stackread import names_target
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
 FULL_HAND = 12                  # cards in hand up to which a proof gets all of them (34 cards took 10 s and found nothing)
@@ -2000,12 +2001,13 @@ def dig_takes(pos: Pos, d: M.Digger) -> list[str]:
             and d.not_subtype not in (pos.card(n).get("subtypes") or [])]
 
 
-def dig_picks(pos: Pos, d: M.Digger) -> tuple:
-    """What a dig that is only a look takes, best first."""
-    best = {"outlet": 0, "converter": 1, "bounce": 2, "treasures": 3, "maker": 4}
+def _shared(pos: Pos, n: str) -> bool:
+    """An outlet all players draw from is the last choice (Faerie Mastermind before Thrasios)."""
+    return any("each player draws" in str(r).lower() for r in pos.card(n).get("rules") or [])
 
-    def shared(n: str) -> bool:             # an outlet all players draw from is the last choice (Faerie Mastermind before Thrasios)
-        return any("each player draws" in str(r).lower() for r in pos.card(n).get("rules") or [])
+
+def _dug(pos: Pos, d: M.Digger) -> dict:
+    """What a dig can put into play: {card: the card it is there, itself or what it copies}."""
     as_what = {}
     for n in dig_takes(pos, d):
         c = pos.card(n)
@@ -2015,7 +2017,14 @@ def dig_picks(pos: Pos, d: M.Digger) -> tuple:
             c = t.card if t is not None else c if win_loops.by_spent(c) else None
         if c and not _no_body(c):
             as_what[n] = c
-    return tuple(sorted(as_what, key=lambda n: (min((best[r] for r in roles(as_what[n]) if r in best), default=9), shared(n),
+    return as_what
+
+
+def dig_picks(pos: Pos, d: M.Digger) -> tuple:
+    """What a dig that is only a look takes, best first."""
+    best = {"outlet": 0, "converter": 1, "bounce": 2, "treasures": 3, "maker": 4}
+    as_what = _dug(pos, d)
+    return tuple(sorted(as_what, key=lambda n: (min((best[r] for r in roles(as_what[n]) if r in best), default=9), _shared(pos, n),
                                                 _enters_as_copy(pos.card(n)), -int(pos.card(n).get("mana_value") or 0), n)))
 
 
@@ -2324,3 +2333,70 @@ def _engine_look(pos: Pos) -> Route | None:
                 best = n, Route([*steps, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=dig_picks(q, d), pay=got[0], text=d.text)], why="a look, not a win")
             break
     return best[1] if best is not None else None
+
+
+# ---- above an opposing object -----------------------------------------------------------------------------------------
+
+REACH_LIFE = 5                  # life that draws under Orcish Bowmasters must leave
+REACH_LIBRARY = 3               # cards that stay in the library
+
+
+def without(pos: Pos, item: dict, what: str, ours: Iterable[dict] = ()) -> Pos:
+    """The main phase after an opposing object has resolved: ``what`` it forbids us (silenced.reaches), else what it names of ours is gone.
+    ``ours``: our own objects below it, which resolve after it unless it names them; a spell among them is in no zone of the position."""
+    q = pos.copy()
+    q.main = True
+    if what:
+        q.hate = replace(q.hate, noncreature_left=0, spells_left=0 if what == silenced.ALL else q.hate.spells_left, hushed=what)
+    named = {str(t.get("id")) for t in item.get("targets") or [] if isinstance(t, dict)}
+    q.bf, q._src = [p for p in q.bf if str(p.id) not in named], None
+    for it in ours:
+        n = str(it.get("name"))
+        if str(it.get("id") or "") in named or names_target(item, n):
+            continue
+        if not it.get("ability_text"):
+            if not {"Instant", "Sorcery"} & set(q.card(n).get("types") or []):
+                _entered(q, n)
+        elif "untap" in str(it["ability_text"]).lower():
+            rock = next((p for p in q.bf if p.name == n), None)
+            q.bf = [replace(p, tapped=False) if p is rock else p for p in q.bf]
+    return q
+
+
+def reach(pos: Pos, want: Iterable[str], at: str = "") -> Route | None:
+    """The next step towards one of the cards ``want`` while an opposing object waits on the stack below: an engine in play makes the
+    mana and nothing but its abilities, a draw and a dig are used, all of them at instant speed. A card of ``want`` in our hand is cast (``at`` the object). None
+    when no card that can still be found could be paid for, or the looks would cost our life or our library (tr-r17 ia-fresh-01 row 193:
+    Orim's Chant over Kinnan and Basalt Monolith, Force of Negation some cards down)."""
+    if pos.hate.unknown or pos.hate.spells_left < 1:
+        return None
+    first, q = next(((st, q) for st, q in _live(pos)[:1] if st.kind == "engine"), (None, None))
+    if q is None:
+        return None
+    cards = sorted(n for n in set(want) if "Creature" in (q.card(n).get("types") or []) or q.hate.noncreature_left > 0)
+    paid = {n: got[0] for n in cards for got in [pays(q, cost_of(q, n), keeps=("",))] if got}
+    held = min((n for n in paid if n in q.hand), key=lambda n: (R.parse(cost_of(q, n)).total, n), default=None)
+    if held is not None:
+        return Route([first, Step("cast", held, cost=cost_of(q, held), picks=(at,), pay=paid[held])], why=f"{held} is in hand")
+    left = tuple(n for n in paid if n in q.lib)
+    size = q.lib_size
+    if not left or size <= REACH_LIBRARY:
+        return None
+    each = (size + 1) // (len(left) + 1) + 1                # the draws until one of them comes, on average
+    draws = not q.hate.no_draw and q.hate.draw_pain * each <= q.life - REACH_LIFE
+    if not draws:
+        return None
+    why = f"one of {len(left)} answers in {size} cards"
+    for _k, p, d in outlets(q):
+        if not d.everyone:
+            return Route([first, Step("draw", p.name, pid=str(p.id), cost=d.cost, text=d.text, picks=left)], why=why)
+    for p in q.bf if not q.hate.cage else ():
+        d = M.digger(q.rules(p))
+        if d is None or q.off(p):
+            continue
+        there = _dug(q, d)
+        picks = tuple(n for n in dig_picks(q, d) if (o := M.draw_outlet(there[n].get("rules"))) is not None and not o.everyone and not o.x_per_card)
+        got = pays(q, d.cost, ability=True, keeps=("",), creature=p.is_creature) if picks else ()
+        if got:
+            return Route([first, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=picks, pay=got[0], text=d.text)], why=f"a card that draws, then {why}")
+    return None

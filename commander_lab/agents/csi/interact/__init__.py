@@ -17,6 +17,7 @@
   overload.py  Cyclonic Rift for all of their nonland permanents instead of one
   rescue.py    every instant tutor, dig and draw on the turn an opponent wins, by the chance of an answer in time
   reply.py     a search at instant speed that brings the answer to what is on the stack
+  ours.py      what would end the win we have committed to, and the cards that stop it
   locks.py     what a lock on the table costs a spell of ours
   keep.py      mana for an answer we hold while an opponent is about to win
   hold.py      keeping an answer payable, and answers not worth what they cost
@@ -45,6 +46,7 @@ from .hold import Holding
 from .keep import Keeping
 from .locks import Locks
 from .moment import Moment
+from .ours import Ours
 from .overload import Overloading
 from .protect import Protection
 from .reply import Replying
@@ -55,7 +57,7 @@ from .spare import Sparing
 PART = "interact"
 
 
-class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Moment, NoInteraction):
+class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Moment, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):
