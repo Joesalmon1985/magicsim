@@ -19,7 +19,7 @@ from ..stackread import handled, names_target
 from .. import pact
 from . import clock, tonight
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, still_to_come, tax_share
+from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, still_to_come, storm_share, tax_share
 from .graves import PRICE as GRAVE
 from .lines import read
 from .resolve import worth
@@ -86,7 +86,12 @@ class Countering:
             name = str(it.get("name"))
             guarded = self._guarded(ctx, i, stack, mine, locked)
             if guarded is not None:
-                out.append(replace(guarded, item=it))
+                spell = guarded.item
+                if storm_share(ctx, it) > 0.0:
+                    out.append(replace(guarded, item=it))
+                elif sum(names_target(o, str(spell.get("name"))) and stops_spells(str(o.get("name"))) for o in stack if not o.get("ability_text")) == 1:
+                    # its copies beat the answer to that spell whatever we do with the original: the spell itself needs another
+                    out.append(replace(guarded, frees=False, why=f"the answer to it falls to {it.get('name')}'s copies: {guarded.why.split(': ', 1)[-1]}"))
                 continue
             hit = next((n for n in spells if names_target(it, n)), None)
             taken = next((perms[str(t.get("id"))] for t in it.get("targets") or [] if str(t.get("id")) in perms), None)
@@ -106,6 +111,7 @@ class Countering:
                 case = self._opposing(ctx, it, locked)
                 if case is not None:
                     out.append(case)
+        out = [replace(c, gain=round(c.gain * share, 3)) if (share := storm_share(ctx, c.item)) < 1.0 else c for c in out]
         return sorted(out, key=lambda c: (-c.gain, c.frees, str(c.item.get("name"))))
 
     def _opposing(self, ctx: Any, it: dict, locked: bool, seen: Any = None) -> Case | None:

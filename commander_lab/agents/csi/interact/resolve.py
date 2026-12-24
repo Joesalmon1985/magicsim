@@ -205,6 +205,12 @@ def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = 
     return w
 
 
+def pays_out(name: str, catalogue: Any) -> bool:
+    """Endless mana goes into this spell and wins. A copy of a creature brings nothing the table does not have already."""
+    card = (catalogue.get(name) if catalogue is not None else None) or {}
+    return "{X}" in str(card.get("mana_cost") or "") and "enter as a copy" not in " | ".join(clean(tuple(str(r) for r in card.get("rules") or ())))
+
+
 def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: bool, raw: dict[str, Any] | None) -> Worth:
     without, there = stopped(seat, name), arrive(seat, name, catalogue)
     now = tonight.tonight_of(player, seat, raw)
@@ -217,7 +223,7 @@ def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: boo
             return tonight.read_tonight(s, catalogue, now, locked, out, slow if s is not without else 0)
     # an engine that ran before this spell wins through its outlet: the spell, when it takes the mana or finds a card, or an ability in play
     ran = raw is not None and tonight.endless(without, catalogue, locked)
-    fires = "{X}" in str(((catalogue.get(name) if catalogue is not None else None) or {}).get("mana_cost") or "") or len(there.found) > len(seat.found) or there.hand - slow > seat.hand
+    fires = pays_out(name, catalogue) or len(there.found) > len(seat.found) or there.hand - slow > seat.hand
     no = read_as(without, not ran or tonight.outlet(without, catalogue, now))
     yes = read_as(there, not ran or fires or tonight.outlet(there, catalogue, now))
     if any(w.brings_mana() for w, _free in there.found[len(seat.found):]):         # a mana source instead of a piece, when that is nearer

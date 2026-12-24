@@ -281,6 +281,28 @@ def tax_share(ctx: Any, name: str, item: dict) -> float:
     return min(1.0, int(m.group(1)) * copies / (_untapped_mana(opp) + 1))
 
 
+def storm_share(ctx: Any, item: dict) -> float:
+    """How much of a storm spell goes with the original while its copies are still to come (or lie beside it): one part of them all. Of a
+    tax everything, where whoever it is aimed at can pay what the copies ask, and else nothing: one of them is enough."""
+    text = _text(ctx.catalogue, {"name": item.get("name")}).lower()
+    if item.get("ability_text") or not re.search(r"(?:^|[|\n ])storm\b", text):
+        return 1.0
+    name, stack = item.get("name"), list(ctx.view.stack or [])
+    copies = sum(1 for it in stack if it is not item and it.get("name") == name and not it.get("ability_text"))
+    if any(str(it.get("ability_text") or "").lower().startswith("storm") and name in (it.get("source_card"), it.get("name")) for it in stack):
+        turn, active, cast = ctx.memory.__dict__.get("csi_storm") or (None, "", 0)
+        below = next((i for i, it in enumerate(stack) if it is item), 0)
+        copies += max(cast - 1 if (turn, active) == (ctx.view.turn, ctx.view.active_player) else 0,
+                      sum(1 for it in stack[:below] if not it.get("ability_text")))
+    m = re.search(r"unless its controller pays \{(\d+)\}", text)
+    if m is not None:
+        aimed = next((it for it in stack if not it.get("ability_text") and names_target(item, str(it.get("name")))), None)
+        payer = ctx.view.me if aimed is None or _ours_item(ctx, aimed) else next(
+            (o for o in ctx.view.opponents if o.name == (aimed.get("controller") or aimed.get("owner"))), ctx.view.me)
+        return 1.0 if _untapped_mana(payer) >= copies * int(m.group(1)) else 0.0
+    return 1.0 / (1 + copies)
+
+
 def held_answers(view: Any) -> list[str]:
     return sorted({h.name for h in view.hand if stops_spells(h.name) or h.name in ABILITY_COUNTERS or h.name in ENGINE_ANSWERS
                    or h.name in COMMANDER_FREE or h.name in COMBAT_ANSWERS})
