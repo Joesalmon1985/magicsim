@@ -16,7 +16,7 @@ def spell(row):
 
 
 def swat(row, **legal):
-    """The Swat has resolved: the engine asks target by target, then for the new one."""
+    """The Swat resolves: the engine asks target by target, then for the new one (its words as in the game of scenarios/skip/ia-swat-two.toml)."""
     row["observation"]["stack"].append({"owner": row["player"], "name": "Deflecting Swat", "targets": [{"name": "This Town Ain't Big Enough", "id": "p1"}]})
     row["legal"] = legal
 

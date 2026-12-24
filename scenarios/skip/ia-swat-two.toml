@@ -1,0 +1,24 @@
+# RogThras bounces its own Rograkh and Sisay's commander with one spell; Sisay holds Deflecting Swat, free with its commander in play.
+# Played on 24 Dec 2026 (runs/skipbench-swat7-ia-swat-two) with the two casts given from outside, since neither pilot makes them on so small a
+# board. The questions that follow are the pilot's own: "Change this 1 of 2 target: Rograkh, Son of Rohgahh?" no, "Change this 2 of 2 target:
+# Sisay, Weatherlight Captain?" yes, "Select a nonland permanents" Earthcraft; Sisay stays in play.
+pilot = "RogThras"
+mode = "ia"
+expect = "window"
+max_turns = 1
+note = "interactive: Deflecting Swat at a spell with two targets, one of them ours"
+[position.RogThras]
+hand = ["This Town Ain't Big Enough", "Talon Gates of Madara", "Flusterstorm"]
+battlefield = ["Earthcraft", "Forest", "Gemstone Caverns", "Island", "Rograkh, Son of Rohgahh"]
+[position.Sisay]
+hand = ["Deflecting Swat"]
+battlefield = ["Sisay, Weatherlight Captain", "Savannah", "Command Tower", "Mana Confluence", "Birds of Paradise"]
+[position.BlueFarm]
+hand = ["Underground Sea"]
+battlefield = ["Tymna the Weaver"]
+[position.Kinnan]
+hand = ["Forest"]
+battlefield = ["Tropical Island"]
+[window]
+seat = "Sisay"
+card = "Deflecting Swat"
