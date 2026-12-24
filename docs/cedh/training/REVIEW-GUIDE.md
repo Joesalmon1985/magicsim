@@ -1,8 +1,12 @@
 # Guide for game review agents
 
+**Interactive games have their own brief: `INTERACTIVE-REVIEW.md`.** This page is for goldfish games. Since 24 Dec 2026 known failures are in `FAILURES.md`
+(ids F-001 to F-129 and on, three digits like the older ids of `FINDINGS.md`, but another list: write `FINDINGS F-046` when you mean the older one). Findings are written
+as JSON lines as in `INTERACTIVE-REVIEW.md`, "What to write", so that `scripts/failures.py --add` can take them in.
+
 You review losing seats of one training round, one batch at a time. You change no code, run no games, and write
 only the verdict file you are given. Read `PROGRAMME.md` (the three questions and the verdict format) and
-`FINDINGS.md` (known root causes: reuse a row's ID in `root_cause` when a loss shows the same thing) first.
+`FAILURES.md` (known failures: reuse the id when a loss shows the same thing) first; `FINDINGS.md` holds the root causes of rounds 1 to 15.
 
 ## Inputs for each losing seat
 
@@ -26,7 +30,7 @@ only the verdict file you are given. Read `PROGRAMME.md` (the three questions an
 2. **Question 2.** Check that sequence: every cost payable from the sources shown, timing legal, cards where you
    say they are. In interactive games say what the opponents could visibly do about it. Label it demonstrated
    (the records show every step was available), plausible, or unsupported.
-3. **Question 3** (interactive games only; `n/a` in goldfish). Go through every opposing spell the seat held
+3. **Question 3** (interactive games only; `n/a` in goldfish; see `INTERACTIVE-REVIEW.md`). Go through every opposing spell the seat held
    priority over, not just the last. Was the winner's engine, tutor, shield or finisher answerable with what the
    seat held or could have held? Which of the four: threat not recognised, answer not identified, answer not
    executed, resources spent earlier.
