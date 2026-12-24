@@ -203,6 +203,9 @@ own lines gain by it, less what the others gain (`departs.frees`); below zero it
 goes to another one when that one, freed of the lock, would win before us and before the player knocked out would have (`departs.spare_player`).
 A second lock of the same kind holds on, and then nothing is released. We gave up no lock of our own in rounds 14 to 18, so there is no rule for it.
 
+**Removal before our turn.** In the end step before our own turn our mana comes back before anyone else acts, so removal costs its card alone. It
+goes to the permanent the clock prices highest, where that is worth more than the card (`moment.last_call`).
+
 **Whom the answer is for.** Removal at a shield (Grand Abolisher) before its owner's turn stops nothing by itself. While another opponent is
 about to win and comes before that owner, it is not spent there (`answers.beaten_to_it`), and `aim` finds its target.
 

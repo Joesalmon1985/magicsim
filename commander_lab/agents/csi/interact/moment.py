@@ -15,7 +15,7 @@ from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
 from .aim import card_effect, may_hit
-from .answers import PRICE, STILL, STOP
+from .answers import PRICE, STILL, STOP, price
 from .counters import WINS_NOW
 from .keep import both
 from .resolve import arrive, read_spell
@@ -184,6 +184,33 @@ class Moment:
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
         return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: it finds {opp.name}'s last piece as its turn begins "
                          f"({wins.line}: {wins.turns:.1f} turns, {then.turns:.1f} without it)", purpose=STOP, csi_level=2, target=p.name)]
+
+    def last_call(self, ctx: Context) -> list[Recommendation]:
+        """The end of the turn before ours: our mana comes back before anyone else acts, so removal costs its card alone. It goes to the permanent
+        whose loss slows the opponents the most, where that is worth more than the card."""
+        v = ctx.view
+        if self.player.goldfish or ctx.kind != "priority" or v.my_turn or v.stack or v.step != "END_TURN" \
+                or self.ledger.after.get(v.active_player, v.me.name) != v.me.name:
+            return []
+        best = None
+        for c in ctx.choices:
+            e = card_effect(_name(c), ctx.catalogue, hand=True) if c.get("action") == "cast" or any(
+                "hannel" in str(a) for a in c.get("playable_abilities") or []) else None
+            if e is None or e.damage:
+                continue
+            worth = self._values(ctx, e.to)
+            cost = price(_name(c), "land" if c.get("action") != "cast" else "", self._rules(ctx, _name(c))) + self._exiles(ctx, _name(c))
+            for o in v.opponents:
+                for p in o.battlefield:
+                    gain = worth.get(str(p.id), 0.0) - cost
+                    if gain > 0 and may_hit(e, p) and (best is None or (gain, p.name) > (best[0], best[2].name)):
+                        best = (gain, c, p, o, cost)
+        if best is None:
+            return []
+        gain, c, p, o, cost = best
+        ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
+        return [self.rec({"choice": choice_key(c)}, 20.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name} ({o.name}) before our turn begins: worth "
+                         f"{gain + cost:.2f} against {cost:.2f}, and the mana comes back", purpose=STOP, csi_level=5, target=p.name)]
 
     def strike(self, ctx: Context) -> list[Recommendation]:
         """Our removal at the piece without which the active opponent does not win this turn."""
