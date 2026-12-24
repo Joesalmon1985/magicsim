@@ -48,7 +48,10 @@
    "scenarios": [],
    "played": "no: seen again in round 17, whose build had ea103bd",
    "cost": "decided",
-   "note": "a1ac52f repairs the case of the attacker that kills. The general binding of target to purpose is csi/intent.py."
+   "note": "a1ac52f repairs the case of the attacker that kills. The general binding of target to purpose is csi/intent.py.",
+   "signatures": [
+    "wrong_target_or_mode | aimed at another permanent than its reason | *"
+   ]
   },
   {
    "id": "F-002",
@@ -75,7 +78,10 @@
    "scenarios": [],
    "played": "yes: tr-r17 ia-seen-03, the Blast counters Kinnan",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wrong_target_or_mode | cast to counter, mode destroys | *"
+   ]
   },
   {
    "id": "F-003",
@@ -100,7 +106,10 @@
    "scenarios": [],
    "played": "yes: tr-r17 ia-seen-02 RogSi rows 157-184, 15 steps kept until it was answered",
    "cost": "decided",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "abandoned_win | verified win broken off | *"
+   ]
   },
   {
    "id": "F-004",
@@ -174,7 +183,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "small",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "plan_change | a repeat guard declines the question | *"
+   ]
   },
   {
    "id": "F-007",
@@ -195,7 +207,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Certain that the plan was dropped; whether it would have won is arguable."
+   "note": "Certain that the plan was dropped; whether it would have won is arguable.",
+   "signatures": [
+    "plan_change | set-up dropped before its last cast | *"
+   ]
   },
   {
    "id": "F-008",
@@ -243,7 +258,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | win piece given up: discarded or exiled | *"
+   ]
   },
   {
    "id": "F-010",
@@ -301,7 +319,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "small",
-   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012."
+   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012.",
+   "signatures": [
+    "failed_payment | * | *"
+   ]
   },
   {
    "id": "F-012",
@@ -332,7 +353,10 @@
    ],
    "played": "no",
    "cost": "small",
-   "note": "Engine patch 0023 is written and not built; the pilot's side is off until the bridge says it can."
+   "note": "Engine patch 0023 is written and not built; the pilot's side is off until the bridge says it can.",
+   "signatures": [
+    "failed_payment | * | Chord of Calling"
+   ]
   },
   {
    "id": "F-013",
@@ -364,7 +388,13 @@
    "scenarios": [],
    "played": "in part: no undone commander cast in round 17, but no third recast is known to have come up",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "failed_payment | * | Kinnan, Bonder Prodigy",
+    "failed_payment | * | Silas Renn, Seeker Adept",
+    "failed_payment | * | Sisay, Weatherlight Captain",
+    "failed_payment | * | Hashaton, Scarab's Fist"
+   ]
   },
   {
    "id": "F-014",
@@ -794,7 +824,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "tempo",
-   "note": "'The last finisher is kept at every priority prompt'; not replayed at row 121 by the ledger's author."
+   "note": "'The last finisher is kept at every priority prompt'; not replayed at row 121 by the ledger's author.",
+   "signatures": [
+    "wasted_action | cast for X = 0 | Finale of Devastation"
+   ]
   },
   {
    "id": "F-031",
@@ -863,7 +896,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | half of a win is cast as a search with the other half in hand | *"
+   ]
   },
   {
    "id": "F-034",
@@ -994,7 +1030,10 @@
    "scenarios": [],
    "played": "",
    "cost": "decided",
-   "note": "Payable is certain, the win is on odds."
+   "note": "Payable is certain, the win is on odds.",
+   "signatures": [
+    "missed_win | castable in our own turn at 20 life or more and not cast | Ad Nauseam"
+   ]
   },
   {
    "id": "F-040",
@@ -1168,7 +1207,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | borrowed or exiled card cast because it can be | *"
+   ]
   },
   {
    "id": "F-047",
@@ -1191,7 +1233,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last."
+   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last.",
+   "signatures": [
+    "plan_change | cast against its own note: its note says only with its line | Mnemonic Betrayal"
+   ]
   },
   {
    "id": "F-048",
@@ -1214,7 +1259,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Mental Misstep on its own Rite of Flame, then Dispel on that. csi/validate.py."
+   "note": "Mental Misstep on its own Rite of Flame, then Dispel on that. csi/validate.py.",
+   "signatures": [
+    "wasted_action | our counterspell is aimed at our own spell | *"
+   ]
   },
   {
    "id": "F-049",
@@ -1241,7 +1289,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "tempo",
-   "note": "Hashaton's case (Grand Abolisher) is arguable: the mana for both may not have been there."
+   "note": "Hashaton's case (Grand Abolisher) is arguable: the mana for both may not have been there.",
+   "signatures": [
+    "missed_protection | * | *"
+   ]
   },
   {
    "id": "F-050",
@@ -1317,7 +1368,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": "The older guard read the frozen line list, which has no lines for RogSi and Hashaton."
+   "note": "The older guard read the frozen line list, which has no lines for RogSi and Hashaton.",
+   "signatures": [
+    "wasted_action | win piece exiled to pay for another card | *"
+   ]
   },
   {
    "id": "F-053",
@@ -1368,7 +1422,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": "No unpaid Pact in round 17, and no close case known there."
+   "note": "No unpaid Pact in round 17, and no close case known there.",
+   "signatures": [
+    "self_inflicted_loss | its own Pact of Negation* | *"
+   ]
   },
   {
    "id": "F-055",
@@ -1393,7 +1450,10 @@
    "scenarios": [],
    "played": "no: not in round 18's build either",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | card put on top is shuffled away | *"
+   ]
   },
   {
    "id": "F-056",
@@ -1438,7 +1498,11 @@
    "scenarios": [],
    "played": "yes: tr-r17 ia-seen-06, the Chant stops RogSi's Breach turn",
    "cost": "decided",
-   "note": "Colours by colour indicator, and graveyard casts count as casts."
+   "note": "Colours by colour indicator, and graveyard casts count as casts.",
+   "signatures": [
+    "missed_disruption | * | Silence",
+    "missed_disruption | * | Orim's Chant"
+   ]
   },
   {
    "id": "F-058",
@@ -1510,7 +1574,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "missed_disruption | * | Endurance"
+   ]
   },
   {
    "id": "F-061",
@@ -1585,7 +1652,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": "Offered 102 times in rounds 16 and 17, never cast."
+   "note": "Offered 102 times in rounds 16 and 17, never cast.",
+   "signatures": [
+    "missed_disruption | * | Louisoix's Sacrifice"
+   ]
   },
   {
    "id": "F-064",
@@ -1922,7 +1992,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | wheel throws away our own answers | *"
+   ]
   },
   {
    "id": "F-078",
@@ -1996,7 +2069,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "On odds each time."
+   "note": "On odds each time.",
+   "signatures": [
+    "wasted_action | land that is an answer is played with another land in hand | *"
+   ]
   },
   {
    "id": "F-081",
@@ -2209,7 +2285,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "In ia-seen-04 it took a whole turn's mana with Jeska's Will castable. csi/validate.py."
+   "note": "In ia-seen-04 it took a whole turn's mana with Jeska's Will castable. csi/validate.py.",
+   "signatures": [
+    "wasted_action | equips the creature that wears it | *"
+   ]
   },
   {
    "id": "F-091",
@@ -2238,7 +2317,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "tempo",
-   "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open."
+   "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open.",
+   "signatures": [
+    "wasted_action | ritual with nothing after it | *"
+   ]
   },
   {
    "id": "F-092",
@@ -2282,7 +2364,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | our own spell is countered by our own permanent | Vexing Bauble"
+   ]
   },
   {
    "id": "F-094",
@@ -2302,7 +2387,10 @@
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | imprint rock with nothing imprinted | *"
+   ]
   },
   {
    "id": "F-095",
@@ -2578,7 +2666,10 @@
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": "Arguable."
+   "note": "Arguable.",
+   "signatures": [
+    "wasted_action | win piece given up: put on the bottom | *"
+   ]
   },
   {
    "id": "F-107",
@@ -2803,7 +2894,10 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "The end step is asked; an upkeep with an empty stack is not (F-116)."
+   "note": "The end step is asked; an upkeep with an empty stack is not (F-116).",
+   "signatures": [
+    "wasted_action | instant tutor for the top of the library in our own turn, after the draw | *"
+   ]
   },
   {
    "id": "F-116",
