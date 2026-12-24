@@ -7,7 +7,6 @@ source = { round = "tr-r17", cell = "ia-seen-06", seat = 0, rows = "50" }
 know = "Whoever gets Wishclaw Talisman searches for any card on its turn. Hashaton has Sol Ring, Mana Vault and Chrome Mox: the most mana at the table."
 intent = "The Talisman does not go to the opponent with the most mana to use the card. In the game Hashaton got it, 'weakest mana and hand', and won with what it found."
 code = ["staple/*", "csi/interact/*", "csi/port.py"]
-open = "the heir is chosen by a count"
 rows = { file = "rogsi-wishclaw", ask = [50] }
 [answer]
 50 = { not_target = "Hashaton" }
