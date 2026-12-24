@@ -119,7 +119,10 @@
    "tests": [
     "tests/test_win_commit.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rogsi-snap-waits.toml",
+    "scenarios/regression/rogsi-win-owns-its-steps.toml"
+   ],
    "played": "no: seen again at tr-r18 gf-fresh-01 s1 r218-224 on 363928f, which has the fix",
    "cost": "decided",
    "note": "",
@@ -989,7 +992,9 @@
    "status": "in_work",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rogsi-ritual-for-necropotence.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Work in csi/turbo_far.py, not committed when this was written."
@@ -1110,7 +1115,9 @@
     "tests/test_rescue.py",
     "tests/test_life_limit.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rogsi-last-life.toml"
+   ],
    "played": "no",
    "cost": "decided",
    "note": "55d7c6f takes Ad Nauseam out of the search for an answer; the life rule of the pilot's own cast is still open.",
@@ -1928,7 +1935,9 @@
    "status": "in_work",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/kin-last-hit.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Also: when the spell on the stack is the last one our answer can hit, the reserve for later uses should fall away."
@@ -1999,16 +2008,20 @@
     "tr-r18 ia-seen-01 s3 r61",
     "tr-r18 ia-seen-04 s3 r94-103"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "4d49670"
+    "4d49670",
+    "680dfe4"
    ],
    "tests": [
     "tests/test_new_hand.py",
-    "tests/test_keep_answer.py"
+    "tests/test_keep_answer.py",
+    "tests/test_two_clocks.py"
    ],
-   "scenarios": [],
-   "played": "no: seen again at tr-r18 ia-seen-01 s0 r476-478 on 363928f, which has the fix",
+   "scenarios": [
+    "scenarios/regression/bf-only-answer-kept.toml"
+   ],
+   "played": "no: for round 20",
    "cost": "tempo",
    "note": ""
   },
@@ -2286,14 +2299,18 @@
     "tr-r17 ia-seen-06 s0 r50",
     "tr-r18 ia-fresh-06 s1 r167-169"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "10cd798"
+   ],
+   "tests": [
+    "tests/test_gift.py"
+   ],
    "scenarios": [
     "scenarios/regression/hash-shared-tutor-partner.toml",
     "scenarios/regression/rogsi-wishclaw-heir.toml"
    ],
-   "played": "",
+   "played": "no: for round 20",
    "cost": "decided",
    "note": ""
   },
@@ -2417,7 +2434,10 @@
    "tests": [
     "tests/test_bf_r16.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/hash-ritual-wrong-colour.toml",
+    "scenarios/regression/hash-ritual-takes-its-own-source.toml"
+   ],
    "played": "no",
    "cost": "tempo",
    "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open.",
@@ -2494,7 +2514,9 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rt-blank-mox.toml"
+   ],
    "played": "",
    "cost": "small",
    "note": "",
@@ -2518,7 +2540,9 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/sis-touch-for-nothing.toml"
+   ],
    "played": "",
    "cost": "small",
    "note": ""
@@ -2608,13 +2632,17 @@
     "tr-r18 ia-seen-04 s1 r42",
     "tr-r18 ia-seen-06 s0 r133-139"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "in_work",
+   "commits": [
+    "64ffe6c"
+   ],
+   "tests": [
+    "tests/test_waiting.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: for round 20",
    "cost": "small",
-   "note": ""
+   "note": "Switched on for RogThras only (csi/waiting.py)."
   },
   {
    "id": "F-100",
@@ -2922,7 +2950,9 @@
    "status": "in_work",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/sis-fetch-brings-the-colour.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own."
@@ -3461,11 +3491,17 @@
    "seen": [
     "tr-r18 ia-fresh-03 s3 r53-59"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
-   "scenarios": [],
-   "played": "",
+   "status": "fixed",
+   "commits": [
+    "5d21b63"
+   ],
+   "tests": [
+    "tests/test_two_clocks.py"
+   ],
+   "scenarios": [
+    "scenarios/regression/bf-one-of-many-counters.toml"
+   ],
+   "played": "no: for round 20",
    "cost": "tempo",
    "note": ""
   },
@@ -3484,7 +3520,9 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rt-cloud-is-not-a-creature-now.toml"
+   ],
    "played": "",
    "cost": "tempo",
    "note": ""
@@ -3521,11 +3559,15 @@
    "seen": [
     "tr-r18 ia-fresh-04 s2 r72"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "396ec8a"
+   ],
+   "tests": [
+    "tests/test_rog_round18.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: in round 19",
    "cost": "tempo",
    "note": ""
   },
@@ -3703,11 +3745,17 @@
    "seen": [
     "tr-r18 gf-fresh-01 s1 r292"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
-   "scenarios": [],
-   "played": "",
+   "status": "fixed",
+   "commits": [
+    "6e51586"
+   ],
+   "tests": [
+    "tests/test_pact_dig.py"
+   ],
+   "scenarios": [
+    "scenarios/regression/rogsi-pact-goes-on.toml"
+   ],
+   "played": "no: for round 20",
    "cost": "tempo",
    "note": ""
   },
