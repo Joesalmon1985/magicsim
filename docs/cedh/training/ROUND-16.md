@@ -105,7 +105,7 @@ loop board was. Rounds are table rounds.
   * ia-fresh-02 played again (`chk22-ia-fresh-02`) is the same until its first Lim-Dul's Vault question (seat 0, row 57). "These cards stay: the
     question does not show them" became "none of [five names] is the piece", so Hashaton digs on. It is then another game, which Sisay won on turn 35.
 * Also on 762fc89, on the deal (game seed 817603829) of a game a person played and won as Sisay on game turn 17 (by their own note), the AI's Sisay won
-  on turn 16 with Shang-Chi, Ioreth, Marvin, Mount Doom, Emiel and Derevi (`aijoe-817603829`). This is not a round game and is not counted.
+  on turn 16 with Shang-Chi, Ioreth, Marvin, Mount Doom, Emiel and Derevi. This is not a round game and is not counted.
 
 ## Not summarised here
 
