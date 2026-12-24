@@ -248,6 +248,12 @@ def sacrificed(s: Any, cat: Any, name: str | None = None) -> Any | None:
     return amber(metalcraft(_gone(s, name, cat, "graveyard")), cat)
 
 
+def _breach_near(s: Any) -> bool:
+    """A commander given up stays in the graveyard: Underworld Breach's escapes exile it (tr-r18 gf-fresh-06 row 42, one card short)."""
+    from .model import BREACH, FREEZE, LED
+    return (s.breach or BREACH in s.hand) and any(LED in z for z in (s.battlefield, s.graveyard, s.hand)) and FREEZE not in s.exile
+
+
 def _gone(s: Any, name: str, cat: Any, to: str) -> Any:
     from .model import blue_pips, card_types, replace
     left = list(s.bodies)
@@ -256,7 +262,7 @@ def _gone(s: Any, name: str, cat: Any, to: str) -> Any:
     cost = dict(s.tax).get(name)
     if to == "hand":
         more["hand"] = s.hand + (name,)
-    elif cost is not None:
+    elif cost is not None and not (to == "graveyard" and _breach_near(s)):
         more["command"] = tuple(sorted((*s.command, (name, cost))))
     elif not name.endswith("Token"):
         more["graveyard"] = s.graveyard | {name}
@@ -533,6 +539,9 @@ def entry(name: str) -> Knowledge | None:
     return CARDS.get(name) or knowledge(name)
 
 
+_BESEECH = "Beseech the Mirror"
+
+
 def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
     """The model's actions, and those of the cards here."""
     from .model import CONSULT, FREEZE, LED, ORACLE, PACT, Act, _cast_options, _in_library, _Same, _timing_ok, card_types, replace
@@ -555,12 +564,16 @@ def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
                                                             else _cast_options(s, n, k, cat, relevant)) if "free" not in a.extra]
     if s.breach and len(s.graveyard) > 3:
         out += [Act("escape", n) for n in sorted(s.graveyard) if (k := entry(n)) is not None and k.fx in MANA_FX[1:] and _timing_ok(s, n, cat)]
+    if s.breach and s.main and FREEZE in s.hand:
+        out.append(Act("cast", FREEZE))
+    if s.breach and s.main and _BESEECH in s.graveyard and FREEZE in s.library and _timing_ok(s, _BESEECH, cat):
+        out += [replace(a, kind="escape") for a in _cast_options(s, _BESEECH, entry(_BESEECH), cat, {FREEZE}) if "free" in a.extra]
     if WISHCLAW in s.battlefield and s.my_turn and not s.artifact_lock:
         out += [Act("activate", WISHCLAW, c) for c in sorted(s.library) if relevant is None or c in relevant]
     if LED in s.battlefield and not s.artifact_lock:
         out += [Act("crack", LED, c) for c in "UBR"]
         out += [replace(a, extra=("led", _wants(a.target, cat))) for a in out
-                if a.kind == "cast" and not a.extra and a.target in s.library and (k := entry(a.card)) is not None and k.fx == "tutor"
+                if a.kind in ("cast", "flashback") and not a.extra and a.target in s.library and (k := entry(a.card)) is not None and k.fx == "tutor"
                 and k.params.get("kind") in ("direct", "random") or a.kind == "activate" and a.card == WISHCLAW]
     return list(dict.fromkeys(out))
 
@@ -590,9 +603,10 @@ def _options(s: Any, n: str, cat: Any) -> list:
 
 # ---- what it does ----------------------------------------------------------------------------------------------------
 def crack(s: Any, colour: str, cat: Any) -> Any:
-    from .model import LED, NECRO, metalcraft, replace
+    from .model import HAND_GUIDES, LED, NECRO, metalcraft, replace
     c = s.pool_counter()
     c[colour] += 3
+    s = replace(s, sources=tuple(x for x in s.sources if x.name not in HAND_GUIDES or x.name not in s.hand))      # discarded with the hand
     s = metalcraft(replace(s, artifacts=max(0, s.artifacts - 1), battlefield=s.battlefield - {LED}))
     if NECRO in s.battlefield:
         return replace(s.with_pool(c), hand=(), graveyard=s.graveyard | {LED}, exile=s.exile | set(s.hand))
@@ -601,7 +615,7 @@ def crack(s: Any, colour: str, cat: Any) -> Any:
 
 def apply(s: Any, a: Any, cat: Any, plain) -> Any | None:
     """The state after `a`: `plain` (model._apply) for what the model knows, then the bodies and Birgi's mana made up."""
-    from .model import LED, Act, _resolve_cast, _tutor, card_cost, parse, pay as m_pay, replace, shuffled
+    from .model import HAND_GUIDES, LED, Act, _resolve_cast, _tutor, bargained, beseech_free, can_bargain, card_cost, parse, pay as m_pay, replace, shuffled
     trail = s.trail + (a.label(),)
     if a.kind == "crack":
         return replace(crack(s, a.target or "U", cat), trail=trail) if LED in s.battlefield else None
@@ -622,13 +636,18 @@ def apply(s: Any, a: Any, cat: Any, plain) -> Any | None:
         out = m_pay(s, parse(flashback_cost(a.card)) if flashback_cost(a.card) and a.card not in s.regrown else card_cost(a.card, cat))
         if out is None:
             return None
-        nxt = _resolve_cast(replace(out, graveyard=out.graveyard - {a.card}, hand=out.hand + (a.card,)), Act("cast", a.card, a.target), cat, trail)
+        out = replace(out, graveyard=out.graveyard - {a.card})
+        if "led" in a.extra:
+            if LED not in out.battlefield or _sacrifices(a.card) and not out.bodies:
+                return None
+            out = crack(out, a.extra[1], cat)
+        nxt = _resolve_cast(replace(out, hand=out.hand + (a.card,)), Act("cast", a.card, a.target), cat, trail)
         if nxt is not None:
             nxt = replace(nxt, graveyard=nxt.graveyard - {a.card}, exile=nxt.exile | {a.card}, regrown=nxt.regrown - {a.card})
     elif "led" in a.extra:
         if LED not in s.battlefield or a.card not in s.hand:
             return None
-        out = m_pay(s, card_cost(a.card, cat))
+        out = m_pay(s, card_cost(a.card, cat), prefer=frozenset(HAND_GUIDES))
         if out is None or _sacrifices(a.card) and not out.bodies:
             return None
         hand = list(out.hand)
@@ -637,9 +656,27 @@ def apply(s: Any, a: Any, cat: Any, plain) -> Any | None:
         nxt = _resolve_cast(replace(out, hand=(a.card,)), replace(a, extra=()), cat, trail)
         if nxt is not None and _sacrifices(a.card):
             nxt = replace(nxt, creatures=nxt.creatures - 1)
+    elif a.kind == "escape" and a.card not in s.graveyard:
+        return None
+    elif a.kind == "escape" and "free" in a.extra:
+        out = plain(s, replace(a, extra=()), cat)                    # paid and exiled for, the card found in hand; the bargain follows
+        nxt = beseech_free(bargained(out), a.target, cat) if out is not None and can_bargain(out) else None
     else:
         nxt = plain(s, a, cat)
+    if a.kind == "escape" and nxt is not None:
+        nxt = _kept(s, nxt)
+    if a.kind in ("land", "fetch") and a.target and nxt is not None and a.card in nxt.battlefield:
+        nxt = replace(nxt, battlefield=nxt.battlefield - {a.card}, graveyard=nxt.graveyard | {a.card})      # cracked: it lies there
     return _settle(s, a, nxt, cat)
+
+
+def _kept(s: Any, nxt: Any) -> Any:
+    """An escape exiles what is cast no more before a tutor (the model goes by name, and took Beseech the Mirror before Timetwister)."""
+    from .model import replace
+    gone = sorted(n for n in nxt.exile - s.exile if n in TUTOR_COST)
+    rest = sorted(n for n in nxt.graveyard & s.graveyard if (k := entry(n)) is None or k.fx not in ("tutor", "oracle", "oracle_partner", "led", "brain_freeze", "breach"))
+    swap = dict(zip(gone, rest))
+    return replace(nxt, graveyard=nxt.graveyard - set(swap.values()) | set(swap), exile=nxt.exile - set(swap) | set(swap.values())) if swap else nxt
 
 
 def flashback_cost(name: str) -> str:

@@ -29,7 +29,7 @@ from . import kinnan as kn
 from . import borrowed_dig, coordinator, fetch_colours
 from .decks import new_deck_of
 from . import kinnan_dev
-from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source, pile_in)
 
@@ -788,6 +788,9 @@ class CsiSpecialist(Specialist):
                                   r"(next end step|end of turn|beginning of the next)", blob))
         until_leaves = "until {this} leaves the battlefield" in blob or "until this leaves the battlefield" in blob
         bounce = any(h.name in BOUNCE for h in v.hand)
+        if zone == "GRAVEYARD" and {BREACH_CARD, LED} <= (getattr(ctx, "csi_reserved", None) or set()) | {p.name for p in v.me.battlefield}:
+            # the win under way escapes with Underworld Breach: the card is fuel there (turbo._breach_near)
+            return [self.rec({"choice": "no"}, 200.0, f"leave {name} in the graveyard: the Breach win under way exiles it", csi_level=2)]
         if zone in ("HAND",):
             return [self.rec({"choice": "no"}, 200.0, f"keep {name} in hand: a cast from hand pays no commander tax",
                              csi_level=2)]
@@ -2426,7 +2429,7 @@ class CsiSpecialist(Specialist):
             return []
         mem = ctx.memory.__dict__.setdefault("csi_petal", {})
         if mem.get("turn") != v.turn:
-            if v.stack or {LED} & (set(s.hand) | s.graveyard | s.battlefield) or not petal_loop(s):
+            if v.stack or not (bf_model.last_freeze(s) or not {LED} & (set(s.hand) | s.graveyard | s.battlefield) and petal_loop(s)):
                 return []
             mem.clear()
             mem.update(turn=v.turn)
@@ -2452,6 +2455,9 @@ class CsiSpecialist(Specialist):
                 return rec({"choice": choice_key(c)}, "Thassa's Oracle wins")
             it = intent(FREEZE_CARD, targets=[v.me.name], answers={"change this": "no", "choose the order": "no",
                                                                    "already selected": "no"}, decisions=80)
+            rest, trace = pay(s, parse("{U}{U}")) if bf_model.last_freeze(s) else None, []
+            if rest is not None and pay(rest, parse(cost), trace=trace) is not None and trace:
+                _book_payment(ctx, choice_key(c), trace)            # what is left pays for Thassa's Oracle
             return rec({"choice": choice_key(c)}, "Brain Freeze on ourselves", combo_intent=it)
         up = next((p for p in v.me.battlefield if p.name == petal and not p.tapped), None)
         if up is not None:
@@ -2460,6 +2466,45 @@ class CsiSpecialist(Specialist):
         c = find(LED) if LED in s.graveyard else None
         c = c or find(petal)
         return rec({"choice": choice_key(c)}, _name(c)) if c is not None else []
+
+    def loop_first(self, ctx: Context, s: AState) -> str:
+        """Why no new plan is made now: a loop with Underworld Breach has the turn, and its win checks out from the board as it is.
+        "" when there is none, or it is broken. Nothing is remembered. (tr-r18 gf-fresh-01 row 224: Breach had resolved for the Petal
+        loop, a fresh plan for Tainted Pact was made in the same decision, and a certain win was lost.)"""
+        v = ctx.view
+        if not s.breach or v.stack or not (v.my_turn and v.is_main_phase):
+            return ""
+        mem = ctx.memory.__dict__
+        was = {k: dict(mem[k]) for k in ("csi_mill", "csi_petal") if isinstance(mem.get(k), dict)}
+        if mem.get("csi_payment"):
+            was["csi_payment"] = (mem["csi_payment"][0], dict(mem["csi_payment"][1]))
+        try:
+            if any(r.score > 0 for r in self._mill_step(ctx, s)):
+                fuel = len((s.graveyard | (set() if "Necropotence" in s.battlefield else set(s.hand))) - {LED, FREEZE_CARD, ORACLE})
+                gone = all(o.library_size <= 0 for o in v.opponents)
+                # half way through a cycle the escapes that are paid for are in play or float as mana
+                done = LED not in s.graveyard or dict(s.pool).get("U", 0) >= 1
+                return "the opponents' libraries are milled" if gone or mills_them_out(
+                    tuple(o.library_size for o in v.opponents), s.library_size, fuel, s.storm, done) else ""
+            if any(r.score > 0 for r in self._petal_step(ctx, s)):
+                return "Brain Freeze mills our library" if self._petal_holds(s) else ""
+        finally:
+            for k in ("csi_mill", "csi_petal", "csi_payment"):
+                mem.pop(k, None)
+            mem.update(was)
+        return "the Breach loop runs" if bf_model.led_loop(s) else ""
+
+    @staticmethod
+    def _petal_holds(s: AState) -> bool:
+        """The Petal loop, begun or not, still wins: counted on from here, or the library gone and Thassa's Oracle payable."""
+        if s.library_size > s.devotion + 2:
+            return petal_loop(s) or bf_model.last_freeze(s) or bf_model.led_loop(s)
+        n, petal = petal_escapes(s, "{U}{U}"), "Lotus Petal"
+        if n is None or not (ORACLE in s.hand or ORACLE in s.graveyard):
+            return False
+        ready = petal in s.hand or petal in s.graveyard
+        fuel = len(s.graveyard - {petal, ORACLE}) - 3 * max(0, n - (petal in s.hand)) - (0 if ORACLE in s.hand else 3)
+        return fuel >= 0 and (ready or not n)
 
     def _petal_prompt(self, ctx: Context) -> list[Recommendation]:
         """The Petal loop's prompts: blue, and escapes that exile neither the loop nor its finish."""
@@ -2621,6 +2666,14 @@ class CsiSpecialist(Specialist):
         breach = any(p.name == BREACH_CARD for p in me.battlefield)
         countered = any(str(it.get("name")) == ORACLE and _ours_item(ctx, it) for it in v.stack or []) \
             and not still_comes(ORACLE, list(v.stack or []), me.name)
+        if breach and not countered and not _oracle_exiled(ctx) and not any(p.name == ORACLE for p in me.battlefield) \
+                and (LED in hand or LED in gy or any(p.name == LED for p in me.battlefield)) \
+                and any(str(it.get("name")) == FREEZE_CARD and _ours_item(ctx, it) for it in v.stack or []):
+            # the loop that ends with the Oracle: each copy mills us (a Brain Freeze that Beseech the Mirror casts free asks here too)
+            if change:
+                return [self.rec({"choice": "no"}, 900.0, "Brain Freeze stays on ourselves: the Breach loop", csi_level=1)]
+            c = next((c for c in ctx.choices if _name(c) == me.name), None)
+            return [self.rec({"choice": choice_key(c)}, 900.0, "Brain Freeze on ourselves: the Breach loop", csi_level=1)] if c is not None else []
         if ORACLE in hand or ORACLE in gy or not (countered or breach and (
                 _oracle_exiled(ctx) or any(p.name == ORACLE for p in me.battlefield))):
             return []
@@ -3042,7 +3095,7 @@ class CsiSpecialist(Specialist):
             elif base_v - v >= veto_margin and not (_mana_neutral(a) and not (s.top and _shuffles(a))):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
-            elif _temporary_mana(a) and v <= base_v + 1e-6 and not _pays_for(V, s, a, nxt_of.get(i), cat, skip, base_v):
+            elif _temporary_mana(a) and v <= base_v + (margin if s.kit else 1e-6) and not _pays_for(V, s, a, nxt_of.get(i), cat, skip, base_v):
                 # mana that empties this turn with no spell in hand it makes castable: the card is lost (csi-dev40e
                 # g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing to cast). A spell it enables
                 # keeps it open, valued or not (csi-dev40g g32: Dark Ritual for a turn-2 Gifts Ungiven was held,

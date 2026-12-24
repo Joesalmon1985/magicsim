@@ -214,17 +214,19 @@ def splits(s: AState, a: Act, catalogue: Any) -> list[AState]:
 LOOP_KEEPS = frozenset({BREACH, LED, FREEZE, ORACLE, CONSULT, PACT, "Demonic Tutor"})
 
 
-def led_loop(s: AState) -> bool:
-    """Underworld Breach in play, Lion's Eye Diamond and Brain Freeze in reach, Thassa's Oracle still in the library:
-    counted cycle by cycle as the executor plays it, until the library, the Oracle in it, is in the graveyard with enough
-    left to escape the Diamond and the Oracle. Mana of ours counts only for a first Brain Freeze from hand."""
+def led_loop(s: AState, cast: bool = False) -> bool:
+    """Underworld Breach in play, Lion's Eye Diamond and Brain Freeze in reach, Thassa's Oracle in the library, the hand or the graveyard:
+    counted cycle by cycle as the executor plays it, until the library is in the graveyard with enough
+    left to escape the Diamond and the Oracle. Mana of ours counts only for a first Brain Freeze from hand. ``cast``: that first
+    Brain Freeze is cast and counted for storm, and its copies mill us now."""
     reach = set(s.hand) | s.graveyard | s.battlefield
     if not s.breach or not s.main or s.teferi or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) \
-            or not {LED, FREEZE} <= reach or ORACLE not in s.library or NECRO in s.battlefield or s.deck:
+            or not {LED, FREEZE} <= reach or NECRO in s.battlefield or s.deck \
+            or not (ORACLE in s.library or ORACLE in s.top or ORACLE in s.hand or ORACLE in s.graveyard):
         return False
     fuel = len(s.graveyard - LOOP_KEEPS)
     held = sum(1 for h in s.hand if h not in LOOP_KEEPS)
-    lib, storm, led_paid, fresh = s.library_size, s.storm, LED not in s.graveyard, True
+    lib, storm, led_paid, fresh = s.library_size, s.storm, LED not in s.graveyard, ORACLE in s.library or ORACLE in s.top
 
     def freeze() -> None:
         nonlocal lib, storm, fuel, fresh
@@ -233,7 +235,9 @@ def led_loop(s: AState) -> bool:
         lib -= mill
         fuel += mill - fresh                    # the Oracle is among the milled, and is not fuel
         fresh = False
-    if FREEZE in s.hand and pay(s, parse("{1}{U}")) is not None:
+    if cast:
+        storm -= 1
+    if cast or FREEZE in s.hand and pay(s, parse("{1}{U}")) is not None:
         freeze()
     storm += LED in s.hand
     while lib:
@@ -248,6 +252,31 @@ def led_loop(s: AState) -> bool:
             return False
         freeze()
     return fuel >= 6
+
+
+def last_freeze(s: AState, cast: bool = False) -> bool:
+    """One Brain Freeze on ourselves empties the library, and Thassa's Oracle, in hand or escaped, is paid from what is there (tr-r18
+    gf-fresh-01 row 303: the Oracle on top of five cards, Underworld Breach in play, storm 6, four mana, and the turn was passed)."""
+    if not s.breach or not s.main or s.teferi or s.noncreature_left < 2 or s.noncreature_mv_cap < 99 or dear(s) or s.deck \
+            or not s.library_size or not (ORACLE in s.library or ORACLE in s.top or ORACLE in s.hand or ORACLE in s.graveyard):
+        return False
+    held, own = FREEZE in s.hand, ORACLE not in s.hand
+    if not cast and not (held or FREEZE in s.graveyard) or 3 * (s.storm + (not cast)) < s.library_size:
+        return False
+    fuel = len(s.graveyard - LOOP_KEEPS)
+    if not cast and not held:
+        fuel -= 3
+    if fuel < 0 or own and fuel + s.library_size - (ORACLE not in s.graveyard) < 3:
+        return False
+    return pay(s, parse("{U}{U}" if cast else "{1}{U}{U}{U}")) is not None
+
+
+def mills_out(s: AState, a: Act | None = None) -> bool:
+    """The Breach loop, or its last Brain Freeze, wins from here; ``a`` led here (a Brain Freeze it cast is on the stack)."""
+    if a is not None and a.kind == "crack" and a.target != "U":
+        return False                        # the loop pays with blue: the Diamond is not spent on another colour
+    cast = a is not None and (a.card == FREEZE and a.kind in ("cast", "escape") or a.card == BESEECH and a.target == FREEZE and "free" in a.extra)
+    return led_loop(s, cast) or last_freeze(s, cast)
 
 
 def station_ready(s: AState) -> str | None:
@@ -328,7 +357,8 @@ def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None
     if nxt is not None and s.top and nxt.top == (a.target, *s.top):
         # a second tutor to the top shuffles the first one's card away
         nxt = _dc_replace(nxt, top=(a.target,), library=nxt.library | set(s.top))
-    if nxt is not None and not nxt.won and nxt.breach and not s.breach and led_loop(nxt):
+    # (Blue Farm's look at later turns counts the loop from Breach on, as its tutors and piles were tuned)
+    if nxt is not None and not nxt.won and nxt.breach and (s.kit or not s.later or not s.breach) and mills_out(nxt, a):
         return replace(nxt, won="breach_led_brainfreeze")
     if loop and nxt is not None and not nxt.won and nxt.breach and STATION in nxt.battlefield:
         nxt = model._station_loop(nxt)          # an artifact, mana or fuel that came after Breach and Station
