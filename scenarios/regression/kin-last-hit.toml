@@ -1,0 +1,19 @@
+id = "kin-last-hit"
+failure = "F-071"
+capability = "threat_clock"
+deck = "kinnan"
+kind = "row"
+source = { round = "tr-r17", cell = "ia-fresh-05", seat = 2, rows = "44" }
+know = "Hashaton casts Lion's Eye Diamond, the discard its combination needs. Force of Negation is free for us now and Mystic Remora is there to pay for it. What Hashaton holds is hidden, so this is on the odds, not certain."
+intent = "The Diamond is countered: the rest of that deck's line are creatures and discards, which this card cannot hit. In rounds 17 and 18 it was let through and Hashaton won."
+code = ["csi/interact/*", "csi/threat*"]
+open = "each piece is priced by how far it moves the clock, so none is worth an answer; in work"
+rows = { file = "kin-last-hit", ask = [44] }
+[answer]
+44 = { play = "Force of Negation" }
+
+[[variation]]
+id = "no-blue-card-to-give"
+why = "with no blue card to give up the answer cannot be paid for, and nothing else is offered"
+change = { Kinnan = { hand_remove = ["Mystic Remora", "Drift of Phantasms"] }, unoffer = ["Force of Negation"] }
+answer = { 44 = { pass = true } }

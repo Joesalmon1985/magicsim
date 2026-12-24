@@ -3,12 +3,12 @@ failure = "F-001"
 capability = "answer_choice"
 deck = "hashaton"
 kind = "row"
-source = { round = "tr-r18", cell = "ia-seen-01", seat = 2, rows = "520-523" }
+source = { round = "tr-r18", cell = "ia-seen-01", seat = 2, rows = "519-523" }
 know = "Kinnan's Finale of Devastation wins, with Pact of Negation over it. RogThras's Louisoix's Sacrifice and Swan Song are aimed at the same win. Mindbreak Trap exiles any number of spells."
 intent = "Another player's answer to the win we are stopping is left alone."
 code = ["csi/interact/*", "csi/intent.py"]
 open = "taken as one more target; to be mended for round 19"
-rows = { file = "hash-trap-third-target", ask = [520, 521, 522, 523], earlier = "any" }
+rows = { file = "hash-trap-third-target", ask = [519, 520, 521, 522, 523], earlier = "any" }
 [answer]
 523 = { not_target = ["Louisoix's Sacrifice", "Swan Song"] }
 

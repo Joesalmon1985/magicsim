@@ -7,7 +7,6 @@ source = { round = "tr-r17", cell = "ia-fresh-03", seat = 2, rows = "51-53" }
 know = "38 life, two cards in hand, and with the Ritual's mana Ad Nauseam is paid for. Seven cards stay after the cleanup step."
 intent = "Ad Nauseam is cast. In the game the Ritual was cast for it and then the commander instead. That it wins is not claimed: it was not played on."
 code = ["csi/win_*", "csi/progress*", "csi/bluefarm*", "csi/coordinator.py"]
-open = "the cards beyond seven are counted as lost, and with them all; fix under way for RogSi and Blue Farm"
 rows = { file = "bf-ad-nauseam", ask = [53] }
 [answer]
 53 = { play = "Ad Nauseam" }
@@ -16,7 +15,6 @@ rows = { file = "bf-ad-nauseam", ask = [53] }
 id = "less-life"
 why = "at 25 it still draws far more than seven cards"
 change = { BlueFarm = { life = 25 } }
-open = "as the scenario itself"
 
 [[variation]]
 id = "hardly-any-life"

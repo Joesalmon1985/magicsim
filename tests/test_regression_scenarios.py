@@ -167,3 +167,9 @@ def test_an_older_board_keeps_its_table():
     ("python -m pytest -q tests/test_hash_race.py tests/test_train_round.py", ""), ("python -m commander_lab sim --games 1", "")])
 def test_what_keeps_the_engine_from_being_started(line, what):
     assert S.of_games(line) == what
+
+
+def test_rows_run_in_small_processes_of_one_deck():
+    cases = [{"id": f"{d}{i}", "deck": d} for i in range(15) for d in ("sisay", "kinnan")]
+    b = S.batches(cases)
+    assert [len(x) for x in b] == [12, 3, 12, 3] and all(len({c["deck"] for c in x}) == 1 for x in b) and sorted(c["id"] for x in b for c in x) == sorted(c["id"] for c in cases)

@@ -7,7 +7,6 @@ source = { round = "tr-r16", cell = "ia-fresh-01", seat = 3, rows = "341-348" }
 know = "Paradise Mantle has just been put on the Army token, for {1}. The prompt does not show what an equipment is attached to; the pilot chose it itself."
 intent = "The equip cost is not paid again: at best it gives back the one mana it takes."
 code = ["csi/validate.py", "csi/*"]
-open = "csi/validate.py is being built for this"
 rows = { file = "rogsi-mantle-on", ask = [341, 342, 344], earlier = "any" }
 [answer]
 344 = { not_play = "Paradise Mantle" }
@@ -16,4 +15,4 @@ rows = { file = "rogsi-mantle-on", ask = [341, 342, 344], earlier = "any" }
 id = "nothing-else-to-play"
 why = "having nothing better is no reason for it"
 change = { unoffer = ["Ad Nauseam", "Rain of Filth", "The One Ring", "Grim Monolith"] }
-open = "as the scenario itself"
+open = "Ad Nauseam is preferred to it now, but with nothing else the cost is still paid again; csi/validate.py is being built for this"

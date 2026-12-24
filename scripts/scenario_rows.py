@@ -13,6 +13,7 @@ import copy
 import json
 import re
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,6 +85,7 @@ def load(name: str) -> dict:
 
 # ---- changes of a position (the same words as for an engine position, scenario_suite.changed) --------------------------------------
 
+@lru_cache(maxsize=1)
 def _catalogue():
     from commander_lab.catalogue import Catalogue
     return Catalogue.load(ROOT / "data" / "catalogue" / "lab-decks-v1.json")

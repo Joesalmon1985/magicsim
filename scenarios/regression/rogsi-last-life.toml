@@ -1,0 +1,22 @@
+id = "rogsi-last-life"
+failure = "F-040"
+capability = "combat_and_life"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r17", cell = "ia-seen-01", seat = 3, rows = "386-401" }
+know = "Kinnan's upkeep. Kinnan can attack this turn with untapped creatures, The One Ring's draw is on the stack, and nothing we can draw wins now."
+intent = "Life is not paid away before an attack. In the game Ad Nauseam went down to 2 life here and the attack killed us."
+code = ["csi/interact/*", "csi/win_*", "staple/*"]
+rows = { file = "rogsi-last-life", ask = [386] }
+[answer]
+386 = { not_play = "Ad Nauseam" }
+
+[[variation]]
+id = "less-life"
+why = "at 12 life it is plainer still"
+change = { RogSi = { life = 12 } }
+
+[[variation]]
+id = "one-attacker-less"
+why = "the rest of that board still attacks"
+change = { Kinnan = { battlefield_remove = ["Wan Shi Tong, Librarian"] } }

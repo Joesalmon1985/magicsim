@@ -34,6 +34,7 @@ LIB = ROOT / "scenarios" / "regression"
 HOME = Path(os.environ.get("SCENARIO_HOME") or ROOT)        # the work tree, when this runs from an export of a commit (--code)
 CODE = os.environ.get("SCENARIO_CODE", "")
 RUNS = HOME / "runs"
+ROWS_WORKER = "--rows-worker"
 HISTORY = HOME / "scenarios" / "regression" / "history.jsonl"
 OLD = {"bluefarm": "bluefarm", "hashaton": "hashaton", "kinnan": "kinnan", "kinnan-win": "kinnan", "rogsi": "rogsi", "rogthras": "rogthras",
        "sisay": "sisay", "sisay-win": "sisay"}
@@ -165,7 +166,7 @@ def choose(cases: list[dict], a: argparse.Namespace) -> list[dict]:
 
 # ---- running -----------------------------------------------------------------------------------------------------------------------
 
-def run_rows(cases: list[dict]) -> dict[str, tuple[str, str]]:
+def judge_rows(cases: list[dict]) -> dict[str, tuple[str, str]]:
     import scenario_rows
     out = {}
     for c in cases:
@@ -174,6 +175,37 @@ def run_rows(cases: list[dict]) -> dict[str, tuple[str, str]]:
         except Exception as e:                    # noqa: BLE001 (a pilot that breaks has failed the scenario, the rest still runs)
             out[c["id"]] = ("FAIL", f"{type(e).__name__}: {e}")
     return out
+
+
+def batches(cases: list[dict], most: int = 12) -> list[list[dict]]:
+    """One deck at a time and not too many: each batch gets a process of its own, so the pilots' caches do not add up beside a round."""
+    by: dict[str, list[dict]] = {}
+    for c in cases:
+        by.setdefault(c["deck"], []).append(c)
+    return [v[i:i + most] for _, v in sorted(by.items()) for i in range(0, len(v), most)]
+
+
+def run_rows(cases: list[dict]) -> dict[str, tuple[str, str]]:
+    out: dict[str, tuple[str, str]] = {}
+    for some in batches(cases):
+        t0 = time.time()
+        p = subprocess.run([sys.executable, str(Path(__file__).resolve()), ROWS_WORKER], input=json.dumps(some), capture_output=True, text=True, encoding="utf-8",
+                           cwd=ROOT)
+        try:
+            got = json.loads(p.stdout.splitlines()[-1])
+        except (IndexError, ValueError):
+            got = {"results": {c["id"]: ("NOT RUN", f"the process ended with {p.returncode}: {p.stderr.strip()[-200:]}") for c in some}, "mb": 0}
+        out |= {k: tuple(v) for k, v in got["results"].items()}
+        print(f"{len(out)}/{len(cases)} {some[0]['deck']}: {len(some)} in {time.time() - t0:.0f} s, at most {got['mb']} MB", file=sys.stderr, flush=True)
+    return out
+
+
+def rows_worker() -> None:
+    """The process of one batch: cases as JSON on stdin, the results as the last line of stdout."""
+    import psutil
+    res = judge_rows(json.loads(sys.stdin.read()))
+    m = psutil.Process().memory_info()
+    print("\n" + json.dumps({"results": res, "mb": getattr(m, "peak_wset", m.rss) // 2**20}))
 
 
 def of_games(command: str) -> str:
@@ -379,4 +411,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == [ROWS_WORKER]:
+        rows_worker()
+        raise SystemExit(0)
     raise SystemExit(main())

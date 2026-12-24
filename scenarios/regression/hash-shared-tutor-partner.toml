@@ -16,7 +16,6 @@ rows = { file = "hash-shared-tutor", ask = [9] }
 id = "commander-already-there"
 why = "plainer still: one card is the whole combination"
 change = { Kinnan = { battlefield_add = ["Kinnan, Bonder Prodigy"] } }
-open = "as the scenario itself"
 
 [[variation]]
 id = "another-is-ahead"
