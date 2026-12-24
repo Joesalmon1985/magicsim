@@ -64,3 +64,6 @@
 {"at": "2026-12-24", "build": "0e75b8d", "id": "bf-card-on-top-played", "was": null, "now": "PASS", "why": "as asked"}
 {"at": "2026-12-24", "build": "0e75b8d", "id": "bf-card-on-top-played/fetch-land-in-hand", "was": null, "now": "PASS", "why": "as asked"}
 {"at": "2026-12-24", "build": "0e75b8d", "id": "bf-card-on-top-played/more-mana", "was": null, "now": "PASS", "why": "as asked"}
+{"at": "2026-12-24", "build": "290b165", "id": "sis-fetch-brings-the-colour", "was": "OPEN", "now": "PASS", "why": "row 17: ('target', ['Savannah'])"}
+{"at": "2026-12-24", "build": "290b165", "id": "sis-fetch-brings-the-colour/only-the-commander-needs-it", "was": "OPEN", "now": "PASS", "why": "row 17: ('target', ['Savannah'])"}
+{"at": "2026-12-24", "build": "290b165", "id": "sis-fetch-brings-the-colour/only-one-land-has-it", "was": "OPEN", "now": "PASS", "why": "row 17: ('target', ['Plateau'])"}
