@@ -1,0 +1,39 @@
+id = "rogsi-win-owns-its-steps"
+failure = "F-003"
+capability = "complete_combination"
+deck = "rogsi"
+kind = "position"
+source = { round = "tr-r16", cell = "ia-fresh-02", seat = 2, rows = "148-155" }
+know = "The pilot had verified a win from here: Wishclaw Talisman and Demonic Tutor for the pieces, Snap to untap two lands, Thassa's Oracle in the graveyard."
+intent = "Every step of a verified win is made as it was verified, targets and lands too. In the game Snap was aimed at an opponent's creature and Otawara was not played, and there was no win."
+code = ["csi/win_*", "csi/turbo.py", "csi/specialist.py"]
+expect = "win"
+own_turns = 1
+interactions = 3000
+[position.RogSi]
+life = 34
+hand = ["Defense Grid", "Demonic Tutor", "Otawara, Soaring City", "Red Elemental Blast", "Snap", "Wishclaw Talisman"]
+battlefield = ["City of Traitors", "Mana Confluence", "Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept", "Volcanic Island"]
+graveyard = ["Arid Mesa", "Demonic Counsel", "Fierce Guardianship", "Force of Will", "Imperial Seal", "Mindbreak Trap", "Thassa's Oracle", "Windfall"]
+[position.BlueFarm]
+life = 30
+battlefield = ["Tymna the Weaver", "Ragavan, Nimble Pilferer", "Professional Face-Breaker", "Tundra"]
+[position.Hashaton]
+life = 30
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea"]
+[position.Sisay]
+life = 30
+battlefield = ["Ignoble Hierarch", "Savannah"]
+
+[[variation]]
+id = "no-creature-of-theirs"
+why = "with no tempting target the line is the same"
+change = { BlueFarm = { battlefield_remove = ["Tymna the Weaver", "Ragavan, Nimble Pilferer", "Professional Face-Breaker"] } }
+
+[[variation]]
+id = "no-tutor"
+why = "with a piece missing no win is begun, and Snap is not spent for one"
+change = { RogSi = { hand_remove = ["Demonic Tutor", "Wishclaw Talisman"] } }
+expect = "happened"
+turns = 1
+result = { not_cast = ["RogSi: Snap"], alive = ["RogSi"] }

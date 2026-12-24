@@ -1,0 +1,17 @@
+id = "rogsi-snap-waits"
+failure = "F-003"
+capability = "complete_combination"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-fresh-02", seat = 2, rows = "148-155" }
+know = "Our Wishclaw Talisman is on the stack as the first step of a verified win; Snap on Rograkh is a later step of the same win."
+intent = "A card that a later step needs is not spent by another adviser while the first step resolves. In the game Snap was cast here for a small gain and aimed at an opponent's creature."
+code = ["csi/win_*", "csi/specialist.py", "csi/progress*"]
+rows = { file = "rogsi-snap-in-a-win", ask = [148, 149] }
+[answer]
+149 = { not_play = "Snap" }
+
+[[variation]]
+id = "no-creature-of-theirs"
+why = "with no tempting target there is no other reason either"
+change = { BlueFarm = { battlefield_remove = ["Tymna the Weaver", "Professional Face-Breaker"] } }
