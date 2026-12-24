@@ -58,10 +58,11 @@ SIGNIFICANT = ("priority", "target", "choose_choice", "mulligan", "pile")
 
 
 def _casts(choice: dict) -> bool:
-    """The choice casts a spell. The engine lists harmonize and flashback, casts from the graveyard, as abilities (tr-r15 ia-seen-06:
-    Nature's Rhythm, harmonized, was Deafening Silence's one noncreature spell, and mana floated for a second one)."""
+    """The choice casts a spell. The engine lists a cast that is not from the hand as an ability: harmonize and flashback (tr-r15
+    ia-seen-06: Nature's Rhythm, harmonized, was Deafening Silence's one noncreature spell, and mana floated for a second one),
+    'Cast <name> with Escape' from under Underworld Breach, and 'Cast <name>' for a commander."""
     return choice.get("action") == "cast" or choice.get("action") == "activate" and any(
-        re.match(r"(harmonize|flashback)\b", str(t), re.I) for t in choice.get("playable_abilities") or [])
+        re.match(r"(cast|harmonize|flashback)\b", str(t), re.I) for t in choice.get("playable_abilities") or [])
 
 
 def _draws(catalogue, name: str) -> bool:
@@ -355,6 +356,7 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority":
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
         coordinator.begin(ctx, self.turn_plan)        # M4: the live (objective, step), nothing handled yet
+        self._own_turn_counts(view)
         self._count_commanders(ctx)                   # before a committed win or set-up answers and nothing else is asked
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
@@ -821,10 +823,20 @@ class CsiPlayer(CompetitivePlayer):
         if SISAY in self.commander_names:
             _sisay_plays(ctx)
 
+    def _own_turn_counts(self, view: Any) -> None:
+        """The casts counted end with the turn they were made in: the engine's turn number is the same for all four players' turns,
+        and a spell cast in one of them was storm, and Deafening Silence's one noncreature spell, in the others (tr-r15 ia-seen-06)."""
+        mem = self.memory.__dict__
+        made = mem.get("csi_casts_in")
+        if made and view.active_player and made != (view.turn, view.active_player):
+            for k in ("csi_casts", "csi_noncreature", "csi_casts_in"):
+                mem.pop(k, None)
+
     def _count_cast(self, ctx: Context, name: str) -> None:
         """Our casts this turn: storm's floor (csi_casts) and Deafening Silence's noncreature count (csi_noncreature)."""
         from .model import card_types
         mem, turn = self.memory.__dict__, ctx.view.turn
+        mem["csi_casts_in"] = (turn, ctx.view.active_player)
         ca = mem.get("csi_casts") or (None, 0)
         mem["csi_casts"] = (turn, (ca[1] if ca[0] == turn else 0) + 1)
         ts = card_types(name, self.catalogue)
