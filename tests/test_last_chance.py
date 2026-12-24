@@ -115,3 +115,24 @@ def test_the_diamond_of_the_line_is_a_piece():
     from tests.test_answer_mode import COMMANDERS
     COMMANDERS.setdefault("kinnan", (KINNAN,))
     assert ask(pilot("kinnan"), ROWS["diamond"]) == "Force of Negation"
+
+
+def test_a_trap_leaves_another_players_answer_alone():
+    """tr-r18 ia-seen-01 Hashaton rows 519 to 523: Mindbreak Trap at Kinnan's Pact and Finale also took RogThras's Louisoix's Sacrifice,
+    which was aimed at that Finale."""
+    p = pilot("hashaton")
+    assert ask(p, ROWS["trap"]) == "Mindbreak Trap"
+    assert ask(p, ROWS["trap-first"]) == "Pact of Negation"
+    assert ask(p, ROWS["trap-second"]) == "Finale of Devastation"
+    assert ask(p, ROWS["trap-third"]) == "pass"
+
+
+def test_a_trap_takes_every_answer_aimed_at_our_own_spell():
+    def ours(row):
+        for it in row["observation"]["stack"]:
+            if it["name"] == "Finale of Devastation":
+                it.update({k: "Hashaton" for k in ("owner", "controller") if k in it})
+    p = pilot("hashaton")
+    ask(p, ROWS["trap"])
+    ask(p, ROWS["trap-first"])
+    assert ask(p, ROWS["trap-third"], ours) == "Louisoix's Sacrifice"

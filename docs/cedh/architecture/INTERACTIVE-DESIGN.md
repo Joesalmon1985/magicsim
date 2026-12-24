@@ -211,6 +211,8 @@ for it (`clock.Fetched`). Mana that is a piece of the line read (Lion's Eye Diam
 nothing the line still needs can be countered, what an answer could stop later counts for less, by the share of such clocks that did win on the
 next turn (`counters.COMES`). A permanent that wins as it enters (Thassa's Oracle) is no piece once a turn of its own has begun (`Piece.spent`).
 
+**Any number of spells.** Mindbreak Trap takes every opposing spell but another player's answer to a spell that is not ours (`answers.more_spells`).
+
 **What pays for an answer.** The frozen mana plan, and beside it (`answers.pool_pays`) the mana in our pool and the abilities that tap several
 other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine pays a cast from the Foods: seen in
 one played position, `scenarios/skip/ia-food-mana.toml`.

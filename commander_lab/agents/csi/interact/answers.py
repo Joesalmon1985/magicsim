@@ -12,7 +12,7 @@ from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNT
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
 from ..specialist import _name, _ours_item
-from ..stackread import handled
+from ..stackread import handled, names_target
 from .aim import card_effect, may_hit
 from .lines import clean
 from .seen import item_key
@@ -486,6 +486,8 @@ class Answers:
             mem["picked"] = True
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']} at {tname}: the stack object it was "
                              "cast for", purpose=AIM, csi_level=2)]
+        if mem.get("picked") and "any number of target spells" in self._rules(ctx, mem["card"]).lower():
+            return self.more_spells(ctx, mem["card"], stack)
         if mem.get("copy") and (mem.get("picked") or top.get("targets")):
             # the copy is ours: it takes the spell it was copied from
             return [self.rec({"choice": choice_key(c)}, 800.0, f"the copy {mem['card']} makes counters {tname} itself", purpose=AIM, csi_level=2)
@@ -509,6 +511,21 @@ class Answers:
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (not ours)",
                              purpose=AIM, csi_level=2)]
         return []
+
+    def more_spells(self, ctx: Context, card: str, stack: list[dict]) -> list[Recommendation]:
+        """The next target of an answer that takes any number of spells (Mindbreak Trap): every opposing spell, but not another player's
+        answer to a spell that is not ours, which is on our side of this fight (tr-r18 ia-seen-01 Hashaton row 523)."""
+        def who(it: dict) -> str:
+            return str(it.get("controller") or it.get("owner"))
+
+        def helps(it: dict) -> bool:
+            return any(who(o) != who(it) and not _ours_item(ctx, o) and names_target(it, str(o.get("name"))) for o in stack if not o.get("ability_text"))
+        theirs = [it for it in stack if not it.get("ability_text") and not _ours_item(ctx, it)]
+        for c in ctx.choices:
+            named = [it for it in theirs if str(it.get("name")) == _name(c)]
+            if named and not all(helps(it) for it in named):
+                return [self.rec({"choice": choice_key(c)}, 800.0, f"{card} takes {_name(c)} too", purpose=AIM, csi_level=2)]
+        return [self.rec({"choice": "no"}, 800.0, f"{card}: what is left is ours or answers the same spells", purpose=AIM, csi_level=2)]
 
     def turn_which(self, ctx: Context) -> list[Recommendation]:
         """A spell with several targets, turned by our redirect: only what is ours gets a new target, the rest stays where it is."""
