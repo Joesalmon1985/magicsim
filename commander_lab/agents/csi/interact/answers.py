@@ -13,7 +13,7 @@ from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNT
 from ..model import card_types
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
-from .aim import card_effect, may_hit
+from .aim import card_effect, effect_of, may_hit
 from .lines import clean
 from .seen import item_key
 from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
@@ -92,10 +92,19 @@ def fodder(view: Any, name: str, cat: Any) -> list[Any] | None:
     return [p for p in view.me.battlefield if words <= {str(x).lower() for k in ("types", "supertypes", "subtypes") for x in ((cat.get(p.name) or p.card or {}).get(k) or [])}]
 
 
+def channel_cost(name: str, cat: Any) -> str:
+    """The mana for the channel with which this card answers from the hand (Otawara; of Colossal Skyturtle's two the one that returns a
+    creature), or ''."""
+    for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or []:
+        m = CHANNEL.search(clean((str(r),))[0])
+        if m and effect_of(str(r)) is not None:
+            return m.group(1).upper()
+    return ""
+
+
 def full_cost(view: Any, name: str, cat: Any) -> str:
-    """The mana the answer needs: its printed cost, or a land's channel, and what it asks for in place of a sacrifice we have nothing for."""
-    channel = CHANNEL.search(" | ".join(clean(((cat.get(name) if cat is not None else None) or {}).get("rules") or ())))
-    printed = str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or (channel.group(1).upper() if channel else ""))
+    """The mana the answer needs: its printed cost, or that of its channel, and what it asks for in place of a sacrifice we have nothing for."""
+    printed = channel_cost(name, cat) or str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or "")
     return printed + OR_PAY.search(_text(cat, {"name": name})).group(2).upper() if fodder(view, name, cat) == [] else printed
 
 

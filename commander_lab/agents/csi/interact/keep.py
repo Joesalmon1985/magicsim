@@ -21,6 +21,7 @@ from ..model import Cost, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from . import clock
 from .aim import card_effect
+from .answers import channel_cost
 from .fetch import WORKS
 from .lines import lines
 from .resolve import ANY, Search, arrive
@@ -29,11 +30,17 @@ KEEP = "keep an answer"
 
 
 NEW_HAND = re.compile(r"\beach player (?:discards|shuffles) their hand\b|\b(?:discard|shuffle) your hand\b[^|:]*\bdraw")
-PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card
+PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card, while
+                                 # our win is the nearer one: a win that comes after the opponent's is worth no turn
 
 
 def both(a: Cost, b: Cost) -> Cost:
     return Cost(a.pips + b.pips, a.generic + b.generic, a.life_pips + b.life_pips)
+
+
+def mana_of(name: str, cat: Any) -> Cost:
+    """The mana of an answer from the hand: the price of its channel, where that is what answers."""
+    return parse(channel) if (channel := channel_cost(name, cat)) else card_cost(name, cat)
 
 
 def without_floating(state: Any) -> Any:
@@ -61,7 +68,7 @@ class Keeping:
             buys = self._works(ctx, n, race)
             if buys < WORKS or not self._payable(ctx, state, n):
                 continue
-            if pay(state, card_cost(n, ctx.catalogue)) is None:
+            if pay(state, mana_of(n, ctx.catalogue)) is None:
                 return [], race                          # it is cast without mana
             got.append((buys, n))
         if any(self._payable(ctx, None, n) for _b, n in got):
@@ -108,13 +115,17 @@ class Keeping:
             return []
         state = self.player._plan_state(ctx)
         held, race = self._held(ctx, state)
-        if not held:
+        if not race or race[0][2].turns >= clock.NEAR:
             return []
         from ..planner import _tutor_relevance
         cat, out = ctx.catalogue, []
-        planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5 and (r.features or {}).get("part") != "interact"}
+        # a step towards our win on the next turn stands at level 3: where the opponent's win comes first, so does the answer
+        first = clock.read_seat(self._our_seat(ctx), cat, clock._locked(ctx.view)).turns < race[0][2].turns
+        planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5 and (r.features or {}).get("part") != "interact"} if first else set()
+        if not held:
+            return self._keep_card(ctx, spend, race, planned, first)
         opts = actions(state, cat, _tutor_relevance(state, cat))
-        costs = [card_cost(n, cat) for _b, n in held]
+        costs = [mana_of(n, cat) for _b, n in held]
         buys, name = held[0]
         who, turns = race[0][0].name, race[0][2].turns
         for c in spend:
@@ -132,7 +143,24 @@ class Keeping:
             if gains >= clock.chance(turns) * buys:
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and needs "
-                                f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
+                                f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
+        return out
+
+    def _keep_card(self, ctx: Context, spend: list[dict], race: list, planned: set[str], first: bool) -> list[Recommendation]:
+        """An answer that needs no mana needs a card to exile with it (Force of Will): the cast that takes the last one waits."""
+        free = [(b, n) for n in sorted({h.name for h in ctx.view.hand}) if (stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None)
+                and self._payable(ctx, None, n) and (b := self._works(ctx, n, race)) >= WORKS]
+        if not free:
+            return []
+        out, (buys, name) = [], max(free, key=lambda x: (x[0], x[1]))
+        who, turns = race[0][0].name, race[0][2].turns
+        for c in spend:
+            if c["action"] != "cast" or any(self._payable(ctx, None, n, _name(c)) for _b, n in free):
+                continue
+            gains = max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0)
+            if gains < clock.chance(turns) * buys:
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and "
+                                    f"exiles this card, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
         return out
 
     def keep_hand(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
@@ -170,7 +198,7 @@ class Keeping:
         held, race = self._held(ctx, state)
         if not held:
             return []
-        costs = [card_cost(n, ctx.catalogue) for _b, n in held]
+        costs = [mana_of(n, ctx.catalogue) for _b, n in held]
         mine = {str(p.id): p for p in ctx.view.me.battlefield}
 
         def pays(ids: list[str]) -> bool:

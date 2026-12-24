@@ -74,10 +74,27 @@ def test_the_answer_counts_by_the_chance_that_the_win_comes():
     assert clock.chance(-1.0) == clock.chance(0.0) == 0.5 > clock.chance(0.5) > clock.chance(1.0) == 0.25
 
 
-@pytest.mark.parametrize("level, waiting", [(5, []), (6, ["Rhystic Study"])])
-def test_a_step_of_our_own_plan_goes_on(level, waiting):
-    """tr-r14 seen-06 Sisay 104 and 141: Teferi and Eladamri's Call, "wins in 2 turns"; seen-01 Kinnan 204: a body with no plan behind it."""
-    assert waits(NEAR, ["Rhystic Study", "Pongify"], mana=3, planned=level) == waiting
+RACING, NEARER = [KINNAN, *LANDS[:3], "Birds of Paradise"], [(SISAY, 5, 5), *LANDS]
+CLOSE = ["Rhystic Study", "Pongify", "Basalt Monolith"]
+
+
+@pytest.mark.parametrize("level, waiting", [(5, False), (3, False), (6, True)])
+def test_a_step_of_our_own_plan_goes_on_while_our_win_is_the_nearer_one(level, waiting):
+    assert ("Rhystic Study" in waits(NEARER, CLOSE, mana=3, mine=RACING, planned=level)) is waiting
+
+
+@pytest.mark.parametrize("level", [3, 5, 6])
+def test_a_step_towards_a_win_after_theirs_waits(level):
+    """tr-r18 ia-seen-01 BlueFarm row 476: Tymna, "next-turn win", with the mana of Force of Negation while Kinnan's engine ran."""
+    assert waits(NEAR, ["Rhystic Study", "Pongify"], mana=3, planned=level) == ["Rhystic Study"]
+
+
+def test_the_last_blue_card_stays_for_a_force(monkeypatch):
+    """Force of Will is free while a blue card is left to exile with it. An engine in play wins through a spell."""
+    monkeypatch.setattr(keep.Keeping, "_works", lambda self, ctx, n, race: 1.0)
+    assert waits(NEAR, ["Rhystic Study", "Force of Will"], mana=3) == ["Rhystic Study"]
+    assert waits(NEAR, ["Rhystic Study", "Force of Will", "Swan Song"], mana=3) == []
+    assert waits(FAR, ["Rhystic Study", "Force of Will"], mana=3) == []
 
 
 def test_a_channel_card_cast_as_a_creature_is_no_answer():

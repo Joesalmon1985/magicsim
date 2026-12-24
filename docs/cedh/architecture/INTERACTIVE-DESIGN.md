@@ -219,10 +219,12 @@ one played position, `scenarios/skip/ia-food-mana.toml`.
 
 **Mana for an answer we hold.** A cast or an ability that would leave no useful answer payable waits, or an attack goes without the
 creatures whose mana it needs, when the clock has an opponent winning on their next turn. Both sides are counted in turns: what the play
-brings our own win nearer (a step of the deck's own plan: at least the turn it would lose), against what the answer takes from theirs times the chance that their win comes (a half at 0 turns, a quarter
+brings our own win nearer (a step of the deck's own plan: at least the turn it would lose, while our clock is nearer than theirs; at the same count
+their turn comes first), against what the answer takes from theirs times the chance that their win comes (a half at 0 turns, a quarter
 at 1; on rounds 12 and 13 22 of 50 such looks were followed by the win, and none of 37 between 1 and 1.5 turns). Nothing waits when an
 answer that works is free, or when we win first. `port.keeps` names the answers for the payment. Mana kept against an attack is still
-`conserve`'s. A commander is priced with its tax, though the engine offers it as an ability. A veto marked `any_payment` holds for every payment of the cast (`arbiter.py`); one
+`conserve`'s. Where their win comes first the veto stands at level 3, that of a step to a win on
+our next turn. An answer that is free with a card to exile (Force of Will) keeps its last such card in the same way. A commander is priced with its tax, though the engine offers it as an ability. A veto marked `any_payment` holds for every payment of the cast (`arbiter.py`); one
 without the mark leaves the paid cast open to a plan that has a use of its own for the card.
 
 **The answer as a card.** When a card has to go (a discard, a free spell's price, an imprint), every card in the hand has a price in
