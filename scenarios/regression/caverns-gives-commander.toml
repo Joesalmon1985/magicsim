@@ -7,6 +7,7 @@ source = { round = "tr-r16", cell = "gf-fresh-03", seat = 0, rows = "3" }
 know = "Gemstone Caverns takes a card of the opening hand. Kinnan, Bonder Prodigy costs two mana, doubles the mana of our creatures and rocks, and is half of a combination."
 intent = "The cheap engine piece stays while the hand has dearer cards without a use of their own."
 code = ["csi/interact/*", "csi/port.py", "csi/card_worth*", "csi/reserve.py"]
+open = "the card given up is not weighed by what it does for the hand (F-103)"
 rows = { file = "caverns-gives-commander", ask = [3] }
 [answer]
 3 = { not_target = ["Kinnan, Bonder Prodigy", "Misty Rainforest"] }
@@ -15,3 +16,4 @@ rows = { file = "caverns-gives-commander", ask = [3] }
 id = "fewer-cards-to-give"
 why = "with one spare card less the answer is the same"
 change = { RogThras = { hand_remove = ["Chatterstorm"] } }
+open = "as the scenario itself"
