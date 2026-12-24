@@ -420,6 +420,13 @@ def merge(raw: list[dict], ledger: list[dict]) -> list[dict]:
     return done
 
 
+def manifest_build(path: Path) -> str | None:
+    """The commit a round was played on, from its manifest: a round the ledger does not know yet still shows which fixes it had."""
+    if not path.exists():
+        return None
+    return (json.loads(path.read_text(encoding="utf-8")).get("build") or {}).get("head")
+
+
 def page(round_id: str, found: list[dict], ledger: list[dict], build: str | None, source: str, holds=failures.in_build) -> str:
     by_id = {e["id"]: e for e in ledger}
 
@@ -509,7 +516,7 @@ def main(argv: list[str] | None = None) -> int:
     led = failures.load()
     raw, source = of_round(a.round, a.runs, a.stats)
     found = merge(raw, led["failures"])
-    build = ((led.get("rounds") or {}).get(a.round) or {}).get("ia")
+    build = ((led.get("rounds") or {}).get(a.round) or {}).get("ia") or manifest_build(a.runs / a.round / "manifest.json")
     out = a.out or a.runs / a.round
     out.mkdir(parents=True, exist_ok=True)
     (out / "incidents.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in found), encoding="utf-8", newline="\n")

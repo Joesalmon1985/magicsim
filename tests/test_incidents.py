@@ -126,3 +126,10 @@ def test_what_quality_calls_a_fault_finds_its_entry(tmp_path, metric, result, ca
 def test_only_training_rounds_are_read(name):
     with pytest.raises(SystemExit):
         I.main([name])
+
+
+def test_a_round_the_ledger_does_not_know_takes_its_build_from_the_manifest(tmp_path):
+    from scripts import incidents
+    (tmp_path / "manifest.json").write_text('{"build": {"head": "abc123"}}', encoding="utf-8")
+    assert incidents.manifest_build(tmp_path / "manifest.json") == "abc123"
+    assert incidents.manifest_build(tmp_path / "none.json") is None
