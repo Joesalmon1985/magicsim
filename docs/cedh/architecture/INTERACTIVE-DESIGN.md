@@ -173,6 +173,9 @@ spell waits, unless it brings our own win nearer by more than that. A step of a 
 the price counts what our own clock loses with that creature, unless the spell wins the game now. Removal that is paid for by exiling another
 answer must be worth both cards.
 
+**The attack that kills us.** Removal counts an attacker as a win of theirs (2.0; 1.0 where that player's turn is still to come before ours) if
+the next attack takes our last life with it and does not without it, with flying and our untapped blockers counted (`aim.killers`).
+
 **A spell that cannot be countered.** The ledger (`seen.py`) notes a spell whose colours could not be paid without Delighted Halfling or
 Cavern of Souls; plain counters are not aimed at it, exiling or bouncing ones are. It says so only when it was the caster's one new spell since
 the last look and the other sources tapped since then, or gone, cannot have made the colour.

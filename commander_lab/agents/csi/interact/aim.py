@@ -26,6 +26,8 @@ WORTH = 0.25                # the danger from which an instant answer is spent; 
 ELSEWHERE = 0.5             # the same where the adviser that asks for it named another target than the one it will get
 SEEN = 0.15                 # the danger from which the clock names a target; below it the other advisers do
 HOLDS_US = 0.5              # a permanent whose rules stop us from playing
+KILLS_US = 2.0              # an attacker without which we live through this turn's attack: as a win of theirs this turn (resolve.FINISH)
+KILLS_NEXT = 1.0            # the same for an attack of an opponent whose turn is still to come before ours
 PING_MORE = 0.5             # the chance a repeated trigger comes once more this turn; PING_RUN once it has already come again
 PING_RUN = 0.8
 
@@ -108,6 +110,37 @@ def may_hit(e: Effect, p: Any) -> bool:
     return any(t in e.kinds for t in types - {"land"})
 
 
+def killers(ctx: Any) -> dict[str, float]:
+    """Creature id -> what its loss is worth, where an opponent's next attack before our turn takes the rest of our life with it and does
+    not without it (tr-r17 ia-seen-01 RogSi row 415: 2 life, a 9/9 flyer opposite, and Deadly Rollick went to a 2/2). A pushed attack may
+    go to another player: whoever can end us is counted."""
+    from ..combat import through
+    from ..skips import _last_turn_before_ours
+    view = ctx.view
+    life, out = int(getattr(view.me, "life", 0) or 0), {}
+    if life <= 0 or view.my_turn and view.precombat:                   # our own attack is still to come: who blocks is not settled
+        return out
+    ours = [p for p in view.me.battlefield if p.is_creature and not p.tapped and not p.has("can't block")]
+    fighting = [(g, str(a.get("id"))) for g in view.combat or [] for a in g.get("attackers") or []]
+    ours_next = not view.my_turn and _last_turn_before_ours(ctx.memory, ctx.req)
+    for o in view.opponents:
+        if o.name != view.active_player and ours_next:
+            continue
+        crs = [p for p in o.battlefield if p.is_creature and not p.has("defender") and int(p.power or 0) > 0]
+        if o.name == view.active_player:
+            if fighting:
+                at_us = {i for g, i in fighting if str(g.get("defending")) == view.me.name and not g.get("blocked")}
+                crs = [p for p in crs if str(p.id) in at_us]
+            elif view.precombat or view.step == "BEGIN_COMBAT":
+                crs = [p for p in crs if not p.tapped and (not p.summoning_sick or p.has("haste"))]
+            else:
+                continue
+        if crs and through(crs, ours) >= life:
+            worth = KILLS_US if o.name == view.active_player else KILLS_NEXT
+            out |= {str(p.id): worth for p in crs if through([q for q in crs if q is not p], ours) < life}
+    return out
+
+
 def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]], shown: dict[str, Any] | None = None) -> dict[str, float]:
     """Permanent id -> what its loss is worth to us: the winning lines it slows, or the plays it stops us from making."""
     out = clock.dangers(ctx.view, ctx.catalogue, to, commanders, shown)
@@ -123,7 +156,7 @@ class Aiming:
         key = (to, self.table_key(ctx))
         if key != self._worth[0]:
             self._worth = (key, values(ctx, to, self.commanders(), self.shown(ctx)))
-        return self._worth[1]
+        return self._worth[1] | {i: max(self._worth[1].get(i, 0.0), v) for i, v in killers(ctx).items()}       # the step decides these
 
     def aim(self, ctx: Context) -> list[Recommendation]:
         """The target of our removal, bounce, theft or damage: the opposing permanent the clock says it slows the most."""
@@ -157,7 +190,8 @@ class Aiming:
             c = min(named, key=lambda c: (theirs[str(choice_key(c))][1].tapped, str(choice_key(c))))
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} was cast for {said}", purpose=AIM, csi_level=2)]
         o, _p = theirs[str(choice_key(c))]
-        return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): it slows their win the most "
+        why = "without it we live through their attack" if killers(ctx).get(str(choice_key(c))) == v else "it slows their win the most"
+        return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): {why} "
                          f"(danger {v:.2f})", purpose=AIM, csi_level=2, danger=round(v, 3))]
 
     def note_removal(self, ctx: Any, ch: dict[str, Any], verdict: Any) -> None:
