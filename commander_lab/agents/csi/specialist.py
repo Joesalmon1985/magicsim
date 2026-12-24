@@ -26,7 +26,7 @@ from .port import NOBODY
 from .knowledge import knowledge
 from . import ability_named, turbo
 from . import kinnan as kn
-from . import borrowed_dig, coordinator
+from . import borrowed_dig, coordinator, fetch_colours
 from .decks import new_deck_of
 from . import kinnan_dev
 from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
@@ -341,7 +341,8 @@ class CsiSpecialist(Specialist):
                 return self._cast_guards(ctx) + self.interact.protect_win(ctx) + self.interact.stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx) + self._enters_dev(ctx)
             # M4: the prompts go to the stack coordinator's handlers for the live objective (coordinator._chain), then to the
             # rules every deck shares: a bounced commander stays in hand, a loop is no draw, our lands are not given away
-            return coordinator.prompt(self, ctx) or (self._rules_prompt(ctx) if ctx.kind == "ask" else self._land_for_copy(ctx))
+            return coordinator.prompt(self, ctx) or (self._rules_prompt(ctx) if ctx.kind == "ask" else
+                                                     self._land_for_copy(ctx) or fetch_colours.pick(self, ctx))
         hit = coordinator.prompt(self, ctx)     # M4: Remora, the cavern's colour; off priority: Kinnan's prompts, the
         if hit:                                 # stations, the freeze and mill prompts (coordinator._chain, same order)
             return hit
@@ -3501,6 +3502,12 @@ class CsiSpecialist(Specialist):
             # a win next turn through a random discard, and one as likely that does without: the plain one
             plain = [n for n in ranked if not full[n].detail.get("random") and full[n].p_next >= full[best].p_next - 0.005]
             best = next((n for n in plain if not _is_tutor(n)), plain[0] if plain else best)
+            ranked = [best] + [n for n in ranked if n != best]
+        near = self.p("csi_fetch_near", fetch_colours.NEAR)
+        if near >= 0 and not full[best].win_now.won:
+            # lands worth the same to the plan: the one that brings a colour we need and do not make (fetch_colours.py)
+            best = fetch_colours.among(ctx, best, [n for n in ranked if n != best and full[n].value >= full[best].value - near
+                                                   and full[n].p_next >= full[best].p_next - 0.005])
             ranked = [best] + [n for n in ranked if n != best]
         bv = full[best]
         second = full[ranked[1]].value if len(ranked) > 1 else 0.0

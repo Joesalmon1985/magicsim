@@ -1,0 +1,134 @@
+"""The land a search brings: a colour our hand and commander need and nothing of ours makes comes first.
+
+tr-r16 ia-fresh-06 seat 2 row 16: Wooded Foothills found Bayou with Savannah in the same list. Tropical Island and Ignoble Hierarch in hand
+made {B}, {R}, {G} and {U} already; Deafening Silence and Sisay asked for {W}, and no white source came. The general score adds up the
+colours a land makes, whether another card of ours makes them or not.
+
+The commander's activated ability is a goal of its own, after what is to be cast: Sisay's search costs {W}{U}{B}{R}{G}.
+
+Two things go before a colour for later: mana played this turn (a mana creature the land casts), and a plan. A deck with a planner keeps
+the planner's land unless another is worth the same to it; a line that looks for its own land answers at a higher level.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Iterable
+
+from ..generalist.core import Context, Recommendation, choice_key
+from ..generalist.view import build_perm
+from . import resources
+from .model import land_cost_rank
+
+COST = re.compile(r"^((?:\{[^}]+\})+)(?:, [^:]*)?:")          # what an activated ability costs, at the start of its line
+PIP = re.compile(r"\{([WUBRG](?:/[WUBRGP2C])*)\}")
+ON = 0.1                        # planner's values closer than this say nothing about which land is better
+NEAR = -1.0                     # parameter csi_fetch_near, off (below 0) until the engine has compared both ways: ON switches the rule on
+MANY = 3                        # a commander whose own ability costs this many colours (Sisay's five) has the rule on: compared for it alone
+
+
+def _card(ctx: Any, name: str) -> dict:
+    return (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+
+
+def _colours(ctx: Any, p: Any) -> frozenset:
+    """The colours a permanent makes turn after turn; a fetch land those of the lands it can still find."""
+    out: set = set()
+    for s in resources.perm_sources(ctx, p, check_tap=False):
+        if s.land or not s.sac:
+            out |= set().union(*s.units)
+    f = resources.fetch_source(ctx, p)
+    return frozenset((out | (set().union(*f.units) if f is not None else set())) & set("WUBRG"))
+
+
+def makes(ctx: Any, name: str) -> frozenset:
+    card = _card(ctx, name)
+    return _colours(ctx, build_perm({"id": "~seen", "name": name, "tapped": False, "types": card.get("types") or [],
+                                     "rules": [str(r) for r in card.get("rules") or []]}, ctx.view.me.name, ctx.catalogue, []))
+
+
+def pips(ctx: Any, name: str) -> set:
+    """The coloured symbols of a card's cost, each as the colours that pay it; one that life or {2} pays as well is left out."""
+    parts = [set(s.split("/")) for s in PIP.findall(str(_card(ctx, name).get("mana_cost") or ""))]
+    return {frozenset(p) for p in parts if not p & {"P", "2", "C"}}
+
+
+def asked(ctx: Any, name: str) -> set:
+    """The colours a commander's activated abilities cost (Sisay's search: all five), one symbol for each colour."""
+    lines = [re.sub(r"<[^>]+>", "", str(r)).strip() for r in _card(ctx, name).get("rules") or []]
+    parts = [set(p.split("/")) for m in map(COST.match, lines) if m for p in PIP.findall(m[1])]
+    return {frozenset(p) for p in parts if not p & {"P", "2", "C"}}
+
+
+class Need:
+    """What our hand and the commanders still to be cast ask for, and what makes it without the land searched for."""
+
+    def __init__(self, ctx: Any) -> None:
+        self.ctx, view = ctx, ctx.view
+        spells = [h.name for h in view.hand if not h.is_land]
+        here = {p.name for p in view.me.battlefield}
+        self.wanted = set().union(*(pips(ctx, n) for n in spells + [c for c in view.me.commanders or [] if c not in here]))
+        self.goal = set().union(*(asked(ctx, c) for c in view.me.commanders or []))     # after what is to be cast: the commander's own ability
+        self.have: set = set()
+        for p in view.me.battlefield:
+            self.have |= _colours(ctx, p)
+        self.now = set(self.have)                   # without the lands still in hand
+        for h in view.hand:
+            if h.is_land:
+                self.have |= makes(ctx, h.name)
+        self.makers = {n: (pips(ctx, n), m) for n in spells if int(_card(ctx, n).get("mana_value") or 0) <= 2 and (m := makes(ctx, n))}
+        self.mana = view.available_mana() + 1
+
+    def paid(self, land: str, of: set | None = None) -> set:
+        """The symbols that can be paid once ``land`` is in play, of those to be cast or of ``of``."""
+        have, left = self.have | makes(self.ctx, land), dict(self.makers)
+        while more := [n for n, (cost, _m) in left.items() if all(p & have for p in cost)]:
+            for n in more:
+                have |= left.pop(n)[1]
+        return {p for p in (self.wanted if of is None else of) if p & have}
+
+    def plays(self, land: str) -> int:
+        """The mana sources of our hand that ``land`` lets us cast this turn."""
+        if not self.ctx.view.my_turn or land_cost_rank(land, self.ctx.catalogue) > 1:
+            return 0
+        have = self.now | makes(self.ctx, land)
+        return sum(int(_card(self.ctx, n).get("mana_value") or 0) <= self.mana and all(p & have for p in cost)
+                   for n, (cost, _m) in self.makers.items())
+
+
+def switch(spec: Any, ctx: Any) -> float:
+    """The parameter where it is given, else on for a commander whose ability asks for MANY colours."""
+    goal = set().union(*(asked(ctx, c) for c in ctx.view.me.commanders or []))
+    return spec.p("csi_fetch_near", ON if len(goal) >= MANY else NEAR)
+
+
+def lands_only(ctx: Any, names: Iterable[str]) -> bool:
+    names = set(names)
+    return len(names) > 1 and all("Land" in (_card(ctx, n).get("types") or []) for n in names)
+
+
+def among(ctx: Any, best: str, near: list[str]) -> str:
+    """The planner's land, or the first of those worth the same to it (``near``, best first) that pays for more of what we need."""
+    if not lands_only(ctx, [best, *near]):
+        return best
+    need = Need(ctx)
+    n, plays = len(need.paid(best)), need.plays(best)
+    if n == len(need.wanted):
+        return best
+    better = [x for x in near if need.plays(x) >= plays and len(need.paid(x)) > n]
+    return max(better, key=lambda x: (len(need.paid(x)), -land_cost_rank(x, ctx.catalogue), -near.index(x))) if better else best
+
+
+def pick(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A deck without a planner: of the lands offered, those that pay for less than another one that costs us no play are passed over."""
+    names = {str(c.get("name") or "") for c in ctx.choices}
+    msg = (ctx.req.message or "").lower()
+    if ctx.kind != "target" or switch(spec, ctx) < 0 or not lands_only(ctx, names) or "discard" in msg or "graveyard" in msg \
+            or not re.search(r"\b(forest|plains|island|swamp|mountain)\b.*\bcard", msg):
+        return []                                   # a search for any land may be for what the land does (Gaea's Cradle)
+    need = Need(ctx)
+    worth = {n: (need.plays(n), len(need.paid(n)), len(need.paid(n, need.goal))) for n in names}
+    best = max(worth.values())
+    if len({w[1:] for w in worth.values()}) < 2:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -60.0, f"{n} leaves a colour unpaid that our hand or commander needs and another land here makes",
+                     csi_level=6) for c in ctx.choices if (n := str(c.get("name"))) in worth and worth[n] < best]
