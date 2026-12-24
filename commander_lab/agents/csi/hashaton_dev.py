@@ -270,6 +270,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 if r.kind == "walker" and len(c.get("playable_abilities") or []) > 1:
                     continue                # its other ability is the shared pilot's
                 out.append(spec.rec(act, VETO, f"{name}: no card it finds brings the win nearer", csi_level=3))
+            elif r.kind == "bury" and got[0][0] >= FAR and (not gold or _rock(ctx, todo)):
+                # tr-r17 ia-fresh-01 row 19: Entomb for Dack on the first turn, nothing in hand to bring them back, and Sol Ring not cast
+                out.append(spec.rec(act, VETO, f"{name}: nothing at hand brings back what it buries", csi_level=3))
             elif r.shared and not gold and got[0][0] >= 0.5:
                 out.append(spec.rec(act, VETO, f"{name} gives an opponent a card too: only for a win next turn", csi_level=3))
             elif view.my_turn or r.kind in ("top", "bury"):
@@ -280,6 +283,25 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
     return out + _saga_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
+
+
+def _held(player: Any, ctx: Any, pos: E.Table) -> float:
+    """``distance`` of the hand as it is, with the land we can still play this turn in play by then."""
+    now, pos = enters_exec.position(player, ctx), pos.copy()
+    pos.naming = False                      # what it would find is the question
+    best = distance(pos)
+    lands = [n for n in sorted(set(pos.hand)) if "Land" in (pos.card(n).get("types") or [])] if now.land_drop and ctx.view.my_turn else []
+    for n in lands if best >= 1 else []:
+        q = pos.copy()
+        q.drop(n)
+        q.add(n, tapped=False)
+        best = min(best, distance(q))
+    return best
+
+
+def _rock(ctx: Any, todo: list) -> bool:
+    """A mana rock with a mana cost can be cast now."""
+    return any(r.mana and c.get("action") == "cast" and (ctx.catalogue.get(str(c["name"])) or {}).get("mana_value") for c, r in todo)
 
 
 def _hold_hand(spec: Any, ctx: Any, player: Any) -> list:
@@ -341,15 +363,18 @@ def _life_cards(spec: Any, ctx: Any, player: Any) -> list:
 
 def _dig_odds(ctx: Any, player: Any, name: str) -> float:
     """Tainted Pact as a tutor: the chance that a card we look for comes before Leveler, Oracle or Dack are exiled. We look for one with
-    which we win next turn; with two pieces missing, for any outlet, any tutor or Dack. 0 when the win is near without it."""
+    which we win next turn; with two pieces missing, for any outlet, any tutor or Dack. 0 when the win is near without it, and when the
+    Pact is itself the other half of a win we hold (tr-r17 ia-fresh-06 row 81: Oracle and Pact in hand, the fourth land due, and the Pact
+    went for a tutor): with that win next turn it finds nothing earlier, and where it would only find a tutor, nothing nearer."""
     pos = _now(player, ctx)
     mem = ctx.memory.__dict__.setdefault("csi_enters_dig", {})
     key = (ctx.view.turn, pos.key())
     if key not in mem:
         mem.clear()
+        held = _held(player, ctx, pos)
         pos.drop(name)
         base = reach(pos)
-        good = set() if base < 2 else {n for d, _, n in ranked(pos, pos.lib) if d < 0.5} if base < FAR else {
+        good = set() if base < 2 or held < 1 or held < FAR <= base else {n for d, _, n in ranked(pos, pos.lib) if d < 0.5} if base < FAR else {
             n for n in pos.lib if (r := E.role(pos.card(n))).enters == "reveal" or r.kind in ("diamond", "outlet", "tutor")}
         needed = {n for n in pos.lib if E.role(pos.card(n)).enters in ("empty", "check", "reveal")} - good
         mem[key] = len(good) / (len(good) + len(needed)) if good else 0.0

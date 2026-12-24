@@ -193,6 +193,21 @@ def _pick(ctx: Any, names: Any) -> dict | None:
     return X._by_name(ctx, names)
 
 
+def _named_card(ctx: Any, top: dict) -> str:
+    """The card a spell of ours that exiles our library was cast for; "" when all of the library is to go."""
+    return str((ctx.memory.__dict__.get("csi_enters_pick") or {}).get(str(top.get("source_card") or top.get("name") or ""), ""))
+
+
+def _waits(player: Any, ctx: Any, pos: E.Table, route: W.Route) -> bool:
+    """A line whose first search may end us (a card named for Demonic Consultation) is held for the next turn where that is worth more."""
+    from . import hashaton_dev, turbo
+    if getattr(route, "named", 1.0) >= 1 or pos.stack:
+        return False
+    later = max((getattr(r, "chance", 1.0) for r in [E.solve(hashaton_dev.next_turn(pos))] if r is not None), default=0.0)
+    end, _power, answers = (0.0, 0.0, 1.0) if player.goldfish else turbo.Table(ctx).read()
+    return not E.better_now(route.chance, later, end, answers)
+
+
 def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> tuple[dict, str] | None:
     """A prompt while one of our lines is under way, by its text: ours alone, else None."""
     low = re.sub(r"<[^>]+>", " ", ctx.req.message or "").lower()
@@ -215,6 +230,10 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
                 return {"choice": "yes" if yes else "no"}, "the token" if yes else "no use for that token"
             return None
         if src.kind == "exiler" and "into your hand" in low:
+            named = _named_card(ctx, top)
+            if named:
+                yes = low.startswith("put " + named.lower() + " into your hand")
+                return {"choice": "yes" if yes else "no"}, f"{named}, the card it was cast for" if yes else f"on to {named}"
             return {"choice": "no"}, "the whole library goes"
         if step is None:
             return None
@@ -230,6 +249,10 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
     if low.startswith("choose a card name"):
         if src.kind != "exiler":
             return None
+        named = _named_card(ctx, top)
+        if named:
+            c = _pick(ctx, [named])
+            return {"choice": choice_key(c)} if c is not None else {"text": named}, f"{named}: the piece the line lacks"
         gone = [p.name for p in ctx.view.me.battlefield] + [str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)] + list(player.commander_names or [])
         c = _pick(ctx, [n for n in gone if n in set(player.deck_cards) | set(player.commander_names or [])])
         return ({"choice": choice_key(c)}, "a card that is not in the library: all of it goes") if c is not None else None
@@ -421,6 +444,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
             plan.log.append(f"refused: {key}")
     pile = pos.stack and pos.stack[-1][0] == "other" and E.role(ctx.catalogue.get(pos.stack[-1][-1])).kind == "pile" and plan is not None
     route = W.Route([W.Step("resolve", pos.stack[-1][-1], text="pile")], why="whichever card they give") if pile else find(pos, _mem(ctx)["blind"], banned)
+    if route is not None and plan is None and _waits(player, ctx, pos, route):
+        route = None
     if route is None:
         _mem(ctx)["no"] = (view.turn, sig)
         return None, (C._end_win(ctx, plan, f"no line is left after {plan.act.why if plan.act else 'the start'}") if plan is not None else event), None
@@ -463,6 +488,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         mem.setdefault("csi_enters_pick", {})[got.step.name] = got.step.picks[0]
         if len(got.step.picks) == 3:
             mem["csi_enters_pile"] = got.step.picks
+    elif got.step is not None and got.step.kind == "cast":
+        mem.setdefault("csi_enters_pick", {}).pop(got.step.name, None)      # this time for no card
     return got.action, (f"{event}; " if event else "") + f"committed win: {got.why}", record()
 
 

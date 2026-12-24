@@ -17,7 +17,9 @@ spell (Lion's Eye Diamond is a mana ability).
 
 Where the essential cards are is part of the position: the revealer finds only creatures still in the library, and no more than
 we have opponents; when more creatures are there than it takes, the line is not claimed. ``chance`` counts cards drawn unseen on
-the way (Careful Study may draw the piece the revealer needs); a line below ``LEAST`` is not played.
+the way (Careful Study may draw the piece the revealer needs); a line below ``LEAST`` is not played. A spell that exiles our library
+until a named card comes is also a search for that card, and what lay above it is gone: ``named`` is the chance that this went well
+(Demonic Consultation exiles six cards unseen first). Such a line is found whatever its odds; ``better_now`` says when it is played.
 
 An opponent's answer is not foreseen: the coordinator and the interaction part weigh it when it comes.
 """
@@ -63,7 +65,7 @@ def role(card: dict | None) -> SimpleNamespace:
     types = set(card.get("types") or [])
     o = SimpleNamespace(kind="", enters="", mana=0, cost="", life=0, types=(), draw=0, back=0, drop=0, gain="", colours="",
                         split="split second" in low, instant="Instant" in types, fast="Instant" in types or any(x.lower() == "flash" for x in r),
-                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False, dig=False)
+                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False, dig=False, six=0)
     # a shield keeps opponents from answering; what one of them must be aimed at: a card in a graveyard, an ability on the stack
     o.aim = "grave" if "target card in a graveyard" in low else "ability" if "target activated or triggered ability" in low else ""
     o.shield = ("split" if o.split and (o.aim or "target" not in low) else
@@ -87,7 +89,7 @@ def role(card: dict | None) -> SimpleNamespace:
     elif not spell and (m := re.search(r"\{t\}, discard a card: ([^|]*?token)", low)):
         o.kind, o.text = "outlet", "discard a card"
     elif spell and "exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name" in low:
-        o.kind = "exiler"
+        o.kind, o.six = "exiler", 6
     elif spell and "exile the top card of your library. you may put that card into your hand unless it has the same name" in low:
         o.kind, o.dig = "exiler", True      # each card is seen before we take it or go on
     elif spell and "put target creature card from a graveyard onto the battlefield under your control" in low:
@@ -166,6 +168,7 @@ class Table(W.Pos):
         self.away: frozenset = frozenset()  # cards counted with the hand that we may play from exile: never discarded
         self.saga: tuple = ()               # artifacts of which one is put into play as our next turn begins
         self.ordered = True                 # the engine names triggers when it asks for their order
+        self.naming = True                  # a spell that exiles our library may be a search as well
 
     def _read(self, skip: Any) -> list:
         got = super()._read(skip)
@@ -220,6 +223,7 @@ class K:
     known: tuple = ()               # known top cards of the library
     unseen: int = 0                 # cards that left the library unseen
     chance: float = 1.0
+    named: float = 1.0              # the part of ``chance`` that a named card was not among the first six
     found: int = 0                  # searches made for a card (tutors, transmute, Wishclaw, Tezzeret)
     need: int = 0                   # mana the steps cost
     gain: int = 0                   # mana Lion's Eye Diamond gave
@@ -353,6 +357,11 @@ class Search:
                 # over the checker's trigger, or before it with the checker still to come
                 if k.left and not hate.unknown and (checks or not k.stack and any(self.role(x).enters == "check" for x in hand)):
                     out.append(self.step(k, W.Step("cast", n), cost, hand=hand, stack=k.stack + (("spell", n, ""),), odd=k.odd + (not checks)))
+                # or for a card: nothing else of the library is left to count on, so what ends the game is at hand
+                near = {self.role(x).enters for x in (*hand, *k.gy)} | {"empty" for x in hand if self.role(x).kind == "exiler"}
+                for t in self.wanted(k) if pos.naming and k.left > r.six + 1 and not k.stack and not hate.unknown else ():
+                    if t != n and t not in k.known and {"check", "empty"} <= near | {self.role(t).enters, "empty" if self.role(t).kind == "exiler" else ""}:
+                        out.append(self.step(k, W.Step("cast", n, picks=(t,)), cost, hand=hand, stack=k.stack + (("spell", n, t),), found=k.found + 1))
             elif r.kind == "raise":
                 if hate.cage:
                     continue
@@ -478,6 +487,12 @@ class Search:
         if r.kind == "copy":
             return [self.step(k0, st, stack=rest + (("spell", rest[-1][1], target),))] if rest and rest[-1][0] == "spell" else []
         if r.kind == "exiler":
+            if target:
+                if target not in k.lib or k.left <= r.six + 1:
+                    return []
+                good = 1 - r.six / (k.left + k.unseen)
+                return [self.step(k0, st, hand=k.hand + (target,), lib=frozenset(), left=k.left - r.six - 1, known=(), named=k.named * good,
+                                  chance=k.chance * self.present(k) * good)]
             return [self.step(k0, st, lib=frozenset(), left=0, known=())]
         if r.kind == "raise":
             q = self.step(k0, st, gy=_less(k.gy, target), life=k.life - int(self.cat(target).get("mana_value") or 0))
@@ -564,7 +579,7 @@ class Search:
             if len(k.steps) >= MAX_STEPS:
                 continue
             for q in self.moves(k):
-                if q.need > self.bound + q.gain or q.chance < LEAST or q.life < 1:
+                if q.need > self.bound + q.gain or q.chance < LEAST * q.named or q.life < 1:
                     continue
                 i += 1
                 heapq.heappush(heap, (q.need - q.gain * 0.5 + 0.4 * len(q.steps) + 4 * q.odd + 6 * (1 - q.chance), i, q))
@@ -820,7 +835,8 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
                 elif k == "copy":
                     n.stack = n.stack + (("spell", n.stack[-1][1] if n.stack else "", s.picks[0]),)
                 elif k == "exiler":
-                    n.lib, n.lib_size = frozenset(), 0
+                    n.hand += s.picks
+                    n.lib, n.lib_size = frozenset(), max(1, n.lib_size - r.six - 1) if s.picks else 0
                 elif k == "draw":
                     n.flash_now = n.flash_now or r.flash
                     for x in s.picks:
@@ -962,10 +978,20 @@ def _solve(s: Search, pos: Table, banned: set, note: dict | None) -> tuple[float
         if got is None:
             continue
         route = W.Route(got, why="" if k.chance >= 1 else f"{k.chance:.0%}: unseen cards leave the library on the way", nodes=tried)
+        route.chance, route.named = k.chance, k.named
         best = (k.chance, route)
         if k.chance >= 1:
             break
     return best
+
+
+def better_now(chance: float, later: float, end: float = 0.0, answers: float = 1.0) -> bool:
+    """Whether a line that ends us when it fails is played now at ``chance``, against waiting for the next turn, when we would win with
+    ``later`` and an opponent wins before it with ``end``. ``answers``: how much likelier than now a spell of ours resolves then, by the
+    mana the opponents have open now and will have (below 1 while they are tapped out). The same worth of a later win as RogSi's
+    decision (turbo.Table.waits); a failed line is worth nothing here, for our library is gone with it."""
+    from . import turbo as T
+    return chance >= T.ROUND * (1.0 - end) * answers * (later + (1.0 - later) * T.SHARE) + T.SURER
 
 
 def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = ()) -> W.Route | None:
