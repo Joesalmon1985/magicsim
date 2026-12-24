@@ -157,16 +157,27 @@ def _loses(ctx: Any, c: dict, text: str) -> list[str]:
     return [str(c.get("id"))] if re.search(r"\{t\}|\{q\}|(sacrifice|exile|return) (\{this\}|this|" + re.escape(str(c.get("name") or "").lower()) + ")", cost) else []
 
 
+def _free(ctx: Any, name: str) -> bool:
+    """The spell has a price without mana that we can pay now: our commander in play, blue cards to exile, life, an Island."""
+    from ..competitive.roles import role_of
+    how, me = role_of(name, getattr(ctx, "catalogue", None)).get("free", "none"), ctx.view.me
+    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or []))
+    if "return an island you control to its owner's hand rather than pay" in " ".join(
+            str(x) for x in ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or []).lower():
+        return any("Island" in ((p.card or {}).get("subtypes") or []) for p in me.battlefield)
+    return {"commander": any(p.is_commander for p in me.battlefield), "phyrexian": me.life > 10, "pact": True, "pitch": blue >= 1,
+            "pitch_off_turn": blue >= 1 and not ctx.view.my_turn, "pitch2": blue >= 2}.get(how, False)
+
+
 def _why(ctx: Any, h: Hold, c: dict) -> str | None:
     """Why this choice waits for the debt, or None."""
     from . import payment
     from ..generalist.core import choice_key
-    from .interact.answers import free_now
     name = str(c.get("name") or "")
     sent = payment.spell_sent(ctx, {"choice": choice_key(c)})
     if sent is not None:
         cost = sent[1]
-        if not cost or free_now(ctx, name):
+        if not cost or _free(ctx, name):
             return None
         if "{X}" in cost.upper() and h.keep:
             return "with {X}"
