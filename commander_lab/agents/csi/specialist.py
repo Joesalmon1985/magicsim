@@ -1091,10 +1091,13 @@ class CsiSpecialist(Specialist):
     PITCHES = {"pitch": 1, "pitch2": 2, "pitch_off_turn": 1}
 
     def _barred_guard(self, ctx: Context) -> list[Recommendation]:
-        """A spell only mana that is not for it could pay is not cast (payment.barred_mana): for every deck and restriction."""
-        from . import payment
+        """A spell only mana that is not for it could pay is not cast (payment.barred_mana): for every deck and restriction. Nor one
+        that nothing we have can pay (unpayable.py)."""
+        from . import payment, unpayable
         return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only mana that may not be spent on it could pay its cost",
-                         csi_level=2, any_payment=True) for c in ctx.choices if payment.barred_mana(ctx, c)]
+                         csi_level=2, any_payment=True) for c in ctx.choices if payment.barred_mana(ctx, c)] + \
+            [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: {why}", csi_level=2, any_payment=True)
+             for c in ctx.choices if (why := unpayable.reason(ctx, c))]
 
     def _pitch_guard(self, ctx: Context, casts: list[dict]) -> list[Recommendation]:
         """A pitch spell (Force of Will, Force of Negation, Commandeer ...) with no blue card to exile and its mana
@@ -3980,6 +3983,8 @@ def count_plays(ctx: Context) -> None:
 def note_plays(memory: Any, req: Any) -> None:
     """``count_plays`` at the prompts the deterministic layer answers, which no decision sees: Kinnan came, died and was back in the
     command zone between two of our decisions, and his fourth cast was planned for his third's cost (tr-r16 ia-seen-05 row 319)."""
+    from .unpayable import note_undone
+    note_undone(memory.__dict__, req)
     if req.action_type != "GAME_SELECT" or req.is_mulligan or req.legal.combat_phase:
         return
     me = next((p for p in (req.observation or {}).get("board") or [] if isinstance(p, dict) and p.get("is_you")), None)
