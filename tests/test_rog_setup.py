@@ -92,3 +92,12 @@ def test_round_10s_missed_turns_are_found(key, line, first):
 def test_a_turn_without_an_engine_is_left_to_the_planner():
     d, _name, _who = play("RogThras fresh-11:64")
     assert "set-up" not in d.rationale
+
+
+@pytest.mark.parametrize("now, then", [((0, 0), (1, 1)), ((99, 0), (99, 1)), ((99, 99), (99, 99))])
+def test_a_spell_cast_this_turn_does_not_count_against_the_next(now, then):
+    """Under Rule of Law or Deafening Silence the next turn allows its one spell again; without them there is no limit."""
+    p = S.SetupPos.of(position([THR, "Forest"]))
+    p.hate = S.replace(p.hate, spells_left=now[0], noncreature_left=now[1])
+    q = S.next_turn(p, p)
+    assert (q.hate.spells_left, q.hate.noncreature_left) == then

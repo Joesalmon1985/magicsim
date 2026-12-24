@@ -1151,7 +1151,8 @@ def next_turn(q: Any, first: Any) -> Any:
     s = SetupPos.of(q)
     s.bf = [replace(p, tapped=False, summoning_sick=False) for p in s.bf]
     s.pool, s.apool, s.storm, s.land_drop = Counter(), Counter(), 0, True
-    s.hate = replace(s.hate, spells_left=first.hate.spells_left, noncreature_left=first.hate.noncreature_left)
+    h = first.hate                          # what was cast this turn does not count next turn
+    s.hate = replace(s.hate, spells_left=99 if h.spells_left > 90 else 1, noncreature_left=99 if h.noncreature_left > 90 else 1)
     s.last_untapped = []
     s._src = None
     return s
