@@ -4,7 +4,26 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (24 Dec 2026, 09:25: round 16 complete, round 17 in the making)
+## Resume here (24 Dec 2026, about 14:25: paused by the usage limit)
+
+Read `METHOD.md` first (method v8, the owner's brief of 24 Dec). `main` = `363928f` (full suite 4324 passed). All agents were stopped on purpose; their
+unfinished files are uncommitted in this work tree and must be kept. They can be woken by id with their memory intact.
+
+* **Round 18** (`tr-r18`, seed 1735, six24, on `363928f`) was still playing from `CommanderAILab-perfbase`; see `runs/tr-r18/round.out`. If it was cut off, the same
+  command goes on with the games that are missing. Reports to write: ia-seen-01, ia-seen-04, ia-seen-05, ia-seen-06 (`runs/tr-r18/report-cells.json`).
+  Then audit, statistics, reviews by `INTERACTIVE-REVIEW.md`, `scripts/failures.py --add tr-r18`, `ROUND-18.md`, `SCOREBOARD.md`.
+* **Round 19** is development round 1 of 10 (seed 1736, `--layout dev24`): needs that layout, the full suite on a clean export, then `main`.
+* **Parts of the brief, and who has them:** rounds, tournament, frozen builds a6a231c649c0bfb6d; quality figures a80e4877a57e5a8a6; incidents and ledger
+  a7373ba2edec4d4a9 (ledger and review guide in, `incidents.py` next); branch replay aeb344836e57a0723; scenario library aa896666e3d8df108; intent and
+  validate aa3075f778edf14f6; completed combinations ae8f978a911d20dec; reserve a7d751b1d573d84a6; interactive judgement a86ea9259285f2366; goldfish
+  benchmark ade6615ecf49a379a.
+* **Deck fixes for round 19:** Blue Farm aa3a0c886d0fe124e (reserved mana, Mnemonic Betrayal), RogSi aca28131313645644 (Ad Nauseam), Hashaton
+  a49b2e79dd3a66f02, Kinnan a772b8d2c58b381c0 (Orim's Chant parts, Totem loop, own mana; comparison unfinished), RogThras ae2b5d2ea5a532f9d.
+* **Answers owed:** to a7d751b1d573d84a6: its map and its commits (a) to (e) are approved, the general payment rule (gap 1) is its own, aca28131313645644 keeps
+  only the Talisman and hands it over; the intent agent is aa3075f778edf14f6.
+* **Unproven rule switched on in the work tree:** fetch colours (`csi_fetch_near`); switch it off by default before measuring anything here.
+
+## Before that (24 Dec 2026, 09:25: round 16 complete, round 17 in the making)
 
 * **Branch:** all work on `wip/arch-mig`; `main` = `762fc89` (full suite passed). Round 17's commits after it need the full suite before `main`.
 * **Round 16 complete, 24 of 24** (goldfish half on `850a5c8`, interactive half on `762fc89`). Interactive wins: Kinnan 4, Blue Farm 2, RogThras 2,
