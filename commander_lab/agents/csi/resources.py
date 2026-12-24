@@ -232,8 +232,9 @@ def _adds(rules: tuple) -> bool:
 
 
 def kinnan_out(view: Any) -> bool:
-    """Our nonland permanents tapped for mana make one more: Kinnan's words, whoever has them (textswap: Deadpool may)."""
-    return any(_adds(tuple(_rules(q))) and not restricted(q) for q in view.me.battlefield)
+    """Our nonland permanents tapped for mana make one more: Kinnan's words, whoever has them (textswap: Deadpool may). It triggers,
+    so what stops activated abilities (Cursed Totem) leaves it alone."""
+    return any(_adds(tuple(_rules(q))) for q in view.me.battlefield)
 
 
 def haste_for_abilities(view: Any) -> bool:

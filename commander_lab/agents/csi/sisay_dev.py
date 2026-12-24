@@ -302,7 +302,7 @@ def _kinnan(ctx: Context) -> bool:
     """Kinnan, Bonder Prodigy out: each tap of a nonland permanent for mana adds one more of a type it produced,
     counted as a generic-only unit (its colour is the one the first unit made, which the model does not track)."""
     from .modules import tap_bonus          # by its words: a creature that took Kinnan's text box (textswap.py) does the same
-    return any(tap_bonus(p.rules) and not _restricted(p) for p in ctx.view.me.battlefield)
+    return any(tap_bonus(p.rules) for p in ctx.view.me.battlefield)      # a trigger: Cursed Totem does not stop it
 
 
 def units_next(ctx: Context) -> list[Unit]:
