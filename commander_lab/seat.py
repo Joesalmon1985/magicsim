@@ -126,6 +126,7 @@ class SeatController(threading.Thread):
     def run(self) -> None:
         try:
             self.player.on_game_start(self.info)
+            self._tell_abilities()
             # Wait for the first decision without passing it. A bare pass_priority passes the first priority it meets;
             # that was harmless while every game began with a mulligan question, but a scenario game (engine patch
             # 0011) has none, so the pilot lost its first main phase (line bench s0a). A step yield to the earliest
@@ -157,6 +158,16 @@ class SeatController(threading.Thread):
             self.error = f"{type(exc).__name__}: {exc}"
             self.rec.event("engine_error", seat=self.info.seat, where="seat_controller", message=self.error[:1000])
             raise
+
+    def _tell_abilities(self) -> None:
+        """What this engine build can do beyond the common ground, for a pilot that asks: creatures tapped for convoke (patch 0023)."""
+        told, names = getattr(self.player, "on_engine", None), getattr(self.bridge, "names", None)
+        if told is None or names is None:
+            return
+        try:
+            told(convoke=names("choose_action", "convoke:"))
+        except BridgeError as exc:                          # the game goes on without it
+            self.rec.event("bridge_error", seat=self.info.seat, error=f"tools/list: {exc}"[:500])
 
     def _check_connection(self, result: dict[str, Any]) -> None:
         """A bridge that lost its game answers at once with stop_reason game_over and no game_over flag (an eliminated or

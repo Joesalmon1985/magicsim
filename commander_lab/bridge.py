@@ -27,7 +27,7 @@ class BridgeClient:
         self.keepalive = keepalive  # P6: reuse one HTTP/1.1 connection (the bridge sends Content-Length)
         self._conn: http.client.HTTPConnection | None = None
         self._last_used = 0.0
-        self._tools: set[str] | None = None      # tools/list, asked once (offers)
+        self._tools: dict[str, str] | None = None      # tools/list, asked once: name -> its parameters as text (offers, names)
         self.timeout = timeout  # None: pass_priority may block for a whole opponent turn
         self._ids = itertools.count(1)
         self.calls: list[tuple[str, float]] = []  # (tool, seconds) for telemetry
@@ -145,8 +145,12 @@ class BridgeClient:
         """Whether this engine build has the tool (asked once per client; an engine without the patch: False)."""
         if self._tools is None:
             res = self._rpc("tools/list", {}, timeout=30) or {}
-            self._tools = {str(t.get("name")) for t in res.get("tools") or [] if isinstance(t, dict)}
+            self._tools = {str(t.get("name")): json.dumps(t.get("inputSchema") or {}) for t in res.get("tools") or [] if isinstance(t, dict)}
         return tool in self._tools
+
+    def names(self, tool: str, word: str) -> bool:
+        """Whether the tool's own parameters speak of ``word`` (an engine without the patch that brought it: False)."""
+        return self.offers(tool) and word in self._tools[tool]
 
     def reset_stats(self) -> None:
         """Start a new game's telemetry on a client reused across games (persistent sessions)."""

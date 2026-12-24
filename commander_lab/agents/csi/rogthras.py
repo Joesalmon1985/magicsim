@@ -202,6 +202,7 @@ class Board:
     draw_pain: int = 0                          # life one extra draw of ours costs (Orcish Bowmasters: csi/drawpain.py)
     filters: list = field(default_factory=list)  # our untapped sources that cost mana themselves (Talon Gates' {1}: any colour)
     host: str = ""                              # id of our creature that Springheart Nantuko enchants (nantuko_host)
+    convoke: Any = None                         # the context, when the bridge can tap creatures for a convoke spell (convoke.py)
 
     def has(self, name: str) -> bool:
         return name in self.bf
@@ -500,6 +501,7 @@ def _filters(ctx: Context) -> list:
 
 
 def read_board(ctx: Context, budget: int) -> Board:
+    from . import convoke
     from .combat import blockers_of, life_to_kill
     view = ctx.view
     me = view.me
@@ -531,6 +533,7 @@ def read_board(ctx: Context, budget: int) -> Board:
                  storm=int(casts[1]) if casts[0] == view.turn else 0,
                  tithes=sum(1 for o in opps for p in o.battlefield if p.name == "Smothering Tithe"),
                  life=int(me.life or 0), draw_pain=draw_damage(view),
+                 convoke=ctx if convoke.on(ctx) else None,
                  host=nantuko_host(me.battlefield, ctx.catalogue, (ctx.memory.__dict__.get(MEM) or {}).get("nantuko", "")),
                  kill_budget=budget + kill_extra(ctx, "rog_lines_budget"))
 
@@ -3697,10 +3700,10 @@ def _x_retry(spec: Any, ctx: Context, mem: dict[str, Any], b: Board) -> list[Rec
     else:
         x = int(xc["x"])
     floor = int(xc.get("min_x", 0) or 0)
-    p = pay(b, cost, x=x, avoid=suspects)
+    p = pay_tutor(b, card, cost, x, suspects)
     while p is None and x > floor:
         x -= 1
-        p = pay(b, cost, x=x, avoid=suspects)
+        p = pay_tutor(b, card, cost, x, suspects)
     if p is None:
         mem["log"].append(f"T{ctx.view.turn} {card} rolled back; no explicit payment for X >= {floor}")
         mem["xcast"] = None
@@ -3711,6 +3714,21 @@ def _x_retry(spec: Any, ctx: Context, mem: dict[str, Any], b: Board) -> list[Rec
     return [spec.rec({"choice": choice_key(c), "mana_plan": p.plan}, SCORE,
                      f"rog lines: retry {card} X={x} after the engine rolled the cast back", csi_level=3,
                      combo_intent=_intent(mem, card))]
+
+
+def pay_tutor(b: Board, card: str, cost: str, x: int = 0, avoid: set[str] = frozenset()) -> Payment | None:
+    """``pay`` for a tutor; one with convoke is also paid with creatures we can spare, once the bridge can tap them for it."""
+    p = pay(b, cost, x=x, avoid=avoid)
+    if p is not None or b.convoke is None:
+        return p
+    from . import convoke
+    drums = {s.id for s in _sources(b) if s.rank == (1,)}             # Springleaf Drum taps a creature as well
+    got = convoke.split(b.convoke, (b.catalogue.get(card) if b.catalogue is not None else None) or {}, cost, x,
+                        lambda c: pay(b, c, avoid=set(avoid) | drums) if c.total else Payment([], [], Counter(b.pool), set()))
+    if got is None:
+        return None
+    p, entries, tapped = got
+    return replace(p, entries=p.entries + entries, used=p.used | tapped)
 
 
 def x_suspects(b: Board) -> set[str]:
@@ -3726,15 +3744,23 @@ def x_suspects(b: Board) -> set[str]:
     return {sid for sid, q in b.perms.items() if q.name == SHANGCHI or (q.name == "Mox Amber" and not amber_ok)}
 
 
+def _helpers(b: Board, card: str) -> int:
+    """How far creatures tapped for a convoke tutor can raise its X: to the dearest creature it could find, no further."""
+    from . import convoke
+    if b.convoke is None or not convoke.has(b.catalogue.get(card) if b.catalogue is not None else None):
+        return 0
+    return min(sum(p.is_creature and not p.tapped for p in b.perms.values()), max((_mv(b, n) for n in b.library if _is_creature(b, n)), default=99) + 3)
+
+
 def safe_x(b: Board, card: str, floor: int = 0) -> tuple[int, Payment] | None:
     """The largest X an explicit payment covers for X tutor ``card`` without the suspect sources (Mox Amber,
     Shang-Chi), and that payment; None below ``floor``."""
     t = table()[1].get(card)
     cost = t.cost if t is not None else (_cost_of(b, card) or "{X}{G}{G}")
     suspects = x_suspects(b)
-    x = max(0, b.mana_total(exclude=suspects) - len(re.findall(r"\{[WUBRGC]\}", cost)))
+    x = max(0, b.mana_total(exclude=suspects) + _helpers(b, card) - len(re.findall(r"\{[WUBRGC]\}", cost)))
     while x >= floor:
-        p = pay(b, cost, x=x, avoid=suspects)
+        p = pay_tutor(b, card, cost, x, suspects)
         if p is not None:
             return x, p
         x -= 1
@@ -3787,7 +3813,7 @@ def guard_x_cast(ctx: Context, action: dict[str, Any]) -> tuple[str, str] | None
                         want = [c] + [y for y in lines[d.line].slot_cards(pc) if y != c]
                         mem["tutor"] = {"by": card, "want": want, "line": d.line, "turn": ctx.view.turn}
         if target:
-            q = pay(b, t.cost, x=_mv(b, target), avoid=x_suspects(b))
+            q = pay_tutor(b, card, t.cost, _mv(b, target), x_suspects(b))
             if q is not None:
                 x, p = _mv(b, target), q
         mem["xcast"] = {"card": card, "x": x, "target": target, "tries": 1, "turn": ctx.view.turn, "plan": p.plan,
@@ -4146,7 +4172,7 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
                 x = _mv(b, target) if t.x else 0
                 if noncreature_ok(b, tname, x):
                     continue
-                p = pay(b, t.cost, x=x, avoid=x_suspects(b) if t.x else frozenset())
+                p = pay_tutor(b, tname, t.cost, x, x_suspects(b) if t.x else frozenset())
                 if p is not None:
                     tut_acts.append(("tutor", tname, pc, c, p, x, target))
             # Finale of Devastation is the finisher: a development tutor only when no other tutor in hand finds the
@@ -4184,7 +4210,7 @@ def _hop_acts(b: Board, line: Line, pc: str, tutors: dict, offer) -> list[tuple]
             continue
         second = min(seconds, key=lambda n: (_mv(b, n), n))
         x = _mv(b, second) if t.x else 0
-        p = None if noncreature_ok(b, tname, x) else pay(b, t.cost, x=x, avoid=x_suspects(b) if t.x else frozenset())
+        p = None if noncreature_ok(b, tname, x) else pay_tutor(b, tname, t.cost, x, x_suspects(b) if t.x else frozenset())
         if p is not None:
             out.append(("tutor", tname, pc, c, p, x, second))
     return out

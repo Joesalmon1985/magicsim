@@ -287,6 +287,10 @@ class CsiPlayer(CompetitivePlayer):
         note_prompt(self.memory, req)
         note_plays(self.memory, req)
 
+    def on_engine(self, *, convoke: bool = False) -> None:
+        """What this engine build can do beyond the common ground (seat.py asks once a game)."""
+        self.memory.__dict__["csi_convoke"] = convoke
+
     def skip_for(self, req: DecisionRequest):
         """The skip that carries this decided pass (skips.choose), or None: a plain pass."""
         if not self._param("csi_skips", 1.0):
@@ -450,10 +454,10 @@ class CsiPlayer(CompetitivePlayer):
             from .goldfish import goldfish_channel_vetoes
             recs = recs + goldfish_channel_vetoes(self, ctx, recs, kind)
         if plan_rec is None:
-            from . import ability_named
+            from . import ability_named, convoke
             from .card_use import card_use_vetoes       # Rain of Filth, channel lands (card_use.py); Pact, evoke (interact)
-            wrong = {id(r) for r in self.csi.interact.misread(ctx, recs) + ability_named.misread(self, ctx, recs)}
-            recs = [r for r in recs if id(r) not in wrong] if wrong else recs
+            wrong = {id(r) for r in self.csi.interact.misread(ctx, recs) + ability_named.misread(self, ctx, recs) + convoke.misread(ctx, recs)}
+            recs = ([r for r in recs if id(r) not in wrong] if wrong else recs) + convoke.answer(ctx)
             recs = recs + card_use_vetoes(self, ctx, recs, kind) + self.csi.interact.hold_back(ctx, recs, kind)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
@@ -578,6 +582,14 @@ class CsiPlayer(CompetitivePlayer):
                 verdict.action = {k: v for k, v in verdict.action.items() if k != "mana_plan"}
             if not mp and self._picker_takes_mana_ability(ctx, verdict.action):
                 verdict.action = dict(verdict.action, auto_tap=True)
+            if not mp:
+                from . import convoke
+                helped = convoke.cast_plan(ctx, verdict.action, counted=True)
+                if helped:
+                    verdict.action = {k: v for k, v in dict(verdict.action, mana_plan=helped[0]).items() if k != "auto_tap"}
+                    details["mana_plan"], details["convoke"] = helped
+            else:
+                self.memory.__dict__.pop("csi_convoke_x", None)     # another payment: its X is not ours
             if "Rograkh, Son of Rohgahh" in (self.commander_names or ()):
                 # RogThras X tutors (F-079): an explicit payment and the X it pays, so the engine cannot roll back
                 from .rogthras import guard_x_cast
@@ -1039,7 +1051,10 @@ class CsiPlayer(CompetitivePlayer):
     def _mana_plan_for(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:
         """The plan below, repaired for an activated ability (csi/payment.py: never the permanent being activated,
         never spell-only mana, Agatha's Soul Cauldron's any-colour payment)."""
+        from . import convoke
         from .payment import repair
+        if convoke.named(action.get("mana_plan")):
+            return str(action["mana_plan"])                 # taps first, then the creatures: its order is its meaning
         return repair(ctx, st, action, self._mana_plan_for_raw(ctx, st, action))
 
     def _mana_plan_for_raw(self, ctx: Context, st: CedhState, action: dict[str, Any]) -> str | None:

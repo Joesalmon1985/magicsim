@@ -1,0 +1,24 @@
+# Chord of Calling, {X}{G}{G}{G}, with Forest, Taiga and five creatures that make no mana (tr-r16-ia-seen-03 seat 0: a board of 52 untapped
+# creatures, every land tapped, and the cast was undone). It needs engine patch 0023 and has NOT been played yet.
+# To look at: the seat's mana_plan names the two lands first, then "convoke:pN:G" and "convoke:pN"; the bridge's log says "convoke with"; the Chord
+# resolves and exactly the named creatures are tapped. With an engine without the patch no plan names convoke.
+pilot = "RogThras"
+mode = "ia"
+expect = "window"
+max_turns = 1
+note = "interactive: creatures pay for Chord of Calling by convoke"
+[position.RogThras]
+hand = ["Chord of Calling"]
+battlefield = ["Forest", "Taiga", "Eternal Witness", "Springheart Nantuko", "Spellseeker", "Faerie Mastermind", "The Unbeatable Squirrel Girl", "Rograkh, Son of Rohgahh"]
+[position.Sisay]
+hand = ["Plains"]
+battlefield = ["Savannah"]
+[position.BlueFarm]
+hand = ["Underground Sea"]
+battlefield = ["Tymna the Weaver"]
+[position.Kinnan]
+hand = ["Forest"]
+battlefield = ["Tropical Island"]
+[window]
+seat = "RogThras"
+card = "Chord of Calling"
