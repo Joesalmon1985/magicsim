@@ -563,6 +563,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 return (got[0], f"{plan.word}: {got[1]}", record()) if got is not None else (None, event, None)
             if not _passive(view.stack[-1]):
                 return None, event, None
+        if view.step == "CLEANUP" and not view.stack:
+            return None, event, None            # the hand size asks, no step of ours (tr-r17 ia-fresh-01: "dig takes Nyxbloom Ancient")
         got = win_exec.answer(ctx, plan.act, position(), plan.colours)
         if got is None:
             _bump(mem.setdefault("csi_win_prompts", {}), f"{kind}: {_reason(ctx.req.message)[:80]}")
