@@ -322,3 +322,56 @@ def test_a_treasure_a_turn_sooner_comes_before_the_only_land(monkeypatch):
         x.casts_now, x.precombat = 0, True
     assert A.turns_of(C.Chain(p).ahead(A.TURNS, A.MAX_STATES)) == 2
     assert A.turns_of(C.Chain(q).ahead(A.TURNS, A.MAX_STATES)) == 3
+
+
+# ---- a limit on spells over several turns ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("limit,left,again", [("noncreature_left", 0, True), ("noncreature_left", 1, True), ("spells_left", 0, False)])
+def test_a_limit_used_up_this_turn_is_whole_again_the_next(base, limit, left, again):
+    """Deafening Silence's one noncreature spell was cast: the search called every later turn of its line closed to them too."""
+    p = board(base, hand=("Birds of Paradise", "Mox Diamond", "Sol Ring", "Mana Vault"), lands=("Tundra", "Taiga"))
+    p.hate = replace(p.hate, **{limit: left})
+    ch = C.Chain(p)
+    ch.turns = 2
+    assert ch.castable(ch.start, "Sol Ring") == bool(left)
+    assert ch.castable(ch.start, "Birds of Paradise") == (limit == "noncreature_left")
+    q = ch.play(ch.start, C.Move("turn", ""))
+    assert ch.castable(q, "Sol Ring") and ch.castable(q, "Birds of Paradise")
+    r = ch.play(q, C.Move("cast", "Sol Ring"))
+    assert not ch.castable(r, "Mana Vault") and ch.castable(r, "Birds of Paradise") == again       # near miss: one, not more
+    later = ch.at([C.Move("turn", "")])
+    assert later.castable(later.start, "Sol Ring") and not later.castable(later.play(later.start, C.Move("cast", "Sol Ring")), "Mana Vault")
+
+
+def test_without_a_limit_nothing_is_closed(base):
+    p = board(base, hand=("Sol Ring", "Mana Vault"), lands=("Tundra", "Taiga"))
+    ch = C.Chain(p)
+    ch.turns = 2
+    later = ch.at([C.Move("cast", "Sol Ring"), C.Move("turn", "")])
+    assert later.pos.hate.noncreature_left == later.pos.hate.spells_left == 99
+
+
+def test_a_price_that_grows_with_each_cast_is_counted_along_the_line(base, monkeypatch):
+    """Damping Sphere: each spell costs {1} more for each one cast before it this turn. The search kept the first price it asked."""
+    from commander_lab.agents.csi import win_search as W
+    p = board(base, hand=("Sol Ring", "Mana Vault", "Birds of Paradise"), lands=("Tundra", "Taiga", "Badlands", "Badlands"))
+    p.hate, p.casts_now = replace(p.hate), 1
+    p.hate.per_spell = 1
+    real = W.cost_of
+    asked = getattr(W, "tax_of", None)
+    if asked is None:                               # win_search does not read the card yet: its price as this module asks for it
+        monkeypatch.setattr(W, "cost_of", lambda pos, n, later=0: "{%d}" % ((pos.casts_now or 0) + later) + real(pos, n))
+    ch = C.Chain(p)
+    ch.turns = 2
+    assert [ch.price_of("Sol Ring", ch.start), ch.price_of("Mana Vault", ch.start)] == [2, 2]
+    q = ch.play(ch.start, C.Move("cast", "Birds of Paradise"))
+    assert q is not None and ch.price_of("Sol Ring", q) == 3 and q.key() != ch.start.key()
+    assert ch.play(q, C.Move("cast", "Sol Ring")) is None                                          # two lands left for three mana
+    z = ch.play(q, C.Move("turn", ""))
+    assert ch.price_of("Sol Ring", z) == 1 and ch.play(z, C.Move("cast", "Sol Ring")) is not None      # the next turn begins anew
+    p = p.copy()
+    p.hate = replace(p.hate)
+    p.hate.per_spell = 0                                                                                # near miss: no such card
+    monkeypatch.setattr(W, "cost_of", lambda pos, n, later=0: real(pos, n))
+    ch = C.Chain(p)
+    assert ch.price_of("Mana Vault", ch.play(ch.start, C.Move("cast", "Sol Ring"))) == 1

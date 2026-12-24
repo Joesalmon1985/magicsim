@@ -596,7 +596,7 @@ def tutor_pick(spec: Any, ctx: Context) -> list:
     q.hand, q.main = tuple(pos.hand) + (name,), pos.main or not {"Instant"} & ch.fact(name)[2]
     free = win_chain.Chain(q)
     for x in range(12):
-        free.memo[("cost", name, x)] = ((), 0)
+        free.paid.add((name, x))
     line = free.ahead(TURNS, MAX_STATES) or []
     best = next((m.pick for m in line if m.name == name and m.pick in offered), None)
     why = describe([m for m in line if m.name != name], q.shield) if best is not None else ""

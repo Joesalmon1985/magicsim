@@ -209,6 +209,8 @@ class Info:
         self.singles = [s for s in self.order if s.big is None]
 
         self.second = sum(m.second for m in marks.values())
+        h = pos.hate                            # what we cast this turn closes the rest of it, or makes it dearer
+        self.counted = h.spells_left < 90 or h.noncreature_left < 90 or getattr(h, "per_spell", 0) > 0
         self.dwarves = frozenset(str(p.id) for p in pos.bf if p.is_creature and "dwarf" in {str(x).lower() for x in (p.subtypes or (p.card or {}).get("subtypes") or ())}) \
             if any(m.dwarf for m in marks.values()) else frozenset()
         self.raiders = frozenset(i for i, m in marks.items() if m.raid)
@@ -292,7 +294,7 @@ class State:
 
     def key(self) -> tuple:
         return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command), self.turn, self.top, self.hit, self.new,
-                self.casts[0] if self.info.second else 0)
+                self.casts if self.info.counted else self.casts[0] if self.info.second else 0)
 
     def ready(self, s: Src) -> bool:
         return s.gid not in self.tapped and not (s.creature and s.gid in self.sick) and self.life - s.life > 3
@@ -555,6 +557,7 @@ class Chain:
         self.banned = set(banned)
         self.lib = frozenset(pos.lib)
         self.memo: dict = {}
+        self.paid: set = set()                  # (card, X) already paid for: a tutor on the stack (sis_ahead)
         s = self.start = State.__new__(State)
         s.info = info if info is not None else Info(pos)
         s.tapped = frozenset(str(p.id) for p in pos.bf if p.tapped)
@@ -592,25 +595,43 @@ class Chain:
                                   "Legendary" in (c.get("supertypes") or []), mana, M.card_colours(c), M.tutors(c))
         return got
 
-    def cost(self, n: str, x: int = 0) -> tuple:
+    def later(self, st: State | None) -> int:
+        """Our casts between the position's count and this point of the line, where each makes the next dearer (Damping Sphere); below 0 in
+        a later turn, which owes nothing for the casts of this one."""
+        if st is None or not getattr(self.pos.hate, "per_spell", 0):
+            return 0
+        return st.casts[0] - ((self.cast0 or 0) if st.turn else 0)
+
+    def cost(self, n: str, x: int = 0, st: State | None = None) -> tuple:
         from . import win_search as W
-        k = ("cost", n, x)
+        if (n, x) in self.paid:
+            return (), 0
+        later = self.later(st)
+        k = ("cost", n, x, later)
         if k not in self.memo:
-            c = R.parse(W.cost_of(self.pos, n), x)
+            c = R.parse(W.cost_of(self.pos, n, later) if later else W.cost_of(self.pos, n), x)
             self.memo[k] = (tuple(sorted((_mask(p) for p in c.pips), key=lambda m: _SIZE[m])), c.generic)
         return self.memo[k]
 
-    def price_of(self, n: str) -> int:
-        c = self.cost(n)
+    def price_of(self, n: str, st: State | None = None) -> int:
+        c = self.cost(n, 0, st)
         return len(c[0]) + c[1]
 
     def castable(self, st: State, n: str, x: int = 0) -> bool:
         types, h = self.fact(n)[2], self.pos.hate
         if not st.main and "Instant" not in types:
             return False
-        if h.spells_left - st.casts[0] < 1 or (n in st.command and h.hand_only):
+        spells, noncreature = self.left(st)
+        if spells < 1 or (n in st.command and h.hand_only):
             return False
-        return "Creature" in types or not (h.noncreature_left - st.casts[1] < 1 or self.fact(n)[3] + x > h.mv_cap)
+        return "Creature" in types or not (noncreature < 1 or self.fact(n)[3] + x > h.mv_cap)
+
+    def left(self, st: State) -> tuple[int, int]:
+        """The spells, and the noncreature ones, a lock still lets us cast in this turn of the line. The position holds what was left
+        of the turn the search began in; a later turn has its own whole allowance (Deafening Silence: one)."""
+        h = self.pos.hate
+        a, b = (h.spells_left, h.noncreature_left) if not st.turn else (1 if h.spells_left < 90 else 99, 1 if h.noncreature_left < 90 else 99)
+        return a - st.casts[0], b - st.casts[1]
 
     # -- moves
     def moves(self, st: State) -> list:
@@ -633,7 +654,7 @@ class Chain:
                 out.append(Move("guide", n))
             if tut and not hate.no_search:
                 out += self.tutors(st, n, tut, wants, have)
-            if self.price_of(n) > have or not self.castable(st, n):
+            if self.price_of(n, st) > have or not self.castable(st, n):
                 continue
             if self.turns and st.turn < self.turns and not st.top and not hate.no_search and types & {"Instant", "Sorcery"}:
                 kinds = top_tutor(self.card(n))         # our next draw is chosen
@@ -703,7 +724,7 @@ class Chain:
         pos, rules = st.info.pos, self.card(n).get("rules")
         cl = M.clone(rules)
         worth = {t.name: self.L.value_of(pos, t) for t in W.copy_targets(pos, cl)}
-        base, out = self.price_of(n), []
+        base, out = self.price_of(n, st), []
         for most in dict.fromkeys((base, st.have())):
             t = W.best_copy(pos, cl, rules, {k for k, v in worth.items() if v <= most})
             if t is not None:
@@ -744,7 +765,7 @@ class Chain:
                 if not t.finds(self.card(x)):
                     continue
                 k = self.fact(x)[3] if t.mv == "X" else 0
-                c = self.cost(n, k)
+                c = self.cost(n, k, st)
                 if len(c[0]) + c[1] > have or not self.castable(st, n, k):
                     continue
                 u = next((u for u in self.fact(x)[1] if u.how == "enter"), None) if t.dest == "battlefield" else None
@@ -920,7 +941,7 @@ class Chain:
                 q.command = tuple(c for c in q.command if c != m.name)
             else:
                 return None
-            pips, g = self.cost(m.name, m.x)
+            pips, g = self.cost(m.name, m.x, st)
             q.casts = (q.casts[0] + 1, q.casts[1] + ("Creature" not in self.fact(m.name)[2]))
         if not fund(q, pips, g, m.big, must=m.untap, log=log, creature=m.kind == "search"):
             return None
@@ -975,13 +996,13 @@ class Chain:
     def price(self, st: State, role: str) -> float:
         """Mana a card of this role costs us from here (9 when nothing finds it)."""
         p = st.info.b.power()
-        k = ("price", role, st.hand, st.gone, p, st.command, st.top)
+        k = ("price", role, st.hand, st.gone, p, st.command, st.top, self.later(st))
         if k not in self.memo:
             best, tutor = 9.0, False
             for n in set(st.hand) | set(st.command) | ({st.top} if st.top else set()):
                 f = self.fact(n)
                 if role in f[0]:
-                    best = min(best, self.price_of(n))
+                    best = min(best, self.price_of(n, st))
                 tutor = tutor or any(t.mode == "spell" for t in f[7])
             if ("having", role) not in self.memo:
                 self.memo[("having", role)] = [(n, f[3], f[4]) for n in self.lib for f in (self.fact(n),) if role in f[0]]
@@ -998,7 +1019,7 @@ class Chain:
         info, b = st.info, st.info.b
         have = st.have(True)
         more = 0.0 if b.search is not None else \
-            min([self.price_of(n) for n in st.command + st.hand if "search" in self.fact(n)[0]] or [9])
+            min([self.price_of(n, st) for n in st.command + st.hand if "search" in self.fact(n)[0]] or [9])
         usable = [s for s in info.bigs if not (s.creature and s.gid in st.sick)]
         parts, mana = 0, 3.0
         if not b.blinkers:
@@ -1125,6 +1146,8 @@ class Chain:
         p.bf = [replace(x, tapped=str(x.id) in st.tapped, summoning_sick=str(x.id) in st.sick | st.new) for x in p.bf]
         p._src = None
         p.pool, p.items, p.hand, p.lib, p.used = Counter(), [], st.hand, self.lib - st.gone, st.used
+        spells, noncreature = self.left(st)
+        p.hate = replace(p.hate, spells_left=spells if spells < 90 else 99, noncreature_left=noncreature if noncreature < 90 else 99)
         p.casts_now = st.casts[0] if st.turn else None if self.cast0 is None else self.cast0 + st.casts[0]
         p.lib_size, p.life, p.land_drop, p.main = self.pos.lib_size - len(st.gone), st.life, st.drop, True
         p.command = {n: c for n, c in self.pos.command.items() if n in st.command}

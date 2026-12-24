@@ -122,6 +122,26 @@ def test_another_deck_of_the_same_search(change, first):
     assert "[win] committed: " in got.rationale and played(row, got) == first
 
 
+def _abolisher_in_hand(row):
+    me(row)["hand"].append({"name": "Grand Abolisher", "id": "p998", "mana_cost": "{W}{W}"})
+    me(row)["hand_size"] = len(me(row)["hand"])
+    row["legal"]["choices"].append({"name": "Grand Abolisher", "id": "p998", "action": "cast", "mana_cost": "{W}{W}"})
+    me(row)["battlefield"] += [{"name": "Plains", "id": i, "tapped": False, "rules": ["{T}: Add {W}."]} for i in ("p996", "p997")]
+
+
+def _one_spell_each(row):
+    next(b for b in row["observation"]["board"] if not b.get("is_you"))["battlefield"].append(
+        {"name": "Rule of Law", "id": "p990", "tapped": False, "rules": ["Each player can't cast more than one spell each turn."]})
+
+
+@pytest.mark.parametrize("limit,first", [(False, "Grand Abolisher"), (True, "Basalt Monolith")])
+def test_a_shield_does_not_take_the_one_spell_of_the_win(limit, first):
+    """The engine is in play and Finale of Devastation is the win's only spell; Grand Abolisher has two Plains of its own."""
+    row = changed("finale", lambda r: (_abolisher_in_hand(r), _one_spell_each(r) if limit else None))
+    got = _decide(_agent(row, MODE), row)
+    assert "[win] committed: " in got.rationale and "finish Finale of Devastation" in got.rationale and played(row, got) == first
+
+
 def test_hashatons_own_search_puts_its_shield_first_as_before(monkeypatch):
     monkeypatch.setattr(coordinator, "win_behind", lambda *_a: pytest.fail("asked twice"))
     got = ask_hashaton(hashaton(""), changed("hashaton"))
