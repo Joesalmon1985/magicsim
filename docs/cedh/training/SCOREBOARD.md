@@ -1276,6 +1276,9 @@ Missed wins and promises of this round were counted again on 24 Dec; the tools c
 Round 17 (`tr-r17`, all on f0cea1b), wins out of 8 seats, goldfish / interactive: Blue Farm 3 / 1, Kinnan 2 / 3, RogThras 2 / 0, Sisay 1 / 4,
 RogSi 3 / 0, Hashaton 1 / 4. Winning round, median (mean): goldfish 4 (3.42), interactive 4 (4.67). Figures and findings: `ROUND-17.md`.
 
+Round 18 (`tr-r18`, all on 363928f), wins out of 8 seats, goldfish / interactive: Blue Farm 0 / 0, Kinnan 2 / 3, RogThras 2 / 0, Sisay 2 / 2,
+RogSi 3 / 2, Hashaton 3 / 5. Winning round, median (mean): goldfish 4 (3.75), interactive 4 (4.58). Figures and findings: `ROUND-18.md`.
+
 ### (i3) Scorecard by deck, interactive games (from round 16 on)
 
 From `scripts/round_stats.py <round>` (`scripts/scorecard.py`); the rows to go to are in `runs/<round>/stats/summary.md`. These are counts: a deck has
@@ -1331,6 +1334,17 @@ missed (both Sisay: Force of Will in ia-fresh-03, Silence in ia-seen-06). The ba
 All attempts it met without using or missing an answer, then those that won ("all / won"). The nearest card counts; hands are judged at the rows in which
 the seat was asked during the attempt. "Does not fit" includes cards that came too late (a Silence with nothing left to cast) and redirections.
 "Removal only" is not judged. "Tapped out" means its untapped permanents would have paid. The cards and seats are listed in `summary.md`.
+
+Round 18 (`tr-r18`), 41 attempts met by a seat that did nothing, 33 of them won:
+
+| had | Blue Farm | Kinnan | RogThras | Sisay | RogSi | Hashaton | all |
+|---|---|---|---|---|---|---|---|
+| payable | 1 / 0 | 0 | 0 | 0 | 0 | 0 | 1 / 0 |
+| tapped out in its own turn | 1 / 1 | 0 | 1 / 0 | 3 / 2 | 0 | 0 | 5 / 3 |
+| too few mana sources | 0 | 0 | 1 / 1 | 0 | 0 | 0 | 1 / 1 |
+| removal only (not judged) | 1 / 1 | 0 | 1 / 1 | 3 / 3 | 0 | 0 | 5 / 5 |
+| a card that does not fit | 3 / 3 | 1 / 1 | 2 / 2 | 0 | 3 / 2 | 2 / 1 | 11 / 9 |
+| no such card | 2 / 2 | 5 / 4 | 3 / 3 | 1 / 1 | 5 / 4 | 2 / 1 | 18 / 15 |
 
 Round 16 (`tr-r16`), 58 attempts met, 20 of them won:
 
