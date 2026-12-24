@@ -13,6 +13,21 @@ the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code b
   `CommanderAILab-perfbase/runs`. The replaced files are in `~/.m2-b16/before-0022`.
 * **While the user plays:** one round game at a time beside the game. Uncommitted work saved on 23 Dec: `runs/handover-20261223/` (this machine only).
 
+## Every round, from round 17 on (owner's orders, 24 Dec 2026)
+
+Go from round to round without asking, until every deck wins fast, protects its own wins and disrupts the others' in interactive games.
+
+1. Fixes committed one by one; the full suite passes on a clean export; `main` moves forward to that commit.
+2. The round: 24 games, `--layout six24`, on that same commit for all 24.
+3. **Turn by turn reports on 4 of its 12 interactive games, drawn at random before any result is read**
+   (`random.Random(<round seed>).sample` over the sorted names of the interactive cells). Same form as round 16's in `reports/`: the hand and board
+   of the active player each turn, what the pilot took the table to be, what it did and why, and a table of mistakes.
+   Name them `reports/r<round>-<cell>.md`, add them to `reports/README.md`, check their main claims on the rows, commit and **push** them, and give
+   them to the owner. Never a human benchmark game that is still unplayed.
+4. Figures and the scorecard (speed, protection, disruption) in `ROUND-<n>.md` and `SCOREBOARD.md`.
+5. A verdict for every losing seat of all 12 interactive games, and for every seat of the goldfish games: could it have won sooner?
+6. The findings go to the fixes of the next round.
+
 ## Before that (23 Dec 2026, 22:05: six decks, mixed rounds, one branch)
 
 This section replaces the older ones below where they differ.
