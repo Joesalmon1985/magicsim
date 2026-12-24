@@ -28,6 +28,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
+from . import upkeep_tutor
 from .arbiter import level_of
 from .model import SACRIFICE, card_cost, card_types, parse, pay
 
@@ -166,9 +167,10 @@ def json_key(action: dict[str, Any]) -> str:
 # ---- B4: Pact of Negation --------------------------------------------------------------------------------------
 # ---- B2b: Endurance and Subtlety evoked in the interactive configs ---------------------------------------------
 def card_use_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[Recommendation]:
-    """Rain of Filth and the channel lands. Pact of Negation and evoke are the interaction part's (interact/hold.py), asked right after."""
+    """Rain of Filth, the channel lands and a tutor to the top in our upkeep. Pact of Negation and evoke are the interaction part's (interact/hold.py), asked right after."""
     out: list[Recommendation] = []
     if kind == "priority":
         out += rain_vetoes(player, ctx, recs)
         out += channel_vetoes(player, ctx, recs)
+        out += upkeep_tutor.advise(player, ctx)
     return out

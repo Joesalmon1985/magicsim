@@ -221,3 +221,54 @@ def test_an_engine_without_the_skip_or_a_refusal_gets_the_plain_pass(tmp_path, k
     p, b = Passer(), SkipBridge([select([TUTOR], board_=board("Alice", [])), GAME_OVER], **kw)
     _, rows = seat(tmp_path, p, b)
     assert not p.sent and rows[0]["source"] == "competitive" and rows[0]["accepted"]
+
+
+# ---- the windows before our turn: the end step for interactive seats, and our upkeep -------------------------------------
+
+VAMPIRIC = {"name": "Vampiric Tutor", "id": "p1", "mana_cost": "{B}",
+            "rules": ["Search your library for a card, then shuffle and put that card on top. You lose 2 life."]}
+MAIN2, END = "T3 Postcombat Main/Postcombat Main (Bob)", "T3 End/End Turn (Bob)"
+FLASH = {"index": 0, "id": "p4", "name": "Subtlety", "action": "cast"}
+
+
+def test_an_interactive_seat_is_asked_in_the_end_step_before_its_turn_when_it_can_act():
+    s = pick(req([FLASH], context=MAIN2), goldfish=False, before="Bob")
+    assert (s.rule, s.mode) == ("end_step", "end_of_turn")
+    assert {"own", "board", "life", "stack", "ask"} == set(s.guard.split(","))          # any change on the table hands the priority back
+    assert pick(req(context=MAIN2), goldfish=False, before="Bob") is None                # nothing to do there
+    assert pick(req([FLASH], context=MAIN2), goldfish=False, before="Cy") is None        # another opponent's turn comes first
+    assert pick(req([FLASH], stack=[SPELL], context=MAIN2), goldfish=False, before="Bob") is None
+    assert pick(req([FLASH], context=MAIN2), goldfish=False, before="Bob", end_step=False) is None
+    assert pick(req([FLASH], context="T3 Precombat Main/Precombat Main (Bob)"), goldfish=False, before="Bob") is None
+
+
+def test_an_interactive_seat_keeps_that_window_after_the_last_object_resolves():
+    s = pick(req([FLASH], stack=[SPELL], context=END), goldfish=False, before="Bob")
+    assert s.rule == "end_step_again" and "ask" in s.guard.split(",")
+    assert pick(req([FLASH], stack=[SPELL, SELVALA], context=END), goldfish=False, before="Bob") is None     # each is asked
+
+
+@pytest.mark.parametrize("goldfish", [True, False])
+def test_a_tutor_to_the_top_in_hand_brings_us_to_the_end_step_and_from_there_to_our_upkeep(goldfish):
+    s = pick(req(hand=[VAMPIRIC], context=MAIN2), goldfish=goldfish, before="Bob")       # tapped out: nothing is offered
+    assert (s.rule, s.mode) == ("end_step", "end_of_turn")
+    s = pick(req(hand=[VAMPIRIC], context=END), goldfish=goldfish, before="Bob")
+    assert (s.rule, s.mode, set(s.guard.split(","))) == ("upkeep", "next_main", {"step", "ask"})
+    assert getattr(pick(req(hand=[VAMPIRIC], context=END), goldfish=goldfish, before="Cy"), "rule", None) != "upkeep"
+    assert getattr(pick(req(hand=[VAMPIRIC], context=END), goldfish=goldfish, before="Bob", plan_live=True), "rule", None) != "upkeep"
+    # a goldfish seat is not carried past that end step by F6
+    s = pick(req(hand=[VAMPIRIC]), goldfish=goldfish, before="Bob")
+    assert s is None
+
+
+def test_a_tutor_to_the_hand_asks_for_no_upkeep():
+    demonic = {"name": "Demonic Tutor", "id": "p1", "rules": ["Search your library for a card, put that card into your hand, then shuffle."]}
+    assert pick(req(hand=[demonic], context=END), goldfish=False, before="Bob") is None
+    assert pick(req(hand=[demonic], context=END), before="Bob").rule == "idle"
+
+
+def test_the_new_windows_can_be_switched_off_for_a_comparison(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "csi_end_step_ia=0,csi_upkeep=0")
+    assert pick(req([FLASH], context=MAIN2), goldfish=False, before="Bob") is None
+    assert pick(req(hand=[VAMPIRIC], context=END), goldfish=False, before="Bob") is None
+    assert pick(req([SISAY], context=MAIN2), before="Bob").rule == "end_step"            # goldfish as it was
