@@ -67,3 +67,5 @@
 {"at": "2026-12-24", "build": "290b165", "id": "sis-fetch-brings-the-colour", "was": "OPEN", "now": "PASS", "why": "row 17: ('target', ['Savannah'])"}
 {"at": "2026-12-24", "build": "290b165", "id": "sis-fetch-brings-the-colour/only-the-commander-needs-it", "was": "OPEN", "now": "PASS", "why": "row 17: ('target', ['Savannah'])"}
 {"at": "2026-12-24", "build": "290b165", "id": "sis-fetch-brings-the-colour/only-one-land-has-it", "was": "OPEN", "now": "PASS", "why": "row 17: ('target', ['Plateau'])"}
+{"at": "2026-12-24", "build": "8631bf4", "id": "sis-fetch-brings-the-colour/commander-in-play", "was": null, "now": "PASS", "why": "row 17: ('target', ['Plateau'])"}
+{"at": "2026-12-24", "build": "8631bf4", "id": "sis-fetch-brings-the-colour/commander-in-play-and-a-black-card", "was": null, "now": "PASS", "why": "row 17: ('target', ['Bayou'])"}
