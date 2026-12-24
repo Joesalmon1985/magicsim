@@ -16,6 +16,7 @@ from dataclasses import replace as _replace
 from itertools import combinations
 from typing import Any
 
+from ...catalogue import fold
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
 from .advisers import _to_hand, _without
@@ -3266,6 +3267,19 @@ class CsiSpecialist(Specialist):
         if card == ORACLE and ORACLE not in s.hand:
             return [self.rec({"choice": "yes"}, 150.0, "Tainted Pact: take Thassa's Oracle (no Oracle in hand)",
                              csi_level=3)]
+        wanted, live = self._pending(ctx), coordinator._mem(ctx).get("live")
+        if wanted and wanted[0] == "Tainted Pact" and live and live[0] == "turn_plan" and live[1].startswith("verified win") \
+                and wanted[1] not in s.hand:
+            # the committed win casts what this Pact finds: a general rule stopped it five cards from the end, at Mana Vault, and the
+            # win was over (tr-r18 gf-fresh-01 row 291). It goes on only while each card of ours we have not seen is in the library:
+            # one exiled face down (Necropotence) may be the very card
+            name = fold(wanted[1])
+            unseen = {fold(n) for n in s.library} - {fold(n) for n in s.exile} - {fold(card)}
+            if fold(card) == name:
+                return [self.rec({"choice": "yes"}, 150.0, f"Tainted Pact: take {card}, the committed win's next card", csi_level=3)]
+            if name in unseen and len(unseen) == s.library_size:
+                return [self.rec({"choice": "no"}, 150.0, f"Tainted Pact: {wanted[1]} is among the last {s.library_size}, "
+                                 "the committed win goes on", csi_level=3)]
         return []
 
     def _ad_nauseam(self, ctx: Context, csi) -> list[Recommendation]:
