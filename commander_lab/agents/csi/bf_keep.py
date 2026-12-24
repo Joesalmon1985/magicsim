@@ -14,9 +14,10 @@ from typing import Any
 
 from .bf_model import actions, apply
 from .knowledge import knowledge
-from .model import AState, card_types, next_turn
+from .model import BREACH, NECRO, AState, card_types, next_turn
 from .planner import colour_fit, search_win
 
+AGAIN = frozenset({BREACH, "Flashback", "Will of the Jeskai"})      # they cast what lies in our graveyard
 SEARCH = 10000                  # nodes for the win of the whole hand
 SHORT = 4000                    # nodes to prove it again with a card less
 LONG = 0.5                      # a win that fails more often is no reason to keep its cards
@@ -34,7 +35,10 @@ def _fx(name: str) -> str:
 
 
 def _turn(s: AState, hand: tuple[str, ...]) -> AState:
-    """Our next turn with these cards; what we draw is unknown (under Necropotence nothing)."""
+    """Our next turn with these cards; what we draw is unknown (under Necropotence nothing). Against opponents who play the cards that
+    go lie in the graveyard then, for Underworld Breach and Flashback (Necropotence exiles them)."""
+    if s.kit and s.table is not None and NECRO not in s.battlefield and AGAIN & (s.battlefield | set(hand)):
+        s = replace(s, graveyard=s.graveyard | (set(s.hand) - set(hand)))
     return next_turn(replace(s, hand=hand, top=()), None)
 
 
@@ -118,7 +122,17 @@ def _later(V: Any, s: AState, hand: tuple[str, ...]) -> float:
 
 
 def keep(V: Any, s: AState, hand: tuple[str, ...], n: int = 7, idle: frozenset[str] = frozenset()) -> tuple[str, ...]:
-    """The `n` cards of `hand` to keep. `idle`: cards that do nothing in this race (counters, shields); they go first, but one
+    """The `n` cards of `hand` to keep (``_kept``). Where the others lie in the graveyard next turn (``_turn``), that is one more way to
+    choose: a ritual that Underworld Breach casts again need not be held. The better of the two next turn stands, the plain one in a tie."""
+    plain = _kept(V, replace(s, hand=()), hand, n, idle)
+    if len(hand) <= n or _turn(s, hand[:1] + tuple(AGAIN & set(hand))).graveyard == s.graveyard:
+        return plain
+    other = _kept(V, s, hand, n, idle)
+    return other if set(other) != set(plain) and winning(V, s, other) > winning(V, s, plain) + 0.02 else plain
+
+
+def _kept(V: Any, s: AState, hand: tuple[str, ...], n: int, idle: frozenset[str]) -> tuple[str, ...]:
+    """`idle`: cards that do nothing in this race (counters, shields); they go first, but one
     may pay for Chrome Mox."""
     if len(hand) <= n:
         return hand

@@ -3541,11 +3541,24 @@ class CsiSpecialist(Specialist):
             idle = interaction_cards() | shield_cards()
             held = (key, keep(ctx.csi_valuer, s, s.hand, 7, idle) if s.table is None else turbo.cleanup(ctx.csi_valuer, s, idle))  # type: ignore[attr-defined]
             ctx.memory.__dict__["csi_keep_seven"] = held
-        out = []
+        if ctx.view.stack:
+            return []                                    # an effect's discard, not the one to hand size
+        out, kept, offered = [], [], [_name(c) for c in ctx.choices]
         for c in ctx.choices:
-            if _name(c) in s.hand and _name(c) not in held[1]:
+            n = _name(c)
+            if n not in s.hand:
+                continue
+            if offered.count(n) > held[1].count(n):      # (a copy beyond those the seven hold goes as well)
+                offered.remove(n)
                 out.append(self.rec({"choice": choice_key(c)}, 130.0 - len(out), f"cleanup: keep {', '.join(held[1])}", csi_level=4))
-        return out[:3]
+            else:
+                # a rule that refuses one of the others must not hand the choice to the general one, which knows nothing of the seven;
+                # with every card refused the first of those above goes, and with none above the general rule does choose
+                kept.append(self.rec({"choice": choice_key(c)}, -150.0, f"cleanup: {n} is one of the {len(held[1])} kept together", csi_level=4))
+        if not out:
+            return []
+        ctx.csi_seven = True  # type: ignore[attr-defined]     (own_pieces.guard leaves this choice alone)
+        return out + kept
 
     def _lose_from(self, ctx: Context, csi, zone: str) -> list[Recommendation]:
         seven = self._keep_seven(ctx, csi) if zone == "hand" and "discard" in (ctx.req.message or "").lower() else []

@@ -7,6 +7,7 @@ from collections import Counter
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from .. import own_pieces
 from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
@@ -203,6 +204,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
         else:
             continue
         ok, how = counter_castable(ctx, st, cn)
+        if ok and how == "pitch" and own_pieces.pitch_takes_a_piece(ctx, cn):
+            ok, how = False, ""             # as counter_castable does by the lines of the four older decks
         if spare_land(ctx.view, cn):
             ok, how = True, "land"          # payable with mana too: the prompt that follows takes the land
         if not ok and pool_pays(ctx, st, role.get("cost") or (cat.get(cn) or {}).get("mana_cost") or "{9}"):
