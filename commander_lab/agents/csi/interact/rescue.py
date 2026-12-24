@@ -35,7 +35,6 @@ PILE = re.compile(r"search your library for (?:up to )?(three|four) cards\b.*opp
 DRAW = re.compile(r"(?:^|[,.] |then |may |otherwise, )draw (\w+) cards?\b(?! if)")
 TAX = re.compile(r"unless that player pays \{(\d+)\}")
 FEEDS = re.compile(r"^whenever an opponent casts a (?:noncreature )?spell, (?:you may )?draw a card")
-LIFE = 3                         # what a card from Ad Nauseam costs in these decks, rounded up
 RISK = 0.2                       # below this chance a card of our hand is kept: one in three of these wins is not one (resolve.DOUBT)
 
 
@@ -81,7 +80,8 @@ class Rescuing:
         return role_of(name, ctx.catalogue).get("free") == "trap" and self.ledger.cast_now(ctx.view) >= 3
 
     def _draws(self, ctx: Any, state: Any, less: str = "") -> list[tuple[dict, int, Any]]:
-        """(choice, cards, what is left to pay with) of each draw we can use at once."""
+        """(choice, cards, what is left to pay with) of each draw we can use at once. Not Ad Nauseam: it stops by its next card's cost,
+        not by the damage that can still come before our turn."""
         v, cat, out = ctx.view, ctx.catalogue, []
         for c in ctx.choices:
             name = _name(c)
@@ -92,8 +92,6 @@ class Rescuing:
                 if "Instant" not in ((cat.get(name) or {}).get("types") or []):
                     continue
                 n = max([NUMBERS.get(m.group(1), 0) for r in rules if not r.startswith("when") for m in [DRAW.search(r)] if m] or [0])
-                if any("you may repeat this process any number of times" in r for r in rules):
-                    n = int(v.me.life or 0) // LIFE                       # none, where the first card may kill us
                 uses = [(n, card_cost(name, cat))]
             else:
                 p = next((p for p in v.me.battlefield if p.name == name), None)

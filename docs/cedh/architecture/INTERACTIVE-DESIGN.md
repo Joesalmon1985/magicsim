@@ -191,7 +191,8 @@ every card of it would do (Intuition: three), a card on top when a draw follows 
 answer must be payable from what is then left. A line of ours with a next step goes first, and each threat gets one search. Removal that
 does not stop the winner is not spent on somebody else in that moment. Not covered: Chord of Calling, Lim-Dul's Vault, Kinnan's
 ability, and Demonic Consultation and Tainted Pact, which `specialist.py` keeps for the Oracle. A card of our hand is not spent on a
-chance below 0.2 (one in three of these wins is not one), and Ad Nauseam not where its first card may kill us.
+chance below 0.2 (one in three of these wins is not one). Ad Nauseam is not one of these draws: it goes on down to the cost of the next card
+and does not look at the damage that can come before our next turn.
 
 **Overload.** The engine lists Cyclonic Rift once, for {1}{U}, and asks which cast is meant; with a payment the bridge takes the first unless the
 action names the other (`"text": "overload"`). The large cast is used when the active opponent wins this turn and no single permanent stops
