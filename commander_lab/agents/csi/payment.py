@@ -708,9 +708,32 @@ def spare_life(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None
     return (_written(ctx, p) if p is not None and p.explicit else None) or plan
 
 
+def another_way(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """``plan``, or another exact payment when the engine undid this spell with that one this turn (specialist.rolled_back_vetoes keeps
+    the tries): one of the sources it named did not pay, so each is left out in turn. A commander too: it is offered as an ability, and the
+    general retry looks at spells alone."""
+    from . import resources
+    undone = getattr(getattr(ctx, "memory", None), "__dict__", {}).get("csi_rolled_back")
+    sent = spell_sent(ctx, action) if undone else None
+    f = undone.get(sent[0]) if sent is not None and sent[1] else None
+    if not f or f["turn"] != ctx.view.turn or "{X}" in sent[1].upper():
+        return plan
+    bad = [b for tries in f["at"].values() for b in tries]
+    if not any(same_payment(plan, b) for b in bad):
+        return plan
+    legal, pool = legal_sources(ctx, _card(ctx, sent[0]), resources.read(ctx, exclude=[sent[0]], hand=True)), spell_pool(ctx)
+    named = [e.partition(":")[0] for b in bad for e in b.split(",") if e]
+    for out in ("", *dict.fromkeys(named)):
+        p = _pay(ctx, sent[1], [s for s in legal if s.id != out], pool)
+        new = _written(ctx, p) if p is not None else None
+        if new and not any(same_payment(new, b) for b in bad if b):
+            return new
+    return plan
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair``, what the hand still needs left untapped and our last life unspent, with the colour-asking sources last."""
-    plan = spare_life(ctx, action, keep_hand(ctx, action, _repair(ctx, st, action, plan)))
+    plan = another_way(ctx, action, spare_life(ctx, action, keep_hand(ctx, action, _repair(ctx, st, action, plan))))
     return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
 
 

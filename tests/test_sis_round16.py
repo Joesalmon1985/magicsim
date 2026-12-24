@@ -59,3 +59,22 @@ def test_a_two_coloured_land_pays_the_seal_and_the_vault_stays():
     """Imperial Seal {B}: sent without a plan it tapped Mana Vault too, and Ad Nauseam was not castable the turn after."""
     got = _asks("seal").params
     assert got["choice"] == "p14" and "Mana Vault" not in {_source("seal", e) for e in got["mana_plan"].split(",")}
+
+
+def test_another_exact_payment_after_an_undone_commander(monkeypatch):
+    name = "Sisay, Weatherlight Captain"
+
+    def again(change):
+        ctx, _sent = _context(monkeypatch, "worldly", change)
+        action = {"choice": "p9"}
+        first = payment.repair(ctx, None, action, None) or payment.cast_plan(ctx, action, None)
+        mem = ctx.memory.__dict__
+        mem["csi_rolled_back"] = {name: {"turn": ctx.view.turn, "n": 1, "at": {"s": [first]}}}
+        other = payment.another_way(ctx, action, first)
+        mem["csi_rolled_back"][name]["turn"] -= 1   # near miss: undone on another turn's board
+        assert payment.another_way(ctx, action, first) == first
+        return first, other
+    first, other = again(_plains)
+    assert other and not payment.same_payment(other, first)
+    first, other = again(None)                      # near miss: three sources for three mana, there is no other way
+    assert payment.same_payment(other, first)
