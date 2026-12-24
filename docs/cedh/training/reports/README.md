@@ -2,6 +2,17 @@
 
 Turn by turn accounts of interactive training games: what each pilot held, what it thought, what it did and where it went wrong. They are written from the recorded decisions of finished AI-only games.
 
+## Round 18
+
+The four games were drawn with `random.Random(1735).sample` over the sorted names of the twelve interactive cells, before the round was started: ia-seen-01, ia-seen-05, ia-seen-06 and ia-seen-04. The pilots played on 363928f.
+
+| Game | Report | Outcome |
+|---|---|---|
+| ia-seen-01 | [r18-ia-seen-01.md](r18-ia-seen-01.md) | Kinnan wins on game turn 17 with endless mana and Finale of Devastation, through four answers |
+| ia-seen-04 | [r18-ia-seen-04.md](r18-ia-seen-04.md) | Sisay wins on game turn 13 with Bloom Tender, Derevi, Emiel and Mount Doom |
+| ia-seen-05 | [r18-ia-seen-05.md](r18-ia-seen-05.md) | Hashaton wins on game turn 9 with Lion's Eye Diamond, Dack Fayden, Leveler and Thassa's Oracle |
+| ia-seen-06 | [r18-ia-seen-06.md](r18-ia-seen-06.md) | Hashaton wins on game turn 15 with Thassa's Oracle and Tainted Pact, a turn after RogThras misses endless mana |
+
 ## Round 17
 
 The four games were drawn with `random.Random(1734).sample` over the sorted names of the twelve interactive cells, before the round was started: ia-fresh-02, ia-seen-01, ia-fresh-06 and ia-fresh-03. The pilots played on f0cea1b.
