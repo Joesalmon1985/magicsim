@@ -86,7 +86,7 @@ class SetupPos(W.Pos):
         if self._src is None:
             ctx = _view(self)
             n = sum(p.is_creature for p in self.bf)
-            kinnan = any(p.name == KINNAN and not R.restricted(p) for p in self.bf)
+            kinnan = any(p.name == KINNAN for p in self.bf)      # his extra mana triggers: Cursed Totem does not stop it
             got = [s for p in self.bf if not p.tapped and (p.rules or not p.is_token) and not self.off(p)
                    for s in R.perm_sources(ctx, p, creatures=n, kinnan=kinnan, ouphe=False)]     # (Ouphe: ``off``)
             got += [R.Source(id=self.ids[h], name=h, entry=self.ids[h], units=(frozenset(c),), group=self.ids[h], sac=True,

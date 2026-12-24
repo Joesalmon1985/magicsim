@@ -90,3 +90,32 @@ def test_a_bounce_spell_in_hand_does_not_hold_the_draws_back_but_a_creature_does
         _me(q)["hand"] = list(_me(q)["hand"]) + [{"name": c["name"], "id": c["id"], "mana_cost": c["mana_cost"]}]
         d = pilot().decide(_request(q))
         assert ("more mana for Thrasios draws" in d.rationale) is draws, d.rationale
+
+
+def test_kinnans_extra_mana_is_a_trigger_and_goes_on_under_cursed_totem():
+    from commander_lab.agents.csi import rog_setup
+    p, r = pilot(), row("temple75")
+    me = _me(r)
+    me["battlefield"].append({"id": "p950", "name": "Kinnan, Bonder Prodigy", "tapped": False, "types": ["Creature"], "rules": [
+        "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+        "{5}{G}{U}: Look at the top five cards of your library."]})
+    me["battlefield"].append({"id": "p951", "name": "Birds of Paradise", "tapped": False, "summoning_sick": False, "types": ["Creature"],
+                              "rules": ["Flying", "{T}: Add one mana of any color."]})
+    birds, seen, real = [], [], rog_setup.solve
+
+    def spy(pos, *a, **k):
+        seen.append(max(len(s.units) + s.extra for s in pos.sources() if s.name == "Mox Diamond"))
+        birds.append(any(s.name == "Birds of Paradise" for s in pos.sources()))
+        return real(pos, *a, **k)
+    for note in ([], [": ", "ICON_RESTRICTCan't use activated abilities (Cursed Totem)"]):      # as the engine marks him
+        q = copy.deepcopy(r)
+        ours(q, "Kinnan, Bonder Prodigy")["rules"] += note
+        ours(q, "Birds of Paradise")["rules"] += note
+        rog_setup.solve = spy
+        try:
+            seen.clear(), birds.clear()
+            pilot().decide(_request(q))
+        finally:
+            rog_setup.solve = real
+        assert seen and seen[0] == 2, (bool(note), seen[:3])
+        assert birds[0] is not bool(note)            # an activated ability of a creature does stop
