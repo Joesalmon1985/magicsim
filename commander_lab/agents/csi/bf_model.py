@@ -29,6 +29,7 @@ BESEECH = "Beseech the Mirror"
 FREE_PILES = ("Gifts Ungiven", "Intuition")
 FAST = (PETAL, "Dark Ritual", "Chrome Mox")
 TO_HAND = ("Demonic Tutor", "Diabolic Intent", "Gamble")      # sorcery-speed tutors to hand, cheapest use first
+TO_TOP = ("Imperial Seal", "Vampiric Tutor")
 
 
 def packages(s: AState) -> list[list[tuple[tuple[str, ...], tuple[str, ...]]]]:
@@ -68,6 +69,16 @@ def packages(s: AState) -> list[list[tuple[tuple[str, ...], tuple[str, ...]]]]:
     return groups
 
 
+def finders(s: AState) -> tuple[str, ...]:
+    """The tutors for a pile that is nothing else: with one half of Thassa's Oracle and its partner in hand, whichever of them the
+    opponent hands over finds the other half, and nothing we need lies in the graveyard. (tr-r18 ia-fresh-04 row 71: Demonic
+    Consultation in hand on turn 4, and every pile offered held the Oracle, which an opponent bins.)"""
+    if (ORACLE in s.hand) == any(p in s.hand for p in PARTNERS) or not (ORACLE in s.hand or ORACLE in s.library):
+        return ()
+    have = [t for t in ("Demonic Tutor", *(("Diabolic Intent",) if s.creatures else ()), *TO_TOP, "Gamble") if t in s.library]
+    return tuple(have[:4])
+
+
 def quick_mana(s: AState) -> list[str]:
     """What the library holds that makes mana the turn it is found: a land for our drop, of the most colours, and what costs less
     than it makes."""
@@ -91,6 +102,8 @@ def piles(s: AState, size: int, can_find) -> list[tuple[str, ...]]:
     for p in combinations([c for c in PILE_ORDER if c in s.library and can_find(c)], size):
         if len(seen) >= MAX_PILES:
             break
+        seen.setdefault(frozenset(p), p)
+    for p in combinations([c for c in finders(s) if can_find(c)], size):
         seen.setdefault(frozenset(p), p)
     return list(seen.values())
 

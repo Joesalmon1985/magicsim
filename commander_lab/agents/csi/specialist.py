@@ -2751,7 +2751,8 @@ class CsiSpecialist(Specialist):
         if not s.deck:
             work.NOW.limit = max(work.NOW.limit, PLANNER_WORK * work.LIMIT)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
-        V.pile_mean = 0.5 if self.p("csi_goldfish", 0) else 0.0
+        # the hand is hidden, so an opponent's choice from a pile is not always the worst one; against interaction we trust that less
+        V.pile_mean = 0.5 if self.p("csi_goldfish", 0) else 0.0 if s.kit or s.deck else 0.25
         V.nauseam_floor = None if self.p("csi_goldfish", 0) or s.kit or s.deck else max(self.p("csi_adn_life_floor", 10), life.floor(ctx))
         if V.nauseam_floor is not None and not ctx.view.stack:
             ctx.memory.__dict__.pop(nauseam.MEM, None)       # it says what the cast on the stack is for
@@ -2869,7 +2870,8 @@ class CsiSpecialist(Specialist):
                     base_v = base.value
         if horizon and not s.deck and not stack and ctx.view.my_turn and ctx.view.is_main_phase and \
                 max([base.p_next] + [v[4].p_next for v in valued]) < 0.5:
-            far = _far_values(V, [(_passive(s, V), base)] + [(v[3], v[4]) for v in valued], self.p("csi_far_nodes", 8000))
+            far = _far_values(V, [(_passive(s, V), base)] + [(v[3], v[4]) for v in valued], self.p("csi_far_nodes", 8000),
+                              {n: bf_model.splits(s, v[2], cat) for n, v in enumerate(valued, 1) if pile_in(v[2]) is not None})
             if far is not None:
                 base_v = far[0]
                 best_of.clear()
@@ -3895,14 +3897,28 @@ def _pile_worth(V, s: AState, a: Act, cat: Any, horizon: bool, floor: float | No
     return _replace(worst, value=value, p_next=chance), left
 
 
-def _far_values(V, valued: list, nodes: float) -> list[float] | None:
+def _far_values(V, valued: list, nodes: float, splits: dict[int, list] | None = None) -> list[float] | None:
     """The values with the turns after the next counted in (bf_far.Far), or None when the search ran out of nodes on any of
-    them: a comparison is made with the same look at each side or not at all."""
+    them: a comparison is made with the same look at each side or not at all. A pile (its place in `valued`: what the opponent can
+    leave us with, in `splits`) is worth its worst split in those turns too, not the later turns of the split that is worst next
+    turn (tr-r18 ia-fresh-04 row 105: 70 for a pile of which the opponent's best choice leaves 10)."""
     from .bf_far import Far
     far = Far(V, int(nodes))
+    if splits:
+        V.start_decision(whole=False)       # the first look read some splits with nothing left to read them with
     out = []
-    for s, val in valued:
-        out.append(val.value + (0.0 if val.win_now.won else far.worth(s, val.p_next)))
+    for n, (s, val) in enumerate(valued):
+        if splits and splits.get(n) and not val.win_now.won:
+            got, soon, m = [], V.p.win_next * PILE_NOW, V.pile_mean
+            for k, x in enumerate(splits[n], 1):
+                v = V.value(x)
+                got.append(soon * (1 - v.win_now.risk) if v.win_now.won else v.value + far.worth(x, v.p_next))
+                worth = (1 - m) * min(got) + m * (sum(got) + (len(splits[n]) - k) * soon) / len(splits[n])
+                if out and worth <= max(out):
+                    break                               # whatever the splits still unread hold, another play is as good
+            out.append(worth)
+        else:
+            out.append(val.value + (0.0 if val.win_now.won else far.worth(s, val.p_next)))
         if not far.fair:
             return None
     return out
