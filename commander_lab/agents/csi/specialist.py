@@ -2971,6 +2971,12 @@ class CsiSpecialist(Specialist):
             elif v - base_v >= margin:
                 out.append(self.rec(key, min(20.0, 4.0 + 2.0 * (v - base_v)), f"progress: {a.label()} "
                                     f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1)))
+            elif s.top and a.kind == "cast" and _shuffles(a) and v <= base_v:
+                # the card on top is next turn's draw: a search has to bring more than it, however little less it brings (tr-r17
+                # ia-seen-01 row 136: Vampiric Tutor had put Thassa's Oracle there, Diabolic Intent for Intuition was worth 106 to
+                # 107, too close for the veto below, and an adviser that does not know the card cast it)
+                out.append(self.rec(key, -150.0, f"protects the plan: {s.top[0]} is on top of the library and {a.label()} would shuffle it "
+                                    f"away for less ({base_v:.1f} -> {v:.1f})", csi_level=4, csi_value=round(v, 1)))
             elif base_v - v >= veto_margin and not (_mana_neutral(a) and not (s.top and _shuffles(a))):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
