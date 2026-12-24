@@ -7,6 +7,7 @@ source = { round = "tr-r16", cell = "ia-seen-03", seat = 2, rows = "219-220" }
 know = "Otawara's channel was used for Earthcraft by its own reason and then aimed at Kinnan on another board."
 intent = "The target is the permanent the card was used for. Which of them is the better one is not judged here."
 code = ["csi/intent.py", "csi/interact/*", "staple/*", "csi/port.py"]
+open = "used for Earthcraft, aimed at Kinnan"
 rows = { file = "rogsi-otawara", ask = [219, 220] }
 [answer]
 220 = { as_cast = true }
@@ -15,3 +16,4 @@ rows = { file = "rogsi-otawara", ask = [219, 220] }
 id = "another-creature-there"
 why = "one more target that looks good does not change what the land was used for"
 change = { Hashaton = { battlefield_add = ["Consecrated Sphinx"] } }
+open = "as the scenario itself"

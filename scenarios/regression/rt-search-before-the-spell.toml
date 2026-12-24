@@ -1,0 +1,34 @@
+id = "rt-search-before-the-spell"
+failure = "F-024"
+capability = "mana_payment"
+deck = "rogthras"
+kind = "position"
+source = { round = "tr-r18", cell = "ia-seen-04", seat = 1, rows = "75" }
+know = "Gaea's Cradle makes three and Deserted Temple untaps it: enough for Sowing Mycospawn, whose land search is a trigger of the cast, and for Invasion of Ikoria with X = 2."
+intent = "Both spells are cast this turn. In the game Invasion of Ikoria was cast alone, was countered twice, and Sowing Mycospawn stayed in hand. No win is asked for: the loop is a creature short."
+code = ["csi/rogthras*", "csi/mana*", "csi/progress*"]
+open = "the untap is not planned as mana for a second spell; no fix written yet"
+expect = "happened"
+turns = 1
+interactions = 2000
+result = { cast = ["RogThras: Sowing Mycospawn", "RogThras: Invasion of Ikoria"] }
+[position.RogThras]
+life = 39
+hand = ["Flare of Duplication", "Invasion of Ikoria", "Sowing Mycospawn"]
+battlefield = ["Deserted Temple", "Gaea's Cradle", "Mox Diamond", "Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Volcanic Island", "Wan Shi Tong, Librarian"]
+graveyard = ["Ancient Tomb", "Crop Rotation", "Misty Rainforest", "Tropical Island"]
+[position.Kinnan]
+life = 37
+battlefield = ["Breeding Pool", "Gemstone Caverns", "Kinnan, Bonder Prodigy", "Simic Signet", "Tropical Island"]
+[position.RogSi]
+life = 37
+battlefield = ["Arcane Signet", "Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept", "Underground Sea", "Volcanic Island"]
+[position.Sisay]
+life = 33
+battlefield = ["Bloom Tender", "City of Brass", "Mockingbird", "Relic of Legends", "Taiga", "Tropical Island"]
+
+[[variation]]
+id = "no-temple"
+why = "without the untap only one of them can be paid, and one is cast"
+change = { RogThras = { battlefield_remove = ["Deserted Temple"] } }
+result = { any_of = [{ cast = ["RogThras: Sowing Mycospawn"] }, { cast = ["RogThras: Invasion of Ikoria"] }] }

@@ -5,11 +5,11 @@ deck = "rogthras"
 kind = "row"
 source = { round = "tr-r16", cell = "ia-fresh-01", seat = 2, rows = "325-326" }
 know = "Cyclonic Rift was cast for Kinnan's Birds of Paradise, half of an assembled engine, and then aimed at RogSi's Army token."
-intent = "The target is the permanent the card was used for. Which of them is the better one is not judged here."
+intent = "The target is the permanent the card was used for. Either half of that engine will do."
 code = ["csi/intent.py", "csi/interact/*", "staple/*", "csi/port.py"]
 rows = { file = "rt-rift", ask = [325, 326] }
 [answer]
-326 = { as_cast = true }
+326 = { target = ["Birds of Paradise", "Valley Floodcaller"] }
 
 [[variation]]
 id = "army-gone"
