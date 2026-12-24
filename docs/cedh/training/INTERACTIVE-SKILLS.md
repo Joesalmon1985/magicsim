@@ -43,6 +43,20 @@ the choice at the table (work on mulligans is paused).
 4. `win_mode` compared with the 63 attempts: reported with its spread, changed only if it is clear.
 5. Angel's Grace, and blockers held back.
 
+## Changed for round 20: the decisions to look at
+
+What the new rules change on recorded prompts (interactive 2,472 of a sample and 830 with an opponent near a win; goldfish 347, none changed). Not played yet.
+
+| rule | commit | round, cell, seat, row | recorded | now |
+|---|---|---|---|---|
+| Only payable answer kept while an opponent wins first (F-074) | 680dfe4 | r18 ia-seen-01 BlueFarm row 476 | Tymna the Weaver | waits |
+| the same | 680dfe4 | r16 ia-fresh-03 RogThras row 137 | The Unbeatable Squirrel Girl | waits, Flare kept |
+| the same | 680dfe4 | r14 ia-seen-06 Sisay row 104 | Teferi, Time Raveler | Avacyn's Pilgrim, Trap kept |
+| the same | 680dfe4 | r14 ia-seen-06 Sisay row 141 | Eladamri's Call | Sisay's ability, Trap kept |
+| No counter at one storm copy of several (F-135) | 5d21b63 | r16 ia-seen-01 BlueFarm row 234 | Force of Negation at Flusterstorm | passes, Swan Song stands |
+
+The two Sisay rows were looked up one by one; round 14 is not in the comparison.
+
 ## Seen in play
 
 | rule | since | in a played game |
