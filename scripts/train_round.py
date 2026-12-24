@@ -62,6 +62,16 @@ LAYOUT dev24 (methodology v8; docs/cedh/training/METHOD.md):
                          previous round's unseen ones with their own pods; what a six24 round lacks for that comes from
                          earlier rounds, marked "note" in the origin. Unseen deals: draws 0-2 (goldfish) and 3-11
                          (interactive) of Random(R*100+80), refused when any manifest under runs/ already holds the seed.
+LAYOUT eval60 (methodology v8): the tournament after every fifth development round.
+    --layout eval60      60 interactive one-game cells: each of the 15 sets of four of the six decks four times, every deck
+                         once in every seat of its set, and every deck once right after each of the other three. Deals:
+                         draws 0-59 of Random(R*100+90), R a seed registered for this tournament alone. These deals are held
+                         out (commander_lab/held_out.py): every other layout and --replay-of refuse them until R is spent.
+    --frozen BUILD       with eval60: the same deals, seats and cell names with that build (data/training/frozen-builds.json)
+                         in all four seats.
+    --odd new|old        with --frozen: mixed tables, one new pilot against three old ones, or one old against three new:
+                         30 of the 60 deals, two of each set, every deck five times the odd one, in the seats as evenly as
+                         can be. Both directions use the same 30 deals and the same odd seat.
     --replay-of ROUND   replay ROUND's exact deals and seats (every game of its manifest, any layout) under the new
                          --round id; --seed/--number default to the source's.
 
@@ -100,6 +110,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "configs" / "cedh" / "pod-csi-v1.toml"
 sys.path.insert(0, str(ROOT))
 
+from commander_lab.held_out import TOURNAMENT_BASE, HeldOut, refuse, refuse_run, register, tournament_deals  # noqa: E402
+
 DECKS = {"BlueFarm": "decks/benchmark/cedh-pod-v1/bluefarm.txt", "Kinnan": "decks/benchmark/cedh-pod-v1/kinnan.txt",
          "RogThras": "decks/benchmark/cedh-pod-v1/rogthras.txt", "Sisay": "decks/benchmark/cedh-pod-v1/sisay.txt",
          "RogSi": "decks/benchmark/cedh-six-v1/rogsi.txt", "Hashaton": "decks/benchmark/cedh-six-v1/hashaton.txt"}
@@ -118,7 +130,7 @@ PAIRINGS = [("BlueFarm", "Kinnan"), ("BlueFarm", "RogThras"), ("BlueFarm", "Sisa
 SEEN_SINGLE_SEED = {"gf": 1716, "ia": 171701}
 SEEN_DUP_BASE = {"gf": 180000, "ia": 180100}
 MODES = ("gf", "ia")
-DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "replay")   # every game a chosen deal in a cell of its own
+DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "eval60", "replay")   # every game a chosen deal in a cell of its own
 SEEDS = ("seen", "fresh")
 RUNS = ROOT / "runs"   # --runs-dir replaces it (dry runs into a scratch folder)
 EVAL_EVERY = 5
@@ -242,6 +254,17 @@ def cell_defs_eval(seed: int, number: int) -> list[dict]:
     return out
 
 
+def check_seed(seed: int, layout: str) -> None:
+    """A round's seed is registered, and for its own purpose: a tournament's never serves a development round."""
+    rows = [r for r in register() if seed in r.seeds]
+    if not rows:
+        raise SystemExit(f"seed {seed} is not in docs/cedh/seeds.md; register it before any game")
+    if any(r.kind == "tournament" for r in rows) != (layout == "eval60"):
+        raise SystemExit(f"seed {seed} is registered for something else: {rows[0].use}")
+    if layout == "eval60" and any(r.spent for r in rows):
+        print(f"WARNING: tournament seed {seed} is spent; what it shows is not a measure of unseen deals.", file=sys.stderr)
+
+
 def is_eval_round(number: int) -> bool:
     return number % EVAL_EVERY == 0
 
@@ -285,6 +308,7 @@ def round_number(round_id: str) -> tuple[str, int] | None:
 
 def round_games(round_id: str) -> list[dict]:
     """The manifest games of an earlier round: its manifest if runs/ holds it, else regenerated (rounds 1-8)."""
+    refuse_run(round_id, "train_round")
     mp = RUNS / round_id / "manifest.json"
     if mp.exists():
         return json.loads(mp.read_text(encoding="utf-8"))["games"]
@@ -357,14 +381,16 @@ MIX_GROUP = 6
 MIX_FRESH_BASE = 60       # unseen deals of both modes: Random(R*100 + 60)
 
 
-def used_game_seeds(runs: Path, but: str) -> set[int]:
-    """Every game seed in a manifest under ``runs``, except the round's own."""
+def used_game_seeds(runs: Path, but: str, but_seed: int | None = None) -> set[int]:
+    """Every game seed in a manifest under ``runs``, except the round's own and those of tournaments with ``but_seed``
+    (the same deals with other pilots)."""
     out: set[int] = set()
     for p in runs.glob("*/manifest.json"):
         if p.parent.name == but or p.parent.name.startswith("human-"):      # reserved games stay closed
             continue
         try:
-            games = json.loads(p.read_text(encoding="utf-8")).get("games")
+            man = json.loads(p.read_text(encoding="utf-8"))
+            games = man.get("games") if (man.get("layout"), man.get("seed")) != ("eval60", but_seed) else None
         except (OSError, ValueError, AttributeError):
             continue
         out |= {g["game_seed"] for g in games or [] if isinstance(g, dict) and "game_seed" in g}
@@ -688,6 +714,74 @@ def cell_defs_dev24(seed: int, number: int, previous: dict[str, list[dict]], old
     return out
 
 
+# ---------------------------------------------------------------- methodology v8: the tournament (METHOD.md)
+
+EVAL_SETS = list(itertools.combinations(SIX_DECKS, 4))
+EVAL_SEATINGS = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))   # each once in each seat, each once right after each other
+
+
+def eval_cell_id(i: int) -> str:
+    return f"ia-eval-{i // 4 + 1:02d}{'abcd'[i % 4]}"
+
+
+def cell_defs_eval60(seed: int) -> list[dict]:
+    """The tournament's 60 cells: set 01a, 02a, ... 15a, 01b, ..., so that a part of it is balanced too."""
+    seeds = tournament_deals(seed)
+    if len(set(seeds)) != len(seeds):
+        raise SystemExit(f"seed {seed} gives the same deal twice; register another seed")
+    rng = random.Random(seed)
+    out = []
+    for i, decks in enumerate(EVAL_SETS):
+        order = rng.sample(decks, 4)
+        for j, seating in enumerate(EVAL_SEATINGS):
+            pod = [order[k] for k in seating]
+            out.append(_deal_cell(eval_cell_id(4 * i + j), "ia-eval", "ia", "fresh", pod, list(pod), seeds[4 * i + j],
+                                  {"seed": seed * 100 + TOURNAMENT_BASE, "draw": 4 * i + j}))
+    out.sort(key=lambda c: c["id"][-1])
+    for c in out:
+        check_names(c["seat_names"])
+    return out
+
+
+def odd_seats(cells: list[dict]) -> dict[str, int]:
+    """The mixed tables: cell id -> the seat of the odd pilot, for two of each set's four games. Every deck is the odd one
+    five times, never twice in one set; its seats and the seats in all are as even as they come. Deterministic."""
+    by_set: dict[tuple, list[dict]] = {}
+    for c in sorted(cells, key=lambda c: c["id"]):
+        by_set.setdefault(tuple(sorted(c["seat_decks"])), []).append(c)
+    rng = random.Random(60)
+    best = None
+    for _ in range(400):
+        decks, where, seats, pick = Counter(), Counter(), Counter(), {}
+        for key in rng.sample(sorted(by_set), len(by_set)):
+            opts = [((a["id"], i), (b["id"], j)) for a, b in itertools.combinations(by_set[key], 2) for i in range(4) for j in range(4)
+                    if a["seat_decks"][i] != b["seat_decks"][j]]
+            rng.shuffle(opts)
+            of = {c["id"]: c["seat_decks"] for c in by_set[key]}
+
+            def cost(o) -> tuple:
+                return (sum(decks[of[c][s]] for c, s in o), sum(where[of[c][s], s] for c, s in o), sum(seats[s] for _, s in o))
+            for c, s in min(opts, key=cost):
+                pick[c] = s
+                decks[of[c][s]] += 1
+                where[of[c][s], s] += 1
+                seats[s] += 1
+        score = (sum(v * v for v in decks.values()), sum(v * v for v in where.values()), sum(v * v for v in seats.values()))
+        if best is None or score < best[0]:
+            best = (score, pick)
+    return best[1]
+
+
+def with_builds(cells: list[dict], build: str, odd: str | None) -> list[dict]:
+    """The tournament's cells with the frozen ``build`` in all seats, or at mixed tables (``odd``: the lone pilot is the
+    "new" or the "old" one). ``seat_builds`` says who sits where: None is this work tree's pilot."""
+    if odd is None:
+        return [dict(c, seat_builds=[build] * 4) for c in cells]
+    lone = odd_seats(cells)
+    a, b = (None, build) if odd == "new" else (build, None)
+    return [dict(c, seat_builds=[a if s == lone[c["id"]] else b for s in range(4)], odd_seat=lone[c["id"]]) for c in cells if c["id"] in lone]
+
+
 def _deal_cell(cid: str, group: str, mode: str, seeds: str, decks: list[str], names: list[str], game_seed: int,
                origin: dict) -> dict:
     comp = "+".join(BASE_ORDER) if sorted(decks) == sorted(BASE_ORDER) else "+".join(decks)
@@ -732,7 +826,8 @@ def config_text(cell: dict) -> str:
             continue
         lines.append(ln)
     seats = [f'[[seats]]\nname = "{n}"\ntype = "competitive"\ndeck = "{DECKS[d]}"\n'
-             f'agent_config = "{AGENT[(cell["mode"], d)]}"\n' for n, d in zip(cell["seat_names"], cell["seat_decks"])]
+             f'agent_config = "{AGENT[(cell["mode"], d)]}"\n' + (f'build = "{b}"\n' if b else "")
+             for n, d, b in zip(cell["seat_names"], cell["seat_decks"], cell.get("seat_builds") or [None] * 4)]
     return "\n".join(lines).rstrip() + "\n\n" + "\n".join(seats)
 
 
@@ -756,7 +851,7 @@ def manifest_games(cells: list[dict], round_id: str) -> list[dict]:
             games.append({"cell": c["id"], "group": c["group"], "mode": c["mode"], "seeds": c["seeds"],
                           "table": c["table"], "composition": c["composition"], "pairing": c["pairing"],
                           "run_seed": c["run_seed"], "game_index": idx, "game_seed": seeds[idx], "seats": seats,
-                          "run_id": f"{round_id}-{c['id']}", **({"origin": c["origin"]} if "origin" in c else {})})
+                          "run_id": f"{round_id}-{c['id']}", **{k: c[k] for k in ("origin", "seat_builds", "odd_seat") if k in c}})
     return games
 
 
@@ -1011,10 +1106,12 @@ def main() -> None:
     ap.add_argument("--round", required=True, help="round id and run-id prefix, e.g. tr-r01")
     ap.add_argument("--seed", type=int, help="the round's registered seed R (required unless --replay-of)")
     ap.add_argument("--number", type=int, help="round number N, 1 for the first round (required unless --replay-of)")
-    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24"), default="default",
+    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "eval60"), default="default",
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
-                         "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8)")
+                         "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament")
     ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
+    ap.add_argument("--frozen", metavar="BUILD", help="eval60: this frozen build in all four seats (data/training/frozen-builds.json)")
+    ap.add_argument("--odd", choices=("new", "old"), help="with --frozen: 30 mixed tables with one new pilot, or one old one")
     ap.add_argument("--replay-of", help="replay this round's exact deals and seats under the new --round id")
     ap.add_argument("--max-games", type=int, default=4, help="games in progress at once (a single cell uses min(this, 4))")
     ap.add_argument("--only", help="comma-separated cell ids (or group names such as gf-seen-dup) to run")
@@ -1047,6 +1144,10 @@ def main() -> None:
     if a.replay_of:
         if a.layout != "default" or a.eval_ or a.seen_from:
             raise SystemExit("--replay-of replays an existing round as is: no --layout, --eval or --seen-from")
+        try:
+            refuse_run(a.replay_of, "--replay-of")
+        except HeldOut as exc:
+            raise SystemExit(str(exc)) from None
         src = RUNS / a.replay_of / "manifest.json"
         sm = json.loads(src.read_text(encoding="utf-8")) if src.exists() else None
         rn = round_number(a.replay_of)
@@ -1062,11 +1163,18 @@ def main() -> None:
     elif is_eval_round(a.number) and not a.eval_:
         print(f"WARNING: round {a.number} is an evaluation round (every {EVAL_EVERY}th): the 48-game unseen-only "
               f"evaluation is --eval; this one plays layout {layout}.", file=sys.stderr)
+    if (a.frozen and layout != "eval60") or (a.odd and not a.frozen):
+        raise SystemExit("--frozen belongs to --layout eval60, and --odd to --frozen")
+    if layout in ("dev24", "eval60"):
+        check_seed(a.seed, layout)
     if a.eval_ and not is_eval_round(a.number):
         print(f"note: round {a.number} is not a fifth round; --eval used anyway.", file=sys.stderr)
     seen_meta = None
     if a.replay_of:
-        cells = cell_defs_replay(a.replay_of)
+        try:
+            cells = cell_defs_replay(a.replay_of)
+        except HeldOut as exc:
+            raise SystemExit(str(exc)) from None
     elif layout == "gf24":
         src_ids = [x.strip() for x in a.seen_from.split(",") if x.strip()] if a.seen_from else default_seen_from(a.round, a.number)
         chosen = seen_deals(deal_pool(src_ids))
@@ -1101,12 +1209,29 @@ def main() -> None:
         rn = round_number(newest or "")
         if not a.seen_from and (rn is None or rn[1] != a.number - 1):
             raise SystemExit(f"the seen deals come from round {a.number - 1}, but the newest six-deck manifest is {newest}'s")
+        try:
+            refuse((d["game_seed"] for pool in (previous, older) for m in MODES for d in pool[m]), f"round {a.round}, seen deals")
+        except HeldOut as exc:
+            raise SystemExit(str(exc)) from None
         cells = cell_defs_dev24(a.seed, a.number, previous, older, history, used_game_seeds(RUNS, a.round))
         seen_meta = {"seen_from": src_ids, "fresh_seed": a.seed * 100 + DEV_FRESH_BASE,
                      "seen_rule": f"the unseen deals of {newest} with their own pods; where it has too few of a mode, the "
                                   "best spread deals of earlier six-deck rounds, marked in the origin"}
+    elif layout == "eval60":
+        cells = cell_defs_eval60(a.seed)
+        played = {c["game_seed"] for c in cells} & used_game_seeds(RUNS, a.round, but_seed=a.seed)
+        if played:
+            raise SystemExit(f"tournament deals already played in another round: {sorted(played)}")
+        if a.frozen:
+            cells = with_builds(cells, a.frozen, a.odd)
+        seen_meta = {"fresh_seed": a.seed * 100 + TOURNAMENT_BASE, "frozen": a.frozen, "odd": a.odd}
     else:
         cells = cell_defs(a.seed, a.number, a.size, a.eval_)
+    if layout != "eval60":
+        try:
+            refuse((g["game_seed"] for g in manifest_games(cells, a.round)), f"round {a.round}")
+        except HeldOut as exc:
+            raise SystemExit(str(exc)) from None
     round_dir = RUNS / a.round
     (round_dir / "cfg").mkdir(parents=True, exist_ok=True)
     for c in cells:
@@ -1117,6 +1242,8 @@ def main() -> None:
     old = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else None
     if old and (old.get("seed"), old.get("number")) != (a.seed, a.number):
         raise SystemExit(f"{mpath} is for seed {old.get('seed')} number {old.get('number')}; use a new --round")
+    if old and (old.get("frozen"), old.get("odd")) != (a.frozen, a.odd):
+        raise SystemExit(f"{mpath} is for frozen build {old.get('frozen')}, odd {old.get('odd')}; use a new --round")
     now = build_stamp()
     builds = (old or {}).get("builds") or []
     if not builds or builds[-1]["head"] != now["head"] or builds[-1]["dirty"] != now["dirty"]:
@@ -1143,6 +1270,9 @@ def main() -> None:
             extra.update(seen_meta)
             extra["seat_balance"] = {m: {d: dict(Counter(g["seats"].index(d) for g in games if g["mode"] == m and d in g["seats"]))
                                          for d in SIX_DECKS} for m in MODES}
+        if layout == "eval60":
+            extra.update(seen_meta)
+            extra["seat_balance"] = {d: dict(Counter(g["seats"].index(d) for g in games if d in g["seats"])) for d in SIX_DECKS}
         if layout == "replay":
             extra["replay_of"] = a.replay_of
         if layout == "v4-24":
@@ -1152,7 +1282,7 @@ def main() -> None:
         "round": a.round, "seed": a.seed, "number": a.number, **extra, "build": builds[0], "builds": builds,
         "cells": [{k: c[k] for k in ("id", "group", "mode", "seeds", "table", "composition", "pairing", "games",
                                      "run_seed", "rotate_seats", "seat_names")}
-                  | {k: c[k] for k in ("game_seed", "origin") if k in c} for c in cells],
+                  | {k: c[k] for k in ("game_seed", "origin", "seat_builds", "odd_seat") if k in c} for c in cells],
         "games": games}, indent=1), encoding="utf-8")
     stamp(f"manifest: {len(games)} games in {len(cells)} cells -> {mpath} (build {now['head'][:8]}"
           f"{' dirty' if now['dirty'] else ''})")
