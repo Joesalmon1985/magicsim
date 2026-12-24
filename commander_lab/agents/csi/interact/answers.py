@@ -313,6 +313,15 @@ def _blue(name: str, view: Any) -> bool:
 STOP, DISRUPT, AIM = "stop a win", "disrupt", "aim an answer"
 
 
+def needed_land(ctx: Any, name: str) -> bool:
+    """A land in hand (Otawara) we still need as a land: worth more than a shield of theirs that nothing wins with yet."""
+    def land(n: str) -> bool:
+        return "Land" in ((ctx.catalogue.get(n) or {}).get("types") or [])
+    v = ctx.view
+    return land(name) and (sum(1 for p in v.me.battlefield if p.is_land) < 3
+                           or bool(v.my_turn) and not int(v.land_drops_used or 0) and sum(1 for h in v.hand if land(h.name)) <= 1)
+
+
 class Answers:
     """The part's answers; ``self.rec`` is Interaction's."""
 
@@ -351,7 +360,7 @@ class Answers:
             # bounce or remove the shield now: on its owner's turn nothing of ours can be cast
             for c in ctx.choices:
                 if c.get("action") in ("cast", "activate") and (_name(c) in ENGINE_ANSWERS
-                                                                or _name(c) in COMBAT_ANSWERS):
+                                                                or _name(c) in COMBAT_ANSWERS) and not needed_land(ctx, _name(c)):
                     ctx.memory.__dict__["csi_shield_target"] = (ctx.view.turn, shield.opponent, shield.target)
                     out.append(self.rec({"choice": choice_key(c)}, 380.0, f"disrupt: {shield.opponent}'s {shield.why}: "
                                         f"{_name(c)} at {shield.target} before their turn", purpose=STOP, csi_level=2))
