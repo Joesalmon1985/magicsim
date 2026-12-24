@@ -26,6 +26,7 @@ class Cast:
     owner: str
     name: str
     answered: bool = False
+    during: str = ""             # whose turn it was: the engine's number is the same for all four players' turns
 
 
 class Ledger:
@@ -44,9 +45,13 @@ class Ledger:
                 continue
             key = str(it.get("id") or f"{who}:{it['name']}:{view.turn}")
             here.add(key)
-            c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"])))
+            c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"]), during=str(getattr(view, "active_player", ""))))
             c.answered = bool(answered(i, stack))
         self.stack = frozenset(here)
+
+    def cast_now(self, view: Any) -> int:
+        """The opposing spells of the turn under way that this seat saw: at least so many were cast."""
+        return sum(1 for c in self.casts.values() if c.turn == int(view.turn or 0) and c.during == str(view.active_player))
 
     def key(self) -> tuple:
         return len(self.casts), self.stack, sum(c.answered for c in self.casts.values())

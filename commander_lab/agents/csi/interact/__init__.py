@@ -29,6 +29,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..port import NoInteraction
+from ..specialist import _ours_item
 from ..stackread import handled
 from . import clock
 from .abilities import Abilities
@@ -71,13 +72,21 @@ class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Ho
         return tuple((p.name, p.hand_size, tuple(p.commanders), tuple(str(g.get("name")) for g in p.graveyard or [] if isinstance(g, dict)),
                       tuple((x.id, x.name, x.power, x.toughness, len(x.rules or ())) for x in p.battlefield)) for p in [v.me, *v.opponents])
 
+    def look(self, ctx: Any) -> None:
+        """Every prompt's stack goes into the ledger; the number of spells seen this turn is left for a tax with storm (answers.tax_share)."""
+        v = ctx.view
+        self.ledger.note(v, handled)
+        turn, casts = ctx.memory.__dict__.get("csi_casts") or (None, 0)
+        ours = max(casts if v.my_turn and turn == v.turn else 0, sum(1 for it in v.stack or [] if _ours_item(ctx, it) and not it.get("ability_text")))
+        ctx.memory.__dict__["csi_storm"] = (v.turn, v.active_player, self.ledger.cast_now(v) + ours)
+
     def shown(self, ctx: Any) -> dict[str, Shown]:
         """What each opponent's spells so far have told us."""
-        self.ledger.note(ctx.view, handled)
+        self.look(ctx)
         return self.ledger.shown(int(ctx.view.turn or 0), ctx.catalogue)
 
     def table_key(self, ctx: Any) -> tuple:
-        self.ledger.note(ctx.view, handled)
+        self.look(ctx)
         return self.board_key(ctx.view), ctx.view.turn, self.ledger.key()
 
     def read_clock(self, ctx: Any) -> list[dict]:

@@ -219,7 +219,9 @@ def tax_share(ctx: Any, name: str, item: dict) -> float:
     if m is None or opp is None:
         return 1.0
     storm = "storm" in _text(ctx.catalogue, {"name": name}).lower()
-    copies = 1 + (sum(1 for it in ctx.view.stack or [] if not it.get("ability_text")) if storm else 0)
+    turn, active, cast = ctx.memory.__dict__.get("csi_storm") or (None, "", 0)
+    copies = 1 + (max(cast if (turn, active) == (ctx.view.turn, ctx.view.active_player) else 0,
+                      sum(1 for it in ctx.view.stack or [] if not it.get("ability_text"))) if storm else 0)
     return min(1.0, int(m.group(1)) * copies / (_untapped_mana(opp) + 1))
 
 
