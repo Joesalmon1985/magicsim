@@ -397,8 +397,14 @@ def _brings(ctx: Any, player: Any, now: E.Table, name: str) -> float:
 
 
 def _setup(player: Any) -> bool:
-    """csi_setup_first (1): the commander waits for next turn's win, and Necropotence goes before what takes its mana; 0 for an A/B run."""
+    """csi_setup_first (1): the commander waits for a search that has next turn's win paid; 0 for an A/B run."""
     return player._param("csi_setup_first", 1.0) > 0
+
+
+def _engine_goes_first(player: Any) -> bool:
+    """csi_engine_first (0): Necropotence goes before what takes its mana. Off until a deal shows it is no slower: tr-r18 gf-fresh-01 with it
+    was lost on game turn 17, before the turn on which we had won (game turn 20)."""
+    return player._param("csi_engine_first", 0.0) > 0
 
 
 def _engine(ctx: Any) -> str | None:
@@ -416,7 +422,7 @@ def _engine_first(spec: Any, ctx: Any, player: Any) -> list:
     """The permanent that turns life into cards (Necropotence), paid for now, goes before another spell whose mana it needs, a mana rock
     as well: a turn earlier is a hand of cards earlier. A win paid for next turn needs no new cards, nor does a search that brings one."""
     view = ctx.view
-    engine = _engine(ctx) if _setup(player) and not view.stack and view.my_turn and view.is_main_phase else None
+    engine = _engine(ctx) if _engine_goes_first(player) and not view.stack and view.my_turn and view.is_main_phase else None
     if engine is None:
         return []
     now = enters_exec.position(player, ctx)
@@ -431,7 +437,7 @@ def _engine_first(spec: Any, ctx: Any, player: Any) -> list:
 def _engine_land(spec: Any, ctx: Any, player: Any, names: set) -> list:
     """A fetch land of our turn takes a land with which that permanent is paid this turn, where another would leave it in hand (tr-r18
     gf-fresh-01 row 35: Tundra, with Chrome Mox, Fellwar Stone and Godless Shrine's {B} for Necropotence)."""
-    engine = _engine(ctx) if _setup(player) and ctx.view.my_turn and ctx.view.is_main_phase else None
+    engine = _engine(ctx) if _engine_goes_first(player) and ctx.view.my_turn and ctx.view.is_main_phase else None
     if engine is None or len(names) < 2:
         return []
     now = enters_exec.position(player, ctx)
