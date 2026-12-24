@@ -238,8 +238,8 @@ class CsiSpecialist(Specialist):
         if meant:
             return meant
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
-            from . import payment
-            alt = payment.alternative_cost(self, ctx)
+            from . import pact, payment
+            alt = pact.unmana(self, ctx) or payment.alternative_cost(self, ctx)
             if alt:
                 return alt
         if ctx.req.action_type == "GAME_PLAY_MANA":
@@ -283,7 +283,10 @@ class CsiSpecialist(Specialist):
                 return swap
         if ctx.kind == "ask":
             # shared by every deck, with or without the card model
-            from . import cushion as _cushion
+            from . import cushion as _cushion, pact
+            keep = pact.optional(self, ctx)           # a debt that loses the game is paid before anything asked over it
+            if keep:
+                return keep
             tax = _cushion.tax_answer(self, ctx)      # opposing 'pay {N}' taxes while our loop runs (c145)
             if tax:
                 return tax
@@ -296,9 +299,6 @@ class CsiSpecialist(Specialist):
                 sac = self._sac_or_pay(ctx, m)
                 if sac:
                     return sac
-            keep = self._keep_for_pact(ctx)
-            if keep:
-                return keep
         named = self.name_card(ctx)
         if named:
             return named
@@ -907,26 +907,6 @@ class CsiSpecialist(Specialist):
                          f"lethal on {opp} ({dmg} through against life {life})", csi_level=3)
                 for c in ctx.choices if paid(c)]
 
-    def _keep_for_pact(self, ctx: Context) -> list[Recommendation]:
-        """Pact of Negation's upkeep trigger of ours waits on the stack: an optional payment above it (Mystic
-        Remora's upkeep, Mana Vault's untap, an opponent's tax) is declined unless the untapped mana sources cover it
-        and {3}{U}{U} too (pod round 4 g43, Sisay: Remora's {3} and Mana Vault's {4} were paid first, and the Pact's
-        upkeep could not be; the game was lost)."""
-        m = re.match(r"^Pay (\{[^?]*\})", ctx.req.message or "")
-        stack = list(ctx.view.stack or [])          # top last
-        if not m or len(stack) < 2 or str(stack[-1].get("name")) == "Pact of Negation":
-            return []
-        if not any(_ours_item(ctx, it) and str(it.get("name")) == "Pact of Negation" for it in stack[:-1]):
-            return []
-        need = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", m.group(1))) + 5
-        cat = getattr(ctx, "catalogue", None) or {}
-        sources = sum(1 for p in ctx.view.me.battlefield if not p.tapped and any(
-            "add {" in str(r).lower() or "add one mana" in str(r).lower() for r in ((cat.get(p.name) or {}).get("rules") or [])))
-        if sources >= need:
-            return []
-        return [self.rec({"choice": "no"}, 500.0, f"keep the mana for Pact of Negation's upkeep: {sources} untapped "
-                         f"source(s) for this and {{3}}{{U}}{{U}}", csi_level=2)]
-
     def name_card(self, ctx: Context) -> list[Recommendation]:
         """The answer to 'Choose a card name', also asked alone when the engine lists every name (player.decide: 33,000 names are
         too many for the rest of this specialist, and the plan's own card was never named: tr-r14 gf-fresh-04 row 85)."""
@@ -1152,7 +1132,8 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx)
+        from . import pact
+        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx) + pact.vetoes(self, ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:

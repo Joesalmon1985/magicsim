@@ -1,7 +1,8 @@
 """Which of our own triggers must resolve first, for every deck.
 
 The engine asks "Pick triggered ability (goes to the stack first)": what is picked goes under the others and resolves last. A
-trigger that asks how many cards our library holds (Thassa's Oracle) goes under one that empties it (Leveler). Triggers are
+trigger that asks how many cards our library holds (Thassa's Oracle) goes under one that empties it (Leveler). A debt that loses the
+game when it is not paid (pact.py) goes over all others: they may cost mana, or bring something to spend it on. Triggers are
 known by their text (``ability_text``, engine patch of 23 Dec 2026); where no reason is known the callers' own answer stands.
 """
 
@@ -45,6 +46,10 @@ def answer(ctx: Any) -> tuple[dict, str] | None:
     if {LATE, EARLY} <= {g[0] for g in got}:
         c = min(got, key=lambda g: g[:2])[2]
         return {"choice": choice_key(c)}, f"trigger order: {c.get('source_card') or 'the win check'} resolves last, after the library is empty"
+    from .pact import price
+    rest = [c for c in ctx.choices if not price(_text(c))]
+    if rest and len(rest) < len(ctx.choices):
+        return {"choice": choice_key(rest[0])}, "trigger order: the debt that loses the game is paid before the others"
     return None
 
 
