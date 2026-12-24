@@ -49,6 +49,27 @@ def test_our_next_turn_has_no_draw_under_necropotence():
     assert "Demonic Consultation" in free.hand and free.library_size == 59
 
 
+def coming(**kw):
+    s = necro(hand=("Thassa's Oracle",), sources=tuple(Src(n, "UB", land=True) for n in ("Underground Sea", "Watery Grave", "Volcanic Island")), **kw)
+    p, det = Valuer(CAT, Params()).p_next(s)
+    return p, det.get("cards_to_come", 0), det["draws_that_win"]
+
+
+def test_a_card_necropotence_still_takes_a_life_for_may_win():
+    # csi_bench gamble_necro: the bought cards were read by the dig's formula alone, waiting fell from 11% to 1% and Gamble was cast
+    p, _, wins = coming(life=14)
+    assert wins == ["Demonic Consultation"] and p > 0
+    assert coming(life=11)[2] == wins
+    assert coming(life=10)[2] == []                                        # nothing is bought at the floor
+    assert coming(life=14, main=False)[2] == []                            # nor once our main phase is over
+
+
+def test_tymnas_draws_and_necropotence_pay_with_the_same_life():
+    both = {"battlefield": frozenset({NECRO, TYMNA}), "creatures": 2}
+    assert coming(life=13, **both)[1] == 3
+    assert coming(life=12, **both)[1] == 2                                 # her two leave no life to buy a third with
+
+
 def test_a_tutor_to_the_top_waits_only_when_nothing_brings_the_card():
     assert never_drawn(necro(life=10)) and not never_drawn(necro())
     assert not never_drawn(necro(life=10, battlefield=frozenset({NECRO, TYMNA}), creatures=1))      # she draws it after combat

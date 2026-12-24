@@ -36,7 +36,7 @@ def _rock_in_hand(name: str) -> int:
         return 0
     return int(k.params.get("amount", 1))
 from . import bf_dig, bf_station, kinnan as kn, turbo, work
-from .model import (replace, discards, lasting, pending, random_discard, draws, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
+from .model import (NECRO, replace, discards, lasting, pending, random_discard, draws, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
 
@@ -643,7 +643,13 @@ class Valuer:
             self.next_cache[k] = out
             return out
         lib = max(1, s.library_size)
-        rel = sorted(relevant_cards(s, self.catalogue)) if "Necropotence" not in s.battlefield else []      # no draw step
+        # the cards that come before our next turn's plays: the draw step's and Tymna's. Under Necropotence a card it still takes a life
+        # for, once Tymna's are paid, stands in for the draw step; the others it takes are the dig's (`_dig`): each counted as a draw of
+        # its own, a pile that waits on them read as sure as one that wins without (tr-r14 gf-fresh-03 row 150)
+        extra = tymna_draws(s)
+        bought = NECRO in s.battlefield
+        come = extra + (not bought or s.main and self._bought(replace(s, life=s.life - extra)) > 0)
+        rel = sorted(relevant_cards(s, self.catalogue)) if come else []
         blank = self.win(next_turn(s, None), self.p.draw_budget)
         p_blank = 1.0 - blank.risk if blank.won else 0.0
         if not p_blank and (self.nodes - self.mark > self.p.decision_nodes or self.late() or work.out()):
@@ -655,19 +661,19 @@ class Valuer:
         wins: list[str] = []
         p = p_blank * max(0, lib - len(rel)) / lib
         for c in rel:
-            r = self.win(next_turn(s, c), self.p.draw_budget) if not p_blank else blank
+            nxt = next_turn(replace(s, hand=s.hand + (c,), library=s.library - {c}, library_size=lib - 1) if bought else s, None if bought else c)
+            r = self.win(nxt, self.p.draw_budget) if not p_blank else blank
             if r.won:
                 p += (1.0 - r.risk) / lib
                 wins.append(c)
-        extra = tymna_draws(s)
-        if extra and 0.0 < p < 1.0 and not p_blank:
+        if come > 1 and 0.0 < p < 1.0 and not p_blank:
             # only a win that waits on a draw: when we win without one, what fails is a random outcome already taken
             # (Gamble's discard) that more draws do not undo (lel-dev40d g36: Gamble with Thassa's Oracle in a
             # seven-card hand, 14% to discard it, scored 1.00 against 0.98 and discarded it)
             # Tymna's draws after combat (csi-dev40e: Tymna never reached play in 12 of 35 games; the model valued her
             # at nothing): k draws win about 1 - (1 - p)^k when one draw wins with p
-            p = 1.0 - (1.0 - p) ** (1 + extra)
-            detail["tymna_draws"] = extra
+            p = 1.0 - (1.0 - p) ** come
+            detail["cards_to_come"] = come
         if dig is not None:
             # the dig estimate knows nothing of a random discard already taken this turn
             p = max(p, dig * (1.0 - s.risk))
@@ -676,13 +682,16 @@ class Valuer:
         self.next_cache[k] = out
         return out
 
+    def _bought(self, s: AState) -> int:
+        """The cards the specialist pays for this turn (specialist._necro), not every life point above the floor."""
+        return max(0, min(s.life - self.p.necro_life_floor, self.p.necro_hand - len(s.hand), s.library_size))
+
     def _dig(self, s: AState) -> float | None:
         """Unknown cards coming: Necropotence on the battlefield (the cards paid for at our end step), or the
         cards Ad Nauseam / Wheel of Fortune already put in hand."""
         n = 0
         if "Necropotence" in s.battlefield:
-            # the cards the specialist pays for this turn (specialist._necro), not every life point above the floor
-            n = max(0, min(s.life - self.p.necro_life_floor, self.p.necro_hand - len(s.hand), s.library_size))
+            n = self._bought(s)
         if n == 0 and s.dug == 0:
             return None
         p = dig_probability(s, n, self.catalogue)
