@@ -71,7 +71,7 @@ def test_old_pilots_count_in_the_memory_a_round_may_take():
     free = (10.0, 10.0 + 3.0 + 3 * 3.8 + 0.1)                             # room for three workers and little more
     assert tr.fitting_workers(4, 0, free) == 3 and tr.fitting_workers(4, 1.3, free) == 2 and tr.fitting_workers(1, 1.3, (30.0, 31.0)) == 1
     cells = tr.with_builds(CELLS, "r18", None)
-    assert {round(tr.frozen_gb(c), 2) for c in cells} == {0.6, 1.45} and tr.frozen_gb(CELLS[0]) == 0
+    assert {round(tr.frozen_gb(c), 2) for c in cells} == {0.8, 1.0} and tr.frozen_gb(CELLS[0]) == 0
 
 
 def test_the_register_closes_the_tournaments_and_nothing_already_played():

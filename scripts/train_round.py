@@ -1023,13 +1023,16 @@ class PoolWorker:
         self.err.close()
 
 
-FROZEN_GB = {"RogSi": 1.0}   # committed at its peak by the process of a frozen seat, measured offline (scripts/frozen_check.py; in a
-FROZEN_GB_OTHER = 0.15       # game: agents.json, peak_mb): RogSi's search keeps much, every other deck 56 to 123 MB
+# What the process of a frozen seat commits at its peak, measured offline (scripts/frozen_check.py; in a game: agents.json, peak_mb):
+# 55 to 250 MB; RogSi's search keeps more, 150 to 352 MB in r18 and above 1.2 GB in r16 (that run was stopped, its peak is not known)
+FROZEN_GB = {("r16", "RogSi"): 1.5}
+FROZEN_GB_OTHER = {"RogSi": 0.4}
 
 
 def frozen_gb(cell: dict) -> float:
     """What the old pilots of a cell need beside its engine."""
-    return sum(FROZEN_GB.get(d, FROZEN_GB_OTHER) for d, b in zip(cell.get("seat_decks") or [], cell.get("seat_builds") or []) if b)
+    return sum(FROZEN_GB.get((b, d), FROZEN_GB_OTHER.get(d, 0.2))
+               for d, b in zip(cell.get("seat_decks") or [], cell.get("seat_builds") or []) if b)
 
 
 def fitting_workers(want: int, extra_gb: float, commit: tuple[float, float] | None = None) -> int:
