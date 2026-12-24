@@ -774,11 +774,22 @@ def _vault_offer(spec: Any, ctx: Context) -> list[Recommendation]:
     return [spec.rec({"choice": "yes"}, 300.0, f"kinnan dev: untap Mana Vault, {more} more mana this turn", csi_level=2)]
 
 
+def _paid_look(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Each activation of an ability we paid mana for asks its own question: what it found is taken the ninth time as well (tr-r16
+    ia-seen-05 rows 497 to 524: seven looks were paid for and their creatures declined as "the same optional question")."""
+    from .specialist import _ours_item
+    top = (ctx.view.stack or [None])[-1]
+    if not top or not _ours_item(ctx, top) or not re.match(r"put an? .*card onto the battlefield\?", (ctx.req.message or "").lower()) or \
+            not re.match(r"[^:]*\{(\d+|[WUBRG])\}[^:]*:", str(top.get("ability_text") or "")):
+        return []
+    return [spec.rec({"choice": "yes"}, 30.0, "kinnan dev: the ability was paid for this", csi_level=4)]
+
+
 def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
     """The prompts of the plan's steps: Tezzeret's -X (ability, X, target), a tutor's search (nearest missing
     piece), Finale's search during the Kinnan loop (an evasive creature)."""
     if ctx.kind == "ask" and is_kinnan(ctx):
-        return _what_to_copy(spec, ctx) or _vault_offer(spec, ctx)
+        return _what_to_copy(spec, ctx) or _vault_offer(spec, ctx) or _paid_look(spec, ctx)
     if not is_kinnan(ctx) or not ctx.choices and ctx.kind != "amount":
         return []
     copied = _what_to_copy(spec, ctx)
