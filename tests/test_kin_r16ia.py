@@ -113,3 +113,24 @@ def test_the_loops_rock_is_ours_when_an_opponent_has_the_same():
     assert len(rings) == 2 and rings[0].get("controller")           # the opponent's is offered first
     c = win_exec._ours_by_name(SimpleNamespace(choices=choices), ("Sol Ring",))
     assert c["id"] == rings[1]["id"] and not c.get("controller")
+
+
+# ---- a spell no mana is spent on ----------------------------------------------------------------------------------------------
+
+def test_a_free_rock_is_not_cast_into_lavinia():
+    row = ROWS["lavinia"][0]
+    assert ask(pilot(), row).params["choice"] == "no"
+    free = json.loads(json.dumps(row))
+    for b in free["observation"]["board"]:
+        b["battlefield"] = [p for p in b["battlefield"] if not p["name"].startswith("Lavinia")]
+    assert ask(pilot(), free).params["choice"] == "p21"
+
+
+def test_a_free_rock_whose_cast_is_wanted_is_still_cast():
+    """Our own trigger on the cast is what we want of it: her counter comes too late for that."""
+    row = json.loads(json.dumps(ROWS["lavinia"][0]))
+    me = next(b for b in row["observation"]["board"] if b.get("is_you"))
+    me["battlefield"].append({"id": "p900", "name": "Hullbreaker Horror", "power": 7, "toughness": 8, "rules": [
+        "Whenever you cast a spell, choose up to one &mdash;: &bull Return target spell you don't control to its owner's hand.: "
+        "&bull Return target nonland permanent to its owner's hand.: "]})
+    assert "Lavinia-style" not in ask(pilot(), row).rationale

@@ -1165,6 +1165,9 @@ class CsiSpecialist(Specialist):
                 role = role_of(_name(c), ctx.catalogue)
                 free = role.get("free", "none")
                 if free in (None, "none", ""):
+                    if self._nothing_spent(ctx, c):
+                        out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} costs nothing: an opponent's Lavinia-style "
+                                            "trigger counters it (no mana spent)", csi_level=2))
                     continue
                 cost = role.get("cost") or str(c.get("mana_cost") or "")
                 if st is not None and cost and st.mana.can_pay(parse_cost(cost)):
@@ -1173,6 +1176,23 @@ class CsiSpecialist(Specialist):
                                     "is countered by an opponent's Lavinia-style trigger (no mana spent)",
                                     csi_level=2))
         return out
+
+    @staticmethod
+    def _nothing_spent(ctx: Context, c: dict) -> bool:
+        """A spell that costs nothing (Mox Amber, Mox Opal: tr-r16 ia-fresh-04 row 59), and whose cast alone gives us nothing either: no
+        permanent of ours triggers on it, no storm counts it."""
+        from .win_search import read_hate
+        v = ctx.view
+        cat = ctx.catalogue or {}
+        count_plays(ctx)
+        if str(c.get("mana_cost") or (cat.get(_name(c)) or {}).get("mana_cost") or "") != "{0}" or ctx.memory.__dict__.get("csi_cmd_tax", {}).get(_name(c)):
+            return False                    # a commander cast again pays its tax
+        h = read_hate(v)
+        if h.spell_tax or h.noncreature_tax and "Creature" not in ((cat.get(_name(c)) or {}).get("types") or []):
+            return False
+        texts = [r for p in v.me.battlefield for r in p.rules or []] + [r for x in v.hand for r in (cat.get(x.name) or {}).get("rules") or []
+                                                                      if str(r).lower().startswith("storm")]
+        return not any(re.search(r"whenever you cast|^storm", str(r).lower()) for r in texts)
 
     DRAW_ACTIVATORS = frozenset({"Thrasios, Triton Hero"})
     LIBRARY_FLOOR = 8                     # cards left after every queued draw resolves
