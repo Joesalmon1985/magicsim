@@ -32,6 +32,7 @@ FROM_LIBRARY = re.compile(r"^(\S+) (?:puts|moves) .+? from library .*?\(source: 
 LOST = re.compile(r"^(\S+) (lost the game due (.+)|has lost the game\.)$")
 LOSE_TEXT = re.compile(r"^(\S+) - Ability triggers: " + CARD + r" - .*\byou lose the game\b", re.I)
 WINS = re.compile(r"^(\S+) - Ability triggers: " + CARD + r" - .*\byou win the game\b", re.I)
+COMBAT = re.compile(r"^\S+ (?:skip attack|attacks )|^Attacker: ")           # a turn that got this far is past the upkeep in which a Pact asks
 DRAWS = re.compile(r"\bdraws?\b", re.I)
 
 
@@ -103,7 +104,8 @@ def classify(msgs: list[str]) -> list[dict]:
                     cls, cause = OPPONENT, card
             else:
                 cause = "life reached 0 with no loss in the log"
-        elif player in told and i - told[player][1] <= 8:
+        elif player in told and not any(COMBAT.match(t) for t in msgs[told[player][1]:i]):
+            # however much was cast while the trigger waited (tr-r16-ia-seen-04: two spells with the Pact's five mana)
             card = told[player][0]
             cls, cause = OWN, f"its own {card}: lose the game"
         elif winning and winning[0] != player:

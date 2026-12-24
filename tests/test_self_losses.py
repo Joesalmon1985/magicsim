@@ -43,6 +43,16 @@ def test_an_own_lose_trigger_and_another_players_win():
                "Blue has lost the game.") == [("Blue", sl.OPPONENT, "Thassa's Oracle")]
 
 
+def test_a_pact_left_unpaid_while_other_spells_were_cast():
+    """tr-r16-ia-seen-04: the five mana went into two spells with the trigger waiting."""
+    asked = ["Blue loses 2 life at combat from Bear [aaa]", "Blue casts Pact of Negation [eee] from hand",
+             "Blue - Ability triggers: Pact of Negation [eee] - pay {3}{U}{U}. If you don't, you lose the game."]
+    spent = [f"Blue puts card {i} from library to the top of their library (source: Lim-Dul's Vault [ccc])" for i in range(12)]
+    assert one(*asked, *spent, "Blue has lost the game.") == [("Blue", sl.OWN, "Pact of Negation")]
+    for later in ("Blue skip attack", "Blue attacks Red with 1 creature"):          # paid: a later loss is another matter
+        assert one(*asked, *spent, later, "Blue has lost the game.") == [("Blue", sl.OPPONENT, "Bear")]
+
+
 def test_what_the_log_does_not_say_is_cannot_tell():
     assert one("Blue has lost the game.")[0][1] == sl.UNKNOWN
     assert one("Blue lost the game due draw from empty library")[0][1] == sl.UNKNOWN
