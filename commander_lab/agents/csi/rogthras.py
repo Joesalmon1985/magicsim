@@ -3258,7 +3258,6 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
 
 ORDER = "rog_order"
 OFFTURN_STEPS = ("UPKEEP", "DRAW", "PRECOMBAT_MAIN", "POSTCOMBAT_MAIN", "END_TURN", "END", "END_STEP", "CLEANUP")
-PING_LIFE = 20                  # above this one damage a draw is worth the card
 LATE_STEPS = ("POSTCOMBAT_MAIN", "END_TURN", "END", "END_STEP", "CLEANUP")
 
 
@@ -3281,8 +3280,6 @@ def draw_punisher(ctx: Context) -> str:
         for p in o.battlefield:
             if any(re.search(r"opponent draws|player draws a card except", str(r), re.I) for r in p.rules or []) or \
                     p.name == "Orcish Bowmasters":
-                if p.name == "Orcish Bowmasters" and int(ctx.view.me.life or 0) > PING_LIFE:
-                    continue            # a card for one damage, as on our own turn (tr-r17 ia-seen-01: four draws under it, 34 life left)
                 return p.name
     return ""
 

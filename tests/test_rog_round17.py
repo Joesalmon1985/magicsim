@@ -240,14 +240,22 @@ def before_us(p):
     return p
 
 
+def before_bowmasters():
+    """Row 233 without RogSi's Orcish Bowmasters."""
+    r = row("foe233")
+    foe = next(b for b in r["observation"]["board"] if b["name"] == "RogSi")
+    foe["battlefield"] = [c for c in foe["battlefield"] if c["name"] != "Orcish Bowmasters"]
+    return r
+
+
 def test_mana_left_draws_over_a_spell_of_the_last_opponent():
-    d = before_us(pilot()).decide(_request(row("foe233"))).params                # Lotus Petal on the stack, Sol Ring for a {2} draw
+    d = before_us(pilot()).decide(_request(before_bowmasters())).params          # Lotus Petal on the stack, Sol Ring for a {2} draw
     assert d["choice"] == next(c["id"] for c in row("foe233")["legal"]["choices"] if c["name"] == THRASIOS) and d["mana_plan"]
 
 
-@pytest.mark.parametrize("change", ["answer", "ours", "not the last", "main", "bowmasters at low life", "tithe"])
+@pytest.mark.parametrize("change", ["answer", "ours", "not the last", "main", "bowmasters", "tithe"])
 def test_no_draw_that_costs_an_answer_or_comes_too_early(change):
-    p, r = before_us(pilot()), row("foe233")
+    p, r = before_us(pilot()), before_bowmasters()
     if change == "answer":
         r["legal"]["choices"].append({"id": "a1", "name": "Swan Song", "action": "cast"})
         _me(r)["hand"].append(dict(_me(r)["hand"][0], id="a1", name="Swan Song", mana_cost="{U}"))
@@ -255,8 +263,8 @@ def test_no_draw_that_costs_an_answer_or_comes_too_early(change):
         r["observation"]["stack"].insert(0, {"owner": "RogThras", "name": THRASIOS, "ability_text": "Scry 1"})
     if change == "not the last":
         p.memory.__dict__[rogthras.ORDER] = {"before_us": "Kinnan"}
-    if change == "bowmasters at low life":
-        _me(r)["life"] = 9
+    if change == "bowmasters":              # as recorded: its damage goes to any target, and in the games it took a creature of ours a draw
+        r = row("foe233")
     if change == "tithe":
         foe = next(b for b in r["observation"]["board"] if b["name"] == "RogSi")
         foe["battlefield"].append({"id": "t1", "name": "Smothering Tithe", "tapped": False, "types": ["Enchantment"],
