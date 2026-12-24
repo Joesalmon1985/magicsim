@@ -1,0 +1,146 @@
+"""The library of gameplay scenarios (scenarios/regression): every file is complete, the recorded prompts among them are put to today's pilots, and the
+runner counts honestly: what was not run is no pass, and what passed before and fails now stands out."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import scenario_facts as F  # noqa: E402
+import scenario_rows as R  # noqa: E402
+import scenario_suite as S  # noqa: E402
+
+FILES = sorted((ROOT / "scenarios" / "regression").glob("*.toml"))
+ROWS = [c for c in S.library() if c["kind"] == "row"]
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
+def test_a_scenario_file_is_complete(path):
+    from failures import CAPABILITIES
+    sc = S.read(path)
+    assert S.problems(sc) == [] and sc["id"] == path.stem and sc["capability"] in CAPABILITIES
+    known = {e["id"] for e in json.loads((ROOT / "data/training/failures.json").read_text(encoding="utf-8"))["failures"]}
+    assert sc["failure"] in known
+    ids = [c["id"] for c in S.expand(sc)]
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("case", ROWS, ids=lambda c: c["id"])
+def test_a_recorded_moment(case, monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    result, why = R.judge(case)
+    if result == "FAIL" and case.get("open"):
+        pytest.xfail(f"{case['open']}: {why}")
+    if result == "NOT RUN":
+        pytest.skip(why)
+    assert result == "PASS", why
+
+
+# ---- the runner ------------------------------------------------------------------------------------------------------------------------
+
+def _case(**k):
+    return {"id": "a", "deck": "kinnan", "kind": "row", "capability": "x"} | k
+
+
+def test_not_run_is_no_pass():
+    rows = S.settle([_case(), _case(id="b"), _case(id="c")], {"a": ("PASS", ""), "b": ("NOT RUN", "no engine")}, {})
+    assert [r["result"] for r in rows] == ["PASS", "NOT RUN", "NOT RUN"]
+    assert S.table(rows).startswith("**1 of 1 run passed**, 0 failed, 0 open (known), 2 NOT RUN")
+
+
+def test_an_open_scenario_that_passed_before_is_a_regression():
+    past = {"a": {"last": "PASS", "passed": "abc1234"}}
+    (row,) = S.settle([_case(open="known")], {"a": ("FAIL", "no")}, past)
+    assert row["result"] == "FAIL" and "REGRESSION: passed on abc1234" in S.table([row])
+    (row,) = S.settle([_case(open="known")], {"a": ("FAIL", "no")}, {})
+    assert row["result"] == "OPEN"
+    (row,) = S.settle([_case(open="known")], {"a": ("PASS", "")}, {})
+    assert "take the open mark away" in row["note"]
+
+
+def test_only_changed_results_are_noted(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, "HISTORY", tmp_path / "history.jsonl")
+    cases, raw = [_case(), _case(id="b")], {"a": ("PASS", ""), "b": ("NOT RUN", "")}
+    assert S.record(S.settle(cases, raw, S.history())) == 1
+    assert S.record(S.settle(cases, raw, S.history())) == 0
+    S.record(S.settle(cases, {"a": ("FAIL", "x")}, S.history()))
+    assert S.history()["a"]["last"] == "FAIL" and S.history()["a"]["passed"] and "b" not in S.history()
+
+
+def test_a_variation_says_only_what_differs():
+    sc = _case(kind="position", open="known", position={"Kinnan": {"battlefield": ["Forest", "Island"], "tapped": ["Island"]}}, result={"won": "Kinnan"},
+               variation=[{"id": "v", "change": {"Kinnan": {"battlefield_remove": ["Island"], "hand_add": ["Island"], "life": 3}}}])
+    base, v = S.expand(sc)
+    assert v["id"] == "a/v" and "open" not in v and v["result"] == {"won": "Kinnan"}
+    assert v["position"]["Kinnan"] == {"battlefield": ["Forest"], "tapped": [], "hand": ["Island"], "life": 3}
+    assert base["position"]["Kinnan"]["battlefield"] == ["Forest", "Island"]
+
+
+def test_a_change_that_changes_nothing_is_an_error():
+    row = {"observation": {"board": [{"name": "Kinnan", "is_you": True, "battlefield": [], "hand": []}]}, "legal": {"choices": []}, "decision_type": "GAME_SELECT"}
+    with pytest.raises(AssertionError):
+        R.change(row, {"Kinnan": {"tap": ["Forest"]}})
+
+
+# ---- what happened -------------------------------------------------------------------------------------------------------------------
+
+LOG = ["RogSi casts Rite of Flame [aaa] from hand", "RogSi casts Mental Misstep [bbb] targeting Rite of Flame [aaa] from hand",
+       "Rite of Flame [aaa] is countered by Mental Misstep [bbb]", "Kinnan casts Kinnan, Bonder Prodigy [ccc] from command",
+       "BlueFarm casts Red Elemental Blast [ddd] targeting Kinnan, Bonder Prodigy [ccc] from hand",
+       "Kinnan puts Kinnan, Bonder Prodigy [ccc] from stack onto the Battlefield", "RogSi attacks Kinnan with 2 creatures", "Kinnan has lost the game."]
+
+
+def _game(tmp_path):
+    p = tmp_path / "privileged"
+    p.mkdir()
+    rows = [{"seq": i, "type": "game_action", "message": m} for i, m in enumerate(LOG)]
+    rows.append({"seq": 99, "type": "game_end", "winner": "RogSi", "life_totals": {"RogSi": 7, "Kinnan": 0},
+                 "state": {"players": [{"name": "RogSi", "life": 7, "battlefield": [{"name": "Badlands"}], "hand": [{"name": "Dispel"}]}]}})
+    (p / "server_game_events.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    return tmp_path
+
+
+def test_what_happened_is_read_from_the_log(tmp_path):
+    f = F.facts(_game(tmp_path))
+    yes = {"won": "RogSi", "countered_own": ["RogSi"], "countered": ["RogSi: Rite of Flame"], "resolved": ["Kinnan, Bonder Prodigy"], "not_alive": ["Kinnan"],
+           "cast_at": ["Red Elemental Blast -> Kinnan, Bonder Prodigy"], "attacked": ["RogSi -> Kinnan"], "life_min": {"RogSi": 7},
+           "on_battlefield": ["RogSi: Badlands"], "in_hand": ["Dispel"], "had": ["Dispel"], "times_max": {"Mental Misstep": 1}}
+    assert F.failed(f, yes) == []
+    no = {"won": "Kinnan", "not_countered_own": ["RogSi"], "not_countered": ["Rite of Flame"], "not_resolved": ["Kinnan, Bonder Prodigy"], "alive": ["Kinnan"],
+          "life_min": {"Kinnan": 1}, "cast": ["Kinnan: Rite of Flame"], "times_max": {"RogSi: Mental Misstep": 0}}
+    assert [len(F.failed(f, {k: v})) for k, v in no.items()] == [1] * len(no)
+    with pytest.raises(ValueError):
+        F.failed(f, {"winner": "RogSi"})
+
+
+def test_a_situation_that_did_not_come_about_is_not_run(tmp_path):
+    game = _game(tmp_path)
+    assert F.verdict(game, {"needs": {"attacked": ["RogSi -> BlueFarm"]}, "result": {"won": "RogSi"}})[0] == "NOT RUN"
+    assert F.verdict(game, {"result": {"won": "RogSi"}})[0] == "PASS"
+    assert F.verdict(game, {"result": {"countered_own": ["RogSi"]}}, since=5)[0] == "FAIL"        # before the moment does not count
+
+
+# ---- positions -----------------------------------------------------------------------------------------------------------------------------
+
+def test_every_position_gets_a_table_with_the_seats_it_names(tmp_path):
+    import tomllib
+
+    import line_bench as lb
+    cases = [c for c in S.library() if c["kind"] == "position"]
+    cases.append({"id": "t", "deck": "hashaton", "pilots": ["RogSi"], "position": {"Hashaton": {"life": 4}, "RogSi": {"life": 18}}, "expect": "lose_not"})
+    for i, c in enumerate(cases):
+        c["id"] = c["id"].replace("/", "--")
+        pilots = tuple(c.get("pilots") or ())
+        cfg = lb.bench_config(c["deck"], [c], tmp_path / str(i), lb.agent_of(c["deck"], c.get("mode", "ia") == "ia"), "full", pilots=pilots, turns=c.get("turns") or 0)
+        doc = tomllib.loads(cfg.read_text(encoding="utf-8"))
+        kind = {s["name"]: s["type"] for s in doc["seats"]}
+        assert len(kind) == 4 and set(c["position"]) <= set(kind) and {n for n, k in kind.items() if k == "competitive"} == {lb.PILOT[c["deck"]], *pilots}
+        assert lb.playable([c], c["deck"]) == [c]
+
+
+def test_an_older_board_keeps_its_table():
+    import line_bench as lb
+    text = (ROOT / "configs/cedh/goldfish-kinnan.toml").read_text(encoding="utf-8")
+    assert lb.seat_table(text, "kinnan", [{"position": {"Kinnan": {}, "Sisay": {}}}], ()) == text

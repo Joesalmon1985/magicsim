@@ -28,7 +28,9 @@ Scenario file:
     life = 40
 
 A `setup` scenario also needs `[check]` (for example `hand_min = 12`, `life_min = 10`, `battlefield_has = [..]`),
-read from the pilot's last decision of the turn limit.
+read from the pilot's last decision of the turn limit. `expect = "happened"` needs `[result]`, read from the engine's log
+(scripts/scenario_facts.py, words in scenarios/regression/README.md), and may have `[needs]`: without them the situation did not
+come about and the scenario is an ERROR, not a result. `pilots = ["RogSi"]` seats the rounds' pilots at the other places named.
 """
 
 from __future__ import annotations
@@ -78,7 +80,7 @@ def load_scenarios(deck: str, only: str | None = None, folder: str | None = None
         sc["path"] = str(path.relative_to(ROOT))
         if only and not any(o in sc["id"] or o == str(sc.get("line")) for o in only.split(",")):
             continue
-        assert sc.get("expect") in ("win", "lose_not", "setup"), f"{path}: expect must be win, lose_not or setup"
+        assert sc.get("expect") in ("win", "lose_not", "setup", "happened"), f"{path}: expect must be win, lose_not, setup or happened"
         assert "position" in sc, f"{path}: no [position.<seat>]"
         out.append(sc)
     ids = [s["id"] for s in out]
@@ -210,8 +212,27 @@ def position_text(sc: dict, pilot: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def seat_table(text: str, deck: str, scenarios: list[dict], pilots: tuple[str, ...]) -> str:
+    """The config's seats, with a place for every seat a position names (a goldfish config has only three of the other five
+    decks) and the rounds' interactive pilots at the places in ``pilots``. Unchanged when neither is asked for."""
+    head, *seats = re.split(r"^(?=\[\[seats\]\])", text, flags=re.M)
+    have = [re.search(r'^name = "(\w+)"', s, flags=re.M)[1] for s in seats]
+    named = list(dict.fromkeys([*pilots, *(s for sc in scenarios for s in sc["position"])]))
+    if not pilots and set(named) <= set(have):
+        return text
+    others = [n for n in named if n != PILOT[deck]]
+    assert len(others) <= 3 and set(others) <= set(PILOT.values()), f"no table for {others}"
+    others += [n for n in have if n != PILOT[deck] and n not in others][:3 - len(others)]
+    deck_of = {n: d for d, n in PILOT.items()}
+    out = []
+    for n in others:
+        kind = f'type = "competitive"\nagent_config = "{agent_of(deck_of[n], True)}"' if n in pilots else 'type = "inert"'
+        out.append(f'[[seats]]\nname = "{n}"\n{kind}\ndeck = "{deck_file(deck_of[n]).relative_to(ROOT).as_posix()}"\n\n')
+    return head + "".join(out) + seats[have.index(PILOT[deck])]
+
+
 def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, recording: str,
-                 interactions: int = 750, max_decisions: int = 1500) -> Path:
+                 interactions: int = 750, max_decisions: int = 1500, pilots: tuple[str, ...] = (), turns: int = 0) -> Path:
     text = (ROOT / "configs" / "cedh" / f"goldfish-{deck}.toml").read_text(encoding="utf-8")
     if "lazy_card_copy" not in text:       # Blue Farm's file is frozen (tests/test_reference_freeze.py): only this copy gets them
         text = re.sub(r"^(shared_view_copy_playable = true.*)$", r"\1\nprompt_only_views = true\nlazy_card_copy = true\n"
@@ -219,6 +240,7 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
     text = re.sub(r'^agent_config = "configs/agents/[\w-]+\.toml"', f'agent_config = "{agent}"', text, count=1,
                   flags=re.M)
     assert agent in text
+    text = seat_table(text, deck, scenarios, tuple(pilots))
     text = text.replace('recording = "benchmark"', f'recording = "{recording}"')
     text = text.replace("rotate_seats = true", "rotate_seats = false")
     assert "rotate_seats = false" in text
@@ -235,7 +257,7 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
         text = text.replace(f'"{deck_file(old).relative_to(ROOT).as_posix()}"', json.dumps(path))
     limit = max(1, *(int(sc.get("own_turns", 1)) for sc in scenarios))
     head = ("[game]\n"
-            f"max_turns = {4 * limit}\n"
+            f"max_turns = {turns or 4 * limit}\n"
             f"max_decisions_per_seat = {max_decisions}\n"
             f"bridge_max_interactions_per_turn = {interactions}\n"
             "stall_minutes = 10\n"
@@ -251,9 +273,10 @@ def bench_config(deck: str, scenarios: list[dict], out_dir: Path, agent: str, re
 
 
 def run(deck: str, label: str, scenarios: list[dict], shards: int, agent: str, recording: str,
-        port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500, seed: int = 4242) -> None:
+        port_base: int = PORT_BASE, interactions: int = 750, max_decisions: int = 1500, seed: int = 4242,
+        pilots: tuple[str, ...] = (), turns: int = 0) -> None:
     out_dir = ROOT / "runs" / f"bench-{label}-configs"
-    cfg = bench_config(deck, scenarios, out_dir, agent, recording, interactions, max_decisions)
+    cfg = bench_config(deck, scenarios, out_dir, agent, recording, interactions, max_decisions, pilots, turns)
     from commander_lab.pool import workers_that_fit
 
     shards = workers_that_fit(max(1, min(shards, MAX_SHARDS, len(scenarios))))      # each is a server and its clients
@@ -351,6 +374,14 @@ def summarise(deck: str, label: str) -> list[dict]:
         elif sc["expect"] == "lose_not":
             ok = not lost
             why = "did not lose" if ok else f"lost ({_loss(g, pilot)})"
+        elif sc["expect"] == "happened":
+            from scenario_facts import verdict
+            got, why = verdict(g, sc)
+            if got == "NOT RUN":
+                row.update(result="ERROR", why=why)
+                res.append(row)
+                continue
+            ok = got == "PASS"
         else:
             ok, why = check_setup(sc, rows, winner == pilot, row)
         if not rows:                        # nobody played: "did not lose" would be true of a game that never ran
