@@ -21,3 +21,15 @@ id = "only-one-land-has-it"
 why = "without Savannah it is Plateau: Tropical Island pays for the green cards next turn. Ignoble Hierarch is out of the hand: with it, green for this turn is a fair choice too"
 change = { Sisay = { hand_remove = ["Ignoble Hierarch"] }, unoffer = ["Savannah"] }
 answer = { 17 = { target = "Plateau" } }
+
+[[variation]]
+id = "commander-in-play"
+why = "nothing in hand asks for a colour; her search costs all five, green and blue are there, and Plateau brings two of the three that lack"
+change = { Sisay = { hand_remove = ["Bloom Tender", "Deafening Silence", "Dismember", "Ignoble Hierarch", "Marvin, Murderous Mimic", "Mox Amber"], battlefield_add = ["Sisay, Weatherlight Captain"] } }
+answer = { 17 = { target = "Plateau" } }
+
+[[variation]]
+id = "commander-in-play-and-a-black-card"
+why = "what is to be cast comes before her ability"
+change = { Sisay = { hand_remove = ["Bloom Tender", "Deafening Silence", "Dismember", "Ignoble Hierarch", "Marvin, Murderous Mimic", "Mox Amber"], hand_add = ["Vampiric Tutor"], battlefield_add = ["Sisay, Weatherlight Captain"] } }
+answer = { 17 = { target = "Bayou" } }

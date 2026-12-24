@@ -194,3 +194,11 @@ def test_no_held_out_deal_and_no_persons_game_becomes_a_scenario(tmp_path):
         refuse_run(doc["run"], p.name)
     for c in S.library():
         refuse_run(c["source"]["round"], c["id"])
+
+
+def test_a_commander_put_on_the_board_leaves_the_command_zone():
+    row = R.load("sis-fetch-colour")["prompts"]["17"]
+    who = "Sisay, Weatherlight Captain"
+    me = next(p for p in R.change(row, {"Sisay": {"battlefield_add": [who]}})["observation"]["board"] if p.get("is_you"))
+    assert not me.get("commanders") and [c["name"] for c in me["battlefield"]] == [who]
+    assert next(p for p in row["observation"]["board"] if p.get("is_you"))["commanders"] == [who]

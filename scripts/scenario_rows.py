@@ -145,6 +145,10 @@ def change(row: dict, what: dict, tag: str = "x") -> dict:
                 for i, name in enumerate(v):
                     if verb == "add":
                         cards.append(new_card(name, f"p9{tag}{zone[0]}{i}", zone == "battlefield"))
+                        if name in (me.get("commanders") or []):        # the engine lists a commander only while it is in the command zone
+                            me["commanders"] = [x for x in me["commanders"] if x != name]
+                            if not me["commanders"]:
+                                del me["commanders"]
                     else:
                         k = next((k for k, p in enumerate(cards) if p["name"] == name), None)
                         assert k is not None, f"{who} has no {name} in the {zone}"
