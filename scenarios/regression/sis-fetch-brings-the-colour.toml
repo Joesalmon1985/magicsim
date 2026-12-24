@@ -7,7 +7,6 @@ source = { round = "tr-r16", cell = "ia-fresh-06", seat = 2, rows = "15-17" }
 know = "Our first land. The commander and Deafening Silence need white, the hand's Tropical Island has green and blue, and nothing in hand needs black alone."
 intent = "The fetch brings white. In the game it brought Bayou, 'needed colours', and white was missing."
 code = ["csi/fetch_colours.py", "csi/interact/*", "staple/*"]
-open = "csi/fetch_colours.py is being built for this"
 rows = { file = "sis-fetch-colour", ask = [17] }
 [answer]
 17 = { target = ["Savannah", "Plateau"] }
@@ -16,11 +15,9 @@ rows = { file = "sis-fetch-colour", ask = [17] }
 id = "only-the-commander-needs-it"
 why = "the commander's colours count also when the hand asks for none of them"
 change = { Sisay = { hand_remove = ["Deafening Silence"] } }
-open = "as the scenario itself"
 
 [[variation]]
 id = "only-one-land-has-it"
-why = "without Savannah it is Plateau: the hand's Tropical Island pays for the green cards"
-change = { unoffer = ["Savannah"] }
-open = "as the scenario itself"
+why = "without Savannah it is Plateau: Tropical Island pays for the green cards next turn. Ignoble Hierarch is out of the hand: with it, green for this turn is a fair choice too"
+change = { Sisay = { hand_remove = ["Ignoble Hierarch"] }, unoffer = ["Savannah"] }
 answer = { 17 = { target = "Plateau" } }
