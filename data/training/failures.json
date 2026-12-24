@@ -45,7 +45,13 @@
     "tests/test_answer_mode.py",
     "tests/test_live_through.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rogsi-otawara-aim.toml",
+    "scenarios/regression/rogsi-rollick-aim.toml",
+    "scenarios/regression/rt-boseiju-aim.toml",
+    "scenarios/regression/rt-rift-aim.toml",
+    "scenarios/regression/hash-trap-spares-an-ally.toml"
+   ],
    "played": "no: seen again in round 17, whose build had ea103bd",
    "cost": "decided",
    "note": "a1ac52f repairs the case of the attacker that kills. The general binding of target to purpose is csi/intent.py.",
@@ -76,7 +82,10 @@
    "tests": [
     "tests/test_answer_mode.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/bf-blast-mode.toml",
+    "scenarios/regression/bf-blast-played.toml"
+   ],
    "played": "yes: tr-r17 ia-seen-03, the Blast counters Kinnan",
    "cost": "tempo",
    "note": "",
@@ -670,7 +679,10 @@
    "tests": [
     "tests/test_rog_round16.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rt-lands-untapped-for-draws.toml",
+    "scenarios/regression/rt-search-before-the-spell.toml"
+   ],
    "played": "in part: Earthcraft pays for a card already offered (tr-r17 gf-seen-04), not for one that only becomes payable with it",
    "cost": "tempo",
    "note": "ia-seen-03: passes after one look with four mana through Cryptolith Rite."
@@ -714,7 +726,9 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/bf-draw-engine-played.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Rhystic Study, Faerie Mastermind and Opposition Agent were discarded to hand size with 5 to 7 mana unused."
@@ -744,7 +758,9 @@
    ],
    "scenarios": [
     "scenarios/sisay/selvala-ioreth-doom.toml",
-    "scenarios/sisay/endless-mana-search.toml"
+    "scenarios/sisay/endless-mana-search.toml",
+    "scenarios/regression/sis-loop-at-turn-33.toml",
+    "scenarios/regression/sis-loop-outside-recipe.toml"
    ],
    "played": "yes: tr-r17 ia-seen-02 and ia-fresh-02 are won with a blinked Ioreth and Mount Doom",
    "cost": "decided",
@@ -773,7 +789,9 @@
     "tests/test_kin_r16ia.py",
     "tests/test_kin_r16.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/kin-colourless-into-looks.toml"
+   ],
    "played": "in part: in tr-r17 ia-seen-03 the loop runs, but pays one look only",
    "cost": "decided",
    "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used."
@@ -849,7 +867,9 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/bf-led-over-tutor.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Counted by hand, not played in the engine."
@@ -1032,7 +1052,9 @@
    "status": "in_work",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/bf-ad-nauseam-payable.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Payable is certain, the win is on odds.",
@@ -1264,7 +1286,10 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rogsi-own-spells.toml",
+    "scenarios/regression/rogsi-borrowed-turn.toml"
+   ],
    "played": "",
    "cost": "tempo",
    "note": "Mental Misstep on its own Rite of Flame, then Dispel on that. csi/validate.py.",
@@ -1457,10 +1482,13 @@
    "tests": [
     "tests/test_bf_known_top.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/bf-card-on-top.toml",
+    "scenarios/regression/bf-card-on-top-played.toml"
+   ],
    "played": "no: not in round 18's build either",
    "cost": "tempo",
-   "note": "",
+   "note": "In the engine, three scenario positions on 0e75b8d kept the card and won; reported by the scenario library, not yet seen in a round's game.",
    "signatures": [
     "wasted_action | card put on top is shuffled away | *",
     "wasted_action | wasted_action: card on top shuffled away | *"
@@ -1558,7 +1586,11 @@
    "tests": [
     "tests/test_answer_mode.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/hash-chant-lethal.toml",
+    "scenarios/regression/hash-chant-lethal-played.toml",
+    "scenarios/regression/hash-chant-at-turn-47.toml"
+   ],
    "played": "no",
    "cost": "decided",
    "note": ""
@@ -2186,7 +2218,9 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/hash-angels-grace-held.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Held, it would have survived the last turn's damage."
@@ -2209,7 +2243,10 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/hash-shared-tutor-partner.toml",
+    "scenarios/regression/rogsi-wishclaw-heir.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": ""
@@ -2296,7 +2333,9 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/rogsi-mantle-worn.toml"
+   ],
    "played": "",
    "cost": "tempo",
    "note": "In ia-seen-04 it took a whole turn's mana with Jeska's Will castable. csi/validate.py.",
@@ -2616,7 +2655,10 @@
    "status": "open",
    "commits": [],
    "tests": [],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/regression/caverns-gives-commander.toml",
+    "scenarios/regression/rogsi-mox-gives-tutor.toml"
+   ],
    "played": "",
    "cost": "decided",
    "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01)."
