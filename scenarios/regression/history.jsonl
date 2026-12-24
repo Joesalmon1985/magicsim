@@ -50,3 +50,9 @@
 {"at": "2026-12-24", "build": "137068c", "id": "sis-fetch-brings-the-colour/only-one-land-has-it", "was": null, "now": "OPEN", "why": "row 17: wanted target ['Plateau'], got target ['Bayou'], owner [None] | cedh_target: L6 general: [cedh_target] tutor target Bayou: mana development, adds BG; [staple] Wooded Foothills: fetch Bayou: co"}
 {"at": "2026-12-24", "build": "c9f8a2a", "id": "hash-shared-tutor-partner", "was": "OPEN", "now": "PASS", "why": "row 9: ('target', ['Sisay'])"}
 {"at": "2026-12-24", "build": "c9f8a2a", "id": "rogsi-wishclaw-heir", "was": "OPEN", "now": "PASS", "why": "row 50: ('target', ['Sisay'])"}
+{"at": "2026-12-24", "build": "ed674e9", "id": "bf-one-of-many-counters", "was": null, "now": "PASS", "why": "row 234: ('pass', True)"}
+{"at": "2026-12-24", "build": "ed674e9", "id": "bf-one-of-many-counters/our-song-is-not-there", "was": null, "now": "PASS", "why": "row 234: ('play', 'Force of Negation')"}
+{"at": "2026-12-24", "build": "ed674e9", "id": "bf-only-answer-kept", "was": null, "now": "PASS", "why": "row 476: ('pass', True)"}
+{"at": "2026-12-24", "build": "ed674e9", "id": "bf-only-answer-kept/their-engine-is-gone", "was": null, "now": "PASS", "why": "row 476: ('play', 'Tymna the Weaver')"}
+{"at": "2026-12-24", "build": "ed674e9", "id": "rogsi-pact-goes-on", "was": null, "now": "PASS", "why": "row 292: ('answer', 'no')"}
+{"at": "2026-12-24", "build": "ed674e9", "id": "rogsi-pact-goes-on/no-win-under-way", "was": null, "now": "PASS", "why": "row 292: ('answer', 'yes')"}
