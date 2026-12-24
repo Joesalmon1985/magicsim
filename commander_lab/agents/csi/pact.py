@@ -168,6 +168,16 @@ def payable(ctx: Any, name: str) -> bool:
     return not p or _pays([p, *owed], [*next_upkeep(ctx), *rituals(ctx)]) is not None
 
 
+def misread(ctx: Any, recs: list) -> list:
+    """The staple adviser's refusals of such a spell for an upkeep it cannot pay, by its own count of our permanents, where the exact
+    payer finds the payment (tr-r14 ia-fresh-04 row 93: a ritual in hand, which it does not count)."""
+    if ctx.kind != "priority":
+        return []
+    names = {str(c.get("id")): str(c.get("name") or "") for c in ctx.choices if c.get("action") == "cast"}
+    return [r for r in recs if r.specialist == "staple" and r.score < 0 and "next upkeep" in str(r.reason)
+            and _card_price(ctx, name := names.get(str(r.action.get("choice")), "")) and payable(ctx, name)]
+
+
 def wins_this_turn(ctx: Any) -> bool:
     """We win before that upkeep comes: a win committed or proved for this turn, or Thassa's Oracle's trigger on the stack with our
     library empty or a spell of ours that empties it. A committed set-up is none."""
@@ -383,4 +393,4 @@ def unmana(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": choice_key(other)}, 1000.0, f"the mana is for the debt that loses the game ({' and '.join(h.keep)})", csi_level=2)]
 
 
-__all__ = ["price", "waiting", "note", "next_upkeep", "rituals", "ritual", "payable", "wins_this_turn", "hold", "kept", "vetoes", "spare", "optional", "unmana"]
+__all__ = ["price", "waiting", "note", "next_upkeep", "rituals", "ritual", "payable", "misread", "wins_this_turn", "hold", "kept", "vetoes", "spare", "optional", "unmana"]

@@ -8,7 +8,7 @@ import pytest
 
 from commander_lab.agents.csi import pact, trigger_order
 from commander_lab.agents.csi.player import build_view, classify_request
-from commander_lab.agents.generalist.core import Context
+from commander_lab.agents.generalist.core import Context, Recommendation
 from commander_lab.config import SeatConfig
 from commander_lab.factory import make_player
 from commander_lab.players.base import SeatInfo
@@ -245,3 +245,18 @@ def test_the_ritual_is_held_for_the_debt_before_the_upkeep():
     ctx = _ctx(p, row)
     ctx.memory.__dict__[pact.MEM] = ((ctx.view.turn, "Kinnan"), [FIVE])
     assert "p186" in [v.action["choice"] for v in pact.vetoes(p.csi, ctx)]
+
+
+def test_the_staple_advisers_count_gives_way_to_the_exact_payer():
+    """The staple counts no ritual and refuses the Pact at its highest band (tr-r14 ia-fresh-04 row 93); without a creature to sacrifice it is right."""
+    from commander_lab.agents.csi.arbiter import level_of
+    p = _pilot("Hashaton")
+    row = _row("BlueFarm", 93)
+    row["observation"]["stack"] = [x for x in row["observation"]["stack"] if x["name"] == "Basalt Monolith"]
+    act = {"choice": next(c["id"] for c in row["legal"]["choices"] if c["name"] == PACT)}
+    said = Recommendation(act, -150.0, "Pact of Negation: could not pay {3}{U}{U} next upkeep: casting it loses the game at our next upkeep", "staple",
+                          {"band": "victory"})
+    other = Recommendation(act, -12.0, "Pact of Negation: cannot counter Subtlety (any only)", "staple")
+    assert level_of(said) == 2 and pact.misread(_ctx(p, row), [said, other]) == [said]
+    _me(row)["battlefield"] = [x for x in _me(row)["battlefield"] if x["name"] != "Tymna the Weaver"]
+    assert pact.misread(_ctx(p, row), [said, other]) == []
