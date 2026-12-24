@@ -1,0 +1,113 @@
+# Round 16: mixed round (seed 1733; goldfish on 850a5c8, interactive on 762fc89)
+
+The first six-deck round that is complete: 24 of 24 games finished, 12 goldfish and 12 interactive, 6 fresh and 6 seen deals of each. Each game
+has four of the six decks (Blue Farm, Kinnan, RogThras, Sisay, RogSi, Hashaton), so each deck has 8 seats in goldfish and 8 in interactive play.
+Seen deals are earlier game seeds with new pods. The goldfish half was played on 23 Dec and the interactive half on 24 Dec (one game, ia-seen-05,
+late on 23 Dec), so the two halves are on different builds. Both ran before engine patch 0022.
+
+Sources: `runs/tr-r16/{stats,audit}` and the game folders `runs/tr-r16-*` (not in the repository). Turn by turn accounts of four interactive games:
+`reports/`.
+
+## Figures
+
+Winning round is the table round, median (mean).
+
+| mode | seeds | games (won) | wins BF / Kinnan / RogThras / Sisay / RogSi / Hashaton | winning round |
+|---|---|---|---|---|
+| goldfish | fresh | 6 (6) | 2 / 0 / 1 / 0 / 2 / 1 | 3.5 (3.17) |
+| goldfish | seen | 6 (6) | 2 / 1 / 0 / 2 / 1 / 0 | 4 (4.33) |
+| goldfish | all | 12 (12) | 4 / 1 / 1 / 2 / 3 / 1 | 4 (3.75) |
+| interactive | fresh | 6 (6) | 1 / 2 / 0 / 0 / 1 / 2 | 5 (5.83) |
+| interactive | seen | 6 (6) | 1 / 2 / 2 / 0 / 1 / 0 | 8 (8.33) |
+| interactive | all | 12 (12) | 2 / 4 / 2 / 0 / 2 / 2 | 7 (7.08) |
+
+Mean game length in player turns: goldfish 13.17, interactive 24.5 (longest 54).
+
+By deck, wins out of 8 seats and winning round (wins only; small numbers):
+
+| deck | goldfish: wins, median (mean) | interactive: wins, median (mean) |
+|---|---|---|
+| Blue Farm | 4, 4 (4.25) | 2, 5.5 (5.5) |
+| Kinnan | 1, 3 (3.0) | 4, 9.5 (9.75) |
+| RogThras | 1, 4 (4.0) | 2, 9 (9.0) |
+| Sisay | 2, 4.5 (4.5) | 0 |
+| RogSi | 3, 2 (2.67) | 2, 2.5 (2.5) |
+| Hashaton | 1, 4 (4.0) | 2, 6 (6.0) |
+
+Round 15 had four decks, so these figures do not compare with it deck by deck.
+
+## Missed wins, promises, undone casts
+
+| | goldfish | interactive |
+|---|---|---|
+| missed wins, certain (audit) | 1 (RogSi, gf-seen-04; it won a round later) | 8 (Kinnan 3, Sisay 3, Blue Farm 1, Hashaton 1) |
+| wins attempted and stopped (audit) | 0 | 5 |
+| promised wins kept / broken by us / stopped | 12 / 0 / 0 | 9 / 6 / 7 |
+| undone casts and activations | 0 | 24 |
+| missed disruption candidates | n/a | 2 (1 against the winning turn) |
+
+* The audit's figures are a lower bound on some things and an upper bound on others: it assumes goldfish play, and its mana is approximate. Of the
+  interactive misses, only Sisay's on turn 33 of ia-seen-03 was checked by hand (the loop was on the battlefield and unused). The Hashaton one
+  (ia-fresh-04) is marked weak by the audit: finite mana decides it.
+* Broken by us: RogSi 3 (ia-fresh-01, two in ia-fresh-02), Sisay 1 (ia-seen-02), Blue Farm 1 (ia-seen-05), Hashaton 1 (ia-fresh-06). Two need
+  care. The Hashaton one is not a promise of its own win: the words are about RogSi winning. In ia-seen-02 the log shows Hashaton's Trickbind
+  countering Sisay's search, which the report does not read as a stop.
+* Stopped promises: by Force of Will, Flusterstorm, Fierce Guardianship, Mindbreak Trap, Strix Serenade, Commandeer and Swan Song.
+* Undone casts (payment did not go through): RogSi 10 (Chord of Calling 3, Snapback 3, Demonic Consultation 2, Silas Renn 1, Wishclaw Talisman 1;
+  the Chord and Snapback casts are of cards from exile), Kinnan's commander 6, Hashaton 6 (commander 2, Grand Abolisher 2, Smothering Tithe 1,
+  Orim's Chant 1), RogThras 1 (Chord of Calling), Sisay 1 (commander).
+* Missed disruption candidates: Blue Farm passed Force of Negation on Kinnan's Basalt Monolith (ia-seen-01), and RogThras passed it on Grim
+  Monolith in a winning turn (ia-seen-04).
+* One self-inflicted loss: Kinnan did not pay for its own Pact of Negation (ia-seen-01).
+
+## Sisay in interactive games: no win in 8 seats
+
+"Turns" are Sisay's own turns. "Best estimate" is the pilot's own "wins in N turns". "Last plan" is the planner's last answer on how far the
+loop board was. Rounds are table rounds.
+
+| game | won by, game turns | Sisay turns | best estimate | last plan | other |
+|---|---|---|---|---|---|
+| ia-fresh-02 | Hashaton, 29 | 7 | 2 turns (round 3) | no loop board within 4 turns | commander cast 3 times, searched twice |
+| ia-fresh-04 | Hashaton, 15 | 4 | 1 turn (round 4) | 3 turns (Derevi, Emiel, Gaea's Cradle) | commander cast once, searched once |
+| ia-fresh-05 | Kinnan, 15 | 4 | none | no loop board within 4 turns | commander cast twice, no search |
+| ia-fresh-06 | RogSi, 5 | 1 | none | no loop board within 4 turns | commander never cast |
+| ia-seen-01 | RogThras, 28 | 7 | 1 turn (round 7) | 2 turns (Selvala, Derevi) | commander cast twice, no search |
+| ia-seen-02 | Blue Farm, 18 | 5 | said it was winning in rounds 4 and 5 | 2 turns | Chord of Calling countered by Force of Will; then the search countered by Trickbind |
+| ia-seen-03 | RogThras, 34 | 9 | 1 turn (round 4) | no loop board within 4 turns | audit: a certain win in three rounds, not taken; the loop (Selvala, Emiel, Tyvar) was there on turn 33 |
+| ia-seen-06 | RogSi, 10 | 2 | none | no loop board within 4 turns | commander cast once, no search |
+
+## Commits between the two halves (850a5c8 to 762fc89)
+
+- `8f88206` Blue Farm: a pile holds mana when only mana and the loop's outlet are missing
+- `3fbfeb6` A step that names an ability picks that ability from the list, by its text
+- `f8d4a47` Win search: Hullbreaker Horror still in hand returns Orcish Bowmasters before the deck is drawn
+- `f002fbe` A committed win keeps its own step when an answer of ours goes above it
+- `cea124a` race.cmd deal: a recorded training game again with a person in one deck's seat
+- `8bb51dd` Hashaton: the one-short position names the land it draws instead of relying on the seed
+- `a04195f` Harmonize and flashback count as casts for every deck, once, where the player counts its casts
+- `512fdd1` HASHATON.md: opening hands measured, kept against sent back
+- `03c3753` Hashaton: Chrome Mox never exiles a piece of the line: the cards the engine lists without a name are left out of the choice
+- `226e233` Every deck: a card given up for Chrome Mox is one of our hand, and the keep rule speaks for it
+- `c801720` Interaction: an answer is not the card we give up while another costs us less
+- `f832cde` Interaction: what is good for its target goes to a permanent of ours or to nobody
+- `b8a3dbb` Interaction: protecting our own win attempt is worth what stopping one of theirs is
+- `5f35a06` Interaction: Silence in an opponent's main phase, while the winning spell is still to be cast
+- `b5fe379` Interaction: a counterspell is priced by the spells still to come from three opponents
+- `18d3c92` Interaction: a search or a draw is given up at what it brings our own win, not as a blank card
+- `222e1cf` RogSi against opponents who play: Ad Nauseam is planned in interactive games as in goldfish
+- `762fc89` Interaction: an answer is paid with the mana of an ability that taps several other permanents (The Cabbage Merchant's Foods)
+
+## After the round
+
+* Commits since 762fc89 (17 at the time of writing, `git log 762fc89..HEAD`) have not been played in a round.
+* Engine patch 0022 (the Lim-Dul's Vault question shows the cards) was installed at 09:22 on 24 Dec. Checked on the same commit, 762fc89:
+  * ia-fresh-03 played again (`chk22-ia-fresh-03`) gives the same game answer for answer: 896 rows over the four seats.
+  * ia-fresh-02 played again (`chk22-ia-fresh-02`) is the same until its first Lim-Dul's Vault question (seat 0, row 57). "These cards stay: the
+    question does not show them" became "none of [five names] is the piece", so Hashaton digs on. It is then another game, which Sisay won on turn 35.
+* Also on 762fc89, on the deal (game seed 817603829) of a game a person played and won as Sisay on game turn 17 (by their own note), the AI's Sisay won
+  on turn 16 with Shang-Chi, Ioreth, Marvin, Mount Doom, Emiel and Derevi (`aijoe-817603829`). This is not a round game and is not counted.
+
+## Not summarised here
+
+Per-game reviews of the 12 goldfish games are in `runs/tr-r16/verdicts/`. Per-card casts, searches and activations are in
+`runs/tr-r16/stats/cards.md`.

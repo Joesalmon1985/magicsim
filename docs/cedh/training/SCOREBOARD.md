@@ -1227,6 +1227,7 @@ Winning round is median (mean); wins are Blue Farm / Kinnan / RogThras / Sisay. 
 | r14 | 77c287a | round | 4/5/0/3 | 3 (3.58) | 4 (4.17) | 3 (3.0) | 2 | 1 |
 | r14c | 32b5407 | replay of r14 | 3/6/0/3 | 3 (3.5) | 3.5 (4.0) | 3 (3.0) | 0 | 1 |
 | r15 | db002b8 | round | 3/6/1/2 | 3.5 (3.58) | 4 (3.67) | 3 (3.5) | 0 (reviews found 3) | 0 |
+| r16 | 850a5c8 | round, six decks | see (i2) | 4 (3.75) | 3.5 (3.17) | 4 (4.33) | 1 (audit) | 0 |
 
 ### Interactive
 
@@ -1237,6 +1238,7 @@ Winning round is median (mean); wins are Blue Farm / Kinnan / RogThras / Sisay. 
 | r14 | 3/3/3/3 | 5.5 (5.58) | 5 (5.17) | 6.5 (6.0) | 5 (upper bound) | 3 / 5 | 4 | 6 |
 | r14c | 2/2/1/7 | 5 (5.42) | 5 (4.67) | 7 (6.17) | 3 | 1 / 4 | 3 | 4 |
 | r15 (11 of 12 won) | 3/3/2/3 | 5 (4.82) | 5 (4.8) | 5 (4.83) | 6 (at most 1) | 4 / 3 | 1 | 4 |
+| r16 (762fc89, six decks) | see (i2) | 7 (7.08) | 5 (5.83) | 8 (8.33) | 8 (audit; one checked) | 6 / 7 | 5 | 2 |
 
 Distinct deals: r13, r14 and r15 are 72 games on 48 distinct deals; r13b and r14c add none.
 
@@ -1252,3 +1254,19 @@ Distinct deals: r13, r14 and r15 are 72 games on 48 distinct deals; r13b and r14
 These are medians among the games that deck won in a four-seat pod, so they are not the measure behind the targets of (h). Per-deck
 benchmarks on fixed deals: `goldfish_gate.py --benchmark` (not yet run for a baseline). Per-card casts, tutor picks and activations:
 `runs/<round>/stats/cards.md`.
+
+### (i2) Round 16, six decks: wins out of 8 seats, winning round median (mean)
+
+Round 16 is the first complete six-deck round, so its win split is not in the four-deck columns above. Goldfish ran on 850a5c8 and interactive
+games on 762fc89. Details: `ROUND-16.md`.
+
+| deck | goldfish: wins, median (mean) | interactive: wins, median (mean) |
+|---|---|---|
+| Blue Farm | 4, 4 (4.25) | 2, 5.5 (5.5) |
+| Kinnan | 1, 3 (3.0) | 4, 9.5 (9.75) |
+| RogThras | 1, 4 (4.0) | 2, 9 (9.0) |
+| Sisay | 2, 4.5 (4.5) | 0 |
+| RogSi | 3, 2 (2.67) | 2, 2.5 (2.5) |
+| Hashaton | 1, 4 (4.0) | 2, 6 (6.0) |
+
+Interactive undone casts 24; goldfish 0.

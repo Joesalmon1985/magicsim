@@ -1,0 +1,14 @@
+# Game reports
+
+Turn by turn accounts of interactive training games: what each pilot held, what it thought, what it did and where it went wrong. They are written from the recorded decisions of finished AI-only games.
+
+## Round 16
+
+The four games were drawn with `random.Random(1733).sample` over the sorted names of the twelve interactive cells, before any result was read, except that ia-seen-05 had already finished.
+
+| Game | Report | Outcome |
+|---|---|---|
+| ia-seen-05 | [r16-ia-seen-05.md](r16-ia-seen-05.md) | Kinnan wins by combat on game turn 54, after three other combo attempts are stopped |
+| ia-fresh-03 | [r16-ia-fresh-03.md](r16-ia-fresh-03.md) | Blue Farm wins on game turn 22 with an Underworld Breach turn behind Grand Abolisher |
+| ia-fresh-01 | [r16-ia-fresh-01.md](r16-ia-fresh-01.md) | Kinnan wins by combat on game turn 35, mostly with Wan Shi Tong, Librarian |
+| ia-seen-03 | [r16-ia-seen-03.md](r16-ia-seen-03.md) | RogThras wins by combat, game turn 34 |
