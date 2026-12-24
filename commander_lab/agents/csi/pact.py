@@ -13,12 +13,17 @@ One rule for every deck and every card with those words (Pact of Negation in our
 * ``optional``: an optional payment asked over the trigger is declined unless both can be paid, whichever sources the engine
   taps for it. trigger_order lets the debt's trigger resolve before the others.
 
+A ritual in our hand is means too (Culling the Weak with a creature, Dark Ritual): it is cast while the trigger waits
+(``ritual``), and held until then where the price needs it (tr-r14 ia-fresh-04 row 93: Pact of Negation kept in hand with three
+lands, Culling the Weak and a creature).
+
 Whatever is played while the price could not be paid anyway is not judged here, nor is a win this turn.
 """
 
 from __future__ import annotations
 
 import re
+from collections import Counter
 from itertools import combinations
 from typing import Any
 
@@ -83,6 +88,86 @@ def next_upkeep(ctx: Any) -> list:
     return _plain([s for s in resources.read(ctx, tapped=True) if s.id not in stays])
 
 
+ADDS = re.compile(r"^add ((?:\{[WUBRGC]\})+)\.?$", re.I)
+SACRIFICE = "as an additional cost to cast this spell, sacrifice a creature"
+
+
+def _made(card: dict) -> tuple:
+    """The mana an instant adds that does nothing else: its units, or ()."""
+    from . import resources
+    lines = [x.strip() for r in card.get("rules") or [] for x in re.split(r"<br>|\n", str(r))]
+    m = next((m for x in lines if (m := ADDS.match(x))), None)
+    return tuple(resources.parse(m[1]).pips) if m and "Instant" in (card.get("types") or []) else ()
+
+
+def rituals(ctx: Any) -> list:
+    """The instants of our hand that only add mana, as sources: their mana costs mana."""
+    from . import resources, unpayable
+    cat, out = getattr(ctx, "catalogue", None), []
+    for h in ctx.view.hand:
+        e = (cat.get(h.name) if cat is not None else None) or {}
+        made = _made(e)
+        if not made or SACRIFICE in " ".join(str(x) for x in e["rules"]).lower() and not any(p.is_creature for p in ctx.view.me.battlefield):
+            continue
+        more = unpayable.tax(ctx, e)
+        out.append(resources.Source(id=str(h.id), name=h.name, entry="", units=made, group=str(h.id), sac=True, rank=(9,),
+                                    cost=resources.parse(str(e.get("mana_cost") or "") + ("{%d}" % more if more else ""))))
+    return out
+
+
+def _coming(ctx: Any) -> Any:
+    """The mana in our pool, and what our rituals on the stack will add."""
+    from . import resources
+    from .specialist import _ours_item
+    pool, cat = resources.floating(ctx), getattr(ctx, "catalogue", None)
+    for it in ctx.view.stack or []:
+        if _ours_item(ctx, it) and not it.get("ability_text"):
+            for u in _made((cat.get(str(it.get("name"))) if cat is not None else None) or {}):
+                pool["".join(u)] += 1
+    return pool
+
+
+def _with(ctx: Any, r: Any, prices: list[str]) -> Any:
+    """The payment of the ritual ``r`` after which its mana and what is left pay the debt, or None."""
+    from . import resources
+    srcs, pool = _plain(resources.read(ctx)), resources.floating(ctx)
+    ids = list(dict.fromkeys(s.id for s in srcs))
+    for size in range(0, r.cost.total + 1):
+        for some in combinations(ids, size):
+            got = resources.pay(r.cost, [s for s in srcs if s.id in some], pool)
+            if got is None:
+                continue
+            left = Counter(got.left)
+            for u in r.units:
+                left["".join(u)] += 1
+            if _pays(prices, [s for s in srcs if s.id not in some], left) is not None:
+                return got
+    return None
+
+
+def ritual(spec: Any, ctx: Any) -> list:
+    """The debt's trigger waits and our sources alone do not pay it: the ritual that makes them enough."""
+    from . import resources
+    from ..generalist.core import choice_key
+    now = waiting(ctx)
+    if not now or wins_this_turn(ctx) or _pays(now, _plain(resources.read(ctx)), _coming(ctx)) is not None:
+        return []
+    for r in rituals(ctx):
+        c = next((c for c in ctx.choices if c.get("action") == "cast" and str(c.get("name")) == r.name), None)
+        got = _with(ctx, r, now) if c is not None else None
+        if got is not None:
+            plan = resources.plan_of(got)
+            return [spec.rec({"choice": choice_key(c), **({"mana_plan": plan} if plan else {})}, 440.0,
+                             f"{r.name} pays for the debt that loses the game: {' and '.join(now)}", csi_level=2)]
+    return []
+
+
+def payable(ctx: Any, name: str) -> bool:
+    """Our next upkeep can pay the debt this card makes, beside those we have; true of a card that makes none."""
+    p, owed = _card_price(ctx, name), (ctx.memory.__dict__.get(MEM) or (None, []))[1]
+    return not p or _pays([p, *owed], [*next_upkeep(ctx), *rituals(ctx)]) is not None
+
+
 def wins_this_turn(ctx: Any) -> bool:
     """We win before that upkeep comes: a win committed or proved for this turn, or Thassa's Oracle's trigger on the stack with our
     library empty or a spell of ours that empties it. A committed set-up is none."""
@@ -111,9 +196,11 @@ class Hold:
         away = {str(x) for x in gone}
         have = [s for s in resources.read(self.ctx, exclude=[name] if name else (), hand=not self.keep) if s.id not in self.out and s.id not in away]
         have = _plain(have) if self.keep else have
-        pool = resources.floating(self.ctx)
+        pool, coming = resources.floating(self.ctx), _coming(self.ctx) if self.keep else None
         if not resources.parse(cost).total:
-            return not self.keep or _pays(self.keep, have, pool) is not None
+            return not self.keep or _pays(self.keep, have, coming) is not None
+        if self.keep and coming != pool:
+            return False                                # a ritual of ours is on the stack: nothing is spent until its mana is there
         if payer is None:
             have = payment.legal_sources(self.ctx, payment._card(self.ctx, name), have)
             return resources.pay(cost, have, pool, keep=self.keep) or False
@@ -128,11 +215,11 @@ def hold(ctx: Any) -> Hold | None:
         return None
     now = waiting(ctx)
     if now:
-        return Hold(ctx, now) if not wins_this_turn(ctx) and _pays(now, _plain(resources.read(ctx)), resources.floating(ctx)) is not None else None
+        return Hold(ctx, now) if not wins_this_turn(ctx) and _pays(now, _plain(resources.read(ctx)), _coming(ctx)) is not None else None
     owed = (ctx.memory.__dict__.get(MEM) or (None, []))[1]
     if not owed or wins_this_turn(ctx):
         return None
-    srcs = next_upkeep(ctx)
+    srcs = [*next_upkeep(ctx), *rituals(ctx)]
     if _pays(owed, [s for s in srcs if not s.sac]) is not None:
         return None
     if _pays(owed, srcs) is None:
@@ -177,6 +264,8 @@ def _why(ctx: Any, h: Hold, c: dict) -> str | None:
     sent = payment.spell_sent(ctx, {"choice": choice_key(c)})
     if sent is not None:
         cost = sent[1]
+        if str(c.get("id")) in h.out:
+            return "it is kept for the debt"
         if not cost or _free(ctx, name):
             return None
         if "{X}" in cost.upper() and h.keep:
@@ -214,14 +303,13 @@ def vetoes(spec: Any, ctx: Any) -> list:
         return []
     note(ctx)
     out = []
-    owed = (ctx.memory.__dict__.get(MEM) or (None, []))[1]
     debts = [(c, p) for c in ctx.choices if c.get("action") == "cast" and (p := _card_price(ctx, str(c.get("name") or "")))]
     if debts and not wins_this_turn(ctx):
-        srcs = next_upkeep(ctx)
         for c, p in debts:
-            if _pays([p, *owed], srcs) is None:
+            if not payable(ctx, str(c.get("name"))):
                 out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')}: our next upkeep cannot pay {p}, and we do not win this turn",
                                     csi_level=2, any_payment=True))
+    out += ritual(spec, ctx)
     h = hold(ctx)
     if h is not None:
         for c in ctx.choices:
@@ -295,4 +383,4 @@ def unmana(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": choice_key(other)}, 1000.0, f"the mana is for the debt that loses the game ({' and '.join(h.keep)})", csi_level=2)]
 
 
-__all__ = ["price", "waiting", "note", "next_upkeep", "wins_this_turn", "hold", "kept", "vetoes", "spare", "optional", "unmana"]
+__all__ = ["price", "waiting", "note", "next_upkeep", "rituals", "ritual", "payable", "wins_this_turn", "hold", "kept", "vetoes", "spare", "optional", "unmana"]

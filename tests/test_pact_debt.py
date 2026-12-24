@@ -193,3 +193,55 @@ def test_the_debt_is_remembered_until_our_upkeep_is_over():
     _when(row, "UPKEEP", "Hashaton")
     assert pact.note(_ctx(p, row)) == [FIVE]
     assert pact.note(_ctx(p, _when(row, "PRECOMBAT_MAIN", "Hashaton"))) == []
+
+
+# ---- a ritual pays too ---------------------------------------------------------------------------------------------------------
+
+def _over_the_trigger(row):
+    """Our upkeep after the Pact of tr-r14 ia-fresh-04 row 93: the trigger on the stack, three lands and Tymna untapped."""
+    row = _when(row, "UPKEEP", row["player"])
+    row["observation"]["stack"] = [{"owner": row["player"], "name": PACT, "source_card": PACT,
+                                    "ability_text": f": At the beginning of your next upkeep, pay {FIVE}. If you don't, you lose the game."}]
+    row["legal"]["choices"] = [{"id": "p186", "name": "Culling the Weak", "action": "cast", "mana_cost": "{B}", "index": 0},
+                               {"id": "p68", "name": "Deflecting Swat", "action": "cast", "mana_cost": "{2}{R}", "index": 1}]
+    for x in _me(row)["battlefield"]:
+        x["tapped"] = False
+    return row
+
+
+def test_a_ritual_in_hand_lets_the_debt_be_made():
+    p = _pilot("Hashaton")
+    row = _row("BlueFarm", 93)                                          # three lands, Culling the Weak, Tymna to sacrifice
+    assert pact.vetoes(p.csi, _ctx(p, row)) == [] and pact.payable(_ctx(p, row), PACT)
+    bare = _row("BlueFarm", 93)
+    _me(bare)["battlefield"] = [x for x in _me(bare)["battlefield"] if x["name"] != "Tymna the Weaver"]
+    assert [v.action["choice"] for v in pact.vetoes(p.csi, _ctx(p, bare))], "no creature, no ritual"
+
+
+def test_the_ritual_is_cast_over_the_trigger_and_leaves_both_blues():
+    from commander_lab.agents.csi import resources
+    p = _pilot("Hashaton")
+    ctx = _ctx(p, _over_the_trigger(_row("BlueFarm", 93)))
+    got = pact.ritual(p.csi, ctx)
+    assert [r.action["choice"] for r in got] == ["p186"]
+    taken = {e.partition(":")[0] for e in got[0].action["mana_plan"].split(",")}
+    left = [s for s in resources.read(ctx) if s.id not in taken]
+    assert resources.pay(FIVE, left, {"B": 4}) is not None
+    assert _pilot("Hashaton").decide(_request(_over_the_trigger(_row("BlueFarm", 93)))).params["choice"] == "p186"
+
+
+def test_no_ritual_where_the_sources_pay():
+    p = _pilot("Hashaton")
+    row = _over_the_trigger(_row("BlueFarm", 93))
+    isle = next(x for x in _me(row)["battlefield"] if x["name"] == "Underground Sea")
+    _me(row)["battlefield"] += [dict(copy.deepcopy(isle), id=f"p9{i}0") for i in range(3)]
+    assert pact.ritual(p.csi, _ctx(p, row)) == []
+
+
+def test_the_ritual_is_held_for_the_debt_before_the_upkeep():
+    p = _pilot("Hashaton")
+    row = _over_the_trigger(_row("BlueFarm", 93))
+    row["step"], row["active_player"], row["observation"]["stack"] = "PRECOMBAT_MAIN", "Kinnan", []
+    ctx = _ctx(p, row)
+    ctx.memory.__dict__[pact.MEM] = ((ctx.view.turn, "Kinnan"), [FIVE])
+    assert "p186" in [v.action["choice"] for v in pact.vetoes(p.csi, ctx)]
