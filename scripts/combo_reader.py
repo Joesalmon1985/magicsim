@@ -275,7 +275,7 @@ class S:
             if n == "Mox Opal" and sum("artifact" in s.types(q["name"]) or q["name"] == "Treasure Token" for q in s.bf) < 3: continue      # metalcraft
             u = []
             out_ = a["out"]
-            if "luck counter" in a.get("note", "") and not p.get("modified"): out_ = "C"      # Gemstone Caverns: colourless unless it carries its luck counter
+            if "luck counter" in a.get("note", ""): out_ = "*" if (p.get("counters") or {}).get("luck") else "C"      # Gemstone Caverns: any colour with its luck counter, which only an opening hand gives it
             if a.get("note") == "imprinted colour" and p.get("imprint") is not None:      # Chrome Mox: only the exiled card's colours
                 col = s.cards.get(p["imprint"], {"colors": "*" if p["imprint"] else ""}).get("colors", "")      # a card we do not know: any
                 if not col: continue
@@ -323,8 +323,9 @@ class S:
             c = s.cards.get(n, {})
             if "land" not in c.get("types", []) or "creature" in c.get("types", []): continue
             if c.get("etb_tapped_after_turn") is not None and s.turn.get("round", 0) > c["etb_tapped_after_turn"]: continue
+            # a land played from the hand comes without the counter some lands may start the game with
             u = [s.fetch_unit(n)] if n in FETCH else [x for m in c.get("mana", []) if m.get("tap") and not m.get("cost") and "tapped" not in m.get("note", "")
-                                               for x in re.findall(r"\[.*?\]|.", m["out"]) if x not in "NPK"][:1]
+                                               for x in re.findall(r"\[.*?\]|.", "C" if "luck counter" in m.get("note", "") else m["out"]) if x not in "NPK"][:1]
             u = [x.strip("[]") for x in u]
             if u and (not best or (u[0] == "*", len(u[0])) > (best[0] == "*", len(best[0]))): best, name = u, n
         return name, best
@@ -466,6 +467,11 @@ class S:
             zone = [p["name"] for p in s.bf] + s.hand + s.gy
             free = any(n in zone for n in ("Lotus Petal", "Lion's Eye Diamond", "Mox Opal", "Chrome Mox"))
             return int(free or (any(n in zone for n in ("Sol Ring", "Mana Vault")) and len(s.pay_units) >= 1))
+        if name == "over_hand_size":        # what our own cleanup makes us discard, and only the mana that lasts until then
+            if s.pool or s.ritual_gy:
+                if s.line: return 0          # a spell is already paid for, perhaps with mana that lasts
+                s.pay_units = s.bf_units() + s.land_drop_unit()
+            return len(s.hand) - (s.land_drop_pick()[0] is not None) - 7
         if name == "petal_loop": return petal_loop(s)
         if name == "oracle_reachable": return int("Thassa's Oracle" not in s.exile and not has("Thassa's Oracle"))
         if name == "bargain": return sum(bool({"artifact", "enchantment"} & set(s.types(p["name"]))) or "Token" in p["name"] for p in s.bf)

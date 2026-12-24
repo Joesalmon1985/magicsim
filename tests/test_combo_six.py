@@ -20,10 +20,9 @@ LED, DACK, LEV, ORACLE = "Lion's Eye Diamond", "Dack Fayden, Helping Hand", "Lev
 HASH = "Hashaton, Scarab's Fist"
 # bench positions the reader does not see as a win: Ad Nauseam and wheels are odds; Rograkh is not cast only to be given up,
 # Phyrexian Tower's sacrifice, Jeska's Will, a tutor under Lion's Eye Diamond and Dramatic Reversal are not read;
-# the discard to hand size at our cleanup is not read (no rule can ask for eight cards in hand);
 # a position that wins only on a later turn is not a win now
 NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower", "tutor-under-led"},
-            "hashaton": {"hand-size-dack"}}
+            "hashaton": set()}
 # positions the pilot wins only on a later turn (a draw, an end step or a Saga chapter lies between): the audit judges one turn,
 # so the reader must claim no win on them
 WINS_LATER = {"rogsi": set(), "hashaton": {"one-short", "grasp-tutor", "intuition-dack", "necro-pays", "pact-two", "saga-outlet", "symmetry-diamond"}}
@@ -104,3 +103,18 @@ def test_brain_freeze_needs_the_diamond_or_the_petal():
 def test_milling_the_opponents_is_never_reported_as_certain():
     r = solve("rogsi", hand=["Underworld Breach", LED, "Brain Freeze"], exile=[ORACLE], **BREACH)
     assert r["win_this_turn"] and not r["certain"]
+
+
+HAND = [DACK, "Commandeer", "Misdirection", "Swan Song", "Toxic Deluge", "Damping Sphere", "Smothering Tithe"]
+LANDS = ["Underground Sea", "Scrubland", "Command Tower"]
+
+
+def test_the_discard_to_hand_size_needs_an_eighth_card_that_stays_and_mana_that_lasts():
+    eight = HAND + ["Mox Opal"]
+    assert "H-D5" in " ".join(solve("hashaton", hand=eight, battlefield=[HASH, *LANDS])["line"])
+    assert not solve("hashaton", hand=HAND, battlefield=[HASH, *LANDS])["win_this_turn"]                      # seven: nothing is discarded
+    assert not solve("hashaton", hand=eight, battlefield=[HASH, *LANDS[:2]])["win_this_turn"]                 # the trigger is not paid
+    assert not solve("hashaton", hand=eight, battlefield=[HASH, *LANDS], their_turn=True)["win_this_turn"]     # not our cleanup
+    assert not solve("hashaton", hand=HAND + ["Tundra"], battlefield=[HASH, *LANDS[:2]])["win_this_turn"]      # the land that pays leaves the hand
+    assert not solve("hashaton", hand=HAND + ["Dark Ritual"], battlefield=[HASH, *LANDS[:2]])["win_this_turn"]  # a ritual's mana is gone by then
+    assert solve("hashaton", hand=HAND + ["Dark Ritual"], battlefield=[HASH, *LANDS])["win_this_turn"]          # held, it is a card like another

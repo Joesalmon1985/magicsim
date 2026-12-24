@@ -377,6 +377,19 @@ def test_removal_of_a_card_outside_the_line_leaves_the_miss():
     assert len(found) == 1 and wa.classify([cast], 3, cast, False, ["cast Basalt Monolith"], found)[0] != "stopped"
 
 
+def test_a_countered_ability_is_a_stop_although_the_engine_does_not_name_it():
+    """tr-r16-ia-seen-02, round 5: Trickbind on Sisay's search, target "Ability"."""
+    search = dict(owner="me", name="Sisay, Weatherlight Captain", ability_text="{W}{U}{B}{R}{G}: Search your library for a legend")
+    bind = dict(owner="them", name="Trickbind", targets=[dict(name="Ability", id="p416")])
+    on = ["Sisay, Weatherlight Captain"]
+    assert [(e["card"], e["stopper"]) for e in stops(logged(0, [search], on), logged(1, [bind, search], on), logged(2, board=on))] == [
+        ("Sisay, Weatherlight Captain", "Trickbind")]
+    assert stops(logged(0, [bind, search], on), logged(1, [search], on), logged(2, board=on)) == []          # the Trickbind was stopped
+    assert stops(logged(0, [bind, OURS], on), logged(1, [OURS], on), logged(2, board=on)) == []              # it was aimed at no spell of ours
+    theirs = dict(search, owner="other")
+    assert stops(logged(0, [bind, theirs, search], on), logged(1, board=on)) == []                           # whose ability it met is not known
+
+
 def test_silence_stops_only_on_our_own_turn():
     silence = dict(owner="them", name="Silence", targets=[])
     assert [e["kind"] for e in stops(logged(0, [silence]), logged(1))] == ["lock"]
@@ -388,3 +401,16 @@ def test_a_stopped_win_does_not_lower_conversion():
                                instant_only=False, failure=failure)
     d = wa.build_summary([dict(seats=[dict(deck="kinnan", won=False, records=[rec("stopped"), rec("recognition")])])])["kinnan"]
     assert (d["certain_available"], d["failures"]["stopped"]["certain"], d["failures"]["recognition"]["certain"]) == (1, 1, 1)
+
+
+@pytest.mark.parametrize("deck", ["rogsi", "bluefarm", "sisay", "kinnan", "rogthras", "hashaton"])
+def test_gemstone_caverns_makes_colours_only_with_its_luck_counter(deck):
+    """tr-r16-gf-seen-04, RogSi round 3: a win was called certain on a Caverns played from the hand for blue."""
+    seat = lambda **kw: dict(dict(name="me", life=40, hand=[], battlefield=[], graveyard=[], exile=[], pool={}, library=90), **kw)
+    turn = dict(mine=True, phase="main1", land_drop=True)
+    cave = lambda **kw: dict(name="Gemstone Caverns", tapped=False, sick=False, **kw)
+    units = lambda **kw: cr.S(cat(deck), seat(**kw), [], turn).pay_units
+    assert units(hand=["Gemstone Caverns"]) == ["C"]
+    assert units(battlefield=[cave(counters=None)]) == ["C"]
+    assert units(battlefield=[cave(counters={"luck": 1})]) == ["*"]
+    assert units(hand=["Gemstone Caverns", "Command Tower"])[0] != "C"          # the better land is played

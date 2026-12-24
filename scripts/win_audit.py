@@ -171,6 +171,7 @@ class Stops:
         stack = obs.get("stack") or []
         board = {p["name"] for b in obs.get("board") or [] if b.get("is_you") for p in b.get("battlefield") or []}
         ours = {x.get("name"): "ability" if x.get("ability_text") else "spell" for x in stack if x.get("owner") == s.me}
+        only_ours = not any(x.get("ability_text") and x.get("owner") != s.me for x in stack)
         theirs = {(x.get("owner"), x.get("name")) for x in stack if x.get("owner") and x.get("owner") != s.me}
         for key in [k for k in s.open if k[:2] not in theirs]:
             e = s.open.pop(key)
@@ -182,7 +183,8 @@ class Stops:
             for t in x.get("targets") or []:
                 t = str(t.get("name") or "")
                 is_ = lambda n: t == n or t.startswith(f"{n} (")
-                hit += [(n, k) for n, k in ours.items() if is_(n)]
+                # the engine calls an ability on the stack "Ability" (Trickbind's target): with none but ours there, the one that goes was it
+                hit += [(n, k) for n, k in ours.items() if is_(n) or t == "Ability" and k == "ability" and only_ours]
                 if t.endswith(f"({s.me}'s)"): hit += [(n, "permanent") for n in board if n not in ours and is_(n)]
             if card in LOCK_SPELLS and not x.get("ability_text") and row.get("active_player") == s.me: hit.append((card, "lock"))
             for victim, kind in hit:

@@ -1676,6 +1676,35 @@
    "notes": ""
   },
   {
+   "id": "H-D5",
+   "kind": "finisher",
+   "name": "The discard to hand size discards Dack",
+   "req": [
+    "inplay_or_castable:Hashaton, Scarab's Fist",
+    "hand:Dack Fayden, Helping Hand",
+    "num:over_hand_size>=1",
+    "lib:Leveler",
+    "lib:Thassa's Oracle",
+    "num:opponents>=2",
+    [
+     "!lib:Grand Abolisher",
+     "num:opponents>=3"
+    ]
+   ],
+   "pay": "{2}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "no_enter_triggers",
+    "no_creatures_from_zones"
+   ],
+   "proof": "XMage win: bench position hand-size-dack",
+   "notes": "Our own cleanup step with more than seven cards in hand; the trigger is paid there, from permanents only: mana made earlier in the turn is gone."
+  },
+  {
    "id": "H-R1",
    "kind": "finisher",
    "name": "Reanimate Dack",

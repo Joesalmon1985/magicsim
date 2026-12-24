@@ -73,6 +73,7 @@ Position evidence is separate: `<deck>.md` holds step-by-step lines with the poo
 ## Notes added with the win audit (scripts/combo_reader.py, scripts/win_audit.py)
 
 - The reader is `scripts/combo_reader.py`; it merges the two earlier readers (check_board.py and check_rt_bf.py). All numbers either one used are now in `S.num`
+  (`over_hand_size`: the cards our own cleanup makes us discard, with only the mana that lasts until then left to pay)
   (squirrels, reducer, blue_lands, cradle*, sg_runs_*, arbor_yield, fodder, blue_devotion, loop_artifact, petal_loop, oracle_reachable, bargain, wheel_damage, life_sum, ...),
   and the `gy:` condition (cards in the graveyard) works in every catalogue.
 - A card may carry `etb_tapped_after_turn: N` (Starting Town): it enters untapped only up to round N.
