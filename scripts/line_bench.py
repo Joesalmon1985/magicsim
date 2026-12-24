@@ -46,6 +46,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from train_round import AGENT  # noqa: E402
 from goldfish_gate import PILOT as GATE_PILOT, _loss, own_turns  # noqa: E402
 
 PILOT = dict(GATE_PILOT, rogsi="RogSi", hashaton="Hashaton")
@@ -53,9 +54,12 @@ PILOT = dict(GATE_PILOT, rogsi="RogSi", hashaton="Hashaton")
 PY = sys.executable
 MAX_SHARDS = 4
 PORT_BASE = 18600            # clear of the goldfish gate (17600+) and the lab default (17171)
-AGENT = {"bluefarm": "configs/agents/csi-001.toml", "rogsi": "configs/agents/csi-001-goldfish.toml",
-         "hashaton": "configs/agents/csi-001-basic-goldfish.toml"}
 SEAT_ORDER = ("bluefarm", "kinnan", "sisay", "rogthras", "rogsi", "hashaton")
+
+
+def agent_of(deck: str, interactive: bool = False) -> str:
+    """The agent config the training rounds give the deck (train_round.AGENT), for goldfish games or for interactive ones."""
+    return AGENT["ia" if interactive else "gf", PILOT[deck]]
 
 
 def deck_file(deck: str) -> Path:
@@ -420,7 +424,8 @@ def main() -> None:
     ap.add_argument("--only", help="comma-separated scenario id substrings or line ids")
     ap.add_argument("--dir", help="folder of scenario files relative to the repository (default scenarios/<deck>)")
     ap.add_argument("--shards", type=int, default=4)
-    ap.add_argument("--agent-config", help="the pilot's agent config (default: the deck's current pilot)")
+    ap.add_argument("--agent-config", help="the pilot's agent config (default: the one the training rounds use)")
+    ap.add_argument("--interactive", action="store_true", help="the rounds' interactive config of the deck instead of the goldfish one")
     ap.add_argument("--recording", default="full", choices=("full", "training", "benchmark", "minimal"))
     ap.add_argument("--summary-only", action="store_true")
     ap.add_argument("--port-base", type=int, default=PORT_BASE,
@@ -435,8 +440,8 @@ def main() -> None:
         scenarios = load_scenarios(args.deck, args.only, args.dir)
         scenarios = playable(scenarios, args.deck)
         assert scenarios, "no scenarios selected"
-        run(args.deck, args.label, scenarios, args.shards, args.agent_config or AGENT.get(args.deck,
-            "configs/agents/cca-001.toml"), args.recording, args.port_base, args.interactions, args.max_decisions, args.seed)
+        run(args.deck, args.label, scenarios, args.shards, args.agent_config or agent_of(args.deck, args.interactive),
+            args.recording, args.port_base, args.interactions, args.max_decisions, args.seed)
     res = summarise(args.deck, args.label)
     text = table(res)
     (ROOT / "runs" / f"bench-{args.label}.md").write_text(text + "\n", encoding="utf-8")

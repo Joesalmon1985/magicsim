@@ -74,3 +74,10 @@ def test_a_small_library_exiles_the_rest_of_the_deck():
     pos = line_bench._small_library({"hand": ["Thassa's Oracle"], "library_size": 3}, "bluefarm")
     assert len(pos["exile"]) == 98 - 1 - 3 and "Thassa's Oracle" not in pos["exile"]
     assert "exile" not in line_bench._small_library({"library_size": 80}, "bluefarm")
+
+
+def test_every_deck_is_benched_with_the_pilot_of_the_rounds():
+    import train_round
+    for deck, seat in line_bench.PILOT.items():
+        assert line_bench.agent_of(deck) == train_round.AGENT["gf", seat] and line_bench.agent_of(deck, True) == train_round.AGENT["ia", seat]
+        assert "csi-001" in line_bench.agent_of(deck)
