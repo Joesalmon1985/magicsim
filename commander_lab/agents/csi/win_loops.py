@@ -36,6 +36,7 @@ from . import resources as R
 from . import work
 
 ORDER = "BUGRWC"                # the engine's order of colours within one mana when any may be spent (Cauldron)
+_cost = lru_cache(maxsize=4096)(R.parse)
 LIFE_FLOOR = 3                  # our life stays above this through painful taps
 MAX_STEPS = 2500
 MANA_TAP = "mana:"              # the bridge's name for floating a permanent's mana at priority
@@ -173,7 +174,7 @@ def _does(rules: tuple) -> SimpleNamespace:
 
 @lru_cache(maxsize=4096)
 def _parse(cost: str) -> R.Cost:
-    return R.parse(cost)
+    return _cost(cost)
 
 
 def face(pos: Any, p: Any) -> SimpleNamespace:
@@ -537,7 +538,7 @@ class Sim:
         out: Counter = Counter()
         if o is not None:
             n = self.uses(o)
-            for p in R.parse(o.cost).pips:
+            for p in _cost(o.cost).pips:
                 out[min(p)] += n
         for m in self.missing():
             if not (self.b.wild and m.creature):
@@ -700,7 +701,7 @@ class Sim:
                 if self.lib_size < 1:
                     return False
                 who.append(self.b.pos.name)
-        got = self.cover(R.parse(o.cost), i in self.b.creatures, res, avoid=i)
+        got = self.cover(_cost(o.cost), i in self.b.creatures, res, avoid=i)
         if got is None:
             return False
         sig = self.sig(got)
@@ -781,7 +782,7 @@ class Sim:
             return False
         if t.mode == "transmute" and not pos.main:
             return False
-        cost = R.parse(t.cost if t.mode == "transmute" else W.cost_of(pos, name), x)
+        cost = _cost(t.cost if t.mode == "transmute" else W.cost_of(pos, name), x)
         got = self.cover(cost, False, res)
         if got is None:
             return False
@@ -845,7 +846,7 @@ class Sim:
                 if self.land_drop:
                     out.append((0, n, Piece(role, "land", n, R.Cost())))
             elif W.castable_now(pos, n):
-                cost = R.parse(W.cost_of(pos, n))
+                cost = _cost(W.cost_of(pos, n))
                 out.append((cost.total, n, Piece(role, "cast", n, cost)))
         if self.b.search is not None:
             for n in sorted(self.lib):
@@ -868,9 +869,11 @@ class Sim:
 
     def outlet(self) -> tuple:
         """(permanent id or '', the outlet) the kill uses: the one in play, or the one we can put there."""
-        got = sorted((x for x in self.b.outlets if bool(x[1].damage) == self.damage), key=lambda x: R.parse(x[1].cost).total)
-        if got:
-            return got[0]
+        key = ("outlet", self.damage)               # asked at every step of the engine
+        if key not in self.b.memo:
+            self.b.memo[key] = min((x for x in self.b.outlets if bool(x[1].damage) == self.damage), key=lambda x: _cost(x[1].cost).total, default=None)
+        if self.b.memo[key] is not None:
+            return self.b.memo[key]
         p = self.find("outlet")
         if p is None or (not self.damage and self.b.pos.hate.no_draw):
             return "", None
@@ -903,7 +906,7 @@ class Sim:
         i, o = self.outlet()
         if o is None:
             return 10 ** 6
-        n, each = self.uses(o), R.parse(o.cost).total
+        n, each = self.uses(o), _cost(o.cost).total
         if not o.tap and self.b.tribute:
             return each + sum(m.cost.total for m in self.missing())
         got = n * each + sum(m.cost.total for m in self.missing())
@@ -1011,7 +1014,7 @@ class Sim:
                         try_(lambda q, n=n: q.get(Piece("mana", "land", n, R.Cost()), res))
                 elif int(c.get("mana_value") or 0) <= 1 and "Artifact" in types and W.castable_now(self.b.pos, n) and \
                         any(a.tap and a.effect.lower().startswith("add ") for a in M.abilities(c.get("rules"))):
-                    try_(lambda q, n=n: q.get(Piece("mana", "cast", n, R.parse(W.cost_of(self.b.pos, n))), res))
+                    try_(lambda q, n=n: q.get(Piece("mana", "cast", n, _cost(W.cost_of(self.b.pos, n))), res))
         lacks = self.lacks()
         done: set = set()
         if self.b.search is not None and not self.b.engines and self.b.tappers:
@@ -1074,7 +1077,7 @@ class Sim:
             if s.painful(i, o) and s.enrich(res):
                 continue
             if not o.tap or i not in s.tapped:
-                if not s.use(i, o, res) and not s.colour(R.parse(o.cost), res, i):
+                if not s.use(i, o, res) and not s.colour(_cost(o.cost), res, i):
                     return None
             elif pair is None or not s.blink(pair[0], pair[1], i, res):
                 return None
@@ -1117,7 +1120,7 @@ class Sim:
         """The colours of the uses still to come cost more life than we have: every tap of a painful land is one
         (tr-r15b ia-fresh-02: Starting Town was to give the {B}{R} of 26 activations at 32 life)."""
         each = 0
-        for p in R.parse(o.cost).pips:
+        for p in _cost(o.cost).pips:
             free = any(t.src.life == 0 and any(p & u for u in t.src.units) and t.id not in self.sick for t in self.b.tappers)
             each += 0 if free else min((s.life for s in self.b.ones if s.colours & p and not s.sac and s.entry not in ("crew", "grave") and s.group != i
                                         and s.group not in self.sick), default=0)
