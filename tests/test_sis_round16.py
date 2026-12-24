@@ -1,0 +1,61 @@
+"""Sisay and the shared payments after round 16 (tests/fixtures/sis-round16-rows.json): the rock counted with its own mana, an undone cast paid
+another way, a planeswalker known as used, the commander before a tutor that can wait. Each with its near miss."""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from commander_lab.agents.csi import payment
+from tests.test_pay_legal_mana import _agent, _decide, _me
+from tests.test_sisay_r11_chains import ask, pilot
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "sis-round16-rows.json").read_text(encoding="utf-8"))
+
+
+def _asks(key, change=None, agent=None):
+    row = copy.deepcopy(ROWS[key])
+    if change:
+        change(row)
+    return ask(row, agent or pilot(row)) if row["player"] == "Sisay" else _decide(agent or _agent(row), row)
+
+
+def _source(key, pid):
+    return next(p["name"] for p in _me(ROWS[key])["battlefield"] if p["id"] == pid.split(":")[0])
+
+
+@pytest.mark.parametrize("key,pays", [("vault-fresh", "Underground Sea"), ("vault-seen", "Mount Doom")])
+def test_a_rock_leaves_the_commander_castable_with_its_own_mana(key, pays):
+    """Mana Vault was paid by the one white source, and Sisay's {2}{W} waited a turn."""
+    got = _asks(key).params
+    assert got["choice"] == ROWS[key]["decision"]["choice"] and _source(key, got["mana_plan"]) == pays
+
+
+def _plains(row):
+    _me(row)["battlefield"].append({"name": "Plains", "id": "p997", "tapped": False, "types": ["Land"], "rules": ["{T}: Add {W}."]})
+
+
+def _context(monkeypatch, key, change=None):
+    """(context, action) as the shared payments see the decision."""
+    seen = []
+    was = payment.repair
+    monkeypatch.setattr(payment, "repair", lambda ctx, st, action, plan: seen.append((ctx, dict(action))) or was(ctx, st, action, plan))
+    _asks(key, change)
+    return seen[-1]
+
+
+def test_only_a_rock_that_enters_untapped_brings_mana(monkeypatch):
+    ctx, _action = _context(monkeypatch, "vault-seen")
+    assert sum(len(s.units) for s in payment.its_own_mana(ctx, "Mana Vault")) == 3
+    assert not payment.its_own_mana(ctx, "Demonic Tutor")
+    vault = dict(payment._card(ctx, "Mana Vault"))
+    monkeypatch.setattr(payment, "_card", lambda _c, _n: vault | {"rules": ["{this} enters tapped."] + list(vault["rules"])})
+    assert not payment.its_own_mana(ctx, "Mana Vault")
+
+
+def test_a_two_coloured_land_pays_the_seal_and_the_vault_stays():
+    """Imperial Seal {B}: sent without a plan it tapped Mana Vault too, and Ad Nauseam was not castable the turn after."""
+    got = _asks("seal").params
+    assert got["choice"] == "p14" and "Mana Vault" not in {_source("seal", e) for e in got["mana_plan"].split(",")}

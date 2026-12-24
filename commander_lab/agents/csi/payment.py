@@ -479,6 +479,19 @@ def wins_now(ctx: Any) -> bool:
         bool(getattr(getattr(base, "win_now", None), "won", None))
 
 
+def its_own_mana(ctx: Any, name: str) -> list:
+    """What the artifact being cast makes as soon as it lies there: Mana Vault's {C}{C}{C} for the {1} it costs."""
+    from . import resources
+    from ..generalist.view import build_perm
+    card = _card(ctx, name)
+    rules = [str(r) for r in card.get("rules") or []]
+    if "Artifact" not in (card.get("types") or []) or "Creature" in (card.get("types") or []) or not resources.mana_lines(rules) or \
+            any(re.search(r"\{this\} enters tapped", r, re.I) for r in rules):
+        return []
+    p = build_perm({"id": "~cast", "name": name, "tapped": False, "types": card["types"], "rules": rules}, ctx.view.me.name, ctx.catalogue, [])
+    return [s for s in resources.perm_sources(ctx, p) if s.crew is None]
+
+
 def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` for a spell or an ability, replaced when it taps what a card we hold needs and another exact payment does not.
 
@@ -489,7 +502,10 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     Island, and Silence was stranded). The new payment costs no life, sacrifice or permanent that stays tapped that the old one
     did not. A line's own payment (its plan, or a committed set-up's step) changes only for a named answer, and only when the
     line loses nothing: its later steps, our other cards and the abilities in play stay as payable as they were, and the same sources
-    ask for a colour. A win this turn is never touched. With {X} the plan's own X stands."""
+    ask for a colour. A win this turn is never touched. With {X} the plan's own X stands.
+
+    An artifact that makes mana is counted with what it makes, and then our commander comes before the other cards: Mana Vault paid by
+    Taiga and not by the one white source casts Sisay in the same turn (tr-r16 gf-fresh-05 row 10, gf-seen-02 row 14)."""
     from collections import Counter
 
     from . import resources
@@ -540,6 +556,8 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
         return plan                                     # what the engine takes besides is not known
     if any(s.cost.total for s in taps) and (own or act is not None or c.x):
         return plan
+    makes = its_own_mana(ctx, name) if act is None and not own and ctx.catalogue is not None else []
+    have = have + makes
 
     # what must stay payable: (key, sources that may pay it, cost, whether the mana may float now)
     fits = []
@@ -547,9 +565,13 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
         k = answer_cost(ctx, n)
         if k and not parse_cost(k).x and not parse_cost(k).phyrexian:
             fits.append((legal_sources(ctx, _card(ctx, n), have), resources.parse(k), Counter()))
-    first = len(fits)
+    first = answers = len(fits)
     if not (own or act is not None or c.x) or first:
-        fits += [(legal_sources(ctx, card, have), resources.parse(k), pool) for card, k in wanted(ctx, name) if card.get("name") not in named]
+        others = [(card, k) for card, k in wanted(ctx, name) if card.get("name") not in named]
+        if makes:
+            others.sort(key=lambda t: t[0].get("name") not in (me.commanders or []))
+            first += sum(card.get("name") in (me.commanders or []) for card, _k in others)      # no other card is worth as much
+        fits += [(legal_sources(ctx, card, have), resources.parse(k), pool) for card, k in others]
     if own:
         later = line_costs(ctx)
         if later is None:
@@ -562,7 +584,7 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
                     fits.append(([s for s in have if not s.spend or s.spend == "creature_ability" and p.is_creature], resources.parse(k), pool))
     spent = {str(payer.id)} if act is not None and re.search(r"\{T\}", text.split(":", 1)[0]) else set()
     ways = [i for i, (srcs, k, float_) in enumerate(fits) if resources.pay(k, [s for s in srcs if s.id not in spent], float_) is not None]
-    first = sum(i < first for i in ways)
+    first, answers = sum(i < first for i in ways), sum(i < answers for i in ways)
     fits = [fits[i] for i in ways]
     if not fits or (own or act is not None or c.x) and not first:
         return plan
@@ -588,8 +610,17 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     # what no named answer may spend (Shang-Chi's mana) pays first
     useless = [s.key for s in legal if first and not any(s.id == t.id for srcs, _k, _f in fits[:first] for t in srcs)]
 
-    def pay(keep: list) -> Any:
-        return resources.pay(price_of, legal, pool, keep=keep, ability=act is not None, creature_ability=creature, prefer=useless)
+    def pay(keep: list[int]) -> Any:
+        """A payment that leaves these payable."""
+        def go(srcs: list, costs: list) -> Any:
+            return resources.pay(price_of, srcs, pool, keep=costs, ability=act is not None, creature_ability=creature, prefer=useless)
+        if not makes or not keep:
+            return go(legal, [fits[j][1] for j in keep])
+        for out in ((), *dict.fromkeys(s.id for s in legal)):       # what is kept may need mana that this payment brings: one source is spared at a time
+            p = go([s for s in legal if s.id != out], [])
+            if p is not None and set(keep) <= set(kept({s.id for s, _c in p.taps}, Counter(colour[w] for w in p.words))):
+                return p
+        return None
 
     asks = [s.entry for s in taps if s.prompt]
     if own:
@@ -610,8 +641,11 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     for i in dict.fromkeys(order):
         if i in held:
             continue
-        p = pay([fits[j][1] for j in [*held, i]])
-        if p is None or not p.explicit or any(a > b for a, b in zip(price([s for s, _c in p.taps]), price(taps))):
+        p = pay([*held, i])
+        if p is None or not p.explicit:
+            continue
+        dear = [a > b for a, b in zip(price([s for s, _c in p.taps]), price(taps))]
+        if any(dear[1:]) or dear[0] and not answers <= i < first:       # a life for our commander a turn sooner
             continue
         now = {s.id for s, _c in p.taps}, Counter(colour[w] for w in p.words)
         got = kept(*now)
