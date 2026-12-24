@@ -159,3 +159,11 @@ def test_an_older_board_keeps_its_table():
     import line_bench as lb
     text = (ROOT / "configs/cedh/goldfish-kinnan.toml").read_text(encoding="utf-8")
     assert lb.seat_table(text, "kinnan", [{"position": {"Kinnan": {}, "Sisay": {}}}], ()) == text
+
+
+@pytest.mark.parametrize(("line", "what"), [
+    (r"C:\x\.venv\Scripts\python.exe -m commander_lab play --config a.toml", "a person's game"),
+    (r'"C:\x\python.exe" scripts\race.py --deck kinnan', "a person's game"), ("python scripts/train_round.py tr-r19", "a round"),
+    ("python -m pytest -q tests/test_hash_race.py tests/test_train_round.py", ""), ("python -m commander_lab sim --games 1", "")])
+def test_what_keeps_the_engine_from_being_started(line, what):
+    assert S.of_games(line) == what

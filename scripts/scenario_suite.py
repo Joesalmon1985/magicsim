@@ -18,6 +18,7 @@ import copy
 import fnmatch
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -175,17 +176,21 @@ def run_rows(cases: list[dict]) -> dict[str, tuple[str, str]]:
     return out
 
 
+def of_games(command: str) -> str:
+    """What this command line plays, '' when nothing: the program itself, not a test file whose name ends the same way (test_..._race.py)."""
+    for what, words in (("a person's game", r"commander_lab\s+play|race\.py"), ("a round", r"train_round\.py")):
+        if re.search(rf"(?:^|[\s\"'\\/])(?:{words})(?=$|[\s\"'])", command):
+            return what
+    return ""
+
+
 def busy() -> str:
     """Why no engine game may be started now, '' when it may."""
     if os.name != "nt":
         return ""
     cmd = "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | ForEach-Object { $_.CommandLine }"
     lines = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True).stdout.splitlines()
-    for ln in lines:
-        for what, words in (("a person's game", ("commander_lab play", "race.py")), ("a round", ("train_round.py",))):
-            if any(w in ln for w in words):
-                return f"{what} is running"
-    return ""
+    return next((f"{what} is running" for what in map(of_games, lines) if what), "")
 
 
 def bench_key(c: dict) -> tuple:
