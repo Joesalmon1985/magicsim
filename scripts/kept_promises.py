@@ -15,10 +15,12 @@ from pathlib import Path
 
 SAYS = re.compile(r"wins this turn|verified win(?! next| \()|verified win \([^)]*\): plan step|committed win", re.I)
 NOT = re.compile(r"not a verified win|no verified win", re.I)
+# "Orim's Chant: RogSi wins this turn with ...": a remark about the player named before the verb, which our own words never do
+OTHER = re.compile(r"\b[A-Z][\w'-]* wins this turn")
 
 
 def promised(rationale: str) -> bool:
-    return bool(SAYS.search(NOT.sub("", rationale or "")))
+    return bool(SAYS.search(OTHER.sub("", NOT.sub("", rationale or ""))))
 
 
 def seat_turns(rows: list[dict]) -> dict[int, tuple[int, int, str]]:
