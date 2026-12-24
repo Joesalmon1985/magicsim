@@ -8,6 +8,10 @@ The question there: is the best card it finds, drawn now, worth more this turn t
 both main phases to the card model, each with its best first play: this hand with all its mana, and the hand with the found card and what is
 left. A win this turn that needs the mana goes first. The card model is Blue Farm's and RogSi's; Sisay's plans weigh it themselves
 (sisay_dev._upkeep_veto), and Hashaton's say what the search is for (hashaton_dev), without weighing the mana.
+
+``waits`` holds for every deck: being asked in our upkeep is no reason to cast the rest there. A search to the hand finds the same card in the
+main phase, after the draw and the land (v8-live, up-sisay: Eladamri's Call in the upkeep took the mana the Bloom Tender just found
+could have been cast with), and a second search to the top would be shuffled away by the first.
 """
 from __future__ import annotations
 
@@ -20,6 +24,7 @@ from .model import (AState, actions, apply, card_cost, card_types, never_drawn, 
 
 TAGS = re.compile(r"<[^>]+>")
 TO_TOP = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? then shuffle and put that card on top", re.I)
+TO_HAND = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? into your hand", re.I)
 LOSS = re.compile(r"you lose (\d+) life", re.I)
 MARGIN = 1.0                    # smaller differences are the card model's noise (csi_progress_margin)
 NAMES, FULL, PLAYS = 24, 3, 4   # cards looked at for this turn alone; of those, in full; first plays tried in each main phase
@@ -88,6 +93,28 @@ def compare(V: Any, s: AState, name: str, cat: Any) -> tuple[Any, Any, str] | No
     return _best(V, now, cat, rel), best, found
 
 
+def waits(player: Any, ctx: Any) -> list[Recommendation]:
+    """In our upkeep: a search to the hand, and a search to the top over one of ours on the stack, wait. Not while an opponent's object is there."""
+    view = ctx.view
+    if ctx.kind != "priority" or not view.my_turn or str(view.step or "") != "UPKEEP" or getattr(player, "csi", None) is None:
+        return []
+    stack, me, out = list(getattr(view, "stack", None) or []), getattr(view.me, "name", None), []
+    if any((it.get("controller") or it.get("owner")) not in (None, me) for it in stack):
+        return []
+    under = next((str(it.get("name")) for it in stack if to_top((ctx.catalogue.get(str(it.get("name"))) or {}).get("rules"))), None)
+    for c in ctx.choices:
+        name = str(c.get("name") or "")
+        rules = (ctx.catalogue.get(name) or {}).get("rules")
+        if c.get("action") != "cast":
+            continue
+        if to_top(rules):
+            if under:
+                out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {under} would shuffle away what {name} finds", csi_level=4))
+        elif any(TO_HAND.search(TAGS.sub("", str(x))) for x in rules or []):
+            out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {name} waits for the main phase, after the draw and the land", csi_level=4))
+    return out
+
+
 def advise(player: Any, ctx: Any) -> list[Recommendation]:
     view, csi = ctx.view, getattr(ctx, "csi", None)
     if ctx.kind != "priority" or not view.my_turn or str(view.step or "") != "UPKEEP" or csi is None or getattr(player, "deck", None) not in MODELLED:
@@ -125,4 +152,4 @@ def _mean(ctx: Any, name: str, card: str) -> None:
     ctx.memory.__dict__.setdefault("csi_tutor_for", {})[name] = (_pick_position(ctx, name), card)
 
 
-__all__ = ["advise", "compare", "held", "to_top"]
+__all__ = ["advise", "compare", "held", "to_top", "waits"]

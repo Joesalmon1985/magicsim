@@ -173,4 +173,5 @@ def card_use_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[
         out += rain_vetoes(player, ctx, recs)
         out += channel_vetoes(player, ctx, recs)
         out += upkeep_tutor.advise(player, ctx)
+        out += upkeep_tutor.waits(player, ctx)
     return out

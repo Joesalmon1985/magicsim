@@ -66,3 +66,16 @@ def test_nothing_is_said_when_the_life_or_the_mana_is_not_there():
 
 def test_the_pilot_asks_it():
     assert card_use.upkeep_tutor is U
+
+
+def waiting(name, stack=(), step="UPKEEP"):
+    ctx = SimpleNamespace(kind="priority", view=SimpleNamespace(my_turn=True, step=step, me=SimpleNamespace(name="Me"), stack=list(stack)),
+                          catalogue=CAT, choices=[{"id": "p1", "name": name, "action": "cast"}])
+    return U.waits(SimpleNamespace(deck="sisay", csi=SimpleNamespace(rec=lambda a, s, why, **f: (s, why))), ctx)
+
+
+def test_the_rest_waits_for_the_main_phase():
+    ours, theirs = {"name": "Vampiric Tutor", "controller": "Me"}, {"name": "Thassa's Oracle", "controller": "You"}
+    assert "after the draw" in waiting("Demonic Tutor", [ours])[0][1] and waiting("Demonic Tutor", step="PRECOMBAT_MAIN") == []
+    assert "shuffle away" in waiting("Worldly Tutor", [ours])[0][1] and waiting("Worldly Tutor") == []
+    assert waiting("Demonic Tutor", [theirs]) == [] and waiting("Brainstorm", [ours]) == []
