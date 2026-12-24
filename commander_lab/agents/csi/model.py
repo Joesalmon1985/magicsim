@@ -149,6 +149,7 @@ class AState:
     library_gone: bool = False        # a partner resolved: the library is exiled
     devotion: int = 0                 # blue devotion from permanents already on the battlefield
     noncreature_left: int = 99        # noncreature spells we may still cast this turn (Deafening Silence: one a turn)
+    cavern: str = ""                  # the creature type our Cavern of Souls names; "" when it names none yet
     dearer: tuple = ()                # what permanents in play add to our spells' costs (spelltax.Tax); () when nothing does
     noncreature_mv_cap: int = 99      # highest mana value our noncreature spells may have (an opposing Lavinia, Azorius
                                       # Renegade: our land count); read by the Kinnan win check (kinnan.check_win)
@@ -200,7 +201,7 @@ class AState:
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
             + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ()) \
-            + ((self.dearer, self.storm) if self.dearer else ())
+            + ((self.dearer, self.storm) if self.dearer else ()) + ((self.cavern,) if self.cavern else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -981,7 +982,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return None
     if s.noncreature_mv_cap < 99 and not s.deck and cost.total == 0:
         return None                   # Lavinia counters a spell no mana was spent on
-    s2 = pay(s, taxed(s, cost, "Creature" in card_types(a.card, catalogue)), prefer=cast_preference(s, a, catalogue))
+    s2 = pay_typed(s, taxed(s, cost, "Creature" in card_types(a.card, catalogue)), kinds_of(s, a.card, catalogue), prefer=cast_preference(s, a, catalogue))
     if s2 is None:
         return None
     if k is not None and k.params.get("sacrifice") == "creature":
@@ -996,6 +997,24 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         s2 = replace(turbo.crack(replace(s2, hand=tuple(rest)), a.extra[1], catalogue), hand=(a.card,))
         a = replace(a, extra=())
     return _resolve_cast(s2, a, catalogue, trail)
+
+
+CAVERN = "Cavern of Souls"
+
+
+def kinds_of(s: AState, name: str, catalogue: Any) -> tuple:
+    """The creature types of a spell, asked only while a Cavern of ours names one."""
+    return tuple(((catalogue.get(name) if catalogue is not None else None) or {}).get("subtypes") or ()) if s.cavern else ()
+
+
+def pay_typed(s: AState, cost: Cost, kinds: Any, **how: Any) -> AState | None:
+    """``pay`` for a creature spell of these types: Cavern of Souls makes any colour for the type it names, {C} for all else."""
+    if s.cavern not in kinds or not any(x.name == CAVERN for x in s.sources):
+        return pay(s, cost, **how)
+    paid = pay(replace(s, sources=tuple(_dc_replace(x, colours="WUBRG") if x.name == CAVERN else x for x in s.sources)), cost, **how)
+    return None if paid is None else replace(
+        paid, sources=tuple(_dc_replace(x, colours="C") if x.name == CAVERN else x for x in paid.sources),
+        tapped=tuple(_dc_replace(x, colours="C") if x.name == CAVERN else x for x in paid.tapped))
 
 
 def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> AState | None:
@@ -1726,7 +1745,7 @@ VAULT = "Mana Vault"
 
 def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
     """A commander cast from the command zone (Tymna, Kraum): paid now, on the battlefield as a creature. Cavern of
-    Souls makes any colour for Tymna, a Human (the staple names Human; lel-dev40a g02: Command Tower and Cavern were
+    Souls makes any colour for Tymna, a Human Cleric, unless it names another type (the staple names Human; lel-dev40a g02: Command Tower and Cavern were
     Tymna's W and B, and the model counted Cavern as {C} only)."""
     vault = [x for x in s.sources if x.name == VAULT]
     if vault and not s.deck:
@@ -1735,16 +1754,9 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
         out = cast_from_command(replace(s, sources=tuple(x for x in s.sources if x.name != VAULT)), name, cost)
         if out is not None:
             return replace(out, sources=out.sources + tuple(vault))
-    cavern = "Cavern of Souls"
-    human = name == TYMNA and any(x.name == cavern for x in s.sources)
-    if human:
-        s = replace(s, sources=tuple(_dc_replace(x, colours="WUBRG") if x.name == cavern else x for x in s.sources))
-    paid = pay(s, taxed(s, parse(cost), True))
+    paid = pay_typed(s, taxed(s, parse(cost), True), ("", "Human", "Cleric") if name == TYMNA else ())
     if paid is None:
         return None
-    if human:
-        paid = replace(paid, sources=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.sources),
-                       tapped=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.tapped))
     out = replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1, storm=paid.storm + bool(paid.dearer),
                   command=tuple(x for x in paid.command if x[0] != name))
     return kn.check_win_cached(out, None) if out.deck == "kinnan" else out

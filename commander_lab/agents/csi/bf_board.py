@@ -12,7 +12,7 @@ from typing import Any
 from ..generalist.core import Context, Recommendation, choice_key
 from .bf_model import actions, apply
 from .knowledge import knowledge
-from .model import AState, ORACLE, Src, TYMNA, card_cost, card_types, colours_of, next_turn, parse, pay
+from .model import CAVERN, AState, ORACLE, Src, TYMNA, card_cost, card_types, colours_of, next_turn, parse, pay
 from .planner import colour_fit
 
 BODY = "a body for Tymna:"                 # goldfish.goldfish_vetoes keeps a cast that says so
@@ -208,4 +208,26 @@ def tutor_land(spec: Any, ctx: Context, s: AState, scored: list) -> list[Recomme
                      csi_level=5)]
 
 
-__all__ = ["BODY", "tutor_land", "bodies", "spread", "tymna_soon"]
+def names_type(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Cavern of Souls names a type as it enters: Thassa's Oracle's when Tymna the Weaver is in play already, or the other lands and
+    rocks pay her white and black. For the type it makes {U}, and the win cannot be countered (tr-r16 gf-seen-03 row 16: Human was named
+    with the Oracle and one blue source in hand). In a goldfish game only with the Oracle in hand or known on top. The prompt lists some
+    types only, any other is answered in words."""
+    from .coordinator import _ever_pays
+    s = getattr(getattr(ctx, "csi", None), "state", None)
+    cat = ctx.catalogue
+    if s is None or cat is None or not (ORACLE in s.hand or ORACLE in s.top or ORACLE in s.library and not spec.p("csi_goldfish", 0)):
+        return []
+    if TYMNA in s.hand or TYMNA in (ctx.view.me.commanders or []) and TYMNA not in s.battlefield:
+        rest = tuple(h for h in s.hand if h != CAVERN)
+        if not _ever_pays(replace(s, hand=rest, sources=s.sources + (Src(CAVERN, "C", land=True),)), "{1}{W}{B}", cat):
+            return []
+    kinds = [str(k) for k in (cat.get(ORACLE) or {}).get("subtypes") or []]
+    said = next((c for c in ctx.choices or [] if str(c.get("description") or c.get("name")) in kinds), None)
+    if not kinds:
+        return []
+    return [spec.rec({"choice": choice_key(said)} if said is not None else {"text": kinds[-1]}, 300.0,
+                     f"Cavern of Souls: {{U}} for {ORACLE}, which cannot be countered then", csi_level=1)]
+
+
+__all__ = ["BODY", "names_type", "tutor_land", "bodies", "spread", "tymna_soon"]

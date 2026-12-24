@@ -573,6 +573,8 @@ class CsiSpecialist(Specialist):
         The reference payment adviser takes any creature spell (lel-dev40a g03: Kraum, a Zombie Horror, was paid with
         Cavern's red on turns 5, 6 and 7; each payment failed and the cast was rolled back). For anything but a Human
         creature spell on top of our stack, the {C} ability."""
+        if (ctx.req.message or "").lower().startswith("choose a creature type"):
+            return bf_board.names_type(self, ctx)
         if "Cavern of Souls" not in (ctx.req.message or "") or not ctx.choices:
             return []
         coloured = [c for c in ctx.choices if "creature spell of the chosen type" in str(c.get("description") or "")]

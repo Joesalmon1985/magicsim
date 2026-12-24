@@ -9,6 +9,7 @@ agent remembers until they are drawn.
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any
 
 from . import model, spelltax, turbo
@@ -40,6 +41,12 @@ def dearer(view, cat) -> tuple:
     tax = spelltax.read((((cat.get(p.name) if cat is not None else None) or {}).get("rules"), ours) for ours, held in
                         [(True, view.me.battlefield)] + [(False, o.battlefield) for o in view.opponents if getattr(o, "alive", True)] for p in held)
     return tax if any(tax) else ()
+
+
+def _named_type(me: Any) -> str:
+    """The creature type our Cavern of Souls named (the observed rules end "Chosen type: X"); "" without one."""
+    return next((m[1].strip() for p in me.battlefield if p.name == model.CAVERN for r in getattr(p, "rules", None) or []
+                 if (m := re.match(r"\s*Chosen type:\s*(\w[\w' -]*)", str(r)))), "")
 
 
 def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[str, ...] = (),
@@ -152,7 +159,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     out = AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   artifact_lock=lock, storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
-                  dearer=price,
+                  dearer=price, cavern=_named_type(me),
                   creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts,
                   walls=tuple(sorted((sum(1 for p in o.battlefield if p.is_creature and not p.tapped) for o in view.opponents
                                       if getattr(o, "alive", True)), reverse=True)), land_drop=view.land_drops_used == 0 and view.my_turn,
