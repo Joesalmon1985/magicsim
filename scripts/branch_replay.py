@@ -60,32 +60,27 @@ def find_game(spec: dict[str, Any]) -> Path:
         raise ValueError(str(exc)) from None
 
 
-def held_out(game_seed: int) -> str | None:
-    """The tournament round that holds this deal, unless the seed register calls its seed spent (METHOD.md section 1)."""
-    rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in (ROOT / "docs/cedh/seeds.md").read_text(encoding="utf-8").splitlines()
-            if ln.startswith("|")]
-    spent = {r[0] for r in rows if r[-1].startswith("spent")}
-    for m in (p for r in RUNS for p in r.glob("*/manifest.json")):
-        try:
-            d = json.loads(m.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(d, dict) and str(d.get("layout")).startswith("eval60") and str(d.get("seed")) not in spent \
-                and any(isinstance(g, dict) and g.get("game_seed") == game_seed for g in d.get("games") or []):
-            return m.parent.name
-    return None
-
-
-def scripted_module() -> Any:
-    """This tree's scripted seat, also when commander_lab itself is an older export."""
+def _of_this_tree(file: str) -> Any:
+    """A module of this tree's commander_lab, also when commander_lab itself is an older export (--code)."""
     import importlib.util
 
-    name = "branch_replay_scripted"
+    name = "branch_replay_" + Path(file).stem
     if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, ROOT / "commander_lab" / "agents" / "scripted.py")
+        spec = importlib.util.spec_from_file_location(name, ROOT / "commander_lab" / file)
         sys.modules[name] = module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     return sys.modules[name]
+
+
+def refuse_held_out(game: Path, game_seed: int) -> None:
+    """Raises for a reserved human run, and for a deal the seed register keeps closed (commander_lab/held_out.py)."""
+    held = _of_this_tree("held_out.py")
+    held.refuse_run(game.parent.name, "branch_replay")
+    held.refuse([game_seed], "branch_replay")
+
+
+def scripted_module() -> Any:
+    return _of_this_tree("agents/scripted.py")
 
 
 def at_of(text: str) -> tuple[int | None, int]:
@@ -206,8 +201,7 @@ def _play(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: 
     game = find_game(spec)
     script = scripted.Script(game)
     names, seat = script.seats, spec.get("seat")
-    if held := held_out(int(script.meta["game_seed"])):
-        raise ValueError(f"this deal belongs to the tournament {held}, which is held out")
+    refuse_held_out(game, int(script.meta["game_seed"]))
     base = {"id": spec["id"], "reached": False, "why": "", "source": _rel(game), "at": None if seat is None else f"{seat}:{spec['row']}",
             "game": None, "takeover": None}
     if script.meta.get("status") != "completed":
@@ -434,6 +428,8 @@ def human_game_running() -> bool:
 
     for p in psutil.process_iter(["cmdline"]):
         cmd = [str(x) for x in p.info.get("cmdline") or []]
+        if "pytest" in cmd:
+            continue
         if "commander_lab" in cmd and "play" in cmd or any(Path(x).name == "race.py" for x in cmd):
             return True
     return False

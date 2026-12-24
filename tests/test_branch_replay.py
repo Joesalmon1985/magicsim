@@ -282,16 +282,28 @@ def test_human_games_and_held_out_deals_are_refused(tmp_path, monkeypatch):
     (tmp_path / "runs" / "human-1" / "decisions").mkdir(parents=True)
     with pytest.raises(ValueError, match="refused"):
         br.find_game({"game": str(tmp_path / "runs" / "human-1")})
-    (tmp_path / "docs" / "cedh").mkdir(parents=True)
-    seeds = tmp_path / "docs" / "cedh" / "seeds.md"
+    held = br._of_this_tree("held_out.py")
+    seeds = tmp_path / "seeds.md"
+    monkeypatch.setattr(held, "REGISTER", seeds)
+    deal, game = held.tournament_deals(1761)[7], tmp_path / "runs" / "tr-e1" / "g"
     seeds.write_text("| 1761 | 60 | tournament | held-out |\n", encoding="utf-8")
-    (tmp_path / "runs" / "tr-e1").mkdir()
-    (tmp_path / "runs" / "tr-e1" / "manifest.json").write_text(json.dumps({"layout": "eval60", "seed": 1761, "games": [{"game_seed": 7}]}))
-    monkeypatch.setattr(br, "ROOT", tmp_path)
-    monkeypatch.setattr(br, "RUNS", [tmp_path / "runs"])
-    assert br.held_out(7) == "tr-e1" and br.held_out(8) is None
+    with pytest.raises(ValueError, match="held-out"):
+        br.refuse_held_out(game, deal)
+    br.refuse_held_out(game, deal + 1)
     seeds.write_text("| 1761 | 60 | tournament | spent (analysed) |\n", encoding="utf-8")
-    assert br.held_out(7) is None
+    br.refuse_held_out(game, deal)
+    with pytest.raises(ValueError, match="human"):
+        br.refuse_held_out(tmp_path / "runs" / "human-1" / "g", 5)
+
+
+@pytest.mark.parametrize("cmd,person", [
+    (["python", "-m", "pytest", "tests/test_race.py"], False), (["python", "-m", "pytest", "-k", "race.py"], False),
+    (["python", "-m", "commander_lab", "play", "x.toml"], True), (["python", "C:/lab/scripts/race.py", "--deck", "x"], True)])
+def test_a_test_run_is_not_a_persons_game(monkeypatch, cmd, person):
+    import psutil
+    from types import SimpleNamespace
+    monkeypatch.setattr(psutil, "process_iter", lambda *a: [SimpleNamespace(info={"cmdline": cmd})])
+    assert br.human_game_running() is person
 
 
 def test_a_moment_that_was_not_played_is_not_reached(tmp_path, monkeypatch):
