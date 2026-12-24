@@ -10,6 +10,9 @@ way to pay (a pitch, evoke, a cost made less), a use from the hand that is offer
 mana it cannot read. Colours count for nothing where mana may be spent as any type (a card that is not ours) or a filter can be used again and again. The creatures that
 may help to pay count as soon as the bridge can tell the engine to tap them (convoke.py); until then they are no way to pay (four casts of
 that round needed them, all four were undone).
+
+An ability of a permanent of ours is judged the same way: what it taps or sacrifices for its cost makes no mana for it (Urza's Saga's
+{2}, {T} with a Mox Amber beside it, tr-r17 ia-fresh-03 row 37). ``other_way`` answers the engine's question for a cost other than mana.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ CHEAPER = re.compile(r"spells?\b[^.]*\bless to cast|cast [^.]*(?:without paying|
 # a use from the hand that the engine offers under the same choice (Colossal Skyturtle's channel, Cloud of Faeries' cycling, Subtlety's evoke)
 FROM_HAND = re.compile(r"\b(?:channel|evoke|\w*cycling|transmute|reinforce|ninjutsu|foretell|suspend|plot)\b|(?:discard|exile) (?:this card|\{this\})", re.I)
 SPEND_AS = re.compile(r"spend mana as though it were mana of any", re.I)
+LESS = re.compile(r"abilit(?:y|ies)[^.]*\bless to activate|costs? [^.]*less to activate", re.I)
 MORE_MANA = re.compile(r"\badditional\b|three times|twice that", re.I)
 TAGS = re.compile(r"<[^>]+>")
 
@@ -88,12 +92,75 @@ def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] |
     return [replace(s, units=(resources.ANY,)) if s.name == "Mox Amber" else s for s in legal], free
 
 
+def _ability(ctx: Any, c: dict) -> str:
+    """Why no ability of a permanent of ours that is offered here can be paid, or ''."""
+    from . import resources
+    p = next((p for p in ctx.view.me.battlefield if str(p.id) == str(c.get("id"))), None)
+    texts = [TAGS.sub("", str(t)) for t in c.get("playable_abilities") or []]
+    if p is None or c.get("action") != "activate" or not texts or \
+            any(LESS.search(r) for pl in [ctx.view.me, *ctx.view.opponents] for q in pl.battlefield for r in _rules(q)
+                if q is p or "this ability costs" not in r.lower()):         # Boseiju's channel speaks of itself only
+        return ""
+    prices = []
+    for t in texts:
+        cost, colon, _ = t.partition(":")
+        price = "".join(x for x in re.findall(r"\{[^{}]+\}", cost) if x.upper() not in ("{T}", "{Q}", "{X}") and not x.upper().endswith("/P}"))
+        if not colon or not resources.parse(price).total:
+            return ""
+        prices.append((price, bool(re.search(r"\{T\}|sacrifice \{this\}|sacrifice " + re.escape(p.name), cost, re.I))))
+    got = _sources(ctx, "", p.card or {}, prices[0][0])                      # its own mana is taken out below, only where its cost uses it
+    if got is None:
+        return ""
+    # mana for some spells only may be good for abilities as well: it is not known not to be
+    have = got[0] + [replace(s, spend="") for s in resources.read(ctx, hand=True, relic=True) if s.spend]
+    pool = resources.floating(ctx)
+    for price, itself in prices:
+        ask = "{%d}" % resources.parse(price).total if got[1] else price
+        if resources.pay(ask, [s for s in have if not (itself and s.id == str(p.id))], pool) is not None:
+            return ""
+    return f"nothing of ours can pay {' or '.join(x for x, _ in prices)} for its ability"
+
+
+def other_way(spec: Any, ctx: Any) -> list:
+    """'You may choose an alternative cost' where nothing of ours pays the mana cost: the way that asks for cards or life we have. The
+    general rule counts sources by their kind, also rocks under Collector Ouphe (tr-r17 ia-seen-01 rows 165, 183 and 208: Snapback at
+    that Ouphe for {1}{U}, Misdirection in hand)."""
+    from . import payment, resources
+    from ..generalist.core import choice_key
+    if not str(ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
+        return []
+    texts = [(c, str(c.get("description") or "")) for c in ctx.choices]
+    normal = next((t for _, t in texts if "no alternative cost" in t.lower()), None)
+    name = next((m[1] for _, t in texts if (m := re.search(r"\(source: (.+)\)\s*$", t))), "")
+    if normal is None or not name:
+        return []
+    card = payment._card(ctx, name)
+    price = "".join(re.findall(r"\{[^{}]+\}", normal.split(":", 1)[-1]))
+    more = tax(ctx, card)
+    got = _sources(ctx, name, card, price) if "X" not in price.upper() else None
+    if got is None or resources.pay("{%d}" % (resources.parse(price).total + more) if got[1] else price + ("{%d}" % more if more else ""),
+                                    got[0], payment.spell_pool(ctx)) is not None:
+        return []
+    for c, t in texts:
+        way = t.split("(source")[0].split(":", 1)[-1].lower()
+        life, cards = re.search(r"pay (\d+) life", way), re.search(r"exile (a|two) (white|blue|black|red|green) cards? from your hand", way)
+        if t is normal or more or re.search(r"\{(?!0\})", way) or not (life or cards) or re.search(r"sacrifice|return|discard", way):
+            continue
+        letter = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[cards[2]] if cards else ""
+        held = [h.name for h in ctx.view.hand if letter and ((ctx.catalogue.get(h.name) or {}).get("pips") or {}).get(letter)]
+        if (not cards or len(held) >= {"a": 1, "two": 2}[cards[1]]) and (not life or ctx.view.me.life > int(life[1])):
+            return [spec.rec({"choice": choice_key(c)}, 470.0, f"alternative cost: nothing of ours can pay {price} for {name}", csi_level=3)]
+    return []
+
+
 def reason(ctx: Any, c: dict) -> str:
-    """Why this cast cannot be paid, or '' (it can, or we do not know)."""
+    """Why this cast or ability cannot be paid, or '' (it can, or we do not know)."""
     from . import payment, resources
     from ..generalist.core import choice_key
     sent = payment.spell_sent(ctx, {"choice": choice_key(c)})
-    if sent is None or not sent[1]:
+    if sent is None:
+        return _ability(ctx, c)
+    if not sent[1]:
         return ""
     name, cost = sent
     card, v = payment._card(ctx, name), ctx.view
@@ -120,4 +187,4 @@ def reason(ctx: Any, c: dict) -> str:
     return f"nothing of ours can pay {cost or '{0}'}" + (f" and the {{{more}}} it costs more now" if more else "")
 
 
-__all__ = ["note_undone", "reason", "tax"]
+__all__ = ["note_undone", "other_way", "reason", "tax"]
