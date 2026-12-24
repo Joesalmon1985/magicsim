@@ -13,6 +13,7 @@ when it does: the same sum without it.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -52,6 +53,7 @@ class Piece:
     creature: bool = False
     land: bool = False
     counters: frozenset[str] | None = None       # the kinds of counter on it; None: it has just entered, with those it enters with
+    spent: bool = False              # it wins as it enters, and it entered before this turn
 
 
 class Fetched(str):
@@ -102,12 +104,16 @@ def _card(name: str, catalogue: Any) -> Card:
     return read(tuple(((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
 
 
+WINS_ENTERING = re.compile(r"when [^,]{1,40} enters\b.*you win the game")
+
+
 def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
     c = getattr(p, "card", None) or (catalogue.get(p.name) if catalogue is not None else None) or {}
     rules = tuple(str(r) for r in (p.rules or c.get("rules") or ()))
     return Piece(str(p.id), p.name, read(rules), int(getattr(p, "power", 0) or 0), _mv(c), bool(getattr(p, "is_commander", False)) or p.name in commanders,
                  "Artifact" in (c.get("types") or []), bool(getattr(p, "is_creature", False)), bool(getattr(p, "is_land", False)),
-                 frozenset(k for k, n in (getattr(p, "counters", None) or {}).items() if n))
+                 frozenset(k for k, n in (getattr(p, "counters", None) or {}).items() if n),
+                 bool(getattr(p, "is_creature", False)) and not getattr(p, "summoning_sick", True) and any(WINS_ENTERING.match(r.lower()) for r in rules))
 
 
 def _deck(commanders: set[str], catalogue: Any) -> str:
@@ -221,7 +227,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
     for s in ln.slots:                                  # each permanent fills one slot
         if ln.only and s.name in seat.done and all(x.free or x.yard for x in left):      # in their order: Reanimate before Entomb is spent
             continue
-        p = next((p for p in seat.pieces if p.id not in used and s.fits(p.name, p.card)), None)
+        p = next((p for p in seat.pieces if p.id not in used and not p.spent and s.fits(p.name, p.card)), None)
         if p is not None:
             used.add(p.id)
         else:

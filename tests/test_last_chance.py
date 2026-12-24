@@ -56,6 +56,16 @@ def test_a_spell_is_worth_no_less_beside_a_talisman():
         assert gains[1] >= gains[0] > 0
 
 
+def test_an_oracle_of_an_earlier_turn_is_no_piece():
+    """tr-r16 ia-seen-05 BlueFarm row 246: its trigger was over, and Bowmasters aimed at it; one that has just entered may still win."""
+    turns_ = []
+    for sick in (True, False):
+        opp = them([*LANDS[:3], "Thassa's Oracle"], "BlueFarm")
+        next(p for p in opp.battlefield if p.name == "Thassa's Oracle").summoning_sick = sick
+        turns_.append(clock.read_seat(clock.seat_of(opp, CAT, tuple(OPP["BlueFarm"].split(" + "))), CAT).turns)
+    assert turns_[1] > turns_[0]
+
+
 def test_a_land_search_finds_no_piece():
     s, _c = turns([*KIN, "Weathered Wayfarer"])
     assert not from_board(s.pieces, CAT)

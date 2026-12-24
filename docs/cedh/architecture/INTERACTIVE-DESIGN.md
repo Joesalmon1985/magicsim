@@ -209,7 +209,7 @@ off without the permanent (`moment.early`).
 **The last spell of a line.** A missing piece that an ability in play puts onto the battlefield (Sisay's) is never on the stack, so no counter waits
 for it (`clock.Fetched`). Mana that is a piece of the line read (Lion's Eye Diamond in Hashaton's) is worth a piece, not half of one. Where
 nothing the line still needs can be countered, what an answer could stop later counts for less, by the share of such clocks that did win on the
-next turn (`counters.COMES`).
+next turn (`counters.COMES`). A permanent that wins as it enters (Thassa's Oracle) is no piece once a turn of its own has begun (`Piece.spent`).
 
 **What pays for an answer.** The frozen mana plan, and beside it (`answers.pool_pays`) the mana in our pool and the abilities that tap several
 other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine pays a cast from the Foods: seen in
