@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "runs" / "human-race"
-# by interactive games won in rounds 17 to 19 (36 games): Hashaton 12, Kinnan 11, Sisay 10, RogSi 5, Blue Farm 3, RogThras 1
+# by interactive games won in rounds 17 to 19 (42 games): Hashaton 12, Kinnan 11, Sisay 10, RogSi 5, Blue Farm 3, RogThras 1
 PILOTS = [("Hashaton", "hashaton", "csi-001-basic"), ("Kinnan", "kinnan", "csi-001"), ("Sisay", "sisay", "csi-001-basic"),
           ("RogSi", "rogsi", "csi-001"), ("BlueFarm", "bluefarm", "csi-001"), ("RogThras", "rogthras", "csi-001-basic")]
 DECKS = ("rogthras", "sisay", "bluefarm", "kinnan", "rogsi", "hashaton")
