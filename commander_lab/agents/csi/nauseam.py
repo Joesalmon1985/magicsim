@@ -1,0 +1,104 @@
+"""Ad Nauseam for its cards, when no win follows this turn: one rule for whether to cast it and one for when to stop, for every deck.
+
+The pilot refused it unless the next turn's win was likely, because cleanup discards all but seven of what it draws. The seven that stay
+are the best of them (tr-r17 ia-fresh-03 seat 2 rows 53 and 84: refused at 38 and 34 life with an empty hand, the mana spent on a
+commander, and no answer held when the win came). What did go wrong, in round 5, was the life: paid down to 10 with creatures in play.
+So it is cast when it refills the hand and leaves the life of `life.floor`, and it stops there."""
+from __future__ import annotations
+
+from typing import Any
+
+from . import life
+
+KEEP = 7            # what cleanup leaves of a hand
+GAIN = 4            # the cards it must add to the hand we keep
+RISK = 0.1          # the share of the library that may cost more life than there is above the floor
+EASY = 20           # with more cards than cleanup leaves, reveal on only above this life
+MEM = "csi_adn_cards"
+RESCUE = "csi_rescue"               # (turn, our card, ...): cast to find an answer, while an opponent wins this turn (interact/)
+
+
+def _values(s: Any, cat: Any) -> list[int]:
+    from .model import card_cost
+    return [card_cost(n, cat).total for n in s.library]
+
+
+def before_us(ctx: Any) -> bool:
+    """After the combat of the player whose turn comes before ours: what we draw we keep, and all our permanents untap first. The
+    bridge seldom offers the end step itself, so the main phase after combat counts too."""
+    from .skips import MEM as SKIPS, _last_turn_before_ours
+    if ctx.view.my_turn or not any(x in str(ctx.view.step or "").upper() for x in ("POSTCOMBAT", "END")):
+        return False
+    return bool((ctx.memory.__dict__.get(SKIPS) or {}).get("before_us")) and _last_turn_before_ours(ctx.memory, ctx.req)
+
+
+def _shield_first(ctx: Any, s: Any) -> bool:
+    """A permanent that protects us until our next turn (The One Ring) can be cast before it and both can be paid: the life is then
+    paid behind it (tr-r17 ia-seen-01 row 267)."""
+    from .model import card_cost, pay
+    for c in ctx.choices:
+        name = str(c.get("name"))
+        text = " ".join(str(r) for r in (ctx.catalogue.get(name) or {}).get("rules") or ()).lower()
+        if c.get("action") == "cast" and "you gain protection from everything until your next turn" in text:
+            left = pay(s, card_cost(name, ctx.catalogue))
+            if left is not None and pay(left, card_cost("Ad Nauseam", ctx.catalogue)) is not None:
+                return True
+    return False
+
+
+def worth(ctx: Any, s: Any) -> str:
+    """Why Ad Nauseam is worth its mana with no win this turn; "" when it is not. Counted from the life above the floor and the mean
+    mana value of the cards that can still come: no order of the library is read."""
+    ctx.memory.__dict__.pop(MEM, None)
+    late = before_us(ctx)
+    if ctx.p("csi_goldfish", 0) or ctx.view.stack or not (ctx.view.my_turn or late) or _shield_first(ctx, s):
+        return ""
+    values = _values(s, ctx.catalogue)
+    if not values:
+        return ""
+    floor = life.floor(ctx)
+    if ctx.view.my_turn and s.life - 1 >= floor and any(c.get("name") == "Necropotence" and c.get("action") == "cast" for c in ctx.choices):
+        return ""                                   # one life a card and two mana less: that one first
+    drawn = min(len(values), int((s.life - floor) / max(0.5, sum(values) / len(values))))
+    held = max(0, len(s.hand) - 1)
+    gain = drawn if late else min(KEEP, held + drawn) - min(KEEP, held)
+    if gain < GAIN:
+        return ""
+    ctx.memory.__dict__[MEM] = ctx.view.turn
+    return f"about {drawn} cards at {s.life} life with a floor of {floor}, {gain} of them " + ("for our own turn, which is next" if late else "kept")
+
+
+def waits(spec: Any, ctx: Any, s: Any) -> list:
+    """On an opponent's turn no win comes from it, and the life it costs meets the attacks still to come: it waits unless it is worth
+    its cards (tr-r17 ia-seen-01 row 386: cast in Kinnan's upkeep at 25 life, 2 left, dead in that turn's combat). The search
+    for an answer to a win of this turn is the interaction part's, which outranks this."""
+    from .specialist import _name, choice_key
+    spell = next((c for c in ctx.choices if _name(c) == "Ad Nauseam" and c.get("action") == "cast"), None)
+    if spell is None or ctx.view.my_turn or ctx.p("csi_goldfish", 0) or worth(ctx, s):
+        return []
+    return [spec.rec({"choice": choice_key(spell)}, -150.0, f"Ad Nauseam waits: {life.coming(ctx.view)} damage can come before our next turn "
+                     f"and we have {s.life} life", csi_level=4)]
+
+
+def reveal(spec: Any, ctx: Any, s: Any) -> list:
+    """The next card, when it was cast for its cards ([] when it was cast to win now: on our own turn, or in a goldfish game)."""
+    if ctx.p("csi_goldfish", 0) or ctx.view.my_turn and ctx.memory.__dict__.get(MEM) != ctx.view.turn:
+        return []
+    values = _values(s, ctx.catalogue)
+    turn, card = (ctx.memory.__dict__.get(RESCUE) or (None, ""))[:2]
+    if not ctx.view.my_turn and (turn, card) == (ctx.view.turn, "Ad Nauseam"):
+        theirs = [it for it in ctx.view.stack or [] if (it.get("controller") or it.get("owner")) != ctx.view.me.name]
+        have = next((n for it in theirs for n in spec.interact.castable_answers(ctx, it, True)), "")
+        go = bool(values) and not have and s.life - max(values) >= 1
+        return [spec.rec({"choice": "yes" if go else "no"}, 60.0, "Ad Nauseam: " + (f"reveal on at {s.life} life for an answer in time" if go else
+                         f"stop, {have} answers it" if have else f"stop at {s.life} life, the next card could kill us"), csi_level=3)]
+    won = ctx.csi_valuer.win(s) if ctx.view.my_turn and len(s.hand) >= 2 else None
+    if won is not None and won.won and won.won != "ad_nauseam" and won.risk <= 0.05:
+        return [spec.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, a win is in hand ({won.won}) " + " ; ".join(won.sequence[:4]), csi_level=3)]
+    floor = life.floor(ctx)
+    full = ctx.view.my_turn and len(s.hand) >= KEEP
+    least = max(floor, EASY) if full else floor
+    # not the average card but the dear ones: at 15 life over a floor of 13 the next card cost three (tr-r17 ia-seen-01 row 395)
+    go = bool(values) and s.life > least and sum(v > s.life - least for v in values) / len(values) <= RISK and s.life - max(values) >= 1
+    return [spec.rec({"choice": "yes" if go else "no"}, 60.0, f"Ad Nauseam: {'reveal on' if go else 'stop'} at {s.life} life with {len(s.hand)} "
+                     f"cards in hand (for the cards: floor {least})", csi_level=3)]

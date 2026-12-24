@@ -34,7 +34,7 @@ from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_model, bf_station, life, work
+from . import bf_board, bf_go, bf_model, bf_station, life, nauseam, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -241,8 +241,8 @@ class CsiSpecialist(Specialist):
         if meant:
             return meant
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
-            from . import pact, payment, unpayable
-            alt = pact.unmana(self, ctx) or payment.alternative_cost(self, ctx) or unpayable.other_way(self, ctx)
+            from . import pact, payment
+            alt = pact.unmana(self, ctx) or payment.alternative_cost(self, ctx)
             if alt:
                 return alt
         if ctx.req.action_type == "GAME_PLAY_MANA":
@@ -378,7 +378,7 @@ class CsiSpecialist(Specialist):
             if free:
                 return free
             wheel = self._wheel_escape(ctx, csi.state)
-            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
+            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + (nauseam.waits(self, ctx, csi.state) if csi.state.kit else []) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -1094,10 +1094,9 @@ class CsiSpecialist(Specialist):
 
     def _barred_guard(self, ctx: Context) -> list[Recommendation]:
         """A spell only mana that is not for it could pay is not cast (payment.barred_mana): for every deck and restriction. Nor one
-        that nothing we have can pay (unpayable.py), nor one that puts a card on top of the library before our own shuffle (vault.py)."""
-        from . import payment, unpayable, vault
-        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: {why}", csi_level=2) for c in ctx.choices if (why := vault.shuffled_away(ctx, c))] + \
-            [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only mana that may not be spent on it could pay its cost",
+        that nothing we have can pay (unpayable.py)."""
+        from . import payment, unpayable
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only mana that may not be spent on it could pay its cost",
                          csi_level=2, any_payment=True) for c in ctx.choices if payment.barred_mana(ctx, c)] + \
             [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: {why}", csi_level=2, any_payment=True)
              for c in ctx.choices if (why := unpayable.reason(ctx, c))]
@@ -2957,6 +2956,9 @@ class CsiSpecialist(Specialist):
                 # the game ended on one land)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} sacrifices lands for a win with "
                                     f"risk {val.win_now.risk:.2f}", csi_level=4, csi_value=round(v, 1)))
+            elif s.kit and _speculative_nauseam(a) and (why := nauseam.worth(ctx, s)):
+                out.append(self.rec(key, 60.0, f"{a.label()} for its cards: {why} (next-turn win p={val.p_next:.2f} vs {base.p_next:.2f})",
+                                    csi_level=3, csi_value=round(v, 1)))
             elif _speculative_nauseam(a) and not skip and val.p_next < self.p("csi_adn_dig_p", 0.6):
                 # Ad Nauseam with no win this turn reveals to the life floor, taps out, and cleanup bins all but
                 # seven of what it drew: against live opponents only for a likely next-turn win (tr-r05 g03-116d
@@ -3219,6 +3221,9 @@ class CsiSpecialist(Specialist):
         dearest card left cannot take life to the dig floor (csi-dev40e g30: the staple stopped at the first card
         because Oracle and Consultation were in hand, with no {B} to cast Consultation that turn or the next)."""
         s: AState = _after_resolution(ctx, csi.state)
+        cards = nauseam.reveal(self, ctx, s)
+        if cards:
+            return cards
         if s.kit:
             return turbo.reveal(self, ctx, s)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
