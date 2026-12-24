@@ -238,7 +238,7 @@ def outcome(branch: Any, out: Any, new_dir: Path, names: list[str], left: dict[s
     status = "stopped" if stop else out.status
     done = status in ("stopped", "completed", "timeout")
     res: dict[str, Any] = {"status": status, "reason": stop["why"] if stop else out.termination_reason,
-                           "winner": None if stop else out.winner, "turns": (stop or {}).get("turn") or out.turns,
+                           "winner": None if stop else out.winner, "turns": out.turns,
                            "eliminated": [] if stop else out.elimination_order, "stopped": stop, "changed": branch.given,
                            "not_given": branch.answers, "pilots_on_the_way": {names[i]: w for i, w in sorted(branch.warm.items())}}
     if stop and stop["kind"] in ("mismatch", "answer"):
@@ -256,9 +256,23 @@ def outcome(branch: Any, out: Any, new_dir: Path, names: list[str], left: dict[s
     res["reached"], res["why"] = not why, why
     if t is not None:
         t.pop("others", None)
+        t["game_turn"] = game_turn(new_dir, t["seq"])
         res["takeover"] = t
         res["after"] = public_actions(new_dir, names, t["seq"], (stop or {}).get("seq"))
     return res
+
+
+def game_turn(folder: Path, seq: int | None) -> int | None:
+    """The engine's turn number (each player's turn counts) at this event; a row's own ``turn`` is the round."""
+    turn, path = None, folder / "privileged" / "server_game_events.jsonl"
+    if path.exists() and seq is not None:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if '"turn_change"' in line and (e := json.loads(line)).get("type") == "turn_change":
+                    if e["seq"] > seq:
+                        break
+                    turn = e.get("turn")
+    return turn
 
 
 def public_actions(new_dir: Path, names: list[str], start: int | None, end: int | None = None, most: int = 60) -> dict[str, list[str]]:
@@ -459,7 +473,7 @@ def text_of(r: dict[str, Any]) -> str:
     if r.get("game") is None:
         return "\n".join(lines)
     if t := r.get("takeover"):
-        lines.append(f"   the pilots took over at {t['seat']}:{t['row']}, turn {t['turn']}, event {t['seq']}")
+        lines.append(f"   the pilots took over at {t['seat']}:{t['row']}, round {t['turn']} (game turn {t['game_turn']}), event {t['seq']}")
     for w, p in r["pilots_on_the_way"].items():
         if p["asked"] != p["same"] or p["errors"]:
             lines.append(f"   {w} on the way: {p['same']} of {p['asked']} answers as recorded; first other: {p['first']}; errors {p['errors'][:3]}")
@@ -493,7 +507,8 @@ def specs_from(a: argparse.Namespace) -> list[dict[str, Any]]:
     turns = None
     if a.until and a.until[0] == "turn":
         with open(find_game({"game": a.game}) / "decisions" / f"seat{seat}.jsonl", encoding="utf-8") as f:
-            at = next(json.loads(line)["turn"] for n, line in enumerate(f, 1) if n == row)
+            seq = next(json.loads(line)["game_seq"] for n, line in enumerate(f, 1) if n == row)
+        at = game_turn(find_game({"game": a.game}), seq)
         turns = int(a.until[1]) - (at or 0)
         if turns < 0:
             raise ValueError(f"--until turn {a.until[1]}: the decision is on turn {at}")
@@ -513,7 +528,7 @@ def main() -> int:
     ap.add_argument("--live", action="store_true", help="also the pilots' own answer (the default without --answer and --alt)")
     ap.add_argument("--answer", action="append", help="JSON; again for the seat's next prompts")
     ap.add_argument("--alt", action="append", help="NAME=JSON answer or list: another alternative from the same moment")
-    ap.add_argument("--until", nargs="+", metavar="WHEN", help="win (default), or turn N: stop when that table turn is over")
+    ap.add_argument("--until", nargs="+", metavar="WHEN", help="win (default), or turn N: stop when that game turn (every player's counts, as in game.json) is over")
     ap.add_argument("--keep", help="seats (0,2 or names) that keep to their recorded answers while they can, or 'others'")
     ap.add_argument("--repeat", action="store_true", help="play each alternative twice and compare")
     ap.add_argument("--code", help="the pilots of this commit")

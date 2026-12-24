@@ -253,6 +253,8 @@ def test_a_kept_seat_follows_its_record_until_its_prompt_is_another_one(recorded
 def test_specs_from_the_command_line(recorded, monkeypatch):
     old = recorded[0] / "old"
     monkeypatch.setattr(br, "game_dir", lambda p: Path(p))
+    (old / "privileged" / "server_game_events.jsonl").write_text("".join(
+        json.dumps({"seq": q, "type": "turn_change", "turn": t}) + "\n" for q, t in ((1, 1), (15, 2), (25, 3))), encoding="utf-8")
 
     def specs(*argv):
         seen = []

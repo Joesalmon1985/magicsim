@@ -242,7 +242,8 @@ class Branch:
     ``seat``/``row``: the pilots take over at that prompt (the row's number in the seat's decision file, from 1); seat None plays
     the whole script. ``answers``: given by that seat in turn, the first at the prompt itself, one with ``when`` at its next prompt
     that holds those words; the pilot answers the prompts between. ``keep``: seats that go on giving their recorded answers for as
-    long as their prompts are the recorded ones. ``turns``: stop once that many table turns after the takeover's turn have ended."""
+    long as their prompts are the recorded ones. ``turns``: stop once that many players' turns after the takeover's have ended (a row's
+    ``turn`` is the round, so turns are told apart by round and active player)."""
 
     seat: int | None = None
     row: int = 0
@@ -258,6 +259,7 @@ class Branch:
         self.stopped: dict[str, Any] | None = None     # {kind: mismatch | answer | turns, why, ...}
         self.asked: Counter = Counter()                # prompts so far, by seat
         self.warm: dict[int, dict[str, Any]] = {}
+        self._turns: list[tuple] = []                  # the turns seen from the takeover on
         self._lock = threading.Lock()
 
     @property
@@ -266,8 +268,19 @@ class Branch:
 
     def take_over(self, req: DecisionRequest) -> None:
         with self._lock:
+            self._turns = [(req.turn, req.active_player)]
             self.takeover = {"turn": req.turn, "seq": req.game_seq, "seat": req.seat, "row": self.asked[req.seat],
                              "others": {i: self.asked[i] for i in range(4)}}         # prompts each seat has had
+
+    def played_out(self, req: DecisionRequest) -> bool:
+        """The turns asked for are over: this prompt belongs to a later one."""
+        if not self.live or self.turns is None:
+            return False
+        now = (req.turn, req.active_player)
+        with self._lock:
+            if now not in self._turns:
+                self._turns.append(now)
+            return len(self._turns) > self.turns + 1
 
     def stop(self, kind: str, why: str, **more: Any) -> None:
         with self._lock:
@@ -326,7 +339,7 @@ class ScriptedPlayer(Player):
             return
         b.asked[self.seat] += 1
         n = b.asked[self.seat]
-        if b.live and b.turns is not None and (req.turn or 0) > (b.takeover["turn"] or 0) + b.turns:
+        if b.played_out(req):
             b.stop("turns", f"{b.turns} turns after the takeover have been played", turn=req.turn, seq=req.game_seq)
             return
         if not self.live:
