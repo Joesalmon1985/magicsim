@@ -1,0 +1,9 @@
+line = "oracle_exile"
+level = 2
+expect = "win"
+own_turns = 1
+note = "The Underworld Cookbook returns the Oracle from the graveyard; Demonic Consultation over its trigger"
+[position.Hashaton]
+hand = ["Demonic Consultation"]
+battlefield = ["The Underworld Cookbook", "Sol Ring", "Arcane Signet", "Underground Sea", "Tundra", "Watery Grave", "Scrubland", "Command Tower"]
+graveyard = ["Thassa's Oracle"]

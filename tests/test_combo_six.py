@@ -23,10 +23,10 @@ HASH = "Hashaton, Scarab's Fist"
 # Phyrexian Tower's sacrifice, Jeska's Will, a tutor under Lion's Eye Diamond and Dramatic Reversal are not read;
 # a position that wins only on a later turn is not a win now
 NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "int-sentinel-tax", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower", "tutor-under-led"},
-            "hashaton": set()}
+            "hashaton": {"regain-oracle"}}
 # positions the pilot wins only on a later turn (a draw, an end step or a Saga chapter lies between): the audit judges one turn,
 # so the reader must claim no win on them
-WINS_LATER = {"rogsi": set(), "hashaton": {"one-short", "grasp-tutor", "intuition-dack", "necro-pays", "pact-two", "saga-outlet", "symmetry-diamond"}}
+WINS_LATER = {"rogsi": set(), "hashaton": {"one-short", "grasp-tutor", "intuition-dack", "necro-pays", "pact-two", "regain-next", "saga-outlet", "symmetry-diamond"}}
 _cats = {d: cr.load(d) for d in DECKS}
 
 

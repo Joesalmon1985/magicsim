@@ -92,6 +92,9 @@ def our_stack(ctx: Any, pos: W.Pos) -> tuple:
             if r.kind in ("wish", "walker", "transmute") and "search your library" in low:       # our own search waits: what it is for
                 out.append(("spell", src, (ctx.memory.__dict__.get("csi_enters_pick") or {}).get(src, "")))
                 continue
+            if r.regain and E.REGAIN in low:
+                out.append(("regain", src, next(iter(_targets(it)), "") or (ctx.memory.__dict__.get("csi_enters_pick") or {}).get(src, "")))
+                continue
             out.append((r.enters,) if r.enters and ("enters" in low or "exile all cards" in low) else ("other", ""))
             continue
         r = E.role(ctx.catalogue.get(name))
@@ -300,8 +303,15 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
         return {"choice": choice_key(c)}, f"{step.name} copies {c.get('name')}"
     c = _pick(ctx, step.picks)
     if c is not None:
+        on_top(player, src, str(c.get("name")))
         return {"choice": choice_key(c)}, f"{step.kind} {step.name} takes {c.get('name')}"
     return None
+
+
+def on_top(player: Any, src: Any, name: str) -> None:
+    """What a search of ours that takes ``name`` leaves on top of the library, for every search this module reads from its text."""
+    if src.kind in ("top", "tutor", "bury", "transmute", "wish", "walker"):
+        player.csi_top = [name] if src.kind == "top" else []
 
 
 def two_players(ctx: Any) -> tuple[dict, str] | None:

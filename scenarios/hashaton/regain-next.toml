@@ -1,0 +1,12 @@
+line = "oracle_exile"
+level = 4
+expect = "win"
+own_turns = 2
+note = "Deafening Silence: Scheming Symmetry for Demonic Consultation is this turn's spell, Entomb stays (it shuffles), next turn the Cookbook returns the Oracle"
+[position.Hashaton]
+hand = ["Entomb", "Scheming Symmetry"]
+battlefield = ["The Underworld Cookbook", "Sol Ring", "Arcane Signet", "Underground Sea", "Tundra", "Watery Grave", "Scrubland", "Command Tower"]
+graveyard = ["Thassa's Oracle"]
+library_top = ["Dispel", "Commandeer", "Swan Song"]
+[position.Sisay]
+battlefield = ["Deafening Silence"]

@@ -27,10 +27,15 @@ _SAGA = re.compile(r"III - search your library for an artifact card with mana co
 _LIFE_CARDS = re.compile(r"pay 1 life: exile the top card of your library face down", re.I)
 
 
-def next_turn(pos: E.Table) -> E.Table:
-    """Our next main phase with today's cards: untapped, a land drop, nothing on the stack."""
-    t = pos.copy()
-    t.bf = [replace(p, tapped=p.tapped and p.name == "Mana Vault") for p in pos.bf]
+def next_turn(pos: E.Table, drawn: bool = True) -> E.Table:
+    """Our next main phase with today's cards: untapped, a land drop, nothing on the stack; the card we put on top of the library is
+    drawn by then, unless a search shuffles it away (``drawn`` false)."""
+    first = drawn and pos.known_top and not pos.hate.no_draw
+    t = with_card(pos, pos.known_top[0]) if first else pos.copy()
+    t.known_top = pos.known_top[bool(first):] if drawn else ()
+    t.bf = [replace(p, tapped=p.tapped and p.name == "Mana Vault", summoning_sick=False, keywords=set(p.keywords) - {"used loyalty"}) for p in pos.bf]
+    h = pos.hate                            # what we may cast in a turn (Deafening Silence, Rule of Law) starts anew
+    t.hate = replace(h, spells_left=99 if h.spells_left > 90 else 1, noncreature_left=99 if h.noncreature_left > 90 else 1)
     t.pool = type(pos.pool)()
     t.main, t.land_drop, t.stack, t.casts_now, t.flash_now, t._src = True, True, (), 0, False, None
     chapter = next((p for p in pos.bf if _SAGA.search(" ".join(map(str, pos.rules(p)))) and p.counters.get("lore", 0) >= 2), None)
@@ -264,9 +269,10 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 lib = [n for n in lib if E.role(cat.get(n)).enters == "reveal"]
             asked = ctx.memory.__dict__.setdefault("csi_enters_ranked", {})
             sig = (name, view.turn, pos.key())
+            left = next_turn(enters_exec.position(player, ctx), drawn=False) if getattr(player, "csi_top", None) else pos       # it shuffles
             if sig not in asked:
                 asked.clear() if len(asked) > 40 else None
-                asked[sig] = ranked(pos, lib, name if r.kind not in ("wish", "walker") else "", r.kind == "bury")
+                asked[sig] = ranked(left, lib, name if r.kind not in ("wish", "walker") else "", r.kind == "bury")
             got = asked[sig]
             # two pieces missing: at equal odds the search is made now, its mana is then paid before the turn that wins
             if view.stack or not got or got[0][0] >= FAR + 10 or got[0][0] >= base - 0.4 and not base >= got[0][0] >= FAR:
@@ -544,7 +550,7 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     if "discard" in low:
         c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: _missed(ctx, str(c.get("name"))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
-    pos = _now(player, ctx)
+    pos = next_turn(enters_exec.position(player, ctx), drawn=False)         # this search shuffles what we had put on top
     if len(names) >= 10 and len(names - pos.lib) <= 3:
         pos.lib = pos.lib | names           # an opponent's copy of a card was seen, ours is still in the library
     if not names <= pos.lib:
@@ -573,6 +579,8 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     else:
         name, why = got[0][2], _say(got[0][0])
     c = next(c for c in ctx.choices if c.get("name") == name)
+    if isinstance(top, dict):
+        enters_exec.on_top(player, E.role(ctx.catalogue.get(str(top.get("source_card") or top.get("name") or ""))), name)
     return [spec.rec({"choice": choice_key(c)}, 1000.0, f"takes {name}: {why}", csi_level=1)]
 
 

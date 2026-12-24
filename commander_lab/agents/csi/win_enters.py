@@ -48,7 +48,8 @@ MAX_STEPS = 13
 
 # ---- what a card is ------------------------------------------------------------------------------------------------
 
-_NONE = SimpleNamespace(kind="", enters="", mana=0, shield="", aim="", flash=False, drop=0)
+_NONE = SimpleNamespace(kind="", enters="", mana=0, shield="", aim="", flash=False, drop=0, regain="")
+REGAIN = "return target creature card"
 _CACHE: dict = {}
 _COST = r"((?:\{[^}]+\})+)"
 
@@ -65,7 +66,7 @@ def role(card: dict | None) -> SimpleNamespace:
     types = set(card.get("types") or [])
     o = SimpleNamespace(kind="", enters="", mana=0, cost="", life=0, types=(), draw=0, back=0, drop=0, gain="", colours="",
                         split="split second" in low, instant="Instant" in types, fast="Instant" in types or any(x.lower() == "flash" for x in r),
-                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False, dig=False, six=0,
+                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False, dig=False, six=0, regain="",
                         saves="you can't lose the game this turn" in low)
     # a shield keeps opponents from answering; what one of them must be aimed at: a card in a graveyard, an ability on the stack
     o.aim = "grave" if "target card in a graveyard" in low else "ability" if "target activated or triggered ability" in low else ""
@@ -89,6 +90,8 @@ def role(card: dict | None) -> SimpleNamespace:
         o.kind = "diamond"
     elif not spell and (m := re.search(r"\{t\}, discard a card: ([^|]*?token)", low)):
         o.kind, o.text = "outlet", "discard a card"
+        m = re.search(_COST + r", \{t\}, sacrifice \{this\}: " + REGAIN + " from your graveyard to your hand", low)
+        o.regain = m[1].upper() if m else ""            # its other ability, once: a creature card of our graveyard comes back
     elif spell and "exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name" in low:
         o.kind, o.six = "exiler", 6
     elif spell and "exile the top card of your library. you may put that card into your hand unless it has the same name" in low:
@@ -404,6 +407,9 @@ class Search:
                     if self.role(c).enters:
                         q = self.step(k, W.Step("activate", n, picks=(c,), text=r.text), "", hand=_less(k.hand, c), bf=k.bf - {n} | {n + " used"})
                         out.append(self.discarded(q, (c,), maker))
+                if r.regain and not k.stack:
+                    for t in sorted(x for x in set(k.gy) if self.role(x).enters):
+                        out.append(self.step(k, W.Step("activate", n, picks=(t,), text=REGAIN), r.regain, bf=k.bf - {n}, stack=(("regain", n, t),)))
             elif r.kind == "diamond" and not hate.artifacts_off:
                 got = tuple(sorted(c for c in k.hand if self.role(c).enters and c not in pos.away))
                 if not got and not k.stack and k.need <= self.bound:
@@ -460,6 +466,8 @@ class Search:
             q = self.enter(self.step(k0, W.Step("resolve", top[1], text="token"), maker.cost), top[1])
             return [q, no] if q is not None else [no]
         st = W.Step("resolve", top[1] if len(top) > 1 else "", text=what)
+        if what == "regain":
+            return [self.step(k0, replace(st, picks=(top[2],)), hand=k.hand + (top[2],), gy=_less(k.gy, top[2]))] if top[2] in k.gy else []
         if what == "empty":
             return [self.step(k0, st, lib=frozenset(), left=0, known=())]
         if what == "check":
@@ -771,7 +779,10 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
                 n = q.copy()
                 if pay is not None:
                     n.paid(pay)
-                if r.kind == "outlet":
+                if s.text == REGAIN:
+                    n.leave(str(p.id))
+                    n.stack = n.stack + (("regain", s.name, s.picks[0]),)
+                elif r.kind == "outlet":
                     n.tap(str(p.id))
                     n.drop(s.picks[0])
                     n.gy = n.gy | {s.picks[0]}
@@ -818,6 +829,9 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
                     n.add(s.name)
             elif s.text == "empty":
                 n.lib, n.lib_size = frozenset(), 0
+            elif s.text == "regain":
+                n.hand += s.picks
+                n.gy = n.gy - set(s.picks)
             elif s.text == "reveal":
                 parts = [x for x in n.lib if role(q.card(x)).enters]
                 n.lib = frozenset(x for x in n.lib if "Creature" not in (q.card(x).get("types") or []))
