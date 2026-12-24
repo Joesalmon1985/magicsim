@@ -1126,6 +1126,37 @@ def oboro_step(b: Board, line: str = "") -> Step | None:
     return None
 
 
+LAND_UNTAP = re.compile(r"^(\{[1-9WUBRG]\}), \{T\}: Untap target (land|legendary permanent)\.", re.I)
+
+
+def land_untap_step(b: Board) -> Step | None:
+    """A permanent of ours that untaps a land for one mana and its own tap (Deserted Temple; Minamo for a legendary land), on the land
+    that makes most, when that is more than the ability takes (tr-r18 ia-seen-06 row 133). A land's other ability is sent without a
+    mana plan (the bridge would take its mana ability), so the target's mana floats first, in an action of its own."""
+    made = {str(p.id): _land_yield(b, p) for p in b.perms.values() if p.is_land}
+    for u in sorted(b.perms.values(), key=lambda p: str(p.id)):
+        m = next((m for r in u.rules or [] for m in [LAND_UNTAP.match(str(r))] if m), None)
+        c = next((c for c in b.choices if str(c.get("id")) == str(u.id) and c.get("action") == "activate"), None) if m and not u.tapped else None
+        lands = [p for p in b.perms.values() if p.is_land and p is not u and (m[2].lower() == "land" or _legendary(b, p))] if c else []
+        land = max(lands, key=lambda p: (made[str(p.id)], str(p.id)), default=None)
+        if land is None or made[str(land.id)] <= 1 + made.get(str(u.id), 0):
+            continue
+        after = replace(b, taps={s: t for s, t in b.taps.items() if s != str(u.id)})       # its own tap is the cost
+        paid = pay_forced(after, m[1], [str(land.id)] if str(land.id) in b.taps else [], by=u.name)
+        if paid is not None:
+            gain = made[str(land.id)] - 1 - made.get(str(u.id), 0)
+            if str(land.id) in b.taps:
+                return Step("float", {"id": f"mana:{land.id}", "name": land.name}, None, f"float {land.name}'s mana before {u.name} untaps it",
+                            x=gain)
+            return Step("untap", c, paid, f"{u.name}: untap {land.name} (+{gain} mana)", targets=[str(land.id)], ability="untap target", x=gain)
+    return None
+
+
+def _legendary(b: Board, p: Any) -> bool:
+    e = (b.catalogue.get(p.name) if b.catalogue is not None else None) or {}
+    return "Legendary" in [*(e.get("supertypes") or []), *(e.get("types") or [])] or str(e.get("type_line") or "").startswith("Legendary")
+
+
 # ---- the turn simulation ------------------------------------------------------------------------------------------------
 
 @dataclass
@@ -2875,8 +2906,21 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         recs = with_finale_veto(spec, ctx, read_board(ctx, 0), list(recs))
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
         recs = list(recs) + x_vetoes(spec, ctx) + unpaid_vetoes(spec, ctx, recs) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx) + \
-            clone_vetoes(spec, ctx, recs)
+            clone_vetoes(spec, ctx, recs) + talon_vetoes(spec, ctx, recs)
     return recs
+
+
+def talon_vetoes(spec: Any, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+    """Talon Gates' {4} from the hand is not paid while the same mana draws with Thrasios, unless the planner chose it: one colourless
+    land for a card (tr-r18 ia-seen-06 row 134, cast by the reference over our own draw on the stack)."""
+    t = next((c for c in ctx.choices or [] if c.get("name") == TALON and c.get("action") == "activate"), None)
+    if t is None or any(str(r.action.get("choice")) == str(choice_key(t)) and r.score > 0 for r in recs):
+        return []
+    b = read_board(ctx, 0)
+    if TALON not in b.hand or b.choice(THRASIOS, "activate") is None or pay(b, draw_ability(b), creature_ability=True, by=THRASIOS) is None:
+        return []
+    why = "rog lines: the mana is Thrasios's; Talon Gates enters for the loop"
+    return [spec.rec({"choice": choice_key(t)}, -1000.0, why, csi_level=2, rog_lines=why)]
 
 
 BLOCK_LIFE = 10                 # below this the reference pilot chumps: the choice stays its own
@@ -5275,11 +5319,16 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             held |= set(interaction_cards())
         others = [x for x in others if str(x.get("name")) not in held or x.get("action") == "land"]
     if (c is not None or ob is not None) and not others:
-        u = untap_step(b) if best is not None and best.missing and b.creatures >= 3 and \
-            ctx.p("rog_dig_first", 1) else None
+        u = untap_step(b) if short and b.creatures >= 3 and ctx.p("rog_dig_first", 1) else None
+        if u is None and short and b.has(THRASIOS) and ctx.p("rog_dig_first", 1):
+            t = land_untap_step(b)
+            u = t if t is not None and b.mana_total(creature_ability=True) + t.x >= int(draw_ability(b)[1]) else None
         if u is not None:
             # the digs take the turn's mana: Candelabra / Magus untaps Gaea's Cradle first (N - 1 more for them;
             # tr-r08 e91e RogThras2 T6: Candelabra and Cradle with five creatures, one dig and the untap unused)
+            if u.kind == "float":
+                mem["step"] = {"kind": "float", "targets": [], "names": [], "x": 0, "colours": [], "ability": "", "card": "", "n": 0}
+                return done(u.action(), f"{u.text}: more mana for Thrasios draws", "untap for digs")
             mem["untap"] = {"turn": ctx.view.turn, "target": u.targets[0], "card": str(u.choice.get("name") or ""),
                             "done": False}
             return done(act_of(u.choice, u.payment), f"{u.text}: more mana for Thrasios draws", "untap for digs")
