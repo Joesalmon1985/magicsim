@@ -52,3 +52,29 @@ def test_a_question_nobody_paid_for_is_still_declined_in_the_end():
     row["observation"]["stack"][-1]["ability_text"] = "Whenever a creature enters, you may put a creature card onto the battlefield."
     ag = pilot()
     assert [ask(ag, row).params["choice"] for _ in range(12)][-1] == "no"
+
+
+# ---- Mana Vault's upkeep ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.parametrize("key", ["vault", "vault-again"])
+def test_the_colours_of_the_looks_are_not_paid_into_mana_vault(key, config):
+    """Kinnan and Basalt Monolith run (in the second row the Monolith is tapped, and untapping it leaves one look)."""
+    d = ask(pilot(config), ROWS[key][0])
+    assert d.params["choice"] == "no" and "looks at the library" in d.rationale
+
+
+def test_without_the_engine_the_offer_is_weighed_as_before():
+    def alone(me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Basalt Monolith"]
+    assert "looks at the library" not in ask(pilot(), ROWS["vault"][0], alone).rationale
+
+
+def test_the_lands_left_untapped_pay_for_the_look():
+    """The main phase of that turn as it would have been."""
+    def kept(me):
+        for p in me["battlefield"]:
+            p["tapped"] = p["name"] == "Mana Vault"
+    row = ROWS["unlooked"][0]
+    d = ask(pilot(), row, kept)
+    assert d.params["choice"] == ids(row)["Basalt Monolith"] and "a look, not a win" in d.rationale

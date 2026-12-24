@@ -38,7 +38,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from typing import Any
+from itertools import combinations
+from typing import Any, Iterator
 
 from ..generalist.core import Context, Recommendation, choice_key
 from . import kinnan as kn, work
@@ -51,6 +52,7 @@ CREATURE_TUTORS = ("Green Sun's Zenith", "Chord of Calling", "Nature's Rhythm", 
 SAC_TUTORS = ("Reshape", "Transmute Artifact")          # an artifact of ours is their additional cost
 DIGS = ("Prophet of Distortion", "Faerie Mastermind")
 STEP = 200.0
+VAULT_SETS = 40         # payments of Mana Vault's upkeep looked at
 # library searches only (Reshape/Transmute/Fabricate 'Select an artifact card', Finale/Chord 'Select a creature card',
 # Green Sun's Zenith, Kinnan's dig); never 'Select a card' (discards, graveyards)
 _SEARCH = re.compile(r"^select an? (artifact|creature|green creature|non-human creature) card"
@@ -742,6 +744,37 @@ def vault_paid(pos: Any, cost: int = 4) -> Any:
     return q
 
 
+def _digs(pos: Any) -> int:
+    """How often the coloured sources pay a digger's ability with the engine that runs this turn (0 without one)."""
+    from . import win_search as W
+    return max((W.digs_paid(q, d) for _st, q in W._live(pos)[:1] for p in q.bf
+                if (d := W.M.digger(q.rules(p))) is not None and not q.off(p)), default=0)
+
+
+def _vault_taps(pos: Any, cost: int = 4) -> Iterator[Any]:
+    """The boards after {``cost``} was paid, for every set of whole sources the engine may tap for it (it takes them as they entered,
+    and the view does not say when), the most coloured sources first."""
+    most: dict[str, Any] = {}
+    for s in pos.sources():
+        if not s.cost.total and not s.sac and s.crew is None and s.spend != "legendary" and s.amount > getattr(most.get(s.key), "amount", 0):
+            most[s.key] = s
+    colours = {s.key for s in pos.sources() if s.colours - {"C"}}
+    left, sets = cost - sum(pos.pool.values()), []
+    for n in range(1, max(left, 0) + 1):
+        for some in combinations(most.values(), n):
+            total = sum(s.amount for s in some)
+            if total >= left and not any(total - s.amount >= left for s in some):
+                sets.append(some)
+    for some in sorted(sets, key=lambda x: -sum(s.key in colours for s in x))[:VAULT_SETS]:
+        q = pos.copy()
+        for s in some:
+            q.tap(s.key)
+        q.pool = type(q.pool)()
+        q.bf = [replace(p, tapped=False) if p.name == "Mana Vault" else p for p in q.bf]
+        q._src = None
+        yield q
+
+
 def _vault_offer(spec: Any, ctx: Context) -> list[Recommendation]:
     """Mana Vault's upkeep offer, taken when the turn is worth more with it (Nyxbloom Ancient and Kinnan make ten of its three:
     tr-r11e fresh-06); no answer leaves the older rules to decline or pay."""
@@ -752,6 +785,12 @@ def _vault_offer(spec: Any, ctx: Context) -> list[Recommendation]:
     paid = vault_paid(pos) if pos is not None else None
     if paid is None or not any(p.name == "Mana Vault" and p.tapped for p in pos.bf):
         return []
+
+    digs = _digs(pos)
+    if digs and any(_digs(q) < digs for q in _vault_taps(pos)):
+        # endless mana needs no Vault, and the coloured sources are the looks it pays for (tr-r16 ia-fresh-03 rows 109 and 142: Kinnan
+        # and Basalt Monolith in play, four lands went into the Vault two turns running, and nothing was ever looked at)
+        return [spec.rec({"choice": "no"}, 300.0, f"kinnan dev: the engine runs, and the coloured mana is for its looks at the library ({digs})", csi_level=2)]
 
     def now(q: Any) -> int:
         best: dict[str, int] = {}
