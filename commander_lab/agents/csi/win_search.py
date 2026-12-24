@@ -1485,7 +1485,7 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
         if "Land" in types or cl and cl.cost or not (
                 untap or _plain_spell(pos, n) if spell else {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types)):
             continue
-        paid = (_rock_copies(pos, n, cl) if cl else _untaps(pos, n) if untap else _cast(pos, n) if spell else _permanent(pos, n))[:2]
+        paid = (_rock_copies(pos, n, cl) if cl else _untaps(pos, n) if untap else _cast(pos, n) if spell else _permanent(pos, n) or _for_its_cast(pos, n))[:2]
         for st, q in paid or _evoked(pos, n):               # a second card only when mana does not do it
             back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (
                 p.is_creature,                      # the one whose cast untaps the others first
@@ -1496,6 +1496,16 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
             out.append((st, q))
         if len(out) >= 3:
             break
+    return out
+
+
+def _for_its_cast(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
+    """Mox Diamond without a land to discard: it does not stay, and it was cast."""
+    if "you may discard a land card instead" not in " ".join(str(r) for r in pos.card(name).get("rules") or []).lower():
+        return []
+    out = _cast(pos, name)
+    for _st, q in out:
+        q.gy = q.gy | {name}
     return out
 
 
@@ -2249,26 +2259,49 @@ def more_digs(q: Pos, d: M.Digger) -> Step | None:
     return st if k > now else None
 
 
+def _look_pays(q: Pos, d: M.Digger, keep: str, creature: bool) -> list:
+    """The payments of a look with an engine running, the one first that leaves the colours of most further looks: Kinnan's two mana of an
+    elf pay {G} now and {G} again, two lands of both colours are gone after one (tr-r16 gf-fresh-01 row 109)."""
+    got = pays(q, d.cost, ability=True, keeps=(keep,), creature=creature)
+    most = digs_paid(q, d, 3)
+    if not got or most < 2 or q.any:
+        return got
+
+    def after(g: Any) -> int:
+        z = q.copy()
+        z.paid(g)
+        return digs_paid(z, d, 3)
+    left = after(got[0])
+    for k in dict.fromkeys(s.key for s in q.sources() if s.amount > 1 and s.colours and not s.sac) if left < most - 1 else ():
+        for g in pays(q, d.cost, ability=True, keeps=(keep,), creature=creature, prefer=(k,))[:1]:
+            if (n := after(g)) > left:
+                got, left = [g, *got], n
+    return got
+
+
 def _engine_look(pos: Pos) -> Route | None:
     if pos.hate.cage or not pos.lib:
         return None
     fin = next((n for n in sorted(pos.hand) if "finisher" in roles(pos.card(n))), "")
     keep = "".join(re.findall(r"\{[WUBRG]\}", cost_of(pos, fin))) if fin else ""
-    for st, q in _live(pos)[:1]:
-        if st.kind != "engine":
-            continue
+    runs = [([st], q) for st, q in _live(pos)[:1]] or [([st, on], q) for st, r in _start_loop(pos) for on, q in _live(r)[:1]]
+    best = None
+    for steps, q in runs:
         for p in q.bf:
             d = M.digger(q.rules(p))
             if d is None or q.off(p):
                 continue
-            got = pays(q, d.cost, ability=True, keeps=(keep,), creature=p.is_creature)
+            got = _look_pays(q, d, keep, p.is_creature)
             take = dig_takes(q, d)
             if not take:
                 continue
-            more = more_digs(q, d)              # a coloured source first, when it pays for one more dig than it costs
+            more = more_digs(q, d) if steps[-1].kind == "engine" else None      # a coloured source first, when it pays for one more dig than it costs
             if more is not None:
-                return Route([st, more], why="a look, not a win (its colours first)")
+                return Route([*steps, more], why="a look, not a win (its colours first)")
             if not got:
                 continue
-            return Route([st, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=dig_picks(q, d), pay=got[0], text=d.text)], why="a look, not a win")
-    return None
+            n = digs_paid(q, d)
+            if best is None or n > best[0]:
+                best = n, Route([*steps, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=dig_picks(q, d), pay=got[0], text=d.text)], why="a look, not a win")
+            break
+    return best[1] if best is not None else None

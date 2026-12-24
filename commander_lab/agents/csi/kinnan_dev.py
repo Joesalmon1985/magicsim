@@ -784,6 +784,9 @@ def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
     copied = _what_to_copy(spec, ctx)
     if copied:
         return copied
+    back = _own_rock_back(spec, ctx)
+    if back:
+        return back
     m = _mem(ctx)
     msg = ctx.req.message or ""
     low = msg.lower()
@@ -812,7 +815,7 @@ def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
                 return [spec.rec({"choice": choice_key(g)}, 900.0, f"kinnan dev: sacrifice {way['give']} (its mana is "
                                  "spent, the rest pays the difference)", csi_level=2)]
     if not ctx.choices or not _SEARCH.match(msg):
-        return []
+        return _any_card(spec, ctx) if low.strip() == "select a card" else []
     names = {_name(c): c for c in ctx.choices}
     want: list[str] = []
     kl = ctx.memory.__dict__.get("csi_kinnan") or {}
@@ -845,6 +848,66 @@ def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
         m.pop("tezz", None)
     return [spec.rec({"choice": choice_key(names[pick])}, 900.0, f"kinnan dev: search for {pick} ({why})",
                      csi_level=2)]
+
+
+def _own_rock_back(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Outside a plan and with nobody to hold up, our spell-bounce trigger returns a tapped rock of ours that makes more than its cast
+    costs, if we can cast it now (tr-r16 gf-seen-01 row 113: Hullbreaker Horror returned Tymna, Grim Monolith stayed tapped)."""
+    from . import modules as M
+    from . import win_search as W
+    from .specialist import _ours_item
+    top = (ctx.view.stack or [None])[-1]
+    if ctx.kind != "target" or not ctx.p("csi_goldfish", 0) or not top or not _ours_item(ctx, top) or not M.spell_bounce([str(top.get("ability_text") or "")]):
+        return []
+    pos = _pos(ctx)
+    if pos is None:
+        return []
+    gain, best = W._gains(pos), None
+    offered = {str(c.get("id")): c for c in ctx.choices}
+    coming = [str(it.get("name")) for it in ctx.view.stack[:-1] if _ours_item(ctx, it) and not it.get("ability_text") and gain.get(str(it.get("name")), W.tap_yield(pos, str(it.get("name")))) > 0]
+    for p in pos.bf:
+        if not p.tapped or str(p.id) not in offered or gain.get(p.name, 0) <= 0:
+            continue
+        q = pos.copy()
+        q.leave(str(p.id))
+        q.hand = q.hand + (p.name,)
+        for n in coming:                        # the rock whose cast this is pays for the next one
+            q.add(n)
+        if W.pays(q, W.cost_of(q, p.name), keeps=("",)) and (best is None or gain[p.name] > gain[best.name]):
+            best = p
+    return [spec.rec({"choice": choice_key(offered[str(best.id)])}, 900.0, f"kinnan dev: {best.name} comes back untapped, {gain[best.name]} mana more",
+                     csi_level=4)] if best is not None else []
+
+
+_TO_HAND, _TO_TOP = re.compile(r"search\w* (?:your|their) library for a card.*into (?:your|their) hand"), re.compile(r"search\w* (?:your|their) library for a card.*on top")
+
+
+def _any_card(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A search for any card at all takes the half of the engine that is missing when that has the engine running next turn and we would
+    not have it otherwise (tr-r16 gf-fresh-06 row 12: Scheming Symmetry on turn 1 took Finale of Devastation, Basalt Monolith was there)."""
+    from . import win_search as W
+    top = (ctx.view.stack or [None])[-1]
+    text = " ".join(str(r) for r in ((ctx.catalogue.get(str(top.get("name"))) if top and ctx.catalogue else None) or {}).get("rules") or []).lower()
+    pos = _pos(ctx) if _TO_HAND.search(text) or _TO_TOP.search(text) else None
+    if pos is None or pos.hate.unknown:
+        return []
+    names = {_name(c): c for c in ctx.choices}
+    miss = W.missing_half(pos)
+    half = [n for n in sorted(names) if n in pos.lib and W.roles(pos.card(n)) & miss]
+    if not half:
+        return []
+    base = pos if ctx.view.my_turn and not _TO_TOP.search(text) else next_turn(pos)
+    least = setup(base)[0] + ENGINE_NEXT / 2
+    best = None
+    for i, n in enumerate(half):
+        q = base.copy()
+        q.hand, q.lib, q.lib_size = q.hand + (n,), q.lib - {n}, max(0, q.lib_size - 1)
+        with work.share(len(half) - i):
+            v = setup(q)[0]
+        if v >= least and (best is None or v > best[0]):
+            best = (v, n)
+    return [spec.rec({"choice": choice_key(names[best[1]])}, 900.0, f"kinnan dev: {best[1]} has the engine running next turn",
+                     csi_level=4)] if best else []
 
 
 def blockers(ctx: Context) -> int:
