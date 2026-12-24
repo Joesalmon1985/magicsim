@@ -338,7 +338,8 @@ def from_quality(path: Path) -> list[dict]:
     for line in path.read_text(encoding="utf-8").splitlines():
         q = json.loads(line) if line.strip() else {}
         kind = QUALITY.get(q.get("metric"))
-        if not kind or q.get("mode") != "ia" or (q["metric"] in ("protection", "disruption") and q.get("result") != "missed"):
+        if not kind or q.get("mode") != "ia" or (q["metric"] in ("protection", "disruption") and q.get("result") != "missed") or \
+                q.get("result") == "cannot tell":
             continue
         out.append(dict(cell=q["cell"], seat=q["seat"], deck=q.get("deck"), kind=kind, turn=q.get("turn"), rows=q.get("rows") or [], sure=q.get("sure") or "suspected",
                         what=f"{q['metric']}: {q.get('result')}", card=q.get("card") or "*", note=q.get("note") or ""))
@@ -361,7 +362,7 @@ def from_summary(d: dict, seats: dict) -> list[dict]:
             put(g, x, "missed_win", f"win not taken: {x.get('failure')}", sure="confirmed" if x.get("certain") else "suspected", note="won later" if x.get("won_later") else "")
         for x in g.get("broken") or []:
             put(g, x, "abandoned_win", "verified win broken off", rows=(x["first_row"] + 1, x["last_row"] + 1), sure="confirmed")
-        for x in g.get("losses") or []:
+        for x in (x for x in g.get("losses") or [] if x.get("cls", "own") == "own"):
             put(g, x, "self_inflicted_loss", re.sub(r" with .*", "", x["cause"]), rows=((x.get("row") if x.get("row") is not None else -1) + 1,), sure="confirmed", note=x["cause"])
         for x in g.get("undone") or []:
             put(g, x, "failed_payment", "cast undone, payment failed", x["card"], (x["row"] + 1,), "confirmed")
@@ -471,7 +472,7 @@ def of_game(cell: str, seats: dict[int, list[dict]], events: list[tuple]) -> lis
                  turn=rows[x[3][0] - 1]["turn"] if x[3] else None) for s, rows, x in out]
 
 
-def of_round(round_id: str, runs: Path) -> tuple[list[dict], str]:
+def of_round(round_id: str, runs: Path, stats: Path | None = None) -> tuple[list[dict], str]:
     raw, seats, turns = [], {}, {}
     for d in sorted(p for p in runs.glob(f"{round_id}-ia-*/2*/") if p.is_dir()):
         cell = d.parent.name[len(round_id) + 1:]
@@ -479,7 +480,7 @@ def of_round(round_id: str, runs: Path) -> tuple[list[dict], str]:
         seats |= {(cell, rows[0]["me"]): s for s, rows in game.items() if rows}
         turns |= {(cell, s): [r["turn"] for r in rows] for s, rows in game.items()}
         raw += of_game(cell, game, events_of(d))
-    stats = runs / round_id / "stats"
+    stats = stats or runs / round_id / "stats"
     source = "nothing else (the round has no stats)"
     if (stats / "quality.jsonl").exists():
         mine = {(x["cell"], x["seat"], x["kind"], r) for x in raw if x["kind"] in ("wasted_action", "wrong_target_or_mode") for r in x["rows"]}
@@ -497,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("round")
     ap.add_argument("--runs", type=Path, default=ROOT / "runs")
     ap.add_argument("--out", type=Path, help="folder for the two files (default: the round's folder)")
+    ap.add_argument("--stats", type=Path, help="folder with quality.jsonl or summary.json (default: the round's stats)")
     a = ap.parse_args(argv)
     if not re.fullmatch(r"[a-z]{2}-r\w+", a.round):
         ap.error("a training round is wanted, such as tr-r18; games with a person are never read")
@@ -505,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no interactive games of {a.round} under {a.runs}")
         return 2
     led = failures.load()
-    raw, source = of_round(a.round, a.runs)
+    raw, source = of_round(a.round, a.runs, a.stats)
     found = merge(raw, led["failures"])
     build = ((led.get("rounds") or {}).get(a.round) or {}).get("ia")
     out = a.out or a.runs / a.round

@@ -50,7 +50,8 @@
    "cost": "decided",
    "note": "a1ac52f repairs the case of the attacker that kills. The general binding of target to purpose is csi/intent.py.",
    "signatures": [
-    "wrong_target_or_mode | aimed at another permanent than its reason | *"
+    "wrong_target_or_mode | aimed at another permanent than its reason | *",
+    "wrong_target_or_mode | wrong_target_or_mode: target against the reason | *"
    ]
   },
   {
@@ -80,7 +81,8 @@
    "cost": "tempo",
    "note": "",
    "signatures": [
-    "wrong_target_or_mode | cast to counter, mode destroys | *"
+    "wrong_target_or_mode | cast to counter, mode destroys | *",
+    "wrong_target_or_mode | wrong_target_or_mode: mode against the reason | *"
    ]
   },
   {
@@ -108,7 +110,9 @@
    "cost": "decided",
    "note": "",
    "signatures": [
-    "abandoned_win | verified win broken off | *"
+    "abandoned_win | verified win broken off | *",
+    "abandoned_win | win_abandoned: left its line | *",
+    "abandoned_win | win_abandoned: broken off | *"
    ]
   },
   {
@@ -826,7 +830,8 @@
    "cost": "tempo",
    "note": "'The last finisher is kept at every priority prompt'; not replayed at row 121 by the ledger's author.",
    "signatures": [
-    "wasted_action | cast for X = 0 | Finale of Devastation"
+    "wasted_action | cast for X = 0 | Finale of Devastation",
+    "wasted_action | wasted_action: X = 0 | Finale of Devastation"
    ]
   },
   {
@@ -1059,7 +1064,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": "55d7c6f takes Ad Nauseam out of the search for an answer; the life rule of the pilot's own cast is still open."
+   "note": "55d7c6f takes Ad Nauseam out of the search for an answer; the life rule of the pilot's own cast is still open.",
+   "signatures": [
+    "self_inflicted_loss | unforced_loss: paid its life down | *"
+   ]
   },
   {
    "id": "F-041",
@@ -1261,7 +1269,8 @@
    "cost": "tempo",
    "note": "Mental Misstep on its own Rite of Flame, then Dispel on that. csi/validate.py.",
    "signatures": [
-    "wasted_action | our counterspell is aimed at our own spell | *"
+    "wasted_action | our counterspell is aimed at our own spell | *",
+    "wrong_target_or_mode | wrong_target_or_mode: at its own spell | *"
    ]
   },
   {
@@ -1424,7 +1433,8 @@
    "cost": "decided",
    "note": "No unpaid Pact in round 17, and no close case known there.",
    "signatures": [
-    "self_inflicted_loss | its own Pact of Negation* | *"
+    "self_inflicted_loss | its own Pact of Negation* | *",
+    "self_inflicted_loss | unforced_loss: own card | Pact of Negation"
    ]
   },
   {
@@ -1452,7 +1462,8 @@
    "cost": "tempo",
    "note": "",
    "signatures": [
-    "wasted_action | card put on top is shuffled away | *"
+    "wasted_action | card put on top is shuffled away | *",
+    "wasted_action | wasted_action: card on top shuffled away | *"
    ]
   },
   {
@@ -1680,7 +1691,10 @@
    "scenarios": [],
    "played": "no",
    "cost": "decided",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wrong_target_or_mode | wrong_target_or_mode: at an uncounterable spell | *"
+   ]
   },
   {
    "id": "F-065",
@@ -2287,7 +2301,8 @@
    "cost": "tempo",
    "note": "In ia-seen-04 it took a whole turn's mana with Jeska's Will castable. csi/validate.py.",
    "signatures": [
-    "wasted_action | equips the creature that wears it | *"
+    "wasted_action | equips the creature that wears it | *",
+    "wasted_action | wasted_action: equipped again | *"
    ]
   },
   {
@@ -2319,7 +2334,8 @@
    "cost": "tempo",
    "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open.",
    "signatures": [
-    "wasted_action | ritual with nothing after it | *"
+    "wasted_action | ritual with nothing after it | *",
+    "wasted_action | wasted_action: ritual, nothing paid | *"
    ]
   },
   {
@@ -2344,7 +2360,10 @@
    "scenarios": [],
    "played": "yes: tr-r17 ia-seen-04, the same deal, the Mox is not lost",
    "cost": "small",
-   "note": ""
+   "note": "",
+   "signatures": [
+    "wasted_action | wasted_action: cast into a permanent that counters it | *"
+   ]
   },
   {
    "id": "F-093",

@@ -91,7 +91,8 @@ def test_merge_names_the_behaviour_and_the_longest_pattern_wins():
 
 def test_quality_lines_only_faults_of_interactive_games(tmp_path):
     q = dict(cell="ia-seen-01", seat=1, deck="Kinnan", mode="ia", turn=4, rows=[7], sure="confirmed", note="", result="missed", card=None, k=1)
-    lines = [q | {"metric": "protection"}, q | {"metric": "protection", "result": "taken"}, q | {"metric": "win_done"}, q | {"metric": "win_missed", "mode": "gf"}]
+    lines = [q | {"metric": "protection"}, q | {"metric": "protection", "result": "taken"}, q | {"metric": "win_done"}, q | {"metric": "win_missed", "mode": "gf"},
+             q | {"metric": "unforced_loss", "result": "cannot tell"}]
     f = tmp_path / "quality.jsonl"
     f.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
     assert [(x["kind"], x["what"], x["card"]) for x in I.from_quality(f)] == [("missed_protection", "protection: missed", "*")]
@@ -107,6 +108,18 @@ def test_page_puts_new_first_and_marks_a_fix_that_was_in_the_build():
 def test_patterns_of_the_ledger_belong_to_one_entry_and_a_known_kind():
     pats = [p for e in failures.load()["failures"] for p in e.get("signatures") or []]
     assert pats and len(pats) == len(set(pats)) and all(p.split(" | ")[0] in I.KINDS and p.count(" | ") == 2 for p in pats)
+
+
+@pytest.mark.parametrize("metric, result, card, entry", [
+    ("win_abandoned", "left its line", None, "F-003"), ("payment_failed", "undone", "Snapback", "F-011"), ("payment_failed", "undone", "Chord of Calling", "F-012"),
+    ("wrong_target_or_mode", "target against the reason", "Snapback", "F-001"), ("wrong_target_or_mode", "mode against the reason", "Pyroblast", "F-002"),
+    ("wrong_target_or_mode", "at its own spell", "Dispel", "F-048"), ("wasted_action", "equipped again", "Paradise Mantle", "F-090"),
+    ("wasted_action", "card on top shuffled away", "Vampiric Tutor", "F-055"), ("wasted_action", "ritual, nothing paid", "Rite of Flame", "F-091"),
+    ("unforced_loss", "own card", "Pact of Negation", "F-054"), ("disruption", "missed", "Force of Negation", None), ("win_missed", "not seen", None, None)])
+def test_what_quality_calls_a_fault_finds_its_entry(tmp_path, metric, result, card, entry):
+    f = tmp_path / "quality.jsonl"
+    f.write_text(json.dumps(dict(cell="ia-seen-01", seat=1, deck="Kinnan", mode="ia", turn=4, rows=[7], sure="confirmed", note="", metric=metric, result=result, card=card, k=1)), encoding="utf-8")
+    assert [x["failure"] for x in I.merge(I.from_quality(f), failures.load()["failures"])] == [entry]
 
 
 @pytest.mark.parametrize("name", ["human-20261201", "tr-r18-ia-seen-01", "../x"])
