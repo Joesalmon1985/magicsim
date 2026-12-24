@@ -1181,25 +1181,28 @@ class CsiSpecialist(Specialist):
                     out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would hand us the opposing "
                                         "Demonic Consultation / Tainted Pact: it exiles our library and we have no "
                                         "Thassa's Oracle to win with", csi_level=2))
-        if any(any("no mana was spent to cast it, counter that spell" in str(r).lower() for r in (p.rules or []))
-               for o in v.opponents for p in o.battlefield):
+        own = any("whenever a player casts a spell, if no mana was spent to cast it, counter that spell" in str(r).lower()
+                  for p in v.me.battlefield for r in p.rules or [])         # our own Vexing Bauble counters ours as well (F-093: tr-r17 gf-fresh-05 rows 38 to 46)
+        if own or any(any("no mana was spent to cast it, counter that spell" in str(r).lower() for r in (p.rules or []))
+                      for o in v.opponents for p in o.battlefield):
             from ..competitive.mana import parse_cost
             from ..competitive.roles import role_of
             from ..competitive.specialists import cedh
             st = cedh(ctx)
+            whose = "our own" if own else "an opponent's"
             for c in casts:
                 role = role_of(_name(c), ctx.catalogue)
                 free = role.get("free", "none")
                 if free in (None, "none", ""):
                     if self._nothing_spent(ctx, c):
-                        out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} costs nothing: an opponent's Lavinia-style "
+                        out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} costs nothing: {whose} Lavinia-style "
                                             "trigger counters it (no mana spent)", csi_level=2))
                     continue
                 cost = role.get("cost") or str(c.get("mana_cost") or "")
                 if st is not None and cost and st.mana.can_pay(parse_cost(cost)):
                     continue                        # paid with mana: Lavinia lets it be
                 out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} for its free alternative cost "
-                                    "is countered by an opponent's Lavinia-style trigger (no mana spent)",
+                                    f"is countered by {whose} Lavinia-style trigger (no mana spent)",
                                     csi_level=2))
         return out
 

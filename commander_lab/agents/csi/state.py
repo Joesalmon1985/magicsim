@@ -79,6 +79,9 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     lavinia = any(p.name == "Lavinia, Azorius Renegade" for o in view.opponents if getattr(o, "alive", True)
                   for p in o.battlefield)
     mv_cap = sum(1 for p in me.battlefield if p.is_land) if lavinia else 99
+    if not lavinia and any("if no mana was spent to cast it, counter that spell" in str(r).lower() and (o is not me or "whenever a player" in str(r).lower())
+                           for o in [me, *view.opponents] if getattr(o, "alive", True) for p in o.battlefield for r in p.rules or []):
+        mv_cap = 98                     # Vexing Bauble, ours too, counters the spell no mana was spent on, whatever its mana value (F-093)
     fetches: list[str] = []
     for p in me.battlefield:
         bf.add(p.name)
