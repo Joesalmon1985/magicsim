@@ -268,7 +268,8 @@ def imprint_colours(ctx: Any, p: Any) -> frozenset:
 
 
 def legend_colours(ctx: Any) -> frozenset:
-    """Mox Amber's colours: those among our legendary creatures' and planeswalkers' mana costs."""
+    """Mox Amber's colours: those among our legendary creatures' and planeswalkers' mana costs, and Rograkh's red, which his {0} does not show."""
+    from .cardfacts import INDICATOR
     out: set[str] = set()
     for q in ctx.view.me.battlefield:
         e = (ctx.catalogue.get(q.name) if getattr(ctx, "catalogue", None) is not None else None) or q.card or {}
@@ -277,7 +278,7 @@ def legend_colours(ctx: Any) -> frozenset:
         if not (q.is_creature or "Planeswalker" in (e.get("types") or [])):
             continue
         cost = str(e.get("mana_cost") or "")
-        out |= {c for c in WUBRG if re.search(r"\{[^}]*" + c + r"[^}]*\}", cost)}
+        out |= {c for c in WUBRG if re.search(r"\{[^}]*" + c + r"[^}]*\}", cost)} | set(INDICATOR.get(q.name, ""))
     return frozenset(out)
 
 

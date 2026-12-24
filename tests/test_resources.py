@@ -46,6 +46,20 @@ def test_chrome_mox_by_its_imprint_and_savannah_pays_the_white():
     assert rs.read(ctx([P("m", "Chrome Mox", MOX.rules[:1]), SAV])) == [s for s in rs.read(ctx([SAV]))]
 
 
+def test_mox_amber_makes_rograkhs_red():
+    """His colour is printed as an indicator: neither his {0} nor the catalogue shows it (tr-r16: RogSi's Mox counted as dead beside him)."""
+    cat = dict(CAT, **{n: {"mana_cost": k, "supertypes": ["Legendary"], "types": ["Creature"]} for n, k in (
+        ("Rograkh, Son of Rohgahh", "{0}"), ("Thrasios, Triton Hero", "{G}{U}"), ("Karn, Legacy Reforged", "{0}"))})
+
+    def colours(*names):
+        c = ctx([P(n[:3], n, [], is_creature=True) for n in names])
+        c.catalogue = cat
+        return rs.legend_colours(c)
+    assert colours("Rograkh, Son of Rohgahh") == {"R"}
+    assert colours("Rograkh, Son of Rohgahh", "Thrasios, Triton Hero") == set("RGU")
+    assert colours("Karn, Legacy Reforged") == set() == colours()            # a legend that costs nothing has no colour by that
+
+
 def test_mox_amber_makes_only_our_legends_colours():
     amber = P("a", "Mox Amber", ["{T}: Add one mana of any color among legendary creatures and planeswalkers you "
                                  "control."])
