@@ -149,6 +149,7 @@ class AState:
     library_gone: bool = False        # a partner resolved: the library is exiled
     devotion: int = 0                 # blue devotion from permanents already on the battlefield
     noncreature_left: int = 99        # noncreature spells we may still cast this turn (Deafening Silence: one a turn)
+    dearer: tuple = ()                # what permanents in play add to our spells' costs (spelltax.Tax); () when nothing does
     noncreature_mv_cap: int = 99      # highest mana value our noncreature spells may have (an opposing Lavinia, Azorius
                                       # Renegade: our land count); read by the Kinnan win check (kinnan.check_win)
     artifact_lock: bool = False       # an opponent's Collector Ouphe, Null Rod or Stony Silence: artifacts' activated
@@ -198,7 +199,8 @@ class AState:
         return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=Src.order)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
-            + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ())
+            + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ()) \
+            + ((self.dearer, self.storm) if self.dearer else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -489,6 +491,23 @@ def blue_pips(name: str, catalogue: Any) -> int:
     return sum(1 for p in card_cost(name, catalogue).pips if "U" in p)
 
 
+def taxed(s: AState, cost: Cost, creature: bool = False) -> Cost:
+    """What a spell of ours costs to cast now: a free one, and one cast from the graveyard, pay a Damping Sphere as well."""
+    if not s.dearer:
+        return cost
+    return _dc_replace(cost, generic=cost.generic + s.dearer.on(s.storm, creature, s.my_turn))
+
+
+def dear(s: AState) -> bool:
+    """Our spells cost more now: no loop of ours counts what each of its casts pays. (Defense Grid leaves our own turn alone.)"""
+    return bool(s.dearer) and s.dearer.on(1, my_turn=s.my_turn) > 0
+
+
+def one_c(src: Src, dearer: tuple) -> Src:
+    """A land that makes two or more mana, as Damping Sphere leaves it."""
+    return replace(src, colours="C", amount=1) if dearer and dearer.lands_c and src.land and src.amount > 1 else src
+
+
 def _timing_ok(s: AState, name: str, catalogue: Any) -> bool:
     t = card_types(name, catalogue)
     k = knowledge(name)
@@ -685,7 +704,7 @@ def _cast_options(s: AState, name: str, k, catalogue: Any, relevant: set[str] | 
                 if s.breach:
                     out += [Act("cast", name, "pile", tuple(p)) for p in piles(cands, 2)]
             return out
-        if k.params.get("kind") == "beseech" and can_bargain(s) and s.noncreature_mv_cap >= 99:      # (Lavinia counters a free spell)
+        if k.params.get("kind") == "beseech" and can_bargain(s) and s.noncreature_mv_cap >= 99 and not dear(s):      # (Lavinia counters a free spell)
             # bargained: cast the card free now, or decline and take it to hand
             return [Act("cast", name, c, ("free",)) for c in cands
                     if card_cost(c, catalogue).total <= 4] + [Act("cast", name, c) for c in cands]
@@ -816,8 +835,9 @@ def metalcraft(s: AState) -> AState:
                    tapped=tuple(x for x in s.tapped if x.name != "Mox Opal"))
 
 
-def _entering(name: str, src: Src | None, life: int, catalogue: Any) -> tuple[Src | None, int]:
+def _entering(name: str, src: Src | None, life: int, catalogue: Any, dearer: tuple = ()) -> tuple[Src | None, int]:
     """A land's source and our life once it is in play. One that asks for 2 life enters tapped where that would be our last."""
+    src = one_c(src, dearer) if src is not None else None
     if src is None or not any("you may pay 2 life" in str(x) for x in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or []):
         return src, life
     return (src, life - 2) if life > 2 else (None, life)
@@ -852,7 +872,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         s = shuffled(s)
         f = list(s.fetches)
         f.remove(a.card)
-        src, life = _entering(a.target, land_source(a.target), s.life - 1, catalogue)
+        src, life = _entering(a.target, land_source(a.target), s.life - 1, catalogue, s.dearer)
         return replace(s, fetches=tuple(f), sources=s.sources + ((src,) if src else ()), life=life,
                        library=s.library - {a.target}, library_size=s.library_size - 1,
                        battlefield=(s.battlefield - {a.card}) | {a.target}, graveyard=s.graveyard | {a.card},
@@ -870,7 +890,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             if a.target not in s.library:
                 return None
             s2 = shuffled(s2)
-            src, life = _entering(a.target, land_source(a.target), s.life - 1, catalogue)
+            src, life = _entering(a.target, land_source(a.target), s.life - 1, catalogue, s.dearer)
             lib = s2.library - {a.target}
             return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=life,
                            library=lib, library_size=s.library_size - 1, battlefield=s2.battlefield | {a.target},
@@ -885,7 +905,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             # Starting Town enters tapped after our third turn (csi-fresh100 g68: played on turn 10 to pay Tainted
             # Pact's {B}; it entered tapped and the Oracle's trigger resolved with Pact still in hand)
             src = None
-        src, life = _entering(a.card, src, s2.life, catalogue)
+        src, life = _entering(a.card, src, s2.life, catalogue, s.dearer)
         return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=life, trail=trail)
     if a.kind == "guide":
         s2 = _move(s, a.card, "exile")
@@ -918,7 +938,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     if a.kind == "flashback":
         if a.card not in s.graveyard or not s.sorcery:
             return None
-        s2 = pay(s, parse(RECLAIM_FLASHBACK))
+        s2 = pay(s, taxed(s, parse(RECLAIM_FLASHBACK)))
         if s2 is None:
             return None
         s2 = replace(s2, graveyard=s2.graveyard - {a.card}, hand=s2.hand + (a.card,), trail=trail)
@@ -933,7 +953,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             # its additional cost is a creature, escaped or cast (held-out 41421 g73: Culling the Weak took Tymna,
             # the only creature, and the planned escape of Diabolic Intent was never offered)
             return None
-        s2 = pay(s, cost)
+        s2 = pay(s, taxed(s, cost, "Creature" in card_types(a.card, catalogue)))
         if s2 is None:
             return None
         if k is not None and k.params.get("sacrifice") == "creature":
@@ -961,7 +981,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return None
     if s.noncreature_mv_cap < 99 and not s.deck and cost.total == 0:
         return None                   # Lavinia counters a spell no mana was spent on
-    s2 = pay(s, cost, prefer=cast_preference(s, a, catalogue))
+    s2 = pay(s, taxed(s, cost, "Creature" in card_types(a.card, catalogue)), prefer=cast_preference(s, a, catalogue))
     if s2 is None:
         return None
     if k is not None and k.params.get("sacrifice") == "creature":
@@ -1413,7 +1433,7 @@ def petal_loop(s: AState) -> bool:
     from the storm there is; the hand is not discarded and pays nothing."""
     petal = "Lotus Petal"
     where = "bf" if petal in s.battlefield else "hand" if petal in s.hand else "gy" if petal in s.graveyard else ""
-    if not where or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or not s.library_size \
+    if not where or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or not s.library_size \
             or not (FREEZE in s.hand or FREEZE in s.graveyard) or ORACLE in s.exile | s.battlefield:
         return False
     fuel = len(s.graveyard - {petal, FREEZE, ORACLE, LED})
@@ -1476,7 +1496,7 @@ def _breach_loop(s: AState) -> AState:
         # the loop is run by the loop executor (breach_loop), in our main phase only (csi-fresh100 g56: Breach was
         # cast at our end step with Borne Upon a Wind's flash; the executor never ran and cleanup came)
         return s
-    if s.noncreature_left < LOCKED or s.noncreature_mv_cap < 99:
+    if s.noncreature_left < LOCKED or s.noncreature_mv_cap < 99 or dear(s):
         return s                        # Deafening Silence: each escape is a noncreature spell; an opposing Lavinia counters the free ones
     # the loop's first crack of Lion's Eye Diamond discards the hand; under Necropotence those cards are exiled, so
     # only Lion's Eye Diamond itself (cast first) is kept from the hand (csi-final100 g10, g76, g88)
@@ -1538,7 +1558,7 @@ def station_loop_ready(s: AState) -> str | None:
     for art in LOOP_ARTIFACTS:
         if not own and not milled_blue(s, art):
             continue
-        if s.noncreature_left < 40 or art in FREE_LOOP and s.noncreature_mv_cap < 99:
+        if s.noncreature_left < 40 or dear(s) or art in FREE_LOOP and s.noncreature_mv_cap < 99:
             continue                        # Deafening Silence; an opposing Lavinia counters every {0} escape
         if art in PAID_LOOP and pay(s, _finish_cost(s, art)) is None:
             continue
@@ -1710,13 +1730,13 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
     human = name == TYMNA and any(x.name == cavern for x in s.sources)
     if human:
         s = replace(s, sources=tuple(_dc_replace(x, colours="WUBRG") if x.name == cavern else x for x in s.sources))
-    paid = pay(s, parse(cost))
+    paid = pay(s, taxed(s, parse(cost), True))
     if paid is None:
         return None
     if human:
         paid = replace(paid, sources=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.sources),
                        tapped=tuple(_dc_replace(x, colours="C") if x.name == cavern else x for x in paid.tapped))
-    out = replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1,
+    out = replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1, storm=paid.storm + bool(paid.dearer),
                   command=tuple(x for x in paid.command if x[0] != name))
     return kn.check_win_cached(out, None) if out.deck == "kinnan" else out
 

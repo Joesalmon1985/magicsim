@@ -19,7 +19,7 @@ from typing import Any, Iterator
 from .castable import ways
 from .knowledge import knowledge
 from . import bf_station, model, turbo
-from .model import (BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
+from .model import (dear, BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
                     STATION, ANY, Act, AState, Src, card_cost, max_mana, any_split, land_source, parse, pay, pile_splits, replace, tutor_can_find)
 
 PETAL = "Lotus Petal"
@@ -191,7 +191,7 @@ def led_loop(s: AState) -> bool:
     counted cycle by cycle as the executor plays it, until the library, the Oracle in it, is in the graveyard with enough
     left to escape the Diamond and the Oracle. Mana of ours counts only for a first Brain Freeze from hand."""
     reach = set(s.hand) | s.graveyard | s.battlefield
-    if not s.breach or not s.main or s.teferi or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 \
+    if not s.breach or not s.main or s.teferi or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) \
             or not {LED, FREEZE} <= reach or ORACLE not in s.library or NECRO in s.battlefield or s.deck:
         return False
     fuel = len(s.graveyard - LOOP_KEEPS)

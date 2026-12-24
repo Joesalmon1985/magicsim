@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Iterator
 
-from .model import LED, ORACLE, STATION, AState, parse, pay, replace
+from .model import LED, ORACLE, STATION, AState, dear, parse, pay, replace
 
 PETAL, OPAL, CHROME, RING, VAULT, SIGNET, STONE = ("Lotus Petal", "Mox Opal", "Chrome Mox", "Sol Ring", "Mana Vault",
                                                  "Arcane Signet", "Fellwar Stone")
@@ -65,7 +65,7 @@ def from_state(s: AState, running: bool = False, up: bool = True) -> Pos | None:
     """The loop's position, or None when Breach, Station, an artifact or the Oracle is out of its reach. A loop under way may
     have sacrificed Station itself, and milled the last card."""
     if not s.breach or not s.main or s.deck or not running and (STATION not in s.battlefield or s.library_size <= 0) \
-            or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or s.artifact_lock:
+            or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or s.artifact_lock:
         return None
     lib = s.library | set(s.top) | s.maybe
     if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in lib):

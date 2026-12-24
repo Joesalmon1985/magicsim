@@ -4118,7 +4118,8 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
         # an X tutor pays X (its target's mana value) with the cast: the plan pays all of it (bench k5
         # kb-l1-no-outlet: Nature's Rhythm's plan paid only {G}{G}, X=2 was left and the engine dropped the cast)
         cost = replace(cost, generic=cost.generic + card_cost(a.target, ctx.catalogue).total)
-    from .model import cast_preference
+    from .model import cast_preference, taxed
+    cost = taxed(s, cost, "Creature" in card_types(a.card, ctx.catalogue))
     if pay(s, cost, trace=trace, prefer=cast_preference(s, a, ctx.catalogue)) is None or not trace:
         return
     _book_payment(ctx, choice, trace)

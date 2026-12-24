@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from . import turbo
+from . import model, spelltax, turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
 from .stackread import still_comes
@@ -35,6 +35,13 @@ def opponent_colours(view) -> str:
     return "".join(c for c in ANY if c in cols)
 
 
+def dearer(view, cat) -> tuple:
+    """What the permanents in play add to the cost of our spells (``AState.dearer``); () when nothing does."""
+    tax = spelltax.read((((cat.get(p.name) if cat is not None else None) or {}).get("rules"), ours) for ours, held in
+                        [(True, view.me.battlefield)] + [(False, o.battlefield) for o in view.opponents if getattr(o, "alive", True)] for p in held)
+    return tax if any(tax) else ()
+
+
 def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[str, ...] = (),
                 pool: dict[str, int] | None = None) -> AState:
     view = ctx.view
@@ -42,6 +49,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     opp = opponent_colours(view)
     hand = tuple(h.name for h in view.hand)
     sources: list[Src] = []
+    price = dearer(view, ctx.catalogue)
     tapped: list[Src] = []
     bf: set[str] = set()
     creatures = artifacts = tapped_bodies = 0
@@ -91,6 +99,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             if not n:
                 continue                      # Gaea's Cradle with no creature makes nothing (it was read as one mana)
             src = Src(src.name, src.colours, n, src.one_shot, src.pain, src.land)
+        src = model.one_c(src, price)
         if lock and "Artifact" in types:
             continue                          # an opponent's Collector Ouphe / Null Rod / Stony Silence
         if p.is_creature and p.summoning_sick:
@@ -143,6 +152,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     out = AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   artifact_lock=lock, storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
+                  dearer=price,
                   creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts,
                   walls=tuple(sorted((sum(1 for p in o.battlefield if p.is_creature and not p.tapped) for o in view.opponents
                                       if getattr(o, "alive", True)), reverse=True)), land_drop=view.land_drops_used == 0 and view.my_turn,
