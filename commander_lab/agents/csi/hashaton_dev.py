@@ -519,7 +519,7 @@ def _without(ctx: Any, pos: E.Table, name: str) -> float:
         if best >= 1 and _stacks(ctx.catalogue, n):
             got = ranked(q, q.lib, n)
             best = min(best, got[0][0] + 0.1) if got else best
-    return best
+    return min(best, FAR)               # with no line in reach the odds of one do not tell two cards apart (tr-r16 ia-seen-03 row 242)
 
 
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
