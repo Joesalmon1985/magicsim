@@ -35,7 +35,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import win_deckout, win_loops, work
+from . import silenced, win_deckout, win_loops, work
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
 FULL_HAND = 12                  # cards in hand up to which a proof gets all of them (34 cards took 10 s and found nothing)
@@ -66,6 +66,7 @@ class Hate:
     spell_tax: int = 0
     noncreature_tax: int = 0
     cast_asks: tuple = ()               # (mana, noncreature spells alone) asked for each spell we cast, or its owner draws (Rhystic Study)
+    hushed: str = ""                    # silenced.ALL or NONCREATURE: none of them for this turn alone (Orim's Chant)
     free_off: bool = False              # a spell no mana was spent on is countered (Lavinia, Vexing Bauble)
     unknown: str = ""                   # a restriction this reader does not model
 
@@ -135,7 +136,23 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
                         and ":" not in low and "target" not in low and "{this} would enter" not in low \
                         and "if you would" not in low and "during your turn" not in low and "you control would" not in low:
                     h.unknown = h.unknown or f"{p.name}: {low[:80]}"
+    ban = silenced.ban(view)
+    if ban.what:
+        h.hushed, h.noncreature_left = ban.what, 0
+        if ban.what == silenced.ALL:
+            h.spells_left = 0
+    if ban.abilities:
+        h.artifacts_off = h.creatures_off = True
     return h
+
+
+def next_hate(pos: Pos) -> Hate:
+    """The limits on our spells as our next turn begins: a lock allows its one spell again, what was for this turn alone is over."""
+    h = pos.hate
+    if h.hushed:
+        lock = read_hate(SimpleNamespace(me=SimpleNamespace(battlefield=pos.bf), opponents=pos.opps))
+        return replace(h, spells_left=lock.spells_left, noncreature_left=lock.noncreature_left, hushed="")
+    return replace(h, spells_left=99 if h.spells_left > 90 else 1, noncreature_left=99 if h.noncreature_left > 90 else 1)
 
 
 # ---- the position --------------------------------------------------------------------------------------------------
@@ -1902,8 +1919,9 @@ def _forbidders(pos: Pos) -> list[tuple[Perm, Pos]]:
 def _reread(q: Pos) -> None:
     """The restrictions of the board as it is now; a spell limit that is still there keeps its count."""
     h = read_hate(SimpleNamespace(me=SimpleNamespace(battlefield=q.bf), opponents=q.opps))
-    q.hate = replace(h, noncreature_left=q.hate.noncreature_left if h.noncreature_left < 90 else 99,
-                     spells_left=q.hate.spells_left if h.spells_left < 90 else 99)
+    held = q.hate.hushed
+    q.hate = replace(h, noncreature_left=q.hate.noncreature_left if held or h.noncreature_left < 90 else 99,
+                     spells_left=q.hate.spells_left if held == silenced.ALL or h.spells_left < 90 else 99, hushed=held)
 
 
 def _return_spells(pos: Pos) -> list[str]:

@@ -376,6 +376,7 @@ class WinPlan:
         self.refused: dict = {}
         self.banned: set = set()
         self.attacking = False
+        self.hushed = ""                        # the ban on our spells the route was proved under (win_search.Hate.hushed)
         self.decisions = 0
         self.replans = 0
         self.log: list[str] = []
@@ -640,6 +641,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             return None, event, None
         plan = WinPlan(view.turn, route)
         plan.base = len(view.stack or []) if away else 0
+        plan.hushed = pos.hate.hushed
         mem[WIN] = plan
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
         st["committed"] += 1
@@ -669,9 +671,12 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if plan.stale > PROGRESS_STALL:
             mem["csi_win_off"] = view.turn
             return None, _end_win(ctx, plan, f"no progress in {plan.stale} decisions at {plan.act.why if plan.act else ''}"), None
+        told, plan.hushed = plan.hushed != pos.hate.hushed, pos.hate.hushed
+        if told:                                    # Orim's Chant resolved over the running engine: what it was for may be out of reach
+            plan.live = None
         running = plan.live is not None and plan.act is not None and plan.act.step is None and \
             pos.pool.get("C", 0) < plan.act.need
-        if len(plan.route.sigs) > 1 and plan.act_sig != sig and _as_planned(view, pool, plan.route):
+        if len(plan.route.sigs) > 1 and plan.act_sig != sig and not told and _as_planned(view, pool, plan.route):
             plan.route.steps, plan.route.sigs = plan.route.steps[1:], plan.route.sigs[1:]
         elif not running:
             hint = [s.key for s in plan.route.steps]

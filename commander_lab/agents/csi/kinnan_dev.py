@@ -1023,6 +1023,7 @@ def next_turn(pos: Any) -> Any:
     """The board as our next untap step leaves it, nothing drawn and nothing changed by an opponent."""
     from collections import Counter
     from dataclasses import replace
+    from .win_search import next_hate
     q = pos.copy()
     grants = [m[1] for p in q.bf for r in pos.rules(p) if (m := _GRANT.match(str(r)))]
     bf = []
@@ -1034,8 +1035,7 @@ def next_turn(pos: Any) -> Any:
                           keywords=set(p.keywords) - {"used loyalty"}))
     q.bf, q.pool, q.items, q._src, q.spare = bf, Counter(), [], None, frozenset()
     q.land_drop, q.shared_draws, q.inf, q.rock = True, 0, False, ""
-    h = q.hate
-    q.hate = replace(h, spells_left=99 if h.spells_left > 90 else 1, noncreature_left=99 if h.noncreature_left > 90 else 1)
+    q.hate = next_hate(q)
     return q
 
 

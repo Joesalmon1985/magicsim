@@ -1021,6 +1021,8 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
     k = knowledge(a.card)
     fx = k.fx if k else "none"
     t = card_types(a.card, catalogue)
+    if s.noncreature_left == NO_SPELL and "Land" not in t:
+        return None                   # Orim's Chant on us (tr-r17 ia-fresh-01)
     if "Creature" not in t and "Land" not in t:
         if s.noncreature_left <= 0:
             return None               # Deafening Silence (pod round 1 g05: Nature's Rhythm after Transmute Artifact)
@@ -1763,6 +1765,7 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
 
 
 LOCKED = 40                       # fewer noncreature spells left than this: a lock counts them (no lock: 99 at the start of a turn)
+NO_NONCREATURE, NO_SPELL = -1, -2      # the same count for a turn in which none may be cast at all (silenced.py): over with that turn
 
 
 def lasting(s: AState) -> tuple[Src, ...]:
@@ -1812,7 +1815,7 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
                    library=frozenset(lib), library_size=max(0, s.library_size - (step or len(top) < len(s.top))), trail=(), later=True,
                    # Deafening Silence allows one noncreature spell in every turn (tr-r14 ia-seen-01 row 235: the spell of this
                    # turn was cast, the next turn was read as allowing none, and every pile was worth nothing)
-                   noncreature_left=1 if s.noncreature_left < LOCKED else 99)
+                   noncreature_left=1 if 0 <= s.noncreature_left < LOCKED else 99)
     if s.kit:
         nxt = turbo.turned(nxt)
     # the opponents' three draw steps before our turn

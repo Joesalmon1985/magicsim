@@ -15,8 +15,9 @@ from typing import Any
 from . import model, spelltax, turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
+from .silenced import ALL, ban
 from .stackread import still_comes
-from .model import ANY, AState, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
+from .model import ANY, AState, NO_NONCREATURE, NO_SPELL, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
 
 
 # opposing permanents that stop artifacts' activated abilities (mana rocks included)
@@ -71,6 +72,9 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     silence = any(p.name == "Deafening Silence" for o in [me] + list(view.opponents) for p in o.battlefield)
     nc = (ctx.memory.__dict__.get("csi_noncreature") or (None, 0)) if getattr(ctx, "memory", None) is not None else (None, 0)
     noncreature_left = max(0, 1 - (nc[1] if nc[0] == view.turn else 0)) if silence else 99
+    hush = ban(view) if view.my_turn else None      # Orim's Chant on us: AState.noncreature_left below 0, for this turn alone
+    if hush is not None and hush.what:
+        noncreature_left = NO_SPELL if hush.what == ALL else NO_NONCREATURE
     # an opposing Lavinia, Azorius Renegade: our noncreature spells' mana value is capped by our land count
     lavinia = any(p.name == "Lavinia, Azorius Renegade" for o in view.opponents if getattr(o, "alive", True)
                   for p in o.battlefield)

@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import turbo
+from . import silenced, turbo
 from . import coordinator
 from .arbiter import decided_level
 from . import copies
@@ -289,6 +289,7 @@ class CsiPlayer(CompetitivePlayer):
         self.m0.stats["callbacks"] = self.m0.stats.get("callbacks", 0) + 1
         note_prompt(self.memory, req)
         note_plays(self.memory, req)
+        silenced.note(self.memory, req, self.catalogue)
 
     def on_engine(self, *, convoke: bool = False) -> None:
         """What this engine build can do beyond the common ground (seat.py asks once a game)."""
@@ -367,6 +368,7 @@ class CsiPlayer(CompetitivePlayer):
             self.memory.__dict__.pop("csi_defend", None)   # set afresh by the plan monitor for this decision only
         coordinator.begin(ctx, self.turn_plan)        # M4: the live (objective, step), nothing handled yet
         self._own_turn_counts(view)
+        view.hushed = silenced.held(self.memory, view)      # type: ignore[attr-defined]
         self._count_free_cast(ctx)
         self._count_commanders(ctx)                   # before a committed win or set-up answers and nothing else is asked
         won = self._committed_win(ctx, kind, m0, t0)
