@@ -40,7 +40,8 @@ change on the table hands the priority back.
 
 Parameters: ``csi_skips`` (1), ``csi_end_step`` (end-step windows and our upkeep). The environment variable
 ``COMMANDER_LAB_PARAMS`` ("csi_skips=0,csi_end_step=0") overrides them for an A/B run on one build; ``csi_end_step_ia=0`` there takes
-the end step from interactive seats alone, ``csi_upkeep=0`` our upkeep from all.
+the end step from interactive seats alone. ``csi_upkeep=1`` there asks our upkeep, for all: off by default since 24 December, until a
+game with every search in it is clean in the engine (v8-live, up-sisay).
 """
 from __future__ import annotations
 
@@ -140,13 +141,16 @@ def wanted(req: Any, goldfish: bool) -> list[str]:
             if not (goldfish and forbidden_choice(c))]
 
 
+OFF = frozenset({"csi_upkeep"})                                                # asked only when COMMANDER_LAB_PARAMS names it
+
+
 def _on(name: str) -> bool:
-    """A window that ``COMMANDER_LAB_PARAMS`` has not switched off."""
+    """Whether a window is asked: what ``COMMANDER_LAB_PARAMS`` says, else its default."""
     for part in os.environ.get("COMMANDER_LAB_PARAMS", "").split(","):
         k, _, v = part.partition("=")
         if k.strip() == name:
             return v.strip() not in ("0", "0.0", "")
-    return True
+    return name not in OFF
 
 
 def _top_tutor(req: Any) -> bool:

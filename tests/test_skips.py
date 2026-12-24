@@ -249,7 +249,8 @@ def test_an_interactive_seat_keeps_that_window_after_the_last_object_resolves():
 
 
 @pytest.mark.parametrize("goldfish", [True, False])
-def test_a_tutor_to_the_top_in_hand_brings_us_to_the_end_step_and_from_there_to_our_upkeep(goldfish):
+def test_a_tutor_to_the_top_in_hand_brings_us_to_the_end_step_and_from_there_to_our_upkeep(goldfish, monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "csi_upkeep=1")
     s = pick(req(hand=[VAMPIRIC], context=MAIN2), goldfish=goldfish, before="Bob")       # tapped out: nothing is offered
     assert (s.rule, s.mode) == ("end_step", "end_of_turn")
     s = pick(req(hand=[VAMPIRIC], context=END), goldfish=goldfish, before="Bob")
@@ -261,7 +262,13 @@ def test_a_tutor_to_the_top_in_hand_brings_us_to_the_end_step_and_from_there_to_
     assert s is None
 
 
-def test_a_tutor_to_the_hand_asks_for_no_upkeep():
+def test_our_upkeep_is_not_asked_unless_it_is_switched_on():
+    assert pick(req(hand=[VAMPIRIC], context=END), goldfish=False, before="Bob") is None
+    assert pick(req(hand=[VAMPIRIC], context=END), before="Bob").rule == "idle"
+
+
+def test_a_tutor_to_the_hand_asks_for_no_upkeep(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_PARAMS", "csi_upkeep=1")
     demonic = {"name": "Demonic Tutor", "id": "p1", "rules": ["Search your library for a card, put that card into your hand, then shuffle."]}
     assert pick(req(hand=[demonic], context=END), goldfish=False, before="Bob") is None
     assert pick(req(hand=[demonic], context=END), before="Bob").rule == "idle"
