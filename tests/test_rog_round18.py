@@ -58,3 +58,35 @@ def test_talon_gates_does_not_take_the_mana_of_a_draw_while_our_own_draw_waits()
     r["message"] = "Play instants and activated abilities"
     r["legal"]["choices"] = [c for c in r["legal"]["choices"] if c["name"] != MINAMO]
     assert chosen(pilot(), r) != TALON
+
+
+@pytest.mark.parametrize("name, played", [("ouphe72", "Earthcraft"), ("town124", "Pia, Aether Ascetic")])
+def test_an_answer_in_hand_does_not_silence_the_plan(name, played):
+    p, r = pilot(), row(name)                    # Collector Ouphe; This Town Ain't Big Enough
+    d = p.decide(_request(r))
+    assert next(c["name"] for c in r["legal"]["choices"] if str(c.get("id")) == d.params["choice"]) == played
+    assert "rog lines: towards" in d.rationale
+
+
+def test_the_interaction_part_still_outranks_the_plan(monkeypatch):
+    from commander_lab.agents.csi import rogthras
+    from commander_lab.agents.csi.interact import Interaction
+    r, real = row("ouphe72"), Interaction.hold_back
+    ids = {c["name"]: str(c["id"]) for c in r["legal"]["choices"]}
+
+    def keeps(self, ctx, recs, kind):           # its veto: Earthcraft would take the mana of an answer
+        return real(self, ctx, recs, kind) + [self.rec({"choice": ids["Earthcraft"]}, -150.0, "an answer's mana", csi_level=4, any_payment=True)]
+    monkeypatch.setattr(Interaction, "hold_back", keeps)
+    assert chosen(pilot(), r) != "Earthcraft"
+
+
+def test_a_bounce_spell_in_hand_does_not_hold_the_draws_back_but_a_creature_does():
+    r = row("oboro133")
+    spell = {"name": "This Town Ain't Big Enough", "id": "p900", "action": "cast", "mana_cost": "{4}{U}"}
+    body = {"name": "Collector Ouphe", "id": "p901", "action": "cast", "mana_cost": "{1}{G}"}
+    for c, draws in ((spell, True), (body, False)):
+        q = copy.deepcopy(r)
+        q["legal"]["choices"].append(dict(c, index=9))
+        _me(q)["hand"] = list(_me(q)["hand"]) + [{"name": c["name"], "id": c["id"], "mana_cost": c["mana_cost"]}]
+        d = pilot().decide(_request(q))
+        assert ("more mana for Thrasios draws" in d.rationale) is draws, d.rationale

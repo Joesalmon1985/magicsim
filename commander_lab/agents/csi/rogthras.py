@@ -3049,8 +3049,10 @@ def step_text(step: Any) -> str:
 
 
 def _answers_held(ctx: Context) -> bool:
-    """Interactive: an answer that can be cast now stays the reference's call (as in ``develop``)."""
-    if ctx.p("csi_goldfish", 0):
+    """Interactive: whether an answer that can be cast now silences the plan. It does not (tr-r18 ia-fresh-04 row 72: Collector Ouphe was
+    castable, the plan said nothing, Earthcraft came a turn later): the answer is one offer among others, and the interaction part casts it
+    or keeps its mana by recommendations and vetoes that outrank development (interact/)."""
+    if ctx.p("csi_goldfish", 0) or ctx.p("rog_plan_with_answers", 1):
         return False
     from .goldfish import interaction_cards
     inter = interaction_cards()
@@ -5038,14 +5040,9 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         why = "rog lines: Springheart Nantuko bestowed on Badgermole Cub: each land copies it"
         _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop={"line": COPIES, "next": "bestow Springheart Nantuko"}))
         return [spec.rec({"choice": choice_key(c), "mana_plan": p.plan, "text": "bestow"}, 60.0, why, csi_level=5, rog_lines=why)]
-    if not ctx.p("csi_goldfish", 0):
-        # interactive: a castable interaction card (counter, removal, bounce, stax) stays the reference's call; the
-        # planner biases development, not the choice to interact
-        from .goldfish import interaction_cards
-        inter = interaction_cards()
-        if any(c.get("action") == "cast" and str(c.get("name")) in inter for c in ctx.choices):
-            _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop="interaction castable: left to the reference"))
-            return []
+    if _answers_held(ctx):
+        _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop="interaction castable: left to the reference"))
+        return []
     best = target_line(b, mem.get("target", ""))
     rec: dict[str, Any] = {}
     if best is not None:
@@ -5314,9 +5311,9 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
         # Chatterstorm (the storm count) and, in goldfish, interaction that is never cast (round 10 fresh-04 T4-T6:
         # Finale in hand, nine mana and Thrasios at {2} a draw, and three turns passed without one)
         held = {SNAP, CHATTERSTORM} | ({FINALE} if ctx.p("rog_finale_veto", 1) else set())
-        if ctx.p("csi_goldfish", 0):
-            from .goldfish import interaction_cards
-            held |= set(interaction_cards())
+        from .goldfish import interaction_cards
+        held |= {n for n in interaction_cards() if ctx.p("csi_goldfish", 0) or not {"Creature", "Artifact", "Enchantment"} & set(
+            ((b.catalogue.get(n) if b.catalogue is not None else None) or {}).get("types") or [])}      # Collector Ouphe is a body, too
         others = [x for x in others if str(x.get("name")) not in held or x.get("action") == "land"]
     if (c is not None or ob is not None) and not others:
         u = untap_step(b) if short and b.creatures >= 3 and ctx.p("rog_dig_first", 1) else None
