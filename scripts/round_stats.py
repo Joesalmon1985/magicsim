@@ -8,12 +8,13 @@ and deals (seen / fresh) come from the manifest; no number in the report mixes t
 Reused: round_table (winning round = the round in the winner's own last row), win_audit (wins available and not taken, and what
 opponents stopped), kept_promises (promised wins), undone_casts (casts the engine undid), combo_reader (what a board can pay). Casts, activations, tutor choices and hands come from the
 server's event log (privileged/server_game_events.jsonl), not from what a pilot says it meant to do. Logs are read line by line,
-one process; each decision row is parsed once and handed to every check. It never opens a human game folder or a key.json.
+one process a game; each decision row is parsed once and handed to every check. It never opens a human game folder or a key.json.
 """
 from __future__ import annotations
 
 import argparse
 import collections
+import concurrent.futures
 import csv
 import json
 import re
@@ -45,6 +46,7 @@ MODES = {"gf": "goldfish", "ia": "interactive"}
 DECK_NAMES = {"bluefarm": "BlueFarm", "kinnan": "Kinnan", "rogthras": "RogThras", "sisay": "Sisay", "rogsi": "RogSi",
               "hashaton": "Hashaton"}
 NOT_MEASURED = "not measured"
+PROCS = 4       # games read at the same time by the command line
 TOP = 8         # cards listed per deck under most cast / tutored / activated
 ANSWERS = tuple(dict.fromkeys([*interaction.COUNTERS, *roles.COUNTERS, *roles.REDIRECTS]))
 STAYS_TAPPED = ("Mana Vault", "Grim Monolith", "Basalt Monolith")           # do not untap in the untap step
@@ -429,7 +431,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
             x["tutored_by"][tutor] += n
         for player, c in undone:
             cards[(decks[player], c)]["undone"] += 1
-        r["cards"] = cards
+        r["cards"] = dict(cards)
     return r
 
 
@@ -540,12 +542,32 @@ def tally(games: list[dict], interactive: bool) -> dict:
     return out
 
 
-def summarise(round_id: str, runs: Path, catalogue=None) -> tuple[dict, list[dict]]:
-    catalogue = catalogue or load_catalogue()
-    lines, cats = line_cards(), load_cats()
-    games = []
-    for g in games_of(round_id, runs):
-        games.append(analyse_game(g, lines, catalogue, cats))
+_SHARED: tuple = ()         # a worker's own copy of what every game needs: (line cards, catalogue, categories)
+
+
+def _share(catalogue=None) -> None:
+    global _SHARED
+    _SHARED = (line_cards(), catalogue or load_catalogue(), load_cats())
+
+
+def _one(g: dict) -> dict:
+    return analyse_game(g, *_SHARED)
+
+
+def analyse_all(todo: list[dict], catalogue=None, procs: int = 1) -> list[dict]:
+    """Each game on its own, in the order of ``todo`` whatever ``procs`` is; the longest logs start first."""
+    if procs <= 1 or len(todo) < 2:
+        _share(catalogue)
+        return [_one(g) for g in todo]
+    size = lambda g: sum(f.stat().st_size for f in (g["dir"] / "decisions").glob("*.jsonl")) if g["dir"] else 0  # noqa: E731
+    order = sorted(range(len(todo)), key=lambda i: -size(todo[i]))
+    with concurrent.futures.ProcessPoolExecutor(min(procs, len(todo)), initializer=_share) as pool:
+        done = dict(zip(order, pool.map(_one, [todo[i] for i in order])))
+    return [done[i] for i in range(len(todo))]
+
+
+def summarise(round_id: str, runs: Path, catalogue=None, procs: int = 1) -> tuple[dict, list[dict]]:
+    games = analyse_all(list(games_of(round_id, runs)), catalogue, procs)
     modes = {}
     for mode in sorted({g["mode"] for g in games}):
         mine = [g for g in games if g["mode"] == mode]
@@ -622,7 +644,7 @@ def blind_note(decks) -> list[str]:
 LIMITS = """## What this report cannot see
 
 - The scorecard (scripts/scorecard.py) counts an attempt once a seat and round. A set-up for a later turn, and a line that resolved without
-  the pilot saying it wins, are no attempts; an answer given or missed in answer to them is not in its tables. It does not judge removal,
+  the pilot saying it wins, are no attempts (a piece or tutor countered in such a round is listed as a set-up stopped); an answer given or missed in answer to them is not in its tables. It does not judge removal,
   bounce, redirection, blockers or a permanent put down in time, nor an answer whose mana was spent earlier in the turn cycle ("held, not payable").
   It knows answers in hand and Ranger-Captain only: a tutor on the battlefield that could fetch one (Wishclaw Talisman, tr-r16-ia-seen-05), a land's
   channel ability and an attack that kills are outside it. It calls an answer missed by what the winner then did, which the seat could not always know. The older table of disruption candidates
@@ -767,13 +789,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("round")
     ap.add_argument("--against", help="an older round to compare with, deal by deal")
     ap.add_argument("--runs", default=str(HERE.parent / "runs"))
+    ap.add_argument("--procs", type=int, default=PROCS, help=f"games read at the same time (default {PROCS}); the figures do not depend on it")
     a = ap.parse_args(argv)
     runs, t0 = Path(a.runs), time.time()
     name = Path(a.round).name
     catalogue = load_catalogue()
-    s, games = summarise(name, runs, catalogue)
+    s, games = summarise(name, runs, catalogue, a.procs)
     if a.against:
-        old, _ = summarise(Path(a.against).name, runs, catalogue)
+        old, _ = summarise(Path(a.against).name, runs, catalogue, a.procs)
         s.update(against_round=old["round"], against=against(s, old))
     rows = card_rows(games)
     out = runs / name / "stats"

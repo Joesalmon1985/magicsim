@@ -259,6 +259,27 @@ def test_an_attempt_nobody_stopped_was_broken_off_and_is_nobodys_miss():
     assert t.score()["attempts"] == []
 
 
+def test_a_piece_countered_for_a_later_turn_is_a_stopped_set_up_and_no_attempt():
+    def play(said, card=ORACLE, countered=True):
+        t = Table(won=None, won_round=None)
+        t.look("Me", [card], card, said=said)
+        t.cast("Me", card)
+        t.look("Foe", ["Force of Will"], "Force of Will")
+        t.cast("Foe", "Force of Will", card)
+        t.look("Me")
+        if countered:
+            t.counter(card, "Force of Will")
+        else:
+            t.stack = []
+        t.look("Me")
+        return t.score()
+    s = play("wins in 2 turn(s)")
+    assert s["attempts"] == [] and [(x["card"], x["stopper"], x["by"], x["deck"]) for x in s["setups"]] == [(ORACLE, "Force of Will", "Foe", "Me")]
+    assert play("verified win: x")["setups"] == []                               # an attempt: counted there
+    assert play("wins in 2 turn(s)", card="Sol Ring")["setups"] == []            # mana is no piece
+    assert play("wins in 2 turn(s)", countered=False)["setups"] == []
+
+
 def test_an_answer_spent_before_the_win_is_only_a_candidate():
     t = Table()
     t.turn = 2
@@ -340,3 +361,4 @@ def test_a_deck_card_counts_each_attempt_once_and_adds_up():
     assert sc.of_deck("Me", [g], [])["certain_missed_wins"] == 1
     md = "\n".join(sc.markdown(cards, [g]))
     assert "| ia-01 | Foe | s1:1 | 3 | Force of Will |" in md
+    assert cards["Me"]["setups_stopped"] == 0 and "| set-ups for a later turn that were countered (no attempts) | 0 | 0 |" in md

@@ -204,6 +204,17 @@ class Game:
             out.append(a)
         return out
 
+    def setups_of(self, name: str) -> list[dict]:
+        """A piece or tutor of its lines that an opponent countered in a round without an attempt: the preparation for a later turn was
+        stopped. Mana rocks are left out."""
+        pieces, tutors = self.lines[name]
+        tried = {a["round"] for a in self.attempts if a["name"] == name}
+        done = {(e[2], e[4]) for e in self.events if e[1] == "countered"}       # a counter that was itself countered stopped nothing
+        return [dict(deck=self.decks[name], seat=self.w[name].seat, round=e["round"], row=e["i"] + 1, card=e["card"], stopper=e["stopper"],
+                     by=self.decks.get(e["by"], e["by"])) for e in self.stops.get(name, ())
+                if e["kind"] == "spell" and e["card"] in (pieces | tutors) - set(roles.FAST_MANA) and e["round"] not in tried
+                and (e["card"], e["stopper"]) in done]
+
     def reply(self, name: str, hit: dict) -> dict:
         """What the seat held against the stop itself, while that was on the stack."""
         if "split second" in self.text(hit["stopper"]):
@@ -449,7 +460,8 @@ class Game:
                     spent += self.spent(n, a)
         drop = ("start", "end", "turn_start", "name", "by_name", "active")
         return dict(attempts=[{k: v for k, v in a.items() if k not in drop} for a in self.attempts],
-                    met=[{k: v for k, v in e.items() if k != "name"} for e in met], spent=spent)
+                    met=[{k: v for k, v in e.items() if k != "name"} for e in met], spent=spent,
+                    setups=[x for n in self.w for x in self.setups_of(n)])
 
 
 # ---------------------------------------------------------------- one deck over a round
@@ -471,6 +483,7 @@ def of_deck(deck: str, ia: list[dict], gf: list[dict]) -> dict:
         first_attempt=stat([min(a["round"] for a in t) for t in tries if t]), win=stat([a["round"] for a in mine if a["outcome"] == "finished"]),
         attempts=len(mine), finished=ends["finished"], stopped=ends["stopped"], broken_off=ends["broken off"],
         stopped_by=dict(collections.Counter(f"{a['stopper']} ({a['by']})" for a in halted)), reply=count("reply", REPLY, halted),
+        setups_stopped=sum(x["deck"] == deck for g in scored for x in g["score"].get("setups", ())),
         guard=count("guard", GUARDED, mine), met=len(met), against_wins=sum(e["outcome"] == "finished" for e in met),
         answers_that_would_stop=used + acts["missed"], used=used, missed=acts["missed"],
         status=count("status", (*STATUS, "another seat stopped it", "ended by itself"), met),
@@ -496,6 +509,7 @@ def markdown(cards: dict, games: list[dict]) -> list[str]:
             ("**Protection**: own attempts", lambda c: c["attempts"]),
             ("finished / stopped / broken off by itself", lambda c: f"{c['finished']} / {c['stopped']} / {c['broken_off']}"),
             ("stopped by", lambda c: words(c["stopped_by"])),
+            ("set-ups for a later turn that were countered (no attempts)", lambda c: c["setups_stopped"]),
             ("its own answer to the stop", lambda c: words(c["reply"])),
             ("protection at the attempt", lambda c: words(c["guard"])),
             ("**Disruption**: opponents' attempts met (that won)", lambda c: f"{c['met']} ({c['against_wins']})"),
@@ -528,6 +542,8 @@ def markdown(cards: dict, games: list[dict]) -> list[str]:
           [(c, a["deck"], f"s{a['seat']}:{a['row']}", a["round"], a["outcome"] + (f": {a['stopper']} ({a['by']}) on {a['stopped_card']}" if a["outcome"] == "stopped" else ""),
             (a.get("reply") or "") + (f": {', '.join(a['reply_cards'])}" if a.get("reply_cards") else ""),
             a["guard"] + (f": {', '.join(a['guard_cards'])}" if a["guard_cards"] else "")) for c, s in scored for a in s["attempts"] if a["outcome"] != "finished"])
+    table("Set-ups for a later turn that were countered", ("game", "deck", "row", "round", "card", "by"),
+          [(c, x["deck"], f"s{x['seat']}:{x['row']}", x["round"], x["card"], f"{x['stopper']} ({x['by']})") for c, s in scored for x in s.get("setups", ())])
     table("Answers spent earlier while a win came later: candidates for a reviewer's judgement, not faults",
           ("game", "deck", "row", "round", "answer", "on", "later wanted for"),
           [(c, x["deck"], f"s{x['seat']}:{x['row']}", x["round"], x["answer"], x["on"], x["later"]) for c, s in scored for x in s["spent"]])
