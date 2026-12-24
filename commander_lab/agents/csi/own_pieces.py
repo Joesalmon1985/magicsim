@@ -253,6 +253,17 @@ def _already(ctx: Any) -> tuple[str, ...]:
     return tuple(out[:int(SELECTED.search(msg)[1])])
 
 
+def waits(ctx: Any, c: dict) -> str | None:
+    """Why this cast waits: its mana is not there, and only a piece of a win of ours that is near could be exiled for it instead."""
+    name = str(c.get("name") or "")
+    if c.get("action") != "cast" or name not in {h.name for h in ctx.view.hand} or not fuel(ctx, name)[0]:
+        return None
+    st, cost = getattr(ctx, "cedh", None), str(role_of(name, ctx.catalogue).get("cost") or c.get("mana_cost") or "")
+    if st is not None and cost and st.mana.can_pay(parse_cost(cost)):
+        return None
+    return f"{name} waits: only {WHY} could be exiled for it" if pitch_takes_a_piece(ctx, name) else None
+
+
 def guard(player: Any, ctx: Any, kind: str) -> list[Recommendation]:
     """Vetoes on giving up a piece: the answer that would exile one is not cast unless it stops a win now (level 2), and of the cards
     asked for any other goes first. The seven kept at cleanup were chosen together and stand (specialist._keep_seven). When only pieces are offered all of them are vetoed alike, and the one we lose least by goes."""
@@ -260,18 +271,7 @@ def guard(player: Any, ctx: Any, kind: str) -> list[Recommendation]:
         return []
     rec = player.csi.rec
     if kind == "priority":
-        st = getattr(ctx, "cedh", None)
-        out = []
-        for c in ctx.choices:
-            name = str(c.get("name") or "")
-            if c.get("action") != "cast" or name not in {h.name for h in ctx.view.hand} or not fuel(ctx, name)[0]:
-                continue
-            cost = str(role_of(name, ctx.catalogue).get("cost") or c.get("mana_cost") or "")
-            if st is not None and cost and st.mana.can_pay(parse_cost(cost)):
-                continue
-            if pitch_takes_a_piece(ctx, name):
-                out.append(rec({"choice": choice_key(c)}, -150.0, f"{name} waits: only {WHY} could be exiled for it", csi_level=3, any_payment=True))
-        return out
+        return [rec({"choice": choice_key(c)}, -150.0, why, csi_level=3, any_payment=True) for c in ctx.choices if (why := waits(ctx, c))]
     if kind != "target" or len(ctx.choices) < 2:
         return []
     hand, field = {str(h.id): h.name for h in ctx.view.hand}, {str(p.id): p.name for p in ctx.view.me.battlefield}
@@ -295,4 +295,4 @@ def guard(player: Any, ctx: Any, kind: str) -> list[Recommendation]:
     return out
 
 
-__all__ = ["NEAR", "Reading", "fuel", "guard", "lines", "pitch_takes_a_piece"]
+__all__ = ["NEAR", "Reading", "fuel", "guard", "lines", "pitch_takes_a_piece", "waits"]
