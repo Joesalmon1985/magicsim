@@ -2,7 +2,6 @@
 records (tests/fixtures/unpayable.json), and casts it paid for that a coarser count would refuse."""
 import copy
 import json
-from types import SimpleNamespace
 
 import pytest
 
@@ -122,25 +121,11 @@ def test_creatures_that_may_help_count_once_the_bridge_can_tap_them():
     assert not unpayable.reason(ctx, c)
 
 
-def _other(row):
-    return [act["choice"] for act in unpayable.other_way(SimpleNamespace(rec=lambda act, *a, **k: act), _ctx(_pilot("RogSi"), row))]
-
-
-def test_the_cost_that_can_be_met_is_taken_where_the_mana_cannot():
-    """RogSi's Snapback under Collector Ouphe: every rock is shut off, Misdirection is a blue card in hand (tr-r17 ia-seen-01 row 166)."""
+def test_no_card_is_given_up_for_a_spell_nobody_asked_for():
+    """RogSi's Snapback under Collector Ouphe was cast by habit (tr-r17 ia-seen-01 row 166): its mana cannot be paid, so the normal choice
+    undoes the cast and nothing is lost; the other cost would exile Misdirection for it."""
     row = _row("snapback")
-    assert _other(row) == ["0"] and "Exile a blue card" in row["legal"]["choices"][0]["description"]
-    assert _pilot("RogSi").decide(_request(row)).params["choice"] == "0" != row["decision"]["choice"]
-
-
-def test_not_without_a_blue_card_nor_where_a_land_pays():
-    row = _row("snapback")
-    _me(row)["hand"] = [c for c in _me(row)["hand"] if c["name"] != "Misdirection"]
-    assert not _other(row)
-    row = _row("snapback")
-    for i, n in enumerate(("Island", "Swamp")):
-        _me(row)["battlefield"].append({"id": f"p97{i}", "name": n, "tapped": False, "types": ["Land"], "rules": ["{T}: Add {%s}." % "UB"[i]]})
-    assert not _other(row)
+    assert _pilot("RogSi").decide(_request(row)).params["choice"] == row["decision"]["choice"] == "1"
 
 
 def test_an_ability_is_not_paid_with_the_mana_of_what_it_taps():

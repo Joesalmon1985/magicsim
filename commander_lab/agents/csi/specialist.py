@@ -241,8 +241,8 @@ class CsiSpecialist(Specialist):
         if meant:
             return meant
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
-            from . import pact, payment, unpayable
-            alt = pact.unmana(self, ctx) or payment.alternative_cost(self, ctx) or unpayable.other_way(self, ctx)
+            from . import pact, payment
+            alt = pact.unmana(self, ctx) or payment.alternative_cost(self, ctx)
             if alt:
                 return alt
         if ctx.req.action_type == "GAME_PLAY_MANA":
