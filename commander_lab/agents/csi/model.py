@@ -986,6 +986,15 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return None
     if k is not None and k.params.get("sacrifice") == "creature":
         s2 = replace(s2, creatures=s2.creatures - 1)      # Diabolic Intent's sacrifice: one body fewer
+    if a.extra[:1] == ("led",):
+        # a tutor to hand with Lion's Eye Diamond cracked while it is on the stack (bf_model._under_the_diamond): the rest of the hand is
+        # gone before the card found comes to it, and the Diamond's mana waits for that card
+        if LED not in s2.battlefield or a.card not in s2.hand:
+            return None
+        rest = list(s2.hand)
+        rest.remove(a.card)
+        s2 = replace(turbo.crack(replace(s2, hand=tuple(rest)), a.extra[1], catalogue), hand=(a.card,))
+        a = replace(a, extra=())
     return _resolve_cast(s2, a, catalogue, trail)
 
 

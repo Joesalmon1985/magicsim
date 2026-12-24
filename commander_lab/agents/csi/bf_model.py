@@ -106,6 +106,7 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             acts.append(Act("escape", STATION))
         if not s.later and any(a.card == BESEECH and "free" in a.extra for a in acts):
             acts += _free_piles(s, catalogue)
+        acts += _under_the_diamond(s, acts, catalogue)
     names = () if s.deck else dict.fromkeys(a.card for a in acts if a.target == "pile")
     if not names:
         return acts
@@ -119,6 +120,20 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             got = [a.extra for a in acts if a.target == "pile" and a.card == n]       # what the model could still build
         out += [Act("cast", n, "pile", p) for p in got]
     return out
+
+
+DIAMOND_FINDS = (BREACH, NECRO, "Ad Nauseam")      # what three mana of one colour go into, the rest of the hand gone
+
+
+def _under_the_diamond(s: AState, acts: list[Act], catalogue: Any) -> list[Act]:
+    """A tutor to hand, and Lion's Eye Diamond cracked while it is on the stack: the hand is discarded before the card found comes to
+    it, and three mana wait for that card. (tr-r17 gf-fresh-06 row 17: Demonic Tutor for Underworld Breach off two lands, {R}{R}{R} for
+    it, and Brain Freeze and the Diamond escaped from the hand that went: a win on turn 2 that no other order has.)"""
+    if LED not in s.battlefield or s.artifact_lock:
+        return []
+    return [replace(a, extra=("led", turbo._wants(a.target, catalogue))) for a in acts
+            if a.kind == "cast" and not a.extra and a.target in DIAMOND_FINDS and (k := knowledge(a.card)) is not None and k.fx == "tutor"
+            and k.params.get("kind") == "direct"]
 
 
 def _free_piles(s: AState, catalogue: Any) -> list[Act]:
