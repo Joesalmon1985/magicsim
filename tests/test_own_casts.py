@@ -84,9 +84,17 @@ def test_the_count_ends_with_the_turn(pilot, turn, active, left):
     assert got == ((None, None) if left is None else ((6, left), (6, left)))
 
 
-@pytest.mark.parametrize("cast_in, tutors", [("Kinnan", True), ("BlueFarm", False)])
-def test_a_spell_cast_in_an_opponents_turn_leaves_ours_free(pilot, cast_in, tutors):
-    """tr-r15 ia-seen-06 row 306: Imperial Seal for the win next turn was given up under Deafening Silence for Force of Will cast in
-    Kinnan's turn before ours; the same spell cast in our own turn does forbid it."""
+@pytest.mark.parametrize("cast_in, spell", [("Kinnan", "Diabolic Intent"), ("BlueFarm", None)])
+def test_a_spell_cast_in_an_opponents_turn_leaves_ours_free(pilot, cast_in, spell):
+    """tr-r15 ia-seen-06 row 306: under Deafening Silence, Force of Will cast in Kinnan's turn leaves our own turn its one noncreature
+    spell, the tutor for the win next turn; cast in our own turn it was that spell. The tutor is Diabolic Intent, into the hand:
+    under Necropotence at 12 life there is no draw step, and nothing is left to buy the card that Imperial Seal puts on top."""
     pilot._count_cast(SimpleNamespace(view=SimpleNamespace(turn=5, active_player=cast_in)), "Force of Will")
-    assert (ask(pilot, ROWS["own-turn-seal"]) == "Imperial Seal") is tutors
+    row = ROWS["own-turn-seal"]
+    got = ask(pilot, row)
+    if spell:
+        assert got == spell
+    else:
+        cards = pilot.catalogue
+        cast = {c.get("name") for c in row["legal"]["choices"] if c.get("action") == "cast"}
+        assert got not in cast or "Creature" in cards.get(got)["types"]
