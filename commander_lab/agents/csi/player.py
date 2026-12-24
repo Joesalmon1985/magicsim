@@ -421,8 +421,9 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "attackers":
             self._sync_declared(req)
         if plan_rec is None and csi is not None and kind == "priority" and self.turn_plan is None \
-                and csi.base.win_now.won and self.turn_plans_enabled:
-            # a planning point with a verified win this turn: commit to it as the turn plan
+                and csi.base.win_now.won and self.turn_plans_enabled and not (csi.base.win_now.acts and self.csi.loop_first(ctx, csi.state)):
+            # a planning point with a verified win this turn: commit to it as the turn plan. A loop under way that still wins goes on
+            # (specialist.loop_first), unless the win found needs nothing more of us
             plan_rec, started = self._plan_start(ctx, csi)
             plan_event = "; ".join(x for x in (plan_event, started) if x)
         elif plan_rec is None and csi is not None and kind == "priority" and self.turn_plan is None \
