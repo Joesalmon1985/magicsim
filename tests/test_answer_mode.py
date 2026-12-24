@@ -140,6 +140,14 @@ def test_an_oracle_it_does_not_stop(change):
     assert ask(pilot("hashaton"), ROWS["oracle"], change) == "pass"
 
 
+def test_the_cast_says_whether_it_needs_its_kicker():
+    """No attack: only with the kicker. No more spells: without it, and with one white source it must be refused (row 57)."""
+    for row, needed in (("chant", True), ("oracle", False)):
+        p = pilot("hashaton")
+        assert ask(p, ROWS[row]) == "Orim's Chant"
+        assert p.memory.__dict__["csi_kicker"] == (ROWS[row]["turn"], "Orim's Chant", needed)
+
+
 def test_goldfish_games_ask_none_of_it():
     p = pilot(goldfish=True)
     p.memory.__dict__["csi_answer_intent"] = {"turn": ROWS["mode"]["turn"], "card": "Red Elemental Blast", "target": "Kinnan, Bonder Prodigy"}

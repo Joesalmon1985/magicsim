@@ -48,34 +48,42 @@ class Moment:
             if theirs & set(LIBRARY_EXILERS) or int(opp.library_size or 0) <= _devotion(opp) + 2 or not (opp.hand_size or any(
                     "escape" in clock._card(p.name, cat).jobs for p in opp.battlefield)):
                 return []
-            ctx.memory.__dict__["csi_hush"] = (v.turn, _name(c), opp.name)
+            self._waits(ctx, c, opp.name, False)
             return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name}'s {ORACLE} still needs a spell that exiles the library",
                              purpose=HUSH, csi_level=2, target=opp.name)]
         locked = clock._locked(v)
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
         seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
-        now = tonight.tonight_of(opp, seat, raw)
+        now, casts = tonight.tonight_of(opp, seat, raw), seat.found
         for i, it in enumerate(stack):
             if not it.get("ability_text") and (it.get("controller") or it.get("owner")) == opp.name and not handled(i, stack):
                 seat = arrive(seat, str(it.get("name")), cat)
 
+        graves = [ln for ln in clock.lines(cat) if ln.from_graveyard]
+
         def read(s: clock.Seat) -> clock.Clock:
-            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now))
+            # an engine that casts from the graveyard mills its own library into it: what ends the game lies there
+            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now)
+                                        or any(tonight._in_play(s, ln) for ln in graves))
         wins = read(seat)
         if wins.turns >= 0:
             return []
         # an endless engine whose outlet only draws: what kills is still to be cast, unless it is on the stack
-        digs = not wins.missing and tonight.turning(seat, cat, now) and not tonight.quiet_outlet(seat, cat, now) and not any(
-            case is not None and case.finish for i, it in enumerate(stack) if not it.get("ability_text") and not handled(i, stack)
-            for case in [self._opposing(ctx, it, locked)])
-        if not wins.missing and not digs:
+        ends = not wins.missing and any(case is not None and case.finish for i, it in enumerate(stack) if not it.get("ability_text") and not handled(i, stack)
+                                        for case in [self._opposing(ctx, it, locked)])
+        digs = not wins.missing and not ends and tonight.turning(seat, cat, now) and not tonight.quiet_outlet(seat, cat, now)
+        # under Underworld Breach every step of the line is a cast from the graveyard, with all of its pieces in play too
+        again = not wins.missing and not ends and any(ln.id == wins.line for ln in graves)
+        if not wins.missing and not digs and not again:
             return []
-        # what it still finds without casting: a search that puts the card into play, an ability of a permanent
-        still = read(replace(seat, hand=0, command=[], found=tuple(f for f in seat.found if f[1])))
+        # what it still finds without casting: a search that puts the card into play, an ability of a permanent. What it casts from its
+        # graveyard (flashback, escape) is cast too
+        still = read(replace(seat, hand=0, command=[], pieces=[p for p in seat.pieces if "escape" not in p.card.jobs],
+                             found=tuple(f for f in seat.found[len(casts):] if f[1])))
         if not digs and still.turns < 0 and not (still.missing and "to find" in still.why):
             return []
-        ctx.memory.__dict__["csi_hush"] = (v.turn, _name(c), opp.name)
-        return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name} wins this turn with {', '.join(wins.missing) or 'what it draws'} still to be cast "
+        self._waits(ctx, c, opp.name, False)
+        return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name} wins this turn with {', '.join(wins.missing) or ('its graveyard' if again else 'what it draws')} still to be cast "
                          f"({wins.line}; {wins.why})", purpose=HUSH, csi_level=2, target=opp.name)]
 
     def calm(self, ctx: Context) -> list[Recommendation]:
@@ -96,10 +104,16 @@ class Moment:
             cost = card_cost(_name(c), cat)
             if state is None or pay(state, both(cost, parse(kick.group(1).upper())) if kick else cost) is None:
                 continue
-            ctx.memory.__dict__["csi_hush"] = (v.turn, _name(c), t.opponent)
+            self._waits(ctx, c, t.opponent, kick is not None)
             return [self.rec({"choice": choice_key(c)}, 410.0, f"{_name(c)}: no creature attacks this turn, {t.opponent}'s {t.why}", purpose=STOP, csi_level=2,
                              target=t.opponent)]
         return []
+
+    @staticmethod
+    def _waits(ctx: Context, c: dict, who: str, kicked: bool) -> None:
+        """What the prompts after the cast read: whom it names, and whether the reason needs the kicker (True), does without it (False)."""
+        ctx.memory.__dict__["csi_hush"] = (ctx.view.turn, _name(c), who)
+        ctx.memory.__dict__["csi_kicker"] = (ctx.view.turn, _name(c), kicked)
 
     def hush_target(self, ctx: Context) -> list[Recommendation]:
         """Orim's Chant names its player."""

@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...competitive.plans import deck_of
+from ..cardfacts import identity
 from ..decks import new_deck_of
 from .lines import Card, Line, fillers, hand_mana, lines, read
 
@@ -130,7 +131,7 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
     zone = []
     for n in sorted(names | {p.name for p in pieces if p.commander}):
         c = (catalogue.get(n) if catalogue is not None else None) or {}
-        colours |= set(c.get("color_identity") or [])
+        colours |= identity(n, catalogue)
         if n not in here and (n not in taken or n in (opp.commanders or [])):
             power = int(c.get("power") or 0) if str(c.get("power") or "0").isdigit() else 0
             zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c) + RECAST * (shown.casts.get(n, 0) if shown else 0), True, False, True))

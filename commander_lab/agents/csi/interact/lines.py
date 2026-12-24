@@ -15,6 +15,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
+from ..cardfacts import identity
+
 DATA = Path(__file__).resolve().parents[4] / "data"
 SYMBOL = re.compile(r"\{([^}]+)\}")
 WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
@@ -296,5 +298,5 @@ def fillers(catalogue: Any, slot: Slot, colours: frozenset[str]) -> tuple[tuple[
     t = _tables(catalogue)
     key = (slot, colours)
     if key not in t.fillers:
-        t.fillers[key] = tuple((n, c) for n, c, k in t.permanents if slot.fits(n, k) and set(c.get("color_identity") or []) <= colours)
+        t.fillers[key] = tuple((n, c) for n, c, k in t.permanents if slot.fits(n, k) and identity(n, catalogue) <= colours)
     return t.fillers[key]

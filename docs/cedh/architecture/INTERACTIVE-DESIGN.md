@@ -51,7 +51,8 @@ itself back. `turns` says when a win may come; `rank`, all lines together, says 
 ranks as one that still has to find its outlet: Kinnan with Basalt Monolith stood through 33 looks without a win and 8 with one.
 
 A commander another player holds is not castable for its owner; for the holder it is a card of the board like any other, not a sign of
-which deck they play. The engine says how often a commander was cast, so a second copy of the card is not mistaken for it. A deck
+which deck they play. A deck's colours are its commanders' identities, a colour indicator included (`cardfacts.identity`): without it
+Rograkh brought no red, and no red line of RogSi was ever read. The engine says how often a commander was cast, so a second copy of the card is not mistaken for it. A deck
 counts lines as foreign to it only once a line of its own is known (`csi/decks.py` names the decks).
 
 **Aim.** A win named by the strategy, an artifact lock or a shield names the target first. Otherwise the answer goes to the permanent
@@ -131,7 +132,8 @@ and on the stack (`moment.hush`). In 56 recorded turns with one of them at hand 
 abilities is met too, when its outlet only draws (Thrasios): the card that kills is still to be cast. An outlet that puts what it finds
 into play (Sisay), or creatures that may attack at once, needs no spell, and Silence stops nothing there (`tonight.quiet_outlet`). Seen
 in one played position (`scenarios/skip/ia-silence-dig.toml`): Silence on the first untap of the Monolith, Kinnan dug on, cast nothing
-more that turn and did not win by the limit two turns later. Thassa's Oracle on the stack is met before the spell that exiles the library; once that one is
+more that turn and did not win by the limit two turns later. A card cast from the graveyard is a cast like any other: under Underworld Breach every step of the line is one, also when all its pieces
+are in play. Thassa's Oracle on the stack is met before the spell that exiles the library; once that one is
 cast too, nothing is left to stop. Orim's Chant with its kicker is also cast when the active opponent's untapped creatures would kill
 us, at the last look before attackers (`moment.calm`).
 

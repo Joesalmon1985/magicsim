@@ -14,6 +14,14 @@ from typing import Any
 
 _LINES = Path(__file__).resolve().parents[3] / "data" / "cedh" / "lines.toml"
 
+INDICATOR = {"Rograkh, Son of Rohgahh": "R"}        # a colour printed as an indicator: neither the catalogue nor the {0} cost shows it
+
+
+def identity(name: str, catalogue: Any) -> frozenset[str]:
+    """The colours of a card's identity, whoever owns it."""
+    c = (catalogue.get(name) if catalogue is not None else None) or {}
+    return frozenset(c.get("color_identity") or ()) | frozenset(INDICATOR.get(name, ""))
+
 ORACLE = "Thassa's Oracle"
 LIBRARY_EXILERS = ("Demonic Consultation", "Tainted Pact")
 # bounce and removal that stop an assembled engine (Kinnan + Basalt Monolith, a Breach loop's artifact)
