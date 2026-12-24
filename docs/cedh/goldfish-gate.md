@@ -51,6 +51,49 @@ What each run writes:
 - the table: `runs/gate-<label>.out`;
 - the per-game rows: `runs/gate-<label>.json`.
 
+## The benchmark of six decks
+
+The gate above asks whether a pilot can win at all. The benchmark asks whether a build is faster or slower than another, deal by deal.
+
+- **Deals:** each deck alone on 12 fixed deals against three inert seats, 72 in all (`docs/cedh/seeds.md`: 7100 to 7600). The pilot sits
+  in each seat three times.
+- **Pilots:** the goldfish pilots of the training rounds, with the rounds' engine settings and caps. The limit is own turn 10.
+- **Build:** the pilots play from the export of a commit (`commander_lab/exports.py`), never from the working tree.
+- **Repeatable:** the hash seed and the engine's random numbers are fixed, and no clock limits a search. The record holds a mark of the
+  engine files, because another engine can change a game too.
+
+```powershell
+.venv\Scripts\python.exe scripts\goldfish_gate.py --benchmark --build HEAD --store
+```
+
+```powershell
+.venv\Scripts\python.exe scripts\gate_compare.py --benchmark --old 762fc89 --new 363928f
+```
+
+`--workers N` is the most engines at once; fewer start when the memory does not hold them. The run refuses to start beside a person's game.
+A stopped run goes on where it was when the same command is given again. The process ids are in `runs/gf-bench-<commit>/pids.json`.
+
+Where the time goes: XMage checks each deck list once for a build's export and keeps the answer, so the check does not come again on a
+later run; the 72 deals sit at only three tables, and a worker keeps its engine while the table stays the same. What remains for each
+deal is the join (13 to 30 seconds in rounds 16 to 18) and the play. Run it when the machine is quiet, with `--workers 4` or more.
+
+What it reports, each as n of N:
+
+| Figure | Meaning |
+|---|---|
+| Won, median, mean, earliest, latest | the pilot's own turn of the win; "median (all deals)" counts a deal without a win as later than any win |
+| How it won | read from the engine's log, not from the pilot's reasons |
+| Certain wins missed | turns with a win certain by `scripts/win_audit.py` that was not taken, of all turns with one |
+| Wins made that the audit did not see | the blind part of the line above: a small number of missed wins says little when this one is large |
+| Possible wins missed | the same for wins the audit only suspects; never added to the certain ones |
+| Wins begun and finished | turns on which the pilot started a winning line, and how many of them won |
+| Payments that failed | casts the engine took back because they were not paid, of all casts |
+
+`--store` keeps the record in `data/training/goldfish-benchmark/<commit>.json`, only when all 72 deals were played. The comparison says for each
+deal faster, same or slower, and names the first decision that differs: "the pilot answers otherwise" (same question, other answer) or "the game
+itself differs" (another question after the same answers: the engine, or a game that does not repeat). It ends with exit code 1 when a
+deal became slower. A slower deal needs its reason written down before the build is accepted.
+
 ## Run history
 
 | Run | Code | BlueFarm | Kinnan | Sisay | RogThras | All |

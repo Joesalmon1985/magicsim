@@ -3,6 +3,11 @@
 Usage:
     .venv\\Scripts\\python.exe scripts/gate_compare.py --old runs/tr-r07 --new runs/tr-r07g-b9rc1
         [--out gate.md] [--json gate.json] [--mode gf]
+    .venv\\Scripts\\python.exe scripts/gate_compare.py --benchmark --old 762fc89 --new 363928f
+
+--benchmark compares two builds on the goldfish benchmark (scripts/goldfish_gate.py): each deal faster, slower or the same, and the first
+decision that differs. --old and --new are a stored baseline (data/training/goldfish-benchmark/<commit>.json, or its commit) or a
+benchmark.json of a run. Exit code 1 when a deal got slower or was not played: such a build needs a reason written down.
 
 Compares the same deals played by two builds. Games are paired by (cell, game_index) (the manifests carry the
 same game_seed for the same pair; a seed mismatch is reported). Only pairs where BOTH builds have a finished,
@@ -33,6 +38,7 @@ Metric sources (everything is read from the game records; missing data prints 'n
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import statistics
@@ -460,14 +466,155 @@ def markdown(rep: dict) -> str:
     return "\n".join(L) + "\n"
 
 
-def main() -> None:
+# ---------------------------------------------------------------- the goldfish benchmark (scripts/goldfish_gate.py --benchmark)
+
+BASELINES = HERE.parent / "data" / "training" / "goldfish-benchmark"
+
+
+def bench_load(name: str) -> tuple[dict, Path | None]:
+    """(a benchmark's record, the runs folder when it was read from there)."""
+    p = Path(name)
+    if p.is_dir():
+        p = p / "benchmark.json"
+    if p.is_file():
+        return json.loads(p.read_text(encoding="utf-8")), p.parent.parent if p.name == "benchmark.json" else HERE.parent / "runs"
+    found = sorted(BASELINES.glob(f"{name[:7]}*.json"))
+    if len(found) != 1:
+        raise SystemExit(f"no baseline {name} (stored: {', '.join(x.stem for x in sorted(BASELINES.glob('*.json'))) or 'none'})")
+    return json.loads(found[0].read_text(encoding="utf-8")), HERE.parent / "runs"
+
+
+def _codes(text: str) -> list[bytes]:
+    raw = base64.b64decode(text)
+    return [raw[i:i + 2] for i in range(0, len(raw), 2)]
+
+
+def first_change(old: dict, new: dict) -> dict | None:
+    """The first row (from 0) that differs: ``answer``: the same question, another answer, so the pilot changed; ``question``: the game
+    itself differs although every answer before was the same (another engine, or a game that does not repeat); ``length``: one log goes on."""
+    a, b = old.get("rows"), new.get("rows")
+    if not a or not b:
+        return {"kind": "no log", "row": None}
+    asked, said = (_codes(a["asked"]), _codes(b["asked"])), (_codes(a["said"]), _codes(b["said"]))
+    n = min(len(asked[0]), len(asked[1]))
+    for i in range(n):
+        if asked[0][i] != asked[1][i]:
+            return {"kind": "question", "row": i}
+        if said[0][i] != said[1][i]:
+            return {"kind": "answer", "row": i}
+    return None if len(asked[0]) == len(asked[1]) else {"kind": "length", "row": n}
+
+
+def row_at(runs: Path | None, deal: dict, row: int | None) -> dict | None:
+    """The turn, question, answer and reason at a row, while the game's log is still on disk."""
+    if runs is None or row is None or not deal["run"].get("dir"):
+        return None
+    p = runs / deal["run"]["dir"] / "decisions" / f"seat{deal['run']['seat']}.jsonl"
+    if not p.exists():
+        return None
+    with p.open(encoding="utf-8") as f:
+        line = next((x for i, x in enumerate(f) if i == row), None)
+    if line is None:
+        return None
+    r = json.loads(line)
+    pick = (r.get("decision") or {}).get("choice")
+    c = next((c for c in (r.get("legal") or {}).get("choices") or [] if isinstance(c, dict) and str(c.get("id", c.get("index"))) == str(pick)), None)
+    said = f"{c.get('action') or ''} {c.get('name') or c.get('description') or ''}".strip() if c else json.dumps(r.get("decision"))[:80]
+    return {"turn": r.get("turn"), "asked": str(r.get("message") or "")[:70], "said": said, "why": str(r.get("rationale") or "")[:160]}
+
+
+def bench_result(old: dict, new: dict) -> str:
+    """One deal: a deal without a win within the limit is slower than any win."""
+    if "not played" in (old["result"], new["result"]):
+        return "not played"
+    a, b = (d["own_turn"] if d["result"] == "won" else None for d in (old, new))
+    if a == b:
+        return "same"
+    if b is None or a is not None and b > a:
+        return "slower"
+    return "faster"
+
+
+def bench_compare(old: dict, new: dict, old_runs: Path | None = None, new_runs: Path | None = None) -> dict:
+    if old["own_turns"] != new["own_turns"]:
+        raise SystemExit(f"different limits: {old['own_turns']} and {new['own_turns']} own turns")
+    a = {(d["deck"], d["deal"]): d for d in old["deals"]}
+    out = []
+    for n in new["deals"]:
+        o = a.pop((n["deck"], n["deal"]), None)
+        if o is None:
+            continue
+        if (o["game_seed"], o["seats"]) != (n["game_seed"], n["seats"]):
+            raise SystemExit(f"{n['deck']} deal {n['deal']} is another deal in the two records")
+        d = {"deck": n["deck"], "deal": n["deal"], "result": bench_result(o, n), "old": {k: o[k] for k in ("result", "own_turn", "how", "why")},
+             "new": {k: n[k] for k in ("result", "own_turn", "how", "why")}, "change": first_change(o, n)}
+        if d["change"]:
+            d["change"].update(old=row_at(old_runs, o, d["change"]["row"]), new=row_at(new_runs, n, d["change"]["row"]))
+        out.append(d)
+    decks = {k: Counter(d["result"] for d in out if d["deck"] == k) for k in dict.fromkeys(d["deck"] for d in out)}
+    return {"old": old["build"], "new": new["build"], "deals": out, "decks": {k: dict(v) for k, v in decks.items()},
+            "figures": {k: (old["decks"][k], new["decks"][k]) for k in decks},
+            "engine_differs": old["build"].get("engine_files") != new["build"].get("engine_files")}
+
+
+def bench_markdown(rep: dict) -> str:
+    a, b = rep["old"]["commit"][:7], rep["new"]["commit"][:7]
+    t = lambda d: f"turn {d['own_turn']}" if d["result"] == "won" else d["result"]
+    show = lambda v: "-" if v is None else str(v)
+    L = [f"Goldfish benchmark: `{a}` (old) against `{b}` (new), {len(rep['deals'])} deals."]
+    if rep["engine_differs"]:
+        L += ["", "**The two were played with different engine files:** a difference need not come from the pilots."]
+    L += ["", "| Deck | Faster | Same | Slower | Won | Median (won) | Mean | Certain wins missed | Wins begun and finished | Payments that failed |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
+    for k, c in rep["decks"].items():
+        o, n = rep["figures"][k]
+        of = lambda f, key: f"{f[key]['n']} of {f[key]['of']}"
+        L.append(f"| {k} | {c.get('faster', 0)} | {c.get('same', 0)} | {c.get('slower', 0)} | {o['won']} of {o['played']} -> {n['won']} of {n['played']} | "
+                 f"{show(o['median'])} -> {show(n['median'])} | {show(o['mean'])} -> {show(n['mean'])} | "
+                 + " | ".join(f"{of(o, key)} -> {of(n, key)}" for key in ("win_missed", "win_finished", "payment_failed")) + " |")
+    same = [d for d in rep["deals"] if d["change"] is None]
+    L += ["", f"Decision for decision the same: {len(same)} of {len(rep['deals'])} deals. The others, with the first row (from 0) that differs:", "",
+          "| Deck | Deal | Old | New | Result | First difference |", "|---|---|---|---|---|---|"]
+    word = {"answer": "the pilot answers otherwise", "question": "the game itself differs (engine, or not repeatable)", "length": "one game goes on",
+            "no log": "no decision log"}
+    for d in rep["deals"]:
+        c = d["change"]
+        if c is None:
+            continue
+        text = word[c["kind"]] + ("" if c["row"] is None else f", row {c['row']}")
+        x, y = c.get("old"), c.get("new")
+        if x or y:
+            text += f", round {(y or x)['turn']}, \"{(y or x)['asked']}\": {x['said'] if x else '(log gone)'} -> {y['said'] if y else '(log gone)'}"
+            text += f" ({y['why']})" if y else ""
+        L.append(f"| {d['deck']} | {d['deal']} | {t(d['old'])} | {t(d['new'])} | {'**slower**' if d['result'] == 'slower' else d['result']} | "
+                 f"{text.replace('|', '/')} |")
+    return "\n".join(L) + "\n"
+
+
+def bench_main(a: argparse.Namespace) -> int:
+    (old, ro), (new, rn) = bench_load(str(a.old)), bench_load(str(a.new))
+    rep = bench_compare(old, new, ro, rn)
+    md = bench_markdown(rep)
+    if a.out:
+        Path(a.out).write_text(md, encoding="utf-8")
+    if a.json:
+        Path(a.json).write_text(json.dumps(rep, indent=1), encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(md)
+    return int(any(d["result"] in ("slower", "not played") for d in rep["deals"]))
+
+
+def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--old", required=True, type=Path)
     ap.add_argument("--new", required=True, type=Path)
     ap.add_argument("--out")
     ap.add_argument("--json")
     ap.add_argument("--mode", default="gf", help="game mode to compare (gf or ia, or 'all'); default gf")
+    ap.add_argument("--benchmark", action="store_true", help="compare two builds' goldfish benchmarks")
     a = ap.parse_args()
+    if a.benchmark:
+        return bench_main(a)
     mode = None if a.mode == "all" else a.mode
     rep = build(a.old, a.new, mode)
     md = markdown(rep)
@@ -478,7 +625,8 @@ def main() -> None:
     if not a.out:
         sys.stdout.reconfigure(encoding="utf-8")
         print(md)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
