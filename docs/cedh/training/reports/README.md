@@ -2,6 +2,14 @@
 
 Turn by turn accounts of interactive training games: what each pilot held, what it thought, what it did and where it went wrong. They are written from the recorded decisions of finished AI-only games.
 
+## Round 17
+
+The four games were drawn with `random.Random(1734).sample` over the sorted names of the twelve interactive cells, before the round was started: ia-fresh-02, ia-seen-01, ia-fresh-06 and ia-fresh-03. The pilots played on f0cea1b.
+
+| Game | Report | Outcome |
+|---|---|---|
+| ia-fresh-03 | [r17-ia-fresh-03.md](r17-ia-fresh-03.md) | Hashaton wins on game turn 13 with Dack Fayden, Leveler and Thassa's Oracle under Extirpate |
+
 ## Round 16
 
 The four games were drawn with `random.Random(1733).sample` over the sorted names of the twelve interactive cells, before any result was read, except that ia-seen-05 had already finished.
