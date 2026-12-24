@@ -557,6 +557,7 @@ class Chain:
         self.banned = set(banned)
         self.lib = frozenset(pos.lib)
         self.memo: dict = {}
+        self.fresh: Any = None                  # the limits on our spells in a later turn
         self.paid: set = set()                  # (card, X) already paid for: a tutor on the stack (sis_ahead)
         s = self.start = State.__new__(State)
         s.info = info if info is not None else Info(pos)
@@ -629,9 +630,16 @@ class Chain:
     def left(self, st: State) -> tuple[int, int]:
         """The spells, and the noncreature ones, a lock still lets us cast in this turn of the line. The position holds what was left
         of the turn the search began in; a later turn has its own whole allowance (Deafening Silence: one)."""
-        h = self.pos.hate
-        a, b = (h.spells_left, h.noncreature_left) if not st.turn else (1 if h.spells_left < 90 else 99, 1 if h.noncreature_left < 90 else 99)
-        return a - st.casts[0], b - st.casts[1]
+        h = self.next_hate() if st.turn else self.pos.hate
+        return h.spells_left - st.casts[0], h.noncreature_left - st.casts[1]
+
+    def next_hate(self) -> Any:
+        """The limits as a later turn begins: what was for this turn alone (Orim's Chant) is over, a lock allows its one spell again."""
+        if self.fresh is None:
+            from . import win_search as W
+            h, ask = self.pos.hate, getattr(W, "next_hate", None)
+            self.fresh = ask(self.pos) if ask else replace(h, spells_left=1 if h.spells_left < 90 else 99, noncreature_left=1 if h.noncreature_left < 90 else 99)
+        return self.fresh
 
     # -- moves
     def moves(self, st: State) -> list:
@@ -1147,7 +1155,7 @@ class Chain:
         p._src = None
         p.pool, p.items, p.hand, p.lib, p.used = Counter(), [], st.hand, self.lib - st.gone, st.used
         spells, noncreature = self.left(st)
-        p.hate = replace(p.hate, spells_left=spells if spells < 90 else 99, noncreature_left=noncreature if noncreature < 90 else 99)
+        p.hate = replace(self.next_hate() if st.turn else p.hate, spells_left=spells if spells < 90 else 99, noncreature_left=noncreature if noncreature < 90 else 99)
         p.casts_now = st.casts[0] if st.turn else None if self.cast0 is None else self.cast0 + st.casts[0]
         p.lib_size, p.life, p.land_drop, p.main = self.pos.lib_size - len(st.gone), st.life, st.drop, True
         p.command = {n: c for n, c in self.pos.command.items() if n in st.command}

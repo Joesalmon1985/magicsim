@@ -343,6 +343,22 @@ def test_a_limit_used_up_this_turn_is_whole_again_the_next(base, limit, left, ag
     assert later.castable(later.start, "Sol Ring") and not later.castable(later.play(later.start, C.Move("cast", "Sol Ring")), "Mana Vault")
 
 
+@pytest.mark.parametrize("lock,after", [(99, True), (1, False)])
+def test_a_chant_closes_this_turn_alone(base, monkeypatch, lock, after):
+    """Orim's Chant: no spell now, any number next turn. Near miss: Rule of Law beside it, and next turn has its one spell."""
+    from commander_lab.agents.csi import win_search as W
+    p = board(base, hand=("Sol Ring", "Mana Vault"), lands=("Tundra", "Taiga"))
+    p.hate = replace(p.hate, spells_left=0, noncreature_left=0)
+    monkeypatch.setattr(W, "next_hate", lambda pos: replace(pos.hate, spells_left=lock, noncreature_left=99), raising=False)     # win_search's own answer
+    ch = C.Chain(p)
+    ch.turns = 2
+    assert not ch.castable(ch.start, "Sol Ring")
+    r = ch.play(ch.play(ch.start, C.Move("turn", "")), C.Move("cast", "Sol Ring"))
+    assert r is not None and ch.castable(r, "Mana Vault") == after
+    later = ch.at([C.Move("turn", "")])
+    assert later.pos.hate.spells_left == lock and later.pos.hate.noncreature_left == 99
+
+
 def test_without_a_limit_nothing_is_closed(base):
     p = board(base, hand=("Sol Ring", "Mana Vault"), lands=("Tundra", "Taiga"))
     ch = C.Chain(p)
