@@ -76,6 +76,8 @@ class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Ho
         """Every prompt's stack goes into the ledger; the number of spells seen this turn is left for a tax with storm (answers.tax_share)."""
         v = ctx.view
         self.ledger.note(v, handled)
+        if getattr(ctx, "memory", None) is None:
+            return
         turn, casts = ctx.memory.__dict__.get("csi_casts") or (None, 0)
         ours = max(casts if v.my_turn and turn == v.turn else 0, sum(1 for it in v.stack or [] if _ours_item(ctx, it) and not it.get("ability_text")))
         ctx.memory.__dict__["csi_storm"] = (v.turn, v.active_player, self.ledger.cast_now(v) + ours)
@@ -98,7 +100,8 @@ class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Ho
                 self._clock = (seen, [c.record() for c in clock.clocks(v, ctx.catalogue, self.commanders(), self.shown(ctx))])
             return self._clock[1]
         except Exception as e:  # noqa: BLE001 - a reading never costs a decision
-            ctx.memory.unsupported[f"clock_error:{type(e).__name__}"] += 1
+            if getattr(ctx, "memory", None) is not None:
+                ctx.memory.unsupported[f"clock_error:{type(e).__name__}"] += 1
             return []
 
     def castable_answers(self, ctx: Any, item: dict, win_this_turn: bool) -> list[str]:
