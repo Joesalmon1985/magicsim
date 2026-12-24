@@ -163,7 +163,8 @@ def test_the_dig_stops_on_the_interaction_budget_keeping_the_kill():
     assert plan["dig"]["stop"].startswith("interaction budget"), plan
 
 
-def test_the_dig_stops_on_wall_time():
+def test_the_dig_stops_on_wall_time(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "0")        # an exact replay counts decisions instead of seconds
     row = ROWS["13f8-471"]
     a = _agent(row, INTERACTIVE)
     a.decide(_req(row, seq=1))
