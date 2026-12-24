@@ -13,7 +13,8 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-SAYS = re.compile(r"wins this turn|verified win(?! next| \()|verified win \([^)]*\): plan step|committed win", re.I)
+# "verified win (pile (breach_led_brainfreeze)): cast ..." is the planner's win of this turn being begun; "plan waiting for" is not a step
+SAYS = re.compile(r"wins this turn|verified win(?! next| \()|verified win \((?:[^()]|\([^()]*\))*\): (?!plan waiting)|committed win", re.I)
 NOT = re.compile(r"not a verified win|no verified win", re.I)
 # "Orim's Chant: RogSi wins this turn with ...": a remark about the player named before the verb, which our own words never do
 OTHER = re.compile(r"\b[A-Z][\w'-]* wins this turn")

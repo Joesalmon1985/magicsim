@@ -25,6 +25,7 @@ RULES = {
     "Hexing Squelcher": (["Creature"], "{1}{R}", "This spell can't be countered. Spells you control can't be countered."),
     ORACLE: (["Creature"], "{U}{U}", "When {this} enters, you win the game."), CONSULT: (["Instant"], "{B}", "Name a card."),
     BREACH: (["Enchantment"], "{1}{R}", "Escape."), DACK: (["Creature"], "{4}{W}{W}", "Dack."), "Dark Ritual": (["Instant"], "{B}", "Add {B}{B}{B}."),
+    "Strix Serenade": (["Instant"], "{U}", "Counter target artifact, creature, or planeswalker spell. Its controller creates a Bird."),
     "Demonic Tutor": (["Sorcery"], "{1}{B}", "Search your library."), "Birds of Paradise": (["Creature"], "{G}", "Flying."),
 }
 
@@ -238,6 +239,7 @@ def test_what_guarded_an_attempt():
     assert attempt(guard=["Silence"])["attempts"][0]["guard"] == "payable, not cast"
     assert attempt("Swan Song")["attempts"][0]["guard"] == "held up"
     assert attempt("Swan Song", use=True)["attempts"][0]["guard"] == "cast"
+    assert attempt("Strix Serenade")["attempts"][0]["guard"] == "nothing held"      # it takes no instant
     drawn = win("Force of Will")                                              # a counter drawn after the first spell guarded nothing
     drawn.stack = [dict(owner="Me", name=CONSULT, targets=[])]
     drawn.look("Me", ["Swan Song"])

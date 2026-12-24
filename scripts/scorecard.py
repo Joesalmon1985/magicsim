@@ -224,6 +224,8 @@ class Game:
         rows = [r for r in self.w[me].rows if a["turn_start"] <= r["seq"] <= a["end"] and r["turn"] == a["round"]]
         go = next((r for r in rows if r["seq"] >= a["start"]), rows[-1])
         shield = lambda c: self.hushes(c) or c in cardfacts.SHIELDS | cardfacts.PROTECT_SPELLS or bool(GUARD.search(self.text(c)))
+        # a counter that takes no instant (Strix Serenade) guards nothing against a counterspell
+        parries = lambda c: c in roles.REDIRECTS or self.hits(c, dict(name="Swan Song"))
         if on := sorted(c for c in go["board"].get(me, ()) if shield(c) and not self.hushes(c)):
             return "in play", on
         cast = [e[3] for e in self.events if e[1] == "cast" and e[2] == me and a["turn_start"] <= e[0] <= a["end"]]
@@ -231,11 +233,11 @@ class Game:
             return "cast", on
         ours = next((r for r in rows if r["seq"] >= a["start"] and r["select"] and any(
             x.get("owner") == me and not x.get("ability_text") for x in r["stack"])), dict(casts=()))
-        if up := sorted(c for c in ours["casts"] if c in COUNTER_CARDS or c in roles.REDIRECTS):
+        if up := sorted(filter(parries, ours["casts"])):
             return "held up", up
         if idle := sorted({c for r in rows for c in r["casts"] if shield(c)}):
             return "payable, not cast", idle
-        held = sorted({c for c in go["hand"] if shield(c) or c in COUNTER_CARDS or c in roles.REDIRECTS})
+        held = sorted({c for c in go["hand"] if shield(c) or parries(c)})
         return ("held, not payable" if held else "nothing held"), held
 
     # ---- the others' attempts

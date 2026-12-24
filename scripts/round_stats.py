@@ -606,7 +606,8 @@ LIMITS = """## What this report cannot see
 - The scorecard (scripts/scorecard.py) counts an attempt once a seat and round. A set-up for a later turn, and a line that resolved without
   the pilot saying it wins, are no attempts; an answer given or missed in answer to them is not in its tables. It does not judge removal,
   bounce, redirection, blockers or a permanent put down in time, nor an answer whose mana was spent earlier in the turn cycle ("held, not payable").
-  It calls an answer missed by what the winner then did, which the seat could not always know. The older table of disruption candidates
+  It knows answers in hand and Ranger-Captain only: a tutor on the battlefield that could fetch one (Wishclaw Talisman, tr-r16-ia-seen-05), a land's
+  channel ability and an attack that kills are outside it. It calls an answer missed by what the winner then did, which the seat could not always know. The older table of disruption candidates
   asks less (a fitting answer passed on, whatever came of it), so its rows are not to be added to these.
 - A missed win is what the combo catalogues find for a goldfish table (win_audit). In an interactive game the win might have been stopped.
 - A missed disruption is a **candidate**: the engine offered a fitting counter or redirect and the seat passed. It does not prove the answer

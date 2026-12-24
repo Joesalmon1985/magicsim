@@ -16,6 +16,14 @@ def test_what_counts_as_a_promise():
     assert not kp.promised("")
 
 
+def test_a_win_is_promised_whatever_its_line_is_called_and_its_step_does():
+    assert kp.promised("[win] csi: verified win (pile (breach_led_brainfreeze)): plan step 1/1 cast Intuition -> pile")
+    assert kp.promised("[csi] verified win (oracle_consultation): activate Wishclaw Talisman -> Culling the Weak then cast Culling the Weak")
+    assert not kp.promised("[csi] verified win (pile (breach_led_brainfreeze)): plan waiting for Intuition to resolve")
+    assert not kp.promised("keep the lands for the verified win (oracle_consultation)")
+    assert not kp.promised("verified win next turn: cast Thassa's Oracle")
+
+
 def test_a_remark_about_an_opponents_win_is_no_promise():
     chant = "[disrupt] csi: L2 victory: [csi] Orim's Chant: RogSi wins this turn with Ad Nauseam still to be cast"
     assert not kp.promised(chant)
