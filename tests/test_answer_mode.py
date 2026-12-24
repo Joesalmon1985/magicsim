@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/answer-mode.json").read_text(encoding="utf-8"))
 
 
-COMMANDERS = {"bluefarm": ("Kraum, Ludevic's Opus", "Tymna the Weaver"), "rogthras": ("Rograkh, Son of Rohgahh", "Thrasios, Triton Hero"),
+COMMANDERS = {"sisay": ("Sisay, Weatherlight Captain",), "bluefarm": ("Kraum, Ludevic's Opus", "Tymna the Weaver"), "rogthras": ("Rograkh, Son of Rohgahh", "Thrasios, Triton Hero"),
               "hashaton": ("Hashaton, Scarab's Fist",)}
 
 

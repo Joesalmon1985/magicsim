@@ -18,7 +18,7 @@ from .aim import card_effect, may_hit
 from .answers import PRICE, STOP
 from .counters import WINS_NOW
 from .keep import both
-from .resolve import arrive
+from .resolve import arrive, read_spell
 from .threats import combat_threats
 
 
@@ -56,7 +56,11 @@ class Moment:
         seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
         now, casts = tonight.tonight_of(opp, seat, raw), seat.found
         for i, it in enumerate(stack):
-            if not it.get("ability_text") and (it.get("controller") or it.get("owner")) == opp.name and not handled(i, stack):
+            if (it.get("controller") or it.get("owner")) != opp.name or handled(i, stack):
+                continue
+            if it.get("ability_text"):                      # a search in play (Wishclaw Talisman) brings its card like a tutor's
+                seat = replace(seat, found=seat.found + tuple(read_spell((str(it["ability_text"]),), False).found))
+            else:
                 seat = arrive(seat, str(it.get("name")), cat)
 
         graves = [ln for ln in clock.lines(cat) if ln.from_graveyard]

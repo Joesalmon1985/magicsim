@@ -136,7 +136,7 @@ abilities is met too, when its outlet only draws (Thrasios): the card that kills
 into play (Sisay), or creatures that may attack at once, needs no spell, and Silence stops nothing there (`tonight.quiet_outlet`). Seen
 in one played position (`scenarios/skip/ia-silence-dig.toml`): Silence on the first untap of the Monolith, Kinnan dug on, cast nothing
 more that turn and did not win by the limit two turns later. A card cast from the graveyard is a cast like any other: under Underworld Breach every step of the line is one, also when all its pieces
-are in play. Thassa's Oracle on the stack is met before the spell that exiles the library; once that one is
+are in play. A search of a permanent on the stack (Wishclaw Talisman) brings its card like a tutor's. Thassa's Oracle on the stack is met before the spell that exiles the library; once that one is
 cast too, nothing is left to stop. Orim's Chant with its kicker is also cast when the active opponent's untapped creatures would kill
 us, at the last look before attackers (`moment.calm`).
 
