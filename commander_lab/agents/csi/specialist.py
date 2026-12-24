@@ -317,8 +317,9 @@ class CsiSpecialist(Specialist):
             # strategy experts on top (pod brief phase 3)
             if ctx.kind == "priority":
                 return self._cast_guards(ctx) + self.interact.protect_win(ctx) + self.interact.stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx) + self._enters_dev(ctx)
-            # M4: the prompts go to the stack coordinator's handlers for the live objective (coordinator._chain)
-            return coordinator.prompt(self, ctx)
+            # M4: the prompts go to the stack coordinator's handlers for the live objective (coordinator._chain), then to the
+            # rules every deck shares: a bounced commander stays in hand, a loop is no draw, our lands are not given away
+            return coordinator.prompt(self, ctx) or (self._rules_prompt(ctx) if ctx.kind == "ask" else self._land_for_copy(ctx))
         hit = coordinator.prompt(self, ctx)     # M4: Remora, the cavern's colour; off priority: Kinnan's prompts, the
         if hit:                                 # stations, the freeze and mill prompts (coordinator._chain, same order)
             return hit
@@ -770,6 +771,17 @@ class CsiSpecialist(Specialist):
             return [self.rec({"choice": "no"}, 200.0, f"leave {name} in exile: {why}", csi_level=2)]
         return [self.rec({"choice": "yes"}, 200.0, f"move {name} to the command zone from {zone.lower() or 'there'}",
                          csi_level=2)]
+
+    def _land_for_copy(self, ctx: Context) -> list[Recommendation]:
+        """The same option for a deck without the card model: a land is given for a copy of a spell (Chain of Vapor) only when five
+        stay. (tr-r16 ia-seen-01 row 116: Sisay gave Mana Confluence, its only black source, and its win came two turns later.)"""
+        msg, cat = (ctx.req.message or "").lower(), getattr(ctx, "catalogue", None)
+        names = [_name(c) for c in ctx.choices or [] if c.get("name")]
+        if ctx.kind != "target" or not names or "up to" not in msg or "land to sacrifice" not in msg or _sacrifice_cost(_resolving_source(ctx), cat) \
+                or not all("Land" in card_types(n, cat) for n in names):
+            return []
+        lands = [p for p in ctx.view.me.battlefield if getattr(p, "is_land", False)]
+        return [] if len(lands) > 5 else [self.rec({"choice": "no"}, 200.0, f"keep our lands: {len(lands)} lands, and the copy is an option", csi_level=4)]
 
     def _optional_land_sacrifice(self, ctx: Context, csi, names: list[str]) -> list[Recommendation] | None:
         """An optional land sacrifice (Chain of Vapor's copy, pod game 1, 16 Dec: Blue Farm sacrificed Badlands on
