@@ -68,7 +68,7 @@ def write(doc: dict, path: Path) -> None:
             [f"{json.dumps(k)}: {json.dumps(r, ensure_ascii=False)}" for k, r in v.items()]
         a, z = "[]" if isinstance(v, list) else "{}"
         lines.append(f'"{key}": {a}\n' + ",\n".join(body) + f"\n{z}")
-    path.write_text("{" + ",\n".join(lines) + "}\n", encoding="utf-8")
+    path.write_text("{" + ",\n".join(lines) + "}\n", encoding="utf-8", newline="\n")
 
 
 def load(name: str) -> dict:

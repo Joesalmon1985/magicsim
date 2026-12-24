@@ -5,6 +5,7 @@
     python scripts/scenario_suite.py --capability lethal_combat    one capability
     python scripts/scenario_suite.py --changed [REF]               scenarios whose own file, rows or watched code differ from REF (HEAD)
     python scripts/scenario_suite.py --engine --record             before a round: everything, and note what changed in history.jsonl
+    ... --code COMMIT                                              pilots, scenarios and engine configuration of that commit, from an export
 
 A result is PASS, FAIL, OPEN (fails and is known to), NOT RUN (no engine, the moment did not come about, or the record no longer leads there).
 NOT RUN is never a pass. FAIL that passed before is printed first as a REGRESSION; OPEN that passes now is listed so the mark can go.
@@ -29,7 +30,10 @@ for _p in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _p)
 
 LIB = ROOT / "scenarios" / "regression"
-HISTORY = LIB / "history.jsonl"
+HOME = Path(os.environ.get("SCENARIO_HOME") or ROOT)        # the work tree, when this runs from an export of a commit (--code)
+CODE = os.environ.get("SCENARIO_CODE", "")
+RUNS = HOME / "runs"
+HISTORY = HOME / "scenarios" / "regression" / "history.jsonl"
 OLD = {"bluefarm": "bluefarm", "hashaton": "hashaton", "kinnan": "kinnan", "kinnan-win": "kinnan", "rogsi": "rogsi", "rogthras": "rogthras",
        "sisay": "sisay", "sisay-win": "sisay"}
 DECKS = ("bluefarm", "kinnan", "rogthras", "sisay", "rogsi", "hashaton")
@@ -178,7 +182,7 @@ def busy() -> str:
     cmd = "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | ForEach-Object { $_.CommandLine }"
     lines = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True).stdout.splitlines()
     for ln in lines:
-        for what, words in (("a person's game", ("commander_lab play", "race.py")), ("a round", ("train_round.py", "commander_lab.pool"))):
+        for what, words in (("a person's game", ("commander_lab play", "race.py")), ("a round", ("train_round.py",))):
             if any(w in ln for w in words):
                 return f"{what} is running"
     return ""
@@ -216,14 +220,15 @@ def run_skips(cases: list[dict], label: str, shards: int, port: int = PORT_BASE)
 
 def run_branches(cases: list[dict], label: str, shards: int, port: int = PORT_BASE) -> dict[str, tuple[str, str]]:
     """Moments of recorded games played on by the pilots (scripts/branch_replay.py); the result is judged here."""
-    script = ROOT / "scripts" / "branch_replay.py"
+    script = HOME / "scripts" / "branch_replay.py"
     if not script.exists():
         return {c["id"]: ("NOT RUN", "scripts/branch_replay.py is not there yet") for c in cases}
     from scenario_facts import verdict
-    spec = ROOT / "runs" / f"branch-{label}.json"
+    spec = RUNS / f"scenarios-{label}-branches.json"
     spec.write_text(json.dumps([dict(c["branch"], id=c["id"].replace("/", "--")) for c in cases], indent=1), encoding="utf-8")
-    subprocess.run([sys.executable, str(script), "--spec", str(spec), "--label", label, "--port-base", str(port)], cwd=ROOT, check=False)
-    res = ROOT / "runs" / f"branch-{label}" / "results.json"
+    subprocess.run([sys.executable, str(script), "--spec", str(spec), "--label", label, "--port-base", str(port),
+                    *(["--code", CODE] if CODE else [])], cwd=HOME, check=False, env={k: v for k, v in os.environ.items() if not k.startswith("SCENARIO_")})
+    res = RUNS / f"branch-{label}" / "results.json"
     got = {r["id"]: r for r in json.loads(res.read_text(encoding="utf-8"))} if res.exists() else {}
     out = {}
     for c in cases:
@@ -231,7 +236,7 @@ def run_branches(cases: list[dict], label: str, shards: int, port: int = PORT_BA
         if not r["reached"]:
             out[c["id"]] = ("NOT RUN", r.get("why") or "the moment was not reached")
         else:
-            result, why = verdict(ROOT / "runs" / r["game"], c, r["takeover"]["seq"], (r.get("stopped") or {}).get("seq"))
+            result, why = verdict(RUNS / r["game"], c, r["takeover"]["seq"], (r.get("stopped") or {}).get("seq"))
             out[c["id"]] = (result, f"{why} ({r['game']})")
     return out
 
@@ -269,6 +274,8 @@ def settle(cases: list[dict], raw: dict[str, tuple[str, str]], past: dict[str, d
 
 
 def build() -> str:
+    if CODE:
+        return CODE[:7]
     head = (_git("rev-parse", "--short", "HEAD") or ["?"])[0]
     return head + ("+" if _git("status", "--porcelain", "--", "commander_lab", "configs", "data") else "")
 
@@ -325,8 +332,17 @@ def main() -> int:
     ap.add_argument("--port-base", type=int, default=PORT_BASE)
     ap.add_argument("--record", action="store_true", help="note changed results in history.jsonl")
     ap.add_argument("--label", default=time.strftime("sc%m%d-%H%M"))
+    ap.add_argument("--code", metavar="COMMIT", help="run from an export of this commit, not from the work tree")
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
+    if a.code:
+        from commander_lab.exports import export_build, full_hash
+        dest = export_build(a.code, engine=a.engine)
+        (dest / "runs").mkdir(exist_ok=True)              # its positions are played and kept there
+        i = next(i for i, x in enumerate(sys.argv) if x.startswith("--code"))
+        rest = sys.argv[1:i] + sys.argv[i + (1 if "=" in sys.argv[i] else 2):]
+        return subprocess.call([sys.executable, str(dest / "scripts" / "scenario_suite.py"), *rest], cwd=dest,
+                               env=dict(os.environ, SCENARIO_HOME=str(ROOT), SCENARIO_CODE=full_hash(a.code)))
     if os.environ.get("PYTHONHASHSEED") != "0" or os.environ.get("COMMANDER_LAB_DETERMINISTIC") != "1":
         return subprocess.call([sys.executable, *sys.argv], env=dict(os.environ, PYTHONHASHSEED="0", COMMANDER_LAB_DETERMINISTIC="1"))
     low_priority()
@@ -348,12 +364,12 @@ def main() -> int:
                 raw.update(go(some, a.label, a.shards, a.port_base))
     rows = settle(cases, raw, history())
     text = table(rows)
-    out = ROOT / "runs" / f"scenarios-{a.label}"
+    out = RUNS / f"scenarios-{a.label}"
     out.with_suffix(".md").write_text(text + "\n", encoding="utf-8")
     out.with_suffix(".json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     print(text)
     if a.record:
-        print(f"{record(rows)} changed results noted in {HISTORY.relative_to(ROOT).as_posix()}")
+        print(f"{record(rows)} changed results noted in {HISTORY.relative_to(HOME).as_posix()}")
     return 1 if any(r["result"] == "FAIL" for r in rows) or not any(r["result"] != "NOT RUN" for r in rows) else 0
 
 
