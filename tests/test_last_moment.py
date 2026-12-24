@@ -28,7 +28,7 @@ def turn_of(seat, boards, stack, hand, pool=0, tapped=(), sick=(), mine=(), acti
     ctx.req.observation = {"board": [{"name": s, "mana_pool": {"G": pool} if s == seat else {}} for s in boards]}
     if monkey is not None:
         monkey.setattr("commander_lab.agents.csi.interact.counters.answer_options",
-                       lambda ctx, it, win: [(c, c["name"], "free") for c in ctx.choices if c["name"] != "Pact of Negation" and (c["name"] in REDIRECTS or can_counter(c["name"], it["name"], CAT))])
+                       lambda ctx, it, win, pieces=False: [(c, c["name"], "free") for c in ctx.choices if c["name"] != "Pact of Negation" and (c["name"] in REDIRECTS or can_counter(c["name"], it["name"], CAT))])
         monkey.setattr("commander_lab.agents.csi.interact.counters.upkeep_payable", lambda player, ctx: payable)
     return part, ctx
 

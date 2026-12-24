@@ -95,7 +95,7 @@ def choice(boards, stack, hand, mine=(), goldfish=False, monkey=None):
     ctx.view.stack = list(stack)
     ctx.view.hand = [NS(name=h, is_land=False, mana_cost=(CAT.get(h) or {}).get("mana_cost"), card=CAT.get(h)) for h in hand]
     monkey.setattr("commander_lab.agents.csi.interact.counters.answer_options",
-                   lambda ctx, it, win: [(c, c["name"], "mana") for c in ctx.choices if CAT.get(c["name"])])
+                   lambda ctx, it, win, pieces=False: [(c, c["name"], "mana") for c in ctx.choices if CAT.get(c["name"])])
     out = part.counter_by_clock(ctx)
     names = {c["id"]: c["name"] for c in ctx.choices}
     return [names[r.action["choice"]] for r in out if r.score > 0], [names[r.action["choice"]] for r in out if r.score < 0], out

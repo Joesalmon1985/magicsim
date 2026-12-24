@@ -26,7 +26,7 @@ GIFT = 0.25                      # two Treasures for the caster (An Offer You Ca
 UPKEEP = 0.5                     # Pact of Negation: most of the next turn's mana
 # how an answer is paid, best first: free alternatives keep the mana a verified win still needs (Pact of Negation's
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
-_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "land": 4, "pitch": 4, "evoke": 4, "free": 4, "mana": 5}
+_HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "land": 4, "pitch": 4, "evoke": 4, "free": 4, "mana": 5, "piece": 6}
 
 AT_A_SPELL = re.compile(r"\btarget (?:[\w-]+ )?spell\b", re.I)      # a mode that is aimed at the stack
 
@@ -113,13 +113,20 @@ def copy_stops(ctx: Any, item: dict) -> bool:
         and "spell can't be countered" not in _text(ctx.catalogue, item) and can_counter(name, name, ctx.catalogue)
 
 
-def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict, str, str]]:
+def _pitches_a_piece(ctx: Any, name: str, free: str) -> bool:
+    """A blue card is there to exile for it, though only pieces of a line of ours (the frozen check keeps those)."""
+    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or []))
+    return free == "pitch" and blue >= 1 and ctx.view.me.life > 1 or free == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn or free == "pitch2" and blue >= 2
+
+
+def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = False) -> list[tuple[dict, str, str]]:
     """(choice, card, how) for every offered cast that answers the opposing stack `item`, best first: counters whose
     scope covers it, bounce-as-counter (Sink into Stupor), theft (Commandeer) and redirects of a spell with a single
     target (Misdirection, Deflecting Swat). Card knowledge is the competitive role table (roles.COUNTERS and
     REDIRECTS: scope, free alternative, cost) and its payability check (counter_castable: the seat's untapped mana,
     a pitch card, the commander out, life); the engine's offer is the legality check. Pact of Negation only when the
-    win completes this turn or its upkeep is payable now (the competitive rule)."""
+    win completes this turn or its upkeep is payable now (the competitive rule). ``pieces``: with no other way, a card of a line of ours may
+    be exiled for it ("piece")."""
     from ...competitive.mana import parse_cost
     from ...competitive.roles import role_of
     from ...competitive.specialists import counter_castable
@@ -156,6 +163,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
             ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
         if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and "U" in ((h.card or {}).get("color_identity") or []) and not h.is_land for h in ctx.view.hand):
             ok, how = True, "evoke"
+        if not ok and pieces and _pitches_a_piece(ctx, cn, str(role.get("free"))):
+            ok, how = True, "piece"
         if not ok:
             continue
         if how == "pact" and not win_this_turn and not st.mana.can_pay(parse_cost(role.get("upkeep", "{3}{U}{U}"))):
@@ -165,6 +174,7 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool) -> list[tuple[dict
             how, cost = "free", 0.0         # payable either way: the prompt that follows takes the free one
         out.append((_HOW_ORDER.get(how, 9), cost, cn, c, how))
     out.sort(key=lambda t: (t[0], t[1], t[2]))
+    out = [o for o in out if o[4] != "piece"] or out
     return [(c, cn, how) for _o, _cost, cn, c, how in out]
 
 
@@ -175,7 +185,7 @@ def price(name: str, how: str, rules: str = "") -> float:
     if not kinds and (name in ABILITY_COUNTERS or name in COPIES):
         narrow = [NARROW["Instant"]]
     cards = 2 if "exile two blue cards" in rules else 1 if "exile a blue card" in rules else 0
-    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke")) + UPKEEP * (how == "pact") + LAND * (how == "land") + PITCHED * (how == "sacrifice" and name in COPIES) \
+    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke", "piece")) + UPKEEP * (how == "pact") + LAND * (how == "land") + PITCHED * (how == "sacrifice" and name in COPIES) \
         + GIFT * ("its controller creates two treasure" in rules)
 
 

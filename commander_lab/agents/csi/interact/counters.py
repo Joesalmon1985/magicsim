@@ -132,9 +132,9 @@ class Countering:
                                   [redirect, *(str(it.get("name")) for it in ctx.view.stack or [] if not it.get("ability_text") and it is not case.item
                                                and not _ours_item(ctx, it) and not names_target(case.item, str(it.get("name"))))])
 
-    def _options(self, ctx: Any, item: dict) -> list[tuple[dict, str, str]]:
-        """The offered answers to it. Pact of Negation is one when our next upkeep pays for it: every source of ours has untapped by then."""
-        out = answer_options(ctx, item, False)
+    def _options(self, ctx: Any, item: dict, pieces: bool = False) -> list[tuple[dict, str, str]]:
+        """The offered answers to it; ``pieces``: also for a card of a line of ours, where the game ends otherwise. Pact of Negation is one when our next upkeep pays for it: every source of ours has untapped by then."""
+        out = answer_options(ctx, item, False, pieces)
         if item.get("ability_text") or any(cn == PACT for _c, cn, _how in out) or not can_counter(PACT, str(item.get("name")), ctx.catalogue):
             return out
         pact = next((c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT), None)
@@ -196,7 +196,7 @@ class Countering:
             best = f"the most on the stack is {top.item.get('name')} ({top.gain:.2f}: {top.why})"
         for case in cases:
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
-                    for i, (c, cn, how) in enumerate(self._options(ctx, case.item)) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
+                    for i, (c, cn, how) in enumerate(self._options(ctx, case.item, not case.ours and (case.finish or case.now and case.turns < 0))) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
             opts = [o for o in opts if not self.comes_back(ctx, o[3], case)]
             for c in offered:
                 if self.takes_from_graveyard(ctx, _name(c)) and (hit := self.grave_answer(ctx, case)):
