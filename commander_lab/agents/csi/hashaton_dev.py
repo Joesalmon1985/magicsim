@@ -19,11 +19,13 @@ from . import win_enters as E
 
 FAR = 20.0
 DIG = 0.7                       # the least chance at which Tainted Pact looks for the missing card
+ENGINE_LIFE = 15                # below it Necropotence buys too few cards to go first
 SPARE = 7                       # mana beyond the next turn's that a line may ask for and still be a direction
 VETO = -300.0
 KEEP = ("raise", "raise_top", "exiler", "diamond", "copy")     # used by a line or not at all
 FINDS = ("diamond", "outlet", "raise", "raise_top", "exiler", "bury", "tutor", "draw")      # what a line can still lack beside its creatures
 _SAGA = re.compile(r"III - search your library for an artifact card with mana cost \{0\} or \{1\}, put it onto the battlefield", re.I)
+_TAPPED = re.compile(r"(?:this land|\{this\}) enters (?:the battlefield )?tapped(?! unless)", re.I)
 _LIFE_CARDS = re.compile(r"pay 1 life: exile the top card of your library face down", re.I)
 
 
@@ -291,7 +293,7 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
         elif gold and any(t in " ".join(map(str, (cat.get(name) or {}).get("rules") or [])).lower() for t in
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
-    return out + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
+    return out + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _engine_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
 
 
 def _held(player: Any, ctx: Any, pos: E.Table) -> float:
@@ -349,7 +351,8 @@ def _hold_hand(spec: Any, ctx: Any, player: Any) -> list:
 def _search_first(spec: Any, ctx: Any, player: Any) -> list:
     """A search that this turn's mana can still pay for, the land drop counted, goes before a spell that would take that mana, where it
     leaves the win nearer (tr-r17 gf-fresh-04 rows 18 to 27: The Underworld Cookbook with Sol Ring's mana, before the land that would
-    have paid for Intuition). The engine offers the search only once the land is there."""
+    have paid for Intuition). The engine offers the search only once the land is there. The commander waits only for a search that has the
+    win paid for next turn (tr-r18 gf-fresh-04 row 18: Demonic Tutor for Entomb, with Reanimate in hand)."""
     view = ctx.view
     if view.stack or not view.my_turn or not view.is_main_phase:
         return []
@@ -362,20 +365,15 @@ def _search_first(spec: Any, ctx: Any, player: Any) -> list:
         r = E.role(now.card(n))
         if r.kind != "pile" and (r.kind != "tutor" or r.shared) or not paid(n):
             continue
-        if r.kind == "pile":
-            got = _pile(ctx, player, n)
-            d = got[0] if got is not None else FAR
-        else:
-            pos = next_turn(now)
-            got = ranked(pos, [x for x in pos.lib if not r.types or set(r.types) & set(pos.card(x).get("types") or [])], n)
-            d = got[0][0] if got else FAR
+        d = _brings(ctx, player, now, n)
         if d < FAR and (best is None or d < best[0]):
             best = (d, n)
     out: list = []
     for c in ctx.choices if best is not None else []:
         name = str(c.get("name") or "")
         r = E.role(now.card(name))
-        if c.get("action") != "cast" or name == best[1] or name not in now.hand or r.mana or r.kind in ("tokens", "pile", "tutor", "top", "bury", "wish", "transmute", "walker") \
+        first = r.kind == "tokens" and name in now.command and best[0] < 0.5 and _setup(player)
+        if not first and (c.get("action") != "cast" or name not in now.hand or r.kind == "tokens") or name == best[1] or r.mana or r.kind in ("pile", "tutor", "top", "bury", "wish", "transmute", "walker") \
                 or not E._total(E.W.cost_of(now, name)) or paid(name, best[1]):
             continue
         q = now.copy()
@@ -385,6 +383,68 @@ def _search_first(spec: Any, ctx: Any, player: Any) -> list:
         if distance(next_turn(q)) >= best[0] + 0.4:
             out.append(spec.rec({"choice": choice_key(c)}, VETO, f"{name} waits: its mana is for {best[1]}, {_say(best[0])}", csi_level=4))
     return out
+
+
+def _brings(ctx: Any, player: Any, now: E.Table, name: str) -> float:
+    """How far next turn's win is with the best card this search brings."""
+    r = E.role(now.card(name))
+    if r.kind == "pile":
+        got = _pile(ctx, player, name)
+        return got[0] if got is not None else FAR
+    pos = next_turn(now)
+    found = ranked(pos, [x for x in pos.lib if not r.types or set(r.types) & set(pos.card(x).get("types") or [])], name)
+    return found[0][0] if found else FAR
+
+
+def _setup(player: Any) -> bool:
+    """csi_setup_first (1): the commander waits for next turn's win, and Necropotence goes before what takes its mana; 0 for an A/B run."""
+    return player._param("csi_setup_first", 1.0) > 0
+
+
+def _engine(ctx: Any) -> str | None:
+    """The permanent in our hand that turns life into cards, with life to pay."""
+    if ctx.view.me.life < ENGINE_LIFE:
+        return None
+    return next((n for n in sorted({h.name for h in ctx.view.hand}) if _LIFE_CARDS.search(" ".join(map(str, (ctx.catalogue.get(n) or {}).get("rules") or [])))), None)
+
+
+def _paid(pos: E.Table, *names: str) -> bool:
+    return E._fund(pos, tuple(E.W.Step("cast", n, cost=E.W.cost_of(pos, n)) for n in names), set()) is not None
+
+
+def _engine_first(spec: Any, ctx: Any, player: Any) -> list:
+    """The permanent that turns life into cards (Necropotence), paid for now, goes before another spell whose mana it needs, a mana rock
+    as well: a turn earlier is a hand of cards earlier. A win paid for next turn needs no new cards, nor does a search that brings one."""
+    view = ctx.view
+    engine = _engine(ctx) if _setup(player) and not view.stack and view.my_turn and view.is_main_phase else None
+    if engine is None:
+        return []
+    now = enters_exec.position(player, ctx)
+    if not _paid(now, engine) or distance(next_turn(now)) < 1:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, VETO, f"{c.get('name')} waits: its mana is for {engine}", csi_level=4) for c in ctx.choices
+            if c.get("action") == "cast" and c.get("name") != engine and str(c.get("name")) in now.hand and E._total(E.W.cost_of(now, str(c.get("name"))))
+            and not _paid(now, str(c.get("name")), engine)
+            and not (E.role(now.card(str(c.get("name")))).kind in ("tutor", "top", "pile") and _brings(ctx, player, now, str(c.get("name"))) < 0.5)]
+
+
+def _engine_land(spec: Any, ctx: Any, player: Any, names: set) -> list:
+    """A fetch land of our turn takes a land with which that permanent is paid this turn, where another would leave it in hand (tr-r18
+    gf-fresh-01 row 35: Tundra, with Chrome Mox, Fellwar Stone and Godless Shrine's {B} for Necropotence)."""
+    engine = _engine(ctx) if _setup(player) and ctx.view.my_turn and ctx.view.is_main_phase else None
+    if engine is None or len(names) < 2:
+        return []
+    now = enters_exec.position(player, ctx)
+    now.stack = ()
+    pays = set()
+    for n in names:
+        q = now.copy()
+        q.add(n, tapped=bool(_TAPPED.search(" ".join(map(str, (ctx.catalogue.get(n) or {}).get("rules") or [])))))
+        if _paid(q, engine):
+            pays.add(n)
+    if not pays or pays == names:
+        return []
+    return [spec.rec({"choice": choice_key(c)}, VETO, f"{c.get('name')} leaves {engine} unpaid this turn", csi_level=4) for c in ctx.choices if c.get("name") in names - pays]
 
 
 def _saga_first(spec: Any, ctx: Any, player: Any) -> list:
@@ -562,7 +622,7 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
         return []
     kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
     if all("Land" in ((ctx.catalogue.get(n) or {}).get("types") or []) for n in names):
-        return []                           # a fetch land's choice is the shared pilot's
+        return _engine_land(spec, ctx, player, names)       # else a fetch land's choice is the shared pilot's
     got = ranked(pos, names, buried=kind == "bury")
     if "order to put on the bottom" in low:
         return []                           # no line of ours reads the bottom

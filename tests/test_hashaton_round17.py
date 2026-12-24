@@ -173,3 +173,50 @@ def test_a_search_does_not_wait_for_a_search():
     """hash-gf-live1 row 98: Scheming Symmetry finds Lion's Eye Diamond for a win next turn; another search in hand takes nothing from it."""
     row = _row("symmetry")
     assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Scheming Symmetry"
+
+
+def test_the_commander_waits_for_the_search_that_has_next_turns_win_paid():
+    """tr-r18 gf-fresh-04 row 18: Reanimate in hand, Demonic Tutor for Entomb is a win on turn 3 from the same two lands."""
+    row = _row("commander")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Demonic Tutor"
+
+
+def test_the_commander_waits_for_no_search_that_leaves_the_win_further_off():
+    """Without Reanimate the search has no win paid for next turn: the commander comes first, as ever."""
+    row = _row("commander", "Reanimate")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Hashaton, Scarab's Fist"
+
+
+def test_a_fetch_land_takes_the_land_that_pays_for_necropotence_this_turn():
+    """tr-r18 gf-fresh-01 row 35: Chrome Mox and Fellwar Stone untapped, Necropotence in hand: Godless Shrine is its third {B}, Tundra none."""
+    row = _row("fetch")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Godless Shrine"
+    row = _row("fetch", "Necropotence")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Tundra"
+
+
+def test_necropotence_goes_before_the_rock_that_takes_its_mana():
+    """tr-r18 gf-fresh-01 row 30: with Arid Mesa in hand both are paid this turn, the stone first; without it only one of them."""
+    row = _row("stone")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Fellwar Stone"
+    row = _row("stone", "Arid Mesa")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Necropotence"
+
+
+def test_with_little_life_necropotence_goes_before_nothing():
+    row = _row("stone", "Arid Mesa")
+    _me(row)["life"] = 12
+    assert "its mana is for Necropotence" not in str(_pilot("Hashaton").decide(_request(row)).plan)
+
+
+def test_a_search_that_has_next_turns_win_paid_does_not_wait_for_necropotence():
+    """hash-pod-live1 row 176: Scheming Symmetry finds Reanimate for a win next turn, and its {B} is one of Necropotence's three."""
+    row = _row("both")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Scheming Symmetry"
+
+
+def test_the_order_of_set_up_plays_can_be_switched_off():
+    for key, without, name in (("commander", (), "Hashaton, Scarab's Fist"), ("stone", ("Arid Mesa",), "Fellwar Stone"), ("fetch", (), "Tundra")):
+        p, row = _pilot("Hashaton"), _row(key, *without)
+        p.config.params["csi_setup_first"] = 0
+        assert _name(row, p.decide(_request(row))) == name
