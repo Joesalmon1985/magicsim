@@ -1,0 +1,23 @@
+# Needs the training rounds' limit: line_bench.py --interactions 6000. At its default of 750 the loop's prompts use the turn up and
+# the bench says "no win by own turn 1": that is the limit, no fault of the pilot.
+id = "kw21-mox-starts"
+line = "win_exec"
+level = 0
+expect = "win"
+own_turns = 1
+note = "Hullbreaker Horror, Sol Ring and a tapped Grim Monolith in play: Mox Diamond without a land starts the loop, Kinnan digs (needs --interactions 6000)"
+
+[position.Kinnan]
+hand = ["Fierce Guardianship", "Force of Negation", "Mental Misstep", "Mox Diamond", "Rhystic Study", "Valley Floodcaller"]
+battlefield = ["Breeding Pool", "Emergence Zone", "Grim Monolith", "Hullbreaker Horror", "Kinnan, Bonder Prodigy", "Sol Ring", "Tropical Island"]
+tapped = ["Grim Monolith"]
+library_top = ["Mystic Remora", "Command Tower", "Stonework Packbeast", "Dispel", "Chrome Mox"]
+life = 35
+
+[position.BlueFarm]
+battlefield = ["Tymna the Weaver", "Sol Ring", "Tundra"]
+life = 36
+
+[position.RogThras]
+battlefield = ["Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Birds of Paradise", "Taiga"]
+life = 36

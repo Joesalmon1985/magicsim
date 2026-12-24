@@ -605,6 +605,16 @@ def _by_name(ctx: Any, names: Any) -> dict | None:
     return None
 
 
+def _ours_by_name(ctx: Any, names: Any) -> dict | None:
+    """A permanent of ours of one of ``names``, a tapped one first: an opponent has a Sol Ring too, and the loop's own stayed (bench
+    kw21). The engine names the controller of a permanent that is not ours."""
+    for n in names:
+        same = [c for c in ctx.choices if _norm(c.get("name")) == _norm(n) and not c.get("controller")]
+        if same:
+            return min(same, key=lambda c: not c.get("tapped"))
+    return None
+
+
 def _best_find(ctx: Any, pos: W.Pos) -> dict | None:
     """What a dig without an engine takes: the creature whose board is worth most, this turn and the next. None: the step's own
     order (an engine runs, or nothing here is a set-up)."""
@@ -801,7 +811,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         bodies.sort(key=lambda c: (not W._has(pos, str(c.get("name")), "trample"), str(c.get("name"))))
         return ({"choice": choice_key(bodies[0])}, f"dig takes {bodies[0].get('name')}") if bodies else ({"choice": "no"}, "dig takes nothing")
     own = step.clear and not W._enters_as_copy(pos.card(step.name))         # a clone's choice is what to copy
-    c = next((c for c in ctx.choices if own and str(c.get("id")) == step.clear), None) or _by_name(ctx, step.picks)
+    c = next((c for c in ctx.choices if own and str(c.get("id")) == step.clear), None) or \
+        (_ours_by_name(ctx, step.picks) if step.kind == "bounce" else None) or _by_name(ctx, step.picks)
     if c is not None:
         return {"choice": choice_key(c)}, f"{step.kind} takes {c.get('name')}"
     if step.kind == "finish":

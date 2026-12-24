@@ -3,9 +3,11 @@ cast planned for the third's cost and without the filter it needs, and the creat
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
+from commander_lab.agents.csi import win_exec
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
 from commander_lab.deterministic import try_resolve
@@ -101,3 +103,13 @@ def test_a_short_plan_is_left_to_the_engine_when_plain_sources_pay():
     ag = pilot()
     d = ask(ag, ROWS["tax"][0])                                                   # {4}{G}{U} from six lands
     assert len(d.params["mana_plan"].split(",")) == 2
+
+
+# ---- the loop's rock ----------------------------------------------------------------------------------------------------
+
+def test_the_loops_rock_is_ours_when_an_opponent_has_the_same():
+    choices = ROWS["two-rings"][0]["choices"]
+    rings = [c for c in choices if c["name"] == "Sol Ring"]
+    assert len(rings) == 2 and rings[0].get("controller")           # the opponent's is offered first
+    c = win_exec._ours_by_name(SimpleNamespace(choices=choices), ("Sol Ring",))
+    assert c["id"] == rings[1]["id"] and not c.get("controller")
