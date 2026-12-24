@@ -61,3 +61,6 @@
 {"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-ritual-for-necropotence/nothing-to-spend-it-on", "was": null, "now": "PASS", "why": "row 35: ('pass', True)"}
 {"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-snap-waits", "was": null, "now": "PASS", "why": "row 149: ('pass', True)"}
 {"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-snap-waits/no-creature-of-theirs", "was": null, "now": "PASS", "why": "row 149: ('pass', True)"}
+{"at": "2026-12-24", "build": "0e75b8d", "id": "bf-card-on-top-played", "was": null, "now": "PASS", "why": "as asked"}
+{"at": "2026-12-24", "build": "0e75b8d", "id": "bf-card-on-top-played/fetch-land-in-hand", "was": null, "now": "PASS", "why": "as asked"}
+{"at": "2026-12-24", "build": "0e75b8d", "id": "bf-card-on-top-played/more-mana", "was": null, "now": "PASS", "why": "as asked"}
