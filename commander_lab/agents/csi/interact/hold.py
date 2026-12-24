@@ -138,7 +138,7 @@ class Holding:
         if self.player.goldfish:
             return []
         out = (evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.early(ctx) + self.hush(ctx) + self.calm(ctx) + self.refill(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.reply(ctx, recs) + self.keep_mana(ctx, recs) + self.keep_hand(ctx, recs) + self.keep_home(ctx, recs)
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.early(ctx) + self.gift(ctx) + self.hush(ctx) + self.calm(ctx) + self.refill(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.reply(ctx, recs) + self.keep_mana(ctx, recs) + self.keep_hand(ctx, recs) + self.keep_home(ctx, recs)
                       + self.ours_only(ctx, recs) + self.spare_answer(ctx, recs) + self.spare_land(ctx, recs) + self.answer_mode(ctx) + self.turn_which(ctx) + self.spare_player(ctx))
         out = out + self.overload(ctx, recs, out)
         return out + self.rescue(ctx, recs, out)

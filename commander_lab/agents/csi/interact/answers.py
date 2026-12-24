@@ -13,6 +13,7 @@ from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNT
 from ..model import card_types
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
+from . import clock
 from .aim import card_effect, effect_of, may_hit
 from .lines import clean
 from .seen import item_key
@@ -356,6 +357,12 @@ def needed_land(ctx: Any, name: str) -> bool:
 class Answers:
     """The part's answers; ``self.rec`` is Interaction's."""
 
+    def beaten_to_it(self, ctx: Any, name: str) -> bool:
+        """Another opponent is about to win and comes before this one: our answer is for them, not for this one's shield."""
+        race = self._race(ctx)
+        own = next((c.turns for o, _s, c in race if o.name == name), 99.0)
+        return bool(race) and race[0][2].turns < min(own, clock.NEAR)
+
     def stop_win(self, ctx: Context) -> list[Recommendation]:
         """Stop a win: counter the opposing spell on the stack that wins or completes a known line (level 2: above
         the staple layer's reservation of the counter for our own line). Pact of Negation last: its upkeep cost
@@ -387,7 +394,7 @@ class Answers:
                 return out
             return self.stop_combo(ctx)
         shield = next((t for t in st.threats if t.why.startswith("shield:") and t.score >= 0.8), None)
-        if shield is not None and str(ctx.view.active_player or "") != shield.opponent:
+        if shield is not None and str(ctx.view.active_player or "") != shield.opponent and not self.beaten_to_it(ctx, shield.opponent):
             # bounce or remove the shield now: on its owner's turn nothing of ours can be cast
             for c in ctx.choices:
                 if c.get("action") in ("cast", "activate") and (_name(c) in ENGINE_ANSWERS

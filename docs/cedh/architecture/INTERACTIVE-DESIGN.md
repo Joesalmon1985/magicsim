@@ -203,6 +203,12 @@ own lines gain by it, less what the others gain (`departs.frees`); below zero it
 goes to another one when that one, freed of the lock, would win before us and before the player knocked out would have (`departs.spare_player`).
 A second lock of the same kind holds on, and then nothing is released. We gave up no lock of our own in rounds 14 to 18, so there is no rule for it.
 
+**Whom the answer is for.** Removal at a shield (Grand Abolisher) before its owner's turn stops nothing by itself. While another opponent is
+about to win and comes before that owner, it is not spent there (`answers.beaten_to_it`), and `aim` finds its target.
+
+**The gift.** Into the Flood Maw reaches creatures, and any nonland permanent when an opponent gets a Fish. The Fish is given where the clock prices
+what only the gift reaches above the best creature (`aim.gift`).
+
 **Overload.** The engine lists Cyclonic Rift once, for {1}{U}, and asks which cast is meant; with a payment the bridge takes the first unless the
 action names the other (`"text": "overload"`). The large cast is used when the active opponent wins this turn and no single permanent stops
 it; instead of a small one that is cast anyway, if the mana is there and no held answer needs it; and at the end of the turn before ours

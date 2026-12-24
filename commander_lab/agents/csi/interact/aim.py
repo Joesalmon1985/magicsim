@@ -41,6 +41,7 @@ STOPS = re.compile(r"\b(?:your opponents|opponents|each player|players) (?:can't
 
 
 HELPS = re.compile(r"target (?:creature|permanent)[^|]*\bgains? [^|.]*\b(?:hexproof|indestructible|shroud|protection from)")
+GIFTED = re.compile(r"([^.|]*)\. if the gift was promised, instead ([^|]*)")          # what the spell does, and what it does with the gift
 
 
 @dataclass(frozen=True)
@@ -278,6 +279,26 @@ class Aiming:
         if best is not None and (use(best)[0] > 0 or not ctx.req.legal.can_pass):
             out.append(self.rec({"choice": choice_key(best)}, 30.0, f"{why}: {_name(best)}", purpose=AIM, csi_level=5))
         return out
+
+    def gift(self, ctx: Context) -> list[Recommendation]:
+        """Into the Flood Maw asks whether an opponent gets a Fish: with it the spell reaches any nonland permanent, not creatures alone. Worth it
+        where the clock prices what only the gift reaches above the best creature."""
+        if self.player.goldfish or ctx.kind != "ask" or not str(getattr(ctx.req, "message", "") or "").startswith("Promise an opponent"):
+            return []
+        top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
+        m = GIFTED.search(self._rules(ctx, str(top.get("name")))) if top is not None else None
+        plain, wide = (effect_of(m.group(1)), effect_of(m.group(2))) if m else (None, None)
+        if plain is None or wide is None:
+            return []
+        worth = self._values(ctx, wide.to)
+
+        def best(e: Effect) -> tuple[float, str]:
+            return max(((worth.get(str(p.id), 0.0), p.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)), default=(0.0, "nothing"))
+        (few, creature), (more, name) = best(plain), best(wide)
+        if more < few + SEEN:
+            return []
+        return [self.rec({"choice": "yes"}, 40.0, f"{top.get('name')} with the gift reaches {name} (danger {more:.2f}), without it only {creature} "
+                         f"({few:.2f})", purpose=AIM, csi_level=5)]
 
     def small_target_vetoes(self, ctx: Context, recs: list[Recommendation], kind: str) -> list[Recommendation]:
         """An instant answer waits when nothing it can hit is worth it. A play a line of ours or the defence asks for is not held."""
