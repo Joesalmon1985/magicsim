@@ -102,7 +102,7 @@ def test_the_commander_comes_before_the_tutor_that_can_wait():
     assert "next turn; cast Worldly Tutor" not in more.rationale
 
 
-# ---- mana without end: the outlet untapped by a blinked Ioreth ------------------------------------------------------------------------
+# ---- mana without end: the outlet untapped by a blinked Ioreth, and the search used when no kill is there -----------------------------
 
 IORETH, TYVAR, SAMUT = "Ioreth of the Healing House", "Tyvar, Jubilant Brawler", "Samut, Hazoret's Champion"
 
@@ -163,3 +163,17 @@ def test_without_a_way_to_untap_the_outlet_it_is_no_win():
     for change in (_exiled(IORETH), _exiled(TYVAR, SAMUT, "Shang-Chi, Master of Kung Fu")):
         got, pos = _ia(change)
         assert "[win]" not in got.rationale and win_loops.solve(pos) is None
+
+
+def test_mana_without_end_searches_before_it_digs():
+    """No kill (Ioreth is in exile) and the engine turns: Sisay searches, and what she finds is asked about before Kinnan digs."""
+    from commander_lab.agents.csi import win_loops
+    got, pos = _ia(_exiled(IORETH))
+    assert "mana without end and no kill yet" in got.rationale and got.params["choice"] == "p10"
+    plan = win_loops.stock(pos)
+    assert plan.acts[-1].kind == "search" and win_loops.useful(pos.card(plan.acts[-1].picks[0]))
+    # near misses: no engine (Selvala is gone), and nothing left worth finding
+    assert win_loops.stock(_ia(_exiled(IORETH, "Selvala, Heart of the Wilds"))[1]) is None
+    left = [n for n in win_loops.Sim(pos, True).lib if win_loops.useful(pos.card(n))]
+    assert left and win_loops.stock(_ia(_exiled(IORETH, *left))[1]) is None
+    assert win_loops.useful(pos.card("Mox Amber")) is None and win_loops.useful(pos.card("Command Tower")) is None

@@ -155,6 +155,9 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
         got = win_loops.solve(pos, _begin(ctx, pos)[0]["banned"])     # its prompts are this turn's to answer (tr-r10c seen-05)
         if got is not None:
             return _send(spec, ctx, pos, got.acts, got.why), True
+    got = win_loops.stock(pos, _begin(ctx, pos)[0]["banned"])
+    if got is not None:
+        return _send(spec, ctx, pos, got.acts, got.why), True
     ch, line = plan(ctx, pos, turns)
     if line is None or turns is not None and turns < turns_of(line):
         memory(ctx)["line"] = None

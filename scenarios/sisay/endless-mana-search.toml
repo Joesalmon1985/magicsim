@@ -1,0 +1,17 @@
+line = "endless_search"
+level = 1
+expect = "setup"
+own_turns = 1
+note = "Selvala, Emiel and Tyvar make mana without end, but Derevi and Ioreth are in exile, so Mount Doom deals 1 damage a turn and there is no kill. Sisay's search puts the legends that help into play, one after another (tr-r16-ia-seen-03 seat 3 row 1066: it was used not once)."
+[check]
+battlefield_has = ["Samut, Hazoret's Champion", "Tataru Taru"]
+[position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Selvala, Heart of the Wilds", "Emiel the Blessed", "Tyvar, Jubilant Brawler", "Kinnan, Bonder Prodigy", "Mount Doom", "Gaea's Cradle", "Birds of Paradise", "Tundra", "Volcanic Island", "Bayou"]
+exile = ["Derevi, Empyrial Tactician", "Ioreth of the Healing House"]
+life = 20
+[position.BlueFarm]
+life = 12
+[position.Kinnan]
+life = 10
+[position.RogThras]
+life = 24

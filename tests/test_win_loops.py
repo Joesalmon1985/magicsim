@@ -29,7 +29,7 @@ DECK = T.deck("sisay")
 SEATS = ("BlueFarm", "Kinnan", "RogThras")
 FIXTURES = sorted(T.BOARDS.glob("s[pn]*.toml"))
 WINS = [p for p in FIXTURES if p.stem.startswith("sp")] + sorted((ROOT / "scenarios" / "sisay-win").glob("*.toml")) \
-    + [p for p in sorted((ROOT / "scenarios" / "sisay").glob("*.toml")) if p.stem != "search-cauldron-pay"]
+    + [p for p in sorted((ROOT / "scenarios" / "sisay").glob("*.toml")) if p.stem not in ("search-cauldron-pay", "endless-mana-search")]
 NOT = [p for p in FIXTURES if p.stem.startswith("sn")]
 
 

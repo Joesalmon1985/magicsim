@@ -1384,6 +1384,64 @@ def _play(s: Sim) -> LoopPlan | None:
     return None
 
 
+USEFUL = re.compile(r"\bdraws? |search your library|can't cast|can't be countered|hexproof|indestructible|"
+                    r"abilities you activate cost|cost \{\d\} less|untap ")
+
+
+def useful(card: dict) -> tuple | None:
+    """How soon a legend is wanted on a board with mana without end (lowest first): a part of a kill, what draws, finds or shields; None:
+    it changes nothing there."""
+    if not _legend(card):
+        return None
+    own = roles(card) - {"several"}
+    text = " ".join(str(r) for r in card.get("rules") or []).lower()
+    if not own and not USEFUL.search(text):
+        return None
+    return (not own, "draw" not in text, int(card.get("mana_value") or 0), str(card.get("name")))
+
+
+def stock(pos: Any, banned: Iterable[tuple] = ()) -> LoopPlan | None:
+    """The next search of an engine that makes mana without end and has no kill to pay for (``solve`` found none): the legend that helps
+    most enters, and the board is asked again for a win. The engine must turn on afterwards. (tr-r16 ia-seen-03: with Selvala and Emiel
+    turning, the pilot dug with Kinnan for what it had and used Sisay's search not once.)"""
+    s = Sim(pos, True)
+    if pos.hate.unknown or not s.b.engines or s.b.search is None or pos.hate.no_search:
+        return None
+    here = {p.name for p in pos.bf}
+    want = sorted((k, n) for n in s.lib - here for k in [useful(pos.card(n))]
+                  if k is not None and k[2] < s.b.power() and not (pos.hate.cage and "Creature" in (pos.card(n).get("types") or [])))
+    if not want:
+        return None
+    for _k, name in want[:3]:
+        got = _stocked(s.copy(), Piece("stock", "search", name, s.b.search[1], True))
+        if got is not None and not any(a.key in banned for a in got.acts):
+            return LoopPlan(got.acts, got.sigs, f"mana without end and no kill yet: {name} enters, {len(want)} legends would help")
+    return None
+
+
+def _stocked(s: Sim, m: Piece) -> Sim | None:
+    s.plain = True
+    pips = Counter(min(p) for p in m.cost.pips)
+    for _ in range(MAX_STEPS):
+        q = s.copy()
+        if q.get(m, Counter()) and _turns(q.copy()):
+            return q
+        if s.mana > 80 and not s.colour(m.cost, pips) or s.mana <= 80 and not s.grow():
+            return None
+    return None
+
+
+def _turns(s: Sim) -> bool:
+    """The engine still makes more than it takes: a few turns on, there is more mana than now."""
+    had = s.mana
+    for _ in range(24):
+        if s.mana > had + 5:
+            return True
+        if not s.grow():
+            return False
+    return False
+
+
 # ---- pool order -----------------------------------------------------------------------------------------------------
 
 class Pool(list):
