@@ -163,6 +163,12 @@ spell, or a spell that wins for an opponent on this turn. Wishclaw Talisman and 
 what is left, Sisay one that counters as it enters (Ertai Resurrected). Only with nothing in the hand that does it, and only once the spell is on
 top of the stack. The answer it finds is then cast by the protection rules, or picks its own target as it enters.
 
+**What a search finds.** Its words are read with the creature type ("a Demon card"). Demonic Counsel finds any card only with four card types in
+its caster's graveyard, for our searches and for the opponents' clocks.
+
+**A new hand.** Windfall and the like throw our hand away. With an opponent about to win and an answer in the hand that buys turns, such a
+spell waits, unless it brings our own win nearer by more than that. A step of a line (levels 1 to 3) is not held.
+
 **Overload.** The engine lists Cyclonic Rift once, for {1}{U}, and asks which cast is meant; with a payment the bridge takes the first unless the
 action names the other (`"text": "overload"`). The large cast is used when the active opponent wins this turn and no single permanent stops
 it; instead of a small one that is cast anyway, if the mana is there and no held answer needs it; and at the end of the turn before ours
@@ -177,7 +183,7 @@ creatures whose mana it needs, when the clock has an opponent winning on their n
 brings our own win nearer (a step of the deck's own plan: at least the turn it would lose), against what the answer takes from theirs times the chance that their win comes (a half at 0 turns, a quarter
 at 1; on rounds 12 and 13 22 of 50 such looks were followed by the win, and none of 37 between 1 and 1.5 turns). Nothing waits when an
 answer that works is free, or when we win first. `port.keeps` names the answers for the payment. Mana kept against an attack is still
-`conserve`'s. A veto marked `any_payment` holds for every payment of the cast (`arbiter.py`); one
+`conserve`'s. A commander is priced with its tax, though the engine offers it as an ability. A veto marked `any_payment` holds for every payment of the cast (`arbiter.py`); one
 without the mark leaves the paid cast open to a plan that has a use of its own for the card.
 
 **The answer as a card.** When a card has to go (a discard, a free spell's price, an imprint), every card in the hand has a price in

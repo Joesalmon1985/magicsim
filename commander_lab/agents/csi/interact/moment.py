@@ -127,6 +127,18 @@ class Moment:
             return []
         return [self.rec({"choice": choice_key(c)}, 800.0, f"{card} at {who}: it is their turn", purpose=HUSH, csi_level=2) for c in ctx.choices if _name(c) == who][:1]
 
+    def tonight(self, ctx: Any, opp: Any) -> tuple[clock.Seat, Any]:
+        """(the active opponent's seat, what it does this turn with a seat of these pieces)."""
+        v, cat = ctx.view, ctx.catalogue
+        locked = clock._locked(v)
+        raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
+        seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
+        now = tonight.tonight_of(opp, seat, raw)
+
+        def read(s: clock.Seat) -> clock.Clock:
+            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now))
+        return seat, read
+
     def strike(self, ctx: Context) -> list[Recommendation]:
         """Our removal at the piece without which the active opponent does not win this turn."""
         v, cat = ctx.view, ctx.catalogue
@@ -138,13 +150,7 @@ class Moment:
         stack = list(v.stack or [])
         if not shots or stack and (_ours_item(ctx, stack[-1]) or handled(len(stack) - 1, stack)):
             return []
-        locked = clock._locked(v)
-        raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
-        seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
-        now = tonight.tonight_of(opp, seat, raw)
-
-        def read(s: clock.Seat) -> clock.Clock:
-            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now))
+        seat, read = self.tonight(ctx, opp)
         wins = read(seat)
         if wins.turns >= 0 or wins.missing:
             return []                                       # not this turn, or a piece is still to come: its spell or its first use is a later moment

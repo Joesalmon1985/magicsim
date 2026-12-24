@@ -8,6 +8,7 @@ play that leaves enough is the payment's business (csi/payment.py); it learns fr
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -17,7 +18,7 @@ from ..bf_model import actions, apply
 from ..cardfacts import REDIRECTS, stops_spells
 from ..card_use import _name
 from ..model import Cost, card_cost, parse, pay
-from ..specialist import _acts_for_choice
+from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from . import clock
 from .aim import card_effect
 from .fetch import WORKS
@@ -27,6 +28,7 @@ from .resolve import ANY, Search, arrive
 KEEP = "keep an answer"
 
 
+NEW_HAND = re.compile(r"\beach player (?:discards|shuffles) their hand\b|\b(?:discard|shuffle) your hand\b[^|:]*\bdraw")
 PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card
 
 
@@ -77,7 +79,7 @@ class Keeping:
         cat, name = ctx.catalogue, _name(c)
         seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
         now = clock.read_seat(seat, cat, locked).turns
-        if c.get("action") == "cast":
+        if c.get("action") == "cast" or _casts_commander(c):
             then = arrive(replace(seat, known=seat.known - {name}), name, cat)
         else:
             card = clock._card(name, cat)
@@ -119,7 +121,9 @@ class Keeping:
             if c["action"] == "cast" and not state.pool and any(pay(state, both(card_cost(_name(c), cat), k)) is not None for k in costs):
                 continue
             nexts = [x for x in (apply(state, a, cat) for a in _acts_for_choice(c, opts, state)) if x is not None]
-            if not nexts and c["action"] == "activate":         # an ability the model does not play: its price as printed
+            if not nexts and _casts_commander(c):               # one the model does not play: its price with the tax
+                nexts = [x for x in (pay(state, parse(_commander_cost(ctx, _name(c)))),) if x is not None]
+            elif not nexts and c["action"] == "activate":       # an ability the model does not play: its price as printed
                 prices = [parse(str(a).split(":")[0]) for a in c.get("playable_abilities") or [] if ":" in str(a)]
                 nexts = [x for x in (pay(state, k) for k in prices if k.total) if x is not None]
             if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
@@ -129,6 +133,33 @@ class Keeping:
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and needs "
                                 f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
+        return out
+
+    def keep_hand(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A spell that gives us a new hand throws the answer away: it waits, unless it brings our win nearer by more than the answer buys."""
+        if self.player.goldfish or ctx.kind != "priority" or ctx.view.stack:
+            return []
+        cat = ctx.catalogue
+        wheels = [c for c in ctx.choices if c.get("action") == "cast" and NEW_HAND.search(self._rules(ctx, _name(c)))]
+        csi = getattr(ctx, "csi", None)
+        if not wheels or csi is not None and csi.base.win_now.won or self._ours_next(ctx):
+            return []
+        race = self._race(ctx)
+        if not race or race[0][2].turns >= clock.NEAR:
+            return []
+        state = self.player._plan_state(ctx)
+        name_of = {_name(c) for c in wheels}
+        buys, name = self._best(ctx, {h.name for h in ctx.view.hand} - name_of, race, without_floating(state) if state is not None else None)
+        if not name:
+            return []
+        who, turns = race[0][0].name, race[0][2].turns
+        out = []
+        for c in wheels:
+            step = any(r.score > 0 and level_of(r) <= 3 for r in recs if str(r.action.get("choice")) == str(choice_key(c)))
+            gains = self._gains(ctx, c)
+            if not step and gains < clock.chance(turns) * buys:
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} in our hand buys "
+                                    f"{buys:.1f}, the new hand {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
         return out
 
     def keep_home(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:

@@ -20,7 +20,7 @@ from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
 from .answers import free_now
 from .lines import clean, read
-from .resolve import Search, read_spell
+from .resolve import ANY, Search, delirious, read_spell
 
 FETCH = "fetch an answer"
 WORKS = 0.5                      # turns an answer must buy to be one
@@ -103,8 +103,8 @@ class Fetching:
         return 99.0 if wins else max(0.0, clock.read_seat(seat, ctx.catalogue, locked).turns - best)
 
     @staticmethod
-    def _to_hand(name: str, cat: Any) -> Search | None:
-        """The search of a card that puts one card of our choice into the hand as it resolves."""
+    def _to_hand(name: str, cat: Any, yard: Any = ()) -> Search | None:
+        """The search of a card that puts one card of our choice into the hand as it resolves. ``yard``: the names in our graveyard."""
         card = (cat.get(name) if cat is not None else None) or {}
         if not {"Instant", "Sorcery"} & set(card.get("types") or []):
             return None
@@ -113,18 +113,19 @@ class Fetching:
         s = read_spell(rules, False)
         if len(s.found) != 1 or s.found[0][1] or "into your hand" not in text or "opponent chooses" in text or "search your library" not in text:
             return None
-        return s.found[0][0]
+        return Search(ANY) if delirious(rules, yard, cat) else s.found[0][0]
 
     def fetch_answer(self, ctx: Context) -> list[Recommendation]:
         if self.player.goldfish or ctx.kind not in ("priority", "target") or not ctx.view.my_turn:
             return []
         cat, stack = ctx.catalogue, ctx.view.stack or []
+        yard = {str(g.get("name")) for g in ctx.view.me.graveyard or [] if isinstance(g, dict)}
         if ctx.kind == "priority":
-            tutors = [(c, s) for c in ctx.choices if c.get("action") == "cast" and (s := self._to_hand(_name(c), cat)) is not None] if not stack else []
+            tutors = [(c, s) for c in ctx.choices if c.get("action") == "cast" and (s := self._to_hand(_name(c), cat, yard)) is not None] if not stack else []
             tutors += [(c, s) for c in ctx.choices if c.get("action") == "activate" and (s := self._searcher(ctx, _name(c))) is not None] if not stack else []
         else:
             top = next((it for it in reversed(stack) if _ours_item(ctx, it)), None)
-            s = None if top is None else self._searcher(ctx, str(top.get("source_card") or top.get("name"))) if top.get("ability_text") else self._to_hand(str(top.get("name")), cat)
+            s = None if top is None else self._searcher(ctx, str(top.get("source_card") or top.get("name"))) if top.get("ability_text") else self._to_hand(str(top.get("name")), cat, yard)
             tutors = [(None, s)] if s is not None and not any(c.get("target_type") == "permanent" for c in ctx.choices) else []
         csi = getattr(ctx, "csi", None)
         if not tutors or csi is not None and csi.base.win_now.won:
@@ -144,7 +145,7 @@ class Fetching:
             return [self.rec({"choice": choice_key(c)}, 1000.0, f"fetch {name}: {who} wins in {turns:.1f} turns, it buys {buys:.1f} and our plan "
                              f"loses {loses:.1f}", purpose=FETCH, csi_level=2, target=name)] if c is not None and buys > loses else []
         deck = set(self.player.deck_cards) - {h.name for h in ctx.view.hand} - {p.name for p in ctx.view.me.battlefield} \
-            - {str(g.get("name")) for g in ctx.view.me.graveyard or [] if isinstance(g, dict)}
+            - yard
         found = []
         for c, s in tutors:
             if c.get("action") == "activate":

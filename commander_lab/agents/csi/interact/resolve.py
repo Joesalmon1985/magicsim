@@ -16,6 +16,7 @@ from . import clock, tonight
 from .lines import WORDS, Card, clean, mana_cost, read
 
 ANY = "a card"
+KINDS = ("artifact", "creature", "enchantment", "land", "instant", "sorcery", "planeswalker")
 COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 WHOLE = 10                       # cards from an engine that turns life into cards (Necropotence, Ad Nauseam)
 TAXED = 4                        # from one that draws whenever an opponent casts (Rhystic Study, Mystic Remora)
@@ -49,7 +50,10 @@ class Search:
         colours = [s for w, s in COLOURS.items() if re.search(rf"\b{w}\b", self.what)]
         if colours and not any(s in str(card.get("mana_cost") or "") for s in colours):
             return False
-        words = [w for w in ("artifact", "creature", "enchantment", "land", "instant", "sorcery", "planeswalker") if w in self.what]
+        one = re.match(r"an? (\w+) card\b", self.what)
+        if one and one.group(1) not in (*KINDS, *COLOURS, "legendary", "permanent"):
+            return one.group(1).title() in (card.get("subtypes") or [])                  # a Demon card
+        words = [w for w in KINDS if w in self.what]
         return not words or bool(kinds & set(words))
 
 
@@ -89,6 +93,13 @@ def read_spell(rules: tuple[str, ...], permanent: bool) -> Spell:
     return Spell(tuple(found), cards, refill)
 
 
+def delirious(rules: tuple[str, ...], yard: Any, catalogue: Any) -> bool:
+    """The card finds any card instead, as four card types are in its caster's graveyard (Demonic Counsel)."""
+    if not re.search(r"delirium[^|]*instead search your library for any card", " | ".join(clean(rules))):
+        return False
+    return len({t for n in yard for t in ((catalogue.get(n) if catalogue is not None else None) or {}).get("types") or []}) >= 4
+
+
 def from_graveyard(seat: clock.Seat, catalogue: Any) -> tuple[tuple[Search, bool], ...]:
     """The searches and returns among the spells the seat can cast again from its graveyard with the mana it has."""
     out: list[tuple[Search, bool]] = []
@@ -117,6 +128,8 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     types = set(card.get("types") or [])
     permanent = bool(types) and not types & {"Instant", "Sorcery"}
     s = read_spell(rules, permanent)
+    if s.found and delirious(rules, seat.graveyard, catalogue):
+        s = replace(s, found=((Search(ANY), False),))
     pieces, zone = list(seat.pieces), list(seat.command)
     most = int(clock.mana(seat)) if "{X}" in str(card.get("mana_cost") or "") else 99
     found = tuple((replace(w, most=min(most, int(m.group(1)) if (m := re.search(r"mana value (\d+)", w.what)) else 99)), free) for w, free in s.found)
