@@ -26,6 +26,7 @@ from .resolve import worth
 
 KEEP = "keep an answer"
 WINS_NOW = 1 / 3                 # of an answer's later use when a spell wins this turn unless it is stopped: two of three such did
+COMES = 0.5                      # of `clock.chance`: 23 of 100 clocks below half a turn won on the next turn (1,348 looks, rounds 14 to 17)
 ESCAPE = 3                       # other cards a spell cast from the graveyard under Underworld Breach exiles
 STEP = 1.0                       # what a spell of ours is worth that carries out a line under way: half a win of this turn, for one not proved
 LATER = 0.25                     # of the nearest other opponent's pressure: what our last answer is kept for
@@ -172,7 +173,7 @@ class Countering:
         turn without the spell as well is not stopped by the answer, so all of the price stays, but for the spell they finish with."""
         if case.finish:
             return WINS_NOW
-        if case.ours or case.now and case.before < 0 or case.turns >= clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing):
+        if case.ours or case.now and case.before < 0 or case.turns >= clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing if not isinstance(m, clock.Fetched)):
             return 1.0
         return WINS_NOW if case.now and case.turns < 0 else 1.0 - clock.chance(case.turns)
 
@@ -223,7 +224,8 @@ class Countering:
                 cost = max(cost, LATER * others)
             cost *= self.later(ctx, cn, case)
             if not case.ours and not case.finish and not (case.now and case.turns < 0):
-                cost = max(cost, still_to_come(cn, how, self._rules(ctx, cn), len(wide)) / tax_share(ctx, cn, case.item))
+                cost = max(cost, still_to_come(cn, how, self._rules(ctx, cn), len(wide)) / tax_share(ctx, cn, case.item)
+                           * (1.0 - COMES * (1.0 - self.later(ctx, cn, case))))
             if case.gain < cost:
                 continue
             name = str(case.item.get("name"))

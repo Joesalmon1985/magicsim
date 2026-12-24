@@ -89,10 +89,15 @@ class Ledger:
         self.stack: frozenset[str] = frozenset()
         self.board: dict[str, tuple[str, bool]] = {}         # every opposing permanent at the last look: whose, and whether tapped
         self.firm: set[str] = set()                          # spells no counter stops, for the mana that paid for them
+        self.active = ""
+        self.after: dict[str, str] = {}                      # whose turn came after whose, as the game has gone so far
 
     def note(self, view: Any, answered: Any, catalogue: Any = None) -> None:
         """``answered(i, stack)``: whether an answer stands against the spell."""
         stack, here = list(view.stack or []), set()
+        now = str(getattr(view, "active_player", "") or "")
+        if now and now != self.active:
+            self.after[self.active], self.active = now, now
         self._paid_firm(view, stack, catalogue)
         for i, it in enumerate(stack):
             who = it.get("controller") or it.get("owner")

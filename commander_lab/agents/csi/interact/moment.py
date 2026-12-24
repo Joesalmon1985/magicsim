@@ -15,7 +15,7 @@ from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
 from .aim import card_effect, may_hit
-from .answers import PRICE, STOP
+from .answers import PRICE, STILL, STOP
 from .counters import WINS_NOW
 from .keep import both
 from .resolve import arrive, read_spell
@@ -54,7 +54,9 @@ class Moment:
         locked = clock._locked(v)
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
         seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
-        now, casts = tonight.tonight_of(opp, seat, raw), seat.found
+        # a search in play (Wishclaw Talisman) is no win yet, and its ability goes on under a Silence: the moment is when it is used
+        now, casts = tonight.tonight_of(opp, seat, raw), tuple(f for f in seat.found if not f[0].by)
+        seat = replace(seat, found=casts)
         for i, it in enumerate(stack):
             if (it.get("controller") or it.get("owner")) != opp.name or handled(i, stack):
                 continue
@@ -62,6 +64,7 @@ class Moment:
                 seat = replace(seat, found=seat.found + tuple(read_spell((str(it["ability_text"]),), False).found))
             else:
                 seat = arrive(seat, str(it.get("name")), cat)
+        seat = replace(seat, found=tuple(f for f in seat.found if not f[0].by))
 
         graves = [ln for ln in clock.lines(cat) if ln.from_graveyard]
 
@@ -142,6 +145,45 @@ class Moment:
             return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now)
                                         or any(tonight._in_play(s, ln) for ln in graves))
         return seat, read
+
+    def early(self, ctx: Context) -> list[Recommendation]:
+        """A permanent in play that searches for the piece the win still needs (Wishclaw Talisman) is used at its owner's first priority: the last
+        moment for our removal is before, in that turn's upkeep if we are asked there, or as the turn before it ends."""
+        v, cat = ctx.view, ctx.catalogue
+        if self.player.goldfish or ctx.kind != "priority" or v.my_turn and v.step != "POSTCOMBAT_MAIN":
+            return []
+        ends = v.step == "POSTCOMBAT_MAIN" and not v.stack
+        opp = next((o for o in v.opponents if o.name == (self.ledger.after.get(v.active_player) if ends else v.active_player)), None)
+        if opp is None or not getattr(opp, "alive", True) or not ends and v.my_turn:
+            return []
+        seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
+        by = {f[0].by for f in seat.found if f[0].by}
+        spots = [p for p in opp.battlefield if str(p.id) in by and (ends or not p.tapped)]
+        shots = [(c, e) for c in ctx.choices if (c.get("action") == "cast" or any("hannel" in str(a) for a in c.get("playable_abilities") or []))
+                 and (e := card_effect(_name(c), cat, hand=True)) is not None and not e.damage] if spots else []
+        if not shots:
+            return []
+        if ends:
+            locked = clock._locked(v)
+
+            def read(s: clock.Seat) -> clock.Clock:
+                return clock.read_seat(s, cat, locked)
+        else:
+            seat, read = self.tonight(ctx, opp)
+        wins, best = read(seat), None
+        for c, e in shots:
+            for p in spots:
+                if may_hit(e, p):
+                    then = read(clock.without(seat, str(p.id), e.to))
+                    gain = wins.pressure - then.pressure
+                    if wins.turns < clock.NEAR <= then.turns - wins.turns + clock.NEAR / 2 and gain >= STILL + self._exiles(ctx, _name(c)) and (best is None or gain > best[0]):
+                        best = (gain, c, p, then)
+        if best is None:
+            return []
+        gain, c, p, then = best
+        ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
+        return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: it finds {opp.name}'s last piece as its turn begins "
+                         f"({wins.line}: {wins.turns:.1f} turns, {then.turns:.1f} without it)", purpose=STOP, csi_level=2, target=p.name)]
 
     def strike(self, ctx: Context) -> list[Recommendation]:
         """Our removal at the piece without which the active opponent does not win this turn."""

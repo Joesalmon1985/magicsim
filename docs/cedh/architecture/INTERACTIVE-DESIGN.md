@@ -199,6 +199,18 @@ action names the other (`"text": "overload"`). The large cast is used when the a
 it; instead of a small one that is cast anyway, if the mana is there and no held answer needs it; and at the end of the turn before ours
 with an opponent about to win. On our own turn it must slow them by 0.5 more than the best single target.
 
+**A search in play.** A permanent whose ability puts a card into its holder's hand (Wishclaw Talisman, while it has a wish counter) counts in the
+clock as a search with the ability's price, on the turn under way only while it is untapped. It makes a win likelier, it is no attempt: a spell
+is worth no less than it would be without that search, and a Silence waits until the ability is used (`resolve._worth`, `moment.hush`).
+Removal has one last moment, before its owner's first priority: in that turn's upkeep if we are asked there, or as the turn before it ends. Whose
+turn that is the ledger learns from the turns played so far (`seen.Ledger.after`). It fires when a win is near and at least half a turn further
+off without the permanent (`moment.early`).
+
+**The last spell of a line.** A missing piece that an ability in play puts onto the battlefield (Sisay's) is never on the stack, so no counter waits
+for it (`clock.Fetched`). Mana that is a piece of the line read (Lion's Eye Diamond in Hashaton's) is worth a piece, not half of one. Where
+nothing the line still needs can be countered, what an answer could stop later counts for less, by the share of such clocks that did win on the
+next turn (`counters.COMES`).
+
 **What pays for an answer.** The frozen mana plan, and beside it (`answers.pool_pays`) the mana in our pool and the abilities that tap several
 other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine pays a cast from the Foods: seen in
 one played position, `scenarios/skip/ia-food-mana.toml`.

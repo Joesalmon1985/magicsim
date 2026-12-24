@@ -111,7 +111,7 @@ def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: bool = False,
     """The seat's clock while its own turn runs. ``out``: an endless engine has its outlet. ``slow``: the cards of the hand that
     come after this turn."""
     m, left, haste = mana(seat), mana_left(seat, now), _haste(seat)
-    today, best, total = replace(seat, hand=seat.hand - slow), None, 0.0
+    today, best, total = replace(seat, hand=seat.hand - slow, found=tuple(f for f in seat.found if not f[0].by or f[0].by in now.up or f[0].by.startswith("stack:"))), None, 0.0
     for ln in lines(catalogue):
         r = _line(seat, ln, m, catalogue, locked)
         if r is None:

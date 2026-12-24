@@ -13,7 +13,7 @@ from functools import lru_cache
 from typing import Any
 
 from . import clock, tonight
-from .lines import WORDS, Card, clean, mana_cost, read
+from .lines import WORDS, Card, activated, clean, mana_cost, read
 
 ANY = "a card"
 KINDS = ("artifact", "creature", "enchantment", "land", "instant", "sorcery", "planeswalker")
@@ -36,6 +36,7 @@ class Search:
     cost: int = 0
     among: frozenset[str] | None = None
     sure: bool = True
+    by: str = ""                 # the permanent whose ability it is
 
     def finds(self, card: dict[str, Any] | None) -> bool:
         if not card:
@@ -122,6 +123,19 @@ def from_graveyard(seat: clock.Seat, catalogue: Any) -> tuple[tuple[Search, bool
     return tuple(out)
 
 
+def from_board(pieces: list[Any], catalogue: Any) -> tuple[tuple[Search, bool], ...]:
+    """The searches that permanents in play bring as an ability, one for each (Wishclaw Talisman: it changes hands after one)."""
+    out = []
+    for p in pieces:
+        for cost, effect in activated(clean(tuple(str(r) for r in ((catalogue.get(p.name) if catalogue is not None and p.name else None) or {}).get("rules") or ()))):
+            spends = re.search(r"remove (?:an?|\w+) (\S+) counters?", cost)
+            if spends and p.counters is not None and spends.group(1) not in p.counters:
+                continue                    # its last counter is gone: whoever holds it can use it no more
+            if "search your library" in effect and "into your hand" in effect:
+                out += [(replace(w, cost=mana_cost(cost)[0], by=p.id), False) for w, _free in read_spell((effect,), False).found]
+    return tuple(out)
+
+
 def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     """The seat with the spell resolved."""
     card = (catalogue.get(name) if catalogue is not None else None) or {}
@@ -140,6 +154,7 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
         pieces.append(clock.Piece(f"stack:{name}", name, read(rules), power, int(card.get("mana_value") or 0), mine is not None,
                                   "Artifact" in types, "Creature" in types, "Land" in types))
         zone = [p for p in zone if p is not mine]
+        found += from_board(pieces[-1:], catalogue)
     return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found,
                    done=seat.done if permanent else seat.done | {name})
 
@@ -181,6 +196,16 @@ def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = 
     seat = clock.seat_of(player, catalogue, commanders, shown, taken)
     if known:
         seat = replace(seat, known=known)
+    w = _worth(seat, player, name, catalogue, locked, raw)
+    if any(s.by for s, _free in seat.found):
+        # a search in play (Wishclaw Talisman) makes a win likelier, it is none yet: it may be answered, or bring another card. So a
+        # spell is worth no less than it would be without that search
+        bare = _worth(replace(seat, found=tuple(f for f in seat.found if not f[0].by)), player, name, catalogue, locked, raw)
+        w = max(bare, w, key=lambda x: x.gain)
+    return w
+
+
+def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: bool, raw: dict[str, Any] | None) -> Worth:
     without, there = stopped(seat, name), arrive(seat, name, catalogue)
     now = tonight.tonight_of(player, seat, raw)
     slow = there.hand - seat.hand if draws_later(name, catalogue) else 0
@@ -200,7 +225,8 @@ def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = 
         yes = min(yes, read_as(replace(there, found=seat.found, pieces=there.pieces + [source]), True), key=lambda c: (c.turns, -c.pressure))
     gain = yes.pressure - no.pressure
     c = read(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
-    if c.output and not c.jobs and not c.fetch and not c.dig and not yes.turns < 0 <= no.turns:
+    piece = any(s.name == name for ln in clock.lines(catalogue) if ln.id == yes.line for s in ln.slots)
+    if c.output and not c.jobs and not c.fetch and not c.dig and not piece and not yes.turns < 0 <= no.turns:
         gain *= clock.JUST_MANA
     # stopping it is worth what it sets them back: more lines at the same distance leave them as near as they were
     back = no.turns - yes.turns

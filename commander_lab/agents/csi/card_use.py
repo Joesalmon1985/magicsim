@@ -153,7 +153,8 @@ def channel_vetoes(player, ctx, recs: list[Recommendation]) -> list[Recommendati
         real = k in supported or win or any(w in _reasons(recs, k) for w in REAL_THREAT_WORDS)
         if real:
             continue
-        out.append(player.csi.rec(key, -1000.0, f"keep {_name(c)}: {why} and no threat that needs a channel", csi_level=2))
+        out.append(player.csi.rec(key, -1000.0, f"keep {_name(c)}: {why} and no threat that needs a channel",
+                                  csi_level=2 if player.goldfish else 4))
     return out
 
 

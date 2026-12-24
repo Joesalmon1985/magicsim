@@ -51,6 +51,11 @@ class Piece:
     artifact: bool = False
     creature: bool = False
     land: bool = False
+    counters: frozenset[str] | None = None       # the kinds of counter on it; None: it has just entered, with those it enters with
+
+
+class Fetched(str):
+    """The name of a missing piece that an ability in play puts onto the battlefield: it is never a spell, and no counter stops it."""
 
 
 @dataclass
@@ -101,7 +106,8 @@ def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
     c = getattr(p, "card", None) or (catalogue.get(p.name) if catalogue is not None else None) or {}
     rules = tuple(str(r) for r in (p.rules or c.get("rules") or ()))
     return Piece(str(p.id), p.name, read(rules), int(getattr(p, "power", 0) or 0), _mv(c), bool(getattr(p, "is_commander", False)) or p.name in commanders,
-                 "Artifact" in (c.get("types") or []), bool(getattr(p, "is_creature", False)), bool(getattr(p, "is_land", False)))
+                 "Artifact" in (c.get("types") or []), bool(getattr(p, "is_creature", False)), bool(getattr(p, "is_land", False)),
+                 frozenset(k for k, n in (getattr(p, "counters", None) or {}).items() if n))
 
 
 def _deck(commanders: set[str], catalogue: Any) -> str:
@@ -121,7 +127,7 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
     """``commanders``: the seat's commanders as announced before the game (the board lists only those in the command zone);
     ``shown``: what its spells so far have told us (seen.Shown);
     ``taken``: the names of commanders another player holds (``away``)."""
-    from .resolve import from_graveyard
+    from .resolve import from_board, from_graveyard
     names = {*commanders, *(opp.commanders or [])}
     pieces = [_piece(p, names, catalogue) for p in opp.battlefield]
     if commanders:                                      # one it holds of another player's is a card of its board like any other
@@ -138,7 +144,8 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
     seat = Seat(opp.name, pieces, zone, frozenset(str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)),
                 int(opp.hand_size or 0), int(opp.library_size or 0), frozenset(colours),
                 _deck(names | {p.name for p in pieces if p.commander}, catalogue), life=int(opp.life or 0))
-    return replace(seat, found=tuple((replace(w, sure=False), False) for w in (shown.held if shown else ())) + from_graveyard(seat, catalogue))
+    return replace(seat, found=tuple((replace(w, sure=False), False) for w in (shown.held if shown else ())) + from_graveyard(seat, catalogue)
+                   + from_board(seat.pieces, catalogue))
 
 
 def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
@@ -147,6 +154,7 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
     if p is None:
         return seat
     rest = [x for x in seat.pieces if x is not p]
+    seat = replace(seat, found=tuple(f for f in seat.found if f[0].by != pid))
     if to == TAKEN:
         return replace(seat, pieces=rest)
     if p.commander:
@@ -225,7 +233,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
     fetchers = [p for p in seat.pieces + seat.command if p.card.fetch]
     diggers = [p for p in seat.pieces + seat.command if p.card.dig]
     less = sum(p.card.cheaper for p in seat.pieces)
-    cost, wait, how, unknown, fetched = 0.0, 0.0, [], 0, []
+    cost, wait, how, unknown, fetched, uncast = 0.0, 0.0, [], 0, [], set()
     fetcher = None
     searched = list(seat.found)
     cost += ln.mana
@@ -257,6 +265,8 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             fetcher = best[0]
             fetched.append(best[1])
             how.append(f"{fetcher.name} fetches {best[2]}")
+            if fetcher not in seat.command:
+                uncast.add(s.name)
             continue
         hit = next(((w, free, c) for w, free in searched for _n, c in [(s.name, catalogue.get(s.name) if catalogue is not None else None),
                                                                       *fillers(catalogue, s, seat.colours)] if w.finds(c)), None)
@@ -297,7 +307,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         wait += OUTLET
     if locked and any("Artifact" in ((catalogue.get(s.name) or {}).get("types") or []) for s in ln.slots):
         wait += 2.0
-    return wait + max(0.0, cost / max(1.0, m) - 1.0), tuple(s.name for s in left if not s.free and not s.yard), ", ".join(how)
+    return wait + max(0.0, cost / max(1.0, m) - 1.0), tuple(Fetched(s.name) if s.name in uncast else s.name for s in left if not s.free and not s.yard), ", ".join(how)
 
 
 def read_seat(seat: Seat, catalogue: Any, locked: bool = False) -> Clock:
