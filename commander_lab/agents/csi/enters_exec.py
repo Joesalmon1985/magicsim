@@ -315,7 +315,7 @@ def on_top(player: Any, src: Any, name: str) -> None:
 
 
 def two_players(ctx: Any) -> tuple[dict, str] | None:
-    """Scheming Symmetry's targets: ourselves, then the opponent with the least to use a card with."""
+    """Scheming Symmetry's targets: ourselves, then the opponent least able to win with a card more (gift.py)."""
     top = (ctx.view.stack or [None])[-1]
     if ctx.kind != "target" or not isinstance(top, dict) or not E.role(ctx.catalogue.get(str(top.get("name") or ""))).shared:
         return None
@@ -326,8 +326,9 @@ def two_players(ctx: Any) -> tuple[dict, str] | None:
     done = re.search(r"selected ([1-9])", (ctx.req.message or "").lower())
     if me in names and not done and not names[me].get("selected"):
         return {"choice": choice_key(names[me])}, "a card for us"
-    order = sorted((o for o in ctx.view.opponents if o.name in names), key=lambda o: (o.hand_size + len(o.battlefield), o.name))
-    return ({"choice": choice_key(names[order[0].name])}, f"{order[0].name} has the least to use a card with") if order else None
+    from . import gift
+    who = gift.furthest(ctx, names)
+    return ({"choice": choice_key(names[who[0]])}, who[1]) if who is not None else None
 
 
 def pile_pick(ctx: Any, low: str) -> tuple[dict, str] | None:
