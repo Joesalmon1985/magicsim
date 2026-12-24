@@ -25,7 +25,8 @@ SEEN = "csi_enters"             # {'turn', 'flash', 'top', 'grave', 'blind', 'as
 
 
 def _mem(ctx: Any) -> dict:
-    m = ctx.memory.__dict__.setdefault(SEEN, {"turn": None, "flash": False, "waits": False, "top": None, "grave": frozenset(), "blind": False, "no": None})
+    m = ctx.memory.__dict__.setdefault(SEEN, {"turn": None, "flash": False, "waits": False, "top": None, "grave": frozenset(), "blind": False, "no": None,
+                                                  "hand": frozenset(), "gone": frozenset()})
     if m["turn"] != ctx.view.turn:
         m.update(turn=ctx.view.turn, flash=False, waits=False)
     return m
@@ -36,7 +37,8 @@ def _ours(ctx: Any, it: dict) -> bool:
 
 
 def note(ctx: Any) -> None:
-    """What the view does not say: which creature card reached our graveyard last, and that a spell gave our spells flash."""
+    """What the view does not say: which creature card reached our graveyard last, which cards left our hand last, and that a spell gave
+    our spells flash."""
     m, v, cat = _mem(ctx), ctx.view, ctx.catalogue
     now = frozenset(str(c.get("name")) for c in v.me.graveyard if isinstance(c, dict))
     new = [n for n in now - m["grave"] if "Creature" in ((cat.get(n) or {}).get("types") or [])]
@@ -48,6 +50,9 @@ def note(ctx: Any) -> None:
     if m["waits"] and not held and any(E.role(cat.get(n)).flash for n in now - m["grave"] or now):
         m["flash"] = True
     m["waits"], m["grave"] = held, now
+    hand = frozenset(h.name for h in v.hand)
+    if hand != m["hand"]:
+        m["hand"], m["gone"] = hand, m["hand"] - hand
 
 
 def _targets(it: dict) -> list[str]:
@@ -61,7 +66,9 @@ def _targets(it: dict) -> list[str]:
 def our_stack(ctx: Any, pos: W.Pos) -> tuple:
     """The stack as the search names it, bottom first. What is not ours, or has no part here, is ('other', name): it resolves."""
     out: list = []
-    grave = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)} | {str(c.get("name")) for c in getattr(ctx.view, "my_exile", None) or []}
+    buried = {str(c.get("name")) for c in ctx.view.me.graveyard if isinstance(c, dict)}
+    grave = buried | {str(c.get("name")) for c in getattr(ctx.view, "my_exile", None) or []}
+    gone = _mem(ctx)["gone"]
     used: set = set()
     for it in ctx.view.stack or []:
         if not _ours(ctx, it):
@@ -75,8 +82,9 @@ def our_stack(ctx: Any, pos: W.Pos) -> tuple:
             low = text.lower()
             if "whenever you discard a creature card" in low:
                 m = re.search(r"discarded card: ([^<\n]+)", text, re.I)
+                # where the trigger does not name the card: one that just left our hand, and none that a Consultation of ours has exiled
                 cards = [m[1].strip()] if m else sorted((n for n in grave - used if E.role(ctx.catalogue.get(n)).enters),
-                                                        key=lambda n: (["reveal", "check", "empty"].index(E.role(ctx.catalogue.get(n)).enters), n))
+                                                        key=lambda n: (n not in gone, n not in buried, ["reveal", "check", "empty"].index(E.role(ctx.catalogue.get(n)).enters), n))
                 if cards:
                     used.add(cards[0])
                     out.append(("token", cards[0]))

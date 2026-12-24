@@ -1,0 +1,2472 @@
+[
+ {
+  "player": "Hashaton",
+  "turn": 1,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Hashaton",
+  "decision_type": "GAME_SELECT",
+  "message": "Play spells and abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 2,
+     "graveyard": [
+      {
+       "name": "Demonic Consultation",
+       "rules": [
+        "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+       ],
+       "id": "p20"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Hashaton, Scarab's Fist",
+       "rules": [
+        "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+       ],
+       "id": "p7",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Lion's Eye Diamond",
+       "rules": [
+        "Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."
+       ],
+       "id": "p22"
+      },
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p8"
+      },
+      {
+       "tapped": false,
+       "name": "Tundra",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p9"
+      },
+      {
+       "tapped": false,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p10"
+      }
+     ],
+     "name": "Hashaton",
+     "exile": [
+      {
+       "name": "Angel's Grace",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "You can't lose the game this turn and your opponents can't win the game this turn. Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead."
+       ],
+       "id": "p51"
+      },
+      {
+       "name": "Borne Upon a Wind",
+       "rules": [
+        "You may cast spells this turn as though they had flash. : Draw a card."
+       ],
+       "id": "p52"
+      },
+      {
+       "name": "Brainstorm",
+       "rules": [
+        "Draw three cards, then put two cards from your hand on top of your library in any order."
+       ],
+       "id": "p53"
+      },
+      {
+       "name": "Cabal Ritual",
+       "rules": [
+        "Add {B}{B}{B}.: Threshold &mdash; Add {B}{B}{B}{B}{B} instead if seven or more cards are in your graveyard."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Cavern of Souls",
+       "rules": [
+        "As {this} enters, choose a creature type.",
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+       ],
+       "id": "p55"
+      },
+      {
+       "name": "Commandeer",
+       "rules": [
+        "You may exile two blue cards from your hand rather than pay this spell's mana cost.",
+        "Gain control of target noncreature spell. You may choose new targets for it.  (If that spell is an artifact, enchantment, or planeswalker, the permanent you control enters.)"
+       ],
+       "id": "p56"
+      },
+      {
+       "name": "Copy Enchantment",
+       "rules": [
+        "You may have {this} enter as a copy of any enchantment on the battlefield."
+       ],
+       "id": "p57"
+      },
+      {
+       "name": "Dack Fayden, Helping Hand",
+       "rules": [
+        "When {this} enters, reveal cards from the top of your library until you reveal X creature cards, where X is the number of opponents you have. Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game. For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen.",
+        ": ",
+        "Number of opponents: 3"
+       ],
+       "id": "p58"
+      },
+      {
+       "name": "Damping Sphere",
+       "rules": [
+        "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+        "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+       ],
+       "id": "p59"
+      },
+      {
+       "name": "Dispel",
+       "rules": [
+        "Counter target instant spell."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Extirpate",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for all cards with the same name as that card and exile them. Then that player shuffles."
+       ],
+       "id": "p61"
+      },
+      {
+       "name": "Fierce Guardianship",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "Counter target noncreature spell.",
+        ": ",
+        "ICON_GOODYou control a commander"
+       ],
+       "id": "p62"
+      },
+      {
+       "name": "Flusterstorm",
+       "rules": [
+        "Counter target instant or sorcery spell unless its controller pays {1}.",
+        "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+        ": ",
+        "Spells cast this turn: 2"
+       ],
+       "id": "p63"
+      },
+      {
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p64"
+      },
+      {
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p65"
+      },
+      {
+       "name": "Grand Abolisher",
+       "rules": [
+        "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
+       ],
+       "id": "p66"
+      },
+      {
+       "name": "Grim Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life."
+       ],
+       "id": "p67"
+      },
+      {
+       "name": "Imperial Seal",
+       "rules": [
+        "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+       ],
+       "id": "p68"
+      },
+      {
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p69"
+      },
+      {
+       "name": "Lim-Dul's Vault",
+       "rules": [
+        "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order."
+       ],
+       "id": "p70"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p71"
+      },
+      {
+       "name": "Mana Vault",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+        "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+        "{T}: Add {C}{C}{C}."
+       ],
+       "id": "p72"
+      },
+      {
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p73"
+      },
+      {
+       "name": "Misty Rainforest",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p74"
+      },
+      {
+       "name": "Mystic Remora",
+       "rules": [
+        "Cumulative upkeep {1}",
+        "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+       ],
+       "id": "p75"
+      },
+      {
+       "name": "Necropotence",
+       "rules": [
+        "Skip your draw step.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
+       ],
+       "id": "p76"
+      },
+      {
+       "name": "Orim's Chant",
+       "rules": [
+        "Kicker {W} (You may pay an additional {W} as you cast this spell.)",
+        "Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn."
+       ],
+       "id": "p77"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p78"
+      },
+      {
+       "name": "Praetor's Grasp",
+       "rules": [
+        "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may look at and play that card for as long as it remains exiled."
+       ],
+       "id": "p79"
+      },
+      {
+       "name": "Reanimate",
+       "rules": [
+        "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value."
+       ],
+       "id": "p80"
+      },
+      {
+       "name": "Rhystic Study",
+       "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+       ],
+       "id": "p81"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p82"
+      },
+      {
+       "name": "Shallow Grave",
+       "rules": [
+        "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step."
+       ],
+       "id": "p83"
+      },
+      {
+       "name": "Spell Snare",
+       "rules": [
+        "Counter target spell with mana value 2."
+       ],
+       "id": "p84"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p85"
+      },
+      {
+       "name": "Tezzeret, Cruel Captain",
+       "rules": [
+        "Whenever an artifact you control enters, put a loyalty counter on {this}.",
+        "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+        "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+        "-7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\""
+       ],
+       "id": "p86"
+      },
+      {
+       "name": "Toxic Deluge",
+       "rules": [
+        "As an additional cost to cast this spell, pay X life.: ",
+        "All creatures get -X/-X until end of turn."
+       ],
+       "id": "p87"
+      },
+      {
+       "name": "Trickbind",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated abilities of that permanent can't be activated this turn."
+       ],
+       "id": "p88"
+      },
+      {
+       "name": "Twincast",
+       "rules": [
+        "Copy target instant or sorcery spell. You may choose new targets for the copy."
+       ],
+       "id": "p89"
+      },
+      {
+       "name": "Vault of Champions",
+       "rules": [
+        "{this} enters tapped unless you have two or more opponents.",
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p90"
+      },
+      {
+       "name": "Verdant Catacombs",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p91"
+      },
+      {
+       "name": "Wishclaw Talisman",
+       "rules": [
+        "{this} enters with three wish counters on it.",
+        "{1}, {T}, Remove a wish counter from {this}: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of {this}. Activate only during your turn."
+       ],
+       "id": "p92"
+      }
+     ],
+     "library_size": 50,
+     "life": 40,
+     "hand": [
+      {
+       "mana_cost": "{5}",
+       "name": "Leveler",
+       "rules": [
+        "When {this} enters, exile all cards from your library."
+       ],
+       "power": "10",
+       "id": "p21",
+       "toughness": "10",
+       "playable": true
+      },
+      {
+       "mana_cost": "{U}{U}",
+       "name": "Thassa's Oracle",
+       "rules": [
+        "When {this} enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+        ": ",
+        "Devotion to blue: 0"
+       ],
+       "power": "1",
+       "id": "p93",
+       "toughness": "3",
+       "playable": true
+      }
+     ]
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 91,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Kinnan, Bonder Prodigy"
+     ],
+     "name": "Kinnan",
+     "library_size": 92,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 92,
+     "life": 40
+    }
+   ],
+   "untapped_lands": 2,
+   "land_drops_used": 0
+  },
+  "legal": {
+   "response_type": "select",
+   "choices": [
+    {
+     "mana_cost": "{5}",
+     "name": "Leveler",
+     "index": 0,
+     "action": "cast",
+     "id": "p21",
+     "power": "10",
+     "toughness": "10"
+    },
+    {
+     "name": "Lion's Eye Diamond",
+     "index": 1,
+     "action": "activate",
+     "playable_abilities": [
+      "Discard your hand, Sacrifice {this}: Add three ma..."
+     ],
+     "id": "p22"
+    },
+    {
+     "mana_cost": "{U}{U}",
+     "name": "Thassa's Oracle",
+     "index": 2,
+     "action": "cast",
+     "id": "p93",
+     "power": "1",
+     "toughness": "3"
+    }
+   ],
+   "respond_with": "choice=pN to play, or choice=no to pass"
+  },
+  "decision": {
+   "choice": "p93",
+   "mana_plan": "p10:0,p9:1"
+  }
+ },
+ {
+  "player": "Hashaton",
+  "turn": 1,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Hashaton",
+  "decision_type": "GAME_SELECT",
+  "message": "Play instants and activated abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 1,
+     "graveyard": [
+      {
+       "name": "Demonic Consultation",
+       "rules": [
+        "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+       ],
+       "id": "p20"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Hashaton, Scarab's Fist",
+       "rules": [
+        "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+       ],
+       "id": "p7",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": false,
+       "name": "Lion's Eye Diamond",
+       "rules": [
+        "Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."
+       ],
+       "id": "p22"
+      },
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p8"
+      },
+      {
+       "tapped": false,
+       "name": "Thassa's Oracle",
+       "modified": true,
+       "rules": [
+        "When {this} enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+        ": ",
+        "Devotion to blue: 2"
+       ],
+       "id": "p93",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Tundra",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p9"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p10"
+      }
+     ],
+     "name": "Hashaton",
+     "exile": [
+      {
+       "name": "Angel's Grace",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "You can't lose the game this turn and your opponents can't win the game this turn. Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead."
+       ],
+       "id": "p51"
+      },
+      {
+       "name": "Borne Upon a Wind",
+       "rules": [
+        "You may cast spells this turn as though they had flash. : Draw a card."
+       ],
+       "id": "p52"
+      },
+      {
+       "name": "Brainstorm",
+       "rules": [
+        "Draw three cards, then put two cards from your hand on top of your library in any order."
+       ],
+       "id": "p53"
+      },
+      {
+       "name": "Cabal Ritual",
+       "rules": [
+        "Add {B}{B}{B}.: Threshold &mdash; Add {B}{B}{B}{B}{B} instead if seven or more cards are in your graveyard."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Cavern of Souls",
+       "rules": [
+        "As {this} enters, choose a creature type.",
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+       ],
+       "id": "p55"
+      },
+      {
+       "name": "Commandeer",
+       "rules": [
+        "You may exile two blue cards from your hand rather than pay this spell's mana cost.",
+        "Gain control of target noncreature spell. You may choose new targets for it.  (If that spell is an artifact, enchantment, or planeswalker, the permanent you control enters.)"
+       ],
+       "id": "p56"
+      },
+      {
+       "name": "Copy Enchantment",
+       "rules": [
+        "You may have {this} enter as a copy of any enchantment on the battlefield."
+       ],
+       "id": "p57"
+      },
+      {
+       "name": "Dack Fayden, Helping Hand",
+       "rules": [
+        "When {this} enters, reveal cards from the top of your library until you reveal X creature cards, where X is the number of opponents you have. Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game. For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen.",
+        ": ",
+        "Number of opponents: 3"
+       ],
+       "id": "p58"
+      },
+      {
+       "name": "Damping Sphere",
+       "rules": [
+        "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+        "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+       ],
+       "id": "p59"
+      },
+      {
+       "name": "Dispel",
+       "rules": [
+        "Counter target instant spell."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Extirpate",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for all cards with the same name as that card and exile them. Then that player shuffles."
+       ],
+       "id": "p61"
+      },
+      {
+       "name": "Fierce Guardianship",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "Counter target noncreature spell.",
+        ": ",
+        "ICON_GOODYou control a commander"
+       ],
+       "id": "p62"
+      },
+      {
+       "name": "Flusterstorm",
+       "rules": [
+        "Counter target instant or sorcery spell unless its controller pays {1}.",
+        "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+        ": ",
+        "Spells cast this turn: 3"
+       ],
+       "id": "p63"
+      },
+      {
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p64"
+      },
+      {
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p65"
+      },
+      {
+       "name": "Grand Abolisher",
+       "rules": [
+        "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
+       ],
+       "id": "p66"
+      },
+      {
+       "name": "Grim Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life."
+       ],
+       "id": "p67"
+      },
+      {
+       "name": "Imperial Seal",
+       "rules": [
+        "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+       ],
+       "id": "p68"
+      },
+      {
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p69"
+      },
+      {
+       "name": "Lim-Dul's Vault",
+       "rules": [
+        "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order."
+       ],
+       "id": "p70"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p71"
+      },
+      {
+       "name": "Mana Vault",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+        "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+        "{T}: Add {C}{C}{C}."
+       ],
+       "id": "p72"
+      },
+      {
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p73"
+      },
+      {
+       "name": "Misty Rainforest",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p74"
+      },
+      {
+       "name": "Mystic Remora",
+       "rules": [
+        "Cumulative upkeep {1}",
+        "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+       ],
+       "id": "p75"
+      },
+      {
+       "name": "Necropotence",
+       "rules": [
+        "Skip your draw step.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
+       ],
+       "id": "p76"
+      },
+      {
+       "name": "Orim's Chant",
+       "rules": [
+        "Kicker {W} (You may pay an additional {W} as you cast this spell.)",
+        "Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn."
+       ],
+       "id": "p77"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p78"
+      },
+      {
+       "name": "Praetor's Grasp",
+       "rules": [
+        "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may look at and play that card for as long as it remains exiled."
+       ],
+       "id": "p79"
+      },
+      {
+       "name": "Reanimate",
+       "rules": [
+        "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value."
+       ],
+       "id": "p80"
+      },
+      {
+       "name": "Rhystic Study",
+       "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+       ],
+       "id": "p81"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p82"
+      },
+      {
+       "name": "Shallow Grave",
+       "rules": [
+        "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step."
+       ],
+       "id": "p83"
+      },
+      {
+       "name": "Spell Snare",
+       "rules": [
+        "Counter target spell with mana value 2."
+       ],
+       "id": "p84"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p85"
+      },
+      {
+       "name": "Tezzeret, Cruel Captain",
+       "rules": [
+        "Whenever an artifact you control enters, put a loyalty counter on {this}.",
+        "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+        "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+        "-7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\""
+       ],
+       "id": "p86"
+      },
+      {
+       "name": "Toxic Deluge",
+       "rules": [
+        "As an additional cost to cast this spell, pay X life.: ",
+        "All creatures get -X/-X until end of turn."
+       ],
+       "id": "p87"
+      },
+      {
+       "name": "Trickbind",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated abilities of that permanent can't be activated this turn."
+       ],
+       "id": "p88"
+      },
+      {
+       "name": "Twincast",
+       "rules": [
+        "Copy target instant or sorcery spell. You may choose new targets for the copy."
+       ],
+       "id": "p89"
+      },
+      {
+       "name": "Vault of Champions",
+       "rules": [
+        "{this} enters tapped unless you have two or more opponents.",
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p90"
+      },
+      {
+       "name": "Verdant Catacombs",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p91"
+      },
+      {
+       "name": "Wishclaw Talisman",
+       "rules": [
+        "{this} enters with three wish counters on it.",
+        "{1}, {T}, Remove a wish counter from {this}: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of {this}. Activate only during your turn."
+       ],
+       "id": "p92"
+      }
+     ],
+     "library_size": 50,
+     "life": 40,
+     "hand": [
+      {
+       "mana_cost": "{5}",
+       "name": "Leveler",
+       "rules": [
+        "When {this} enters, exile all cards from your library."
+       ],
+       "power": "10",
+       "id": "p21",
+       "toughness": "10"
+      }
+     ]
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 91,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Kinnan, Bonder Prodigy"
+     ],
+     "name": "Kinnan",
+     "library_size": 92,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 92,
+     "life": 40
+    }
+   ],
+   "stack": [
+    {
+     "owner": "Hashaton",
+     "ability_text": "When Thassa's Oracle enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+     "name": "Thassa's Oracle",
+     "source_card": "Thassa's Oracle"
+    }
+   ],
+   "land_drops_used": 0
+  },
+  "legal": {
+   "response_type": "select",
+   "choices": [
+    {
+     "name": "Lion's Eye Diamond",
+     "index": 0,
+     "action": "activate",
+     "playable_abilities": [
+      "Discard your hand, Sacrifice {this}: Add three ma..."
+     ],
+     "id": "p22"
+    }
+   ],
+   "respond_with": "choice=pN to play, or choice=no to pass"
+  },
+  "decision": {
+   "choice": "mana:p22",
+   "mana_plan": "BLUE,BLUE,BLUE"
+  }
+ },
+ {
+  "player": "Hashaton",
+  "turn": 1,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Hashaton",
+  "decision_type": "GAME_CHOOSE_CHOICE",
+  "message": "Select a color of mana to add 3 of it",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 0,
+     "graveyard": [
+      {
+       "name": "Demonic Consultation",
+       "rules": [
+        "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+       ],
+       "id": "p20"
+      },
+      {
+       "name": "Leveler",
+       "rules": [
+        "When {this} enters, exile all cards from your library."
+       ],
+       "id": "p21"
+      },
+      {
+       "name": "Lion's Eye Diamond",
+       "rules": [
+        "Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."
+       ],
+       "id": "p22"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Hashaton, Scarab's Fist",
+       "rules": [
+        "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+       ],
+       "id": "p7",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p8"
+      },
+      {
+       "tapped": false,
+       "name": "Thassa's Oracle",
+       "modified": true,
+       "rules": [
+        "When {this} enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+        ": ",
+        "Devotion to blue: 2"
+       ],
+       "id": "p93",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Tundra",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p9"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p10"
+      }
+     ],
+     "name": "Hashaton",
+     "exile": [
+      {
+       "name": "Angel's Grace",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "You can't lose the game this turn and your opponents can't win the game this turn. Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead."
+       ],
+       "id": "p51"
+      },
+      {
+       "name": "Borne Upon a Wind",
+       "rules": [
+        "You may cast spells this turn as though they had flash. : Draw a card."
+       ],
+       "id": "p52"
+      },
+      {
+       "name": "Brainstorm",
+       "rules": [
+        "Draw three cards, then put two cards from your hand on top of your library in any order."
+       ],
+       "id": "p53"
+      },
+      {
+       "name": "Cabal Ritual",
+       "rules": [
+        "Add {B}{B}{B}.: Threshold &mdash; Add {B}{B}{B}{B}{B} instead if seven or more cards are in your graveyard."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Cavern of Souls",
+       "rules": [
+        "As {this} enters, choose a creature type.",
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+       ],
+       "id": "p55"
+      },
+      {
+       "name": "Commandeer",
+       "rules": [
+        "You may exile two blue cards from your hand rather than pay this spell's mana cost.",
+        "Gain control of target noncreature spell. You may choose new targets for it.  (If that spell is an artifact, enchantment, or planeswalker, the permanent you control enters.)"
+       ],
+       "id": "p56"
+      },
+      {
+       "name": "Copy Enchantment",
+       "rules": [
+        "You may have {this} enter as a copy of any enchantment on the battlefield."
+       ],
+       "id": "p57"
+      },
+      {
+       "name": "Dack Fayden, Helping Hand",
+       "rules": [
+        "When {this} enters, reveal cards from the top of your library until you reveal X creature cards, where X is the number of opponents you have. Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game. For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen.",
+        ": ",
+        "Number of opponents: 3"
+       ],
+       "id": "p58"
+      },
+      {
+       "name": "Damping Sphere",
+       "rules": [
+        "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+        "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+       ],
+       "id": "p59"
+      },
+      {
+       "name": "Dispel",
+       "rules": [
+        "Counter target instant spell."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Extirpate",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for all cards with the same name as that card and exile them. Then that player shuffles."
+       ],
+       "id": "p61"
+      },
+      {
+       "name": "Fierce Guardianship",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "Counter target noncreature spell.",
+        ": ",
+        "ICON_GOODYou control a commander"
+       ],
+       "id": "p62"
+      },
+      {
+       "name": "Flusterstorm",
+       "rules": [
+        "Counter target instant or sorcery spell unless its controller pays {1}.",
+        "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+        ": ",
+        "Spells cast this turn: 3"
+       ],
+       "id": "p63"
+      },
+      {
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p64"
+      },
+      {
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p65"
+      },
+      {
+       "name": "Grand Abolisher",
+       "rules": [
+        "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
+       ],
+       "id": "p66"
+      },
+      {
+       "name": "Grim Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life."
+       ],
+       "id": "p67"
+      },
+      {
+       "name": "Imperial Seal",
+       "rules": [
+        "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+       ],
+       "id": "p68"
+      },
+      {
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p69"
+      },
+      {
+       "name": "Lim-Dul's Vault",
+       "rules": [
+        "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order."
+       ],
+       "id": "p70"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p71"
+      },
+      {
+       "name": "Mana Vault",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+        "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+        "{T}: Add {C}{C}{C}."
+       ],
+       "id": "p72"
+      },
+      {
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p73"
+      },
+      {
+       "name": "Misty Rainforest",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p74"
+      },
+      {
+       "name": "Mystic Remora",
+       "rules": [
+        "Cumulative upkeep {1}",
+        "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+       ],
+       "id": "p75"
+      },
+      {
+       "name": "Necropotence",
+       "rules": [
+        "Skip your draw step.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
+       ],
+       "id": "p76"
+      },
+      {
+       "name": "Orim's Chant",
+       "rules": [
+        "Kicker {W} (You may pay an additional {W} as you cast this spell.)",
+        "Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn."
+       ],
+       "id": "p77"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p78"
+      },
+      {
+       "name": "Praetor's Grasp",
+       "rules": [
+        "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may look at and play that card for as long as it remains exiled."
+       ],
+       "id": "p79"
+      },
+      {
+       "name": "Reanimate",
+       "rules": [
+        "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value."
+       ],
+       "id": "p80"
+      },
+      {
+       "name": "Rhystic Study",
+       "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+       ],
+       "id": "p81"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p82"
+      },
+      {
+       "name": "Shallow Grave",
+       "rules": [
+        "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step."
+       ],
+       "id": "p83"
+      },
+      {
+       "name": "Spell Snare",
+       "rules": [
+        "Counter target spell with mana value 2."
+       ],
+       "id": "p84"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p85"
+      },
+      {
+       "name": "Tezzeret, Cruel Captain",
+       "rules": [
+        "Whenever an artifact you control enters, put a loyalty counter on {this}.",
+        "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+        "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+        "-7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\""
+       ],
+       "id": "p86"
+      },
+      {
+       "name": "Toxic Deluge",
+       "rules": [
+        "As an additional cost to cast this spell, pay X life.: ",
+        "All creatures get -X/-X until end of turn."
+       ],
+       "id": "p87"
+      },
+      {
+       "name": "Trickbind",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated abilities of that permanent can't be activated this turn."
+       ],
+       "id": "p88"
+      },
+      {
+       "name": "Twincast",
+       "rules": [
+        "Copy target instant or sorcery spell. You may choose new targets for the copy."
+       ],
+       "id": "p89"
+      },
+      {
+       "name": "Vault of Champions",
+       "rules": [
+        "{this} enters tapped unless you have two or more opponents.",
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p90"
+      },
+      {
+       "name": "Verdant Catacombs",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p91"
+      },
+      {
+       "name": "Wishclaw Talisman",
+       "rules": [
+        "{this} enters with three wish counters on it.",
+        "{1}, {T}, Remove a wish counter from {this}: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of {this}. Activate only during your turn."
+       ],
+       "id": "p92"
+      }
+     ],
+     "library_size": 50,
+     "life": 40,
+     "hand": []
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 91,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Kinnan, Bonder Prodigy"
+     ],
+     "name": "Kinnan",
+     "library_size": 92,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 92,
+     "life": 40
+    }
+   ],
+   "stack": [
+    {
+     "owner": "Hashaton",
+     "ability_text": "When Thassa's Oracle enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+     "name": "Thassa's Oracle",
+     "source_card": "Thassa's Oracle"
+    }
+   ],
+   "land_drops_used": 0
+  },
+  "legal": {
+   "response_type": "index",
+   "choices": [
+    {
+     "index": 0,
+     "description": "White"
+    },
+    {
+     "index": 1,
+     "description": "Blue"
+    },
+    {
+     "index": 2,
+     "description": "Black"
+    },
+    {
+     "index": 3,
+     "description": "Red"
+    },
+    {
+     "index": 4,
+     "description": "Green"
+    }
+   ],
+   "respond_with": "choice=0, choice=1, etc. or text=Name (not yes/no)"
+  },
+  "decision": {
+   "choice": "1"
+  }
+ },
+ {
+  "player": "Hashaton",
+  "turn": 1,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Hashaton",
+  "decision_type": "GAME_SELECT",
+  "message": "Play instants and activated abilities",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 0,
+     "graveyard": [
+      {
+       "name": "Demonic Consultation",
+       "rules": [
+        "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+       ],
+       "id": "p20"
+      },
+      {
+       "name": "Leveler",
+       "rules": [
+        "When {this} enters, exile all cards from your library."
+       ],
+       "id": "p21"
+      },
+      {
+       "name": "Lion's Eye Diamond",
+       "rules": [
+        "Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."
+       ],
+       "id": "p22"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Hashaton, Scarab's Fist",
+       "rules": [
+        "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+       ],
+       "id": "p7",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p8"
+      },
+      {
+       "tapped": false,
+       "name": "Thassa's Oracle",
+       "modified": true,
+       "rules": [
+        "When {this} enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+        ": ",
+        "Devotion to blue: 2"
+       ],
+       "id": "p93",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Tundra",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p9"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p10"
+      }
+     ],
+     "name": "Hashaton",
+     "exile": [
+      {
+       "name": "Angel's Grace",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "You can't lose the game this turn and your opponents can't win the game this turn. Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead."
+       ],
+       "id": "p51"
+      },
+      {
+       "name": "Borne Upon a Wind",
+       "rules": [
+        "You may cast spells this turn as though they had flash. : Draw a card."
+       ],
+       "id": "p52"
+      },
+      {
+       "name": "Brainstorm",
+       "rules": [
+        "Draw three cards, then put two cards from your hand on top of your library in any order."
+       ],
+       "id": "p53"
+      },
+      {
+       "name": "Cabal Ritual",
+       "rules": [
+        "Add {B}{B}{B}.: Threshold &mdash; Add {B}{B}{B}{B}{B} instead if seven or more cards are in your graveyard."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Cavern of Souls",
+       "rules": [
+        "As {this} enters, choose a creature type.",
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+       ],
+       "id": "p55"
+      },
+      {
+       "name": "Commandeer",
+       "rules": [
+        "You may exile two blue cards from your hand rather than pay this spell's mana cost.",
+        "Gain control of target noncreature spell. You may choose new targets for it.  (If that spell is an artifact, enchantment, or planeswalker, the permanent you control enters.)"
+       ],
+       "id": "p56"
+      },
+      {
+       "name": "Copy Enchantment",
+       "rules": [
+        "You may have {this} enter as a copy of any enchantment on the battlefield."
+       ],
+       "id": "p57"
+      },
+      {
+       "name": "Dack Fayden, Helping Hand",
+       "rules": [
+        "When {this} enters, reveal cards from the top of your library until you reveal X creature cards, where X is the number of opponents you have. Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game. For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen.",
+        ": ",
+        "Number of opponents: 3"
+       ],
+       "id": "p58"
+      },
+      {
+       "name": "Damping Sphere",
+       "rules": [
+        "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+        "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+       ],
+       "id": "p59"
+      },
+      {
+       "name": "Dispel",
+       "rules": [
+        "Counter target instant spell."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Extirpate",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for all cards with the same name as that card and exile them. Then that player shuffles."
+       ],
+       "id": "p61"
+      },
+      {
+       "name": "Fierce Guardianship",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "Counter target noncreature spell.",
+        ": ",
+        "ICON_GOODYou control a commander"
+       ],
+       "id": "p62"
+      },
+      {
+       "name": "Flusterstorm",
+       "rules": [
+        "Counter target instant or sorcery spell unless its controller pays {1}.",
+        "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+        ": ",
+        "Spells cast this turn: 3"
+       ],
+       "id": "p63"
+      },
+      {
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p64"
+      },
+      {
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p65"
+      },
+      {
+       "name": "Grand Abolisher",
+       "rules": [
+        "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
+       ],
+       "id": "p66"
+      },
+      {
+       "name": "Grim Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life."
+       ],
+       "id": "p67"
+      },
+      {
+       "name": "Imperial Seal",
+       "rules": [
+        "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+       ],
+       "id": "p68"
+      },
+      {
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p69"
+      },
+      {
+       "name": "Lim-Dul's Vault",
+       "rules": [
+        "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order."
+       ],
+       "id": "p70"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p71"
+      },
+      {
+       "name": "Mana Vault",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+        "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+        "{T}: Add {C}{C}{C}."
+       ],
+       "id": "p72"
+      },
+      {
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p73"
+      },
+      {
+       "name": "Misty Rainforest",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p74"
+      },
+      {
+       "name": "Mystic Remora",
+       "rules": [
+        "Cumulative upkeep {1}",
+        "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+       ],
+       "id": "p75"
+      },
+      {
+       "name": "Necropotence",
+       "rules": [
+        "Skip your draw step.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
+       ],
+       "id": "p76"
+      },
+      {
+       "name": "Orim's Chant",
+       "rules": [
+        "Kicker {W} (You may pay an additional {W} as you cast this spell.)",
+        "Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn."
+       ],
+       "id": "p77"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p78"
+      },
+      {
+       "name": "Praetor's Grasp",
+       "rules": [
+        "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may look at and play that card for as long as it remains exiled."
+       ],
+       "id": "p79"
+      },
+      {
+       "name": "Reanimate",
+       "rules": [
+        "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value."
+       ],
+       "id": "p80"
+      },
+      {
+       "name": "Rhystic Study",
+       "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+       ],
+       "id": "p81"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p82"
+      },
+      {
+       "name": "Shallow Grave",
+       "rules": [
+        "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step."
+       ],
+       "id": "p83"
+      },
+      {
+       "name": "Spell Snare",
+       "rules": [
+        "Counter target spell with mana value 2."
+       ],
+       "id": "p84"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p85"
+      },
+      {
+       "name": "Tezzeret, Cruel Captain",
+       "rules": [
+        "Whenever an artifact you control enters, put a loyalty counter on {this}.",
+        "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+        "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+        "-7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\""
+       ],
+       "id": "p86"
+      },
+      {
+       "name": "Toxic Deluge",
+       "rules": [
+        "As an additional cost to cast this spell, pay X life.: ",
+        "All creatures get -X/-X until end of turn."
+       ],
+       "id": "p87"
+      },
+      {
+       "name": "Trickbind",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated abilities of that permanent can't be activated this turn."
+       ],
+       "id": "p88"
+      },
+      {
+       "name": "Twincast",
+       "rules": [
+        "Copy target instant or sorcery spell. You may choose new targets for the copy."
+       ],
+       "id": "p89"
+      },
+      {
+       "name": "Vault of Champions",
+       "rules": [
+        "{this} enters tapped unless you have two or more opponents.",
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p90"
+      },
+      {
+       "name": "Verdant Catacombs",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p91"
+      },
+      {
+       "name": "Wishclaw Talisman",
+       "rules": [
+        "{this} enters with three wish counters on it.",
+        "{1}, {T}, Remove a wish counter from {this}: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of {this}. Activate only during your turn."
+       ],
+       "id": "p92"
+      }
+     ],
+     "library_size": 50,
+     "mana_pool": {
+      "U": 3
+     },
+     "life": 40,
+     "hand": []
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 91,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Kinnan, Bonder Prodigy"
+     ],
+     "name": "Kinnan",
+     "library_size": 92,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 92,
+     "life": 40
+    }
+   ],
+   "stack": [
+    {
+     "owner": "Hashaton",
+     "ability_text": "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie.",
+     "name": "Hashaton, Scarab's Fist",
+     "source_card": "Hashaton, Scarab's Fist"
+    },
+    {
+     "owner": "Hashaton",
+     "ability_text": "When Thassa's Oracle enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+     "name": "Thassa's Oracle",
+     "source_card": "Thassa's Oracle"
+    }
+   ],
+   "land_drops_used": 0
+  },
+  "legal": {
+   "response_type": "boolean",
+   "respond_with": "choice=yes (confirm) or choice=no (pass)"
+  },
+  "decision": {
+   "choice": "no"
+  }
+ },
+ {
+  "player": "Hashaton",
+  "turn": 1,
+  "step": "PRECOMBAT_MAIN",
+  "active_player": "Hashaton",
+  "decision_type": "GAME_ASK",
+  "message": "Pay {2}{U} and create a tapped token that's a copy of that card, except it's a 4/4 black Zombie? (Discarded card: Leveler)",
+  "observation": {
+   "board": [
+    {
+     "hand_size": 0,
+     "graveyard": [
+      {
+       "name": "Demonic Consultation",
+       "rules": [
+        "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."
+       ],
+       "id": "p20"
+      },
+      {
+       "name": "Leveler",
+       "rules": [
+        "When {this} enters, exile all cards from your library."
+       ],
+       "id": "p21"
+      },
+      {
+       "name": "Lion's Eye Diamond",
+       "rules": [
+        "Discard your hand, Sacrifice {this}: Add three mana of any one color. Activate only as an instant."
+       ],
+       "id": "p22"
+      }
+     ],
+     "is_active": true,
+     "is_you": true,
+     "battlefield": [
+      {
+       "tapped": false,
+       "name": "Hashaton, Scarab's Fist",
+       "rules": [
+        "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+       ],
+       "id": "p7",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": false
+      },
+      {
+       "tapped": true,
+       "name": "Scrubland",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p8"
+      },
+      {
+       "tapped": false,
+       "name": "Thassa's Oracle",
+       "modified": true,
+       "rules": [
+        "When {this} enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+        ": ",
+        "Devotion to blue: 2"
+       ],
+       "id": "p93",
+       "power": "1",
+       "toughness": "3",
+       "summoning_sick": true
+      },
+      {
+       "tapped": true,
+       "name": "Tundra",
+       "rules": [
+        "{T}: Add {W}.",
+        "{T}: Add {U}."
+       ],
+       "id": "p9"
+      },
+      {
+       "tapped": true,
+       "name": "Underground Sea",
+       "rules": [
+        "{T}: Add {U}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p10"
+      }
+     ],
+     "name": "Hashaton",
+     "exile": [
+      {
+       "name": "Angel's Grace",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "You can't lose the game this turn and your opponents can't win the game this turn. Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead."
+       ],
+       "id": "p51"
+      },
+      {
+       "name": "Borne Upon a Wind",
+       "rules": [
+        "You may cast spells this turn as though they had flash. : Draw a card."
+       ],
+       "id": "p52"
+      },
+      {
+       "name": "Brainstorm",
+       "rules": [
+        "Draw three cards, then put two cards from your hand on top of your library in any order."
+       ],
+       "id": "p53"
+      },
+      {
+       "name": "Cabal Ritual",
+       "rules": [
+        "Add {B}{B}{B}.: Threshold &mdash; Add {B}{B}{B}{B}{B} instead if seven or more cards are in your graveyard."
+       ],
+       "id": "p54"
+      },
+      {
+       "name": "Cavern of Souls",
+       "rules": [
+        "As {this} enters, choose a creature type.",
+        "{T}: Add {C}.",
+        "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+       ],
+       "id": "p55"
+      },
+      {
+       "name": "Commandeer",
+       "rules": [
+        "You may exile two blue cards from your hand rather than pay this spell's mana cost.",
+        "Gain control of target noncreature spell. You may choose new targets for it.  (If that spell is an artifact, enchantment, or planeswalker, the permanent you control enters.)"
+       ],
+       "id": "p56"
+      },
+      {
+       "name": "Copy Enchantment",
+       "rules": [
+        "You may have {this} enter as a copy of any enchantment on the battlefield."
+       ],
+       "id": "p57"
+      },
+      {
+       "name": "Dack Fayden, Helping Hand",
+       "rules": [
+        "When {this} enters, reveal cards from the top of your library until you reveal X creature cards, where X is the number of opponents you have. Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game. For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen.",
+        ": ",
+        "Number of opponents: 3"
+       ],
+       "id": "p58"
+      },
+      {
+       "name": "Damping Sphere",
+       "rules": [
+        "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+        "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+       ],
+       "id": "p59"
+      },
+      {
+       "name": "Dispel",
+       "rules": [
+        "Counter target instant spell."
+       ],
+       "id": "p60"
+      },
+      {
+       "name": "Extirpate",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for all cards with the same name as that card and exile them. Then that player shuffles."
+       ],
+       "id": "p61"
+      },
+      {
+       "name": "Fierce Guardianship",
+       "rules": [
+        "If you control a commander, you may cast this spell without paying its mana cost.",
+        "Counter target noncreature spell.",
+        ": ",
+        "ICON_GOODYou control a commander"
+       ],
+       "id": "p62"
+      },
+      {
+       "name": "Flusterstorm",
+       "rules": [
+        "Counter target instant or sorcery spell unless its controller pays {1}.",
+        "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+        ": ",
+        "Spells cast this turn: 3"
+       ],
+       "id": "p63"
+      },
+      {
+       "name": "Force of Will",
+       "rules": [
+        "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.",
+        "Counter target spell."
+       ],
+       "id": "p64"
+      },
+      {
+       "name": "Gemstone Caverns",
+       "rules": [
+        "If this card is in your opening hand and you're not the starting player, you may begin the game with {this} on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+        "{T}: Add {C}. If {this} has a luck counter on it, instead add one mana of any color."
+       ],
+       "id": "p65"
+      },
+      {
+       "name": "Grand Abolisher",
+       "rules": [
+        "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
+       ],
+       "id": "p66"
+      },
+      {
+       "name": "Grim Tutor",
+       "rules": [
+        "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life."
+       ],
+       "id": "p67"
+      },
+      {
+       "name": "Imperial Seal",
+       "rules": [
+        "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+       ],
+       "id": "p68"
+      },
+      {
+       "name": "Into the Flood Maw",
+       "rules": [
+        "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)",
+        "Return target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand."
+       ],
+       "id": "p69"
+      },
+      {
+       "name": "Lim-Dul's Vault",
+       "rules": [
+        "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order."
+       ],
+       "id": "p70"
+      },
+      {
+       "name": "Lotus Petal",
+       "rules": [
+        "{T}, Sacrifice {this}: Add one mana of any color."
+       ],
+       "id": "p71"
+      },
+      {
+       "name": "Mana Vault",
+       "rules": [
+        "{this} doesn't untap during your untap step.",
+        "At the beginning of your upkeep, you may pay {4}. If you do, untap {this}.",
+        "At the beginning of your draw step, if {this} is tapped, it deals 1 damage to you.",
+        "{T}: Add {C}{C}{C}."
+       ],
+       "id": "p72"
+      },
+      {
+       "name": "Mindbreak Trap",
+       "rules": [
+        "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.",
+        "Exile any number of target spells."
+       ],
+       "id": "p73"
+      },
+      {
+       "name": "Misty Rainforest",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p74"
+      },
+      {
+       "name": "Mystic Remora",
+       "rules": [
+        "Cumulative upkeep {1}",
+        "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}."
+       ],
+       "id": "p75"
+      },
+      {
+       "name": "Necropotence",
+       "rules": [
+        "Skip your draw step.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step."
+       ],
+       "id": "p76"
+      },
+      {
+       "name": "Orim's Chant",
+       "rules": [
+        "Kicker {W} (You may pay an additional {W} as you cast this spell.)",
+        "Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn."
+       ],
+       "id": "p77"
+      },
+      {
+       "name": "Polluted Delta",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p78"
+      },
+      {
+       "name": "Praetor's Grasp",
+       "rules": [
+        "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may look at and play that card for as long as it remains exiled."
+       ],
+       "id": "p79"
+      },
+      {
+       "name": "Reanimate",
+       "rules": [
+        "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value."
+       ],
+       "id": "p80"
+      },
+      {
+       "name": "Rhystic Study",
+       "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+       ],
+       "id": "p81"
+      },
+      {
+       "name": "Scalding Tarn",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p82"
+      },
+      {
+       "name": "Shallow Grave",
+       "rules": [
+        "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step."
+       ],
+       "id": "p83"
+      },
+      {
+       "name": "Spell Snare",
+       "rules": [
+        "Counter target spell with mana value 2."
+       ],
+       "id": "p84"
+      },
+      {
+       "name": "Swan Song",
+       "rules": [
+        "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying."
+       ],
+       "id": "p85"
+      },
+      {
+       "name": "Tezzeret, Cruel Captain",
+       "rules": [
+        "Whenever an artifact you control enters, put a loyalty counter on {this}.",
+        "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+        "-3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+        "-7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\""
+       ],
+       "id": "p86"
+      },
+      {
+       "name": "Toxic Deluge",
+       "rules": [
+        "As an additional cost to cast this spell, pay X life.: ",
+        "All creatures get -X/-X until end of turn."
+       ],
+       "id": "p87"
+      },
+      {
+       "name": "Trickbind",
+       "rules": [
+        "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated abilities of that permanent can't be activated this turn."
+       ],
+       "id": "p88"
+      },
+      {
+       "name": "Twincast",
+       "rules": [
+        "Copy target instant or sorcery spell. You may choose new targets for the copy."
+       ],
+       "id": "p89"
+      },
+      {
+       "name": "Vault of Champions",
+       "rules": [
+        "{this} enters tapped unless you have two or more opponents.",
+        "{T}: Add {W}.",
+        "{T}: Add {B}."
+       ],
+       "id": "p90"
+      },
+      {
+       "name": "Verdant Catacombs",
+       "rules": [
+        "{T}, Pay 1 life, Sacrifice {this}: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+       ],
+       "id": "p91"
+      },
+      {
+       "name": "Wishclaw Talisman",
+       "rules": [
+        "{this} enters with three wish counters on it.",
+        "{1}, {T}, Remove a wish counter from {this}: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of {this}. Activate only during your turn."
+       ],
+       "id": "p92"
+      }
+     ],
+     "library_size": 50,
+     "mana_pool": {
+      "U": 3
+     },
+     "life": 40,
+     "hand": []
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "name": "BlueFarm",
+     "library_size": 91,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Kinnan, Bonder Prodigy"
+     ],
+     "name": "Kinnan",
+     "library_size": 92,
+     "life": 40
+    },
+    {
+     "hand_size": 7,
+     "is_active": false,
+     "is_you": false,
+     "commanders": [
+      "Sisay, Weatherlight Captain"
+     ],
+     "name": "Sisay",
+     "library_size": 92,
+     "life": 40
+    }
+   ],
+   "stack": [
+    {
+     "owner": "Hashaton",
+     "ability_text": "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie.",
+     "name": "Hashaton, Scarab's Fist",
+     "source_card": "Hashaton, Scarab's Fist"
+    },
+    {
+     "owner": "Hashaton",
+     "ability_text": "When Thassa's Oracle enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game.",
+     "name": "Thassa's Oracle",
+     "source_card": "Thassa's Oracle"
+    }
+   ],
+   "land_drops_used": 0
+  },
+  "legal": {
+   "response_type": "boolean",
+   "respond_with": "choice=yes or choice=no"
+  },
+  "decision": {
+   "choice": "no"
+  }
+ }
+]
