@@ -34,7 +34,11 @@
     "tr-r16 ia-seen-04 s0 r286-287",
     "tr-r17 ia-fresh-06 s2 r80-81",
     "tr-r17 ia-seen-05 s1 r71-73",
-    "tr-r17 ia-seen-01 s3 r413-415"
+    "tr-r17 ia-seen-01 s3 r413-415",
+    "tr-r18 ia-seen-01 s2 r521-523",
+    "tr-r18 ia-seen-06 s2 r75-76",
+    "tr-r18 ia-fresh-05 s2 r97-98",
+    "tr-r18 ia-fresh-05 s3 r143-144"
    ],
    "status": "in_work",
    "commits": [
@@ -105,9 +109,10 @@
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 ia-fresh-02 s2 r148-155",
-    "tr-r16 ia-fresh-02 s2 r195-199"
+    "tr-r16 ia-fresh-02 s2 r195-199",
+    "tr-r18 gf-fresh-01 s1 r218-224"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "6c51763"
    ],
@@ -115,7 +120,7 @@
     "tests/test_win_commit.py"
    ],
    "scenarios": [],
-   "played": "yes: tr-r17 ia-seen-02 RogSi rows 157-184, 15 steps kept until it was answered",
+   "played": "no: seen again at tr-r18 gf-fresh-01 s1 r218-224 on 363928f, which has the fix",
    "cost": "decided",
    "note": "",
    "signatures": [
@@ -269,7 +274,7 @@
     "tests/test_own_pieces.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-02 s1 r123-130",
    "cost": "tempo",
    "note": "",
    "signatures": [
@@ -286,7 +291,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-fresh-01 s1 r193-1163"
+    "tr-r17 ia-fresh-01 s1 r193-1163",
+    "tr-r18 ia-seen-01 s1 r854-1161"
    ],
    "status": "in_work",
    "commits": [],
@@ -317,22 +323,25 @@
     "tr-r17 ia-fresh-06 s2 r32-37",
     "tr-r17 ia-fresh-06 s2 r63",
     "tr-r17 ia-fresh-06 s2 r102",
-    "tr-r17 ia-fresh-06 s2 r132"
+    "tr-r17 ia-fresh-06 s2 r132",
+    "tr-r18 ia-seen-03 s1 r37-38",
+    "tr-r18 gf-fresh-06 s2 r55-85"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "2c23372",
     "635ea5a",
-    "1ba7486"
+    "1ba7486",
+    "c69fb45"
    ],
    "tests": [
     "tests/test_unpayable.py",
     "tests/test_payment_r15.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-06 s2 r95",
    "cost": "small",
-   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012.",
+   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet.",
    "signatures": [
     "failed_payment | * | *"
    ]
@@ -474,7 +483,8 @@
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 ia-seen-05 s0 r248",
-    "tr-r17 gf-fresh-05 s1 r38"
+    "tr-r17 gf-fresh-05 s1 r38",
+    "tr-r18 gf-seen-05 s1 r38"
    ],
    "status": "in_work",
    "commits": [],
@@ -697,19 +707,22 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-fresh-06 s0 r142-147"
+    "tr-r17 ia-fresh-06 s0 r142-147",
+    "tr-r18 ia-seen-06 s0 r133"
    ],
    "status": "fixed",
    "commits": [
-    "b1a43f3"
+    "b1a43f3",
+    "8c24f59"
    ],
    "tests": [
-    "tests/test_rog_round17.py"
+    "tests/test_rog_round17.py",
+    "tests/test_rog_round18.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: not in round 18's build either",
    "cost": "tempo",
-   "note": ""
+   "note": "8c24f59 adds Minamo and Deserted Temple, which round 18 showed missing; recorded decisions only, not played out."
   },
   {
    "id": "F-026",
@@ -778,7 +791,9 @@
    "seen": [
     "tr-r16 ia-fresh-03 s0 r108-145",
     "tr-r17 ia-seen-03 s0 r161-166",
-    "tr-r17 gf-seen-01 s1 r98-134"
+    "tr-r17 gf-seen-01 s1 r98-134",
+    "tr-r18 ia-fresh-01 s2 r189-191",
+    "tr-r18 gf-fresh-06 s3 r59"
    ],
    "status": "open",
    "commits": [
@@ -858,11 +873,16 @@
    "class": "shared_planner",
    "capability": "win_planning",
    "decks": [
-    "BlueFarm"
+    "BlueFarm",
+    "RogSi"
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-fresh-06 s1 r14-18"
+    "tr-r17 gf-fresh-06 s1 r14-18",
+    "tr-r18 ia-seen-06 s2 r95-97",
+    "tr-r18 gf-fresh-06 s2 r40-47",
+    "tr-r18 gf-fresh-06 s2 r79-85",
+    "tr-r18 gf-seen-06 s1 r14-18"
    ],
    "status": "open",
    "commits": [],
@@ -919,7 +939,7 @@
     "tests/test_hashaton_round17.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-06 s3 r81-120",
    "cost": "decided",
    "note": "",
    "signatures": [
@@ -948,7 +968,7 @@
    "scenarios": [
     "scenarios/hashaton/hand-size-dack.toml"
    ],
-   "played": "no",
+   "played": "yes: tr-r18 ia-fresh-03 s0 r157-164",
    "cost": "decided",
    "note": "Won in the engine from the position."
   },
@@ -963,7 +983,8 @@
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 gf-fresh-04 s2 r23-35",
-    "tr-r17 gf-seen-04 s2 r23-33"
+    "tr-r17 gf-seen-04 s2 r23-33",
+    "tr-r18 ia-fresh-05 s3 r143-195"
    ],
    "status": "in_work",
    "commits": [],
@@ -983,7 +1004,10 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-fresh-04 s0 r18-27"
+    "tr-r17 gf-fresh-04 s0 r18-27",
+    "tr-r18 gf-fresh-01 s2 r30",
+    "tr-r18 gf-fresh-04 s3 r18-30",
+    "tr-r18 gf-seen-04 s0 r18-27"
    ],
    "status": "open",
    "commits": [],
@@ -1003,7 +1027,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-fresh-01 s2 r33-44"
+    "tr-r17 gf-fresh-01 s2 r33-44",
+    "tr-r18 gf-seen-01 s2 r33-44"
    ],
    "status": "open",
    "commits": [],
@@ -1023,7 +1048,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-fresh-04 s0 r84-96"
+    "tr-r17 ia-fresh-04 s0 r84-96",
+    "tr-r18 ia-seen-04 s0 r84-96"
    ],
    "status": "open",
    "commits": [],
@@ -1047,7 +1073,8 @@
     "tr-r16 ia-fresh-01 s3 r294-445",
     "tr-r17 ia-fresh-03 s2 r51-53",
     "tr-r17 ia-fresh-03 s2 r81-84",
-    "tr-r17 ia-seen-01 s3 r320-336"
+    "tr-r17 ia-seen-01 s3 r320-336",
+    "tr-r18 ia-seen-03 s2 r51-84"
    ],
    "status": "in_work",
    "commits": [],
@@ -1186,7 +1213,7 @@
     "tests/test_free_cast.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 gf-seen-03 s3 r70-78",
    "cost": "tempo",
    "note": ""
   },
@@ -1358,16 +1385,18 @@
    "class": "shared_planner",
    "capability": "reserve_means",
    "decks": [
-    "Sisay"
+    "Sisay",
+    "Hashaton"
    ],
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 ia-seen-02 s0 r117",
     "tr-r16 ia-seen-02 s0 r134",
     "tr-r16 ia-seen-02 s0 r146",
-    "tr-r16 ia-seen-02 s0 r195"
+    "tr-r16 ia-seen-02 s0 r195",
+    "tr-r18 ia-fresh-05 s2 r6-7"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "da51546"
    ],
@@ -1375,7 +1404,7 @@
     "tests/test_sis_round16.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again at tr-r18 ia-fresh-05 s2 r6-7 on 363928f, which has the fix",
    "cost": "decided",
    "note": ""
   },
@@ -1400,7 +1429,7 @@
     "tests/test_own_pieces.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-02 s1 r147-163",
    "cost": "decided",
    "note": "The older guard read the frozen line list, which has no lines for RogSi and Hashaton.",
    "signatures": [
@@ -1468,12 +1497,14 @@
    "class": "shared_planner",
    "capability": "reserve_means",
    "decks": [
-    "BlueFarm"
+    "BlueFarm",
+    "Hashaton"
    ],
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 ia-fresh-01 s0 r131-141",
-    "tr-r17 ia-seen-01 s0 r131-141"
+    "tr-r17 ia-seen-01 s0 r131-141",
+    "tr-r18 ia-fresh-03 s0 r9-12"
    ],
    "status": "fixed",
    "commits": [
@@ -1693,7 +1724,7 @@
     "tests/test_sacrifice_or_pay.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-01 s3 r522-525",
    "cost": "decided",
    "note": "Offered 102 times in rounds 16 and 17, never cast.",
    "signatures": [
@@ -1798,7 +1829,7 @@
     "tests/test_rescue.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-01 s2 r511-519",
    "cost": "tempo",
    "note": ""
   },
@@ -1891,7 +1922,8 @@
     "tr-r17 ia-seen-02 s2 r124-132",
     "tr-r17 ia-seen-02 s0 r168-177",
     "tr-r17 ia-fresh-05 s2 r44",
-    "tr-r17 ia-seen-04 s0 r84"
+    "tr-r17 ia-seen-04 s0 r84",
+    "tr-r18 ia-seen-05 s2 r44"
    ],
    "status": "in_work",
    "commits": [],
@@ -1907,11 +1939,14 @@
    "class": "threat_assessment",
    "capability": "answer_choice",
    "decks": [
-    "RogSi"
+    "RogSi",
+    "Kinnan"
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-fresh-06 s2 r80"
+    "tr-r17 ia-fresh-06 s2 r80",
+    "tr-r18 ia-fresh-01 s2 r85-87",
+    "tr-r18 ia-fresh-06 s2 r176-177"
    ],
    "status": "in_work",
    "commits": [],
@@ -1951,13 +1986,20 @@
    "class": "resources",
    "capability": "reserve_means",
    "decks": [
-    "RogSi"
+    "RogSi",
+    "BlueFarm",
+    "RogThras",
+    "Kinnan"
    ],
    "first_seen": "tr-r16",
    "seen": [
-    "tr-r16 ia-fresh-04 s1 r72-75"
+    "tr-r16 ia-fresh-04 s1 r72-75",
+    "tr-r18 ia-seen-01 s0 r476-478",
+    "tr-r18 ia-seen-01 s0 r54",
+    "tr-r18 ia-seen-01 s3 r61",
+    "tr-r18 ia-seen-04 s3 r94-103"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "4d49670"
    ],
@@ -1966,7 +2008,7 @@
     "tests/test_keep_answer.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again at tr-r18 ia-seen-01 s0 r476-478 on 363928f, which has the fix",
    "cost": "tempo",
    "note": ""
   },
@@ -2030,7 +2072,8 @@
    "seen": [
     "tr-r16 ia-fresh-01 s3 r115",
     "tr-r17 ia-seen-01 s3 r115",
-    "tr-r17 ia-seen-02 s2 r109"
+    "tr-r17 ia-seen-02 s2 r109",
+    "tr-r18 ia-seen-04 s0 r85-87"
    ],
    "status": "open",
    "commits": [],
@@ -2107,7 +2150,9 @@
     "tr-r16 ia-fresh-03 s1 r74",
     "tr-r17 ia-seen-03 s1 r76",
     "tr-r17 ia-fresh-01 s3 r61",
-    "tr-r17 ia-fresh-06 s0 r136"
+    "tr-r17 ia-fresh-06 s0 r136",
+    "tr-r18 ia-seen-01 s3 r59",
+    "tr-r18 ia-seen-06 s0 r97"
    ],
    "status": "open",
    "commits": [],
@@ -2238,7 +2283,8 @@
    "seen": [
     "tr-r17 gf-seen-01 s3 r38",
     "tr-r17 gf-seen-06 s0 r9",
-    "tr-r17 ia-seen-06 s0 r50"
+    "tr-r17 ia-seen-06 s0 r50",
+    "tr-r18 ia-fresh-06 s1 r167-169"
    ],
    "status": "open",
    "commits": [],
@@ -2303,7 +2349,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-fresh-02 s3 r104"
+    "tr-r17 ia-fresh-02 s3 r104",
+    "tr-r18 ia-seen-02 s3 r104"
    ],
    "status": "open",
    "commits": [],
@@ -2328,7 +2375,8 @@
     "tr-r16 ia-fresh-01 s3 r453-460",
     "tr-r16 ia-seen-04 s1 r56-62",
     "tr-r17 ia-seen-01 s3 r341-348",
-    "tr-r17 gf-fresh-04 s2 r58-66"
+    "tr-r17 gf-fresh-04 s2 r58-66",
+    "tr-r18 gf-seen-04 s2 r58-66"
    ],
    "status": "open",
    "commits": [],
@@ -2359,7 +2407,8 @@
     "tr-r16 ia-seen-04 s0 r153-157",
     "tr-r16 ia-seen-02 s2 r48",
     "tr-r16 gf-seen-03 s0 r36-40",
-    "tr-r16 gf-seen-02 s3 r178"
+    "tr-r16 gf-seen-02 s3 r178",
+    "tr-r18 ia-fresh-05 s3 r193-195"
    ],
    "status": "in_work",
    "commits": [
@@ -2383,13 +2432,15 @@
    "class": "shared_planner",
    "capability": "validate_action",
    "decks": [
-    "Kinnan"
+    "Kinnan",
+    "RogSi"
    ],
    "first_seen": "tr-r16",
    "seen": [
-    "tr-r16 ia-fresh-04 s3 r59"
+    "tr-r16 ia-fresh-04 s3 r59",
+    "tr-r18 ia-fresh-01 s1 r220-221"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "3f1730c"
    ],
@@ -2397,7 +2448,7 @@
     "tests/test_kin_r16ia.py"
    ],
    "scenarios": [],
-   "played": "yes: tr-r17 ia-seen-04, the same deal, the Mox is not lost",
+   "played": "no: seen again at tr-r18 ia-fresh-01 s1 r220-221 on 363928f, which has the fix",
    "cost": "small",
    "note": "",
    "signatures": [
@@ -2414,7 +2465,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-fresh-05 s1 r38-46"
+    "tr-r17 gf-fresh-05 s1 r38-46",
+    "tr-r18 gf-seen-05 s1 r38-46"
    ],
    "status": "open",
    "commits": [],
@@ -2460,7 +2512,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-fresh-06 s1 r72"
+    "tr-r17 ia-fresh-06 s1 r72",
+    "tr-r18 ia-seen-06 s1 r72-73"
    ],
    "status": "open",
    "commits": [],
@@ -2545,11 +2598,15 @@
    "class": "resources",
    "capability": "development",
    "decks": [
-    "RogThras"
+    "RogThras",
+    "RogSi"
    ],
    "first_seen": "tr-r16",
    "seen": [
-    "tr-r16 gf-seen-01 s3 r114"
+    "tr-r16 gf-seen-01 s3 r114",
+    "tr-r18 ia-seen-02 s1 r172-191",
+    "tr-r18 ia-seen-04 s1 r42",
+    "tr-r18 ia-seen-06 s0 r133-139"
    ],
    "status": "open",
    "commits": [],
@@ -2570,7 +2627,8 @@
    "first_seen": "tr-r17",
    "seen": [
     "tr-r17 ia-fresh-03 s3 r72",
-    "tr-r17 ia-fresh-03 s3 r79"
+    "tr-r17 ia-fresh-03 s3 r79",
+    "tr-r18 ia-seen-03 s3 r72-79"
    ],
    "status": "open",
    "commits": [],
@@ -2650,7 +2708,10 @@
     "tr-r17 gf-fresh-01 s3 r10",
     "tr-r17 gf-fresh-03 s3 r10",
     "tr-r17 ia-seen-02 s0 r11",
-    "tr-r17 ia-fresh-04 s1 r16"
+    "tr-r17 ia-fresh-04 s1 r16",
+    "tr-r18 ia-fresh-02 s0 r21",
+    "tr-r18 ia-fresh-04 s3 r14",
+    "tr-r18 gf-seen-01 s3 r10"
    ],
    "status": "open",
    "commits": [],
@@ -2755,7 +2816,7 @@
     "tests/test_new_cards_offer.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-04 s3 r86",
    "cost": "tempo",
    "note": "RogSi's cast of Will of the Jeskai at row 85, with the mana Ad Nauseam needed, belongs to F-038."
   },
@@ -2785,7 +2846,7 @@
     "tests/test_shared_prompts.py"
    ],
    "scenarios": [],
-   "played": "yes: tr-r17 ia-seen-05 Sisay row 75",
+   "played": "yes: tr-r18 ia-fresh-03 s1 r69",
    "cost": "decided",
    "note": ""
   },
@@ -2809,7 +2870,7 @@
     "tests/test_shared_prompts.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-fresh-06 s1 r152",
    "cost": "decided",
    "note": ""
   },
@@ -2840,7 +2901,9 @@
    "capability": "development",
    "decks": [
     "Sisay",
-    "RogSi"
+    "RogSi",
+    "Hashaton",
+    "RogThras"
    ],
    "first_seen": "tr-r16",
    "seen": [
@@ -2850,7 +2913,11 @@
     "tr-r16 gf-seen-06 s1 r7-10",
     "tr-r16 gf-seen-03 s0 r17",
     "tr-r17 ia-seen-06 s2 r17",
-    "tr-r17 ia-seen-05 s3 r40-71"
+    "tr-r17 ia-seen-05 s3 r40-71",
+    "tr-r18 ia-fresh-03 s0 r108",
+    "tr-r18 gf-fresh-02 s0 r9",
+    "tr-r18 gf-fresh-03 s1 r17",
+    "tr-r18 gf-fresh-05 s1 r17"
    ],
    "status": "in_work",
    "commits": [],
@@ -2876,7 +2943,11 @@
     "tr-r17 ia-seen-04 s3",
     "tr-r17 ia-fresh-05 s1 r18",
     "tr-r17 gf-fresh-02 s1 r5",
-    "tr-r17 ia-fresh-03 s0 r16"
+    "tr-r17 ia-fresh-03 s0 r16",
+    "tr-r18 ia-seen-05 s1 r18-39",
+    "tr-r18 ia-seen-03 s0 r16",
+    "tr-r18 ia-fresh-04 s1 r4-46",
+    "tr-r18 gf-seen-02 s1 r5"
    ],
    "status": "open",
    "commits": [],
@@ -2896,7 +2967,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-fresh-05 s2 r14-15"
+    "tr-r17 ia-fresh-05 s2 r14-15",
+    "tr-r18 ia-seen-05 s2 r14-15"
    ],
    "status": "open",
    "commits": [],
@@ -2947,7 +3019,10 @@
     "tr-r16 ia-seen-03 s3 r125",
     "tr-r16 ia-fresh-03 s3 r4",
     "tr-r17 ia-fresh-06 s2 r58",
-    "tr-r17 gf-fresh-01 s1 r30"
+    "tr-r17 gf-fresh-01 s1 r30",
+    "tr-r18 ia-fresh-02 s2 r51",
+    "tr-r18 ia-seen-06 s2 r55-57",
+    "tr-r18 gf-seen-01 s1 r30"
    ],
    "status": "open",
    "commits": [],
@@ -2967,11 +3042,13 @@
    "capability": "engine_bridge",
    "decks": [
     "Sisay",
-    "RogSi"
+    "RogSi",
+    "Hashaton"
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-seen-01 s2 r38"
+    "tr-r17 gf-seen-01 s2 r38",
+    "tr-r18 ia-fresh-06 s1 r181"
    ],
    "status": "open",
    "commits": [],
@@ -3014,7 +3091,8 @@
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 ia-seen-03 s2 r89-136",
-    "tr-r16 ia-seen-05 s0 r163-202"
+    "tr-r16 ia-seen-05 s0 r163-202",
+    "tr-r18 ia-fresh-05 s3 r75-105"
    ],
    "status": "in_work",
    "commits": [],
@@ -3080,7 +3158,8 @@
    "first_seen": "tr-r16",
    "seen": [
     "tr-r17 ia-seen-05 s3 r22",
-    "tr-r16 gf-seen-04 s1 r6"
+    "tr-r16 gf-seen-04 s1 r6",
+    "tr-r18 gf-fresh-06 s1 r55"
    ],
    "status": "open",
    "commits": [],
@@ -3100,7 +3179,10 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-fresh-04 s3 r13"
+    "tr-r17 gf-fresh-04 s3 r13",
+    "tr-r18 ia-fresh-03 s2 r18-20",
+    "tr-r18 gf-fresh-05 s2 r5-7",
+    "tr-r18 gf-seen-04 s3 r13"
    ],
    "status": "open",
    "commits": [],
@@ -3141,7 +3223,8 @@
    "first_seen": "tr-r17",
    "seen": [
     "tr-r17 ia-seen-04 s1 r36-42",
-    "tr-r17 gf-fresh-05 s1 r15"
+    "tr-r17 gf-fresh-05 s1 r15",
+    "tr-r18 gf-seen-05 s1 r15"
    ],
    "status": "open",
    "commits": [],
@@ -3171,7 +3254,7 @@
     "tests/test_hashaton_round17.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-01 s2 r19-21",
    "cost": "tempo",
    "note": ""
   },
@@ -3195,7 +3278,7 @@
     "tests/test_rog_round17.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "yes: tr-r18 ia-seen-06 s0 r91-97",
    "cost": "tempo",
    "note": "Gamble with the other win piece in hand (tr-r16 gf-seen-03 s2 r17) is another question and stays unsure."
   },
@@ -3209,7 +3292,8 @@
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-fresh-03 s0 r38-52"
+    "tr-r17 gf-fresh-03 s0 r38-52",
+    "tr-r18 gf-seen-03 s0 r38-52"
    ],
    "status": "open",
    "commits": [],
@@ -3225,11 +3309,14 @@
    "class": "deck_planner",
    "capability": "development",
    "decks": [
-    "RogSi"
+    "RogSi",
+    "Hashaton"
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 gf-fresh-03 s3 r10"
+    "tr-r17 gf-fresh-03 s3 r10",
+    "tr-r18 ia-seen-01 s2 r40",
+    "tr-r18 gf-seen-03 s3 r10"
    ],
    "status": "open",
    "commits": [],
@@ -3258,6 +3345,411 @@
    "played": "",
    "cost": "small",
    "note": "Arguable: it used the Force well four turns later."
+  },
+  {
+   "id": "F-130",
+   "title": "At cleanup free counterspells are discarded and cards the board no longer needs are kept (a mana rock beside endless mana, a second copy of a legend in play)",
+   "class": "shared_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-seen-01 s1 r1303-1305"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-131",
+   "title": "An opponent's card engine in play is not counted as a threat: payable removal for it loses to ordinary development",
+   "class": "threat_assessment",
+   "capability": "threat_clock",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-02 s0 r45-48"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-132",
+   "title": "A cost is paid so that the source left over cannot cast the answer in hand, though another payment of it leaves the colour",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-03 s1 r128-134",
+    "tr-r18 ia-seen-06 s1 r106"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-133",
+   "title": "An opponent's draw tax is declined with mana that has no other use, by decks that run without the card model",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Sisay",
+    "RogThras"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-03 s1 r140",
+    "tr-r18 ia-fresh-03 s3 r122"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-134",
+   "title": "A counterspell reserved for a line of ours that is neither in hand nor payable lets an opponent's draw engine resolve",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-03 s2 r65"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-135",
+   "title": "The original of a storm spell is countered while its storm trigger is on the stack, and the copies do its work",
+   "class": "game_state",
+   "capability": "answer_choice",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-03 s3 r53-59"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-136",
+   "title": "A creature is chosen to be cast where the engine offers only the ability that discards it (Cloud of Faeries, cycling)",
+   "class": "execution",
+   "capability": "validate_action",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-03 s3 r116"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-137",
+   "title": "A deck's plan is stated in winning routes and colours of cards it does not play (Kinnan with Thassa's Oracle and Underworld Breach)",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-seen-05 s2 r40-44"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-138",
+   "title": "A castable answer or lock piece in hand silences the deck's own development plan for the whole decision",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-04 s2 r72"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-139",
+   "title": "A creature paid for to attack this turn is sacrificed before combat",
+   "class": "shared_planner",
+   "capability": "bind_execution",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-04 s0 r89-95"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-140",
+   "title": "A search that digs to a chosen card is not counted as a tutor for the missing half of a combination in hand (Tainted Pact for Lion's Eye Diamond with Underworld Breach)",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-04 s0 r131-167"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-141",
+   "title": "A tax on everybody's answers outside their own turn is cast with no win of ours at hand, and shields the opponents' turns (Defense Grid)",
+   "class": "card_specialist",
+   "capability": "table_politics",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-04 s0 r169"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-142",
+   "title": "An instant bounce is spent in our own main phase on an engine that can only win on its own turn, not in reply to the win",
+   "class": "shared_planner",
+   "capability": "answer_choice",
+   "decks": [
+    "RogThras",
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-05 s1 r181-183",
+    "tr-r18 ia-fresh-05 s3 r143-144"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-143",
+   "title": "A card that returns another from the graveyard takes an answer we cannot pay for and leaves the one we can",
+   "class": "card_specialist",
+   "capability": "find_answer",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-05 s1 r206-227"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-144",
+   "title": "A spell that matters is cast before the land drop, so a counter that asks for one mana cannot be paid",
+   "class": "resources",
+   "capability": "win_protection",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-05 s2 r44-48"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-145",
+   "title": "A combination card stays reserved for a partner that is exiled and is never used as the search it also is",
+   "class": "deck_planner",
+   "capability": "card_role",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 ia-fresh-06 s2 r86-199"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-146",
+   "title": "A win at instant speed in our own end step is not searched when our spells have flash",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 gf-fresh-01 s1 r164-167"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-147",
+   "title": "A search that exiles the library stops at a fixed size although the card it looks for must be among the cards left (Tainted Pact)",
+   "class": "card_specialist",
+   "capability": "complete_combination",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 gf-fresh-01 s1 r292"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-148",
+   "title": "A mill spell is held for the opponents although emptying our own library wins now (Brain Freeze with Underworld Breach and Thassa's Oracle)",
+   "class": "card_specialist",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 gf-fresh-01 s1 r303-310"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-149",
+   "title": "A random discard is risked before the permanent that lets us cast from the graveyard, with both payable (Gamble before Underworld Breach)",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r18",
+   "seen": [
+    "tr-r18 gf-fresh-02 s0 r63-82"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
   }
  ]
 }
