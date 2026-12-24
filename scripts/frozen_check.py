@@ -70,7 +70,7 @@ def check(gdir: Path, i: int, build: str, turns: int, log: Path) -> dict:
     finally:
         p.close()
     return {"game": gdir.parent.name, "seat": s["name"], "given": given, "n": n, "same": same, "first": first,
-            "unread": p.game_stats().get("unread"), "s": round(time.perf_counter() - t0, 1)}
+            "unread": p.game_stats().get("unread"), "mb": p.game_stats().get("peak_mb"), "s": round(time.perf_counter() - t0, 1)}
 
 
 def main() -> int:
@@ -78,6 +78,7 @@ def main() -> int:
     ap.add_argument("build", help="a name in data/training/frozen-builds.json")
     ap.add_argument("runs", nargs="+", help="run folders of one game each, or patterns")
     ap.add_argument("--seat", help="one deck's seat (default: all four)")
+    ap.add_argument("--not-seat", help="leave this deck out (RogSi of r16 keeps more than 1 GB and is slow)")
     ap.add_argument("--turns", type=int, default=0, help="stop after this turn")
     ap.add_argument("--log", type=Path, help="where the children write their logs (default: a temporary folder)")
     a = ap.parse_args()
@@ -91,11 +92,11 @@ def main() -> int:
         refuse_run(Path(run).name, "frozen_check")
         for g in sorted(Path(run).glob("20*/game.json")):
             for s in json.loads(g.read_text(encoding="utf-8"))["seats"]:
-                if a.seat and not s["name"].startswith(a.seat):
+                if (a.seat and not s["name"].startswith(a.seat)) or (a.not_seat and s["name"].startswith(a.not_seat)):
                     continue
                 r = check(g.parent, s["seat"], a.build, a.turns, log)
                 res.append(r)
-                print(f"{r['game']} {r['seat']}: {r['same']} of {r['n']} the same ({r['given']} prompts, {r['s']} s)"
+                print(f"{r['game']} {r['seat']}: {r['same']} of {r['n']} the same ({r['given']} prompts, {r['s']} s, {r['mb']} MB)"
                       + (f"; not known to the build: {', '.join(r['unread'])}" if r["unread"] else "") + (f"; first: {r['first']}" if r["first"] else ""), flush=True)
     n, same = sum(r["n"] for r in res), sum(r["same"] for r in res)
     print(f"{a.build}: {len(res)} seats, {same} of {n} answers the same, {sum(r['s'] for r in res):.0f} s; child logs in {log}")

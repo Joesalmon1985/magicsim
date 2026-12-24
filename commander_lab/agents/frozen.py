@@ -191,7 +191,7 @@ class FrozenPlayer(Player):
         timer.start()
         try:
             r = self._ask("end", result=result)
-            self._stats = {**r["stats"], "unread": r["unread"]}
+            self._stats = {**r["stats"], "unread": r["unread"], "peak_mb": r.get("peak_mb")}
         finally:
             timer.cancel()
             self.close()

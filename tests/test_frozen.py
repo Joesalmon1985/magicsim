@@ -127,6 +127,7 @@ def test_the_old_pilot_plays_a_game(old):
     st = p.game_stats()
     assert st["seen"] == ["a", "b", "c", "end", "not legal", "Kinnan"]
     assert "LegalSpec.can_cancel" in st["unread"] and "DecisionRequest.seat" in st["unread"]
+    assert st["peak_mb"] is None or 5 < st["peak_mb"] < 500
     assert p.proc.poll() is not None                             # it ends with the game
     with pytest.raises(F.FrozenSeatError, match="its game is over"):
         p.decide(ask("late"))

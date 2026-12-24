@@ -18,6 +18,23 @@ def known(cls, d, unread):
     return {k: v for k, v in d.items() if k in names}
 
 
+def peak_mb():
+    """The most memory this process has been promised so far (what counts against the machine's limit), in MB; None elsewhere."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", ctypes.c_ulong), ("faults", ctypes.c_ulong), *((n, ctypes.c_size_t) for n in (
+            "peak_set", "set", "peak_paged", "paged", "peak_nonpaged", "nonpaged", "commit", "peak_commit"))]
+    c = Counters()
+    c.cb = ctypes.sizeof(c)
+    k = ctypes.WinDLL("kernel32")
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+    return round(c.peak_commit / 2**20) if k.K32GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(c), c.cb) else None
+
+
 class Seat:
     def __init__(self, root, m):
         from pathlib import Path
@@ -88,7 +105,7 @@ class Seat:
                 return None if new is None else dataclasses.asdict(new)
         elif op == "end":
             p.on_game_end(m["result"])
-            return {"stats": p.game_stats() if hasattr(p, "game_stats") else {}, "unread": sorted(self.unread)}
+            return {"stats": p.game_stats() if hasattr(p, "game_stats") else {}, "unread": sorted(self.unread), "peak_mb": peak_mb()}
         else:
             raise ValueError(f"unknown request {op!r}")
         return None
