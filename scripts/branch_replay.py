@@ -160,6 +160,19 @@ def concede_all(session: Any, names: list[str], log: Any) -> None:
 
 
 def play_one(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: int, log: Any) -> dict[str, Any]:
+    """One moment. A game that never began (no first turn: the machine was too busy for a seat to join) is set aside and begun again."""
+    from commander_lab.sim import set_aside
+
+    for left in (2, 1, 0):
+        res, out = _play(spec, run_dir, store, engine, number, log)
+        if out is None or out.turns or out.termination_reason != "start_stall" or not left:
+            return res
+        set_aside(out)
+        log(f"{spec['id']}: the game never began; once more")
+    raise AssertionError
+
+
+def _play(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: int, log: Any) -> tuple[dict[str, Any], Any]:
     from commander_lab.factory import make_player
     from commander_lab.pool import fresh_process_state
     from commander_lab.runner import new_game_id, run_game
@@ -189,7 +202,7 @@ def play_one(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, numbe
                 raise
             log(f"session start failed: {type(exc).__name__}: {exc}")
             if attempt == 2:
-                return base | {"why": f"the engine did not start: {exc}"[:400]}
+                return base | {"why": f"the engine did not start: {exc}"[:400]}, None
     slow = [n for n, ok in lowered(session).items() if not ok]
     if slow:
         log(f"WARNING: not below normal priority: {slow}")
@@ -217,7 +230,7 @@ def play_one(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, numbe
     t = branch.takeover
     if res["reached"] and t and prefix and prefix["row"] < t["seats"][prefix["seat"]]:
         res.update(reached=False, why=f"the new record differs before the takeover: {prefix}")      # an answer went out otherwise
-    return res
+    return res, out
 
 
 def _rel(p: Path) -> str:
@@ -411,6 +424,7 @@ def play_specs(specs: list[dict[str, Any]], label: str) -> list[dict[str, Any]]:
         print(line, file=log_file, flush=True)
         print(line, file=sys.stderr, flush=True)
 
+    runner.START_STALL_S = 900.0                     # on a busy machine a seat can need minutes to join
     if CODE != ROOT:
         commit = json.loads((CODE / ".export.json").read_text(encoding="utf-8"))["commit"]
         runner.app_version = lambda: f"commander-lab {runner.__version__} ({commit[:7]}, export)"

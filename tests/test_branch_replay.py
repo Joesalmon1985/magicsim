@@ -305,3 +305,15 @@ def test_a_moment_that_was_not_played_is_not_reached(tmp_path, monkeypatch):
 def test_an_older_commander_lab_still_gets_this_trees_scripted_seat():
     m = br.scripted_module()
     assert Path(m.__file__) == ROOT / "commander_lab" / "agents" / "scripted.py" and m is br.scripted_module()
+
+
+def test_a_game_that_never_began_is_begun_again(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from commander_lab import sim
+    aside, outs = [], [NS(turns=None, termination_reason="start_stall"), NS(turns=9, termination_reason="game_over")]
+    monkeypatch.setattr(sim, "set_aside", aside.append)
+    monkeypatch.setattr(br, "_play", lambda *a: ({"n": len(outs)}, outs.pop(0)))
+    assert br.play_one({"id": "a"}, None, None, None, 1, lambda m: None) == {"n": 1} and len(aside) == 1
+    outs[:] = [NS(turns=None, termination_reason="start_stall")] * 3
+    assert br.play_one({"id": "a"}, None, None, None, 1, lambda m: None) == {"n": 1} and len(aside) == 3
