@@ -2,6 +2,7 @@
 records (tests/fixtures/unpayable.json), and casts it paid for that a coarser count would refuse."""
 import copy
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -126,6 +127,72 @@ def test_no_card_is_given_up_for_a_spell_nobody_asked_for():
     undoes the cast and nothing is lost; the other cost would exile Misdirection for it."""
     row = _row("snapback")
     assert _pilot("RogSi").decide(_request(row)).params["choice"] == row["decision"]["choice"] == "1"
+
+
+def _costs(row, name="Snapback", hand=None, ours=True):
+    """``name`` put in the place of the Snapback of tr-r17 ia-seen-01 row 165 (Collector Ouphe out, no mana for {1}{U})."""
+    if not ours:
+        row["active_player"] = "BlueFarm"
+        for b in row["observation"]["board"]:
+            b["is_active"] = b.get("name") == "BlueFarm"
+    ctx = _ctx(_pilot("RogSi"), row)
+    assert ctx.view.my_turn == ours
+    c = next(c for c in ctx.choices if c.get("name") == "Snapback" or c.get("name") == name)
+    c["name"] = name
+    names = [name] + (["Ad Nauseam", "Misdirection", "The One Ring"] if hand is None else hand)
+    ctx.view.hand[:] = [replace(ctx.view.hand[0], name=n) for n in names]
+    return unpayable.costs_a_card(ctx, c)
+
+
+def test_a_spell_whose_mana_cannot_be_paid_costs_a_second_card():
+    assert "a blue card" in _costs(_row("snapback_cast"))
+    assert not unpayable.reason(_ctx(_pilot("RogSi"), _row("snapback_cast")), {"id": "p18"}), "it can be cast: the other way pays"
+
+
+def test_it_costs_none_when_mana_pays():
+    row = _row("snapback_cast")
+    _me(row)["battlefield"] += [{"id": f"p97{n}", "name": "Island", "tapped": False, "types": ["Land"], "subtypes": ["Island"],
+                                 "rules": ["{T}: Add {U}."]} for n in (1, 2)]
+    assert not _costs(row)
+
+
+@pytest.mark.parametrize("hand", [[], ["Ad Nauseam", "The One Ring"], ["Snapback"]])
+def test_the_card_it_would_exile_must_be_there(hand):
+    """Without a blue card beside it nothing is lost; a second Snapback is one."""
+    assert bool(_costs(_row("snapback_cast"), hand=hand)) == (hand == ["Snapback"])
+
+
+def test_two_blue_cards_for_commandeer():
+    assert not _costs(_row("snapback_cast"), "Commandeer")
+    assert "two blue cards" in _costs(_row("snapback_cast"), "Commandeer", ["Misdirection", "Snapback"])
+
+
+def test_force_of_negation_only_outside_our_turn():
+    assert not _costs(_row("snapback_cast"), "Force of Negation")
+    assert _costs(_row("snapback_cast"), "Force of Negation", ours=False)
+
+
+@pytest.mark.parametrize("name", ["Fierce Guardianship", "Snuff Out", "Mindbreak Trap", "Daze", "Subtlety", "Mystic Remora"])
+def test_a_spell_with_a_way_that_takes_no_card_of_the_hand(name):
+    """Free with a commander, life, a condition, a land to the hand, evoke, or no other way at all."""
+    assert not _costs(_row("snapback_cast"), name)
+
+
+def test_kinnans_extra_mana_is_of_any_type_the_source_made():
+    """Tropical Island for Simic Signet, {G}{U} and one {U} more: {1}{U}{U} (tr-r17 ia-fresh-04 row 71, paid there). Without Kinnan not."""
+    row = _row("signet")
+    c = next(c for c in row["legal"]["choices"] if c.get("name") == "Force of Negation")
+    row["active_player"] = "RogThras"
+    assert not unpayable.costs_a_card(_ctx(_pilot("Kinnan"), row), c)
+    _me(row)["battlefield"][:] = [p for p in _me(row)["battlefield"] if not p["name"].startswith("Kinnan")]
+    assert "a blue card" in unpayable.costs_a_card(_ctx(_pilot("Kinnan"), row), c)
+
+
+def test_a_source_we_cannot_read_leaves_the_second_card_unknown():
+    row = _row("snapback_cast")
+    _me(row)["battlefield"].append({"id": "p993", "name": "Phyrexian Altar", "tapped": False, "types": ["Creature"],
+                                    "rules": ["Sacrifice a creature: Add one mana of any color."]})
+    assert not _costs(row)
 
 
 def test_an_ability_is_not_paid_with_the_mana_of_what_it_taps():

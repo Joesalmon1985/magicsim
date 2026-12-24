@@ -27,6 +27,10 @@ CHEAPER = re.compile(r"spells?\b[^.]*\bless to cast|cast [^.]*(?:without paying|
 # a use from the hand that the engine offers under the same choice (Colossal Skyturtle's channel, Cloud of Faeries' cycling, Subtlety's evoke)
 FROM_HAND = re.compile(r"\b(?:channel|evoke|\w*cycling|transmute|reinforce|ninjutsu|foretell|suspend|plot)\b|(?:discard|exile) (?:this card|\{this\})", re.I)
 SPEND_AS = re.compile(r"spend mana as though it were mana of any", re.I)
+# the other way to pay that takes cards from our hand (Snapback, Misdirection, Force of Will, Force of Negation, Commandeer)
+PITCH = re.compile(r"(?P<when>if it's not your turn, )?you may (?:pay \d+ life and )?exile (?P<n>an?|two) (?P<colour>white|blue|black|red|green) cards? "
+                   r"from your hand rather than pay this spell's mana cost\.?$", re.I)
+COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 LESS = re.compile(r"abilit(?:y|ies)[^.]*\bless to activate|costs? [^.]*less to activate", re.I)
 MORE_MANA = re.compile(r"\badditional\b|three times|twice that", re.I)
 TAGS = re.compile(r"<[^>]+>")
@@ -72,6 +76,9 @@ def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] |
     legal, known, free = payment.legal_sources(ctx, card, have), {s.id for s in have}, False
     # Kinnan's extra mana from a source that casts only some spells is free of that limit
     legal += [replace(s, units=s.units[:1], spend="", extra=False) for s in have if s.spend and s.extra]
+    # and is of any type that source made, not the first only (Simic Signet's {G}{U} with one {U} more: tr-r17 ia-fresh-04 row 71)
+    legal += [replace(s, units=(u, *s.units[:i], *s.units[i + 1:]), entry=f"{s.entry}/{i}") for s in legal if s.extra
+              for i, u in enumerate(s.units) if i and u != s.units[0]]
     ouphe = resources.ouphe_out(ctx.view)
     for p in ctx.view.me.battlefield:
         rules = _rules(p)
@@ -127,7 +134,7 @@ def _ability(ctx: Any, c: dict) -> str:
 
 def reason(ctx: Any, c: dict) -> str:
     """Why this cast or ability cannot be paid, or '' (it can, or we do not know)."""
-    from . import payment, resources
+    from . import payment
     from ..generalist.core import choice_key
     sent = payment.spell_sent(ctx, {"choice": choice_key(c)})
     if sent is None:
@@ -135,10 +142,39 @@ def reason(ctx: Any, c: dict) -> str:
     if not sent[1]:
         return ""
     name, cost = sent
-    card, v = payment._card(ctx, name), ctx.view
+    card = payment._card(ctx, name)
     rules = [TAGS.sub("", str(r)).strip() for r in card.get("rules") or []]
     if not card or "*" in cost or "//" in name or any(OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r) for r in rules):
         return ""
+    return _no_mana(ctx, name, cost, card)
+
+
+def costs_a_card(ctx: Any, c: dict) -> str:
+    """Why this cast would cost us a second card: its mana cannot be paid now, and its only other way to pay exiles cards from our hand
+    that we have. '' when mana, life or nothing pays for it, when nothing does (``reason``), or when we do not know."""
+    from . import payment
+    from ..generalist.core import choice_key
+    name, cost = payment.spell_sent(ctx, {"choice": choice_key(c)}) or ("", "")
+    card = payment._card(ctx, name) if cost else {}
+    rules = [TAGS.sub("", str(r)).strip() for r in card.get("rules") or []]
+    other = [r for r in rules if OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r)]
+    way = PITCH.match(other[0]) if len(other) == 1 and "*" not in cost and "//" not in name else None
+    if not way or way["when"] and ctx.view.my_turn:
+        return ""
+    hand = [h.name for h in ctx.view.hand]
+    if name in hand:
+        hand.remove(name)
+    colour = COLOURS[way["colour"].lower()]
+    if sum(bool(re.search(r"\{[^}]*" + colour, str(payment._card(ctx, n).get("mana_cost") or ""))) for n in hand) < (2 if way["n"].lower() == "two" else 1):
+        return ""
+    no = _no_mana(ctx, name, cost, card)
+    return no and f"{no}; it would exile {way['n'].lower()} {way['colour'].lower()} card{'s' if way['n'].lower() == 'two' else ''} from our hand"
+
+
+def _no_mana(ctx: Any, name: str, cost: str, card: dict) -> str:
+    """Why the mana cost of this spell cannot be paid now, or '' (it can, or we do not know)."""
+    from . import payment, resources
+    v = ctx.view
     cost = re.sub(r"\{[WUBRG]/P\}", "", cost)                               # life pays those
     more = tax(ctx, card)
     total = resources.parse(cost).total + more
@@ -159,4 +195,4 @@ def reason(ctx: Any, c: dict) -> str:
     return f"nothing of ours can pay {cost or '{0}'}" + (f" and the {{{more}}} it costs more now" if more else "")
 
 
-__all__ = ["note_undone", "reason", "tax"]
+__all__ = ["costs_a_card", "note_undone", "reason", "tax"]
