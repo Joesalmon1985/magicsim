@@ -18,13 +18,15 @@ DIED = re.compile("^" + CARD.format("card") + " died")
 ACT = re.compile(r"^(?P<who>\S+) activates: (?P<text>.*)$")
 OUT = re.compile(r"^(?P<who>\S+) has lost the game")
 SHUFFLE = re.compile(r"^(?P<who>\S+)'s library is shuffled")
+TOPPED = re.compile(r"^(?P<who>\S+) puts a card from library to the top of their library")
 HIT = re.compile(r"^(?P<who>\S+) loses (?P<n>\d+) life at combat from " + CARD.format("card"))
 ATTACK = re.compile(r"^(?P<who>\S+) attacks (?P<at>\S+) with (?P<n>\d+)")
 NAMED = re.compile(r"(?:^|, |and )?(.+?) \[([0-9a-f]{3})\]")
 
 
-def facts(game: Path, since: int = 0) -> dict:
-    out: dict = {"cast": [], "countered": [], "activated": [], "moved": [], "died": [], "out": [], "shuffled": [], "combat": [], "attacks": [],
+def facts(game: Path, since: int = 0, until: int | None = None) -> dict:
+    """``until``: the log from there on is left out (a game that was cut off ends with everybody conceding)."""
+    out: dict = {"cast": [], "countered": [], "activated": [], "moved": [], "died": [], "out": [], "shuffled": [], "topped": [], "combat": [], "attacks": [],
                  "turn": 0, "turns": [], "winner": None, "board": {}, "life": {}, "hand": {}}
     owner: dict[str, str] = {}
     state = None
@@ -32,6 +34,8 @@ def facts(game: Path, since: int = 0) -> dict:
     with p.open(encoding="utf-8") as f:
         for line in f:
             r = json.loads(line)
+            if until is not None and (r.get("seq") or 0) >= until:
+                break
             state = r.get("state") or state
             kind, seq = r.get("type"), r.get("seq") or 0
             if kind == "turn_change":
@@ -64,6 +68,8 @@ def facts(game: Path, since: int = 0) -> dict:
                 out["out"].append({"seq": seq, "turn": t, "who": x["who"]})
             elif x := SHUFFLE.match(m):
                 out["shuffled"].append({"seq": seq, "turn": t, "who": x["who"]})
+            elif x := TOPPED.match(m):
+                out["topped"].append({"seq": seq, "turn": t, "who": x["who"]})
             elif x := HIT.match(m):
                 out["combat"].append({"seq": seq, "turn": t, "who": x["who"], "n": int(x["n"]), "card": x["card"]})
             elif x := ATTACK.match(m):
@@ -130,6 +136,22 @@ def failed(f: dict, want: dict) -> list[str]:
                 who, _, at = x.partition(" -> ")
                 if any(a["who"] == who and a["at"] == at for a in f["attacks"]) == neg:
                     bad.append(f"{who} did {'' if neg else 'not '}attack {at}")
+        elif base == "any_of":                   # one of these groups of wishes holds
+            each = [failed(f, w) for w in v]
+            if any(not x for x in each) == neg:
+                bad.append("any of them" if neg else " / ".join("; ".join(x) for x in each))
+        elif base == "topped":
+            bad += [f"{who} put {'a' if neg else 'no'} card on top of the library" for who in v if any(x["who"] == who for x in f["topped"]) == neg]
+        elif base == "top_kept":                 # after a card was put on top of the library no shuffle until the seat's next turn
+            for who in v:
+                last = max([x["seq"] for x in f["topped"] if x["who"] == who], default=None)
+                if last is None:
+                    bad.append(f"{who} put no card on top of the library")
+                    continue
+                turn = min([q for q, _n, a in f["turns"] if q > last and a == who], default=float("inf"))
+                lost = any(last < x["seq"] < turn for x in f["shuffled"] if x["who"] == who)
+                if lost != neg:
+                    bad.append(f"{who} {'shuffled' if lost else 'did not shuffle'} its library after a card was put on top")
         elif base == "alive":
             for who in v:
                 if (who not in [o["who"] for o in f["out"]] and f["winner"] in (None, who)) == neg:
@@ -142,20 +164,20 @@ def failed(f: dict, want: dict) -> list[str]:
                 bad.append(f"{f['winner']} won")
         elif word == "life_min":
             bad += [f"{who} at {f['life'].get(who)} life, under {n}" for who, n in v.items() if (f["life"].get(who) or 0) < n]
-        elif word == "times_max":                # {"Card" or "Seat: Card": n} casts and activations
+        elif word in ("times_max", "times_min"):  # {"Card" or "Seat: Card": n} casts and activations
             for x, n in v.items():
                 who, card = _pairs(x)[0]
                 k = len(among(f["cast"], who, card)) + len(among(f["activated"], who, card))
-                if k > n:
-                    bad.append(f"{card} used {k} times, more than {n}")
+                if k > n if word == "times_max" else k < n:
+                    bad.append(f"{card} used {k} times, {'more' if word == 'times_max' else 'fewer'} than {n}")
         else:
             raise ValueError(f"unknown word in [result]: {word}")
     return bad
 
 
-def verdict(game: Path, sc: dict, since: int = 0) -> tuple[str, str]:
+def verdict(game: Path, sc: dict, since: int = 0, until: int | None = None) -> tuple[str, str]:
     """(PASS | FAIL | NOT RUN, why): `needs` first (did the situation come about at all?), then `result`."""
-    f = facts(game, since)
+    f = facts(game, since, until)
     missing = failed(f, sc.get("needs") or {})
     if missing:
         return "NOT RUN", f"the situation did not come about: {'; '.join(missing)}"

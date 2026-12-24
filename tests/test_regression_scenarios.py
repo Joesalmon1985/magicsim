@@ -115,6 +115,21 @@ def test_what_happened_is_read_from_the_log(tmp_path):
         F.failed(f, {"winner": "RogSi"})
 
 
+def test_a_card_put_on_top_and_shuffled_away():
+    turns = [(1, 5, "BlueFarm"), (9, 6, "RogSi"), (20, 9, "BlueFarm")]
+    f = {"topped": [{"seq": 3, "who": "BlueFarm"}], "turns": turns, "shuffled": [{"seq": 5, "who": "RogSi"}, {"seq": 22, "who": "BlueFarm"}]}
+    assert F.failed(f, {"topped": ["BlueFarm"], "top_kept": ["BlueFarm"]}) == []
+    f["shuffled"].append({"seq": 8, "who": "BlueFarm"})
+    assert F.failed(f, {"top_kept": ["BlueFarm"]}) and not F.failed(f, {"not_top_kept": ["BlueFarm"]})
+    assert F.failed(f, {"top_kept": ["RogSi"]})                                   # no card on top: nothing was kept
+    assert not F.failed(f, {"any_of": [{"topped": ["RogSi"]}, {"topped": ["BlueFarm"]}]}) and F.failed(f, {"any_of": [{"topped": ["RogSi"]}]})
+
+
+def test_the_end_of_a_game_that_was_cut_off_does_not_count(tmp_path):
+    f = F.facts(_game(tmp_path), until=7)
+    assert f["winner"] is None and F.failed(f, {"alive": ["Kinnan", "RogSi"]}) == []
+
+
 def test_a_situation_that_did_not_come_about_is_not_run(tmp_path):
     game = _game(tmp_path)
     assert F.verdict(game, {"needs": {"attacked": ["RogSi -> BlueFarm"]}, "result": {"won": "RogSi"}})[0] == "NOT RUN"

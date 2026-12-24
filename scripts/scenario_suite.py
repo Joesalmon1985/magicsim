@@ -231,7 +231,7 @@ def run_branches(cases: list[dict], label: str, shards: int, port: int = PORT_BA
         if not r["reached"]:
             out[c["id"]] = ("NOT RUN", r.get("why") or "the moment was not reached")
         else:
-            result, why = verdict(ROOT / "runs" / r["game"], c, r["takeover"]["seq"])
+            result, why = verdict(ROOT / "runs" / r["game"], c, r["takeover"]["seq"], (r.get("stopped") or {}).get("seq"))
             out[c["id"]] = (result, f"{why} ({r['game']})")
     return out
 

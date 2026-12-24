@@ -67,13 +67,14 @@ these is a `branch`.
 
 ## `branch`: a recorded game played again up to a moment
 
-`branch = { round = "tr-r16", cell = "ia-seen-03", seat = 3, row = 1067, turns = 2 }`, played by `scripts/branch_replay.py`, with `change` (the answer given
-to that prompt instead) and `keep` (seats that go on giving their recorded answers). It is judged by `[result]`, on what happened after that moment. A
+`branch = { round = "tr-r16", cell = "ia-seen-03", seat = 3, row = 1067, turns = 0 }`, played by `scripts/branch_replay.py`: `turns` counts players' turns after the
+one it takes over in (0: the rest of that turn), `change` is the answer given to that prompt instead, and with `new` only these seats play with today's pilot
+while the others give their recorded answers for as long as their prompts are the recorded ones. It is judged by `[result]`, on what happened after that moment. A
 moment that is not reached is NOT RUN.
 
 ### `[result]`: what happened, read from the engine's log
 
-A card is `"Card"` or `"Seat: Card"`. Any word but `life_min` and `times_max` may be turned round with `not_`.
+A card is `"Card"` or `"Seat: Card"`. Any word but `life_min`, `times_max` and `times_min` may be turned round with `not_`.
 
 | word | true when |
 |---|---|
@@ -86,7 +87,9 @@ A card is `"Card"` or `"Seat: Card"`. Any word but `life_min` and `times_max` ma
 | `on_battlefield`, `in_hand` | at the end |
 | `had` | each came to the hand and is there, or was cast |
 | `life_min` | `{Hashaton = 1}` |
-| `times_max` | `{"Kinnan, Bonder Prodigy" = 3}`, casts and activations |
+| `times_max`, `times_min` | `{"Kinnan, Bonder Prodigy" = 3}`, casts and activations |
+| `topped`, `top_kept` | each of these seats put a card on top of its library; and did not shuffle it from then to its next turn |
+| `any_of` | `[{..}, {..}]`: one of these groups holds |
 
 ## Results
 
