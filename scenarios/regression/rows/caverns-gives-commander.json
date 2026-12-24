@@ -1,6 +1,7 @@
 {"build": "commander-lab 0.1.0 (850a5c8)",
 "mode": "gf",
 "run": "tr-r16-gf-fresh-03",
+"game_seed": 1174458714,
 "seat": 0,
 "seats": [{"name": "RogThras", "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}, {"name": "Hashaton", "commander": "Hashaton, Scarab's Fist"}, {"name": "BlueFarm", "commander": "Kraum, Ludevic's Opus + Tymna the Weaver"}, {"name": "RogSi", "commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"}],
 "cards": [

@@ -1,6 +1,7 @@
 {"build": "commander-lab 0.1.0 (f0cea1b)",
 "mode": "ia",
 "run": "tr-r17-ia-fresh-06",
+"game_seed": 584226364,
 "seat": 0,
 "seats": [{"name": "RogThras", "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}, {"name": "Sisay", "commander": "Sisay, Weatherlight Captain"}, {"name": "RogSi", "commander": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"}, {"name": "Hashaton", "commander": "Hashaton, Scarab's Fist"}],
 "cards": [

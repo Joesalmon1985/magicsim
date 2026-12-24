@@ -173,3 +173,24 @@ def test_rows_run_in_small_processes_of_one_deck():
     cases = [{"id": f"{d}{i}", "deck": d} for i in range(15) for d in ("sisay", "kinnan")]
     b = S.batches(cases)
     assert [len(x) for x in b] == [12, 3, 12, 3] and all(len({c["deck"] for c in x}) == 1 for x in b) and sorted(c["id"] for x in b for c in x) == sorted(c["id"] for c in cases)
+
+
+def test_no_held_out_deal_and_no_persons_game_becomes_a_scenario(tmp_path):
+    from commander_lab.held_out import HeldOut, refuse, refuse_run, register, tournament_deals
+    seat = tmp_path / "decisions" / "seat0.jsonl"
+    seat.parent.mkdir()
+    seat.write_text("not to be read", encoding="utf-8")
+    meta = {"run_id": "tr-r99-ia-fresh-01", "game_seed": tournament_deals(1762)[7], "app_version": "x", "seats": []}
+    (tmp_path / "game.json").write_text(json.dumps(meta), encoding="utf-8")
+    if any(1762 in r.seeds and not r.spent for r in register()):
+        with pytest.raises(HeldOut):
+            R.take(tmp_path, 0, [1])
+    human = tmp_path / "human-1" / "game"                     # refused by its name alone: there is no game.json to open
+    with pytest.raises(HeldOut):
+        R.take(human, 0, [1])
+    for p in sorted((S.LIB / "rows").glob("*.json")):          # and what is in the library already
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        refuse([doc["game_seed"]], p.name)
+        refuse_run(doc["run"], p.name)
+    for c in S.library():
+        refuse_run(c["source"]["round"], c["id"])

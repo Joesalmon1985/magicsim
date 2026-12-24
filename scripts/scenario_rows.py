@@ -29,8 +29,19 @@ OWN = ("id", "tapped", "summoning_sick")        # what two copies of one card di
 
 # ---- the file ------------------------------------------------------------------------------------------------------------------
 
+def may_become_a_scenario(game: Path) -> dict:
+    """The game's game.json. A person's reserved game is refused before anything of it is opened, a tournament's deal before its prompts are."""
+    from commander_lab.held_out import refuse, refuse_run
+    for part in Path(game).resolve().parts:
+        refuse_run(part, "a scenario")
+    meta = json.loads((Path(game) / "game.json").read_text(encoding="utf-8"))
+    refuse_run(str(meta["run_id"]), "a scenario")
+    refuse([meta["game_seed"]], "a scenario")
+    return meta
+
+
 def take(game: Path, seat: int, rows: list[int]) -> dict:
-    meta = json.loads((game / "game.json").read_text(encoding="utf-8"))
+    meta = may_become_a_scenario(game)
     cards: list[dict] = []
     seen: dict[str, int] = {}
 
@@ -57,7 +68,7 @@ def take(game: Path, seat: int, rows: list[int]) -> dict:
                             p[z] = [pack(c) for c in p[z]]
                 prompts[str(n)] = r
     assert len(prompts) == len(set(rows)), f"rows {sorted(set(map(str, rows)) - set(prompts))} not in the record"
-    return {"build": meta["app_version"], "mode": "gf" if "-gf-" in meta["run_id"] else "ia", "run": meta["run_id"], "seat": seat,
+    return {"build": meta["app_version"], "mode": "gf" if "-gf-" in meta["run_id"] else "ia", "run": meta["run_id"], "game_seed": meta["game_seed"], "seat": seat,
             "seats": [{"name": s["name"], "commander": s.get("commander")} for s in meta["seats"]], "cards": cards, "prompts": prompts}
 
 

@@ -1,6 +1,7 @@
 {"build": "commander-lab 0.1.0 (363928f)",
 "mode": "ia",
 "run": "tr-r18-ia-seen-01",
+"game_seed": 1127019980,
 "seat": 2,
 "seats": [{"name": "BlueFarm", "commander": "Kraum, Ludevic's Opus + Tymna the Weaver"}, {"name": "Kinnan", "commander": "Kinnan, Bonder Prodigy"}, {"name": "Hashaton", "commander": "Hashaton, Scarab's Fist"}, {"name": "RogThras", "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}],
 "cards": [

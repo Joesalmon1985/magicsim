@@ -1,6 +1,7 @@
 {"build": "commander-lab 0.1.0 (762fc89)",
 "mode": "ia",
 "run": "tr-r16-ia-seen-02",
+"game_seed": 742656080,
 "seat": 2,
 "seats": [{"name": "Sisay", "commander": "Sisay, Weatherlight Captain"}, {"name": "RogThras", "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}, {"name": "Hashaton", "commander": "Hashaton, Scarab's Fist"}, {"name": "BlueFarm", "commander": "Kraum, Ludevic's Opus + Tymna the Weaver"}],
 "cards": [

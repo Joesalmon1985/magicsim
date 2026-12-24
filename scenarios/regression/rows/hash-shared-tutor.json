@@ -1,6 +1,7 @@
 {"build": "commander-lab 0.1.0 (f0cea1b)",
 "mode": "gf",
 "run": "tr-r17-gf-seen-06",
+"game_seed": 687695380,
 "seat": 0,
 "seats": [{"name": "Hashaton", "commander": "Hashaton, Scarab's Fist"}, {"name": "RogThras", "commander": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}, {"name": "Kinnan", "commander": "Kinnan, Bonder Prodigy"}, {"name": "Sisay", "commander": "Sisay, Weatherlight Captain"}],
 "cards": [

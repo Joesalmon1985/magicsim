@@ -1,6 +1,7 @@
 {"build": "commander-lab 0.1.0 (f0cea1b)",
 "mode": "ia",
 "run": "tr-r17-ia-fresh-03",
+"game_seed": 59060888,
 "seat": 2,
 "seats": [{"name": "Kinnan", "commander": "Kinnan, Bonder Prodigy"}, {"name": "Hashaton", "commander": "Hashaton, Scarab's Fist"}, {"name": "BlueFarm", "commander": "Kraum, Ludevic's Opus + Tymna the Weaver"}, {"name": "Sisay", "commander": "Sisay, Weatherlight Captain"}],
 "cards": [
