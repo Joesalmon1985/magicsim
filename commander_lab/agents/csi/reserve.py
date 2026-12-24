@@ -75,4 +75,24 @@ def takes(player: Any, ctx: Any, choice: Any, plan: str | None = None) -> Taken 
     return None
 
 
-__all__ = ["Taken", "takes"]
+def ability_payment(ctx: Any, choice: str, s: Any, a: Any) -> list:
+    """[(source, colour)]: how the card model pays the mana of an ability that a line of ours begins with. What the line does next was found
+    on the mana this payment leaves, whatever card it is spent on, one still to be searched for included (tr-r17 gf-fresh-05 row 37:
+    Wishclaw Talisman for Culling the Weak, and the engine paid the {1} with Blood Crypt, the only black source, beside an untapped Sol
+    Ring). [] where the ability costs no mana or the model left something else."""
+    from . import payment
+    from .model import apply, parse, pay
+    c = _offered(ctx, choice)
+    texts = [str(t) for t in (c or {}).get("playable_abilities") or [] if ":" in str(t)]
+    cost = payment.symbols(texts[0]) if len(texts) == 1 else ""
+    k = payment.parse_cost(cost)
+    if not k.total or k.x or k.phyrexian:
+        return []
+    trace: list = []
+    paid, after = pay(s, parse(cost), trace=trace), apply(s, a, ctx.catalogue)
+    if paid is None or after is None or sorted(x.name for x in paid.sources) != sorted(x.name for x in after.sources):
+        return []
+    return trace
+
+
+__all__ = ["Taken", "ability_payment", "takes"]

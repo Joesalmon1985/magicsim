@@ -1060,7 +1060,7 @@ class CsiPlayer(CompetitivePlayer):
                 plan.log.append(f"the library is empty: {a.card} would draw from it")
                 return None, self._plan_abandon(f"the library is empty: {a.card} would draw from it")
             key = choice_key(mv.choice)
-            if a.kind in ("cast", "escape", "flashback"):
+            if a.kind in ("cast", "escape", "flashback", "activate"):
                 _note_payment(ctx, key, s, a)          # the step's own payment, from the model's allocation
             pend = ctx.memory.__dict__.setdefault("csi_pending", {})
             pend.pop(a.card, None)                     # this step's target, not one an earlier look at the turn wanted

@@ -11,6 +11,8 @@ from tests.rogsi_rows import ROOT
 
 PIECES = json.loads((ROOT / "tests/fixtures/own-pieces.json").read_text(encoding="utf-8"))
 
+ROWS = json.loads((ROOT / "tests/fixtures/reserve.json").read_text(encoding="utf-8"))
+
 
 def asked(monkeypatch, row, change=lambda row: None):
     """(the pilot, the context its answer to this row was chosen in)."""
@@ -68,3 +70,28 @@ def test_a_rule_that_breaks_costs_no_decision(monkeypatch):
     monkeypatch.setattr(reserve, "ASKED", (broken, *reserve.ASKED))
     assert reserve.takes(a, ctx, key(ctx, "Force of Will")).need == "card"
     assert any("reserve_error:broken" in k for k in ctx.memory.unsupported)
+
+
+# ---- the payment of a line's first step ------------------------------------------------------------------------------------
+def paid(row, params):
+    names = {str(x["id"]): x["name"] for x in rogsi_rows.me(row)["battlefield"]}
+    return [names[e.partition(":")[0]] for e in params["mana_plan"].split(",")]
+
+
+def test_an_ability_is_paid_with_what_the_line_does_not_need():
+    """tr-r16 ia-seen-05 row 248: Wishclaw Talisman for Culling the Weak. Left to the engine, Command Tower paid the {1} with Sol Ring
+    beside it, and the win it was found for had no black mana."""
+    row = copy.deepcopy(ROWS["wishclaw"])
+    d = rogsi_rows.decide(rogsi_rows.agent(row), row)
+    assert paid(row, d.params) == ["Sol Ring"]
+
+
+@pytest.mark.parametrize("text", ["{T}, Remove a wish counter from {this}: Search", "{X}, {T}: Search", "Search your library"])
+def test_an_ability_without_a_plain_mana_cost_gets_no_payment(monkeypatch, text):
+    from commander_lab.agents.csi.model import Act
+    a, ctx = asked(monkeypatch, ROWS["wishclaw"])
+    c = next(c for c in ctx.choices if c["name"] == "Wishclaw Talisman")
+    act = Act("activate", "Wishclaw Talisman", "Culling the Weak")
+    assert [n for n, _c in reserve.ability_payment(ctx, choice_key(c), ctx.csi.state, act)] == ["Sol Ring"]
+    c["playable_abilities"] = [text]
+    assert reserve.ability_payment(ctx, choice_key(c), ctx.csi.state, act) == []

@@ -4211,6 +4211,11 @@ def payment_prompt(ctx: Context) -> tuple:
 def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
     """The model's payment for a cast in a verified win, for the player's mana plan (csi-dev40a g36: the engine's
     auto-pay spent Watery Grave, the last {B}, on Thassa's Oracle, and Demonic Consultation could not follow)."""
+    if a.kind == "activate":
+        from . import reserve
+        if trace := reserve.ability_payment(ctx, choice, s, a):
+            _book_payment(ctx, choice, trace)
+        return
     if a.kind not in ("cast", "escape", "flashback") or ("free" in a.extra and a.card != "Beseech the Mirror"):
         # Beseech's 'free' is its bargain (the find is cast free), not Beseech itself: it is paid, and the bargain
         # sacrifices the mana artifact the model spent (bench b1 beseech-l1-oracle: the engine paid with Watery
