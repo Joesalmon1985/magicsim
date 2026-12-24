@@ -71,6 +71,7 @@ class Seat:
 # ---------------------------------------------------------------- the metrics
 
 SURE, MAYBE = "confirmed", "suspected"
+SEARCH_SAYS = re.compile(r"\[csi\] verified win \(")                      # the search's own words, for a win played without a recorded plan
 MODEL_FAULT = re.compile(r"payment or engine refused|not offered|does not offer|no longer pay|no longer carries|did not arrive|library is empty", re.I)
 ON_ODDS = re.compile(r"ad_nauseam|\d+%|risk", re.I)                    # a win this turn that rests on the cards still to be drawn
 PLAYED = ("cast", "activate", "land")
@@ -82,6 +83,7 @@ HAND_SIZE = re.compile(r"^(\S+) discards down to (\d+) hand cards")
 GONE = re.compile(r"^\S+ (?:moves|puts) " + scorecard.OBJ + r" from battlefield .*\(source: " + scorecard.OBJ + r"\)")
 LIFE = self_losses.LIFE
 MEANT = re.compile(r"\b(?:to bounce|to destroy|to exile|remove|answer|counter|removal .+? on) (.+?)(?: \((?:public|value)| now\b| with )")
+BOOKKEEPING = re.compile(r"\[staple\] value of the specialists[^;]*; ")      # a note on which module speaks, no reason
 COST = re.compile(r"\bblue cards?\b|to sacrifice|to exile|to discard|from your hand", re.I)
 
 
@@ -168,6 +170,8 @@ class Game:
                 why = str(plan.get("objective"))
             elif line and line.get("why") is not None and not re.match(r"a set-up|a look", str(line["why"])) and not str(line.get("event") or "").startswith("committed set-up"):
                 why = "committed win: " + str(line.get("why"))[:80]
+            elif SEARCH_SAYS.search(r["why"]):
+                why = r["why"][:200]
             sure = MAYBE if why is None or ON_ODDS.search(why) else SURE
             if why is None:
                 if not kept_promises.promised(r["why"]):
@@ -200,8 +204,9 @@ class Game:
             maybe = min((t for t, v in found.items() if v[0] == MAYBE and (sure is None or t < sure)), default=None)
             for t, mark in ((sure, SURE), (maybe, MAYBE)):
                 if t is not None:
+                    more = dict(rounds=sorted(t for t, v in found.items() if v[2] != "it won")) if metric == "win_available" else {}
                     self.add(name, metric, t, [found[t][1]], mark, "earliest", f"own turn {self.own_turn(name, t)}; {words(found[t])}"[:300],
-                             own_turn=self.own_turn(name, t))
+                             own_turn=self.own_turn(name, t), **more)
 
     # ---- what became of the attempts
     def attempted(self, name, known) -> None:
@@ -253,6 +258,13 @@ class Game:
         steps = [str(x) for r in rows for p in (r["turn_plan"], r["committed"]) if p for x in (p.get("steps") if isinstance(p.get("steps"), list) else
                                                                                              p.get("route")) or ()]
         end = ends[0][0] if ends else None
+        plans: list = []                                                     # [objective, first row, last row] of each verified plan, in order
+        for r in rows:
+            p = r["turn_plan"] or {}
+            if p.get("kind") == "victory" and not ON_ODDS.search(str(p.get("objective"))):
+                if not plans or plans[-1][0] != p.get("objective"):
+                    plans.append([p.get("objective"), r["i"] + 1, r["i"] + 1])
+                plans[-1][2] = r["i"] + 1
         off = next((r for r in rows if (end is None or r["i"] + 1 < end) and steps and (
             r["kind"] == "GAME_SELECT" and r["picked"] and r["picked"].get("action") in PLAYED and not any(str(r["picked"].get("name")) in x for x in steps)
             or r["kind"] == "GAME_ASK" and r["choice"] == "yes" and re.search(r"\bpay \{", r["message"], re.I))), None)
@@ -262,6 +274,10 @@ class Game:
         at = [a["row"], end, off and off["i"] + 1]
         if did:
             self.add(name, "win_abandoned", a["round"], at, MAYBE, "after an opposing answer", f"{did}; {why}"[:300])
+        elif len(plans) > 1:                                                 # verified, begun, and left for another line
+            self.add(name, "win_abandoned", a["round"], [plans[0][1], plans[1][1]], SURE, "left for another line", f"{plans[0][0]}, then {plans[1][0]}"[:300])
+            if ends and MODEL_FAULT.search(why):
+                self.add(name, "win_misverified", a["round"], [plans[-1][1], end], SURE, "the line did not go through", f"{plans[-1][0]}; {why}"[:300])
         elif spent and known and known[0] == SURE:
             self.add(name, "win_misverified", a["round"], [a["row"], spent], SURE, "all steps taken, no win", known[3][:300])
         elif ends and MODEL_FAULT.search(why) and off is None:
@@ -356,7 +372,7 @@ class Game:
             mode = next((q for q in asked if q["message"].startswith("Choose mode") and q["picked"]), None)
             if aim and r["picked"]["action"] == "activate":
                 self.count(name, "wrong_target_or_mode")
-            first = r["why"].split("; [")[0]                                 # the reason that led
+            first = BOOKKEEPING.sub("", r["why"]).split("; [")[0]             # the reason that led
             text = str(mode["picked"].get("description")) if mode else ""
             if mode and re.search(r"\bcounter", first, re.I) and not re.search(r"\bcounter", text, re.I) and re.search(r"\bcounter", " ".join(
                     str(o[1]) for o in mode["offered"]), re.I):
@@ -569,7 +585,7 @@ METRICS = {
     "payment_failed": ("Casts and activations begun and undone by the engine for want of a payment.", "own casts and activations", "always", "never", "-"),
     "wrong_target_or_mode": ("Targets and modes that contradict the seat's own reason or cannot work.", "own casts and activations with a target",
                              "own spell countered, an uncounterable spell countered, or target or mode against the leading reason", "never",
-                             "a poor target that fits a poor reason; a choice where two advisers disagree counts even if the second was wiser"),
+                             "a poor target that fits a poor reason; a second or third target of one spell; a choice where two advisers disagree counts even if the second was wiser"),
     "wasted_action": ("Actions that could do nothing: equipped again, tutored card shuffled away, cast into a permanent that counters it, a ritual that paid for nothing.",
                       "own casts and activations", "the log or the board shows it", "a scaling spell for X = 0", "actions of small value, clones, imprints, wipes without a plan"),
     "resources": ("Own turns in which mana was lost or cards were discarded to hand size.", "own turns", "mana left the pool unspent, or a discard to hand size",
@@ -581,7 +597,8 @@ EARLIEST = ("win_available", "win_recognised", "win_attempted")
 GOOD = {"protection": ("taken",), "disruption": ("taken",), "recovery": ("won later", "tried again")}      # the results that count as n
 ROWS = (("win available, earliest", "win_available", None), ("win recognised, earliest", "win_recognised", None), ("win attempted, earliest", "win_attempted", None),
         ("attempts that won", "win_done", None), ("attempts stopped by others", "win_disrupted", None), ("wins left unfinished", "win_abandoned", None),
-        ("wins not tried", "win_missed", None), ("wins wrongly verified", "win_misverified", None), ("attempts protected", "attempt_protected", None),
+        ("wins not tried, by the audit", "win_missed", None),
+        ("earlier wins lost, by the reviewers", "win_missed", "reviewed"), ("wins wrongly verified", "win_misverified", None), ("attempts protected", "attempt_protected", None),
         ("protection taken", "protection", "taken"), ("protection missed", "protection", "missed"),
         ("answers that stopped a win", "disruption", "taken"), ("answers used in vain", "disruption", "used"), ("answers missed", "disruption", "missed"),
         ("came back after a stop", "recovery", None), ("unforced losses", "unforced_loss", None), ("payments failed", "payment_failed", None),
@@ -589,9 +606,18 @@ ROWS = (("win available, earliest", "win_available", None), ("win recognised, ea
         ("another finish", "alternative_win", None))
 
 
-def tally(games: list[dict]) -> dict:
+def reviews(folder) -> list[dict] | None:
+    """The certain answers of the reviewers to "could it have won sooner?" (verdicts/findings-*.jsonl); None when nobody has reviewed the round.
+    A line that only says a fix worked is none."""
+    files = sorted(folder.glob("findings-*.jsonl"))
+    lines = [json.loads(x) for f in files for x in f.read_text(encoding="utf-8").splitlines() if x.strip()]
+    return [x for x in lines if x.get("question") == 1 and x.get("sure") == "certain" and x.get("failure") and not x.get("works")] if files else None
+
+
+def tally(games: list[dict], reviewed: list[dict] | None = None) -> dict:
     """mode -> deck -> metric -> {n, of, confirmed, suspected}; n is the confirmed ones, the suspected are never in it. Metrics with several results
-    have them under `results`, the three earliest moments their median own turn and round."""
+    have them under `results`, the three earliest moments their median own turn and round. win_missed has `reviewed`: the seats and rounds in
+    which a reviewer names a play that costs an earlier win, and those of them in which the audit saw a win."""
     out: dict = {}
     for mode in sorted({g["mode"] for g in games}):
         mine = [g for g in games if g["mode"] == mode]
@@ -613,6 +639,11 @@ def tally(games: list[dict]) -> dict:
                     fig["results"] = {r: {k: sum(x["result"] == r and x["sure"] == k for x in its) for k in (SURE, MAYBE)} for r in sorted({x["result"] for x in its})}
                 if metric in EARLIEST and n:
                     fig |= {f"median_{k}": statistics.median(x[k] for x in good if x["sure"] == SURE) for k in ("own_turn", "turn")}
+                if metric == "win_missed" and reviewed is not None:
+                    cells = {g["cell"] for g in mine}
+                    told = {(x["cell"], x["seat"], x["turn"]) for x in reviewed if x["deck"] == deck and x["cell"] in cells}
+                    seen = {(x["cell"], x["seat"], t) for x in found if x["metric"] == "win_available" for t in x.get("rounds", ())}
+                    fig["reviewed"] = dict(n=len(told), seen=len(told & seen))
                 out.setdefault(mode, {}).setdefault(deck, {})[metric] = fig
     return out
 
@@ -620,6 +651,9 @@ def tally(games: list[dict]) -> dict:
 def cell(fig: dict | None, result: str | None) -> str:
     if fig is None:
         return "-"
+    if result == "reviewed":
+        got = fig.get("reviewed")
+        return "not reviewed" if got is None else f"{got['n']}, the audit saw {got['seen']}"
     got = fig if result is None else (fig.get("results") or {}).get(result) or {SURE: 0, MAYBE: 0}
     text = f"{got[SURE]} of {fig['of']}" if fig["of"] else "0 of 0"
     return text + (f", round {fig['median_turn']:g}" if "median_turn" in fig else "") + (f" (+{got[MAYBE]}?)" if got[MAYBE] else "")
@@ -627,7 +661,8 @@ def cell(fig: dict | None, result: str | None) -> str:
 
 def markdown(mode: str, decks: dict) -> list[str]:
     """One table: decks as columns, `n of N` with the suspected ones beside it."""
-    out = ["### Decision quality", "", "`n of N` counts what is proved; `(+n?)` is only suspected and never added. A round is the median.", "",
+    out = ["### Decision quality", "", "`n of N` counts what is proved; `(+n?)` is only suspected and never added. A round is the median.",
+           "The audit knows only some lines, so its wins not tried are a floor: read them with the reviewers' line below (rounds in which a play cost an earlier win, called certain).", "",
            "| | " + " | ".join(decks) + " |", "|---|" + "---|" * len(decks)]
     return out + [f"| {label} | " + " | ".join(cell(d.get(metric), result) for d in decks.values()) + " |" for label, metric, result in ROWS
                   if mode == "ia" or metric not in NEEDS_OPPONENTS] + [""]

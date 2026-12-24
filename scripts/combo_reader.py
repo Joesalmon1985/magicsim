@@ -101,7 +101,7 @@ def from_row(d):
         elif b["life"] > 0: seats.append(s)
     step = d.get("step") or ""
     return me, seats, dict(mine=d["active_player"] == d["player"], active=d["active_player"], phase={"PRECOMBAT_MAIN": "main1"}.get(step, step.lower()),
-                           land_drop=not d["observation"].get("land_drops_used"), round=d.get("turn", 0))
+                           land_drop=not d["observation"].get("land_drops_used"), round=d.get("turn", 0), **({"cast": d["own_spells"]} if d.get("own_spells") else {}))
 
 
 SG = "The Unbeatable Squirrel Girl"
@@ -158,13 +158,16 @@ def sg_runs(s, y, extra=0):
     return 1
 
 
+DIAMOND_TUTORS = ("Demonic Tutor", "Diabolic Intent")      # to hand, known, and no other way to get three mana for what they find
+
+
 def petal_loop(s):
     """1 when Lotus Petal and Brain Freeze under Breach mill the library, simulated from the mana available now."""
     zone = [p["name"] for p in s.bf] + s.hand + s.gy
     if "Lotus Petal" not in zone: return 0
     ready = "Lotus Petal" in s.hand or s.has("Lotus Petal")
     m = len(s.pay_units) - (1 if s.has("Lotus Petal") else 0)
-    g = len([c for c in s.gy if c not in ("Brain Freeze", "Lotus Petal", "Thassa's Oracle")]) + sum("-> " in x for x in s.line) + s.extra_gy; lib = s.library; storm = s.spells
+    g = len([c for c in s.gy if c not in ("Brain Freeze", "Lotus Petal", "Thassa's Oracle")]) + sum("-> " in x for x in s.line) + s.extra_gy; lib = s.library; storm = s.spells + s.turn.get("cast", 0)
     fz_hand = "Brain Freeze" in s.hand
     for _ in range(60):
         if lib <= 0: return 1
@@ -179,6 +182,18 @@ def petal_loop(s):
         fz_hand = False; m -= 2; storm += 1
         mill = min(lib, 3 * storm); lib -= mill; g += mill
     return 0
+
+
+def freeze_empties(s):
+    """1 when one Brain Freeze under Breach mills all that is left of our library, and Thassa's Oracle can then be cast from the hand or by
+    escape. Its copies: one for each spell of ours this turn (turn["cast"], and those of the line). The mana is the rule's."""
+    if not s.library or 3 * (1 + s.spells + s.turn.get("cast", 0)) < s.library: return 0
+    g = len([c for c in s.gy if c not in ("Brain Freeze", "Thassa's Oracle")])
+    if "Brain Freeze" not in s.hand:
+        if g < 3: return 0
+        g -= 3
+    milled = s.library - ("Thassa's Oracle" not in s.gy + s.hand)
+    return int("Thassa's Oracle" in s.hand or g + milled >= 3)
 
 
 class S:
@@ -388,6 +403,20 @@ class S:
         s.pay_units = sorted(s.pay_units, key=lambda u: (u != "C", u == "*", len(u)))[n:]
         return True
 
+    def under_the_diamond(s):
+        """After a tutor for Underworld Breach: the state in which Lion's Eye Diamond was cracked with the tutor on the stack. The rest of the
+        hand is in the graveyard before Breach comes to hand, and {R}{R}{R} waits for it. None without the Diamond."""
+        if "no_artifact_abilities" in s.tags: return None
+        u, led = s.clone(), "Lion's Eye Diamond"
+        if not u.has(led) and not (led in u.hand and u.may_cast(led) and u.cast(led)): return None
+        k = next(i for i, p in enumerate(u.bf) if p["name"] == led)
+        if u.bf[k].get("tapped"): return None
+        del u.bf[k]
+        u.gy += [c for c in u.hand if c != "Underworld Breach"] + [led]
+        u.hand = ["Underworld Breach"]
+        u.pay_units += ["R"] * 3
+        return u
+
     # ---- atoms
     def cast(s, n):
         """Put n into play from hand or command zone, paying for it."""
@@ -462,7 +491,7 @@ class S:
         if name == "fodder":
             skip = {"Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Underworld Breach"}
             n = sum(c not in skip for c in s.gy + s.hand) + s.extra_gy
-            return n - (3 if "Lion's Eye Diamond" in s.gy else 0)
+            return n - s.ritual_gy - (3 if "Lion's Eye Diamond" in s.gy else 0)      # a ritual spent for mana is still in s.hand
         if name == "blue_devotion": return 2 + sum(s.cards.get(p["name"], {}).get("cost", "").count("{U}") for p in s.bf)
         if name == "loop_artifact":
             zone = [p["name"] for p in s.bf] + s.hand + s.gy
@@ -474,6 +503,7 @@ class S:
                 s.pay_units = s.bf_units() + s.land_drop_unit()
             return len(s.hand) - (s.land_drop_pick()[0] is not None) - 7
         if name == "petal_loop": return petal_loop(s)
+        if name == "freeze_empties": return freeze_empties(s)
         if name == "oracle_reachable": return int("Thassa's Oracle" not in s.exile and not has("Thassa's Oracle"))
         if name == "bargain": return sum(bool({"artifact", "enchantment"} & set(s.types(p["name"]))) or "Token" in p["name"] for p in s.bf)
         if name == "wheel_damage": return 42 if has("Delney, Streetwise Lookout") else 21
@@ -632,6 +662,8 @@ class S:
                 else: continue
                 if src and "creature" not in s.types(src): u.spells += 1
                 if "one_noncreature_spell" in u.tags and u.spells > 1: continue
+                if n == "Underworld Breach" and src in DIAMOND_TUTORS and (d := u.under_the_diamond()):
+                    d.done(r, "-> " + n + ", Lion's Eye Diamond cracked under it"); outs.append(d)
                 u.done(r, "-> " + n); outs.append(u)
             return outs, None if outs else "cannot pay " + r["pay"] + " or nothing to find"
         if not t.pay(r.get("pay", ""), ca): return [], "cannot pay " + r["pay"]

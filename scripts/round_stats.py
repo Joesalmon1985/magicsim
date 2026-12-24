@@ -589,7 +589,7 @@ def summarise(round_id: str, runs: Path, catalogue=None, procs: int = 1) -> tupl
     ia, gf = ([g for g in games if g["mode"] == m] for m in ("ia", "gf"))
     cards = {d: scorecard.of_deck(d, [g for g in ia if d in g.get("decks", [])], [g for g in gf if d in g.get("decks", [])])
              for d in sorted({x for g in ia if g["score"] for x in g["decks"]})}
-    return dict(round=round_id, modes=modes, scorecard=cards, quality=quality.tally(games), games=detail), games
+    return dict(round=round_id, modes=modes, scorecard=cards, quality=quality.tally(games, quality.reviews(runs / round_id / "verdicts")), games=detail), games
 
 
 def card_rows(games: list[dict]) -> list[dict]:

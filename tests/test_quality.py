@@ -115,6 +115,31 @@ def test_a_line_the_engine_refused_was_verified_wrongly_and_one_we_left_was_aban
     assert [x[:2] for x in of(items, "win_abandoned")] == [("confirmed", "left its line")] and not of(items, "win_misverified")
 
 
+def test_a_verified_win_left_for_another_line_was_dropped():
+    """tr-r18 gf-fresh-01 rows 218 to 224: Breach resolved, the plan was called done, and a fresh search took another line."""
+    t = broken("abandoned: step not offered by the engine: cast Demonic Consultation")
+    first = json.loads(t.rows["Me"][0]["plan"])
+    first["turn_plan"]["objective"] = "verified win (breach)"
+    t.rows["Me"].insert(0, dict(t.rows["Me"][0], plan=json.dumps(first, separators=(",", ":"))))
+    items, _ = run(t)
+    assert of(items, "win_abandoned") == [("confirmed", "left for another line", [1, 2])]
+    assert [x[:2] for x in of(items, "win_misverified")] == [("confirmed", "the line did not go through")]
+
+
+def test_the_reviewers_wins_stand_beside_the_audits(tmp_path):
+    line = dict(cell="c", seat=0, deck="Me", question=1, turn=3, rows=[4], sure="certain", failure="F-031")
+    (tmp_path / "findings-a.jsonl").write_text("\n".join(json.dumps(line | x) for x in (
+        {}, dict(rows=[5]), dict(turn=4), dict(sure="on odds"), dict(question=3), dict(works=True, turn=5))), encoding="utf-8")
+    told = q.reviews(tmp_path)
+    assert [x["turn"] for x in told] == [3, 3, 4] and q.reviews(tmp_path / "none") is None
+    seen = dict(cell="c", k=0, seat=0, deck="Me", mode="gf", metric="win_available", turn=3, sure="confirmed", result="earliest", own_turn=3, rounds=[3])
+    g = dict(cell="c", mode="gf", quality=([seen], {"Me|win_missed": 1}))
+    fig = q.tally([g], told)["gf"]["Me"]["win_missed"]
+    assert fig["reviewed"] == dict(n=2, seen=1) and fig["n"] == 0
+    assert "| 2, the audit saw 1 |" in "\n".join(q.markdown("gf", q.tally([g], told)["gf"]))
+    assert "| not reviewed |" in "\n".join(q.markdown("gf", q.tally([g])["gf"]))
+
+
 def test_a_win_the_audit_finds_and_nobody_tries():
     t = Table(won=None, won_round=None)
     t.look("Me")
@@ -144,6 +169,7 @@ def test_a_target_or_mode_against_the_reason():
         return of(run(t)[0], "wrong_target_or_mode")
     why = "[conserve] staple: L6 general: [staple] Chain of Vapor: remove Mox Amber (public danger 7.5); [staple] more"
     assert aimed(why, "Bear") == [("confirmed", "target against the reason", [1, 2])]
+    assert aimed(why.replace("[staple] Chain", "[staple] value of the specialists SCS supersedes on this card (SCS agrees); [staple] Chain"), "Bear")
     assert not aimed(why, "Mox Amber")
     assert not aimed(why, "Bear", offered=("Bear",))                                  # what it was cast for is gone
     assert not aimed(why, "Bear", message="Select a blue card from your hand")        # the price, not the target
@@ -177,7 +203,7 @@ def test_a_tutored_card_shuffled_away_and_a_ritual_for_nothing():
 
 def test_figures_never_add_the_suspected_and_goldfish_has_no_opponents():
     item = lambda sure, result: dict(cell="c", k=0, seat=0, deck="Me", mode="ia", metric="protection", turn=3, sure=sure, result=result)     # noqa: E731
-    g = dict(mode="ia", quality=([item("confirmed", "taken"), item("suspected", "missed"), item("suspected", "missed")], {"Me|protection": 1}))
+    g = dict(cell="c", mode="ia", quality=([item("confirmed", "taken"), item("suspected", "missed"), item("suspected", "missed")], {"Me|protection": 1}))
     fig = q.tally([g])["ia"]["Me"]["protection"]
     assert (fig["n"], fig["of"], fig["confirmed"], fig["suspected"]) == (1, 1, 1, 0) and fig["results"]["missed"] == dict(confirmed=0, suspected=2)
     text = "\n".join(q.markdown("ia", q.tally([g])["ia"]))

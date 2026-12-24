@@ -32,7 +32,8 @@
   "bargain": "own artifacts, enchantments and tokens",
   "creatures": "own creatures",
   "wheel_damage": "21, or 42 with Delney",
-  "life_sum": "sum of the opponents' life totals"
+  "life_sum": "sum of the opponents' life totals",
+  "freeze_empties": "1 when one Brain Freeze with a copy for each own spell of the turn empties our library and Thassa's Oracle can follow from hand or by escape"
  },
  "cards": {
   "Rograkh, Son of Rohgahh": {
@@ -1727,6 +1728,32 @@
    ],
    "notes": "Self-sustaining from storm 4. Rituals add mana and storm, not blue.",
    "start_cost": "{1}{R}",
+   "proof": "described"
+  },
+  {
+   "id": "S-W9",
+   "kind": "finisher",
+   "name": "Underworld Breach + Brain Freeze on a small library",
+   "req": [
+    "inplay_or_castable:Underworld Breach",
+    [
+     "hand:Brain Freeze",
+     "gy:Brain Freeze"
+    ],
+    "num:freeze_empties>=1",
+    "num:oracle_reachable>=1"
+   ],
+   "pay": "{1}{U}{U}{U}",
+   "gives": [
+    "fact:WIN"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [
+    "one_noncreature_spell"
+   ],
+   "notes": "One Brain Freeze with its storm copies empties our own library; Oracle is cast from the hand or escaped.",
+   "start_cost": "",
    "proof": "described"
   },
   {

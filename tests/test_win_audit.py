@@ -463,3 +463,68 @@ def test_gemstone_caverns_makes_colours_only_with_its_luck_counter(deck):
     assert units(battlefield=[cave(counters=None)]) == ["C"]
     assert units(battlefield=[cave(counters={"luck": 1})]) == ["*"]
     assert units(hand=["Gemstone Caverns", "Command Tower"])[0] != "C"          # the better land is played
+
+
+def _choices(*cards, pick="no", **kw):
+    return dict(legal=dict(choices=[dict(id=n, name=n, action="cast") for n in cards] + kw.pop("more", [])), decision=dict(choice=pick), is_pass=pick == "no", **kw)
+
+
+def test_a_loyalty_ability_is_there_once_a_turn():
+    """tr-r18 gf-fresh-06: Tezzeret had fetched Basalt Monolith this turn, and the reader let him search again."""
+    walker = "Tezzeret the Seeker"
+    act = dict(id=walker, name=walker, action="activate", playable_abilities=["+1: Untap up to two target artifacts.", "-X: Search your library ..."])
+    base = dict(player="Me", active_player="Me", turn=3, commander="Kinnan, Bonder Prodigy", decision_type="GAME_SELECT", observation=dict(
+        board=[dict(name="Me", is_you=True, hand=["Sol Ring"], battlefield=[dict(id=walker, name=walker), dict(id="k", name="Forest")])]))
+    a = wa.SeatAudit({"kinnan": cat("kinnan")}, me="Me")
+    names = lambda r: [p["name"] for p in wa.own_view(a.as_it_is(r))["battlefield"]]        # noqa: E731
+    assert names(base | _choices(more=[act], pick=walker)) == [walker, "Forest"]
+    assert names(base | _choices()) == ["Forest"]
+    assert names(base | _choices() | dict(turn=4)) == [walker, "Forest"]
+
+
+def test_under_a_resolved_silence_only_the_board_can_win():
+    """tr-r17 ia-seen-06: Orim's Chant had resolved, and a hand of spells was still called a win."""
+    a = wa.SeatAudit({"rogsi": cat("rogsi")}, me="Me")
+    base = dict(player="Me", active_player="Me", turn=2, commander="Silas Renn, Seeker Adept", decision_type="GAME_SELECT", observation=dict(
+        board=[dict(name="Me", is_you=True, hand=["Underworld Breach", "Badlands"], graveyard=["Brain Freeze"], battlefield=[])]))
+    row = base | _choices()
+    assert a.as_it_is(row) is row
+    a.stops.found.append(dict(kind="lock", round=2, i=1, card="Orim's Chant", by="Foe", stopper="Orim's Chant"))
+    seen = wa.own_view(a.as_it_is(row))
+    assert (seen["hand"], seen["graveyard"]) == (["Badlands"], [])
+    castable = base | _choices("Underworld Breach")
+    assert a.as_it_is(castable) is castable                                  # the engine still offers a spell: it was answered
+    later = row | dict(turn=3)
+    assert a.as_it_is(later) is later
+
+
+def _diamond(hand=("Lion's Eye Diamond", "Demonic Tutor", "Brain Freeze", "Beseech the Mirror", "Arcane Signet", "Into the Flood Maw", "Starting Town"), board=("Scrubland", "Underground Sea"), **kw):
+    return cr.solve(*position("bluefarm", list(hand), list(board), **{**dict(graveyard=["Scalding Tarn", "Verdant Catacombs"]), **kw}))
+
+
+def test_the_diamond_is_cracked_under_our_own_tutor():
+    """tr-r18 gf-seen-06 row 14: two lands, Demonic Tutor and the Diamond; {R}{R}{R} waits for Underworld Breach."""
+    r = _diamond()
+    assert r["win_this_turn"] and any("cracked under it" in x for x in r["line"]), r["line"]
+    assert not _diamond(board=("Scrubland",))["win_this_turn"]                                # the tutor cannot be paid
+    assert not _diamond(hand=("Lion's Eye Diamond", "Gamble", "Brain Freeze", "Beseech the Mirror", "Arcane Signet", "Into the Flood Maw", "Starting Town"))["win_this_turn"]     # it discards at random
+    assert not _diamond(hand=("Lion's Eye Diamond", "Demonic Tutor", "Brain Freeze"), graveyard=[])["win_this_turn"]                     # nothing to escape with
+
+
+def test_one_brain_freeze_empties_a_library_of_five():
+    """tr-r18 gf-fresh-01 row 303: Breach in play, the Oracle among the last five cards."""
+    def small(library, cast, board=("Underworld Breach", "Volcanic Island", "Underground Sea", "Tundra", "Tropical Island"), hand=("Brain Freeze",)):
+        me = dict(name="me", life=20, hand=list(hand), graveyard=["Island"], exile=[], pool={}, library=library,
+                  battlefield=[dict(name=n, tapped=False, sick=False) for n in board])
+        turn = dict(mine=True, active="me", phase="main1", land_drop=False, round=5, cast=cast)
+        return cr.solve(cat("rogsi"), me, [dict(name="o", life=40, hand=[], graveyard=[], exile=[], battlefield=[], library=80)], turn)
+    assert small(5, 1)["win_this_turn"] and not small(7, 1)["win_this_turn"] and not small(5, 0)["win_this_turn"]
+    assert not small(5, 1, board=("Underworld Breach", "Volcanic Island", "Underground Sea", "Tundra"))["win_this_turn"]       # {1}{U}, then {U}{U}
+
+
+def test_own_spells_of_the_turn_are_counted_from_the_stack():
+    a = wa.SeatAudit({}, me="Me")
+    row = lambda turn, *stack: dict(player="Me", active_player="Me", turn=turn, commander="x", observation=dict(board=[], stack=list(stack)))   # noqa: E731
+    ours = lambda k: dict(id=k, name=k, owner="Me")      # noqa: E731
+    got = [a.as_it_is(row(*r)).get("own_spells") for r in ((1, ours("a")), (1, ours("a")), (1, dict(ours("b"), ability_text="x")), (1, ours("c")), (1,), (2,))]
+    assert got == [1, 1, 1, 2, 2, None]

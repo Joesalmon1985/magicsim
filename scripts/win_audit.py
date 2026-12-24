@@ -58,6 +58,8 @@ TAG = re.compile(r"L(\d) (\w+):")
 # rows whose words name the pieces the pilot is working with
 PLAN_MARK = re.compile(LOOP_MARK.pattern + r"|committed|rog lines|set-up for", re.I)
 LOCK_SPELLS = ("Silence", "Orim's Chant")       # no target: they stop the turn they are cast in
+LOYALTY = re.compile(r"^(?:[+\-\u2212]?(?:\d+|X)): ")
+LOYALTY_ONLY = ("Tezzeret the Seeker",)         # planeswalkers the catalogues use for a loyalty ability alone: once used, no use this turn
 
 
 def deck_of(commander):
@@ -215,7 +217,8 @@ class SeatAudit:
     """One seat's log, fed row by row: light summaries of every row, the evaluated rows and what opponents stopped."""
     def __init__(s, cats, stats=None, order=(), me=""):
         s.cats, s.stats, s.rows, s.evals, s.cache = cats, {} if stats is None else stats, [], [], {}
-        s.last_sig, s.counts, s.shields, s.stops = {}, {}, Shields(order), Stops(me)
+        s.last_sig, s.counts, s.shields, s.stops, s.walked = {}, {}, Shields(order), Stops(me), {}
+        s.spells, s.on_stack = (None, 0), set()          # (own turn, own spells seen on the stack in it), those on it at the last row
 
     def see(s, row):
         summary = summarise(row)
@@ -223,7 +226,33 @@ class SeatAudit:
         s.rows.append(summary)
         s.stats["rows"] = len(s.rows)
         s.stats.setdefault("evaluated", 0)
-        s._evaluate(row, summary)
+        s._evaluate(s.as_it_is(row), summary)
+
+    def as_it_is(s, row):
+        """The row without what the catalogues would use though it is spent: a planeswalker that has used its ability this turn, and, under an
+        opponent's resolved Silence, every card but the lands. A line from the board alone still counts then."""
+        choices = (row.get("legal") or {}).get("choices") or []
+        ours = {str(x.get("id") or x.get("name")) for x in (row.get("observation") or {}).get("stack") or [] if x.get("owner") == row.get("player")
+                and not x.get("ability_text")}
+        turn = (row.get("turn"), row.get("active_player"))
+        s.spells = (turn, (s.spells[1] if s.spells[0] == turn else 0) + len(ours - s.on_stack))
+        s.on_stack = ours
+        if s.spells[1]: row = dict(row, own_spells=s.spells[1])
+        gone = {k for k, turn in s.walked.items() if turn == row.get("turn")}
+        if row.get("decision_type") == "GAME_SELECT" and not row.get("is_pass"):
+            c = next((c for c in choices if str(c.get("id")) == str((row.get("decision") or {}).get("choice"))), None) or {}
+            if c.get("action") == "activate" and c.get("name") in LOYALTY_ONLY and any(LOYALTY.match(str(x)) for x in c.get("playable_abilities") or ()):
+                s.walked[str(c["id"])] = row.get("turn")
+        hushed = (row.get("active_player") == row.get("player") and any(e["kind"] == "lock" and e["round"] == row.get("turn") for e in s.stops.found)
+                  and not any(c.get("action") == "cast" for c in choices))
+        me = own_view(row)
+        if me is None or not hushed and not any(str(p.get("id")) in gone for p in me.get("battlefield") or ()): return row
+        me = dict(me, battlefield=[p for p in me.get("battlefield") or () if str(p.get("id")) not in gone])
+        if hushed:
+            cards = (s.cats.get(deck_of(row.get("commander"))) or {}).get("cards", {})
+            me.update(hand=[x for x in me.get("hand") or () if "land" in cards.get(x if isinstance(x, str) else x["name"], {}).get("types", ())], graveyard=[])
+        obs = row["observation"]
+        return dict(row, observation=dict(obs, board=[me if b.get("is_you") else b for b in obs["board"]]))
 
     def _evaluate(a, row, s):
         cats, cache, last_sig, counts, stats = a.cats, a.cache, a.last_sig, a.counts, a.stats
