@@ -1273,6 +1273,9 @@ Interactive undone casts 24; goldfish 0.
 
 Missed wins and promises of this round were counted again on 24 Dec; the tools changed, not the games. Old and new: `ROUND-16.md`.
 
+Round 17 (`tr-r17`, all on f0cea1b), wins out of 8 seats, goldfish / interactive: Blue Farm 3 / 1, Kinnan 2 / 3, RogThras 2 / 0, Sisay 1 / 4,
+RogSi 3 / 0, Hashaton 1 / 4. Winning round, median (mean): goldfish 4 (3.42), interactive 4 (4.67). Figures and findings: `ROUND-17.md`.
+
 ### (i3) Scorecard by deck, interactive games (from round 16 on)
 
 From `scripts/round_stats.py <round>` (`scripts/scorecard.py`); the rows to go to are in `runs/<round>/stats/summary.md`. These are counts: a deck has
