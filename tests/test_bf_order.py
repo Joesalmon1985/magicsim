@@ -60,6 +60,35 @@ def test_every_rock_of_the_turn_is_counted_before_the_commander(played):
     """tr-r12 fresh-11 row 4: Sol Ring, Fellwar Stone, Mox Diamond, a land and Tymna on turn 1. A look at two plays saw Polluted
     Delta and Tymna, and the rocks came a turn late (the game was lost)."""
     name, d, _ = played["rocks"]
+    # the land first or Sol Ring first: the same turn, whose last position has the three rocks and Tymna in play
+    assert name in ("Sol Ring", "Polluted Delta"), d.rationale
+
+
+def test_the_land_or_sol_ring_first_is_the_same_turn(played):
+    s = state(played, "rocks")
+    land = next(a for a in S.actions(s, CAT, set()) if a.kind == "land" and a.card == "Polluted Delta" and a.target == "Badlands")
+    ring, stone, mox = Act("cast", "Sol Ring"), Act("cast", "Fellwar Stone"), Act("cast", "Mox Diamond", "Watery Grave")
+
+    def end(*acts):
+        x = s
+        for a in acts:
+            x = apply(x, a, CAT)
+        return S.cast_from_command(x, TYMNA, COST)
+    a, b = end(land, ring, stone, mox), end(ring, stone, land, mox)
+    assert {TYMNA, "Sol Ring", "Fellwar Stone", "Mox Diamond"} <= a.battlefield
+    # the next turn begins the same: the cards everywhere, our life, every source
+    assert S.next_turn(a).key() == S.next_turn(b).key() and a.life == b.life and S._mana_left(a) == S._mana_left(b)
+
+
+def test_the_rocks_follow_the_land():
+    """The same turn once the land is down and cracked for Badlands."""
+    row = json.loads(json.dumps((ROWS["rocks"] if isinstance(ROWS["rocks"], list) else [ROWS["rocks"]])[-1]))
+    me = next(p for p in row["observation"]["board"] if p["is_you"])
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Polluted Delta"]
+    me["battlefield"].append({"tapped": False, "name": "Badlands", "rules": ["({T}: Add {B} or {R}.)"], "id": "p900"})
+    me.update(hand_size=5, life=39, library_size=me["library_size"] - 1)
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["action"] != "land"]
+    name, d, *_ = _play([row])
     assert name == "Sol Ring", d.rationale
 
 

@@ -198,7 +198,7 @@ class AState:
         return (tuple(sorted(self.hand)), tuple(sorted(self.sources, key=Src.order)), self.pool, self.graveyard,
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
-            + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ())
+            + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -1731,6 +1731,22 @@ def lasting(s: AState) -> tuple[Src, ...]:
     return tuple(x for x in s.sources + s.tapped if not x.name.endswith(SACRIFICE) and not (x.land and x.name in s.sacrificed))
 
 
+NECRO_FLOOR = 10                      # Necropotence pays no life below this (Joe, 16 Dec)
+
+
+def draws(s: AState) -> bool:
+    """Whether the card on top of our library is in hand next turn. Under Necropotence we skip our draw step: the card comes only when
+    our main phase is still to pay a life for it before the end step. (tr-r16 gf-seen-02 row 208: Vampiric Tutor at our end step put
+    Ad Nauseam on top "for next turn"; it was never drawn.)"""
+    return NECRO not in s.battlefield or s.main and s.life > NECRO_FLOOR
+
+
+def never_drawn(s: AState) -> bool:
+    """Nothing we hold or have in play brings the card on top of our library to our hand: no draw step, no Tymna the Weaver to come,
+    no cantrip."""
+    return not draws(s) and not (s.my_turn and s.main and tymna_draws(s)) and not set(turbo.CANTRIPS) & set(s.hand)
+
+
 def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -> AState:
     """Our next turn: everything untaps (one-shots stay spent), a new land drop, and one draw (the known top card,
     or `draw` when the planner enumerates library cards). ``extra_turn`` (Final Fortune): the turn follows this one
@@ -1740,18 +1756,19 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
     hand = list(s.hand)
     lib = set(s.library)
     top = list(s.top)
-    if top:
+    step = NECRO not in s.battlefield       # our draw step comes
+    if top and draws(s):
         c = top.pop(0)
         hand.append(c)
         lib.discard(c)
-    elif draw is not None and draw in lib:
+    elif draw is not None and draw in lib and step:
         hand.append(draw)
         lib.discard(draw)
     vault = "Mana Vault" in s.battlefield and all(x.name != "Mana Vault" for x in s.sources)      # tapped: 1 damage at our draw step
     nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
-                   library=frozenset(lib), library_size=max(0, s.library_size - 1), trail=(), later=True,
+                   library=frozenset(lib), library_size=max(0, s.library_size - (step or len(top) < len(s.top))), trail=(), later=True,
                    # Deafening Silence allows one noncreature spell in every turn (tr-r14 ia-seen-01 row 235: the spell of this
                    # turn was cast, the next turn was read as allowing none, and every pile was worth nothing)
                    noncreature_left=1 if s.noncreature_left < LOCKED else 99)

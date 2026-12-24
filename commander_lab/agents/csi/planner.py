@@ -36,7 +36,7 @@ def _rock_in_hand(name: str) -> int:
         return 0
     return int(k.params.get("amount", 1))
 from . import bf_dig, bf_station, kinnan as kn, turbo, work
-from .model import (replace, discards, lasting, pending, random_discard, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
+from .model import (replace, discards, lasting, pending, random_discard, draws, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
 
@@ -643,7 +643,7 @@ class Valuer:
             self.next_cache[k] = out
             return out
         lib = max(1, s.library_size)
-        rel = sorted(relevant_cards(s, self.catalogue))
+        rel = sorted(relevant_cards(s, self.catalogue)) if "Necropotence" not in s.battlefield else []      # no draw step
         blank = self.win(next_turn(s, None), self.p.draw_budget)
         p_blank = 1.0 - blank.risk if blank.won else 0.0
         if not p_blank and (self.nodes - self.mark > self.p.decision_nodes or self.late() or work.out()):
@@ -728,7 +728,9 @@ class Valuer:
         score += self.p.route_breadth * (sum(fractions) - best_route)
         tutors = sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
         digs = sum(1 for h in hand if h in DIG)
-        mana = len(lasting(s)) \
+        # a rock counts the same in play as in hand (tr-r16 gf-fresh-03 row 19: Sol Ring was two in hand and one in play, so Tymna was
+        # cast without it, and it stayed in hand all game)
+        mana = sum(max(1, _rock_in_hand(x.name)) for x in lasting(s)) \
             + sum(1 for h in hand if "Land" in card_types(h, self.catalogue)) \
             + sum(_rock_in_hand(h) for h in s.hand)
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
@@ -766,7 +768,7 @@ class Valuer:
             pn = sum(q * (pn * may_win(next_turn(x), self.catalogue) if spent else self.p_next(self._end_of_turn(x))[0])
                      for q, x in discards(s))
         # a known top card is next turn's draw: count it as held (otherwise every card a top-tutor finds ties)
-        pr = self.progress(replace(s, hand=s.hand + s.top[:1], top=s.top[1:]) if s.top else s)
+        pr = self.progress(replace(s, hand=s.hand + s.top[:1], top=s.top[1:]) if s.top and draws(s) else s)
         if pending(s):
             # the progress term counted the whole hand as safely held: the mean over what the discard may take (exiled under
             # Necropotence). lel-dev40e g40: Gamble for Thassa's Oracle with five cards in hand and Necropotence out exiled
@@ -953,7 +955,7 @@ def _develop(V: "Valuer", s: AState, steps: int = 8) -> AState:
                     "brain_freeze", "breach")
     def prog(x: AState) -> float:
         # a known top card is next turn's draw (as in value())
-        return V.progress(replace(x, hand=x.hand + x.top[:1], top=x.top[1:]) if x.top else x)
+        return V.progress(replace(x, hand=x.hand + x.top[:1], top=x.top[1:]) if x.top and draws(x) else x)
 
     st = s
     for _ in range(steps):

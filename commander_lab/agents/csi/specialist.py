@@ -28,7 +28,7 @@ from . import kinnan as kn
 from . import coordinator
 from .decks import new_deck_of
 from . import kinnan_dev
-from .model import (replace, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source, pile_in)
 
@@ -2940,7 +2940,7 @@ class CsiSpecialist(Specialist):
             elif base_v - v >= veto_margin and not (_mana_neutral(a) and not (s.top and _shuffles(a))):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} drops the plan value "
                                     f"{base_v:.1f} -> {v:.1f}", csi_level=4, csi_value=round(v, 1)))
-            elif _temporary_mana(a) and v <= base_v + 1e-6 and not _newly_castable(s, nxt_of.get(i), cat, skip):
+            elif _temporary_mana(a) and v <= base_v + 1e-6 and not _pays_for(V, s, a, nxt_of.get(i), cat, skip, base_v):
                 # mana that empties this turn with no spell in hand it makes castable: the card is lost (csi-dev40e
                 # g40 turn 3: the ramp adviser cast Rain of Filth 'early' with nothing to cast). A spell it enables
                 # keeps it open, valued or not (csi-dev40g g32: Dark Ritual for a turn-2 Gifts Ungiven was held,
@@ -2980,6 +2980,10 @@ class CsiSpecialist(Specialist):
                 # in the same turn)
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {put['card']} is on top of the "
                                     f"library and {_name(c)} would shuffle it away", csi_level=4))
+                continue
+            if c.get("action") == "cast" and id(c) not in endorsed and k is not None and k.params.get("kind") == "top" and never_drawn(s):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: Necropotence skips our draw step, and the card "
+                                    f"{_name(c)} puts on top would stay there", csi_level=4))
                 continue
             if early and c.get("action") in ("cast", "activate") and id(c) not in endorsed and not top_tutor:
                 # our upkeep and draw step: the main phase follows with the same mana and one more card, so a play
@@ -3840,9 +3844,20 @@ def _passive(s: AState, V=None) -> AState:
     return replace(s, sorcery=False, flash=0)
 
 
-def _newly_castable(s: AState, nxt: AState | None, cat: Any, skip: frozenset[str] = frozenset()) -> bool:
+def _pays_for(V, s: AState, a: Act, nxt: AState | None, cat: Any, skip: frozenset[str], base_v: float) -> bool:
+    """Whether mana that empties this turn pays for something. Where it cost us a creature as well, for something that leaves us no
+    worse off than keeping both (tr-r16 gf-seen-02 row 177: Culling the Weak took Tymna the Weaver, just cast, "for Ranger-Captain
+    of Eos", whose {W}{W} its {B} cannot pay, and only Fellwar Stone was cast)."""
+    k = knowledge(a.card)
+    new = _newly_castable(s, nxt, cat, skip)
+    if not new or k is None or k.fx != "ritual_culling":
+        return bool(new)
+    return any(V.value(end).value >= base_v for b in new if (end := apply(nxt, b, cat)) is not None)
+
+
+def _newly_castable(s: AState, nxt: AState | None, cat: Any, skip: frozenset[str] = frozenset()) -> list[Act]:
     if nxt is None:
-        return False
+        return []
     # actions() lists casts by timing; apply() is where the model pays
     before = {a.card for a in actions(s, cat) if a.kind == "cast" and apply(s, a, cat) is not None}
     # a line piece that does nothing alone (Underworld Breach, Brain Freeze, the Oracle's partners) is no reason:
@@ -3850,8 +3865,8 @@ def _newly_castable(s: AState, nxt: AState | None, cat: Any, skip: frozenset[str
     # Flame and Dark Ritual 'enable Underworld Breach' with no Oracle anywhere; the mana emptied unused)
     # nor is another ritual, nor (goldfish) an interaction card the pilot will not cast (`skip`)
     idle = set(FINISHER_ONLY) | {"Underworld Breach"} | set(skip)
-    return any(a.kind == "cast" and a.card not in before and a.card not in idle and not _temporary_mana(a)
-               and apply(nxt, a, cat) is not None for a in actions(nxt, cat))
+    return [a for a in actions(nxt, cat) if a.kind == "cast" and a.card not in before and a.card not in idle and not _temporary_mana(a)
+            and apply(nxt, a, cat) is not None]
 
 
 def _temporary_mana(a: Act) -> bool:
