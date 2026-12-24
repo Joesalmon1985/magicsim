@@ -251,7 +251,7 @@ def _bounce_tick(ctx: Any, pos: W.Pos, need: int) -> Act | None:
         return None
     price = R.parse(W.cost_of(pos, a)).total
     src = [s for s in pos.sources() if s.id == str(other.id)]
-    if src and not other.tapped:
+    if src and not other.tapped and W.tap_yield(pos, b):
         plan = [src[0].entry] + ["COLORLESS"] * max(0, price - src[0].amount)
     elif pos.pool.get("C", 0) >= price:
         plan = ["COLORLESS"] * price
@@ -497,7 +497,8 @@ def _next_cast(pos: W.Pos) -> int:
     if pair is None:
         return 0
     a, b = pair[:2] if pair[0] in pos.hand else (pair[1], pair[0])
-    makes = {s.key for s in pos.sources() if not (s.cost.total or s.sac or s.life or s.spend)}
+    # a rock that taps a creature for its mana (Springleaf Drum) is no payment: the attackers would go one by one (bench kw22)
+    makes = {s.key for s in pos.sources() if not (s.cost.total or s.sac or s.life or s.spend or s.crew is not None)}
     return 0 if any(p.name == b and not p.tapped and str(p.id) in makes for p in pos.bf) else R.parse(W.cost_of(pos, a)).total
 
 
@@ -784,6 +785,7 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         # Hullbreaker Horror's trigger on a step's spell: the blocker the kill needs gone, else an opponent's creature
         theirs = [c for c in ctx.choices if c.get("controller")]
         c = next((c for c in ctx.choices if step.clear and str(c.get("id")) == step.clear), None) or \
+            next((c for c in theirs if c.get("name") in step.picks and not W._enters_as_copy(pos.card(step.name))), None) or \
             next((c for c in theirs if c.get("toughness") is not None), None) or (theirs[0] if theirs else None)
         if c is None:                   # the engine takes no refusal: the permanent of ours the line misses least
             ours = sorted(ctx.choices, key=lambda c: (gives_flash(pos.card(str(c.get("name"))).get("rules")), len(W.roles(pos.card(str(c.get("name"))))), c.get("toughness") is not None,

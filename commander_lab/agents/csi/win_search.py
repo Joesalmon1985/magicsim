@@ -552,7 +552,20 @@ def _pair_in_play(pos: Pos) -> tuple[str, str] | None:
             not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):          # an engine that runs already makes colourless
         return None
     top = sorted((-g, n) for n, g in _gains(pos).items() if g > 0 and n in inplay)
-    return (top[0][1], top[1][1]) if len(top) > 1 else None
+    if len(top) > 1:
+        return top[0][1], top[1][1]
+    lean = _lean_pair(pos)
+    return lean if lean is not None and {*lean} <= inplay else None
+
+
+def _lean_pair(pos: Pos) -> tuple[str, str] | None:
+    """The rock loop as a source of colourless mana when one of the two makes none itself: a cheap spell that only returns the other
+    (Springleaf Drum with Sol Ring under Kinnan)."""
+    got = rock_loop(pos)
+    if got is None or len(got) > 3 or _pips(pos) <= got[2] or any(R.parse(cost_of(pos, n)).pips for n in got[:2]):
+        return None
+    (ya, pa), (yb, pb) = ((tap_yield(pos, n), int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax) for n in got[:2])
+    return got[:2] if (ya >= pb or yb >= pa) and ya + yb > pa + pb else None
 
 
 def bounce_pair(pos: Pos) -> tuple[str, str] | None:
@@ -567,6 +580,9 @@ def bounce_pair(pos: Pos) -> tuple[str, str] | None:
             if a in gain and b in gain and a != b and gain[a] > 0 and gain[b] > 0:
                 t = (gain[a] + gain[b], a, b)
                 best = max(best, t) if best else t
+    if best is None and (lean := _lean_pair(pos)) is not None:
+        inplay = {p.name for p in pos.bf}
+        return next(((a, b) for a, b in (lean, lean[::-1]) if a in pos.hand and b in inplay), None)
     return (best[1], best[2]) if best else None
 
 
@@ -1512,6 +1528,10 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
             st.clear = str(back.id)
             q.leave(str(back.id))
             q.hand = q.hand + (back.name,)
+            for p, free in _forbidders(pos)[:1] if spell and _digger_off(pos) else ():
+                if _removes(pos.card(n), p):                # its own target is what forbids the look (Sink into Stupor at Cursed Totem)
+                    st.picks, q.opps = (p.name,), free.opps
+                    _unbanned(q, free)
             out.append((st, q))
         if len(out) >= 3:
             break
@@ -1897,24 +1917,42 @@ def _bars_finish(pos: Pos, hate: Hate | None = None) -> bool:
 
 
 def _forbidders(pos: Pos) -> list[tuple[Perm, Pos]]:
-    """An opponent's permanent that forbids what the win needs next, drawing the library (Orcish Bowmasters, a draw limit) or casting
-    the finisher (Lavinia, Azorius Renegade), and the board without it; the one whose leaving helps most first."""
-    draws, bars = pos.lib_size > 0 and not can_draw_out(pos), _bars_finish(pos)
-    if not draws and not bars:
+    """An opponent's permanent that forbids what the win needs next, drawing the library (Orcish Bowmasters, a draw limit), casting
+    the finisher (Lavinia, Azorius Renegade) or the ability of our digger (Cursed Totem), and the board without it; the one whose
+    leaving helps most first."""
+    draws, bars, digs = pos.lib_size > 0 and not can_draw_out(pos), _bars_finish(pos), _digger_off(pos)
+    if not draws and not bars and not digs:
         return []
     out = []
     for i, o in enumerate(pos.opps):
         for p in o.battlefield:
             if p.is_land or {"hexproof", "shroud"} & set(p.keywords or []) or not re.search(
-                    r"draws? a card|draw more than|can't cast|can't be cast", " ".join(
+                    r"draws? a card|draw more than|can't cast|can't be cast|activated abilities of (creatures|artifacts)", " ".join(
                         str(r) for r in p.rules or (p.card or {}).get("rules") or ()).lower()):
                 continue
             q = pos.copy()
             q.opps = tuple(replace(x, battlefield=[b for b in x.battlefield if b is not p]) if j == i else x for j, x in enumerate(pos.opps))
             _reread(q)
-            if draws and (q.hate.no_draw, q.hate.draw_pain) < (pos.hate.no_draw, pos.hate.draw_pain) or bars and not _bars_finish(q):
+            if digs:                        # the engine writes the ban on the permanent it falls on, with the name of what bans
+                q.bf = [replace(b, rules=[r for r in b.rules or [] if not ("ICON_RESTRICT" in str(r) and f"({p.name})" in str(r))]) for b in q.bf]
+                q._src = None
+            if draws and (q.hate.no_draw, q.hate.draw_pain) < (pos.hate.no_draw, pos.hate.draw_pain) or bars and not _bars_finish(q) or \
+                    digs and not _digger_off(q):
                 out.append((p, q))
     return sorted(out, key=lambda t: (draws and t[1].hate.no_draw, draws and t[1].hate.draw_pain, t[0].name, str(t[0].id)))
+
+
+def _digger_off(pos: Pos) -> bool:
+    """A digger of ours in play whose ability is forbidden."""
+    return any(M.digger(pos.rules(p)) is not None and pos.off(p) for p in pos.bf)
+
+
+def _unbanned(q: Pos, free: Pos) -> None:
+    """Our permanents without the ban the engine wrote on them, once ``free`` is the board without what bans."""
+    now = {str(b.id): b.rules for b in free.bf}
+    q.bf = [replace(b, rules=now[str(b.id)]) if str(b.id) in now else b for b in q.bf]
+    q._src = None
+    _reread(q)
 
 
 def _reread(q: Pos) -> None:
@@ -1965,12 +2003,14 @@ def _clear_the_way(pos: Pos) -> list[tuple[Step, Pos]]:
     ours returns it (Hullbreaker Horror: tr-r13 fresh-06, 78 cards under Orcish Bowmasters at 40 life), a creature is exchanged for
     it (Gilded Drake: tr-r13 ia-fresh-03, Finale of Devastation over Lavinia's land count), or a spell returns or destroys it."""
     trigger = any(M.spell_bounce(pos.rules(p)) for p in pos.bf)
+    # not with a card of the running loop: both would be in play, and the loop stands still (bench kw22)
+    loop = (bounce_pair(pos) or colour_pair(pos) or ())[:2] if pos.rock == "bounce" else ()
     for p, free in _forbidders(pos)[:2]:
-        for n in _return_spells(pos) if trigger else ():
+        for n in [n for n in _return_spells(pos) if n not in loop] if trigger else ():
             spell = {"Instant", "Sorcery"} & set(pos.card(n).get("types") or [])
             for st, q in (_cast(pos, n) if spell else _permanent(pos, n))[:1]:
                 st.clear, q.opps = str(p.id), free.opps
-                _reread(q)
+                _unbanned(q, free)
                 return [(st, q)]
         for n in sorted(pos.hand, key=lambda n: (int(pos.card(n).get("mana_value") or 0), n)):
             swap = p.is_creature and _exchanger(pos.card(n))
@@ -1979,6 +2019,7 @@ def _clear_the_way(pos: Pos) -> list[tuple[Step, Pos]]:
                 continue
             for st, q in _cast(pos, n)[:1]:
                 st.clear, st.picks, q.opps = str(p.id), (p.name,), free.opps
+                _unbanned(q, free)
                 if swap:                        # theirs from now on: a blocker
                     body = q.add(n)
                     q.bf = [b for b in q.bf if b is not body] + [replace(p, summoning_sick=True)]
@@ -2068,7 +2109,7 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
             for n in sorted(names):
                 if "bounce" in roles(pos.card(n)):
                     out += _permanent(pos, n)[:2]
-    if not draws:
+    if not draws or _digger_off(pos) and not outlets(pos):
         clear = _clear_the_way(pos)
         if clear:
             return clear
@@ -2315,6 +2356,8 @@ def _engine_look(pos: Pos) -> Route | None:
     runs = [([st], q) for st, q in _live(pos)[:1]] or [([st, on], q) for st, r in _start_loop(pos) for on, q in _live(r)[:1]]
     best = None
     for steps, q in runs:
+        if _digger_off(q) and (free := _clear_the_way(q)):          # one more spell of the loop returns Cursed Totem
+            steps, q = [*steps, free[0][0]], free[0][1]
         for p in q.bf:
             d = M.digger(q.rules(p))
             if d is None or q.off(p):
