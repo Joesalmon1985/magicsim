@@ -35,7 +35,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import silenced, win_deckout, win_loops, work
+from . import silenced, spelltax, unpayable, win_deckout, win_loops, work
 from .stackread import names_target
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
@@ -66,10 +66,16 @@ class Hate:
     no_attack: bool = False             # an attack tax or ban on us
     spell_tax: int = 0
     noncreature_tax: int = 0
+    per_spell: int = 0                  # more for each spell cast before it this turn (Damping Sphere)
     cast_asks: tuple = ()               # (mana, noncreature spells alone) asked for each spell we cast, or its owner draws (Rhystic Study)
     hushed: str = ""                    # silenced.ALL or NONCREATURE: none of them for this turn alone (Orim's Chant)
     free_off: bool = False              # a spell no mana was spent on is countered (Lavinia, Vexing Bauble)
     unknown: str = ""                   # a restriction this reader does not model
+
+    @property
+    def counted(self) -> bool:
+        """Our spells of a turn are few, by a limit or by a price that grows with each: no loop of casts goes round."""
+        return self.noncreature_left < 90 or self.spells_left < 90 or self.per_spell > 0
 
 
 _HARMLESS = re.compile(r"can't be countered|can't be blocked|can't block|can't be regenerated|can't be the target|"
@@ -80,10 +86,14 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
     """The restrictions in force, from the rules text of every permanent this seat sees."""
     h = Hate()
     lands = sum(1 for p in view.me.battlefield if p.is_land)
+    dear = []
     for mine, pl in [(True, view.me)] + [(False, o) for o in view.opponents]:
         for p in pl.battlefield:
             for r in p.rules or (p.card or {}).get("rules") or ():
                 low = re.sub(r"<[^>]+>", " ", str(r)).lower()
+                if "more to cast" in low:
+                    dear.append(((low.strip(),), mine))
+                    continue
                 sym = "each player" in low or "players can't" in low
                 if re.search(r"activated abilities of artifacts.* can't be activated", low):
                     if not mine or "opponents" not in low:
@@ -128,10 +138,6 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
                 elif re.search(r"can't attack you|creatures can't attack|prevent all (combat )?damage", low) and \
                         "target" not in low and ":" not in low:
                     h.no_attack = True
-                elif re.search(r"noncreature spells( your opponents cast)? cost \{(\d+)\} more", low):
-                    h.noncreature_tax += int(re.search(r"cost \{(\d+)\} more", low).group(1))
-                elif re.search(r"spells( your opponents cast)? cost \{(\d+)\} more to cast", low) and "that target" not in low:
-                    h.spell_tax += int(re.search(r"cost \{(\d+)\} more", low).group(1))
                 elif re.search(r"(players?|opponents?) can't (cast|activate|draw|search|attack|play)|"
                                r"(would (draw|search|enter)|can't enter the battlefield)", low) and not _HARMLESS.search(low) \
                         and ":" not in low and "target" not in low and "{this} would enter" not in low \
@@ -144,6 +150,8 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
             h.spells_left = 0
     if ban.abilities:
         h.artifacts_off = h.creatures_off = True
+    tax = spelltax.read(dear)
+    h.spell_tax, h.noncreature_tax, h.per_spell = tax.on(0, True, getattr(view, "my_turn", True)), tax.noncreature, tax.each
     return h
 
 
@@ -203,6 +211,7 @@ class Route:
 
 class Pos:
     """What this seat sees, as the search changes it."""
+    casts_now: int | None = None        # our spells cast this turn, when the seat knows
 
     def __init__(self) -> None:
         self.bf: list[Perm] = []
@@ -227,7 +236,6 @@ class Pos:
         self.main = True                # we may cast at sorcery speed
         self.instant = False            # another player's turn: only what can be done at instant speed (win_deckout)
         self.items: list = []           # the pool in the order it was made, oldest first (win_loops)
-        self.casts_now: int | None = None       # our spells cast this turn, when the seat knows
         self.graves: tuple = ()         # the cards in every graveyard
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
@@ -331,13 +339,14 @@ class Pos:
                      multiplied=False)
         m = self.multiplier
         if m > 1:
-            got = [R.times(s, m) for s in got]
+            got = [R.times(s, m, R.lands_colourless(v)) for s in got]
         return got
 
     def key(self) -> tuple:
         return (tuple(sorted((p.name, p.tapped) for p in self.bf)), tuple(sorted(self.hand)),
                 tuple(sorted((k, v) for k, v in self.pool.items() if v)), self.inf, self.lib_size, len(self.lib),
-                self.land_drop, self.life, self.hate.noncreature_left, self.hate.spells_left, len(self.gy), tuple(sorted(self.held().items())))
+                self.land_drop, self.life, self.hate.noncreature_left, self.hate.spells_left, len(self.gy), tuple(sorted(self.held().items())),
+                self.hate.per_spell and self.casts_now)
 
     # -- changes
     def add(self, name: str, *, tapped: bool = False, card: dict | None = None, rules: list | None = None) -> Perm:
@@ -454,7 +463,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     v = ctx.view
     work.begin(v)
     mem = getattr(getattr(ctx, "memory", None), "__dict__", {})
-    nc, al = mem.get("csi_noncreature") or (None, 0), mem.get("csi_casts") or (None, 0)
+    nc = mem.get("csi_noncreature") or (None, 0)
     p = Pos()
     p.cat, p.name, p.goldfish = ctx.catalogue, v.me.name, goldfish
     p.bf = list(v.me.battlefield)
@@ -488,7 +497,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
         p.shield = tuple(sorted(protected_opponents(ctx)))
     sd = mem.get("csi_shared_draws") or (None, 0)
     p.shared_draws = sd[1] if sd[0] == v.turn else 0
-    p.casts_now = al[1] if al[0] == v.turn else 0
+    p.casts_now = unpayable.casts_now(ctx) if mem else 0
     p.hate = read_hate(v, nc[1] if nc[0] == v.turn else 0, p.casts_now)
     if p.main and not p.loops and {"maker", "digger"} <= _commander_roles(p):
         from .kinnan_dev import kill_on_the_board
@@ -548,7 +557,7 @@ def _pair_in_play(pos: Pos) -> tuple[str, str] | None:
     inplay = {p.name for p in pos.bf}
     if got is not None and {*got[:2]} <= inplay and _pips(pos) <= got[2]:
         return got[:2]
-    if pos.inf or pos.hate.noncreature_left < 90 or pos.hate.spells_left < 90 or pos.hate.artifacts_off or \
+    if pos.inf or pos.hate.counted or pos.hate.artifacts_off or \
             not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):          # an engine that runs already makes colourless
         return None
     top = sorted((-g, n) for n, g in _gains(pos).items() if g > 0 and n in inplay)
@@ -570,7 +579,7 @@ def _lean_pair(pos: Pos) -> tuple[str, str] | None:
 
 def bounce_pair(pos: Pos) -> tuple[str, str] | None:
     """Two rocks a spell-bounce creature returns to each other at a profit: (the one to cast now, the one in play)."""
-    if pos.hate.noncreature_left < 90 or pos.hate.spells_left < 90 or pos.hate.artifacts_off or \
+    if pos.hate.counted or pos.hate.artifacts_off or \
             not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
         return None
     gain = _gains(pos)
@@ -614,8 +623,7 @@ _COUNTS = re.compile(r"only if you control|metalcraft", re.I)
 def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
     """Two rocks a spell-bounce creature returns to each other, any colour of mana counted: (one, the other, the colours the
     loop makes). One tap pays the other's cast, and the two taps make more than the two casts cost."""
-    if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf) or pos.hate.noncreature_left < 90 or \
-            pos.hate.spells_left < 90 or pos.hate.artifacts_off:
+    if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf) or pos.hate.counted or pos.hate.artifacts_off:
         return None
     key = (pos.hand, tuple((p.name, p.is_creature, p.is_creature and p.summoning_sick) for p in pos.bf))
     if ("loop", key) in pos._seen:
@@ -763,10 +771,30 @@ def castable_now(pos: Pos, name: str, x: int = 0) -> bool:
     return True
 
 
-def cost_of(pos: Pos, name: str) -> str:
-    base = pos.command.get(name) or str(pos.card(name).get("mana_cost") or "")
-    t = pos.hate.spell_tax + (0 if "Creature" in (pos.card(name).get("types") or []) else pos.hate.noncreature_tax)
+def cost_of(pos: Pos, name: str, later: int = 0) -> str:
+    """What the spell costs us now, or after ``later`` more casts of ours this turn."""
+    base = _base_cost(pos, name)
+    t = tax_of(pos, name, later)
     return (f"{{{t}}}" if t else "") + base
+
+
+def _base_cost(pos: Pos, name: str) -> str:
+    return pos.command.get(name) or str(pos.card(name).get("mana_cost") or "")
+
+
+def tax_of(pos: Pos, name: str, later: int = 0) -> int:
+    """What the permanents in play add to its cost. (win_enters.Table counts the casts of Damping Sphere itself.)"""
+    each = 0 if getattr(pos, "per_spell", False) else pos.hate.per_spell * ((pos.casts_now or 0) + later)
+    return pos.hate.spell_tax + (0 if "Creature" in (pos.card(name).get("types") or []) else pos.hate.noncreature_tax) + each
+
+
+def as_of_now(pos: Pos, step: Step) -> Step:
+    """``step`` at the price of this moment: a spell cast in between (a counter for the plan) has made it dearer (Damping Sphere)."""
+    if not pos.hate.per_spell or step.act is not None or step.kind not in ("cast", "finish", "drawx", "bounce"):
+        return step
+    base = _base_cost(pos, step.name)
+    at = step.cost.find(base) if base else -1
+    return replace(step, cost=(f"{{{t}}}" if (t := tax_of(pos, step.name)) else "") + step.cost[at:]) if at >= 0 else step
 
 
 _KEEPS = ("", "{G}{G}", "{U}{U}", "{G}{U}", "{U}", "{G}", "{G}{G}{G}")
@@ -873,15 +901,26 @@ def finish(pos: Pos) -> tuple[list[Step], int, str] | None:
     from . import combat
     full = max(int(o.life) + sum(max(0, int(b.toughness or 0)) for b in combat.blockers_of(o)) for o in opps) + X_MARGIN
     low = max(int(o.life) for o in opps) + X_MARGIN
-    got = _finish_at(pos, full)
+    if pos.hate.per_spell:                  # each attacker added makes the finisher dearer
+        def at(least: int) -> tuple[list[Step], int, str] | None:
+            for k in range(len(pos.hand) + 1):
+                got = _finish_at(pos, least, k)
+                if got is not None and sum(s.kind == "cast" for s in got[0]) == k:
+                    return got
+            return None
+    else:
+        def at(least: int) -> tuple[list[Step], int, str] | None:
+            return _finish_at(pos, least)
+    got = at(full)
     if full - low > X_WORTH and (got is None or got[1] > low):
-        cheap = _finish_at(pos, low)
+        cheap = at(low)
         if cheap is not None and (got is None or cheap[1] + X_WORTH * len(cheap[0]) < got[1] + X_WORTH * len(got[0])):
             return cheap
     return got
 
 
-def _finish_at(pos: Pos, least: int) -> tuple[list[Step], int, str] | None:
+def _finish_at(pos: Pos, least: int, later: int = 0) -> tuple[list[Step], int, str] | None:
+    """``later``: the spells cast before the finisher, which its price counts."""
     if not pos.inf or pos.hate.no_attack or pos.hate.unknown:
         return None
     from . import combat
@@ -896,7 +935,7 @@ def _finish_at(pos: Pos, least: int) -> tuple[list[Step], int, str] | None:
         return None
     # the coloured part of its cost: sources that are no attackers first
     bodies = {str(p.id) for p in pos.bf if p.is_creature}
-    options = pays(pos, cost_of(pos, name), prefer=[s.key for s in pos.sources() if s.key not in bodies and s.rank != (1,)])
+    options = pays(pos, cost_of(pos, name, later), prefer=[s.key for s in pos.sources() if s.key not in bodies and s.rank != (1,)])
     if not options:
         return None
     pay = min(options, key=lambda p: (len(p.used & bodies), any(s.rank == (1,) for s, _c in p.taps), len(p.used)))
@@ -923,7 +962,7 @@ def _finish_at(pos: Pos, least: int) -> tuple[list[Step], int, str] | None:
             return False
         return combat._allocate(sorted(got, key=combat._dmg, reverse=True), opps) is not None
 
-    end = Step("finish", name, cost=cost_of(pos, name), x=x, picks=(fetched or "",), pay=pay)
+    end = Step("finish", name, cost=cost_of(pos, name, later), x=x, picks=(fetched or "",), pay=pay)
     fetch = [pos.copy().add(fetched)] if fetched else []
     if kills(fetch):
         return [end], x, "attackers in play"
@@ -998,6 +1037,8 @@ def _affordable(q: Pos, pairs: list) -> list | None:
     the mana multiplier the next one is paid with."""
     q, out = q.copy(), []
     for st, perm in pairs:
+        if q.hate.per_spell and st.kind == "cast":        # one cast fewer before it
+            st = replace(st, cost=cost_of(q, st.name))
         cost = st.cost
         opts = pays(q, cost, exclude=[st.pid], ability=True, creature=any(str(b.id) == st.pid and b.is_creature for b in q.bf)) if st.kind == "activate" else \
             [p for p in pays(q, cost, x=st.x) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
@@ -1485,7 +1526,7 @@ _EVOKE = re.compile(r"^evoke\W+(?:mdash;)?exile an? (white|blue|black|red|green)
 def _evoked(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
     """An incarnation cast for a card of its colour instead of mana: the cast is all we want, it is sacrificed as it enters."""
     m = next((m for r in pos.card(name).get("rules") or [] if (m := _EVOKE.match(str(r)))), None)
-    if m is None or not castable_now(pos, name) or pos.hate.free_off or pos.hate.spell_tax:
+    if m is None or not castable_now(pos, name) or pos.hate.free_off or tax_of(pos, name):
         return []
     rest = list(pos.hand)
     rest.remove(name)

@@ -1063,7 +1063,7 @@ def next_turn(pos: Any) -> Any:
         bf.append(replace(p, tapped=p.tapped and stays(rules), summoning_sick=False, rules=rules,
                           keywords=set(p.keywords) - {"used loyalty"}))
     q.bf, q.pool, q.items, q._src, q.spare = bf, Counter(), [], None, frozenset()
-    q.land_drop, q.shared_draws, q.inf, q.rock = True, 0, False, ""
+    q.land_drop, q.shared_draws, q.inf, q.rock, q.casts_now = True, 0, False, "", 0
     q.hate = next_hate(q)
     return q
 

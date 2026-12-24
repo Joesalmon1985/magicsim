@@ -48,15 +48,19 @@ def note_undone(mem: dict, req: Any) -> None:
         mem["csi_undone"] = (mem.get("csi_casts_in"), (n if where == mem.get("csi_casts_in") else 0) + 1, tried)
 
 
+def casts_now(ctx: Any) -> int:
+    """Our spells cast this turn; one the engine undid is none."""
+    v, mem = ctx.view, ctx.memory.__dict__
+    turn, casts = mem.get("csi_casts") or (None, 0)
+    where, told, _ = mem.get("csi_undone") or (None, 0, None)
+    seen = sum(f["n"] for f in (mem.get("csi_rolled_back") or {}).values() if f["turn"] == v.turn)
+    return max(0, casts - max(seen, told if where == mem.get("csi_casts_in") else 0)) if turn == v.turn else 0
+
+
 def tax(ctx: Any, card: dict) -> int:
     """What the permanents in play add to the cost of a spell of ours now: Damping Sphere, Defense Grid and the like (spelltax.py)."""
     from . import spelltax
-    v, mem = ctx.view, ctx.memory.__dict__
-    turn, casts = mem.get("csi_casts") or (None, 0)
-    # an undone cast is none
-    where, told, _ = mem.get("csi_undone") or (None, 0, None)
-    seen = sum(f["n"] for f in (mem.get("csi_rolled_back") or {}).values() if f["turn"] == v.turn)
-    casts = max(0, casts - max(seen, told if where == mem.get("csi_casts_in") else 0)) if turn == v.turn else 0
+    v, casts = ctx.view, casts_now(ctx)
     table = [v.me, *(o for o in v.opponents if getattr(o, "alive", True))]
     return spelltax.read((_rules(p), pl is v.me) for pl in table for p in pl.battlefield).on(casts, "Creature" in (card.get("types") or []), v.my_turn)
 

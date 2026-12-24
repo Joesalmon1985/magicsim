@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..generalist.core import choice_key
@@ -393,6 +393,8 @@ def _stray_index(ctx: Any, pos: W.Pos, act: Act) -> Act | None:
 
 
 def _next_action(ctx: Any, pos: W.Pos, route: W.Route) -> tuple[Act | None, str]:
+    if pos.hate.per_spell:
+        route = replace(route, steps=[W.as_of_now(pos, s) for s in route.steps[:2]] + list(route.steps[2:]))
     first = route.steps[0]
     if first.act is not None:
         a = win_loops.action(ctx, first.act)

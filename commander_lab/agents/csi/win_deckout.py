@@ -109,7 +109,7 @@ def _opponents(pos: Any) -> list:
 def possible(pos: Any) -> bool:
     """Cheap and necessary: the bounce creature in play or in hand, nothing that forbids the plan, both parts within reach."""
     h = pos.hate
-    if h.unknown or h.no_draw or h.artifacts_off or h.creatures_off or h.spells_left < FREE or h.noncreature_left < FREE:
+    if h.unknown or h.no_draw or h.artifacts_off or h.creatures_off or h.spells_left < FREE or h.noncreature_left < FREE or h.per_spell:
         return False
     if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf) and not any(
             M.spell_bounce(pos.card(n).get("rules")) and castable(pos, n) for n in pos.hand):

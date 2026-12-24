@@ -232,7 +232,7 @@ class Board:
         orb, ouphe = pos._seen[theirs][:2]
         orb = orb or any(d.orb for d in does.values())
         ouphe = ouphe or R.OUPHE in self.names.values()
-        like = (self.bonus, ouphe, sum(f.cub for f in faces), pos.hate.artifacts_off, pos.hate.creatures_off)      # what others change about a permanent's mana
+        like = (self.bonus, ouphe, sum(f.cub for f in faces), pos.hate.artifacts_off, pos.hate.creatures_off, R.lands_colourless(view))      # what others change about a permanent's mana
         for f in faces:
             p, i, d = f.p, f.id, does[f.id]
             if f.legend:

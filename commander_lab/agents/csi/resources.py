@@ -42,7 +42,7 @@ from functools import lru_cache
 from itertools import product
 from typing import Any, Callable, Iterable
 
-from . import work
+from . import spelltax, work
 
 WUBRG = "WUBRG"
 ANY = frozenset(WUBRG)
@@ -219,6 +219,16 @@ def restricted(p: Any) -> bool:
 @lru_cache(maxsize=4096)
 def _restricted(rules: tuple) -> bool:
     return any("can't use activated abilities" in r.lower() or "can't be activated" in r.lower() for r in rules)
+
+
+def lands_colourless(view: Any) -> bool:
+    """A land tapped for two or more mana makes one {C} (Damping Sphere, whoever controls it)."""
+    return any(_lands_c(tuple(map(str, p.rules or ()))) for pl in [view.me] + list(view.opponents) for p in pl.battlefield)
+
+
+@lru_cache(maxsize=4096)
+def _lands_c(rules: tuple) -> bool:
+    return spelltax.read([(rules, False)]).lands_c
 
 
 def ouphe_out(view: Any) -> bool:
@@ -510,6 +520,8 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
                           land=land, creature=bool(getattr(p, "is_creature", False)), artifact=artifact,
                           index=i, rank=(1,) if crew else (), crew=crew, one=prompt,        # Drum: its crew last
                           plus=len(more)))
+    if land and any(len(s.units) - s.plus > 1 for s in out) and lands_colourless(view):
+        out = [times(s, 1, True) for s in out]
     return out
 
 
@@ -598,13 +610,14 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
     ouphe = ouphe_out(view)
     cubs = _cubs(view)
     haste = memo is not None and haste_for_abilities(view)
+    few = memo is not None and lands_colourless(view)
     out: list[Source] = []
     for p in view.me.battlefield:
         if (p.tapped and not tapped) or str(p.id) in ex or p.name in ex:
             continue
         if skip is not None and skip(p):
             continue
-        key = ("perm", id(p), kinnan, ouphe, cubs, haste, tapped)
+        key = ("perm", id(p), kinnan, ouphe, cubs, haste, tapped, few)
         kept = memo.get(key) if memo is not None else None
         if kept is not None:
             out += kept[0]
@@ -622,7 +635,8 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
         for q in view.me.battlefield:
             m *= tap_multiplier(_rules(q))
         if m > 1:
-            out = [times(s, m) for s in out]
+            few = lands_colourless(view)
+            out = [times(s, m, few) for s in out]
     if relic:
         out += relic_sources(ctx, now=not tapped, ouphe=ouphe)
     if hand and not tapped:
@@ -630,10 +644,14 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
     return out
 
 
-def times(s: Source, m: int) -> Source:
-    """``s`` when its tap makes ``m`` times as much; a filter keeps its count, a trigger's own mana is added once."""
+def times(s: Source, m: int, few: bool = False) -> Source:
+    """``s`` when its tap makes ``m`` times as much; a filter keeps its count, a trigger's own mana is added once. ``few``: a land that
+    would make two or more makes one {C} (lands_colourless)."""
     n = len(s.units) - s.plus
-    return s if s.cost.total or not s.units else replace(s, units=s.units[:n] * m + s.units[n:])
+    m = 1 if s.cost.total else m
+    if few and s.land and n * m > 1:
+        return replace(s, units=(COLOURLESS,) + s.units[n:], prompt=False, one=False)
+    return s if m == 1 or not s.units else replace(s, units=s.units[:n] * m + s.units[n:])
 
 
 def floating(ctx: Any) -> Counter:
