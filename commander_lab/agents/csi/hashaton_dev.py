@@ -219,6 +219,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 out.append(spec.rec(act, VETO, f"{name} waits for the line that wins with it", csi_level=3))
         elif r.shield and gold:
             out.append(spec.rec(act, VETO, f"{name} protects a win: nobody answers at this table", csi_level=3))
+        elif r.shield and r.saves:
+            # its class in the catalogue is a cost reducer ("reduces it to 1 instead"): cast as ramp in training round 17 (ia-seen-02 rows 168 and 190)
+            out.append(spec.rec(act, VETO, f"{name} waits for our win, or for the moment we would lose", csi_level=3))
         elif r.shield and (not view.stack or enters_exec._ours(ctx, view.stack[-1])):
             out.append(spec.rec(act, VETO, f"{name} waits for a win, ours to cover or theirs to stop", csi_level=3))
         elif c.get("action") == "activate" and _LIFE_CARDS.search(" ".join(map(str, (cat.get(name) or {}).get("rules") or []))):

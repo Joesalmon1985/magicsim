@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from commander_lab.agents.csi import hashaton_dev
+from commander_lab.agents.csi import hashaton_dev, vault
 from commander_lab.agents.csi import win_enters as E
 from tests.test_enters_exec import pilot as race_pilot
 from tests.test_pact_debt import ROOT, _ctx, _me, _pilot, _request
@@ -121,3 +121,23 @@ def test_the_recorded_seat_plays_it():
 def test_the_recorded_seat_without_a_piece_does_not(gone):
     row = _row("name", gone)
     assert "win" not in _race(row)[1].rationale.split("]")[0]
+
+
+# ---- a card on top before our own shuffle, and Angel's Grace (ia-seen-02 rows 56 and 190) -------------------------------------------
+
+def test_nothing_is_put_on_top_while_a_search_of_ours_waits_to_shuffle():
+    row = _row("vault")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) != "Lim-Dul's Vault"
+    c = next(c for c in row["legal"]["choices"] if c["name"] == "Lim-Dul's Vault")
+    p = _pilot("Hashaton")
+    assert "Urza's Saga" in vault.shuffled_away(_ctx(p, row), c)
+    _me(row)["hand"].append({"id": "p960", "name": "Brainstorm"})            # it draws the card before the shuffle
+    assert not vault.shuffled_away(_ctx(p, row), c)
+    row = _row("vault")
+    row["observation"]["stack"] = []
+    assert not vault.shuffled_away(_ctx(p, row), c)
+
+
+def test_angels_grace_is_no_ramp():
+    row = _row("grace")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) != "Angel's Grace"

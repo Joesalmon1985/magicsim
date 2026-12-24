@@ -65,7 +65,8 @@ def role(card: dict | None) -> SimpleNamespace:
     types = set(card.get("types") or [])
     o = SimpleNamespace(kind="", enters="", mana=0, cost="", life=0, types=(), draw=0, back=0, drop=0, gain="", colours="",
                         split="split second" in low, instant="Instant" in types, fast="Instant" in types or any(x.lower() == "flash" for x in r),
-                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False, dig=False, six=0)
+                        flash="cast spells this turn as though they had flash" in low, creature="Creature" in types, mv=None, text="", shared=False, dig=False, six=0,
+                        saves="you can't lose the game this turn" in low)
     # a shield keeps opponents from answering; what one of them must be aimed at: a card in a graveyard, an ability on the stack
     o.aim = "grave" if "target card in a graveyard" in low else "ability" if "target activated or triggered ability" in low else ""
     o.shield = ("split" if o.split and (o.aim or "target" not in low) else

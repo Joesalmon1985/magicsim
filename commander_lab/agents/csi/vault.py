@@ -7,12 +7,42 @@ Without the names no life is paid for a pile nobody sees. The question comes at 
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable, Iterable
 
 QUESTION = "pay 1 life and look at the next"
 PILE = 5
 FLOOR = 10                      # life is not paid below this
 LIKELY = 0.5                    # the least chance that the life we can spare finds the piece
+
+
+ON_TOP = re.compile(r"shuffles? and puts? (?:that|the) (?:last )?cards?[^.]* on top", re.I)
+DRAWS = re.compile(r"\bdraws? (?:a|two|three|x) cards?", re.I)
+
+
+def shuffled_away(ctx: Any, c: dict) -> str:
+    """Why a card that we would put on top of the library now is not there when we draw, or '': a search of ours waits on the stack and
+    shuffles after it (tr-r17 ia-seen-02 row 56: Lim-Dul's Vault over Urza's Saga's search, 8 life and a card for nothing). A draw at
+    instant speed in hand may take the card before that."""
+    if c.get("action") != "cast":
+        return ""
+    cat = ctx.catalogue
+
+    def text(name: str) -> str:
+        return " ".join(re.sub(r"<[^>]+>", "", str(r)) for r in (cat.get(name) or {}).get("rules") or [])
+    name = str(c.get("name") or "")
+    if not ON_TOP.search(text(name)):
+        return ""
+    for it in reversed(ctx.view.stack or []):                                # the top of the stack is last, and first to resolve
+        if (it.get("controller") or it.get("owner")) not in (None, ctx.view.me.name):
+            continue
+        said = re.sub(r"<[^>]+>", "", str(it.get("ability_text") or "")) or text(str(it.get("name") or ""))
+        if DRAWS.search(said):
+            return ""                                                       # that draw takes the card first
+        if "search your library" in said.lower() and not any(
+                h.name != name and "Instant" in ((cat.get(h.name) or {}).get("types") or []) and DRAWS.search(text(h.name)) for h in ctx.view.hand):
+            return f"{it.get('source_card') or it.get('name')} shuffles our library after it"
+    return ""
 
 
 def asks(ctx: Any) -> bool:
@@ -55,4 +85,4 @@ def answer(ctx: Any, library: Iterable[str], good: Callable[[str], bool], floor:
     return {"choice": "yes"}, f"none of {', '.join(names)} is the piece; the life we can spare finds one with {p:.0%}"
 
 
-__all__ = ["answer", "asks", "chance", "looked_at"]
+__all__ = ["answer", "asks", "chance", "looked_at", "shuffled_away"]
