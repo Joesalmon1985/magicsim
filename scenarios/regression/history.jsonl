@@ -56,3 +56,8 @@
 {"at": "2026-12-24", "build": "ed674e9", "id": "bf-only-answer-kept/their-engine-is-gone", "was": null, "now": "PASS", "why": "row 476: ('play', 'Tymna the Weaver')"}
 {"at": "2026-12-24", "build": "ed674e9", "id": "rogsi-pact-goes-on", "was": null, "now": "PASS", "why": "row 292: ('answer', 'no')"}
 {"at": "2026-12-24", "build": "ed674e9", "id": "rogsi-pact-goes-on/no-win-under-way", "was": null, "now": "PASS", "why": "row 292: ('answer', 'yes')"}
+{"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-ritual-for-necropotence", "was": null, "now": "OPEN", "why": "row 35: wanted play ['Culling the Weak'], got pass True | [develop_cards] priority: L6 general: [priority] pass priority unless something beats this"}
+{"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-ritual-for-necropotence/less-life", "was": null, "now": "OPEN", "why": "row 35: wanted play ['Culling the Weak'], got pass True | [develop_cards] priority: L6 general: [priority] pass priority unless something beats this"}
+{"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-ritual-for-necropotence/nothing-to-spend-it-on", "was": null, "now": "PASS", "why": "row 35: ('pass', True)"}
+{"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-snap-waits", "was": null, "now": "PASS", "why": "row 149: ('pass', True)"}
+{"at": "2026-12-24", "build": "32d8d86", "id": "rogsi-snap-waits/no-creature-of-theirs", "was": null, "now": "PASS", "why": "row 149: ('pass', True)"}

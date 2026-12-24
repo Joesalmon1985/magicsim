@@ -96,3 +96,14 @@ A card is `"Card"` or `"Seat: Card"`. Any word but `life_min`, `times_max` and `
 
 PASS, FAIL, OPEN (fails and is marked), NOT RUN. NOT RUN is never counted as a pass. With `--record` changed results go to `history.jsonl`; a case that
 passed there and fails now is printed first as a REGRESSION, whether it is marked `open` or not.
+
+## Before a scenario is committed
+
+- Ask it of a clean build, not of a tree others are editing: `python scripts/scenario_suite.py --code COMMIT --kind row --only <id>`. What is red there is
+  committed with `open` and its reason; when a fix lands, run it again on a clean build and take the mark away.
+- Begin `ask` with the prompt at which the card was cast. A pilot asked only for the target does not know why it is being asked.
+- The other card a pilot plays instead can hide the fault. Take it out of the hand rather than count the pass.
+- `scenario_rows.py` refuses held-out deals and reserved human games (`commander_lab/held_out.py`).
+
+Recorded prompts are played in one small process per deck (at most 12 cases), so they can run beside a round. A position costs about two minutes and a deck
+about five more to start on a full machine; a branch replays the game up to its moment first (tr-r16 ia-seen-03 to row 942: 16 minutes).
