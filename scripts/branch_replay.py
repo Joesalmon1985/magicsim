@@ -399,7 +399,7 @@ def human_game_running() -> bool:
 
     for p in psutil.process_iter(["cmdline"]):
         cmd = [str(x) for x in p.info.get("cmdline") or []]
-        if "commander_lab" in cmd and "play" in cmd or any(x.endswith("race.py") for x in cmd):
+        if "commander_lab" in cmd and "play" in cmd or any(Path(x).name == "race.py" for x in cmd):
             return True
     return False
 
