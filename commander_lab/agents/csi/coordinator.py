@@ -490,6 +490,22 @@ def stack_top(view: Any) -> tuple:
     return (len(st), str(st[-1].get("name")), str(st[-1].get("ability_text"))) if st else ()
 
 
+def win_behind(pos: Any, name: str) -> Any:
+    """The win this turn that is still certain once this card of our hand is cast and paid for, with that cast as its first step, or None.
+    What the card does to our own casts is in the position after it (a one-spell limit, the mana)."""
+    from . import win_loops, win_search
+    lasting = not {"Instant", "Sorcery"} & set(pos.card(name).get("types") or [])
+    for step, after in (win_search._permanent if lasting else win_search._cast)(pos, name):
+        if after.life < win_search.LIFE_FLOOR:
+            continue
+        if after.loops:
+            after.items = win_loops.track(after.items, after.pool)
+        got = win_search.prove(after)
+        if got is not None:
+            return win_search.Route([step] + got.steps, got.x, got.why, got.nodes)
+    return None
+
+
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
@@ -606,7 +622,10 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig):
             return None, event, None
         pos = position()
-        route = win_search.prove(pos) or look(pos)
+        route = win_search.prove(pos)
+        if route is not None and view.my_turn and view.is_main_phase and not player.goldfish:
+            route = player.csi.interact.shield_win(ctx, lambda name: win_behind(pos, name)) or route
+        route = route or look(pos)
         if route is None:
             if loops and view.my_turn and view.step in ("UPKEEP", "DRAW"):
                 # a win that needs our main phase is already on the board: nothing is cast before it (I-049, the draw step's

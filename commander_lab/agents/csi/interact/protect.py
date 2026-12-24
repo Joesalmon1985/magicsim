@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import (ALL_IN_LINES, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines, stops_spells)
+from ..cardfacts import (ALL_IN_LINES, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines, hushes, stops_spells)
 from ..specialist import _name, _ours_item
 from ..stackread import aimed_elsewhere, answered, open_threats, win_spell_defence
 from .answers import answer_options, free_now
@@ -81,6 +82,19 @@ def win_mode(view: Any, line: str, shield_with_win: bool, shield_alone: bool, se
 
 
 PROTECT = "protect our win"
+OUR_TURN = re.compile(r"during your turn, your opponents can't cast spells|opponents can't cast spells during your turn|"
+                      r"opponents? can cast spells only any time they could cast a sorcery")
+UNCOUNTERED = re.compile(r"spells you control can't be countered this turn")
+
+
+def shield_kind(rules: Any) -> int:
+    """How a card of ours keeps opponents from answering a win of this turn: 1, no spells at all this turn (Silence); 2, none while it is
+    our turn, as long as it is in play (Grand Abolisher, Teferi, Time Raveler); 3, ours are not countered this turn (Veil of Summer); 0, not at
+    all. One that stops a single player (Orim's Chant) or must be sacrificed first (Ranger-Captain of Eos) is none."""
+    lines = [str(r).lower() for r in rules or ()]
+    if hushes(r for r in lines if "target player" not in r and not r.startswith("sacrifice")):
+        return 1
+    return 2 if any(OUR_TURN.search(r) for r in lines) else 3 if any(UNCOUNTERED.search(r) for r in lines) else 0
 
 
 class Protection:
@@ -155,6 +169,27 @@ class Protection:
         opts = answer_options(ctx, g[1], True)
         if opts:
             ctx.memory.__dict__["csi_defend"] = (ctx.view.turn, g[2], dict(g[1]), [cn for _c, cn, _h in opts])
+
+    def shield_win(self, ctx: Context, behind: Any) -> Any:
+        """The win of the search (coordinator.win_step) behind a shield from our hand: the first that is castable and leaves the win certain,
+        the ones that stop the most and cost the least before the others. Once a turn, and none beside one that already holds. (tr-r17 ia-fresh-06
+        row 138 and ia-seen-02 row 167, tr-r16 ia-seen-02 row 101, where Force of Will stopped the win: Silence stayed in the hand.)"""
+        view, mem = ctx.view, ctx.memory.__dict__
+        if self.player.goldfish or not view.my_turn or view.stack or not any(getattr(o, "alive", True) and o.hand_size > 0 for o in view.opponents):
+            return None
+        kind = lambda n: shield_kind(((ctx.catalogue.get(n) if ctx.catalogue is not None else None) or {}).get("rules"))
+        cast = mem.get("csi_win_casts") or (None, ())
+        if mem.get("csi_win_shield") == view.turn or any(kind(p.name) == 2 or p.name in SHIELDS for p in view.me.battlefield) or \
+                cast[0] == view.turn and any(kind(n) in (1, 3) for n in cast[1]):
+            return None
+        held = {_name(c) for c in ctx.choices if c.get("action") == "cast"}
+        cost = lambda n: float((ctx.catalogue.get(n) or {}).get("mana_value") or 0)
+        for n in sorted((n for n in held if kind(n)), key=lambda n: (kind(n), cost(n), n)):
+            route = behind(n)
+            if route is not None:
+                mem["csi_win_shield"] = view.turn
+                return route
+        return None
 
     def shield_first(self, ctx: Context, csi: Any, acts: tuple):
         """Speed win or protected win (Joe, 17 Dec 21:50; win_mode): with Voice of Victory or Grand

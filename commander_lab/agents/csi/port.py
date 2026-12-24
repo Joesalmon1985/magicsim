@@ -71,6 +71,11 @@ class NoInteraction:
         """(acts, result) of a verified win changed to put a shield first, or None: go now."""
         return None
 
+    def shield_win(self, ctx: Any, behind: Any) -> Any:
+        """A win found by the search, about to be committed, with a spell of ours put before it that keeps opponents from answering
+        it, or None: go now. ``behind(card name)``: the route that casts that card first and still wins, or None."""
+        return None
+
     def hold_back(self, ctx: Any, recs: list, kind: str) -> list:
         """Vetoes on what any part recommended."""
         return []
