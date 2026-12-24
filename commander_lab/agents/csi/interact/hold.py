@@ -12,6 +12,7 @@ from ..cardfacts import COMBAT_ANSWERS, ENGINE_ANSWERS, ORACLE, stops_spells
 from ..model import SACRIFICE, AState, card_cost, card_types, parse, pay, replace
 from ..specialist import _acts_for_choice
 from .answers import held_answers
+from .graves import emptied
 from .threats import stack_threats
 
 HOLD = "keep an answer"        # what these are for (the controller's record)
@@ -80,7 +81,7 @@ def evoke_reason(ctx, name: str) -> str | None:
             bf = {p.name for p in o.battlefield}
             if ORACLE in gy or ("Underworld Breach" in bf and gy):
                 return f"{o.name}'s graveyard feeds a win"
-        return None
+        return f"{who} is about to win with an empty library" if (who := emptied(ctx)) else None
     # Subtlety: an opposing creature or planeswalker spell that matters, on the stack now
     me = view.me.name
     cat = ctx.catalogue
@@ -175,5 +176,5 @@ class Holding:
         no part has called a win."""
         out = pact_vetoes(self.player, ctx, self.rec, recs) if kind == "priority" else []
         return out if self.player.goldfish else out + (evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.hush(ctx) + self.calm(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.keep_mana(ctx, recs) + self.keep_home(ctx, recs)
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.hush(ctx) + self.calm(ctx) + self.refill(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.keep_mana(ctx, recs) + self.keep_home(ctx, recs)
                       + self.ours_only(ctx, recs) + self.spare_answer(ctx, recs) + self.spare_land(ctx, recs) + self.answer_mode(ctx))

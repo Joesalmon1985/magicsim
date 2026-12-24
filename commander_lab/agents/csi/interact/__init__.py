@@ -9,7 +9,7 @@
   resolve.py   what a spell on the stack is worth to its caster when it resolves
   abilities.py the same for an ability on the stack, and which one our answer is aimed at
   counters.py  which of those spells is worth an answer of ours, and which answer
-  graves.py    a card exiled from a graveyard in answer to the spell that wins with it
+  graves.py    a card exiled from a graveyard in answer to the spell that wins with it; a graveyard put back against an empty library
   aim.py       our removal, bounce, theft and damage at what slows the nearest win the most, or kept for it
   moment.py    removal at the last useful moment: on the turn an opponent wins, once every piece of its line is there
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now

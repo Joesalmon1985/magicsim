@@ -1,20 +1,59 @@
 """Exiling a card from a graveyard (Extirpate) as the answer to an opposing spell that wins with it: a creature about to return, an exiler
 about to be cast again. It is read from the rules text; with nothing on the stack that needs the card, the answer waits.
+And putting a whole graveyard back (Endurance) as the answer to a win with an empty library.
 """
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from ..cardfacts import LIBRARY_EXILERS
 from ..specialist import _name, _ours_item
+from ..stackread import handled
+from .abilities import _devotion, wins_as_it_resolves
+from .lines import clean
 
 AIM = "aim an answer"
 PRICE = 0.3                      # it hits few things, and those late
+REFILLS = re.compile(r"target player (?:puts all the cards from|shuffles) their graveyard (?:on the bottom of|into) their library")
+
+
+def emptied(ctx: Any) -> str:
+    """The opponent who is about to win with an empty library and whose graveyard, put back, is more than that win allows: Thassa's
+    Oracle's trigger is on the stack, its condition holds, and nothing of theirs on the stack exiles a library once more. Before the
+    library is gone the same cards would only go with it."""
+    stack = list(ctx.view.stack or [])
+    for i, it in enumerate(stack):
+        opp = next((o for o in ctx.view.opponents if o.name == (it.get("controller") or it.get("owner"))), None)
+        text = clean((str(it.get("ability_text") or ""),))[0]
+        if opp is None or "devotion to blue" not in text or not wins_as_it_resolves(text, opp) or handled(i, stack):
+            continue
+        if int(opp.library_size or 0) + len(opp.graveyard or []) > _devotion(opp) and not any(
+                str(x.get("name")) in LIBRARY_EXILERS and not x.get("ability_text") for x in stack):
+            return opp.name
+    return ""
 
 
 class Graves:
+    def refills(self, ctx: Any, name: str) -> bool:
+        return bool(REFILLS.search(" | ".join(clean(self._rules(ctx, name).split(" | ")))))
+
+    def refill(self, ctx: Context) -> list[Recommendation]:
+        """A graveyard put back into the library of the player who is about to win without one (tr-r16 ia-seen-06 row 91), and that
+        player as the target."""
+        if self.player.goldfish or ctx.kind not in ("priority", "target") or not (who := emptied(ctx)):
+            return []
+        ours = [it for it in ctx.view.stack or [] if _ours_item(ctx, it) and self.refills(ctx, str(it.get("name")))]
+        if ctx.kind == "target":
+            return [self.rec({"choice": choice_key(c)}, 800.0, f"{ours[0].get('name')} at {who}: their library is empty, the graveyard goes back into it",
+                             purpose=AIM, csi_level=2) for c in ctx.choices if ours and _name(c) == who][:1]
+        return [] if ours else [self.rec({"choice": choice_key(c)}, 390.0, f"stop a win: {_name(c)} puts {who}'s graveyard back into the empty library",
+                                         purpose=AIM, csi_level=2, target=who)
+                                for c in ctx.choices if c.get("action") == "cast" and self.refills(ctx, _name(c))][:1]
+
     def takes_from_graveyard(self, ctx: Any, name: str) -> bool:
         text = self._rules(ctx, name).lower()
         return "target card in a graveyard" in text and "exile" in text
