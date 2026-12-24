@@ -9,6 +9,7 @@ The four games were drawn with `random.Random(1734).sample` over the sorted name
 | Game | Report | Outcome |
 |---|---|---|
 | ia-fresh-03 | [r17-ia-fresh-03.md](r17-ia-fresh-03.md) | Hashaton wins on game turn 13 with Dack Fayden, Leveler and Thassa's Oracle under Extirpate |
+| ia-fresh-06 | [r17-ia-fresh-06.md](r17-ia-fresh-06.md) | Sisay wins on game turn 17 with Selvala, Derevi, Emiel and Mount Doom, two turns after Hashaton could have won |
 
 ## Round 16
 
