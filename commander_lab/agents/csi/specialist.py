@@ -222,10 +222,10 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
-        from . import extra_cost, offered_pay
+        from . import extra_cost, offered_pay, refill
         out = (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "ask":
-            out = offered_pay.answer(self, ctx)          # what no line of ours decides: from the mana we really have
+            out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
