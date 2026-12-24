@@ -3284,6 +3284,18 @@ def draw_punisher(ctx: Context) -> str:
     return ""
 
 
+def shot_piece(b: Board, line: str) -> str:
+    """A creature in play that this line needs and that one damage kills, while an opposing permanent answers each draw of ours with
+    damage to any target (Orcish Bowmasters): its name, or ''. A look at the library finds one given card far less often than the
+    first card drawn costs us this one. Mana creatures and Rograkh are no reason: thirteen looks cost three of them (tr-r17 ia-seen-01 T6-T8)."""
+    if not any(p.name == "Orcish Bowmasters" or any(re.search(r"opponent draws a card.*any target", str(r), re.I) for r in p.rules or [])
+               for o in b.opps for p in o.battlefield or []):
+        return ""
+    ln = table()[0].get(line)
+    need = {n for pc in ln.pieces for n in ln.slot_cards(pc)} - {THRASIOS} if ln is not None else set()
+    return next((n for n in sorted(need) for p in b.bf.get(n, []) if p.is_creature and str(p.toughness) == "1"), "")
+
+
 def offturn_dig(spec: Any, ctx: Context) -> list[Recommendation]:
     """Mana left untapped on an opponent's turn goes into Thrasios draws (F-119: tr-r08 6068 RogThras1 ended T6-T9
     with mana open and the committed line one draw short; c11b, ecdf). Our lands untap in our untap step, so mana
@@ -5244,7 +5256,15 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                     return done(act_of(x, None), f"cast {n} (development before the digs; not {stray[0].get('name')})",
                                 f"cast {n}")
     # Oboro's untap pays for a draw the engine does not list yet, too (tr-r17 ia-fresh-06 row 147: two mana left, {4} a draw, Cradle for six)
-    ob = oboro_step(b, best.line) if best is not None and best.missing and b.has(THRASIOS) and ctx.p("rog_dig_first", 1) else None
+    # with every piece in play or in hand and too few creatures, a draw is still what is missing (tr-r18 ia-seen-06 row 133: Oboro,
+    # Talon Gates and Cradle for five, one creature short; one draw of the five that the untaps paid for was taken)
+    short = best is not None and bool(best.missing or best.deficit > 0)
+    ob = oboro_step(b, best.line) if short and b.has(THRASIOS) and ctx.p("rog_dig_first", 1) else None
+    if (c is not None or ob is not None) and best is not None and best.missing:
+        shot = shot_piece(b, best.line)
+        if shot:
+            _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next=f"no draw: it costs us {shot}")))
+            return []
     if (c is not None or ob is not None) and others:
         # a card held for its own moment does not hold the draws back: Finale (the finisher), Snap (the loop's),
         # Chatterstorm (the storm count) and, in goldfish, interaction that is never cast (round 10 fresh-04 T4-T6:

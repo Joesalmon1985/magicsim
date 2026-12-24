@@ -240,6 +240,26 @@ def before_us(p):
     return p
 
 
+@pytest.mark.parametrize("beside,toughness,foe,draws", [
+    ("", "1", "Orcish Bowmasters", False),                          # a piece of the Cradle line: the first card drawn costs it
+    ("", "2", "Orcish Bowmasters", True),
+    ("", "1", "Grizzly Bears", True),
+    ("Birds of Paradise", "2", "Orcish Bowmasters", True),          # a mana creature is worth the cards
+])
+def test_a_draw_on_our_own_turn_waits_while_it_would_cost_a_piece_of_the_line(beside, toughness, foe, draws, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(rogthras, "shot_piece", lambda b, line, was=rogthras.shot_piece: seen.setdefault("shot", was(b, "oboro_talon_cradle")))
+    r = row("oboro147")
+    ours(r, "Oboro Breezecaller")["toughness"] = toughness
+    if beside:
+        _me(r)["battlefield"].append(dict(ours(r, "Oboro Breezecaller"), id="b1", name=beside, toughness="1", tapped=True, rules=[]))
+    them = next(b for b in r["observation"]["board"] if not b.get("is_you"))
+    them["battlefield"].append({"id": "f1", "name": foe, "tapped": False, "types": ["Creature"], "power": "1", "toughness": "1", "rules": []})
+    c = chosen(pilot(), r)
+    assert "shot" in seen and (seen["shot"] == "") is draws
+    assert (c in (THRASIOS, "Oboro Breezecaller")) is draws
+
+
 def before_bowmasters():
     """Row 233 without RogSi's Orcish Bowmasters."""
     r = row("foe233")
